@@ -1,4 +1,4 @@
-# enform: MVP Specification
+# CoForms: MVP Specification
 
 | Field | Value |
 |---|---|
@@ -27,11 +27,11 @@ This document is the scope. If a capability is not in [In scope](#5-in-scope), i
 
 ## 1. Purpose
 
-enform is an engine with a public API and a file format. The web interface is the first client of that API. The interface has no capability that the API does not have.
+CoForms is an engine with a public API and a file format. The web interface is the first client of that API. The interface has no capability that the API does not have.
 
-People use enform to build flows. A flow is a form with steps, approvals and routing. People fill in flows, act on them, and always know their status.
+People use CoForms to build flows. A flow is a form with steps, approvals and routing. People fill in flows, act on them, and always know their status.
 
-enform has these properties:
+CoForms has these properties:
 
 - Nobody blocks anybody.
 - All manual actions are reversible.
@@ -70,7 +70,7 @@ These terms are normative. Code, documentation, API and interface use them with 
 | Draft | An instance before submission. Only its author can see its contents. |
 | Task | The unit of work that a step creates on an instance. |
 | Target | The recipient of a task: a user, a directory group, a team, or a dynamic rule. |
-| Team | A named set of users and groups. enform stores and maintains it. |
+| Team | A named set of users and groups. CoForms stores and maintains it. |
 | Flow owner | A principal with `task.reassign` on the flow. Owners get the alerts of I10 and can send email again (SE-1). |
 | Claim | To take ownership of a task. To view a task does not claim it. |
 | Grant | A record of `(principal, scope, resource)`. Grants are the only source of permission. |
@@ -78,7 +78,7 @@ These terms are normative. Code, documentation, API and interface use them with 
 | Operation (op) | One change. It has an ID that the client creates. All changes are operations. |
 | Event | An immutable, ordered record of an occurrence. |
 | Log | The single sequence of all events, in one global order. |
-| Side effect | An action outside enform, such as an email or an outbound request. The worker executes it from the outbox. |
+| Side effect | An action outside CoForms, such as an email or an outbound request. The worker executes it from the outbox. |
 | Connector | A named external endpoint that an administrator configures. Each connector operation is declared `read` or `write`. |
 | Dry run | An execution that captures writes and emails and does not send them. It can simulate time. Its records expire. |
 
@@ -118,7 +118,7 @@ Requirement IDs are permanent. Do not reuse or renumber them. A withdrawn requir
 | ID-3 | Anonymous access is an explicit setting for each flow. The builder and the form show a visible label for it. | A4 |
 | ID-4 | Immutable directory IDs identify people and groups. Names and email addresses do not. | A8 |
 | ID-5 | Group membership synchronizes at sign-in and on a schedule. When a user is deprovisioned, their claimed tasks go back to the pool. The log records this. | A1, A8 |
-| ID-6 | The built-in directory is the default. Administrators create users, groups and teams in enform; users sign in against the local Keycloak user store. Federation with Active Directory and Microsoft Entra ID is optional and configured per installation. There is no self-signup. | A3, A4 |
+| ID-6 | The built-in directory is the default. Administrators create users, groups and teams in CoForms; users sign in against the local Keycloak user store. Federation with Active Directory and Microsoft Entra ID is optional and configured per installation. There is no self-signup. | A3, A4 |
 
 ### 5.2 Definitions (DF)
 
@@ -269,10 +269,10 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 | ID | Requirement | Traces to |
 |---|---|---|
 | DE-1 | A new installation starts from a copy of the repository with one documented command. It writes the configuration, creates the database, runs the migrations, creates the first administrator, and serves the application at the configured public URL. It needs no manual SQL and no source edit. | A3, A4 |
-| DE-2 | The product ships one executable, `enform`, with subcommands `serve`, `worker`, `migrate`, `admin`, `seed`, `doctor` and `version`. Configuration is a file with environment overrides and command-line flags; precedence is flag, environment, file, default. Secrets are never stored in the repository. | A3 |
+| DE-2 | The product ships one executable, `coforms`, with subcommands `serve`, `worker`, `migrate`, `admin`, `seed`, `doctor` and `version`. Configuration is a file with environment overrides and command-line flags; precedence is flag, environment, file, default. Secrets are never stored in the repository. | A3 |
 | DE-3 | The repository ships a systemd unit and a container image. The service runs as an unprivileged user, logs to stderr (journald or the container runtime), handles SIGTERM with a graceful drain, refuses to start on invalid configuration, and exposes liveness and readiness endpoints. | A3, A4 |
-| DE-4 | A fresh installation shows an empty get-started page. `enform seed demo` loads an idempotent demo organization: users, groups, teams, grants, a published flow, and instances at different steps. Seeded records are marked; `enform seed clear` removes only seeded records. | A4 |
-| DE-5 | The installation has documented and tested procedures for backup, restore, schema migration and upgrade. `enform doctor` checks the configuration, the database, the identity provider and the mail transport, and reports the version. | A3, A8 |
+| DE-4 | A fresh installation shows an empty get-started page. `coforms seed demo` loads an idempotent demo organization: users, groups, teams, grants, a published flow, and instances at different steps. Seeded records are marked; `coforms seed clear` removes only seeded records. | A4 |
+| DE-5 | The installation has documented and tested procedures for backup, restore, schema migration and upgrade. `coforms doctor` checks the configuration, the database, the identity provider and the mail transport, and reports the version. | A3, A8 |
 
 ## 6. Out of scope
 
@@ -351,7 +351,7 @@ The repository uses [Semantic Versioning 2.0.0](https://semver.org/).
 
 Before 1.0.0:
 
-- SemVer permits any change. enform is more strict.
+- SemVer permits any change. CoForms is more strict.
 - A breaking change increments the minor version. It never increments the patch version.
 - The changelog lists each breaking change under **Breaking**, with migration steps.
 

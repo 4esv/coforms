@@ -8,7 +8,7 @@
 
 ## Context
 
-The glossary of `MVP.md` defines a draft as an instance before submission, whose contents only its author can see (D1, VT-4). S06 starts a draft with `enform instance start` and submits it with `enform instance submit`. RT-3 makes drafts local first: the browser saves each edit on the device and sends it to the server as an idempotent operation, and RT-5 queues a submission made offline. FM-4 runs every rule and validation again at each submission.
+The glossary of `MVP.md` defines a draft as an instance before submission, whose contents only its author can see (D1, VT-4). S06 starts a draft with `coforms instance start` and submits it with `coforms instance submit`. RT-3 makes drafts local first: the browser saves each edit on the device and sends it to the server as an idempotent operation, and RT-5 queues a submission made offline. FM-4 runs every rule and validation again at each submission.
 
 Before this decision the engine had two models at once. The start routed the instance to the first step whose skip condition was false and recorded its assignees, so an assignee could read a draft before its author submitted it, and nothing validated the values a start recorded (#202). The demo seed and the interface modelled the request form as a first step that the starter claimed and completed, and the `instance.submitted@1` event only set a flag and recorded the assignment email after that completion. Neither model let a browser stream edits to a draft, and the live path sent no task-assigned email.
 

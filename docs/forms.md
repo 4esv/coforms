@@ -1,6 +1,6 @@
 # Forms and conditions
 
-<!-- description: The sixteen form controls of enform, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or skip fields from one JSON expression tree the visual condition builder writes. -->
+<!-- description: The sixteen form controls of CoForms, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or skip fields from one JSON expression tree the visual condition builder writes. -->
 
 Each step of a flow shows a form. The form is part of the flow definition, so it is versioned, diffable and the same whether it was built in the browser or in a file. The server runs every rule and every validation again at each submission; it never trusts the client's view of the form.
 
@@ -57,7 +57,7 @@ A step's **skip when** condition uses the same expression format and skips the w
 
 ## One expression format
 
-Every condition is a JSON expression tree in the JSON Logic form. The visual condition builder writes it ("Skip this step when [Overload credits] [≤] [2]"), and a developer writes it in the file. The two are the same tree, so a condition written in the builder round-trips through `enform flow pull` and back. The engine evaluates a path read (`var`), the comparisons (`==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=`), the logic operators (`and`, `or`, `not`, `if`, `!!`) and arithmetic (`+`, `-`, `*`, `/`, `%`). An unknown operator or a path the data does not have is an error, never a silent false. The condition builder draws comparisons, all-of, any-of and not; a tree it cannot draw is shown as JSON and kept intact.
+Every condition is a JSON expression tree in the JSON Logic form. The visual condition builder writes it ("Skip this step when [Overload credits] [≤] [2]"), and a developer writes it in the file. The two are the same tree, so a condition written in the builder round-trips through `coforms flow pull` and back. The engine evaluates a path read (`var`), the comparisons (`==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=`), the logic operators (`and`, `or`, `not`, `if`, `!!`) and arithmetic (`+`, `-`, `*`, `/`, `%`). An unknown operator or a path the data does not have is an error, never a silent false. The condition builder draws comparisons, all-of, any-of and not; a tree it cannot draw is shown as JSON and kept intact.
 
 A TypeScript rule as one more node type of the same tree, run in a sandbox with CPU, memory and time limits and no network access, is part of the design (ADR 0008) and not yet in the engine.
 

@@ -14,7 +14,7 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #267, S08, ID-4, ID-5, ID-6, AS-1, AS-4, AS-5, I4, I8, I10, I14, WF-5:
 // identity against the real stack. A `manager-of:starter` target resolves to
@@ -36,7 +36,7 @@ const ENTRY = join(REPO, 'cli', 'main.ts')
 const MANAGER_SLUG = `manager-flow-${RUN}`
 const LEAVER_SLUG = `leaver-flow-${RUN}`
 
-/** One user the test creates through the enform API (ID-6). */
+/** One user the test creates through the CoForms API (ID-6). */
 type Person = {
   readonly id: string
   readonly email: string
@@ -70,7 +70,7 @@ type Setup = {
   readonly publicUrl: string
   readonly adminToken: string
   readonly adminId: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly manager: Person
   readonly starter: Person
   readonly leaver: Person
@@ -90,12 +90,12 @@ const instances = {
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-identity-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-identity-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -173,7 +173,7 @@ beforeAll(async () => {
 }, 180_000)
 
 afterAll(async () => {
-  if (setup !== undefined && process.env.ENFORM_TEST_STDERR === '1') {
+  if (setup !== undefined && process.env.COFORMS_TEST_STDERR === '1') {
     process.stderr.write(setup.service.stderr())
   }
   await setup?.service.stop()
@@ -342,7 +342,7 @@ async function waitFor<T>(
 }
 
 /** Run one CLI command as one signed-in person, with `--json` against the test server. */
-function enform(
+function coforms(
   person: string,
   args: readonly string[]
 ): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
@@ -353,14 +353,14 @@ function enform(
     {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, ENFORM_CREDENTIALS: join(dir, `${person}-credentials.json`) },
+      env: { ...process.env, COFORMS_CREDENTIALS: join(dir, `${person}-credentials.json`) },
     }
   )
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
 /** Run one local service command of the CLI against the test configuration. */
-function enformLocal(args: readonly string[]): {
+function coformsLocal(args: readonly string[]): {
   readonly status: number | null
   readonly stdout: string
   readonly stderr: string
@@ -496,7 +496,7 @@ test('#267 ID-5 an administrator deprovisions the manager: the account is disabl
 
   // The CLI runs the same deprovision through the public API; a second one
   // changes nothing and says so (I1).
-  const signedIn = enform('admin', [
+  const signedIn = coforms('admin', [
     'login',
     '--username',
     ADMIN_EMAIL,
@@ -504,7 +504,7 @@ test('#267 ID-5 an administrator deprovisions the manager: the account is disabl
     ADMIN_PASSWORD,
   ])
   expect(signedIn.status, signedIn.stderr).toBe(0)
-  const again = enform('admin', ['admin', 'deprovision', manager.id])
+  const again = coforms('admin', ['admin', 'deprovision', manager.id])
   expect(again.status, again.stderr).toBe(0)
   expect(JSON.parse(again.stdout)).toMatchObject({
     ok: true,
@@ -557,9 +557,9 @@ test('#267 ID-5 the scheduled synchronization deprovisions a user the directory 
   }
   expect((await readInstance(owner.token, instances.left)).status.holder).toBeUndefined()
 
-  // Enabled again, one pass of `enform admin sync` provisions the person (ID-5).
+  // Enabled again, one pass of `coforms admin sync` provisions the person (ID-5).
   await setEnabled(leaver.id, true)
-  const synced = enformLocal(['admin', 'sync'])
+  const synced = coformsLocal(['admin', 'sync'])
   expect(synced.status, synced.stderr).toBe(0)
   expect(JSON.parse(synced.stdout)).toMatchObject({ ok: true, provisioned: [leaver.id] })
   const log = await wholeLog()

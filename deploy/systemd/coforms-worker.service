@@ -1,18 +1,18 @@
-# Issue #216, DE-3, ADR 0011: the server unit of a bare-metal installation.
-# It runs the one `enform` binary as the unprivileged `enform` user, reads the
-# configuration under /etc/enform, logs to the journal and drains on SIGTERM.
+# Issue #216, DE-3, ADR 0011, ADR 0013: the worker unit of a bare-metal
+# installation. It runs the same binary and reads the same configuration as the
+# server, as the same unprivileged user.
 [Unit]
-Description=enform server
+Description=coforms worker
 Documentation=https://github.com/4esv/enform
-After=network-online.target
+After=network-online.target coforms.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=enform
-Group=enform
-ExecStart=/usr/local/bin/enform serve --config /etc/enform/enform.toml
-EnvironmentFile=-/etc/enform/enform.env
+User=coforms
+Group=coforms
+ExecStart=/usr/local/bin/coforms worker --config /etc/coforms/coforms.toml
+EnvironmentFile=-/etc/coforms/coforms.env
 Restart=on-failure
 RestartSec=5s
 StopSignal=SIGTERM

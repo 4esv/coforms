@@ -1,9 +1,9 @@
-// Issue #38, S01, DF-1, DF-2, DF-4, DF-6, DX-3, I6, I7, I9, I14: the `enform`
+// Issue #38, S01, DF-1, DF-2, DF-4, DF-6, DX-3, I6, I7, I9, I14: the `coforms`
 // command. The command groups are `login`, `flow`, `grant`, `instance`, `task`,
 // `undo` and `log` (cli/README.md); this unit covers the `flow` commands:
 // `init`, `validate`, `pull`, `push`, `publish`, `diff` and `dry-run`. The CLI
 // is file-backed and in-process: it imports the engine and the local
-// `.enform/` store, and it never uses a server or the network. The CLI holds
+// `.coforms/` store, and it never uses a server or the network. The CLI holds
 // no correctness logic (A9); it parses the arguments, calls the engine,
 // persists the result and reports. Every command accepts `--json`. The command
 // names, flags, exit codes and `--json` output are a public surface (MVP.md
@@ -88,7 +88,7 @@ const CLI_DEPS: OperationDeps = { clock: () => 0, ids: () => 'cli' }
 const DRY_SOURCES: RunSources = { clock: () => 0, ids: () => '', sink: 'dry' }
 
 /**
- * Run one `enform` command line synchronously and return its exit code. The
+ * Run one `coforms` command line synchronously and return its exit code. The
  * result goes to stdout, an error to stderr; success is 0 and every error is 1
  * (MVP.md 9.1). This entry point serves the synchronous commands (`version`,
  * `help` and the `flow` group); an asynchronous command is refused rather than
@@ -102,7 +102,7 @@ export function main(argv: readonly string[]): number {
     const result = run(args, json, process.cwd())
     if (typeof result !== 'number') {
       throw new Error(
-        `${args[0] ?? 'this command'} runs asynchronously; run it through the enform bin`
+        `${args[0] ?? 'this command'} runs asynchronously; run it through the coforms bin`
       )
     }
     return result
@@ -111,7 +111,7 @@ export function main(argv: readonly string[]): number {
   }
 }
 
-/** Run one `enform` command line and await it: the `enform` bin entry point. */
+/** Run one `coforms` command line and await it: the `coforms` bin entry point. */
 export async function runCli(argv: readonly string[]): Promise<number> {
   const json = argv.includes('--json')
   const args = argv.filter((arg) => arg !== '--json')
@@ -126,7 +126,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 function fail(error: unknown, json: boolean): number {
   const message = error instanceof Error ? error.message : String(error)
   if (json) process.stdout.write(`${JSON.stringify({ ok: false, error: message })}\n`)
-  else process.stderr.write(`enform: ${message}\n`)
+  else process.stderr.write(`coforms: ${message}\n`)
   return 1
 }
 
@@ -161,7 +161,7 @@ function run(argv: readonly string[], json: boolean, cwd: string): number | Prom
 /** The `flow` commands that a signed-in person runs against the server (#258). */
 const REMOTE_FLOW_COMMANDS = new Set(['pull', 'push', 'publish', 'diff', 'dry-run'])
 
-/** The service commands that ADR 0011 gives the one `enform` binary. */
+/** The service commands that ADR 0011 gives the one `coforms` binary. */
 const SERVICE_COMMANDS = new Set(['init', 'serve', 'migrate', 'worker', 'admin', 'seed', 'doctor'])
 
 /** Dispatch the `flow` group, which is synchronous and file-backed. */
@@ -172,9 +172,9 @@ function runFlowGroup(
   json: boolean,
   cwd: string
 ): number | Promise<number> {
-  // Once a server is configured (`--server`, ENFORM_SERVER or the last
+  // Once a server is configured (`--server`, COFORMS_SERVER or the last
   // sign-in), the draft and the versions live there (#258, S01, DF-4);
-  // without one the local `.enform/` store serves an offline session.
+  // without one the local `.coforms/` store serves an offline session.
   if (action !== undefined && REMOTE_FLOW_COMMANDS.has(action)) {
     const server = serverOf(args.flags, process.env)
     if (server !== undefined) return runRemoteFlow(action, name, args, json, process.env, cwd)
@@ -419,7 +419,7 @@ function printHelp(): void {
       '  undo <event-seq> --instance <id> --reason <text>',
       '  log [--instance <id>] [--limit <n>]',
       '',
-      'Every command accepts --json. The server is --server, ENFORM_SERVER or the last sign-in.',
+      'Every command accepts --json. The server is --server, COFORMS_SERVER or the last sign-in.',
       '',
     ].join('\n')
   )
@@ -442,10 +442,10 @@ function runServiceCommand(
   throw new Error(`unknown command: ${group}`)
 }
 
-/** `enform init`: the walking skeleton of DE-1. */
+/** `coforms init`: the walking skeleton of DE-1. */
 async function commandInit(args: Args, json: boolean): Promise<number> {
   const usage =
-    'enform init --admin-email <email> --admin-password <password> [--smtp-url <url>] [--mail-from <address>] [--config <path>]'
+    'coforms init --admin-email <email> --admin-password <password> [--smtp-url <url>] [--mail-from <address>] [--config <path>]'
   const path = configPath(args.flags)
   const loaded = loadConfig(args.flags)
   // The refresh-token cipher needs one key per installation (#218). `init`
@@ -471,7 +471,7 @@ async function commandInit(args: Args, json: boolean): Promise<number> {
   return serveUntilStopped(config)
 }
 
-/** `enform serve`: refuse pending migrations unless `--auto-migrate` (ADR 0011). */
+/** `coforms serve`: refuse pending migrations unless `--auto-migrate` (ADR 0011). */
 async function commandServe(args: Args): Promise<number> {
   const config = loadConfig(args.flags)
   const pool = createPool(config.databaseUrl)
@@ -479,7 +479,7 @@ async function commandServe(args: Args): Promise<number> {
     const status = await migrationStatus(pool)
     if (status.pending.length > 0 && !has(args, '--auto-migrate')) {
       throw new Error(
-        `pending migrations: ${status.pending.join(', ')}; run enform migrate or pass --auto-migrate`
+        `pending migrations: ${status.pending.join(', ')}; run coforms migrate or pass --auto-migrate`
       )
     }
     if (status.pending.length > 0) await runMigrations(pool)
@@ -489,7 +489,7 @@ async function commandServe(args: Args): Promise<number> {
   return serveUntilStopped(config)
 }
 
-/** `enform migrate [--status]`: apply or report the migrations (DE-5, ADR 0011). */
+/** `coforms migrate [--status]`: apply or report the migrations (DE-5, ADR 0011). */
 async function commandMigrate(args: Args, json: boolean): Promise<number> {
   const config = loadConfig(args.flags)
   const pool = createPool(config.databaseUrl)
@@ -516,17 +516,17 @@ async function commandMigrate(args: Args, json: boolean): Promise<number> {
   }
 }
 
-/** `enform worker`: poll the outbox and timers until SIGTERM (ADR 0011, ADR 0013). */
+/** `coforms worker`: poll the outbox and timers until SIGTERM (ADR 0011, ADR 0013). */
 async function commandWorker(args: Args): Promise<number> {
   const config = loadConfig(args.flags)
   const worker = startWorker(config)
-  process.stderr.write('enform worker: delivering the outbox\n')
+  process.stderr.write('coforms worker: delivering the outbox\n')
   await waitForSignal(async () => worker.stop())
   return 0
 }
 
 /**
- * `enform admin create|rebuild|sync|deprovision`: the first administrator, the
+ * `coforms admin create|rebuild|sync|deprovision`: the first administrator, the
  * rebuild (ADR 0013), one directory synchronization pass (ID-5, #267), and
  * the deprovision of one user through the server (ID-5, #267).
  */
@@ -550,7 +550,7 @@ async function commandAdmin(
     }
   }
   if (action === 'create') {
-    const usage = 'enform admin create --admin-email <email> --admin-password <password>'
+    const usage = 'coforms admin create --admin-email <email> --admin-password <password>'
     const email = flagAny(args, ['--admin-email', '--email'], usage)
     const password = flagAny(args, ['--admin-password', '--password'], usage)
     const config = loadConfig(args.flags)
@@ -575,13 +575,13 @@ async function commandAdmin(
 }
 
 /**
- * `enform admin backup --out <file>`: write the log and the operational state
+ * `coforms admin backup --out <file>`: write the log and the operational state
  * beside it to one JSON file (DE-5, D3). The file is the portable backup of
  * an installation; `pg_dump` of the database is the other, and both are
  * documented in docs/operations.md.
  */
 async function commandBackup(args: Args, json: boolean): Promise<number> {
-  const file = flag(args, '--out', 'enform admin backup --out <file>')
+  const file = flag(args, '--out', 'coforms admin backup --out <file>')
   const config = loadConfig(args.flags)
   const pool = createPool(config.databaseUrl)
   try {
@@ -599,12 +599,12 @@ async function commandBackup(args: Args, json: boolean): Promise<number> {
 }
 
 /**
- * `enform admin restore <file>`: create the database when it is missing,
+ * `coforms admin restore <file>`: create the database when it is missing,
  * migrate it, load the backup into its empty log and rebuild the projections
  * (DE-5). A store that already holds a log is refused (I4).
  */
 async function commandRestore(args: Args, json: boolean): Promise<number> {
-  const file = required(args.positionals[2], 'enform admin restore <file> [--database-url <url>]')
+  const file = required(args.positionals[2], 'coforms admin restore <file> [--database-url <url>]')
   const config = loadConfig(args.flags)
   let backup: StoreBackup
   try {
@@ -613,7 +613,7 @@ async function commandRestore(args: Args, json: boolean): Promise<number> {
     throw new Error(`cannot read the backup ${file}: ${messageOf(error)}`)
   }
   if (backup.format !== 1 || !Array.isArray(backup.events)) {
-    throw new Error(`${file} is not an enform backup`)
+    throw new Error(`${file} is not a CoForms backup`)
   }
   await createDatabaseIfMissing(config.databaseUrl)
   const pool = createPool(config.databaseUrl)
@@ -623,7 +623,7 @@ async function commandRestore(args: Args, json: boolean): Promise<number> {
     report(
       json,
       { ok: true, file, events, version: backup.version, takenAt: backup.takenAt },
-      `restored ${events} event(s) from ${file} (taken by enform ${backup.version})`
+      `restored ${events} event(s) from ${file} (taken by CoForms ${backup.version})`
     )
     return 0
   } finally {
@@ -631,7 +631,7 @@ async function commandRestore(args: Args, json: boolean): Promise<number> {
   }
 }
 
-/** `enform seed demo|clear`: load or clear the demo organization (DE-4). */
+/** `coforms seed demo|clear`: load or clear the demo organization (DE-4). */
 async function commandSeed(action: string | undefined, args: Args, json: boolean): Promise<number> {
   if (action !== 'demo' && action !== 'clear') {
     throw new Error(`unknown seed command: ${action ?? ''}`.trim())
@@ -641,7 +641,7 @@ async function commandSeed(action: string | undefined, args: Args, json: boolean
   try {
     const status = await migrationStatus(pool)
     if (status.pending.length > 0) {
-      throw new Error(`pending migrations: ${status.pending.join(', ')}; run enform migrate`)
+      throw new Error(`pending migrations: ${status.pending.join(', ')}; run coforms migrate`)
     }
     if (action === 'demo') {
       const result = await seedDemo(config, pool)
@@ -678,7 +678,7 @@ async function confirmSeedClear(): Promise<boolean> {
 /** The text of `seed demo`: the credentials once and the flow URL (DE-4). */
 function demoText(result: Awaited<ReturnType<typeof seedDemo>>): string {
   if (result.alreadySeeded) {
-    return `demo seed: profile demo is already loaded (${result.records} record(s)); run enform seed clear first`
+    return `demo seed: profile demo is already loaded (${result.records} record(s)); run coforms seed clear first`
   }
   const lines = [
     `demo seed: profile demo run ${result.run ?? ''}`,
@@ -709,7 +709,7 @@ function clearText(result: Awaited<ReturnType<typeof clearDemo>>): string {
   return lines.join('\n')
 }
 
-/** `enform doctor`: check the configuration, the database, the identity provider and email (DE-5). */
+/** `coforms doctor`: check the configuration, the database, the identity provider and email (DE-5). */
 async function commandDoctor(args: Args, json: boolean): Promise<number> {
   const config = loadConfig(args.flags)
   const keyOk = validEncryptionKey(config.session.encryptionKey)
@@ -721,7 +721,7 @@ async function commandDoctor(args: Args, json: boolean): Promise<number> {
       ok: keyOk,
       detail: keyOk
         ? '32-byte key in base64'
-        : 'missing or not a 32-byte key in base64; run enform init or set session.encryptionKey',
+        : 'missing or not a 32-byte key in base64; run coforms init or set session.encryptionKey',
     },
   ]
 
@@ -767,7 +767,7 @@ async function commandDoctor(args: Args, json: boolean): Promise<number> {
 /** Serve until SIGTERM or SIGINT drains the server (DE-3). */
 async function serveUntilStopped(config: ReturnType<typeof loadConfig>): Promise<number> {
   const service = await serveHttp(config)
-  process.stderr.write(`enform: serving ${config.publicUrl} on ${config.httpAddr}\n`)
+  process.stderr.write(`coforms: serving ${config.publicUrl} on ${config.httpAddr}\n`)
   await waitForSignal(() => service.close())
   return 0
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/draft.edited@1.json",
-  "title": "enform draft.edited@1 event payload",
+  "title": "coforms draft.edited@1 event payload",
   "description": "The payload of a draft.edited@1 event (#256, ADR 0014, RT-3, FM-7, I1, D1). The starter changed the values a draft holds: one operation per edit, with the id the client chose, so a retry appends nothing (I1). The values merge over what the draft holds; the submit validates them (FM-4).",
   "type": "object",
   "additionalProperties": false,

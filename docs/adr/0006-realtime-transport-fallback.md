@@ -8,7 +8,7 @@
 
 ## Context
 
-enform runs over networks that are not reliable. RT-1 sets WebSocket as the primary transport, with a fallback order of Server-Sent Events, then polling, then offline, and requires the interface to always show the current mode. DX-2 requires a published message schema for the realtime protocol, with the client and the server agreeing the protocol version in the handshake. A4 requires that a screen shows the true state, or marks it pending, stale, offline or conflicted, and never shows an unconfirmed state as confirmed. Section 9.1 lists the realtime protocol as a public surface, versioned by an integer protocol version agreed in the handshake at `schemas/realtime/v<N>.json`, and section 9.3 requires the server to support the current protocol version and the previous one, and to tell older clients to reload.
+CoForms runs over networks that are not reliable. RT-1 sets WebSocket as the primary transport, with a fallback order of Server-Sent Events, then polling, then offline, and requires the interface to always show the current mode. DX-2 requires a published message schema for the realtime protocol, with the client and the server agreeing the protocol version in the handshake. A4 requires that a screen shows the true state, or marks it pending, stale, offline or conflicted, and never shows an unconfirmed state as confirmed. Section 9.1 lists the realtime protocol as a public surface, versioned by an integer protocol version agreed in the handshake at `schemas/realtime/v<N>.json`, and section 9.3 requires the server to support the current protocol version and the previous one, and to tell older clients to reload.
 
 ## Decision
 

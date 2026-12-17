@@ -55,7 +55,7 @@ function checkWith(file: string, content: string): Result {
 }
 
 beforeAll(() => {
-  copy = mkdtempSync(join(tmpdir(), 'enform-95-'))
+  copy = mkdtempSync(join(tmpdir(), 'coforms-95-'))
   for (const f of committableFiles()) {
     if (f.endsWith('.test.ts')) continue
     mkdirSync(join(copy, dirname(f)), { recursive: true })

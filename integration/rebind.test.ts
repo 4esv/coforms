@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #256, RT-6, S04, DF-2, DF-5, DF-6, A7, I4: a published change
 // reaches an open draft against the real stack. The administrator adds a
@@ -49,7 +49,7 @@ type Setup = {
   readonly dir: string
   readonly configPath: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly seed: SeedOutput
 }
 
@@ -59,12 +59,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-rebind-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-rebind-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',

@@ -345,16 +345,16 @@ function guiSources(step: Step, index: number, clock: StepClock): string {
   // The counters live in the tab's session storage, so a reload within one
   // gui step keeps minting the next id and the next time (RT-4, I6).
   const clocks = JSON.stringify(Array.from({ length: 64 }, (_, offset) => clock(index + offset)))
-  return `globalThis.__enformSources = (() => {
+  return `globalThis.__coformsSources = (() => {
     const read = (name, start) => Number(sessionStorage.getItem(name) ?? start)
     const bump = (name, start) => { const next = read(name, start) + 1; sessionStorage.setItem(name, String(next)); return next }
     const clocks = ${clocks}
     return {
-      clock: () => clocks[Math.min(bump('__enformClock', -1), clocks.length - 1)],
+      clock: () => clocks[Math.min(bump('__coformsClock', -1), clocks.length - 1)],
       // The step's time without advancing the clock: what the page labels
       // and compares with, so a read never consumes an operation's time (I6).
-      now: () => clocks[Math.min(read('__enformClock', -1) + 1, clocks.length - 1)],
-      ids: () => 'op-' + bump('__enformIds', ${index})${instanceIds}
+      now: () => clocks[Math.min(read('__coformsClock', -1) + 1, clocks.length - 1)],
+      ids: () => 'op-' + bump('__coformsIds', ${index})${instanceIds}
     }
   })()`
 }

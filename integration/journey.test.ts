@@ -18,11 +18,11 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #222, #218, ID-6, DE-1, DX-1, WF-1, AS-2, AC-4, I1, I4, I5, I8, ADR
 // 0012, ADR 0013: one instance runs through the real server on PostgreSQL and
-// Keycloak. `enform init` writes the configuration, migrates the store and
+// Keycloak. `coforms init` writes the configuration, migrates the store and
 // creates the first administrator; the test then uses HTTP only to create and
 // publish a two-step flow, start an instance, read it, claim and complete the
 // request, read the approval step, claim and complete it, read the done
@@ -103,7 +103,7 @@ type Setup = {
   readonly publicUrl: string
   readonly adminToken: string
   readonly adminId: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
 }
 
 let setup: Setup | undefined
@@ -124,13 +124,13 @@ let journey: Journey | undefined
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-journey-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-journey-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
+    const configPath = join(dir, 'coforms.toml')
 
-    const service = await startEnform(
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -186,7 +186,7 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) {
     throw setupError ?? new Error('integration: the shared setup did not run')
@@ -261,7 +261,7 @@ function eventCount(): number {
 /**
  * Append the outcome grant of the journey. This lane has no grant
  * configuration endpoint (issue #222), so the fixture appends them the way
- * `enform init` appends the administrator's grants: through the engine's
+ * `coforms init` appends the administrator's grants: through the engine's
  * `addGrant` and the store's `appendOperation`. The journey itself is HTTP
  * only.
  */
@@ -610,7 +610,7 @@ test('#222 I4 a second instance never appears in the first instance read', async
   expect(started.some((item) => item.instanceId === INSTANCE_ID)).toBe(false)
 })
 
-test('#222 I4 enform admin rebuild reproduces the instance projections', async () => {
+test('#222 I4 coforms admin rebuild reproduces the instance projections', async () => {
   const { configPath, databaseUrl } = requireSetup()
   const readBefore = await adminJson<InstanceView>(`/api/v1/instances/${INSTANCE_ID}`)
   const instancesBefore = queryDatabase(

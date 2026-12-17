@@ -1,7 +1,7 @@
 {
-  "realm": "enform-local",
+  "realm": "coforms-local",
   "enabled": true,
-  "displayName": "enform local directory (test)",
+  "displayName": "CoForms local directory (test)",
   "sslRequired": "none",
   "registrationAllowed": false,
   "rememberMe": true,
@@ -14,9 +14,9 @@
   "users": [],
   "clients": [
     {
-      "clientId": "enform",
-      "name": "enform",
-      "description": "The enform engine and web interface (ID-1, ID-6).",
+      "clientId": "coforms",
+      "name": "coforms",
+      "description": "The CoForms engine and web interface (ID-1, ID-6).",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -27,15 +27,15 @@
       "serviceAccountsEnabled": false,
       "consentRequired": false,
       "redirectUris": ["http://127.0.0.1:*", "http://localhost:*"],
-      "secret": "enform-dev-secret",
+      "secret": "coforms-dev-secret",
       "attributes": {
         "pkce.code.challenge.method": "S256"
       }
     },
     {
-      "clientId": "enform-cli",
-      "name": "enform CLI",
-      "description": "The enform command line (DX-3): a public client that signs in through the device authorization flow or a direct grant of the local directory.",
+      "clientId": "coforms-cli",
+      "name": "CoForms CLI",
+      "description": "The CoForms command line (DX-3): a public client that signs in through the device authorization flow or a direct grant of the local directory.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,

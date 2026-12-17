@@ -120,7 +120,7 @@ test('#OU-1 the PDF renders the visible form and history, not a hidden field or 
     'Call: lookup ok at 2023-11-14T22:13:21.000Z'
   )
   expect(text).not.toContain('body')
-  expect(text).toContain('enform - page 1 of 1')
+  expect(text).toContain('coforms - page 1 of 1')
 })
 
 test('#OU-1 the same input and clock give the same PDF bytes', () => {

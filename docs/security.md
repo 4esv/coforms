@@ -1,6 +1,6 @@
 # Security and privacy
 
-<!-- description: How enform authenticates, authorizes and protects data: OIDC sign-in, server-side sessions, scopes evaluated only in the engine, private drafts, sealed device copies, an append-only attributed log, redaction as the one deletion, and the rules sandbox. -->
+<!-- description: How CoForms authenticates, authorizes and protects data: OIDC sign-in, server-side sessions, scopes evaluated only in the engine, private drafts, sealed device copies, an append-only attributed log, redaction as the one deletion, and the rules sandbox. -->
 
 ## Sign-in
 
@@ -10,7 +10,7 @@ People and groups are identified by immutable directory IDs, never by names or e
 
 ## Sessions
 
-Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that `enform init` writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device's sealed drafts and their key.
+Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that `coforms init` writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device's sealed drafts and their key.
 
 ## Authorization
 

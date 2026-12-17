@@ -1,8 +1,8 @@
-# enform
+# CoForms
 
-<!-- description: enform is the open-source, self-hosted multiplayer form builder with steps, approvals and routing. People sign in once, act on their work and always know where a submission is. Developers use the same engine through an API, a CLI and plain files. -->
+<!-- description: CoForms is the open-source, self-hosted multiplayer form builder with steps, approvals and routing. People sign in once, act on their work and always know where a submission is. Developers use the same engine through an API, a CLI and plain files. -->
 
-enform is a self-hosted system for forms with steps, approvals and routing. A person starts a submission, the engine routes it to the right people, each of them acts on it, and everyone can see where it is and why. The same engine serves a web interface, an HTTP API, a command-line tool and plain JSON files, so a flow can be built by a coordinator in the browser or by a developer in a text editor, and both edit the same thing at the same time.
+CoForms is a self-hosted system for forms with steps, approvals and routing. A person starts a submission, the engine routes it to the right people, each of them acts on it, and everyone can see where it is and why. The same engine serves a web interface, an HTTP API, a command-line tool and plain JSON files, so a flow can be built by a coordinator in the browser or by a developer in a text editor, and both edit the same thing at the same time.
 
 ## What it does
 
@@ -33,4 +33,4 @@ enform is a self-hosted system for forms with steps, approvals and routing. A pe
 4. No work is lost, also on a bad network.
 5. No mysteries. All changes are visible, attributed and in order.
 
-The full scope, the axioms and the invariants are in the [MVP charter](../MVP.md), and the acceptance tests are the [user stories](../STORIES.md). enform is MIT licensed and developed in the open on [GitHub](https://github.com/4esv/enform).
+The full scope, the axioms and the invariants are in the [MVP charter](../MVP.md), and the acceptance tests are the [user stories](../STORIES.md). CoForms is MIT licensed and developed in the open on [GitHub](https://github.com/4esv/enform).

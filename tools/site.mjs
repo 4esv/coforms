@@ -17,7 +17,7 @@ import { parse as parseYaml } from 'yaml'
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPOSITORY_URL = 'https://github.com/4esv/enform'
 const DEFAULT_BASE_URL = 'https://4esv.github.io/enform/'
-const SITE_NAME = 'enform'
+const SITE_NAME = 'coforms'
 const TITLE_LIMIT = 70
 const DESCRIPTION_LIMIT = 160
 
@@ -108,7 +108,7 @@ function source(file, path, section, nav) {
 /** The ADR index page, built from the ADR sources. */
 function adrIndex(adrPages) {
   const rows = adrPages.map((page) => `- [${page.title}](${relative(REPO, page.file)})`).join('\n')
-  const markdown = `# Architecture decisions\n\n<!-- description: The accepted architecture decision records of enform, each with its context, the decision and its consequences: the store, the identity broker, the event model, realtime, local drafts, the rules sandbox and more. -->\n\nEach decision applies until a later record changes it. The records are numbered in the order they were accepted.\n\n${rows}\n`
+  const markdown = `# Architecture decisions\n\n<!-- description: The accepted architecture decision records of CoForms, each with its context, the decision and its consequences: the store, the identity broker, the event model, realtime, local drafts, the rules sandbox and more. -->\n\nEach decision applies until a later record changes it. The records are numbered in the order they were accepted.\n\n${rows}\n`
   return {
     file: join(REPO, 'docs', 'adr', 'index.md'),
     path: 'adr/',
@@ -147,7 +147,7 @@ function renderPage(src, byFile, root) {
   const url = `${root}${src.path}`
   const pageTitle =
     src.path === ''
-      ? 'enform: the open-source multiplayer form builder'
+      ? 'coforms: the open-source multiplayer form builder'
       : `${src.title} · ${SITE_NAME}`
   const html = layout({ src, body, description, url, root, pageTitle, byFile })
   return { ...src, description, url, html }
@@ -234,7 +234,7 @@ function rewriteHref(href, sourceDir, byFile, root, src) {
 /** The HTML document around one page's body. */
 function layout({ src, body, description, url, root, pageTitle, byFile }) {
   const nav = navigation(byFile, root, src)
-  const breadcrumbs = [{ name: 'enform', item: root }]
+  const breadcrumbs = [{ name: 'coforms', item: root }]
   if (src.section === 'adr' && src.path !== 'adr/') {
     breadcrumbs.push({ name: 'Architecture decisions', item: `${root}adr/` })
   }
@@ -270,7 +270,7 @@ function layout({ src, body, description, url, root, pageTitle, byFile }) {
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <header class="top">
-<a class="brand" href="${root}">enform</a>
+<a class="brand" href="${root}">coforms</a>
 <nav aria-label="Primary"><a href="${root}quick-setup/">Quick setup</a><a href="${root}concepts/">Concepts</a><a href="${root}cli/">CLI</a><a href="${root}api/">API</a><a href="${REPOSITORY_URL}" rel="noopener">GitHub</a></nav>
 </header>
 <div class="page">
@@ -281,7 +281,7 @@ ${nav}
 <article>
 ${body}</article>
 <footer class="foot">
-<p>enform is open source under the MIT license. <a href="${REPOSITORY_URL}/blob/main/${escapeHtml(relative(REPO, src.file))}" rel="noopener">Edit this page on GitHub</a>.</p>
+<p>coforms is open source under the MIT license. <a href="${REPOSITORY_URL}/blob/main/${escapeHtml(relative(REPO, src.file))}" rel="noopener">Edit this page on GitHub</a>.</p>
 </footer>
 </main>
 </div>
@@ -351,7 +351,7 @@ function articleJsonLd(src, url, description, breadcrumbs) {
         description,
         url,
         isPartOf: { '@type': 'WebSite', name: SITE_NAME },
-        author: { '@type': 'Organization', name: 'enform contributors', url: REPOSITORY_URL },
+        author: { '@type': 'Organization', name: 'coforms contributors', url: REPOSITORY_URL },
       },
       {
         '@type': 'BreadcrumbList',
@@ -380,7 +380,7 @@ function notFound(root, pages) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found · enform</title>
+<title>Page not found · coforms</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="${root}assets/site.css">
 </head>

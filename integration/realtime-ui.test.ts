@@ -7,7 +7,7 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { passwordToken } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #260, RT-1, RT-2, A4, S09: the realtime interface in Chromium. Sam
 // opens his request: the header shows the transport mode, Live on the
@@ -41,7 +41,7 @@ type Setup = {
   readonly config: TestConfig
   readonly dir: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly seed: SeedOutput
 }
@@ -52,12 +52,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-realtime-ui-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-realtime-ui-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',

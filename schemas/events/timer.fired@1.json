@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/timer.fired@1.json",
-  "title": "enform timer.fired@1 event payload",
+  "title": "coforms timer.fired@1 event payload",
   "description": "The payload of a timer.fired@1 event (S12, SE-3, SE-4, SE-5, I2, I3, I4). The worker claims one due timer row and records its firing with the timer id, the task it belongs to and the one outbox entry that the timer carries, so the firing and its side effect commit in one event (I2). An escalation also records the assignees that its targets resolved to at the firing time, including a directory group, so a rebuild reproduces the add from the log (SE-4, AS-4, I4, I13). The projection marks the row fired in the same transaction, so a fired timer never fires again (I3).",
   "type": "object",
   "additionalProperties": false,

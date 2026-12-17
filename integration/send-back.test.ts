@@ -13,10 +13,10 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #236, S11, WF-3, AC-4, I4, I5, I8, I12, I14: the send-back journey
-// against the real Compose stack. `enform seed demo` loads the demo cast, the
+// against the real Compose stack. `coforms seed demo` loads the demo cast, the
 // flow and the in-flight instances. Dr. Okafor, who holds the advisor step,
 // returns it to `request` with a comment. Sam sees the task and the comment at
 // `request`, resubmits, and the instance goes back to the advisor, where
@@ -82,7 +82,7 @@ type Setup = {
   readonly configPath: string
   readonly databaseUrl: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly seed: SeedOutput
 }
@@ -93,12 +93,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-send-back-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-send-back-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -149,7 +149,7 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) throw setupError ?? new Error('integration: the setup did not run')
   return setup

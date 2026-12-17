@@ -19,7 +19,7 @@ const IV_BYTES = 12
 export const ENCRYPTION_KEY_BYTES = 32
 
 /**
- * A fresh 32-byte key in base64, for `enform init` when the configuration has
+ * A fresh 32-byte key in base64, for `coforms init` when the configuration has
  * none. The key is random per installation, so two installations never share
  * one.
  */
@@ -28,7 +28,7 @@ export function newEncryptionKey(): string {
 }
 
 /**
- * Whether a configuration value is a 32-byte key in base64. `enform doctor`
+ * Whether a configuration value is a 32-byte key in base64. `coforms doctor`
  * checks it, and the session code treats an invalid key as absent.
  */
 export function validEncryptionKey(value: string): boolean {

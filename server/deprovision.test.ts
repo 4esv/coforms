@@ -200,7 +200,7 @@ test('#267 ID-5 a deprovision disables the account, releases the held task with 
     released: [{ instanceId: 'inst-1', step: 'advisor' }],
   })
   // The identity provider holds the account disabled (ID-6).
-  expect(directoryCalls).toContain(`PUT /admin/realms/enform-local/users/${OKAFOR}`)
+  expect(directoryCalls).toContain(`PUT /admin/realms/coforms-local/users/${OKAFOR}`)
   // The release and the account record are on the log, attributed to Dana
   // (I14), the release with the reason (WF-5).
   expect(appended.map((operation) => operation.type)).toEqual([TASK_RELEASED, USER_DEPROVISIONED])

@@ -9,7 +9,7 @@
 // state and a page offline shows the last one it saw, marked as such by the
 // transport mode (A4).
 
-const CACHE = 'enform-shell-v1'
+const CACHE = 'coforms-shell-v1'
 
 /** Whether a request is one the worker serves from the cache when offline. */
 function cacheable(request) {

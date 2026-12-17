@@ -7,7 +7,7 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #246, S15, VT-2, VT-5, VT-6, I4, I8, I12: the instance timeline, the
 // global change feed and the tracker times against the real Compose stack and
@@ -99,7 +99,7 @@ type Setup = {
   readonly dir: string
   readonly configPath: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly seed: SeedOutput
 }
@@ -110,12 +110,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-timeline-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-timeline-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',

@@ -11,13 +11,13 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #266, DE-5, DE-2, I4, D3: the documented operating procedures, run
-// against the real stack. `enform doctor` reports the version with its
-// checks; `enform migrate` is idempotent, so an upgrade runs it on a migrated
-// store without harm; `enform admin backup` writes the log and the
-// operational state beside it to one file, and `enform admin restore` loads
+// against the real stack. `coforms doctor` reports the version with its
+// checks; `coforms migrate` is idempotent, so an upgrade runs it on a migrated
+// store without harm; `coforms admin backup` writes the log and the
+// operational state beside it to one file, and `coforms admin restore` loads
 // that file into an empty store and rebuilds the projections, so the restored
 // store answers exactly like the one that was backed up. A restore into a
 // store that already holds a log is refused, because the log is append-only
@@ -34,10 +34,10 @@ type Setup = {
   readonly configPath: string
   readonly databaseUrl: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
 }
 
-/** The JSON body of `enform doctor --json`. */
+/** The JSON body of `coforms doctor --json`. */
 type DoctorOutput = {
   readonly ok: boolean
   readonly version?: string
@@ -48,7 +48,7 @@ type DoctorOutput = {
   }[]
 }
 
-/** The JSON body of `enform admin backup --json` and `enform admin restore --json`. */
+/** The JSON body of `coforms admin backup --json` and `coforms admin restore --json`. */
 type BackupOutput = {
   readonly ok: boolean
   readonly file?: string
@@ -62,12 +62,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-ops-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-ops-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',

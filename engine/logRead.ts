@@ -7,7 +7,7 @@
 // changes of the flows it holds `instance.timeline` on (VT-5), and everything
 // with `org.grants` on `org`. An event that names neither an instance nor a
 // flow (a principal update, a seed clear) is the organization's and needs
-// `org.grants`. A filter by instance and a limit serve `enform log --instance
+// `org.grants`. A filter by instance and a limit serve `coforms log --instance
 // <id> --limit <n>` (S16, DX-3). The function is pure and deterministic (I6).
 
 import { authorize, type Grant } from './authorize.js'

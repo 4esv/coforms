@@ -1,6 +1,6 @@
-# enform: Stories
+# CoForms: Stories
 
-This document describes the golden paths of enform from the point of view of each person. Each story is an acceptance test. A requirement in `MVP.md` is done only when each story that cites it passes.
+This document describes the golden paths of CoForms from the point of view of each person. Each story is an acceptance test. A requirement in `MVP.md` is done only when each story that cites it passes.
 
 Each story has two layers:
 
@@ -122,7 +122,7 @@ The cast are people, not roles. Their grants give their capabilities.
 
 | Person | Situation | Grants (example) |
 |---|---|---|
-| Dana | Developer. Maintains enform at the institution. | `org.grants`, `org.connectors`, `org.teams`, `org.impersonate`, and `flow.build` on all flows |
+| Dana | Developer. Maintains CoForms at the institution. | `org.grants`, `org.connectors`, `org.teams`, `org.impersonate`, and `flow.build` on all flows |
 | Priya | Department coordinator. Owns the overload flow. | On `course-overload`: `flow.edit`, `flow.dryrun`, `instance.read`, `instance.timeline`, `task.reassign` |
 | Sam | Student. | `instance.start` on `course-overload`, through the group `All-Students` |
 | Dr. Okafor | Advisor of Sam. | Target of step `advisor` by field. `step.outcome:approve` and `step.outcome:send_back` on that step. |
@@ -152,13 +152,13 @@ All stories use one flow, so that they share fixtures.
 **Engine path**
 
 ```sh
-enform login                                   # SSO device flow
-enform flow init course-overload               # writes course-overload.flow.json in canonical form
+coforms login                                   # SSO device flow
+coforms flow init course-overload               # writes course-overload.flow.json in canonical form
 # edit the file
-enform flow validate course-overload.flow.json # schema, rule compilation, target resolution
-enform flow push course-overload.flow.json     # file differences become operations on the draft
-enform flow dry-run course-overload --data fixtures/sam.json --as sam --as okafor --as lee
-enform flow publish course-overload            # version 1, hash a1b2c3
+coforms flow validate course-overload.flow.json # schema, rule compilation, target resolution
+coforms flow push course-overload.flow.json     # file differences become operations on the draft
+coforms flow dry-run course-overload --data fixtures/sam.json --as sam --as okafor --as lee
+coforms flow publish course-overload            # version 1, hash a1b2c3
 ```
 
 **Interface path.** Dana creates the flow in the builder. She adds sections, fields and steps. She does a dry run from the builder toolbar. She publishes.
@@ -181,13 +181,13 @@ enform flow publish course-overload            # version 1, hash a1b2c3
 **Engine path**
 
 ```sh
-enform grant add group:All-Students   instance.start         flow:course-overload
-enform grant add user:lee             step.outcome:approve,step.outcome:reject flow:course-overload/step:registrar
-enform grant add user:ana             step.outcome:approve,step.outcome:reject flow:course-overload/step:registrar
-enform grant add group:CS-Chairs      step.outcome:approve,step.outcome:send_back flow:course-overload/step:chair
-enform grant add user:jordan          step.outcome:send_back flow:course-overload/step:registrar
-enform grant add user:priya           flow.edit,flow.dryrun,instance.read,instance.timeline,task.reassign flow:course-overload
-enform grant list flow:course-overload
+coforms grant add group:All-Students   instance.start         flow:course-overload
+coforms grant add user:lee             step.outcome:approve,step.outcome:reject flow:course-overload/step:registrar
+coforms grant add user:ana             step.outcome:approve,step.outcome:reject flow:course-overload/step:registrar
+coforms grant add group:CS-Chairs      step.outcome:approve,step.outcome:send_back flow:course-overload/step:chair
+coforms grant add user:jordan          step.outcome:send_back flow:course-overload/step:registrar
+coforms grant add user:priya           flow.edit,flow.dryrun,instance.read,instance.timeline,task.reassign flow:course-overload
+coforms grant list flow:course-overload
 ```
 
 **Interface path.** The flow has a Sharing panel. Presets such as "Approver" fill in scopes. The panel shows the stored result as a list of scopes.
@@ -209,10 +209,10 @@ enform grant list flow:course-overload
 **Engine path**
 
 ```sh
-enform flow pull course-overload
+coforms flow pull course-overload
 # edit a label and add an option
-enform flow push course-overload.flow.json
-enform flow publish course-overload   # allowed: edit-class changes only
+coforms flow push course-overload.flow.json
+coforms flow publish course-overload   # allowed: edit-class changes only
 ```
 
 **Interface path.** Priya opens the builder. Structural controls are disabled for her. She edits the label in place and adds the option. If Dana is in the flow, Priya sees the cursor of Dana. Priya publishes.
@@ -235,9 +235,9 @@ enform flow publish course-overload   # allowed: edit-class changes only
 
 ```sh
 # add the required field reason_category to the request step
-enform flow push course-overload.flow.json
-enform flow diff course-overload --from v1 --to draft
-enform flow publish course-overload   # version 2
+coforms flow push course-overload.flow.json
+coforms flow diff course-overload --from v1 --to draft
+coforms flow publish course-overload   # version 2
 ```
 
 **Interface path.** Dana adds the field and publishes. Sam has an open draft on v1. He sees a notice: "This form changed. One new field needs your answer."
@@ -262,8 +262,8 @@ enform flow publish course-overload   # version 2
 ```
 
 ```sh
-enform flow dry-run course-overload --data fixtures/overload-2.json   # chair: skipped
-enform flow dry-run course-overload --data fixtures/overload-4.json   # chair: active
+coforms flow dry-run course-overload --data fixtures/overload-2.json   # chair: skipped
+coforms flow dry-run course-overload --data fixtures/overload-4.json   # chair: active
 ```
 
 **Interface path.** The step settings have a condition builder: "Skip this step when [Overload credits] [≤] [2]". The dry-run panel shows the skipped step in grey, with the reason.
@@ -285,9 +285,9 @@ enform flow dry-run course-overload --data fixtures/overload-4.json   # chair: a
 **Engine path**
 
 ```sh
-enform instance start course-overload --data fixtures/sam.json   # creates a draft
-enform instance submit <id>
-enform instance show <id>   # state: in progress; step: advisor; holder: Dr. Okafor (unopened)
+coforms instance start course-overload --data fixtures/sam.json   # creates a draft
+coforms instance submit <id>
+coforms instance show <id>   # state: in progress; step: advisor; holder: Dr. Okafor (unopened)
 ```
 
 **Interface path.** Sam opens a link while he is not signed in. SSO signs him in and returns him to the form. As he types, each field shows "Saved on this device", then "Synced". He submits. The step tracker shows "Waiting for Dr. Okafor. Not opened."
@@ -330,7 +330,7 @@ The `gui` path of the scenario covers the whole story: the start page is local f
 **Engine path**
 
 ```sh
-enform flow dry-run course-overload --data fixtures/sam.json --explain-routing
+coforms flow dry-run course-overload --data fixtures/sam.json --explain-routing
 # advisor   → field:advisor          → user:okafor (resolved at creation)
 # registrar → team:registrar-office  → lee, ana, jordan (resolved live)
 ```
@@ -354,9 +354,9 @@ enform flow dry-run course-overload --data fixtures/sam.json --explain-routing
 **Engine path**
 
 ```sh
-enform task list --available
-enform task claim <task>
-enform task complete <task> --outcome approve --comment "Within policy"
+coforms task list --available
+coforms task claim <task>
+coforms task complete <task> --outcome approve --comment "Within policy"
 ```
 
 **Interface path.** The Available tab of Lee shows the task as unopened. To open the task does not claim it. Ana can open it at the same time. She sees "Lee is viewing". Lee selects Claim, then Approve.
@@ -378,8 +378,8 @@ enform task complete <task> --outcome approve --comment "Within policy"
 **Engine path**
 
 ```sh
-enform task show <task>          # claimed by lee, idle 2 days; takeover: allowed after PT4H
-enform task takeover <task> --reason "Lee is out until 10/19"
+coforms task show <task>          # claimed by lee, idle 2 days; takeover: allowed after PT4H
+coforms task takeover <task> --reason "Lee is out until 10/19"
 ```
 
 **Interface path.** The task shows "Claimed by Lee. Idle 2 days." Ana selects Take over and types a reason. The task is now hers. Lee gets a notification.
@@ -402,8 +402,8 @@ enform task takeover <task> --reason "Lee is out until 10/19"
 **Engine path**
 
 ```sh
-enform task complete <task> --outcome send_back --to request --comment "Attach your degree audit"
-enform instance show <id>   # step: request (revision 2); holder: sam
+coforms task complete <task> --outcome send_back --to request --comment "Attach your degree audit"
+coforms instance show <id>   # step: request (revision 2); holder: sam
 ```
 
 **Interface path.** Dr. Okafor selects Send back, selects the step and writes a note. Sam gets an email. The request shows in his inbox, with the note above the form. When he submits again, Dr. Okafor sees revision 1 and revision 2 in the timeline.
@@ -423,8 +423,8 @@ enform instance show <id>   # step: request (revision 2); holder: sam
 **Engine path**
 
 ```sh
-enform flow dry-run course-overload --data fixtures/sam.json --advance P1D   # reminder captured
-enform flow dry-run course-overload --data fixtures/sam.json --advance P3D   # escalation adds CS-Chairs
+coforms flow dry-run course-overload --data fixtures/sam.json --advance P1D   # reminder captured
+coforms flow dry-run course-overload --data fixtures/sam.json --advance P3D   # escalation adds CS-Chairs
 ```
 
 **Interface path.** The dry-run panel shows a simulated clock. The reminder and the escalation email show in the preview inbox. In live, the step tracker shows "Due Friday. Reminder sent Wednesday."
@@ -444,8 +444,8 @@ enform flow dry-run course-overload --data fixtures/sam.json --advance P3D   # e
 **Engine path**
 
 ```sh
-enform instance withdraw <id> --reason "Dropped a class"     # Sam, own instance
-enform instance cancel <id> --reason "Duplicate of #4411"    # Priya, instance.cancel
+coforms instance withdraw <id> --reason "Dropped a class"     # Sam, own instance
+coforms instance cancel <id> --reason "Duplicate of #4411"    # Priya, instance.cancel
 ```
 
 **Interface path.** Sam has a Withdraw button on his own instance. Priya has a Cancel action. Both ask for a reason.
@@ -467,7 +467,7 @@ enform instance cancel <id> --reason "Duplicate of #4411"    # Priya, instance.c
 **Engine path**
 
 ```sh
-enform instance show <id>
+coforms instance show <id>
 # step 3 of 4: registrar. Claimed by Ana 2 hours ago. Due Thursday.
 ```
 
@@ -490,10 +490,10 @@ enform instance show <id>
 **Engine path**
 
 ```sh
-enform instance timeline <id> --with-changes
+coforms instance timeline <id> --with-changes
 # 15:12  dana    flow course-overload: edited routing for step registrar (v4 to v5)
 # 15:20  system  instance 4412: task registrar to Unroutable (team empty)
-enform flow diff course-overload --from v4 --to v5
+coforms flow diff course-overload --from v4 --to v5
 ```
 
 **Interface path.** The instance timeline has the toggle "Show changes to this flow". It puts configuration changes between the instance events, in strict order. Each change links to its difference.
@@ -513,8 +513,8 @@ enform flow diff course-overload --from v4 --to v5
 **Engine path**
 
 ```sh
-enform log --instance <id> --limit 5
-enform undo <event-id> --reason "Approved the wrong request"
+coforms log --instance <id> --limit 5
+coforms undo <event-id> --reason "Approved the wrong request"
 ```
 
 **Interface path.** A notification shows "Approved. Undo." After the notification closes, Undo stays available in the timeline, for the period that the flow allows.

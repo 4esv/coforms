@@ -15,7 +15,7 @@ import { fromView, type StateView, toView } from './scenario.js'
 // Issue #25, STORIES.md Golden path: the harness CLI. One operation goes in
 // through the engine, and the resulting state comes out, so cli mode runs the
 // same steps as api mode and the two modes must be equal. It is harness
-// infrastructure, not the release `enform` CLI (a later milestone): one
+// infrastructure, not the release `coforms` CLI (a later milestone): one
 // operation in, one state out, no network. The caller supplies the clock and
 // the IDs in the operation itself, so the result is deterministic (I6).
 //

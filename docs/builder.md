@@ -1,6 +1,6 @@
 # The builder
 
-<!-- description: Design a flow in the browser with enform's multiplayer builder: steps, sections, fields and conditions, sharing with presets, a dry run with a simulated clock, the version difference, and publishing. -->
+<!-- description: Design a flow in the browser with CoForms's multiplayer builder: steps, sections, fields and conditions, sharing with presets, a dry run with a simulated clock, the version difference, and publishing. -->
 
 The builder is where a flow is designed in the browser. It edits the draft of one flow through the same public API that the CLI uses, and the engine decides what is valid, who may change what, and what a publication records. Open it from the flows list, or at `/?flow=<slug>&builder=1`.
 
@@ -67,4 +67,4 @@ The builder shows the published versions with their content hashes and, for each
 
 ## The same flow as a file
 
-Everything the builder does, the CLI does from a file: `enform flow pull` writes the draft in its canonical form, `enform flow push` turns the file's differences into operations, `enform flow diff` shows the difference between versions, `enform flow dry-run` runs the dry run, and `enform flow publish` publishes. A developer and a coordinator edit the same draft; neither blocks the other. See the [CLI reference](cli.md).
+Everything the builder does, the CLI does from a file: `coforms flow pull` writes the draft in its canonical form, `coforms flow push` turns the file's differences into operations, `coforms flow diff` shows the difference between versions, `coforms flow dry-run` runs the dry run, and `coforms flow publish` publishes. A developer and a coordinator edit the same draft; neither blocks the other. See the [CLI reference](cli.md).

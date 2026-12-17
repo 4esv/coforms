@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { passwordToken } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #260, RT-1, RT-2, DX-2, I4, I8, ADR 0006: the realtime channel
 // against the real stack. Sam opens a WebSocket with his bearer credential,
@@ -38,7 +38,7 @@ type Setup = {
   readonly config: TestConfig
   readonly dir: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly seed: SeedOutput
 }
 
@@ -48,12 +48,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-realtime-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-realtime-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',

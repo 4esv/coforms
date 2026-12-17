@@ -1,7 +1,7 @@
 // Issue #216, ID-1, ID-4, ID-5, ID-6, ADR 0005, ADR 0012: the Keycloak client.
 // Keycloak is the only identity provider. Its built-in user store is the
 // default directory, and the immutable principal id is the Keycloak subject
-// (`sub`), never a name or an email address. enform stores no credentials; the
+// (`sub`), never a name or an email address. coforms stores no credentials; the
 // administrator path calls the Keycloak Admin API with a dedicated credential.
 
 import { randomInt } from 'node:crypto'
@@ -302,7 +302,7 @@ export async function ensureAdministrator(
   input: AdministratorInput
 ): Promise<string> {
   const token = await adminToken(config)
-  const firstName = input.firstName ?? 'Enform'
+  const firstName = input.firstName ?? 'CoForms'
   const lastName = input.lastName ?? 'Administrator'
   const existing = await findUser(config, token, input.email)
   const representation = {
@@ -330,7 +330,7 @@ export async function ensureAdministrator(
  * Create one user in the local realm with a generated temporary password
  * (ID-6, DE-1, ADR 0012). The user is enabled and email-verified with no
  * required action, so the password signs the user in immediately. The
- * password is returned once to the caller and enform stores it never. A
+ * password is returned once to the caller and coforms stores it never. A
  * directory that already holds the email address throws
  * `DirectoryUserExistsError`. An invite email is not sent: the mail transport
  * arrives with SE-1 and SE-2.

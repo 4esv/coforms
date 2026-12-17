@@ -60,4 +60,4 @@ Each instance has a timeline: every event in order, with the actor and the time,
 
 ## From the terminal
 
-The same actions are CLI commands: `enform task list|show|claim|complete|takeover|release|reassign`, `enform instance start|edit|submit|show|timeline|withdraw|cancel|undo`, `enform undo <event-seq>` and `enform log`. See the [CLI reference](cli.md).
+The same actions are CLI commands: `coforms task list|show|claim|complete|takeover|release|reassign`, `coforms instance start|edit|submit|show|timeline|withdraw|cancel|undo`, `coforms undo <event-seq>` and `coforms log`. See the [CLI reference](cli.md).

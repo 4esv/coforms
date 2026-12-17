@@ -1,4 +1,4 @@
-# 0011: One enform binary, explicit configuration, and Unix service integration
+# 0011: One CoForms binary, explicit configuration, and Unix service integration
 
 | Field | Value |
 |---|---|
@@ -12,13 +12,13 @@ The only HTTP server today is the test harness. The compose server and worker im
 
 ## Decision
 
-One executable, `enform`, with subcommands `serve`, `worker`, `migrate`, `admin`, `seed`, `doctor` and `version`. There is no `enformd`. Configuration is the file `/etc/enform/enform.toml`, the `ENFORM_*` environment and command-line flags; precedence is flag, environment, file, default. Migrations are embedded and versioned, and `migrate` runs them. `serve` refuses to start with pending migrations unless `--auto-migrate`.
+One executable, `coforms`, with subcommands `serve`, `worker`, `migrate`, `admin`, `seed`, `doctor` and `version`. There is no `coformsd`. Configuration is the file `/etc/coforms/coforms.toml`, the `COFORMS_*` environment and command-line flags; precedence is flag, environment, file, default. Migrations are embedded and versioned, and `migrate` runs them. `serve` refuses to start with pending migrations unless `--auto-migrate`.
 
-Health is at `/healthz` and `/readyz`; the version is at `/version`. SIGTERM drains the server and exits 0. Logs go to stderr. The repository ships `enform.service` and `enform-worker.service`, both running the same binary as an unprivileged user with `Restart=on-failure` and hardening directives. One container image provides both commands. TLS terminates at the edge, and the repository ships an example.
+Health is at `/healthz` and `/readyz`; the version is at `/version`. SIGTERM drains the server and exits 0. Logs go to stderr. The repository ships `coforms.service` and `coforms-worker.service`, both running the same binary as an unprivileged user with `Restart=on-failure` and hardening directives. One container image provides both commands. TLS terminates at the edge, and the repository ships an example.
 
 ## Alternatives
 
-- **A separate `enformd` daemon plus a CLI.** Rejected. It creates two artifacts and duplicated code, and systemd manages either shape equally well.
+- **A separate `coformsd` daemon plus a CLI.** Rejected. It creates two artifacts and duplicated code, and systemd manages either shape equally well.
 - **A separate admin binary.** Rejected for the same reason.
 - **Environment-only configuration.** Rejected. A file is reviewable in version control and in deployment, and systemd can read it directly.
 - **Auto-migrate on every start by default.** Rejected. A schema change should be a deliberate step. Tiny installations get an explicit opt-in.

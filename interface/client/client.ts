@@ -591,7 +591,7 @@ export interface DeprovisionResult {
  * The user that `createUser` created, with the one-time credential (ID-6, ADR 0012). It carries
  * the `DirectoryUser` fields plus `temporaryPassword`, which the server returns once and logs
  * never. The user is enabled and email-verified with no required action, so the password signs
- * the user in immediately; enform stores no credential.
+ * the user in immediately; coforms stores no credential.
  */
 export interface CreatedUser {
   readonly id: ActorId
@@ -604,7 +604,7 @@ export interface CreatedUser {
 }
 
 /**
- * One user to create in the local directory (ID-6, ADR 0012). enform creates the user through
+ * One user to create in the local directory (ID-6, ADR 0012). coforms creates the user through
  * the identity provider's admin API with its service account, because it stores no credentials;
  * there is no self-signup (ID-6).
  */

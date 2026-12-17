@@ -5,7 +5,7 @@
 // a user is deprovisioned their claimed tasks go back to the pool. The
 // triggers, sign-in (ID-1, OIDC) and a schedule, are not part of this engine;
 // the synchronization is a pure function of an injected directory (I6), so the
-// same directory always gives the same enform membership. AS-4 makes a group
+// same directory always gives the same CoForms membership. AS-4 makes a group
 // and a team resolve live through that membership, so a member who joined is
 // included with no new publication. A deprovision is an engine change: it
 // releases every task that the deprovisioned user holds through the same
@@ -86,11 +86,11 @@ export type DeprovisionResult = {
 }
 
 /**
- * Synchronize the enform membership with the directory (ID-5, ID-4, I6). The
+ * Synchronize the CoForms membership with the directory (ID-5, ID-4, I6). The
  * sync makes the membership equal to the directory: every principal resolves
  * to the members that the directory holds now, so a member who joined is
  * present and a member who left is absent. A principal that the directory no
- * longer holds, a deprovisioned user, resolves to nobody. The canonical enform
+ * longer holds, a deprovisioned user, resolves to nobody. The canonical coforms
  * membership is a pure function of the directory (I6), so `current`, the
  * membership that the sync replaces, never narrows the result, and two syncs
  * of the same directory agree.

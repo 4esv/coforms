@@ -54,16 +54,16 @@ jobs:
 
       - name: Run the integration suite
         env:
-          ENFORM_TEST_DATABASE_URL: >-
-            postgres://enform:enform@127.0.0.1:5432/enform
-          ENFORM_TEST_KEYCLOAK_URL: http://127.0.0.1:8081
-          ENFORM_TEST_KEYCLOAK_REALM: enform-local
-          ENFORM_TEST_KEYCLOAK_ADMIN: admin
-          ENFORM_TEST_KEYCLOAK_ADMIN_PASSWORD: admin
-          ENFORM_TEST_CLIENT_ID: enform
-          ENFORM_TEST_CLIENT_SECRET: enform-dev-secret
-          ENFORM_TEST_SMTP_URL: smtp://127.0.0.1:1025
-          ENFORM_MAIL_FROM: enform@test.local
+          COFORMS_TEST_DATABASE_URL: >-
+            postgres://coforms:coforms@127.0.0.1:5432/coforms
+          COFORMS_TEST_KEYCLOAK_URL: http://127.0.0.1:8081
+          COFORMS_TEST_KEYCLOAK_REALM: coforms-local
+          COFORMS_TEST_KEYCLOAK_ADMIN: admin
+          COFORMS_TEST_KEYCLOAK_ADMIN_PASSWORD: admin
+          COFORMS_TEST_CLIENT_ID: coforms
+          COFORMS_TEST_CLIENT_SECRET: coforms-dev-secret
+          COFORMS_TEST_SMTP_URL: smtp://127.0.0.1:1025
+          COFORMS_MAIL_FROM: coforms@test.local
         run: make integration
 
       - name: Changelog rule (MVP.md 9.5)

@@ -107,11 +107,11 @@ async function scheduledSync(pool: Pool, config: Config, stopped: () => boolean)
       const report = await syncDirectory(pool, config, Date.now())
       if (report.deprovisioned.length > 0 || report.provisioned.length > 0) {
         process.stderr.write(
-          `enform worker: directory sync deprovisioned ${report.deprovisioned.length} and provisioned ${report.provisioned.length} account(s)\n`
+          `coforms worker: directory sync deprovisioned ${report.deprovisioned.length} and provisioned ${report.provisioned.length} account(s)\n`
         )
       }
     } catch (error) {
-      process.stderr.write(`enform worker: directory sync failed: ${messageOf(error)}\n`)
+      process.stderr.write(`coforms worker: directory sync failed: ${messageOf(error)}\n`)
     }
     due = Date.now() + interval
   }
@@ -136,7 +136,7 @@ async function run(
       // directory and records the members on the event (I4, I13).
       await fireDueTimers(pool, Date.now(), 20, await groupMembers())
     } catch (error) {
-      process.stderr.write(`enform worker: ${messageOf(error)}\n`)
+      process.stderr.write(`coforms worker: ${messageOf(error)}\n`)
       await delay(POLL_INTERVAL_MS)
       continue
     }
@@ -144,7 +144,7 @@ async function run(
       if (!reported) {
         const queued = await queuedCount(pool)
         process.stderr.write(
-          `enform worker: SMTP is not configured; ${queued} side effect(s) stay queued\n`
+          `coforms worker: SMTP is not configured; ${queued} side effect(s) stay queued\n`
         )
         reported = true
       }
@@ -157,7 +157,7 @@ async function run(
       for (const row of batch) await deliver(pool, mailer, row)
       if (batch.length === 0) await delay(POLL_INTERVAL_MS)
     } catch (error) {
-      process.stderr.write(`enform worker: ${messageOf(error)}\n`)
+      process.stderr.write(`coforms worker: ${messageOf(error)}\n`)
       await delay(POLL_INTERVAL_MS)
     }
   }
@@ -227,18 +227,18 @@ async function deliver(pool: Pool, mailer: Mailer, row: OutboxRow): Promise<void
   if (row.recipient === undefined) {
     await markFailed(pool, row, 'the recipient has no email address in the directory', Date.now())
     process.stderr.write(
-      `enform worker: ${row.effect} ${row.id} failed: the recipient has no email address\n`
+      `coforms worker: ${row.effect} ${row.id} failed: the recipient has no email address\n`
     )
     return
   }
   try {
     await mailer.send(row)
     await markSent(pool, row.id, Date.now())
-    process.stderr.write(`enform worker: sent ${row.effect} ${row.id}\n`)
+    process.stderr.write(`coforms worker: sent ${row.effect} ${row.id}\n`)
   } catch (error) {
     const message = messageOf(error)
     await markFailed(pool, row, message, Date.now())
-    process.stderr.write(`enform worker: ${row.effect} ${row.id} failed: ${message}\n`)
+    process.stderr.write(`coforms worker: ${row.effect} ${row.id} failed: ${message}\n`)
   }
 }
 

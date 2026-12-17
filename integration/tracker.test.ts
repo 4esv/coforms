@@ -7,14 +7,14 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #244, S14, VT-2, WF-1, WF-3, I4, I6, I8, I12: the per-step tracker
 // against the real Compose stack and the demo seed. The tracker is one entry
 // per definition step in definition order, with the state of the step, the
 // holder of the open step, the condition that skipped a step and the comment
 // that sent one back. The API reads it from the log (I4), a send back moves it,
-// and `enform admin rebuild` reproduces it from the same events. Chromium shows
+// and `coforms admin rebuild` reproduces it from the same events. Chromium shows
 // the tracker on the demo request draft and the skipped condition text on the
 // registrar instance. A start is a private draft on the request form and the
 // submit routes it (ADR 0014), so the request form completes at the submit and
@@ -83,7 +83,7 @@ type Setup = {
   readonly dir: string
   readonly configPath: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly seed: SeedOutput
 }
@@ -96,12 +96,12 @@ let sentBackTracker: readonly TrackerStep[] | undefined
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-tracker-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-tracker-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',

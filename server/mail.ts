@@ -3,7 +3,7 @@
 // message per outbox row from the row's own payload (recipient, step, reason,
 // comment) and the flow/instance link, so a template never reads a form value
 // and never leaks a restricted value. The templates are deterministic (I6);
-// the only variable outside the row is the public URL that `enform init`
+// the only variable outside the row is the public URL that `coforms init`
 // wrote.
 //
 // A missing SMTP URL is not an error (SE-1): the worker reports the queued
@@ -95,19 +95,19 @@ export function renderMail(entry: MailEntry, publicUrl: string): RenderedMail {
   return {
     to,
     subject: template.subject(step),
-    text: [...template.lines(step), `Open the task: ${link}`, '', 'enform'].join('\n'),
+    text: [...template.lines(step), `Open the task: ${link}`, '', 'coforms'].join('\n'),
     html: [
       '<!doctype html><html><body>',
       ...template.lines(step).map((line) => `<p>${escapeHtml(line)}</p>`),
       `<p><a href="${escapeHtml(link)}">Open the task</a></p>`,
-      '<p>enform</p>',
+      '<p>coforms</p>',
       '</body></html>',
     ].join(''),
   }
 }
 
 /**
- * Check the configured SMTP connection for `enform doctor` (DE-5, SE-1). A
+ * Check the configured SMTP connection for `coforms doctor` (DE-5, SE-1). A
  * missing SMTP URL is a passing, optional check: the worker leaves the outbox
  * queued and sends nothing.
  */
@@ -143,7 +143,7 @@ function templateOf(entry: MailEntry): Template {
   const stepSuffix = (step: string | undefined): string => (step === undefined ? '' : ` (${step})`)
   if (entry.effect === ASSIGNMENT_EMAIL) {
     return {
-      subject: (step) => `enform: task assigned${stepSuffix(step)}`,
+      subject: (step) => `coforms: task assigned${stepSuffix(step)}`,
       lines: (step) => [
         `A task is waiting for you${step === undefined ? '' : ` at the ${step} step`}.`,
       ],
@@ -151,7 +151,7 @@ function templateOf(entry: MailEntry): Template {
   }
   if (entry.effect === SENT_BACK_NOTIFICATION) {
     return {
-      subject: (step) => `enform: task sent back${stepSuffix(step)}`,
+      subject: (step) => `coforms: task sent back${stepSuffix(step)}`,
       lines: (step) => [
         `A task was sent back to you${step === undefined ? '' : ` at the ${step} step`}.`,
         ...reasonLine(entry, 'comment'),
@@ -161,7 +161,7 @@ function templateOf(entry: MailEntry): Template {
   }
   if (entry.effect === TAKEOVER_NOTIFICATION) {
     return {
-      subject: (step) => `enform: task taken over${stepSuffix(step)}`,
+      subject: (step) => `coforms: task taken over${stepSuffix(step)}`,
       lines: (step) => [
         `Your task${step === undefined ? '' : ` at the ${step} step`} was taken over.`,
         ...reasonLine(entry, 'reason'),
@@ -171,7 +171,7 @@ function templateOf(entry: MailEntry): Template {
   }
   if (entry.effect === WITHDRAW_CANCEL_NOTIFICATION) {
     return {
-      subject: (step) => `enform: task withdrawn or cancelled${stepSuffix(step)}`,
+      subject: (step) => `coforms: task withdrawn or cancelled${stepSuffix(step)}`,
       lines: (step) => [
         `A task${step === undefined ? '' : ` at the ${step} step`} was withdrawn or cancelled.`,
         ...reasonLine(entry, 'reason'),
@@ -181,13 +181,13 @@ function templateOf(entry: MailEntry): Template {
   }
   if (entry.effect === UNDO_NOTIFICATION) {
     return {
-      subject: () => 'enform: change undone',
+      subject: () => 'coforms: change undone',
       lines: () => ['A change that reached you was undone.', ...reasonLine(entry, 'reason')],
     }
   }
   if (entry.effect === REMINDER_EMAIL) {
     return {
-      subject: (step) => `enform: reminder${stepSuffix(step)}`,
+      subject: (step) => `coforms: reminder${stepSuffix(step)}`,
       lines: (step) => [
         `A task is still waiting${step === undefined ? '' : ` at the ${step} step`}.`,
       ],
@@ -195,7 +195,7 @@ function templateOf(entry: MailEntry): Template {
   }
   if (entry.effect === ESCALATION_EMAIL) {
     return {
-      subject: (step) => `enform: escalation${stepSuffix(step)}`,
+      subject: (step) => `coforms: escalation${stepSuffix(step)}`,
       lines: (step) => [
         `A task${step === undefined ? '' : ` at the ${step} step`} reached its deadline.`,
       ],
@@ -203,15 +203,15 @@ function templateOf(entry: MailEntry): Template {
   }
   if (entry.effect === UNROUTABLE_ALERT) {
     return {
-      subject: (step) => `enform: task is unroutable${stepSuffix(step)}`,
+      subject: (step) => `coforms: task is unroutable${stepSuffix(step)}`,
       lines: (step) => [
         `A task${step === undefined ? '' : ` at the ${step} step`} resolved to nobody and is in the Unroutable queue.`,
       ],
     }
   }
   return {
-    subject: (step) => `enform: notification${stepSuffix(step)}`,
-    lines: () => [`enform recorded the notification ${entry.effect} for you.`],
+    subject: (step) => `coforms: notification${stepSuffix(step)}`,
+    lines: () => [`coforms recorded the notification ${entry.effect} for you.`],
   }
 }
 

@@ -1,7 +1,7 @@
 {
-  "realm": "enform-ad",
+  "realm": "coforms-ad",
   "enabled": true,
-  "displayName": "enform on-premises Active Directory (test)",
+  "displayName": "CoForms on-premises Active Directory (test)",
   "sslRequired": "external",
   "registrationAllowed": false,
   "rememberMe": true,
@@ -13,9 +13,9 @@
   "accessTokenLifespan": 300,
   "clients": [
     {
-      "clientId": "enform",
-      "name": "enform",
-      "description": "The enform engine and web interface (ID-1).",
+      "clientId": "coforms",
+      "name": "coforms",
+      "description": "The CoForms engine and web interface (ID-1).",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -27,15 +27,15 @@
       "consentRequired": false,
       "redirectUris": ["http://localhost:8080/api/v1/auth/callback"],
       "webOrigins": ["http://localhost:8080"],
-      "secret": "enform-dev-secret",
+      "secret": "coforms-dev-secret",
       "attributes": {
         "pkce.code.challenge.method": "S256"
       }
     },
     {
-      "clientId": "enform-cli",
-      "name": "enform CLI",
-      "description": "The enform command line (DX-3): a public client that signs in through the device authorization flow or a direct grant of the local directory.",
+      "clientId": "coforms-cli",
+      "name": "CoForms CLI",
+      "description": "The CoForms command line (DX-3): a public client that signs in through the device authorization flow or a direct grant of the local directory.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
@@ -86,7 +86,7 @@
           "enabled": ["true"],
           "vendor": ["ad"],
           "connectionUrl": ["ldap://ad.example.test:389"],
-          "bindDn": ["cn=enform,cn=Users,dc=example,dc=test"],
+          "bindDn": ["cn=coforms,cn=Users,dc=example,dc=test"],
           "bindCredential": ["change-me"],
           "usersDn": ["ou=Users,dc=example,dc=test"],
           "authType": ["simple"],

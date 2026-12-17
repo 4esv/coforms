@@ -8,7 +8,7 @@
 
 ## Context
 
-enform is a public project with a long life. Contributors and coding agents will ask why the project made a choice. If the reason is lost, people repeat old discussions or reverse good decisions by accident. Axiom A8 (no mysteries) applies to the project as well as to the product.
+CoForms is a public project with a long life. Contributors and coding agents will ask why the project made a choice. If the reason is lost, people repeat old discussions or reverse good decisions by accident. Axiom A8 (no mysteries) applies to the project as well as to the product.
 
 ## Decision
 

@@ -12,7 +12,7 @@ import { buildSite } from './site.mjs'
 // internal links of the markdown resolve to pages of the site, the sitemap
 // names every page and robots.txt names the sitemap.
 
-const BASE = 'https://docs.example.test/enform/'
+const BASE = 'https://docs.example.test/coforms/'
 const REPO = join(import.meta.dirname, '..')
 
 type Page = {
@@ -27,7 +27,7 @@ let out = ''
 let pages: readonly Page[] = []
 
 beforeAll(() => {
-  out = mkdtempSync(join(tmpdir(), 'enform-site-'))
+  out = mkdtempSync(join(tmpdir(), 'coforms-site-'))
   pages = buildSite({ outDir: out, baseUrl: BASE }) as readonly Page[]
 })
 

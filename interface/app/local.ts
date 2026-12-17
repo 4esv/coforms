@@ -12,7 +12,7 @@
 // the browser, maps in a test.
 
 /** The name under which the session storage holds the key (I11, ADR 0007). */
-export const SESSION_KEY_NAME = 'enform.session.key'
+export const SESSION_KEY_NAME = 'coforms.session.key'
 
 /** The sync state of a held draft (I15). */
 export type SyncState = 'saved' | 'synced'
@@ -282,7 +282,7 @@ export async function openLocal(options: {
 }
 
 /** The IndexedDB-backed store of the browser (ADR 0007): one object store of sealed strings. */
-export function indexedDbStore(name = 'enform-local'): KeyValueStore {
+export function indexedDbStore(name = 'coforms-local'): KeyValueStore {
   const openDb = (): Promise<IDBDatabase> =>
     new Promise((resolve, reject) => {
       const request = indexedDB.open(name, 1)

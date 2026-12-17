@@ -1,6 +1,6 @@
 // Issue #216, DE-2, DE-3, ADR 0011: the one configuration surface. Precedence
-// is command-line flag, `ENFORM_*` environment, TOML file, default. The file is
-// `/etc/enform/enform.toml` by default and `enform init` writes it with mode
+// is command-line flag, `COFORMS_*` environment, TOML file, default. The file is
+// `/etc/coforms/coforms.toml` by default and `coforms init` writes it with mode
 // 0600. Secrets live in the file or the environment, never in the repository.
 
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -24,7 +24,7 @@ export type SessionConfig = {
   readonly absoluteHours: number
   /**
    * The base64 32-byte key that encrypts the refresh token at rest (ADR 0012,
-   * #218). `enform init` writes one when the configuration has none; an empty
+   * #218). `coforms init` writes one when the configuration has none; an empty
    * value means the installation cannot store a refresh token.
    */
   readonly encryptionKey: string
@@ -39,7 +39,7 @@ export type MailConfig = {
    * installation runs without a mail server.
    */
   readonly smtpUrl: string
-  /** The envelope sender of every enform email (`ENFORM_MAIL_FROM`). */
+  /** The envelope sender of every coforms email (`COFORMS_MAIL_FROM`). */
   readonly from: string
 }
 
@@ -66,31 +66,31 @@ export type Config = {
   readonly logLevel: string
 }
 
-/** The path that `enform init` writes when no `--config` is given (ADR 0011). */
-export const DEFAULT_CONFIG_PATH = '/etc/enform/enform.toml'
+/** The path that `coforms init` writes when no `--config` is given (ADR 0011). */
+export const DEFAULT_CONFIG_PATH = '/etc/coforms/coforms.toml'
 
 /** The configuration before any file, environment or flag. */
 export const defaultConfig: Config = {
   publicUrl: 'http://localhost:8080',
   httpAddr: '0.0.0.0:8080',
-  databaseUrl: 'postgres://enform:enform@localhost:5432/enform',
+  databaseUrl: 'postgres://coforms:coforms@localhost:5432/coforms',
   keycloak: {
     url: 'http://localhost:8081',
-    realm: 'enform-local',
-    clientId: 'enform',
-    clientSecret: 'enform-dev-secret',
+    realm: 'coforms-local',
+    clientId: 'coforms',
+    clientSecret: 'coforms-dev-secret',
     adminUser: 'admin',
     adminPassword: 'admin',
   },
   session: {
-    cookieName: 'enform_session',
+    cookieName: 'coforms_session',
     idleMinutes: 30,
     absoluteHours: 12,
     encryptionKey: '',
   },
   mail: {
     smtpUrl: '',
-    from: 'enform@localhost',
+    from: 'coforms@localhost',
   },
   directory: {
     syncSeconds: 300,
@@ -121,30 +121,30 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 /** The environment variables that name a configuration value, and the key they set. */
 const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  ENFORM_PUBLIC_URL: ['publicUrl'],
-  ENFORM_HTTP_ADDR: ['httpAddr'],
-  ENFORM_DATABASE_URL: ['databaseUrl'],
-  ENFORM_LOG_LEVEL: ['logLevel'],
-  ENFORM_KEYCLOAK_URL: ['keycloak', 'url'],
-  ENFORM_KEYCLOAK_REALM: ['keycloak', 'realm'],
-  ENFORM_KEYCLOAK_CLIENT_ID: ['keycloak', 'clientId'],
-  ENFORM_KEYCLOAK_CLIENT_SECRET: ['keycloak', 'clientSecret'],
-  ENFORM_KEYCLOAK_ADMIN_USER: ['keycloak', 'adminUser'],
-  ENFORM_KEYCLOAK_ADMIN_PASSWORD: ['keycloak', 'adminPassword'],
-  ENFORM_SESSION_COOKIE_NAME: ['session', 'cookieName'],
-  ENFORM_SESSION_IDLE_MINUTES: ['session', 'idleMinutes'],
-  ENFORM_SESSION_ABSOLUTE_HOURS: ['session', 'absoluteHours'],
-  ENFORM_SESSION_ENCRYPTION_KEY: ['session', 'encryptionKey'],
-  ENFORM_SMTP_URL: ['mail', 'smtpUrl'],
-  ENFORM_MAIL_FROM: ['mail', 'from'],
-  ENFORM_DIRECTORY_SYNC_SECONDS: ['directory', 'syncSeconds'],
+  COFORMS_PUBLIC_URL: ['publicUrl'],
+  COFORMS_HTTP_ADDR: ['httpAddr'],
+  COFORMS_DATABASE_URL: ['databaseUrl'],
+  COFORMS_LOG_LEVEL: ['logLevel'],
+  COFORMS_KEYCLOAK_URL: ['keycloak', 'url'],
+  COFORMS_KEYCLOAK_REALM: ['keycloak', 'realm'],
+  COFORMS_KEYCLOAK_CLIENT_ID: ['keycloak', 'clientId'],
+  COFORMS_KEYCLOAK_CLIENT_SECRET: ['keycloak', 'clientSecret'],
+  COFORMS_KEYCLOAK_ADMIN_USER: ['keycloak', 'adminUser'],
+  COFORMS_KEYCLOAK_ADMIN_PASSWORD: ['keycloak', 'adminPassword'],
+  COFORMS_SESSION_COOKIE_NAME: ['session', 'cookieName'],
+  COFORMS_SESSION_IDLE_MINUTES: ['session', 'idleMinutes'],
+  COFORMS_SESSION_ABSOLUTE_HOURS: ['session', 'absoluteHours'],
+  COFORMS_SESSION_ENCRYPTION_KEY: ['session', 'encryptionKey'],
+  COFORMS_SMTP_URL: ['mail', 'smtpUrl'],
+  COFORMS_MAIL_FROM: ['mail', 'from'],
+  COFORMS_DIRECTORY_SYNC_SECONDS: ['directory', 'syncSeconds'],
 }
 
 /** The deprecated OIDC names that an existing Compose file and unit may still carry. */
 const OIDC_ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  ENFORM_OIDC_ISSUER_URL: ['keycloak', 'issuer'],
-  ENFORM_OIDC_CLIENT_ID: ['keycloak', 'clientId'],
-  ENFORM_OIDC_CLIENT_SECRET: ['keycloak', 'clientSecret'],
+  COFORMS_OIDC_ISSUER_URL: ['keycloak', 'issuer'],
+  COFORMS_OIDC_CLIENT_ID: ['keycloak', 'clientId'],
+  COFORMS_OIDC_CLIENT_SECRET: ['keycloak', 'clientSecret'],
 }
 
 /** A mutable copy of the configuration keyed by the flat names above. */
@@ -193,7 +193,7 @@ export function loadConfig(
   applyValues(draft, fromEnv)
   applyValues(draft, fromFlags)
 
-  // `enform init` is given the public URL and no listen address, so the
+  // `coforms init` is given the public URL and no listen address, so the
   // server listens where the public URL points. An explicit address wins.
   if (
     !hasNested(fromFile, ['httpAddr']) &&
@@ -206,12 +206,12 @@ export function loadConfig(
   return finalize(draft)
 }
 
-/** The configuration path: the `--config` flag, `ENFORM_CONFIG`, or the default. */
+/** The configuration path: the `--config` flag, `COFORMS_CONFIG`, or the default. */
 export function configPath(
   flags: ReadonlyMap<string, readonly string[]>,
   env: NodeJS.ProcessEnv = process.env
 ): string {
-  return flags.get('--config')?.[0] ?? env.ENFORM_CONFIG ?? DEFAULT_CONFIG_PATH
+  return flags.get('--config')?.[0] ?? env.COFORMS_CONFIG ?? DEFAULT_CONFIG_PATH
 }
 
 /** Write the configuration with mode 0600, creating its directory (ADR 0011). */

@@ -15,7 +15,7 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #248, S12, SE-3, SE-4, SE-5, VT-2, I2, I3, I4, I6, ADR 0003, ADR 0011:
 // reminders and escalation against the real Compose stack and Mailpit. A step
@@ -23,8 +23,8 @@ import { type EnformProcess, startEnform } from './server.js'
 // schedules two timers, the tracker shows the due time, and the worker fires
 // the reminder and the escalation once each and sends them through Mailpit. A
 // second instance completes before the deadline, so its timers are cancelled
-// and neither email arrives. `enform admin rebuild` reproduces the scheduled,
-// fired and cancelled rows and the outbox, and `enform seed clear` removes the
+// and neither email arrives. `coforms admin rebuild` reproduces the scheduled,
+// fired and cancelled rows and the outbox, and `coforms seed clear` removes the
 // timers of the demo instances it removes.
 //
 // The timer is one real minute because the flow contract counts minutes
@@ -138,7 +138,7 @@ type Setup = {
   readonly publicUrl: string
   readonly adminId: string
   readonly adminToken: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly seed: SeedOutput
   readonly reminderId: string
   readonly cancelledId: string
@@ -151,12 +151,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-reminders-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-reminders-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -538,7 +538,7 @@ function waitForMail(
   return waitFor(what, async () => (await mailpitMessages()).find(match))
 }
 
-/** Start `enform worker` against the test configuration. */
+/** Start `coforms worker` against the test configuration. */
 function startWorker(): WorkerChild {
   const { configPath } = requireSetup()
   const child = spawn(

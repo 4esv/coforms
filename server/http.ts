@@ -161,7 +161,7 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
 
 /** The running HTTP server and the way to drain it (DE-3). */
 /** The public client of the realm that the CLI signs in with (#258, DX-3): deploy/keycloak/realms. */
-const CLI_CLIENT_ID = 'enform-cli'
+const CLI_CLIENT_ID = 'coforms-cli'
 
 export type ServedHttp = {
   readonly port: number
@@ -480,7 +480,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   })
 
   // Issue #228, ID-6, DE-1, ADR 0012: an administrator creates a local user
-  // with a generated temporary password. Keycloak owns the credential; enform
+  // with a generated temporary password. Keycloak owns the credential; coforms
   // returns the password once and stores and logs it never. An invite needs a
   // mail transport that this slice does not configure (SE-1, SE-2), so it
   // answers 409 and creates nothing.
@@ -955,7 +955,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // The log read is authorized (I8, #256): the engine keeps the events of the
   // instances the principal may read, the configuration changes of the flows
   // it holds instance.timeline on, and everything for org.grants. The
-  // `instance` and `limit` queries serve `enform log` (S16, DX-3).
+  // `instance` and `limit` queries serve `coforms log` (S16, DX-3).
   app.get('/api/v1/log', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
@@ -1893,7 +1893,7 @@ function versionRefOf(value: string | undefined): VersionRef | undefined | null 
 function pdfFilename(flow: string, instanceId: string, step: string): string {
   const safe = (value: string): string =>
     value.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'instance'
-  return `enform-${safe(flow)}-${safe(instanceId)}-${safe(step)}.pdf`
+  return `coforms-${safe(flow)}-${safe(instanceId)}-${safe(step)}.pdf`
 }
 
 /** The message of an unknown error. */

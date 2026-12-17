@@ -56,7 +56,7 @@ async function withTaskPage(
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage()
-    await page.addInitScript(`globalThis.__enformSources = { clock: () => 1, ids: () => 'op-2' }`)
+    await page.addInitScript(`globalThis.__coformsSources = { clock: () => 1, ids: () => 'op-2' }`)
     const url = new URL('/app/', `http://127.0.0.1:${api.port()}`)
     url.searchParams.set('slug', SLUG)
     url.searchParams.set('instance', INSTANCE_ID)

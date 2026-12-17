@@ -1,4 +1,4 @@
-# The commands of enform. CONTRIBUTING.md describes them.
+# The commands of coforms. CONTRIBUTING.md describes them.
 .PHONY: setup browsers check lint typecheck test browser rules client invariants stories stack integration init seed seed-clear
 
 setup:
@@ -66,47 +66,47 @@ stack:
 	docker compose -f deploy/compose.yaml up --wait
 
 # The documented one-command bootstrap of DE-1. It starts the store and the
-# directory when they are not reachable, then `enform init` writes the
+# directory when they are not reachable, then `coforms init` writes the
 # configuration, creates the database, migrates it, creates the first
 # administrator and serves. A bare-metal install uses the systemd units and
-# `/etc/enform/enform.toml` instead (deploy/README.md).
+# `/etc/coforms/coforms.toml` instead (deploy/README.md).
 init:
 	docker compose -f deploy/compose.yaml up -d --wait postgres keycloak mailpit
 	pnpm exec node --experimental-strip-types cli/main.ts init \
-		--config "$${ENFORM_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/enform/enform.toml}" \
-		--database-url "$${ENFORM_DATABASE_URL:-postgres://enform:enform@127.0.0.1:5432/enform}" \
-		--public-url "$${ENFORM_PUBLIC_URL:-http://localhost:8080}" \
-		--keycloak-url "$${ENFORM_KEYCLOAK_URL:-http://localhost:8081}" \
-		--keycloak-realm "$${ENFORM_KEYCLOAK_REALM:-enform-local}" \
-		--keycloak-admin-user "$${ENFORM_KEYCLOAK_ADMIN_USER:-admin}" \
-		--keycloak-admin-password "$${ENFORM_KEYCLOAK_ADMIN_PASSWORD:-admin}" \
-		--admin-email "$${ENFORM_ADMIN_EMAIL:-admin@example.com}" \
-		--admin-password "$${ENFORM_ADMIN_PASSWORD:-admin-dev-password}" \
-		--smtp-url "$${ENFORM_SMTP_URL:-smtp://127.0.0.1:1025}" \
-		--mail-from "$${ENFORM_MAIL_FROM:-enform@localhost}" \
+		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}" \
+		--database-url "$${COFORMS_DATABASE_URL:-postgres://coforms:coforms@127.0.0.1:5432/coforms}" \
+		--public-url "$${COFORMS_PUBLIC_URL:-http://localhost:8080}" \
+		--keycloak-url "$${COFORMS_KEYCLOAK_URL:-http://localhost:8081}" \
+		--keycloak-realm "$${COFORMS_KEYCLOAK_REALM:-coforms-local}" \
+		--keycloak-admin-user "$${COFORMS_KEYCLOAK_ADMIN_USER:-admin}" \
+		--keycloak-admin-password "$${COFORMS_KEYCLOAK_ADMIN_PASSWORD:-admin}" \
+		--admin-email "$${COFORMS_ADMIN_EMAIL:-admin@example.com}" \
+		--admin-password "$${COFORMS_ADMIN_PASSWORD:-admin-dev-password}" \
+		--smtp-url "$${COFORMS_SMTP_URL:-smtp://127.0.0.1:1025}" \
+		--mail-from "$${COFORMS_MAIL_FROM:-coforms@localhost}" \
 		--no-open
 
 # The worker beside `make init`: it delivers the outbox through the Mailpit of
 # the stack, fires the due timers and runs the directory sync (#266).
 worker:
 	pnpm exec node --experimental-strip-types cli/main.ts worker \
-		--config "$${ENFORM_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/enform/enform.toml}"
+		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}"
 
 # The operator's check (DE-5): the version, the configuration, the session
 # key, the database, the identity provider and email.
 doctor:
 	pnpm exec node --experimental-strip-types cli/main.ts doctor \
-		--config "$${ENFORM_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/enform/enform.toml}"
+		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}"
 
 # The demo organization of DE-4: six users, two teams, their grants, a
 # published flow and four in-flight instances. The passwords are printed once.
 seed:
 	pnpm exec node --experimental-strip-types cli/main.ts seed demo \
-		--config "$${ENFORM_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/enform/enform.toml}"
+		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}"
 
 # Remove only the records that `make seed` marked. The log keeps its events
 # (I4), and a rebuild reproduces the cleared state.
 seed-clear:
 	pnpm exec node --experimental-strip-types cli/main.ts seed clear \
-		--config "$${ENFORM_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/enform/enform.toml}" \
+		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}" \
 		--yes

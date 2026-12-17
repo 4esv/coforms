@@ -1,6 +1,6 @@
 # Routing
 
-<!-- description: How enform routes a task to real, current people: target types, live resolution of groups and teams, dynamic targets, takeover policies, reminders and escalation on durable timers, and the Unroutable queue. -->
+<!-- description: How CoForms routes a task to real, current people: target types, live resolution of groups and teams, dynamic targets, takeover policies, reminders and escalation on durable timers, and the Unroutable queue. -->
 
 A step targets people, not names. The engine resolves the targets to immutable directory IDs, records who received the task and why, and never leaves a task waiting for a person who does not exist.
 
@@ -19,7 +19,7 @@ Live resolution means that a person who joins a team while a task is open sees i
 
 ## Teams, groups and users
 
-The built-in directory is the default: administrators create users, groups and teams in enform, and users sign in against the local Keycloak user store. There is no self-signup. Users with the `org.teams` scope create and maintain teams at `/?groups=1`; a team change is an attributed operation like any other.
+The built-in directory is the default: administrators create users, groups and teams in CoForms, and users sign in against the local Keycloak user store. There is no self-signup. Users with the `org.teams` scope create and maintain teams at `/?groups=1`; a team change is an attributed operation like any other.
 
 Group membership synchronizes from the identity provider at sign-in and on a schedule. When a user is deprovisioned, every task they hold goes back to the pool and the log records it.
 
@@ -43,7 +43,7 @@ A task nobody can receive, because a field names a deprovisioned user, a team is
 
 ## Explaining a route
 
-`enform flow dry-run <slug> --data <file>` prints each step with its assignees and the target each one resolved through:
+`coforms flow dry-run <slug> --data <file>` prints each step with its assignees and the target each one resolved through:
 
 ```text
 advisor    field:advisor         user:okafor       resolved at creation

@@ -61,7 +61,7 @@ const TITLE_SIZE = 20
  * Render one instance as a PDF (OU-1). The function reads only its input: it
  * calls no engine decision and no I/O, and the same input and clock give the
  * same bytes (I6). The page has a header, the form as the step sees it, the
- * step history from the tracker and the timeline, and the enform footer.
+ * step history from the tracker and the timeline, and the CoForms footer.
  */
 export function renderInstancePdf(input: InstancePdfInput): Buffer {
   const document = new PDFDocument({
@@ -194,12 +194,12 @@ function writeTimelineEntry(document: PDFKit.PDFDocument, entry: TimelineEntry):
   document.moveDown(0.1)
 }
 
-/** The enform footer on every buffered page. */
+/** The CoForms footer on every buffered page. */
 function writeFooters(document: PDFKit.PDFDocument): void {
   const range = document.bufferedPageRange()
   for (let index = range.start; index < range.start + range.count; index += 1) {
     document.switchToPage(index)
-    const footer = `enform - page ${index + 1} of ${range.count}`
+    const footer = `coforms - page ${index + 1} of ${range.count}`
     // The footer sits inside the bottom margin. PDFKit starts a new page when
     // text passes the page's max Y, so the margin is removed for this line.
     const bottom = document.page.margins.bottom

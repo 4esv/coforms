@@ -15,10 +15,10 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #240, SE-1, SE-2, I2, I3, I4, ADR 0003: deliver the outbox through a
-// real SMTP server. `enform init` writes the SMTP configuration, `enform seed
+// real SMTP server. `coforms init` writes the SMTP configuration, `coforms seed
 // demo` records an assignment email on the submit event, and the worker sends
 // it to Mailpit. The test then proves the row is sent, a rebuild keeps the
 // delivery status, a second worker pass sends no duplicate, a send back and a
@@ -101,7 +101,7 @@ type Setup = {
   readonly configBadMail: string
   readonly databaseUrl: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly seed: SeedOutput
 }
 
@@ -111,15 +111,15 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-mail-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-mail-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
+    const configPath = join(dir, 'coforms.toml')
     const configNoMail = join(dir, 'no-mail.toml')
     const configBadMail = join(dir, 'bad-mail.toml')
 
-    const service = await startEnform(
+    const service = await startCoforms(
       initArgs(config, configPath, databaseUrl, publicUrl, config.smtpUrl),
       publicUrl
     )
@@ -146,13 +146,13 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) throw setupError ?? new Error('integration: the setup did not run')
   return setup
 }
 
-/** The arguments of `enform init` for one configuration file. */
+/** The arguments of `coforms init` for one configuration file. */
 function initArgs(
   config: TestConfig,
   configPath: string,
@@ -333,7 +333,7 @@ function waitForMail(
   return waitFor(what, async () => (await mailpitMessages()).find(match))
 }
 
-/** Start `enform worker` against one configuration file. */
+/** Start `coforms worker` against one configuration file. */
 function startWorker(configPath: string): WorkerChild {
   const child = spawn(
     process.execPath,

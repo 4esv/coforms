@@ -12,7 +12,7 @@ import { LOG_CHANNEL, readEventsAfter } from './db.js'
 // so every read stays on the authorized HTTP API. A subscription is
 // authorized when it is opened, through the same reads the API uses. The
 // hub is one in-memory registry per process; the log is the bus between
-// processes: every append notifies `enform_log` through PostgreSQL, and
+// processes: every append notifies `coforms_log` through PostgreSQL, and
 // each process reads the events after the last seq it published. The
 // protocol is `schemas/realtime/v1.json`; the server speaks the current
 // version and the previous one and tells an older client to reload.

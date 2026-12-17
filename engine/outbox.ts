@@ -19,7 +19,7 @@ import {
 } from './operation.js'
 
 /**
- * One side effect (MVP.md 3, SE-1): an action outside enform that a worker
+ * One side effect (MVP.md 3, SE-1): an action outside CoForms that a worker
  * delivers from the outbox. `operation` names the connector operation,
  * `target` names the connector or resource to call, and `payload` is what to
  * send.

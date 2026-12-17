@@ -95,7 +95,7 @@ const draft: Instance = {
 }
 
 test('#73 ID-5 group membership synchronizes and a deprovision releases claimed tasks', () => {
-  // (a) The synchronization makes the enform membership equal to the directory
+  // (a) The synchronization makes the CoForms membership equal to the directory
   // (ID-5): Ana, who joined, is present, and Lee, who left, is absent. The
   // membership is a pure function of the directory (I6), so two syncs agree.
   const synced = syncMembership(directory, before)

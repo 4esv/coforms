@@ -13,12 +13,12 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #234, DE-4, ID-6, DF-1, DF-2, WF-1, AS-1, AS-6, AC-1, AC-2, AC-4, I4,
-// I14: the demo seed against the real Compose stack. `enform init` writes the
+// I14: the demo seed against the real Compose stack. `coforms init` writes the
 // configuration, migrates the store and serves the configured URL. The test
-// then loads `enform seed demo`, signs in as two of the demo users, reads the
+// then loads `coforms seed demo`, signs in as two of the demo users, reads the
 // flow and the in-flight instances through the API, clears the profile, and
 // proves that a rebuild never resurrects it while the real administrator and a
 // real flow survive.
@@ -102,7 +102,7 @@ type Setup = {
   readonly publicUrl: string
   readonly adminToken: string
   readonly adminId: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
 }
 
 type SeedState = {
@@ -118,13 +118,13 @@ let seedState: SeedState | undefined
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-seed-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-seed-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
+    const configPath = join(dir, 'coforms.toml')
 
-    const service = await startEnform(
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -172,7 +172,7 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) throw setupError ?? new Error('integration: the setup did not run')
   return setup

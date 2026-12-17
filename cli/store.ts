@@ -1,7 +1,7 @@
-// Issue #38, S01, DF-1, DF-2, DF-4, DX-3, I6, I9: the local `.enform/` store.
+// Issue #38, S01, DF-1, DF-2, DF-4, DX-3, I6, I9: the local `.coforms/` store.
 //
 // The CLI is file-backed and in-process: a flow's draft and its published
-// versions persist to `.enform/<slug>.json`, so separate `enform` invocations
+// versions persist to `.coforms/<slug>.json`, so separate `coforms` invocations
 // share one flow. The store is pure read and write (A9): it serializes the
 // engine `Flow` value and reads it back, and it holds no correctness logic.
 // The file is canonical and deterministic (I6, I9): each definition round
@@ -14,9 +14,9 @@ import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine
 import { createFlow, type Flow, type FlowVersion } from '../engine/flow.js'
 
 /** The directory that holds the local store, under the working directory. */
-const STORE_DIR = '.enform'
+const STORE_DIR = '.coforms'
 
-/** The path of the store file for one flow: `.enform/<slug>.json`. */
+/** The path of the store file for one flow: `.coforms/<slug>.json`. */
 export function storePath(slug: string, cwd: string): string {
   return join(cwd, STORE_DIR, `${slug}.json`)
 }

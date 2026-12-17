@@ -2,7 +2,7 @@
 -- migration of the one PostgreSQL database. `events` is the append-only log;
 -- every other table is a projection that a rebuild folds out of it, except
 -- `sessions` and `oidc_attempts`, which are operational state and expire
--- (ADR 0013). Migrations are versioned SQL files that `enform migrate` applies
+-- (ADR 0013). Migrations are versioned SQL files that `coforms migrate` applies
 -- in one transaction each.
 
 create table if not exists schema_migrations (

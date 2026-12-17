@@ -1,6 +1,6 @@
 # Realtime and offline
 
-<!-- description: What the enform interface does on a good, a bad and no connection: the WebSocket, Server-Sent Events, polling and offline modes, presence, local-first drafts sealed on the device, the offline submit queue and idempotent retries. -->
+<!-- description: What the CoForms interface does on a good, a bad and no connection: the WebSocket, Server-Sent Events, polling and offline modes, presence, local-first drafts sealed on the device, the offline submit queue and idempotent retries. -->
 
 No work is lost, also on a bad network. The interface keeps working when the connection degrades and says what it is doing in the header.
 

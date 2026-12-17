@@ -6,7 +6,7 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createUser, json, keycloakAdminToken, passwordToken } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #264, S01, S03, S05, S08, S12, DF-3, DF-5, FM-1, FM-2, FM-3, FM-5,
 // ID-3, WF-5, SE-3, SE-4, DR-1, DR-3, DR-4, DR-5, DR-6, RT-2, A4: the
@@ -35,7 +35,7 @@ type Setup = {
   readonly config: TestConfig
   readonly dir: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly page: Page
   readonly priya: { readonly id: string; readonly email: string }
@@ -49,12 +49,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-builder-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-builder-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',

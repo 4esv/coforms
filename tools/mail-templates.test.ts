@@ -26,7 +26,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   for (const template of catalog) {
     expect(template.label.length, `${template.effect} has a label`).toBeGreaterThan(3)
     expect(template.variables, `${template.effect} names its variables`).toContain('step')
-    expect(template.preview.subject).toMatch(/^enform: /)
+    expect(template.preview.subject).toMatch(/^coforms: /)
     expect(template.preview.text, `${template.effect} previews a body`).toContain(PUBLIC_URL)
     expect(template.preview.text, 'a preview carries no form value').not.toContain(
       'Three extra credits'

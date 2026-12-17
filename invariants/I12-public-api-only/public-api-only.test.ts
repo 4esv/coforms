@@ -41,7 +41,7 @@ function run(args: string[]): { status: number; stdout: string; stderr: string }
 // A fixture repository with the files of a case, so a case states only the
 // interface code that it exercises.
 function makeRepo(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'enform-public-api-'))
+  const dir = mkdtempSync(join(tmpdir(), 'coforms-public-api-'))
   temps.push(dir)
   for (const [path, content] of Object.entries(files)) {
     const full = join(dir, path)

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { main } from '../cli/commands.js'
 
-// Issue #213, DE-2, DE-3, ADR 0011: the one `enform` executable and the
+// Issue #213, DE-2, DE-3, ADR 0011: the one `coforms` executable and the
 // service artifacts that a template installation ships. The binary has only
 // the `flow` group today and the service artifacts do not exist yet, so both
 // checks are expected to fail until the implementation lane lands (MVP.md
@@ -26,10 +26,10 @@ function capturedStdout(argv: readonly string[]): { status: number; text: string
   }
 }
 
-test('DE-2 the enform binary exposes serve, worker, migrate, admin, seed, doctor and version', () => {
+test('DE-2 the CoForms binary exposes serve, worker, migrate, admin, seed, doctor and version', () => {
   const version = capturedStdout(['version'])
   expect(version.status, version.text).toBe(0)
-  expect(version.text, 'the version names enform').toMatch(/\benform\b/i)
+  expect(version.text, 'the version names coforms').toMatch(/\bcoforms\b/i)
   expect(version.text, 'the version names a version number').toMatch(/\b\d+\.\d+\.\d+\b/)
 
   const help = capturedStdout(['help'])
@@ -40,13 +40,13 @@ test('DE-2 the enform binary exposes serve, worker, migrate, admin, seed, doctor
 })
 
 test('DE-3 the repository ships a systemd unit and a container image with the service surface', () => {
-  const unit = readFileSync(join(repo, 'deploy', 'systemd', 'enform.service'), 'utf8')
-  expect(unit, 'the unit runs enform serve').toMatch(/^ExecStart=.*\benform(?:\.exe)?\s+serve\b/m)
-  expect(unit, 'the unit runs as an unprivileged user').toMatch(/^User=enform$/m)
+  const unit = readFileSync(join(repo, 'deploy', 'systemd', 'coforms.service'), 'utf8')
+  expect(unit, 'the unit runs coforms serve').toMatch(/^ExecStart=.*\bcoforms(?:\.exe)?\s+serve\b/m)
+  expect(unit, 'the unit runs as an unprivileged user').toMatch(/^User=coforms$/m)
   expect(unit, 'the unit restarts on failure').toMatch(/^Restart=on-failure$/m)
   expect(unit, 'the unit stops on SIGTERM').toMatch(/^StopSignal=SIGTERM$/m)
-  expect(unit, 'the unit reads its configuration under /etc/enform').toMatch(
-    /\/etc\/enform\/[\w.-]+/
+  expect(unit, 'the unit reads its configuration under /etc/coforms').toMatch(
+    /\/etc\/coforms\/[\w.-]+/
   )
 
   const dockerfile = readFileSync(join(repo, 'deploy', 'Dockerfile'), 'utf8')

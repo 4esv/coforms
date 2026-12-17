@@ -1,4 +1,4 @@
-# Contributing to enform
+# Contributing to CoForms
 
 This document gives the procedure for all changes. It applies to people and to coding agents.
 

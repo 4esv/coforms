@@ -7,7 +7,7 @@ import type { Grant } from '../engine/authorize.js'
 import type { FlowDefinition } from '../engine/definition.js'
 import { createUser, json, keycloakAdminToken, passwordToken, readSession } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #232, ID-6, DE-1, DX-1, DX-4, AC-1, AC-2, AC-4, AS-1, I8, ADR 0012:
 // a real three-person journey against the production server on PostgreSQL and
@@ -74,7 +74,7 @@ type Setup = {
   readonly requester: Person
   readonly approver: Person
   readonly outsider: Person
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
 }
 
 let setup: Setup | undefined
@@ -83,13 +83,13 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-starters-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-starters-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
+    const configPath = join(dir, 'coforms.toml')
 
-    const service = await startEnform(
+    const service = await startCoforms(
       [
         'init',
         '--config',

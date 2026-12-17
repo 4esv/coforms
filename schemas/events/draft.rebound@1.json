@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/draft.rebound@1.json",
-  "title": "enform draft.rebound@1 event payload",
+  "title": "coforms draft.rebound@1 event payload",
   "description": "The payload of a draft.rebound@1 event (#256, RT-6, S04, DF-2, A7, I4). An open draft moved to a newer published version when its starter opened it: the event names the draft, the version it left, the version it is on, the values that no longer fit the new request form (kept, never deleted) and the required fields of the new form the draft leaves empty.",
   "type": "object",
   "additionalProperties": false,

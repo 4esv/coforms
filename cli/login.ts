@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-// Issue #258, DX-3, S01, ID-6, ADR 0012: `enform login`. The CLI signs in
+// Issue #258, DX-3, S01, ID-6, ADR 0012: `coforms login`. The CLI signs in
 // through the identity provider's OAuth 2.0 device authorization flow (RFC
-// 8628): it asks the enform server which provider and client to use, requests
+// 8628): it asks the CoForms server which provider and client to use, requests
 // a device code, shows the person the verification URL and the user code,
 // polls the token endpoint until the person approved, and keeps the tokens.
 // A scripted sign-in takes a username and a password of the local directory
@@ -23,7 +23,7 @@ export type Credential = {
   readonly clientId: string
 }
 
-/** What the enform server tells a CLI about its identity provider (`GET /api/v1/auth/cli`). */
+/** What the CoForms server tells a CLI about its identity provider (`GET /api/v1/auth/cli`). */
 export type CliAuth = {
   readonly clientId: string
   readonly deviceAuthorizationEndpoint: string
@@ -37,16 +37,16 @@ type Sources = {
 }
 
 /** The environment variable that names the credential file; absent means the user's config directory. */
-export const CREDENTIALS_ENV = 'ENFORM_CREDENTIALS'
+export const CREDENTIALS_ENV = 'COFORMS_CREDENTIALS'
 
-/** The credential file: `$ENFORM_CREDENTIALS`, else `$XDG_CONFIG_HOME/enform/credentials.json`, else `~/.config/enform/credentials.json`. */
+/** The credential file: `$COFORMS_CREDENTIALS`, else `$XDG_CONFIG_HOME/coforms/credentials.json`, else `~/.config/coforms/credentials.json`. */
 export function credentialsPath(env: NodeJS.ProcessEnv = process.env): string {
   const named = env[CREDENTIALS_ENV]
   if (named !== undefined && named !== '') return named
   const configHome = env.XDG_CONFIG_HOME
   const base =
     configHome !== undefined && configHome !== '' ? configHome : join(homedir(), '.config')
-  return join(base, 'enform', 'credentials.json')
+  return join(base, 'coforms', 'credentials.json')
 }
 
 /** The stored credentials: one per server URL. */
@@ -79,7 +79,7 @@ export function writeCredential(path: string, server: string, credential: Creden
   writeFileSync(path, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 })
 }
 
-/** Forget the credential of one server (`enform logout`). */
+/** Forget the credential of one server (`coforms logout`). */
 export function removeCredential(path: string, server: string): void {
   const file = readFile(path)
   delete file[normalizeServer(server)]
@@ -111,7 +111,7 @@ export function normalizeServer(server: string): string {
   return server.replace(/\/+$/, '')
 }
 
-/** Ask the enform server which identity provider and client the CLI signs in with. */
+/** Ask the CoForms server which identity provider and client the CLI signs in with. */
 export async function cliAuth(server: string, fetchImpl: typeof fetch): Promise<CliAuth> {
   const response = await fetchImpl(`${normalizeServer(server)}/api/v1/auth/cli`)
   if (!response.ok) {
@@ -245,7 +245,7 @@ export async function deviceLogin(options: {
     throw new Error(`login: the sign-in failed (${body.error_description ?? body.error ?? status})`)
   }
   throw new Error(
-    'login: the code expired before the sign-in was confirmed; run enform login again'
+    'login: the code expired before the sign-in was confirmed; run coforms login again'
   )
 }
 
@@ -291,7 +291,7 @@ export async function freshCredential(
 ): Promise<Credential> {
   if (credential.expiresAt - EXPIRY_MARGIN_MS > sources.now()) return credential
   if (credential.refreshToken === undefined) {
-    throw new Error('login: the sign-in expired; run enform login again')
+    throw new Error('login: the sign-in expired; run coforms login again')
   }
   const { status, body } = await tokenRequest(
     credential.tokenEndpoint,
@@ -303,7 +303,9 @@ export async function freshCredential(
     sources.fetch
   )
   if (status !== 200) {
-    throw new Error('login: the sign-in expired and could not be refreshed; run enform login again')
+    throw new Error(
+      'login: the sign-in expired and could not be refreshed; run coforms login again'
+    )
   }
   return credentialOf(body, credential.tokenEndpoint, credential.clientId, sources.now())
 }

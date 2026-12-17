@@ -18,10 +18,10 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #213, ID-6, DE-1, DE-3, ADR 0012, ADR 0013: the walking skeleton
-// against a real PostgreSQL and a real Keycloak. `enform init` writes the
+// against a real PostgreSQL and a real Keycloak. `coforms init` writes the
 // configuration, creates the database, migrates it, creates the first
 // administrator and serves the configured URL; a local directory user then
 // signs in without federation. The implementation lane flips the expected
@@ -36,7 +36,7 @@ type Setup = {
   readonly configPath: string
   readonly databaseUrl: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
 }
 
 let setup: Setup | undefined
@@ -45,13 +45,13 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-foundation-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-foundation-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
+    const configPath = join(dir, 'coforms.toml')
 
-    const service = await startEnform(
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -88,7 +88,7 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) {
     throw setupError ?? new Error('integration: the shared setup did not run')
@@ -96,7 +96,7 @@ function requireSetup(): Setup {
   return setup
 }
 
-test('DE-1 enform init creates the database, migrates, creates the first administrator and serves the configured URL', async () => {
+test('DE-1 coforms init creates the database, migrates, creates the first administrator and serves the configured URL', async () => {
   const { config, configPath, databaseUrl, publicUrl } = requireSetup()
 
   expect(existsSync(configPath), `${configPath} exists`).toBe(true)
@@ -122,7 +122,7 @@ test('DE-1 enform init creates the database, migrates, creates the first adminis
   const version = await fetch(`${publicUrl}/version`)
   const body = await version.text()
   expect(version.status, body).toBe(200)
-  expect(body, 'the version names enform').toMatch(/\benform\b/i)
+  expect(body, 'the version names coforms').toMatch(/\bcoforms\b/i)
   expect(body, 'the version names a version number').toMatch(/\b\d+\.\d+\.\d+\b/)
 })
 

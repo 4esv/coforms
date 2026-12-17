@@ -1,6 +1,6 @@
 # API reference
 
-<!-- description: The enform HTTP API under /api/v1, described by one OpenAPI document: the operation append, the log, flows and drafts, dry runs, instances, timelines, the inbox, the Unroutable queue, teams, the directory, sessions, and the realtime channel. -->
+<!-- description: The CoForms HTTP API under /api/v1, described by one OpenAPI document: the operation append, the log, flows and drafts, dry runs, instances, timelines, the inbox, the Unroutable queue, teams, the directory, sessions, and the realtime channel. -->
 
 The HTTP API is the one public surface of the engine. The web interface, the CLI and every integration use it, through a client generated from the OpenAPI document `api/openapi.yaml`. The path prefix is `/api/v1`. The interface at the site root and the API are served by the same process.
 

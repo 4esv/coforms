@@ -1,11 +1,11 @@
 {
-  "name": "enform",
+  "name": "coforms",
   "version": "0.0.0",
   "private": true,
   "description": "The open-source multiplayer form builder for both users and developers.",
   "license": "MIT",
   "bin": {
-    "enform": "cli/main.ts"
+    "coforms": "cli/main.ts"
   },
   "type": "module",
   "scripts": {

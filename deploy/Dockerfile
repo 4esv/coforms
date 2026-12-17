@@ -1,7 +1,7 @@
 # Issue #216, DE-2, DE-3, ADR 0011: the one container image that runs the one
-# `enform` binary. The build emits `dist/`; the runtime image carries the
+# `coforms` binary. The build emits `dist/`; the runtime image carries the
 # emitted JavaScript, the event schemas and the migrations, and runs as the
-# unprivileged `enform` user. There is no `--experimental-strip-types` here.
+# unprivileged `coforms` user. There is no `--experimental-strip-types` here.
 FROM node:26-alpine AS build
 RUN npm install -g pnpm@10.7.1
 WORKDIR /app
@@ -15,7 +15,7 @@ RUN pnpm build
 
 FROM node:26-alpine AS runtime
 RUN npm install -g pnpm@10.7.1
-RUN addgroup -S enform && adduser -S enform -G enform
+RUN addgroup -S coforms && adduser -S coforms -G coforms
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json pnpm-lock.yaml ./
@@ -27,6 +27,6 @@ COPY server/migrations ./server/migrations
 # TypeScript, and ADR 0009 has no build step, so the runtime image carries the
 # sources and the server strips the types on the way out.
 COPY interface ./interface
-USER enform
+USER coforms
 EXPOSE 8080
 ENTRYPOINT ["node", "dist/cli/main.js"]

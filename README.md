@@ -1,8 +1,8 @@
-# enform
+# CoForms
 
 The open-source multiplayer form builder for both users and developers.
 
-enform is a self-hosted system for forms with steps, approvals and routing. People sign in with single sign-on, act on their work, and always know where their submissions are. Developers use the same engine through an API, a CLI and plain files.
+CoForms is a self-hosted system for forms with steps, approvals and routing. People sign in with single sign-on, act on their work, and always know where their submissions are. Developers use the same engine through an API, a CLI and plain files.
 
 ## Principles
 
@@ -23,13 +23,13 @@ make seed-clear # removes only the records that the seed created
 ```
 
 `make init` serves `http://localhost:8080` until you stop it, so run `make seed`
-and `make seed-clear` from a second terminal. `enform worker` delivers the
+and `make seed-clear` from a second terminal. `coforms worker` delivers the
 outbox through the configured SMTP URL; the Compose stack runs Mailpit as a
 real SMTP sink at `http://localhost:8025` for development and CI. The configuration path, the
-database URL and the administrator values are the `ENFORM_*` variables in
+database URL and the administrator values are the `COFORMS_*` variables in
 [`deploy/README.md`](deploy/README.md). The demo seed creates six users, two
 teams, their grants, a published course-overload flow and four in-flight
-instances; its passwords are printed once and enform stores none of them.
+instances; its passwords are printed once and CoForms stores none of them.
 
 ## Documentation
 

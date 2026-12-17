@@ -15,11 +15,11 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #242, S10, AS-3, WF-5, AC-4, I2, I4, I5, I8, I14, SE-2: take over a
 // claimed task after the step's idle period, against the real Compose stack.
-// `enform seed demo` loads the registrar step with `takeover: after-idle` and a
+// `coforms seed demo` loads the registrar step with `takeover: after-idle` and a
 // one minute idle period. Ana claims the registrar task in the browser; Lee
 // sees the Take over control, disabled with the remaining time, and the server
 // refuses his takeover. A second registrar instance is claimed as Ana two
@@ -119,7 +119,7 @@ type Setup = {
   readonly configPath: string
   readonly databaseUrl: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly seed: SeedOutput
 }
@@ -130,12 +130,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-takeover-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-takeover-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -188,7 +188,7 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) throw setupError ?? new Error('integration: the setup did not run')
   return setup
@@ -339,7 +339,7 @@ async function waitFor<T>(what: string, read: () => Promise<T | undefined>): Pro
   throw new Error(`integration: timed out waiting for ${what}`)
 }
 
-/** Start `enform worker` against the test configuration. */
+/** Start `coforms worker` against the test configuration. */
 function startWorker(configPath: string): WorkerChild {
   const child = spawn(
     process.execPath,

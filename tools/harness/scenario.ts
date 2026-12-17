@@ -105,7 +105,7 @@ export type Scenario = {
   readonly steps: readonly Step[]
   /**
    * The grants that the installation holds before the story (#256, AC-1): what
-   * `enform init` seeds for the first administrator, and what an earlier story
+   * `coforms init` seeds for the first administrator, and what an earlier story
    * granted. The harness server authorizes every intent against the grants
    * that apply to the acting principal (I8), so a story whose first step needs
    * a scope declares it here rather than appending an unauthorized operation.

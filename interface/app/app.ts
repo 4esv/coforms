@@ -203,7 +203,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
   header.className = 'app-header'
   const brand = document.createElement('a')
   brand.href = '/'
-  brand.textContent = 'enform'
+  brand.textContent = 'coforms'
   header.appendChild(brand)
   const inbox = document.createElement('a')
   inbox.href = '/?inbox=1'
@@ -2846,7 +2846,7 @@ function inboxTabOf(value: string): 'my' | 'available' | 'started' {
  * Show the user the create call made, with the one-time temporary password
  * (ID-6, ADR 0012). The id is the principal that a builder target names
  * (ID-4). The password is shown once: a reload cannot show it again because
- * the server keeps no copy in enform.
+ * the server keeps no copy in coforms.
  */
 function showCreatedUser(host: HTMLElement, user: CreatedUser): void {
   host.replaceChildren()

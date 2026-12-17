@@ -192,7 +192,7 @@ test('#258 the server describes the device sign-in of the CLI without a credenti
   expect(response.status, body).toBe(200)
   const issuer = `${defaultConfig.keycloak.url}/realms/${defaultConfig.keycloak.realm}`
   expect(JSON.parse(body)).toEqual({
-    clientId: 'enform-cli',
+    clientId: 'coforms-cli',
     deviceAuthorizationEndpoint: `${issuer}/protocol/openid-connect/auth/device`,
     tokenEndpoint: `${issuer}/protocol/openid-connect/token`,
   })

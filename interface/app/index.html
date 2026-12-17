@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>enform</title>
+    <title>coforms</title>
     <link rel="stylesheet" href="/app/app.css" />
   </head>
   <body>
@@ -22,7 +22,7 @@
       // step clock and ID sources that stepOperation uses, so the browser's
       // intent carries the golden `op-<i+1>`, the step's instance id and
       // `at = <i+1>` exactly.
-      const sources = globalThis.__enformSources
+      const sources = globalThis.__coformsSources
 
       const params = new URLSearchParams(location.search)
       const instance = params.get('instance')

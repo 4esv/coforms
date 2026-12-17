@@ -4,7 +4,7 @@ import type { TestConfig } from './config.js'
 // suite. The walking skeleton and the flow API both need the first
 // administrator's direct-grant token and, for the authorization check, a second
 // user without a grant. These helpers read the real identity provider; they do
-// not touch the enform bootstrap.
+// not touch the CoForms bootstrap.
 
 /** One local-directory user that the test creates (ID-6). */
 export type DirectoryUser = {
@@ -38,7 +38,7 @@ export async function keycloakAdminToken(config: TestConfig): Promise<string> {
   return accessToken(response, 'the Keycloak administrator sign-in')
 }
 
-/** A direct-grant access token from the enform realm, for the CLI credential. */
+/** A direct-grant access token from the CoForms realm, for the CLI credential. */
 export async function passwordToken(
   config: TestConfig,
   username: string,

@@ -413,7 +413,7 @@ async function assigneesAtFiring(
 }
 
 /** The channel that every append notifies (#260, RT-1): a process that follows the log listens here. */
-export const LOG_CHANNEL = 'enform_log'
+export const LOG_CHANNEL = 'coforms_log'
 
 /** The events after one log position, in order (I4): what a follower or a poll reads (#260, RT-1). */
 export async function readEventsAfter(pool: Pool, after: number): Promise<readonly Event[]> {
@@ -501,7 +501,7 @@ export async function rebuild(pool: Pool): Promise<number> {
     }
     // The seed record is operational state beside the log. Re-apply every
     // cleared record after the fold, so a rebuild never resurrects a demo
-    // that `enform seed clear` removed (DE-4, I4).
+    // that `coforms seed clear` removed (DE-4, I4).
     await deleteClearedSeedProjections(client)
     await restoreOutboxDelivery(client, delivery)
     await client.query('commit')
@@ -2637,7 +2637,7 @@ function isMissingTable(error: unknown): boolean {
 /** The content of one backup file, format 1. */
 export type StoreBackup = {
   readonly format: 1
-  /** The enform version that wrote the file. */
+  /** The CoForms version that wrote the file. */
   readonly version: string
   /** When the backup was taken, in milliseconds since the epoch. */
   readonly takenAt: number

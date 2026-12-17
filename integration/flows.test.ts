@@ -16,10 +16,10 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #220, #218, DF-1, DF-2, DF-4, DF-5, DE-1, DX-1, I4, I5, I8, I14, ADR
-// 0013: the flow API against a real PostgreSQL and a real Keycloak. `enform
+// 0013: the flow API against a real PostgreSQL and a real Keycloak. `coforms
 // init` writes the configuration, creates the database, migrates it, creates
 // the first administrator and serves the configured URL. The test then uses
 // HTTP only: create, list, read the draft, write a structural change, publish,
@@ -65,7 +65,7 @@ type Setup = {
   readonly publicUrl: string
   readonly adminToken: string
   readonly adminId: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
 }
 
 let setup: Setup | undefined
@@ -74,13 +74,13 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-flows-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-flows-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
+    const configPath = join(dir, 'coforms.toml')
 
-    const service = await startEnform(
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -128,7 +128,7 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) {
     throw setupError ?? new Error('integration: the shared setup did not run')
@@ -312,7 +312,7 @@ test('#232 an administrator reads the flow grants and a non-admin may not', asyn
   expect(denied.status, await denied.text()).toBe(403)
 })
 
-test('#220 enform admin rebuild reproduces the list and the draft from the log (I4)', async () => {
+test('#220 coforms admin rebuild reproduces the list and the draft from the log (I4)', async () => {
   const { configPath } = requireSetup()
   const beforeList = await adminJson<readonly FlowSummary[]>('/api/v1/flows')
   const beforeDraft = await adminJson<DraftFlow>(`/api/v1/flows/${SLUG}/draft`)

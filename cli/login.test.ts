@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-// Issue #258, DX-3, S01, ID-6, ADR 0012: `enform login`. The CLI signs in
+// Issue #258, DX-3, S01, ID-6, ADR 0012: `coforms login`. The CLI signs in
 // through the identity provider's OAuth device authorization flow: it asks
 // the server which provider and client to use, requests a device code,
 // shows the person the verification URL and the user code, polls the token
@@ -53,7 +53,7 @@ async function loginModule(): Promise<Login> {
   return (await import(LOGIN_MODULE)) as unknown as Login
 }
 
-/** The stub: the enform server's auth description and the provider's two endpoints. */
+/** The stub: the CoForms server's auth description and the provider's two endpoints. */
 let server: Server
 let base = ''
 let tokenPolls = 0
@@ -77,13 +77,13 @@ beforeAll(async () => {
     }
     if (url === '/api/v1/auth/cli') {
       return json(200, {
-        clientId: 'enform-cli',
+        clientId: 'coforms-cli',
         deviceAuthorizationEndpoint: `${base}/device`,
         tokenEndpoint: `${base}/token`,
       })
     }
     if (url === '/device') {
-      if (form.get('client_id') !== 'enform-cli') return json(400, { error: 'invalid_client' })
+      if (form.get('client_id') !== 'coforms-cli') return json(400, { error: 'invalid_client' })
       return json(200, {
         device_code: 'dev-1',
         user_code: 'ABCD-EFGH',
@@ -155,10 +155,10 @@ test('#258 login signs in through the device flow and stores the credential per 
     refreshToken: 'refresh-1',
     expiresAt: 1_000_000 + 300_000,
     tokenEndpoint: `${base}/token`,
-    clientId: 'enform-cli',
+    clientId: 'coforms-cli',
   })
   // The credential is stored per server, and read back for that server only.
-  const path = join(mkdtempSync(join(tmpdir(), 'enform-login-')), 'credentials.json')
+  const path = join(mkdtempSync(join(tmpdir(), 'coforms-login-')), 'credentials.json')
   writeCredential(path, base, credential)
   expect(readCredential(path, base)).toEqual(credential)
   expect(readCredential(path, 'http://other.test')).toBeUndefined()
@@ -186,7 +186,7 @@ test('#258 a scripted login takes a username and a password, and a stale credent
     refreshToken: 'refresh-1',
     expiresAt: 100_000,
     tokenEndpoint: `${base}/token`,
-    clientId: 'enform-cli',
+    clientId: 'coforms-cli',
   }
   // Fresh means more than the ten-second margin before the expiry, so a
   // command in flight does not outlive its token.
@@ -203,5 +203,5 @@ test('#258 a scripted login takes a username and a password, and a stale credent
   // signs in again, and the message says so.
   await expect(
     freshCredential({ ...stale, refreshToken: 'gone' }, { fetch, now: () => 200_000 })
-  ).rejects.toThrow(/enform login/)
+  ).rejects.toThrow(/coforms login/)
 })

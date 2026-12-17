@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/instance.submitted@1.json",
-  "title": "enform instance.submitted@1 event payload",
+  "title": "CoForms instance.submitted@1 event payload",
   "description": "The payload of an instance.submitted@1 event (#43, #177, #76, #256, S06, ADR 0014, FM-4, FM-7, WF-1, S05, I2, I13, SE-2). A submit is the starter's completion of the request form, the first step of the definition. It names the instance it acts on (DX-1, #187), the request step it completed, marks the instance submitted, records the merged values (FM-7), the steps its route skipped with the condition that skipped each (S05), the next step it entered with the resolved assignees (WF-1, I13) or `done` when the request form was the last step, the Unroutable queue when every target resolved to nobody (I10), and carries the task-assigned emails and the owner alert in the same operation (I2, SE-2).",
   "type": "object",
   "additionalProperties": false,

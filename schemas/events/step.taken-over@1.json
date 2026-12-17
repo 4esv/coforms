@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/step.taken-over@1.json",
-  "title": "enform step.taken-over@1 event payload",
+  "title": "coforms step.taken-over@1 event payload",
   "description": "The payload of a step.taken-over@1 event (S10, AS-3, WF-5, I2, I4, I14). An assignee of the current step takes a claimed task over from another assignee after the step's idle period, with a required reason, so the event names the instance, the step, the previous holder, the new holder, the server time of the takeover and the reason, and the notification to the previous holder in the same operation (I2, SE-2). It is an attributed reassign on the append-only log (I4, I14).",
   "type": "object",
   "additionalProperties": false,

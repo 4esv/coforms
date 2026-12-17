@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/user.deprovisioned@1.json",
-  "title": "enform user.deprovisioned@1 event payload",
+  "title": "CoForms user.deprovisioned@1 event payload",
   "description": "The payload of a user.deprovisioned@1 event (#267, ID-5, I4, I14). The directory no longer holds the principal: the event names the account and the tasks the deprovision returned to the pool, each of which is its own task.released@1 event with the reason. The actor is the person with org.grants who deprovisioned the account, or system:directory when the directory synchronization did.",
   "type": "object",
   "additionalProperties": false,

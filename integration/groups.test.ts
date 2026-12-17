@@ -16,7 +16,7 @@ import {
   type TestConfig,
   testConfig,
 } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #252, S08, I10, AS-1, AS-5, ID-6, I8, I12, I13, SE-2, SE-4, #218:
 // directory groups and the Unroutable queue against the real Compose stack.
@@ -81,7 +81,7 @@ type Setup = {
   readonly publicUrl: string
   readonly adminToken: string
   readonly adminId: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly owner: Person
   readonly starter: Person
   readonly chair: Person
@@ -105,12 +105,12 @@ const instances = {
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-groups-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-groups-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -210,14 +210,14 @@ beforeAll(async () => {
 }, 180_000)
 
 afterAll(async () => {
-  if (setup !== undefined && process.env.ENFORM_TEST_STDERR === '1') {
+  if (setup !== undefined && process.env.COFORMS_TEST_STDERR === '1') {
     process.stderr.write(setup.service.stderr())
   }
   await setup?.service.stop()
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` did not produce it. */
+/** The shared setup, or the reason that `coforms init` did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) throw setupError ?? new Error('integration: the setup did not run')
   return setup

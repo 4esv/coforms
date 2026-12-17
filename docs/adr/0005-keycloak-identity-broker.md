@@ -12,16 +12,16 @@ ID-1 fixes sign-in as OIDC through Keycloak, which connects to on-premises Activ
 
 ## Decision
 
-Keycloak is the identity broker. enform delegates authentication to Keycloak over OIDC, Keycloak federates on-premises Active Directory and Microsoft Entra ID, and enform treats directory IDs as immutable identifiers while synchronizing group membership from the broker.
+Keycloak is the identity broker. CoForms delegates authentication to Keycloak over OIDC, Keycloak federates on-premises Active Directory and Microsoft Entra ID, and CoForms treats directory IDs as immutable identifiers while synchronizing group membership from the broker.
 
 ## Alternatives
 
-- **Direct OIDC to Active Directory and Entra ID without a broker.** Rejected. enform would integrate two provider protocols itself, and no single OIDC surface would remain for ID-1.
-- **A password table managed by enform.** Rejected. ID-1 fixes OIDC through Keycloak, and A3 keeps identity out of the engine.
+- **Direct OIDC to Active Directory and Entra ID without a broker.** Rejected. CoForms would integrate two provider protocols itself, and no single OIDC surface would remain for ID-1.
+- **A password table managed by CoForms.** Rejected. ID-1 fixes OIDC through Keycloak, and A3 keeps identity out of the engine.
 - **A SaaS identity provider, such as Auth0 or Okta.** Rejected. Federating on-premises Active Directory needs a broker inside the network, which self-hosted Keycloak can reach and a cloud service cannot.
 
 ## Consequences
 
 - Easier: one OIDC surface for the engine, federation of AD and Entra ID in one place, and scheduled group sync from the broker.
 - Harder: operating a Keycloak deployment becomes part of the system.
-- Constraint: enform never stores credentials and relies only on immutable directory IDs from the broker.
+- Constraint: CoForms never stores credentials and relies only on immutable directory IDs from the broker.

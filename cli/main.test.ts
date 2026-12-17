@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest'
 import { parse, serialize } from '../engine/definition.js'
 import { contentHash } from '../engine/instance.js'
 
-// Issue #38, S01, DF-1, DF-2, DF-4, DF-6, DX-3, DR-1, I6, I7, I9: the `enform`
+// Issue #38, S01, DF-1, DF-2, DF-4, DF-6, DX-3, DR-1, I6, I7, I9: the `coforms`
 // flow commands. The checks run the bin as a user would, so they cover the
 // dispatch, the exit codes and the `--json` output together. `init` writes a
 // canonical file (DF-1), `validate` rejects an invalid file and changes
@@ -24,11 +24,11 @@ vi.setConfig({ testTimeout: 30_000 })
 
 /** A fresh working directory for one command run. */
 function workdir(): string {
-  return mkdtempSync(join(tmpdir(), 'enform-38-'))
+  return mkdtempSync(join(tmpdir(), 'coforms-38-'))
 }
 
 /** Run the bin in `cwd` and capture its exit code and streams. */
-function enform(
+function coforms(
   args: readonly string[],
   cwd: string
 ): { status: number | null; stdout: string; stderr: string } {
@@ -36,7 +36,7 @@ function enform(
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
-/** The local `.enform/<slug>.json` store, as the CLI writes it (DF-1, DF-4). */
+/** The local `.coforms/<slug>.json` store, as the CLI writes it (DF-1, DF-4). */
 type StoredFlow = {
   readonly slug: string
   readonly draft?: unknown
@@ -45,7 +45,7 @@ type StoredFlow = {
 
 /** Read the store file that the CLI writes for one flow. */
 function storedFlow(cwd: string, slug: string): StoredFlow {
-  return JSON.parse(readFileSync(join(cwd, '.enform', `${slug}.json`), 'utf8'))
+  return JSON.parse(readFileSync(join(cwd, '.coforms', `${slug}.json`), 'utf8'))
 }
 
 /** A two-step flow; the advisor step is skipped when the data says so (WF-1). */
@@ -71,7 +71,7 @@ const THREE_STEP = `{
 
 test('#38 flow init writes a canonical flow file (S01, DF-1)', () => {
   const cwd = workdir()
-  const result = enform(['flow', 'init', 'course-overload'], cwd)
+  const result = coforms(['flow', 'init', 'course-overload'], cwd)
   expect(result.status, result.stderr).toBe(0)
   const text = readFileSync(join(cwd, 'course-overload.flow.json'), 'utf8')
   // Canonical means parse then serialize returns the same bytes (DF-4, I9).
@@ -83,7 +83,7 @@ test('#38 flow validate names the error and changes nothing (S01, DF-1)', () => 
   const path = join(cwd, 'bad.flow.json')
   const bad = '{ "schemaVersion": 3, "steps": [] }'
   writeFileSync(path, bad)
-  const result = enform(['flow', 'validate', 'bad.flow.json', '--json'], cwd)
+  const result = coforms(['flow', 'validate', 'bad.flow.json', '--json'], cwd)
   expect(result.status).not.toBe(0)
   const out = JSON.parse(result.stdout)
   expect(out.ok).toBe(false)
@@ -94,11 +94,11 @@ test('#38 flow validate names the error and changes nothing (S01, DF-1)', () => 
 test('#38 flow pull reproduces the canonical file byte for byte (S01, DF-4, I9)', () => {
   const cwd = workdir()
   const path = join(cwd, 'course-overload.flow.json')
-  expect(enform(['flow', 'init', 'course-overload'], cwd).status).toBe(0)
+  expect(coforms(['flow', 'init', 'course-overload'], cwd).status).toBe(0)
 
   // A canonical file is unchanged: init then pull is byte for byte the same.
   const canonical = readFileSync(path, 'utf8')
-  expect(enform(['flow', 'pull', 'course-overload'], cwd).status).toBe(0)
+  expect(coforms(['flow', 'pull', 'course-overload'], cwd).status).toBe(0)
   expect(readFileSync(path, 'utf8')).toBe(canonical)
 
   // Any valid file is normalized to the canonical form of its own definition,
@@ -106,15 +106,15 @@ test('#38 flow pull reproduces the canonical file byte for byte (S01, DF-4, I9)'
   const compact =
     '{"steps":[{"targets":[{"starter":"starter"}],"key":"start"}],"schemaVersion":2}\n'
   writeFileSync(path, compact)
-  expect(enform(['flow', 'pull', 'course-overload'], cwd).status).toBe(0)
+  expect(coforms(['flow', 'pull', 'course-overload'], cwd).status).toBe(0)
   expect(readFileSync(path, 'utf8')).toBe(serialize(parse(compact)))
   const pulled = readFileSync(path, 'utf8')
-  expect(enform(['flow', 'pull', 'course-overload'], cwd).status).toBe(0)
+  expect(coforms(['flow', 'pull', 'course-overload'], cwd).status).toBe(0)
   expect(readFileSync(path, 'utf8')).toBe(pulled)
 })
 
 test('#38 --json prints machine-readable JSON (S01, DX-3)', () => {
-  const result = enform(['flow', 'init', 'course-overload', '--json'], workdir())
+  const result = coforms(['flow', 'init', 'course-overload', '--json'], workdir())
   expect(result.status, result.stderr).toBe(0)
   expect(result.stdout.trim()).toBe(
     JSON.stringify({ ok: true, slug: 'course-overload', path: 'course-overload.flow.json' })
@@ -125,7 +125,7 @@ test('#38 flow push stores the draft equal to the file (S01, DF-4, I9)', () => {
   const cwd = workdir()
   const file = 'course-overload.flow.json'
   writeFileSync(join(cwd, file), TWO_STEP)
-  const result = enform(['flow', 'push', file, '--json'], cwd)
+  const result = coforms(['flow', 'push', file, '--json'], cwd)
   expect(result.status, result.stderr).toBe(0)
 
   const flow = storedFlow(cwd, 'course-overload')
@@ -142,9 +142,9 @@ test('#38 flow publish freezes an immutable version with a content hash (S01, DF
   const cwd = workdir()
   const file = 'course-overload.flow.json'
   writeFileSync(join(cwd, file), TWO_STEP)
-  expect(enform(['flow', 'push', file], cwd).status).toBe(0)
+  expect(coforms(['flow', 'push', file], cwd).status).toBe(0)
 
-  const result = enform(['flow', 'publish', 'course-overload', '--json'], cwd)
+  const result = coforms(['flow', 'publish', 'course-overload', '--json'], cwd)
   expect(result.status, result.stderr).toBe(0)
   const out = JSON.parse(result.stdout)
   expect(out.version).toBe(1)
@@ -158,7 +158,7 @@ test('#38 flow publish freezes an immutable version with a content hash (S01, DF
 
   // A later push opens a new draft; version 1 does not change (DF-2).
   writeFileSync(join(cwd, file), THREE_STEP)
-  expect(enform(['flow', 'push', file], cwd).status).toBe(0)
+  expect(coforms(['flow', 'push', file], cwd).status).toBe(0)
   const next = storedFlow(cwd, 'course-overload')
   expect(next.draft).toEqual(parse(THREE_STEP))
   expect(next.versions).toEqual(published.versions)
@@ -168,13 +168,13 @@ test('#38 flow diff names the change from a version to the draft (S01, DF-6)', (
   const cwd = workdir()
   const file = 'course-overload.flow.json'
   writeFileSync(join(cwd, file), TWO_STEP)
-  expect(enform(['flow', 'push', file], cwd).status).toBe(0)
-  expect(enform(['flow', 'publish', 'course-overload'], cwd).status).toBe(0)
+  expect(coforms(['flow', 'push', file], cwd).status).toBe(0)
+  expect(coforms(['flow', 'publish', 'course-overload'], cwd).status).toBe(0)
 
   // The draft adds the chair step, so the change from version 1 names it.
   writeFileSync(join(cwd, file), THREE_STEP)
-  expect(enform(['flow', 'push', file], cwd).status).toBe(0)
-  const toDraft = enform(
+  expect(coforms(['flow', 'push', file], cwd).status).toBe(0)
+  const toDraft = coforms(
     ['flow', 'diff', 'course-overload', '--from', '1', '--to', 'draft', '--json'],
     cwd
   )
@@ -184,13 +184,13 @@ test('#38 flow diff names the change from a version to the draft (S01, DF-6)', (
   ])
 
   // Publishing the draft makes version 2, and version 1 to version 2 differs.
-  expect(enform(['flow', 'publish', 'course-overload'], cwd).status).toBe(0)
-  const between = enform(['flow', 'diff', 'course-overload', '--from', '1', '--to', '2'], cwd)
+  expect(coforms(['flow', 'publish', 'course-overload'], cwd).status).toBe(0)
+  const between = coforms(['flow', 'diff', 'course-overload', '--from', '1', '--to', '2'], cwd)
   expect(between.status, between.stderr).toBe(0)
   expect(between.stdout).toContain('structural: a step was added: chair')
 
   // The draft equals version 2, so that difference is empty (DF-6).
-  const same = enform(
+  const same = coforms(
     ['flow', 'diff', 'course-overload', '--from', '2', '--to', 'draft', '--json'],
     cwd
   )
@@ -201,12 +201,12 @@ test('#38 flow dry-run reports the route and intents and writes no event (S01, D
   const cwd = workdir()
   const file = 'course-overload.flow.json'
   writeFileSync(join(cwd, file), TWO_STEP)
-  expect(enform(['flow', 'push', file], cwd).status).toBe(0)
+  expect(coforms(['flow', 'push', file], cwd).status).toBe(0)
   writeFileSync(join(cwd, 'sam.json'), '{"skip_advisor": true}')
-  const store = join(cwd, '.enform', 'course-overload.json')
+  const store = join(cwd, '.coforms', 'course-overload.json')
   const before = readFileSync(store)
 
-  const result = enform(
+  const result = coforms(
     ['flow', 'dry-run', 'course-overload', '--data', 'sam.json', '--as', 'sam', '--json'],
     cwd
   )
@@ -220,7 +220,7 @@ test('#38 flow dry-run reports the route and intents and writes no event (S01, D
   expect(readFileSync(store)).toEqual(before)
 
   // The run is deterministic (I6): the same data gives the same output.
-  const again = enform(
+  const again = coforms(
     ['flow', 'dry-run', 'course-overload', '--data', 'sam.json', '--as', 'sam', '--json'],
     cwd
   )

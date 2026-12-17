@@ -35,7 +35,7 @@ function run(args: string[]): { status: number; stdout: string; stderr: string }
 }
 
 function makeRepo(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'enform-matrix-'))
+  const dir = mkdtempSync(join(tmpdir(), 'coforms-matrix-'))
   temps.push(dir)
   for (const [path, content] of Object.entries(files)) {
     const full = join(dir, path)
@@ -46,7 +46,7 @@ function makeRepo(files: Record<string, string>): string {
 }
 
 test('#29 the generator writes stories/MATRIX.md from the real documents', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'enform-docs-'))
+  const dir = mkdtempSync(join(tmpdir(), 'coforms-docs-'))
   temps.push(dir)
   cpSync(join(repo, 'MVP.md'), join(dir, 'MVP.md'))
   cpSync(join(repo, 'STORIES.md'), join(dir, 'STORIES.md'))
@@ -95,7 +95,7 @@ test('#29 the rule passes on the real documents', () => {
 
 // The rule fails for each condition of STORIES.md, Coverage and Traceability.
 
-const MVP = `# enform: MVP Specification
+const MVP = `# coforms: MVP Specification
 
 ## 2. Axioms
 
@@ -132,7 +132,7 @@ const MVP = `# enform: MVP Specification
 
 function stories(refs: string, options: { status?: string; modes?: string } = {}): string {
   const modes = options.modes ? `\n**Modes.** ${options.modes}\n` : ''
-  return `# enform: Stories
+  return `# coforms: Stories
 
 ## Rules
 

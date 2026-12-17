@@ -1,10 +1,10 @@
 # The HTTP API contract (MVP.md 9.1, DX-1). The path prefix is /api/v1.
 openapi: 3.1.0
 info:
-  title: enform
+  title: coforms
   version: 0.3.0
   description: >-
-    The HTTP API of the enform engine. It appends operations to the
+    The HTTP API of the CoForms engine. It appends operations to the
     append-only log and reads the log and the state rebuilt from it. A
     configuration change is an operation whose type is
     `config.<kind>.changed@1` (I14), not a separate endpoint. A request
@@ -748,7 +748,7 @@ paths:
         attempt that `login` started. The server exchanges the code, validates
         the issuer, the audience, the nonce, the signature through the JWKS and
         the expiry, creates the session row in PostgreSQL, rotates the session
-        id and sets the `enform_session` cookie, then answers 302 to the
+        id and sets the `coforms_session` cookie, then answers 302 to the
         `returnTo` that the attempt recorded (ID-1, ID-2, ADR 0012). A failed
         exchange answers 401 and creates no session.
       security: []
@@ -780,7 +780,7 @@ paths:
                 type: string
             Set-Cookie:
               description: >-
-                The `enform_session` cookie, `HttpOnly`, `Secure` and
+                The `coforms_session` cookie, `HttpOnly`, `Secure` and
                 `SameSite=Lax` (ADR 0012).
               schema:
                 type: string
@@ -819,7 +819,7 @@ paths:
       operationId: readCliAuth
       summary: Describe the device sign-in of the CLI
       description: >-
-        Which identity provider and which client the `enform` CLI signs in
+        Which identity provider and which client the `coforms` CLI signs in
         with (DX-3, S01). The CLI requests a device code at the device
         authorization endpoint, shows the person the verification URL and the
         user code, and polls the token endpoint until the person approved
@@ -911,7 +911,7 @@ paths:
       summary: Create a directory user
       description: >-
         Creates the user in the local directory through the identity provider's
-        admin API with the dedicated service account, because enform stores no
+        admin API with the dedicated service account, because coforms stores no
         credentials (ID-6, ADR 0012). With `sendInvite: false` the user is
         enabled and email-verified with a generated strong temporary password
         and no required action, so the password signs the user in immediately;
@@ -1422,7 +1422,7 @@ components:
     cookieAuth:
       type: apiKey
       in: cookie
-      name: enform_session
+      name: coforms_session
       description: >-
         The browser credential: the server-side session cookie, `HttpOnly`,
         `Secure` and `SameSite=Lax`, that names a session row in PostgreSQL
@@ -2987,7 +2987,7 @@ components:
         ADR 0012). It carries the `DirectoryUser` fields plus
         `temporaryPassword`, which the server returns once and logs never. The
         user is enabled and email-verified with no required action, so the
-        password signs the user in immediately; enform stores no credential.
+        password signs the user in immediately; coforms stores no credential.
       required: [id, displayName, email, status, groups, temporaryPassword]
       properties:
         id:
@@ -3024,7 +3024,7 @@ components:
     CreateUser:
       type: object
       description: >-
-        One user to create in the local directory (ID-6, ADR 0012). enform
+        One user to create in the local directory (ID-6, ADR 0012). coforms
         creates the user through the identity provider's admin API with its
         service account, because it stores no credentials; there is no
         self-signup (ID-6).

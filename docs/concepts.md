@@ -1,8 +1,8 @@
 # Concepts
 
-<!-- description: The vocabulary of enform: flows, versions, steps, targets, scopes and grants, instances and tasks, the append-only log, and how dry runs relate to live runs. Read this once and every page and every command makes sense. -->
+<!-- description: The vocabulary of CoForms: flows, versions, steps, targets, scopes and grants, instances and tasks, the append-only log, and how dry runs relate to live runs. Read this once and every page and every command makes sense. -->
 
-enform uses a small number of terms with exact meanings. The engine, the interface, the API and the CLI use them the same way.
+CoForms uses a small number of terms with exact meanings. The engine, the interface, the API and the CLI use them the same way.
 
 ## Flow
 
@@ -10,7 +10,7 @@ A **flow** is one JSON document with a `schemaVersion`, a list of steps and, for
 
 A flow has a **draft** and zero or more **published versions**. Editing changes the draft. **Publishing** freezes the draft as the next version with a content hash; a version never changes afterwards. A submission runs on the version it started on, however many versions are published later.
 
-The engine keeps a **canonical file form** of a definition. `enform flow pull` writes it and `enform flow push` turns the difference between the file and the draft into operations, so a developer can keep flows in a repository while a coordinator edits the same draft in the browser.
+The engine keeps a **canonical file form** of a definition. `coforms flow pull` writes it and `coforms flow push` turns the difference between the file and the draft into operations, so a developer can keep flows in a repository while a coordinator edits the same draft in the browser.
 
 ## Step
 
@@ -49,9 +49,9 @@ Each instance has a **status line** in plain language ("Waiting for the registra
 
 ## The log
 
-Every change is an **operation**: a client-chosen ID, a versioned event type (`task.claimed@1`), the actor, the time and a payload. The server appends operations to one **append-only log** in one global order. Everything else, the flows, the instances, the inbox, the grants, the teams, is a **projection** folded out of the log, and `enform admin rebuild` folds it again from scratch.
+Every change is an **operation**: a client-chosen ID, a versioned event type (`task.claimed@1`), the actor, the time and a payload. The server appends operations to one **append-only log** in one global order. Everything else, the flows, the instances, the inbox, the grants, the teams, is a **projection** folded out of the log, and `coforms admin rebuild` folds it again from scratch.
 
-The log is why enform can promise "no mysteries": every page and every command reads the same ordered record, the retry of an operation appends nothing the second time, and an undo adds a compensating event rather than deleting anything.
+The log is why CoForms can promise "no mysteries": every page and every command reads the same ordered record, the retry of an operation appends nothing the second time, and an undo adds a compensating event rather than deleting anything.
 
 ## Live and dry
 

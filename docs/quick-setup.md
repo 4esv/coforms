@@ -1,14 +1,14 @@
 # Quick setup
 
-<!-- description: Install enform from a copy of the repository with one command, load the demo organization and open your first flow in under ten minutes. Docker, Node 26 and pnpm 10 are all you need. -->
+<!-- description: Install CoForms from a copy of the repository with one command, load the demo organization and open your first flow in under ten minutes. Docker, Node 26 and pnpm 10 are all you need. -->
 
-This page takes a fresh machine to a running enform with a demo organization. It needs Docker with Compose, Node 26 and pnpm 10, and a copy of the repository.
+This page takes a fresh machine to a running CoForms with a demo organization. It needs Docker with Compose, Node 26 and pnpm 10, and a copy of the repository.
 
 ## 1. Get the code
 
 ```sh
 git clone https://github.com/4esv/enform.git
-cd enform
+cd coforms
 make setup
 ```
 
@@ -20,17 +20,17 @@ make setup
 make init
 ```
 
-This is the one documented bootstrap command. It starts PostgreSQL, Keycloak and Mailpit from `deploy/compose.yaml` when they are not reachable, then runs `enform init`, which writes the configuration file, creates the database, applies the schema migrations, creates the first administrator and serves `http://localhost:8080` until you stop it.
+This is the one documented bootstrap command. It starts PostgreSQL, Keycloak and Mailpit from `deploy/compose.yaml` when they are not reachable, then runs `coforms init`, which writes the configuration file, creates the database, applies the schema migrations, creates the first administrator and serves `http://localhost:8080` until you stop it.
 
-The defaults are development values. Each one is an `ENFORM_*` variable you can set before the command; the table is in [Deployment](deployment.md).
+The defaults are development values. Each one is an `COFORMS_*` variable you can set before the command; the table is in [Deployment](deployment.md).
 
 | What | Default |
 |---|---|
 | Public URL | `http://localhost:8080` |
 | Administrator | `admin@example.com` / `admin-dev-password` |
-| Keycloak | `http://localhost:8081`, realm `enform-local`, admin `admin` / `admin` |
+| Keycloak | `http://localhost:8081`, realm `coforms-local`, admin `admin` / `admin` |
 | Email | `smtp://127.0.0.1:1025`, the Mailpit of the stack, read at `http://localhost:8025` |
-| Configuration file | `~/.config/enform/enform.toml` |
+| Configuration file | `~/.config/coforms/coforms.toml` |
 
 ## 3. Load the demo organization
 
@@ -40,7 +40,7 @@ From a second terminal:
 make seed
 ```
 
-`enform seed demo` creates six users, two teams, their grants, a published course-overload flow and four submissions at different steps. It prints each demo email, its generated password and the flow URL once. enform stores no password; if you lose them, run `make seed-clear` and `make seed` again.
+`coforms seed demo` creates six users, two teams, their grants, a published course-overload flow and four submissions at different steps. It prints each demo email, its generated password and the flow URL once. CoForms stores no password; if you lose them, run `make seed-clear` and `make seed` again.
 
 Open the flow URL it printed, sign in as the student it names, and you are looking at a form that routes to an advisor, a department chair and the registrar's office. Sign in as the advisor in a private window to see the task in the inbox.
 
@@ -60,7 +60,7 @@ Without an SMTP URL the worker logs each queued side effect once and sends nothi
 make doctor
 ```
 
-`enform doctor` reports the version and checks the configuration, the session key, the database and its migrations, the identity provider and the mail transport. Every line says `ok` or `fail` with the reason.
+`coforms doctor` reports the version and checks the configuration, the session key, the database and its migrations, the identity provider and the mail transport. Every line says `ok` or `fail` with the reason.
 
 ## 6. Remove the demo
 
@@ -73,5 +73,5 @@ Only the seeded records go. The append-only log keeps their events as the audit 
 ## Next
 
 - Build your own flow in the browser: [The builder](builder.md).
-- Or write it as a file and push it from the terminal: [CLI reference](cli.md), starting with `enform flow init`.
+- Or write it as a file and push it from the terminal: [CLI reference](cli.md), starting with `coforms flow init`.
 - Put it on a server: [Deployment](deployment.md).

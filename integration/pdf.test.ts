@@ -9,7 +9,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { FlowDefinition } from '../engine/definition.js'
 import { json, passwordToken, readSession } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue OU-1, FM-3, VT-2, VT-5, I4, I8, I12, I13, ADR 0009: the instance PDF
 // against the real Compose stack and the demo seed. The PDF is another read of
@@ -17,7 +17,7 @@ import { type EnformProcess, startEnform } from './server.js'
 // visible and the values the actor may read, then the tracker and the
 // instance's own timeline. A hidden field and a hidden value never reach the
 // page, a principal without the read scope gets 403, and a cleared, missing or
-// unknown target gets 404. `enform admin rebuild` reproduces the same text
+// unknown target gets 404. `coforms admin rebuild` reproduces the same text
 // from the log (I4).
 
 const RUN = randomUUID().slice(0, 8)
@@ -63,7 +63,7 @@ type Setup = {
   readonly dir: string
   readonly configPath: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly seed: SeedOutput
   readonly readerToken: string
@@ -78,12 +78,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-pdf-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-pdf-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',
@@ -140,7 +140,7 @@ afterAll(async () => {
   if (setup !== undefined) rmSync(setup.dir, { recursive: true, force: true })
 })
 
-/** The shared setup, or the reason that `enform init` and the seed did not produce it. */
+/** The shared setup, or the reason that `coforms init` and the seed did not produce it. */
 function requireSetup(): Setup {
   if (setup === undefined) throw setupError ?? new Error('integration: the PDF setup did not run')
   return setup
@@ -347,7 +347,7 @@ test('#OU-1 a reader gets the form of the current step and the step history as a
   expect(text, 'the claim is history').toContain('step.claimed@1')
   expect(text, 'the completion is history').toContain('step.completed@1')
   expect(text, 'the history names the actor').toContain(starter.id)
-  expect(text, 'the footer is on the page').toContain('enform - page 1 of 1')
+  expect(text, 'the footer is on the page').toContain('coforms - page 1 of 1')
   expect(publicUrl, 'the test reads the served URL').toContain('http')
 })
 
@@ -382,7 +382,7 @@ test('#OU-1 an unknown step answers 404 and the step query renders a named step'
   expect(await pdfText(await pdfBody(request))).toContain('Field: Summary (summary)')
 })
 
-test('#OU-1 enform admin rebuild leaves the PDF content the same', async () => {
+test('#OU-1 coforms admin rebuild leaves the PDF content the same', async () => {
   const { configPath, readerToken } = requireSetup()
   const instance = demoInstance((entry) => entry.step === 'registrar')
   const before = await pdfText(await pdfBody(await getPdf(readerToken, instance.id, 'request')))

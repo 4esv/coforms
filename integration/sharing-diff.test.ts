@@ -6,7 +6,7 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createUser, json, keycloakAdminToken, passwordToken, readSession } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #264, S02, S03, S04, AC-3, AC-4, DF-3, DF-6, RT-6, VT-6: the
 // interface paths of sharing, concurrent editing and the version
@@ -38,7 +38,7 @@ type Setup = {
   readonly config: TestConfig
   readonly dir: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly page: Page
   readonly adminToken: string
@@ -55,15 +55,15 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-sharing-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-sharing-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const service = await startEnform(
+    const service = await startCoforms(
       [
         'init',
         '--config',
-        join(dir, 'enform.toml'),
+        join(dir, 'coforms.toml'),
         '--database-url',
         databaseUrl,
         '--public-url',

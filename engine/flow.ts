@@ -101,7 +101,7 @@ export function createFlow(slug: string): Flow {
 /**
  * The definition that a new flow starts from (DF-1, #220). One step assigns to
  * the starter, so the new flow is valid and the author edits it into shape.
- * `enform flow init` writes it and `POST /api/v1/flows` pushes it, so a flow
+ * `coforms flow init` writes it and `POST /api/v1/flows` pushes it, so a flow
  * created from the CLI and one created through the API start the same way.
  */
 export const STARTER_DEFINITION: FlowDefinition = {

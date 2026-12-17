@@ -13,7 +13,7 @@ import { startInstance, submitInstance } from '../engine/submission.js'
 // it is assigned to, the flows it holds instance.read on), the configuration
 // changes of the flows it holds instance.timeline on, and everything with
 // org.grants on org. A draft's events stay private to its starter, and a
-// filter by instance and a limit serve `enform log --instance <id> --limit 5`.
+// filter by instance and a limit serve `coforms log --instance <id> --limit 5`.
 
 const SLUG = 'course-overload'
 const SAM = 'user:sam'

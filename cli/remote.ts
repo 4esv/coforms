@@ -29,7 +29,7 @@ import {
 // server answered.
 
 /** The environment variable that names the server when `--server` is absent. */
-export const SERVER_ENV = 'ENFORM_SERVER'
+export const SERVER_ENV = 'COFORMS_SERVER'
 
 /** One signed-in session of the CLI: the server, the credential and the principal it acts as. */
 export type RemoteSession = {
@@ -39,7 +39,7 @@ export type RemoteSession = {
 }
 
 /**
- * The server a command talks to: `--server`, else `$ENFORM_SERVER`, else the
+ * The server a command talks to: `--server`, else `$COFORMS_SERVER`, else the
  * server of the last sign-in. Absent means the command works on the local
  * store (the file-backed `flow` commands) or needs a sign-in.
  */
@@ -57,7 +57,7 @@ export function serverOf(
 /**
  * Sign the client with the stored credential of the server, refreshing it
  * when it is stale (ADR 0012), and read the principal the CLI acts as. A
- * server without a stored credential asks the person to run `enform login`.
+ * server without a stored credential asks the person to run `coforms login`.
  */
 export async function openSession(
   server: string,
@@ -66,7 +66,7 @@ export async function openSession(
   const path = credentialsPath(env)
   const stored = readCredential(path, server)
   if (stored === undefined) {
-    throw new Error(`not signed in to ${server}; run enform login --server ${server}`)
+    throw new Error(`not signed in to ${server}; run coforms login --server ${server}`)
   }
   const credential = await freshCredential(stored, { fetch, now: () => Date.now() })
   if (credential !== stored) writeCredential(path, server, credential)

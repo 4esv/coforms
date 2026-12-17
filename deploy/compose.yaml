@@ -1,4 +1,4 @@
-# The local enform stack (MVP.md 9.1, issue #97).
+# The local CoForms stack (MVP.md 9.1, issue #97).
 #
 # Every service name and every environment variable below is a public surface
 # (MVP.md 9.1). Change them only with a release that states the change.
@@ -7,10 +7,10 @@
 #
 # The server and the worker images are not built in 0.1.0, because the engine
 # does not exist yet. The `image` values are the release images that the build
-# pipeline publishes. Override them with ENFORM_SERVER_IMAGE and
-# ENFORM_WORKER_IMAGE until those images exist.
+# pipeline publishes. Override them with COFORMS_SERVER_IMAGE and
+# COFORMS_WORKER_IMAGE until those images exist.
 
-name: enform
+name: coforms
 
 services:
   postgres:
@@ -18,9 +18,9 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-enform}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-enform}
-      POSTGRES_DB: ${POSTGRES_DB:-enform}
+      POSTGRES_USER: ${POSTGRES_USER:-coforms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coforms}
+      POSTGRES_DB: ${POSTGRES_DB:-coforms}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -33,7 +33,7 @@ services:
       start_period: 10s
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
     networks:
-      - enform
+      - coforms
 
   keycloak:
     # ADR 0005: Keycloak is the identity broker. It federates on-premises
@@ -44,8 +44,8 @@ services:
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/${KEYCLOAK_DB:-keycloak}
-      KC_DB_USERNAME: ${POSTGRES_USER:-enform}
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-enform}
+      KC_DB_USERNAME: ${POSTGRES_USER:-coforms}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-coforms}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HTTP_ENABLED: "true"
@@ -70,7 +70,7 @@ services:
           { printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&0;
           grep 'HTTP/1.0 200'; } 0<>/dev/tcp/127.0.0.1/9000
     networks:
-      - enform
+      - coforms
 
   mailpit:
     # Issue #240, SE-1: a real SMTP sink for local development and CI. The
@@ -84,28 +84,28 @@ services:
       - "${MAILPIT_SMTP_PORT:-1025}:1025"
       - "${MAILPIT_HTTP_PORT:-8025}:8025"
     networks:
-      - enform
+      - coforms
 
   server:
-    # The enform engine. It answers under /api/v1 (MVP.md 9.1).
-    image: ${ENFORM_SERVER_IMAGE:-ghcr.io/enform/enform-server:0.1.0}
+    # The CoForms engine. It answers under /api/v1 (MVP.md 9.1).
+    image: ${COFORMS_SERVER_IMAGE:-ghcr.io/enform/enform-server:0.1.0}
     restart: unless-stopped
     command: ["serve", "--auto-migrate"]
     environment:
-      ENFORM_HTTP_ADDR: ${ENFORM_HTTP_ADDR:-0.0.0.0:8080}
-      ENFORM_API_BASE_PATH: /api/v1
-      ENFORM_PUBLIC_URL: ${ENFORM_PUBLIC_URL:-http://localhost:8080}
-      ENFORM_DATABASE_URL: >-
-        ${ENFORM_DATABASE_URL:-postgres://enform:enform@postgres:5432/enform}
-      ENFORM_OIDC_ISSUER_URL: >-
-        ${ENFORM_OIDC_ISSUER_URL:-http://keycloak:8080/realms/enform-local}
-      ENFORM_OIDC_CLIENT_ID: ${ENFORM_OIDC_CLIENT_ID:-enform}
-      ENFORM_OIDC_CLIENT_SECRET: ${ENFORM_OIDC_CLIENT_SECRET:-enform-dev-secret}
-      ENFORM_SMTP_URL: ${ENFORM_SMTP_URL:-smtp://mailpit:1025}
-      ENFORM_MAIL_FROM: ${ENFORM_MAIL_FROM:-enform@localhost}
-      ENFORM_LOG_LEVEL: ${ENFORM_LOG_LEVEL:-info}
+      COFORMS_HTTP_ADDR: ${COFORMS_HTTP_ADDR:-0.0.0.0:8080}
+      COFORMS_API_BASE_PATH: /api/v1
+      COFORMS_PUBLIC_URL: ${COFORMS_PUBLIC_URL:-http://localhost:8080}
+      COFORMS_DATABASE_URL: >-
+        ${COFORMS_DATABASE_URL:-postgres://coforms:coforms@postgres:5432/coforms}
+      COFORMS_OIDC_ISSUER_URL: >-
+        ${COFORMS_OIDC_ISSUER_URL:-http://keycloak:8080/realms/coforms-local}
+      COFORMS_OIDC_CLIENT_ID: ${COFORMS_OIDC_CLIENT_ID:-coforms}
+      COFORMS_OIDC_CLIENT_SECRET: ${COFORMS_OIDC_CLIENT_SECRET:-coforms-dev-secret}
+      COFORMS_SMTP_URL: ${COFORMS_SMTP_URL:-smtp://mailpit:1025}
+      COFORMS_MAIL_FROM: ${COFORMS_MAIL_FROM:-coforms@localhost}
+      COFORMS_LOG_LEVEL: ${COFORMS_LOG_LEVEL:-info}
     ports:
-      - "${ENFORM_HTTP_PORT:-8080}:8080"
+      - "${COFORMS_HTTP_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,22 +120,22 @@ services:
         - CMD-SHELL
         - wget -q -O - http://127.0.0.1:8080/healthz
     networks:
-      - enform
+      - coforms
 
   worker:
     # The side-effect and outbox worker. It reads the same store as the server
     # and never decides correctness on its own (MVP.md axiom A9).
-    image: ${ENFORM_WORKER_IMAGE:-ghcr.io/enform/enform-worker:0.1.0}
+    image: ${COFORMS_WORKER_IMAGE:-ghcr.io/enform/enform-worker:0.1.0}
     restart: unless-stopped
     command: ["worker"]
     environment:
-      ENFORM_DATABASE_URL: >-
-        ${ENFORM_DATABASE_URL:-postgres://enform:enform@postgres:5432/enform}
-      ENFORM_SERVER_URL: ${ENFORM_SERVER_URL:-http://server:8080}
-      ENFORM_PUBLIC_URL: ${ENFORM_PUBLIC_URL:-http://localhost:8080}
-      ENFORM_SMTP_URL: ${ENFORM_SMTP_URL:-smtp://mailpit:1025}
-      ENFORM_MAIL_FROM: ${ENFORM_MAIL_FROM:-enform@localhost}
-      ENFORM_LOG_LEVEL: ${ENFORM_LOG_LEVEL:-info}
+      COFORMS_DATABASE_URL: >-
+        ${COFORMS_DATABASE_URL:-postgres://coforms:coforms@postgres:5432/coforms}
+      COFORMS_SERVER_URL: ${COFORMS_SERVER_URL:-http://server:8080}
+      COFORMS_PUBLIC_URL: ${COFORMS_PUBLIC_URL:-http://localhost:8080}
+      COFORMS_SMTP_URL: ${COFORMS_SMTP_URL:-smtp://mailpit:1025}
+      COFORMS_MAIL_FROM: ${COFORMS_MAIL_FROM:-coforms@localhost}
+      COFORMS_LOG_LEVEL: ${COFORMS_LOG_LEVEL:-info}
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,10 +144,10 @@ services:
       mailpit:
         condition: service_started
     networks:
-      - enform
+      - coforms
 
 volumes:
   postgres-data:
 
 networks:
-  enform:
+  coforms:

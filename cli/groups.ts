@@ -75,7 +75,7 @@ const FILE_SUFFIX = '.flow.json'
 function requireServer(args: Args, env: NodeJS.ProcessEnv): string {
   const server = serverOf(args.flags, env)
   if (server === undefined) {
-    throw new Error('no server: run enform login --server <url>, or set ENFORM_SERVER')
+    throw new Error('no server: run coforms login --server <url>, or set COFORMS_SERVER')
   }
   return server
 }

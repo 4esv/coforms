@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/instance.cancelled@1.json",
-  "title": "enform instance.cancelled@1 event payload",
+  "title": "CoForms instance.cancelled@1 event payload",
   "description": "The payload of an instance.cancelled@1 event (S13, WF-4, AC-1, AC-5, I2, I4, I14). A principal that holds instance.cancel on the flow cancels an instance with a required reason, so the event names the instance, the step that the close ended, the holder it notified when it had one, the reason, and the notification to that holder in the same operation (I2, SE-5). The event is a marker on the append-only log; the undo is a separate instance.undone@1 event and never rewrites this one (I4).",
   "type": "object",
   "additionalProperties": false,

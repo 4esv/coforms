@@ -24,22 +24,25 @@ export type TestConfig = {
 /** Read the test environment, or name the variable that is missing. */
 export function testConfig(): TestConfig {
   return {
-    databaseUrl: required('ENFORM_TEST_DATABASE_URL'),
-    keycloakUrl: required('ENFORM_TEST_KEYCLOAK_URL').replace(/\/+$/, ''),
-    realm: optional('ENFORM_TEST_KEYCLOAK_REALM', 'enform-local'),
-    keycloakAdmin: optional('ENFORM_TEST_KEYCLOAK_ADMIN', 'admin'),
-    keycloakAdminPassword: optional('ENFORM_TEST_KEYCLOAK_ADMIN_PASSWORD', 'admin'),
-    clientId: optional('ENFORM_TEST_CLIENT_ID', 'enform'),
-    clientSecret: optional('ENFORM_TEST_CLIENT_SECRET', 'enform-dev-secret'),
-    smtpUrl: optional('ENFORM_TEST_SMTP_URL', 'smtp://127.0.0.1:1025'),
-    mailFrom: optional('ENFORM_TEST_MAIL_FROM', optional('ENFORM_MAIL_FROM', 'enform@test.local')),
-    mailpitUrl: optional('ENFORM_TEST_MAILPIT_URL', 'http://127.0.0.1:8025'),
+    databaseUrl: required('COFORMS_TEST_DATABASE_URL'),
+    keycloakUrl: required('COFORMS_TEST_KEYCLOAK_URL').replace(/\/+$/, ''),
+    realm: optional('COFORMS_TEST_KEYCLOAK_REALM', 'coforms-local'),
+    keycloakAdmin: optional('COFORMS_TEST_KEYCLOAK_ADMIN', 'admin'),
+    keycloakAdminPassword: optional('COFORMS_TEST_KEYCLOAK_ADMIN_PASSWORD', 'admin'),
+    clientId: optional('COFORMS_TEST_CLIENT_ID', 'coforms'),
+    clientSecret: optional('COFORMS_TEST_CLIENT_SECRET', 'coforms-dev-secret'),
+    smtpUrl: optional('COFORMS_TEST_SMTP_URL', 'smtp://127.0.0.1:1025'),
+    mailFrom: optional(
+      'COFORMS_TEST_MAIL_FROM',
+      optional('COFORMS_MAIL_FROM', 'coforms@test.local')
+    ),
+    mailpitUrl: optional('COFORMS_TEST_MAILPIT_URL', 'http://127.0.0.1:8025'),
   }
 }
 
 /**
  * A database URL whose name carries a per-run suffix, so two runs against the
- * same PostgreSQL do not drop each other's schema. `enform init` creates the
+ * same PostgreSQL do not drop each other's schema. `coforms init` creates the
  * database that the URL names (DE-1).
  */
 export function databaseUrlForRun(
@@ -47,7 +50,7 @@ export function databaseUrlForRun(
   suffix: string = randomUUID().slice(0, 8)
 ): string {
   const url = new URL(baseUrl)
-  const name = url.pathname.replace(/^\//, '') || 'enform'
+  const name = url.pathname.replace(/^\//, '') || 'coforms'
   url.pathname = `/${name}_${suffix}`
   return url.toString()
 }

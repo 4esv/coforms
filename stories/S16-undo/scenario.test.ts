@@ -63,7 +63,7 @@ test('#53 the S16 golden path runs in api, cli and dry mode: the undo is a compe
   expect(end?.done).toBe(true)
   expect(end?.version).toBe(9)
 
-  // (b) S16, DX-3: `enform log --instance <id> --limit 5` for Lee: the five
+  // (b) S16, DX-3: `coforms log --instance <id> --limit 5` for Lee: the five
   // newest events of the instance, which he reads as its assignee (I8).
   const tail = readableLog(log, LEE, {
     grants: grantsOfPerson(LEE),

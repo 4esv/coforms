@@ -8,7 +8,7 @@ import { checkMail, renderMail } from './mail.js'
 // renders from its own payload and the flow/instance link, never from a form
 // value, and the HTML body escapes every value.
 
-/** The public URL that `enform init` writes (SE-2). */
+/** The public URL that `coforms init` writes (SE-2). */
 const PUBLIC_URL = 'https://forms.example.test'
 
 test('#240 SE-2 the assignment template carries the recipient, the step and the link', () => {
@@ -24,7 +24,7 @@ test('#240 SE-2 the assignment template carries the recipient, the step and the 
     PUBLIC_URL
   )
   expect(mail.to).toBe('okafor@example.test')
-  expect(mail.subject).toBe('enform: task assigned (advisor)')
+  expect(mail.subject).toBe('coforms: task assigned (advisor)')
   expect(mail.text).toContain('advisor step')
   expect(mail.text).toContain(
     'https://forms.example.test/app/?flow=course%20overload&instance=instance-1'
@@ -44,7 +44,7 @@ test('#240 SE-2 the sent-back template escapes the comment in the HTML body', ()
     },
     PUBLIC_URL
   )
-  expect(mail.subject).toBe('enform: task sent back (request)')
+  expect(mail.subject).toBe('coforms: task sent back (request)')
   expect(mail.text).toContain('<script>alert(1)</script>')
   expect(mail.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
   expect(mail.html).not.toContain('<script>alert(1)</script>')
@@ -60,7 +60,7 @@ test('#240 SE-2 an unknown operation renders a generic message without its paylo
     },
     PUBLIC_URL
   )
-  expect(mail.subject).toBe('enform: notification')
+  expect(mail.subject).toBe('coforms: notification')
   expect(mail.text).toContain('send-something-new')
   expect(mail.text).not.toContain('restricted value')
 })

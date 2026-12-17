@@ -1,4 +1,4 @@
-// Issue #38, #258, DX-3: the command line of `enform`. The positionals name
+// Issue #38, #258, DX-3: the command line of `coforms`. The positionals name
 // the group, the action and the subject; the flags carry the values that are
 // not positional. `--json` is removed before the parse, and every command
 // reports one JSON object with it or a plain line without.

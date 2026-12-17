@@ -25,7 +25,7 @@ const generator = join(repo, 'tools', 'generate-client.mjs')
 const clientPath = join(repo, 'interface', 'client', 'client.ts')
 const rule = join(repo, 'tools', 'public-api-rule.mjs')
 
-const temp = mkdtempSync(join(tmpdir(), 'enform-93-'))
+const temp = mkdtempSync(join(tmpdir(), 'coforms-93-'))
 
 afterAll(() => {
   rmSync(temp, { recursive: true, force: true })

@@ -6,11 +6,11 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createUser, keycloakAdminToken, passwordToken } from './auth.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
-import { type EnformProcess, startEnform } from './server.js'
+import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #224, #218, ID-6, DE-1, DE-3, DX-1, DX-4, DF-1, DF-4, DF-5, FM-1,
 // FM-3, I12, ADR 0009, ADR 0012: the production interface against the real
-// Compose stack. `enform init` serves the app at the configured URL; Chromium
+// Compose stack. `coforms init` serves the app at the configured URL; Chromium
 // follows the Keycloak sign-in, lands on the empty get-started page, creates a
 // flow, builds one field and a second step in the builder, saves, publishes,
 // grants the outcomes and opens the form. The test then starts the instance
@@ -39,7 +39,7 @@ type Setup = {
   readonly config: TestConfig
   readonly dir: string
   readonly publicUrl: string
-  readonly service: EnformProcess
+  readonly service: CoformsProcess
   readonly browser: Browser
   readonly page: Page
 }
@@ -50,12 +50,12 @@ let setupError: unknown
 beforeAll(async () => {
   try {
     const config = testConfig()
-    const dir = mkdtempSync(join(tmpdir(), 'enform-interface-'))
+    const dir = mkdtempSync(join(tmpdir(), 'coforms-interface-'))
     const databaseUrl = databaseUrlForRun(config.databaseUrl)
     const port = await freePort()
     const publicUrl = `http://127.0.0.1:${port}`
-    const configPath = join(dir, 'enform.toml')
-    const service = await startEnform(
+    const configPath = join(dir, 'coforms.toml')
+    const service = await startCoforms(
       [
         'init',
         '--config',
