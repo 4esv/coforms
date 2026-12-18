@@ -166,6 +166,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Security
 
+- `ws` is 8.23.0, which bounds the automatic pong responses that could exhaust memory, and the test toolchain pins `vite` 8.3.7, which closes the remote code execution in its network-exposed development server.
 - The browser session encrypts the Keycloak refresh token at rest with AES-256-GCM. `session.encryptionKey` (`COFORMS_SESSION_ENCRYPTION_KEY`) holds a 32-byte key, `coforms init` writes one when the configuration has none, `coforms doctor` checks it, and a missing key or a failed decryption ends only the local session (ID-1, ID-5, ADR 0012, I8) (#218).
 - The OIDC callback accepts `groups` as a JSON array of strings or as a single string, deduplicates the result and stores it with the principal. The bearer session keeps only the token hash, never the access token (ID-4, ID-5, ADR 0012) (#218).
 
