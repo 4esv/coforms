@@ -3,7 +3,7 @@
 # configuration under /etc/coforms, logs to the journal and drains on SIGTERM.
 [Unit]
 Description=CoForms server
-Documentation=https://github.com/4esv/enform
+Documentation=https://github.com/4esv/coforms
 After=network-online.target
 Wants=network-online.target
 

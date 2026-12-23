@@ -65,4 +65,4 @@ The API is versioned by its path prefix and the OpenAPI document. A breaking cha
 
 ## The document
 
-The full OpenAPI document is in the repository: [`api/openapi.yaml`](https://github.com/4esv/enform/blob/main/api/openapi.yaml). It is the source of the generated client, and every operation above is described there with its parameters, bodies and answers.
+The full OpenAPI document is in the repository: [`api/openapi.yaml`](https://github.com/4esv/coforms/blob/main/api/openapi.yaml). It is the source of the generated client, and every operation above is described there with its parameters, bodies and answers.

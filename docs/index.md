@@ -33,4 +33,4 @@ CoForms is a self-hosted system for forms with steps, approvals and routing. A p
 4. No work is lost, also on a bad network.
 5. No mysteries. All changes are visible, attributed and in order.
 
-The full scope, the axioms and the invariants are in the [MVP charter](../MVP.md), and the acceptance tests are the [user stories](../STORIES.md). CoForms is MIT licensed and developed in the open on [GitHub](https://github.com/4esv/enform).
+The full scope, the axioms and the invariants are in the [MVP charter](../MVP.md), and the acceptance tests are the [user stories](../STORIES.md). CoForms is MIT licensed and developed in the open on [GitHub](https://github.com/4esv/coforms).

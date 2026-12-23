@@ -34,7 +34,7 @@ instances; its passwords are printed once and CoForms stores none of them.
 ## Documentation
 
 The documentation site is built from [`docs/`](docs/) and published at
-[4esv.github.io/enform](https://4esv.github.io/enform/): [quick setup](docs/quick-setup.md),
+[4esv.github.io/coforms](https://4esv.github.io/coforms/): [quick setup](docs/quick-setup.md),
 [concepts](docs/concepts.md), [the builder](docs/builder.md), [forms and conditions](docs/forms.md),
 [routing](docs/routing.md), [acting on work](docs/acting.md), [realtime and offline](docs/realtime-offline.md),
 the [CLI](docs/cli.md) and [API](docs/api.md) references, [deployment](docs/deployment.md),

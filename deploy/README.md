@@ -142,9 +142,9 @@ coforms worker --config /etc/coforms/coforms.toml
 | `worker` | `COFORMS_WORKER_IMAGE` | Delivers the outbox through SMTP, with retries and backoff. |
 | `mailpit` | `axllent/mailpit:v1.27.8` | A real SMTP sink for development and CI. SMTP on 1025, HTTP on 8025. |
 
-The server and the worker images are the release images that the build
-pipeline publishes. Until then, override `COFORMS_SERVER_IMAGE` and
-`COFORMS_WORKER_IMAGE` with an image built from `deploy/Dockerfile`.
+No image is published. The server and the worker run `coforms:local`, the image
+that the `docker build` command above makes. To run another image, set
+`COFORMS_SERVER_IMAGE` and `COFORMS_WORKER_IMAGE`.
 
 ## Environment variables
 
@@ -158,8 +158,8 @@ pipeline publishes. Until then, override `COFORMS_SERVER_IMAGE` and
 | `KEYCLOAK_ADMIN` | `admin` | The Keycloak bootstrap admin. |
 | `KEYCLOAK_ADMIN_PASSWORD` | `admin` | The admin password. |
 | `KEYCLOAK_PORT` | `8081` | The published Keycloak port. |
-| `COFORMS_SERVER_IMAGE` | `ghcr.io/enform/enform-server:0.1.0` | The engine image. |
-| `COFORMS_WORKER_IMAGE` | `ghcr.io/enform/enform-worker:0.1.0` | The worker image. |
+| `COFORMS_SERVER_IMAGE` | `coforms:local` | The engine image. |
+| `COFORMS_WORKER_IMAGE` | `coforms:local` | The worker image. |
 | `COFORMS_HTTP_ADDR` | `0.0.0.0:8080` | The server listen address. |
 | `COFORMS_HTTP_PORT` | `8080` | The published server port. |
 | `COFORMS_PUBLIC_URL` | `http://localhost:8080` | The public server URL, and the base of the flow/instance link in every email. |

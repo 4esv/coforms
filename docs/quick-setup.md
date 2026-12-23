@@ -7,7 +7,7 @@ This page takes a fresh machine to a running CoForms with a demo organization. I
 ## 1. Get the code
 
 ```sh
-git clone https://github.com/4esv/enform.git
+git clone https://github.com/4esv/coforms.git
 cd coforms
 make setup
 ```

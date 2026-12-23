@@ -22,13 +22,14 @@ The service runs as an unprivileged user, logs to stderr, drains on SIGTERM and 
 
 ```sh
 docker build -f deploy/Dockerfile -t coforms:local .
-COFORMS_SERVER_IMAGE=coforms:local COFORMS_WORKER_IMAGE=coforms:local \
-  docker compose -f deploy/compose.yaml up -d --wait
+docker compose -f deploy/compose.yaml up -d --wait
 docker compose -f deploy/compose.yaml exec server \
   node dist/cli/main.js admin create --admin-email admin@example.com --admin-password 'a long password'
 ```
 
-`make stack` starts the stack for development. The release images are `ghcr.io/enform/enform-server` and `ghcr.io/enform/enform-worker`; until a release is published, point the two image variables at an image built from `deploy/Dockerfile`.
+`make stack` starts the stack for development. No image is published, so build `coforms:local` with the first command above. To run another image, set `COFORMS_SERVER_IMAGE` and `COFORMS_WORKER_IMAGE`.
+
+With the default values, nobody can sign in from a browser to the server in this stack: it sends the browser to `http://keycloak:8080`, a name that only the containers resolve. To try CoForms on one machine, use `make init` ([Quick setup](quick-setup.md)). For a deployment, set `COFORMS_OIDC_ISSUER_URL` to a realm address that both the browser and the server reach.
 
 | Variable | Default | Purpose |
 |---|---|---|

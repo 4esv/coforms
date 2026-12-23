@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
 ### Added
 
 - The interface has a stylesheet: system fonts, one column, forms with the error beside the control, the tracker and the timeline as rows, the notification, and a dark scheme that follows the device; the form of a flow that allows anonymous access says so in words; and a send the server refused keeps the first refusal on the status line, so a person who may not start a flow reads the scope it needs (#269, ID-3, AC-1, S06, A4, ADR 0009).
@@ -145,7 +147,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
-- The project is renamed from enform to CoForms: the `coforms` command, the `coforms.toml` configuration file, the `COFORMS_*` environment variables, the `coforms` and `coforms-worker` service units, the `coforms-*` identity provider realms and clients, the session cookie and the browser storage keys. The repository address, the schema `$id` domain and the container image path keep their current names for now (#280).
+- The project is renamed from enform to CoForms: the `coforms` command, the `coforms.toml` configuration file, the `COFORMS_*` environment variables, the `coforms` and `coforms-worker` service units, the `coforms-*` identity provider realms and clients, the session cookie and the browser storage keys. The repository is now `4esv/coforms`, and the old address redirects to it. The schema `$id` domain keeps its name (#280).
+- `deploy/compose.yaml` runs `coforms:local` by default, the image you build from `deploy/Dockerfile`. No image is published.
 
 ### Fixed
 
@@ -182,5 +185,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `CONTRIBUTING.md` and `AGENTS.md`: the work procedure.
 - ADR 0001 (record decisions as ADRs) and ADR 0002 (license).
 
-[Unreleased]: https://github.com/4esv/enform/compare/v0.0.0...HEAD
-[0.0.0]: https://github.com/4esv/enform/releases/tag/v0.0.0
+[Unreleased]: https://github.com/4esv/coforms/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/4esv/coforms/compare/v0.0.0...v0.1.0
+[0.0.0]: https://github.com/4esv/coforms/releases/tag/v0.0.0

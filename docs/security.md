@@ -46,4 +46,4 @@ The service runs as an unprivileged user, refuses to start on an invalid configu
 
 ## Reporting a vulnerability
 
-Open a private security advisory on the [GitHub repository](https://github.com/4esv/enform/security/advisories/new). Do not open a public issue for a vulnerability.
+Open a private security advisory on the [GitHub repository](https://github.com/4esv/coforms/security/advisories/new). Do not open a public issue for a vulnerability.

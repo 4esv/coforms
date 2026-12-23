@@ -3,7 +3,7 @@
 # server, as the same unprivileged user.
 [Unit]
 Description=coforms worker
-Documentation=https://github.com/4esv/enform
+Documentation=https://github.com/4esv/coforms
 After=network-online.target coforms.service
 Wants=network-online.target
 

@@ -57,7 +57,7 @@ jobs:
 
       - name: Build the site
         env:
-          SITE_URL: ${{ steps.pages.outputs.base_url && format('{0}/', steps.pages.outputs.base_url) || 'https://4esv.github.io/enform/' }}
+          SITE_URL: ${{ steps.pages.outputs.base_url && format('{0}/', steps.pages.outputs.base_url) || 'https://4esv.github.io/coforms/' }}
         run: node tools/site.mjs site
 
       - name: Upload the site

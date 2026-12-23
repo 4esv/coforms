@@ -15,8 +15,8 @@ import { marked } from 'marked'
 import { parse as parseYaml } from 'yaml'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const REPOSITORY_URL = 'https://github.com/4esv/enform'
-const DEFAULT_BASE_URL = 'https://4esv.github.io/enform/'
+const REPOSITORY_URL = 'https://github.com/4esv/coforms'
+const DEFAULT_BASE_URL = 'https://4esv.github.io/coforms/'
 const SITE_NAME = 'coforms'
 const TITLE_LIMIT = 70
 const DESCRIPTION_LIMIT = 160
