@@ -149,6 +149,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- `docker build -f deploy/Dockerfile` works again. The build stage lacked the generated API client that the CLI imports.
+- A built server serves the interface at the site root. It answered 404, because it looked in the build output, which holds only the API client.
 - Every sign-in records the groups of a person by their directory id, read from the directory. A `groups` claim is no longer read, because Keycloak writes group names there: a group whose name was the id of another group received that group's grants, and a browser sign-in recorded no group when the token carried no claim (#72, S08, ID-4, I8).
 - The directory listing pages through the realm, so an installation with more users than one page holds lists every one of them, and CoForms declares the `manager` attribute in the realm's user profile before it sets one, because Keycloak keeps only declared attributes (#267, ID-6, AS-1).
 - A claim resolves a team or a group live through the directory, like a read does, so a member who joined the team while the task was open can claim it with no new publication; the claim reads only the groups the task names, and the instance keeps the snapshot it recorded at routing (#267, AS-4, I13, S08).

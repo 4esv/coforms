@@ -25,12 +25,14 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 /**
  * The directory that holds the interface. A source checkout keeps it beside
  * `server/`; the release image copies `interface/` beside `dist/`
- * (deploy/Dockerfile), so the same module reads both layouts.
+ * (deploy/Dockerfile), so the same module reads both layouts. The build also
+ * emits `dist/interface/client/` for the CLI, so the test is the index page and
+ * not the directory.
  */
 function interfaceDirectory(): string {
   for (const candidate of ['../interface/', '../../interface/']) {
     const path = fileURLToPath(new URL(candidate, import.meta.url))
-    if (existsSync(path)) return path
+    if (existsSync(resolve(path, 'app/index.html'))) return path
   }
   return fileURLToPath(new URL('../interface/', import.meta.url))
 }

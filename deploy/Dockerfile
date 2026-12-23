@@ -11,6 +11,8 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY engine ./engine
 COPY server ./server
 COPY cli ./cli
+# The CLI imports the generated API client.
+COPY interface ./interface
 RUN pnpm build
 
 FROM node:26-alpine AS runtime
