@@ -113,11 +113,11 @@ import {
   directoryUser,
   disableDirectoryUser,
   endIdpSession,
-  groupIds,
   listDirectoryGroups,
   listDirectoryUsers,
   oidcConfiguration,
   principalFromToken,
+  signInGroups,
   tokenExpiry,
 } from './keycloak.js'
 import { templateCatalog } from './mail.js'
@@ -361,9 +361,6 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       const subject = claims?.sub
       if (subject === undefined) throw new Error('the identity provider returned no subject')
       const email = typeof claims?.email === 'string' ? claims.email : undefined
-      // #218: Keycloak sends `groups` as an array when a user has several and
-      // as a single string when it has one. Both shapes are accepted, and the
-      // result is deduplicated.
       const principal: Principal = {
         id: subject,
         displayName:
@@ -372,7 +369,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
           email ||
           subject,
         ...(email === undefined ? {} : { email }),
-        groups: groupIds(claims?.groups),
+        groups: await signInGroups(config, subject),
       }
       await upsertPrincipal(pool, principal)
       const now = Date.now()

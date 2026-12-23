@@ -199,14 +199,7 @@ export async function principalFromToken(config: Config, token: string): Promise
   >
   const id = stringClaim(info, 'sub')
   if (id === undefined) throw new Error('the access token carries no sub claim')
-  // The local realm configures no group-membership mapper, so the token may
-  // carry no `groups` claim. The Admin API is then the directory read that
-  // names the groups of the principal, by id, which is the principal a grant
-  // to a group names (ID-6, AS-1, I8). A directory that answers no groups
-  // contributes none.
-  const claimed = groupIds(info.groups)
-  const groups =
-    claimed.length > 0 ? claimed : await directoryGroupsOfUser(config, id).catch(() => [])
+  const groups = await signInGroups(config, id)
   const email = stringClaim(info, 'email')
   return {
     id,
@@ -525,9 +518,9 @@ export async function directoryGroupMembers(
 }
 
 /**
- * The ids of the groups that one directory user holds (ID-6, AS-1). The local
- * realm configures no group-membership mapper, so this Admin API read is the
- * directory answer that a group grant and a group target authorize on.
+ * The ids of the groups that one directory user holds (ID-6, AS-1). This Admin
+ * API read is the directory answer that a group grant and a group target
+ * authorize on.
  */
 export async function directoryGroupsOfUser(
   config: Config,
@@ -545,6 +538,16 @@ export async function directoryGroupsOfUser(
   return groups
     .map((group) => group.id)
     .filter((id): id is string => typeof id === 'string' && id !== '')
+}
+
+/**
+ * The groups that a sign-in records for one principal (ID-4, I8, #72). The
+ * directory answers them by id. A `groups` claim is not read, because the
+ * group-membership mapper of Keycloak writes names or paths there, and a name
+ * identifies nothing. A directory that does not answer contributes no group.
+ */
+export function signInGroups(config: Config, userId: string): Promise<readonly string[]> {
+  return directoryGroupsOfUser(config, userId).catch(() => [])
 }
 
 /** Create one group in the local realm and return its immutable id (ID-6, DE-4). */
@@ -793,16 +796,4 @@ function displayNameOf(claims: Record<string, unknown>): string | undefined {
 function stringClaim(claims: Record<string, unknown>, key: string): string | undefined {
   const value = claims[key]
   return typeof value === 'string' && value !== '' ? value : undefined
-}
-
-/**
- * The group ids of a `groups` claim (#218, ID-4, ID-5). Keycloak sends a JSON
- * array when a user belongs to several groups and a single string when it
- * belongs to one, so both shapes are valid. The result is deduplicated and
- * empty strings are dropped; any other shape contributes nothing.
- */
-export function groupIds(value: unknown): readonly string[] {
-  const entries = typeof value === 'string' ? [value] : Array.isArray(value) ? value : []
-  const ids = entries.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
-  return [...new Set(ids)]
 }

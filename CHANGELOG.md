@@ -149,6 +149,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- Every sign-in records the groups of a person by their directory id, read from the directory. A `groups` claim is no longer read, because Keycloak writes group names there: a group whose name was the id of another group received that group's grants, and a browser sign-in recorded no group when the token carried no claim (#72, S08, ID-4, I8).
 - The directory listing pages through the realm, so an installation with more users than one page holds lists every one of them, and CoForms declares the `manager` attribute in the realm's user profile before it sets one, because Keycloak keeps only declared attributes (#267, ID-6, AS-1).
 - A claim resolves a team or a group live through the directory, like a read does, so a member who joined the team while the task was open can claim it with no new publication; the claim reads only the groups the task names, and the instance keeps the snapshot it recorded at routing (#267, AS-4, I13, S08).
 - The task page paints once when an action and the realtime change it caused both re-render it: the newest render wins over a read still in flight, so the done control and the outcome buttons no longer appear twice (#260, RT-1, A4).
@@ -168,7 +169,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - `ws` is 8.23.0, which bounds the automatic pong responses that could exhaust memory, and the test toolchain pins `vite` 8.3.7, which closes the remote code execution in its network-exposed development server.
 - The browser session encrypts the Keycloak refresh token at rest with AES-256-GCM. `session.encryptionKey` (`COFORMS_SESSION_ENCRYPTION_KEY`) holds a 32-byte key, `coforms init` writes one when the configuration has none, `coforms doctor` checks it, and a missing key or a failed decryption ends only the local session (ID-1, ID-5, ADR 0012, I8) (#218).
-- The OIDC callback accepts `groups` as a JSON array of strings or as a single string, deduplicates the result and stores it with the principal. The bearer session keeps only the token hash, never the access token (ID-4, ID-5, ADR 0012) (#218).
+- The bearer session keeps only the token hash, never the access token (ID-4, ID-5, ADR 0012) (#218).
 
 ## [0.0.0] - 2026-10-08
 

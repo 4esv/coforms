@@ -248,7 +248,7 @@ test('#72 ID-4 a person whose name and address change keeps the task, the grants
   expect(actors).toEqual([riley.id, riley.id])
 })
 
-test.fails('#72 ID-4 a token that carries group names grants by the group id only', async () => {
+test('#72 ID-4 a token that carries group names grants by the group id only', async () => {
   const { config } = requireSetup()
   const slug = `id4-group-${RUN}`
   const member = await person(`member-${RUN}`, `member-${RUN}@test.local`, 'Mo', 'Member')
@@ -272,7 +272,7 @@ test.fails('#72 ID-4 a token that carries group names grants by the group id onl
   await ok(await start({ id: member.id, token: renamed }, slug))
 })
 
-test.fails('#72 ID-4 a browser sign-in records the group ids of the directory', async () => {
+test('#72 ID-4 a browser sign-in records the group ids of the directory', async () => {
   const { publicUrl } = requireSetup()
   const email = `browser-${RUN}@test.local`
   const visitor = await person(`browser-${RUN}`, email, 'Bo', 'Browser')
