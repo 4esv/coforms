@@ -56,6 +56,30 @@ export type Event = {
 /** The single sequence of all events, in one global order (MVP.md 3). */
 export type Log = readonly Event[]
 
+/** The events of each instance, by log. A log only grows, so its length says whether the index is current. */
+const byInstance = new WeakMap<
+  Log,
+  { readonly length: number; readonly events: ReadonlyMap<string, readonly Event[]> }
+>()
+
+/** The events that name one instance, in log order (I4). A list of instances reads the log once. */
+export function eventsOfInstance(log: Log, instanceId: string): readonly Event[] {
+  let index = byInstance.get(log)
+  if (index?.length !== log.length) {
+    const events = new Map<string, Event[]>()
+    for (const event of log) {
+      const id = event.payload.instanceId
+      if (typeof id !== 'string') continue
+      const own = events.get(id)
+      if (own === undefined) events.set(id, [event])
+      else own.push(event)
+    }
+    index = { length: log.length, events }
+    byInstance.set(log, index)
+  }
+  return index?.events.get(instanceId) ?? []
+}
+
 /**
  * The type of a redaction event (Issue #10, I4, D5). I4 forbids updating or
  * deleting an event; a redaction is the only exception, and it is itself an
