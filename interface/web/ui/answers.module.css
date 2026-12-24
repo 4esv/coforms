@@ -72,6 +72,16 @@
   font-size: var(--text-supporting-size);
 }
 
+.rows tfoot th,
+.rows tfoot td {
+  border-block-end: 0;
+  font-size: inherit;
+}
+
+.rows tfoot td {
+  font-weight: var(--font-weight-medium);
+}
+
 .rows [data-number] {
   text-align: end;
   padding-inline: var(--spacing-3) 0;
