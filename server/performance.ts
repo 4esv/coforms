@@ -5,7 +5,7 @@
 
 import type { Pool } from 'pg'
 import { authorize, type Grant } from '../engine/authorize.js'
-import { type BoardRow, matchesFilter, matchesFilters, sortRows } from '../engine/board.js'
+import { type BoardRow, matchesFilter, sortRows } from '../engine/board.js'
 import { fieldsOf, type JsonValue } from '../engine/definition.js'
 import { type Cell, csvLine, exportedValues, valueCell } from '../engine/export.js'
 import { flowPerformance } from '../engine/performance.js'
@@ -16,6 +16,7 @@ import {
   type BoardReader,
   filteredRows,
   nameSource,
+  ofKind,
   type Readable,
   readable,
   rowOf,
@@ -161,7 +162,7 @@ export async function exportSubmissions(pool: Pool, reader: BoardReader, query: 
   const chosen = sortRows(
     rows.filter(
       (row) =>
-        matchesFilters(row, query.states) &&
+        ofKind(row, query) &&
         (query.version === undefined || versionOfRow(row)?.version === query.version) &&
         (query.to === undefined || (row.submittedAt ?? 0) < query.to) &&
         (query.from === undefined || (row.doneAt ?? Infinity) >= query.from)

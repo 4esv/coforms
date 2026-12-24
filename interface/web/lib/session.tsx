@@ -38,8 +38,8 @@ export interface SessionValue {
   readonly me: Principal
   /** The job title, when the directory names one. */
   readonly title: string | undefined
-  /** What the grants make of this person, in one word for the account menu. */
-  readonly role: 'Administrator' | 'Form owner' | 'Member'
+  /** What this person is here, in a word of the server; it is for the eye and no permission. */
+  readonly role: string
   /** Whether a grant holds the scope: on the organization, on one form, or on any when none is named. */
   readonly can: (scope: string, slug?: string) => boolean
   /** The people of a demo server, to view it as another of them; undefined on every other server. */
@@ -114,11 +114,7 @@ function sessionValue(session: Session, sync: Sync): SessionValue {
     session,
     me: principal,
     title: demo?.people.find((person) => person.id === principal.id)?.title,
-    role: can('org.grants')
-      ? 'Administrator'
-      : can('flow.build') || can('task.reassign')
-        ? 'Form owner'
-        : 'Member',
+    role: session.role ?? 'Member',
     can,
     demoPeople: demo?.people,
     sync,

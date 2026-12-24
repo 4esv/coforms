@@ -4,7 +4,7 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { useNextTask } from '../../data/request.js'
+import { useNextTask } from '../../data/inbox.js'
 import { to } from '../../lib/addresses.js'
 import { count } from '../../lib/words.js'
 import css from './decide.module.css'
@@ -57,7 +57,7 @@ export function DecidedBar(props: {
             label={`Next: ${next.item.number}`}
             variant="primary"
             href={to.request(next.item.number)}
-            tooltip={`${next.item.subject}. ${count(next.left, 'request')} in your inbox.`}
+            tooltip={`${next.item.subject}. ${count(next.left, 'request')} assigned to you.`}
             data-next={next.item.number}
           />
         )}

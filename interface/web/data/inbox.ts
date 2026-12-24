@@ -1,63 +1,52 @@
-// The inbox: what waits on the reader, by what they can do with it. The server
-// names the tasks (GET /inbox) and the requests behind them (GET /instances);
-// this joins the two, puts each request under one tab and groups a tab by due.
+// The inbox: everything that waits on the reader, by what they can do with it.
+// The server says what is theirs, what they may choose and how many there are
+// (GET /inbox/requests); this puts the rows under the tabs and groups them by due.
 
-import { listInstances, readInbox, type Submission } from '../../client/client.js'
+import { type InboxRequest, listInboxRequests } from '../../client/client.js'
 import { type Query, useQuery } from '../lib/query.js'
 import { useSession } from '../lib/session.js'
 import { STATUS, statusOf } from '../lib/words.js'
 
+/** "Assigned to me" is everything that waits on the reader; the next two are parts of it. */
 export const INBOX_TABS = [
   { key: 'assigned', label: 'Assigned to me' },
-  { key: 'available', label: 'Available to claim' },
+  { key: 'unclaimed', label: 'Unclaimed' },
   { key: 'returned', label: 'Returned to me' },
   { key: 'others', label: 'Waiting on others' },
 ] as const
 export type InboxTab = (typeof INBOX_TABS)[number]['key']
 
-export interface InboxRow extends Submission {
-  readonly tab: InboxTab
+export interface InboxRow extends InboxRequest {
+  /** What the reader does with it: decide, claim, change and submit again, or wait. */
+  readonly part: 'mine' | 'unclaimed' | 'returned' | 'others'
 }
 
 export type InboxRows = Readonly<Record<InboxTab, readonly InboxRow[]>>
 
-/**
- * Put each request under the one tab that says what the reader does with it.
- * `my` holds the tasks that they took or must decide with others, `free` the
- * ones that nobody took. A task that names nobody else is theirs already, so it
- * does not ask to be claimed first.
- */
+/** A task that names nobody else is the reader's already, so nothing asks them to claim it. */
+const partOf = (me: string, row: InboxRequest): InboxRow['part'] =>
+  row.starter.id === me && statusOf(row).key === STATUS.returned.key
+    ? 'returned'
+    : row.canClaim && row.assigneeCount > 1
+      ? 'unclaimed'
+      : 'mine'
+
+/** Put the two reads under the tabs: what waits on the reader, and their own requests that wait on others. */
 export function sortInbox(
   me: string,
-  waiting: readonly Submission[],
-  started: readonly Submission[],
-  my: ReadonlySet<string>,
-  free: ReadonlySet<string>,
-  drafts: readonly Submission[] = []
+  assigned: readonly InboxRequest[],
+  started: readonly InboxRequest[]
 ): InboxRows {
-  const rows: Record<InboxTab, InboxRow[]> = {
-    assigned: [],
-    available: [],
-    returned: [],
-    others: [],
+  const mine = assigned.map((row): InboxRow => ({ ...row, part: partOf(me, row) }))
+  const known = new Set(mine.map((row) => row.id))
+  return {
+    assigned: mine,
+    unclaimed: mine.filter((row) => row.part === 'unclaimed'),
+    returned: mine.filter((row) => row.part === 'returned'),
+    others: started
+      .filter((row) => !known.has(row.id) && row.state !== 'draft')
+      .map((row) => ({ ...row, part: 'others' })),
   }
-  const mine = new Set<string>()
-  for (const row of waiting) {
-    // Listed, but this reader has decided already (AS-7).
-    if (!my.has(row.id) && !free.has(row.id)) continue
-    mine.add(row.id)
-    const tab: InboxTab =
-      row.starter.id === me && statusOf(row).key === STATUS.returned.key
-        ? 'returned'
-        : my.has(row.id) || row.assigneeCount <= 1
-          ? 'assigned'
-          : 'available'
-    rows[tab].push({ ...row, tab })
-  }
-  // One that came back to its first step is a draft again, and only this reader can go on.
-  for (const row of drafts) if (row.revisions > 0) rows.returned.push({ ...row, tab: 'returned' })
-  for (const row of started) if (!mine.has(row.id)) rows.others.push({ ...row, tab: 'others' })
-  return rows
 }
 
 /** More open work than one person decides in a day; the page says when there is more. */
@@ -65,8 +54,17 @@ export const INBOX_LIMIT = 200
 
 export interface Inbox {
   readonly rows: InboxRows
-  /** Some tab holds more than the page read. */
+  /** Everything that waits on the reader, also what the page did not read. */
+  readonly total: number
+  readonly returned: number
+  /** The page read only the first of them. */
   readonly more: boolean
+}
+
+/** The first page of one tab: the one place that knows the order of the arguments. */
+function page(tab: 'assigned' | 'started') {
+  const none = undefined
+  return listInboxRequests(tab, none, none, none, none, none, none, none, INBOX_LIMIT)
 }
 
 export function useInbox(): Query<Inbox> {
@@ -74,47 +72,33 @@ export function useInbox(): Query<Inbox> {
   return useQuery(
     ['inbox', 'rows'],
     async () => {
-      const list = (who: 'assignee' | 'starter', state = 'waiting') =>
-        listInstances(
-          undefined,
-          undefined,
-          state,
-          undefined,
-          who === 'starter' ? 'me' : undefined,
-          undefined,
-          'due',
-          INBOX_LIMIT,
-          undefined,
-          'asc',
-          who === 'assignee' ? 'me' : undefined
-        )
-      const [my, free, waiting, started, drafts] = await Promise.all([
-        readInbox('my'),
-        readInbox('available'),
-        list('assignee'),
-        list('starter'),
-        list('starter', 'draft'),
-      ])
-      const ids = (items: readonly { readonly instanceId: string }[]) =>
-        new Set(items.map((item) => item.instanceId))
+      const [assigned, started] = await Promise.all([page('assigned'), page('started')])
       return {
-        rows: sortInbox(me.id, waiting.items, started.items, ids(my), ids(free), drafts.items),
-        more: waiting.nextCursor !== undefined || started.nextCursor !== undefined,
+        rows: sortInbox(me.id, assigned.items, started.items),
+        total: assigned.counts.assigned,
+        returned: assigned.counts.returned,
+        more: assigned.nextCursor !== undefined,
       }
     },
     { pollMs: 30_000 }
   )
 }
 
-/** What only this reader can move: the count of the navigation. */
-export function useInboxCount():
-  | { readonly total: number; readonly assigned: number; readonly returned: number }
-  | undefined {
+/** Everything that waits on the reader: the count of the navigation. */
+export function useInboxCount(): { readonly total: number; readonly returned: number } | undefined {
   const { data } = useInbox()
-  if (data === undefined) return undefined
-  const assigned = data.rows.assigned.length
-  const returned = data.rows.returned.length
-  return { total: assigned + returned, assigned, returned }
+  return data === undefined ? undefined : { total: data.total, returned: data.returned }
+}
+
+/** What waits for the reader, each request once, the one due first in front. */
+export const useQueue = (): readonly InboxRow[] | undefined => useInbox().data?.rows.assigned
+
+/** The request that waits for the reader next, and how many wait in all. */
+export function useNextTask(
+  except: string
+): { readonly item: InboxRow | undefined; readonly left: number } | undefined {
+  const queue = useQueue()?.filter((item) => item.id !== except)
+  return queue === undefined ? undefined : { item: queue[0], left: queue.length }
 }
 
 /* ---- Groups by due ------------------------------------------------------- */

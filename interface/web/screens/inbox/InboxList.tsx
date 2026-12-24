@@ -85,10 +85,10 @@ function Row(props: {
   const { row, unread, left } = props
   const now = useNow()
   const form = row.flowTitle ?? humanize(row.flowSlug)
-  const step = humanize(row.currentStep ?? '')
-  const others = row.tab === 'others'
+  const step = row.stepLabel ?? humanize(row.currentStep ?? '')
+  const others = row.part === 'others'
   const holder = row.holder ?? row.assignees[0]
-  const person = others ? holder : row.tab === 'returned' ? undefined : row.starter
+  const person = others ? holder : row.part === 'returned' ? undefined : row.starter
   const more = others && row.holder === undefined ? row.assigneeCount - 1 : 0
   const comments = row.newComments ?? 0
   return (
@@ -126,12 +126,12 @@ function Row(props: {
             </span>
           )}
           <span className="truncate">
-            {row.tab === 'returned'
+            {row.part === 'returned'
               ? `${form} · Change and submit again`
               : others
                 ? `With ${person?.displayName ?? 'nobody'}${more > 0 ? ` +${more}` : ''}`
                 : (person?.displayName ?? '')}
-            {row.tab === 'returned' ? null : ` · ${form} · ${step}`}
+            {row.part === 'returned' ? null : ` · ${form} · ${step}`}
           </span>
         </span>
         <span className={css.end}>
@@ -142,6 +142,7 @@ function Row(props: {
               <span className="sr-only">{comments === 1 ? ' new comment' : ' new comments'}</span>
             </span>
           )}
+          {row.part === 'unclaimed' ? <span className={css.quiet}>Unclaimed</span> : null}
           {row.stepSince === undefined ? null : (
             <Tooltip content={`At this step for ${duration(now - row.stepSince)}`}>
               <span className="tnum">{waited(now - row.stepSince)}</span>

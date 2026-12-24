@@ -646,8 +646,8 @@ export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): 
           },
           {
             key: 'all',
-            label: 'Open',
-            width: 92,
+            label: 'Assigned',
+            width: 110,
             cell: (row) => (
               <Opens
                 count={row.holds + row.mayTake}
@@ -658,13 +658,13 @@ export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): 
           },
           {
             key: 'holds',
-            label: 'Assigned',
+            label: 'Claimed',
             width: 110,
             cell: (row) => <span className="tnum">{row.holds}</span>,
           },
           {
             key: 'mayTake',
-            label: 'Can claim',
+            label: 'Unclaimed',
             width: 110,
             cell: (row) => <span className="tnum">{row.mayTake}</span>,
           },

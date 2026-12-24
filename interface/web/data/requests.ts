@@ -2,12 +2,10 @@
 // it. The address of the page holds the filters, so a link opens the same list.
 
 import {
-  type InboxItem,
   listFlows,
   listInstances,
   readFlow,
   readFlowBoard,
-  readInbox,
   type Submission,
   type SubmissionList,
 } from '../../client/client.js'
@@ -100,7 +98,7 @@ export const VIEWS: readonly BuiltInView[] = [
 /** The kinds that the Status filter offers, in the words of the status table. */
 export const STATUS_FILTERS: readonly { readonly value: string; readonly label: string }[] = [
   { value: 'waiting', label: 'Open' },
-  { value: 'unclaimed', label: 'Open, not claimed' },
+  { value: 'unclaimed', label: 'Unclaimed' },
   { value: 'unroutable', label: 'No assignee' },
   { value: 'done', label: 'Completed' },
   { value: 'rejected', label: 'Rejected' },
@@ -420,16 +418,6 @@ export const useDraftCount = (): number | undefined =>
     () => listInstances(undefined, undefined, 'draft', undefined, 'me', undefined, undefined, 1),
     { staleMs: 60_000 }
   ).data?.total
-
-/** Everything that waits on the reader, held or free to claim; for the Inbox count and the views. */
-export function useInboxItems(): readonly InboxItem[] | undefined {
-  const items = useQuery(
-    ['inbox', 'items'],
-    async () => (await Promise.all([readInbox('my'), readInbox('available')])).flat(),
-    { pollMs: 30_000 }
-  )
-  return items.data
-}
 
 /** The forms the reader may see, by slug. */
 export const useForms = () => useQuery(['forms'], listFlows, { staleMs: 60_000 })

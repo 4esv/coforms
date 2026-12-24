@@ -62,7 +62,7 @@ const at = (step: string, more: Partial<BoardInstance> = {}, pending = false): I
 const places = (person: string, request: InboxRequest) => [...inboxPlaces(person, request)]
 
 test('VT-1 AS-2 each tab holds what its name says', () => {
-  expect(places('ann', at('review'))).toEqual(['available'])
+  expect(places('ann', at('review'))).toEqual(['assigned', 'available'])
   expect(places('ann', at('review', { holder: 'ann' }))).toEqual(['assigned'])
   expect(places('bo', at('review', { holder: 'ann' }))).toEqual([])
   expect(places('sam', at('review'))).toEqual(['started'])

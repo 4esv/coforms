@@ -255,8 +255,17 @@ export function matchesFilters(row: BoardRow, filters: readonly BoardFilter[] = 
     : filters.some((filter) => matchesFilter(row, filter))
 }
 
-/** Whether a row waits for one person: they hold its open step, or they may take it (AS-2). */
+/** Whether a request came back to the person who made it, who alone can go on (ADR 0014, WF-3). */
+export function isReturned(row: BoardRow): boolean {
+  return row.state === 'draft' && row.revisions > 0
+}
+
+/**
+ * Whether a row waits for one person: they hold its open step, they may take it
+ * (AS-2), or it is theirs and came back. The inbox counts the same rows.
+ */
 export function isAssigned(row: BoardRow, person: ActorId | undefined): boolean {
+  if (person !== undefined && isReturned(row)) return row.starter === person
   if (!matchesFilter(row, 'waiting')) return false
   if (person === undefined) return row.holder === undefined
   return row.holder === undefined ? row.assignees.includes(person) : row.holder === person

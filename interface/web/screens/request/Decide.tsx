@@ -71,7 +71,8 @@ export function Decide(props: {
   const [asking, setAsking] = useState<'return' | string | undefined>(undefined)
   const [commenting, setCommenting] = useState(false)
   const [to, setTo] = useState<string | undefined>(undefined)
-  const [words, setWords] = useState('')
+  // One text for the bar and its dialogs, so closing one, or losing the task, loses no word.
+  const { comment: words, setComment: setWords } = decision
   const step = stepName(view, view.status.currentStep ?? '')
   const { refusals, others, primary } = ordered(decision.outcomes)
   const group = groupOf(view.tracker.find((entry) => entry.key === view.status.currentStep))
@@ -87,14 +88,12 @@ export function Decide(props: {
     }
     // A refusal and an outcome that needs words ask for them first.
     if (refuses(outcome) || (decision.needsComment(outcome) && decision.comment.trim() === '')) {
-      setWords(decision.comment)
       setAsking(outcome)
       return
     }
     void decision.decide(outcome).then((refused) => refused === undefined && props.onDone(outcome))
   }
   const askReturn = (): void => {
-    setWords(decision.comment)
     setTo(undefined)
     setAsking('return')
   }
@@ -112,6 +111,34 @@ export function Decide(props: {
     when: when && refusal !== undefined,
   })
 
+  if (decision.leftover !== '' && !acting) {
+    const holder = view.status.holder
+    const left = holder !== undefined && holder !== me.id
+    return (
+      <DecisionBar
+        note={
+          <>
+            <strong>
+              {left ? `${nameOf(holder, view.names)} has this request now` : 'This step is decided'}
+            </strong>
+            <span>Your comment was not sent.</span>
+          </>
+        }
+        above={
+          <blockquote className={css.leftover} data-leftover="">
+            {decision.leftover}
+          </blockquote>
+        }
+      >
+        <Button label="Discard" variant="ghost" onClick={decision.dropLeftover} />
+        <Button
+          label="Post as a comment"
+          tooltip="Only people who handle this request see it"
+          onClick={() => void decision.postLeftover()}
+        />
+      </DecisionBar>
+    )
+  }
   if (!decision.acts) {
     if (!decision.mayClaim) return null
     return (

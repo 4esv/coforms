@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import type { Submission } from '../../client/client.js'
+import type { InboxRequest } from '../../client/client.js'
 import { dueGroupOf, followingOf, groupInbox, type InboxRow, sortInbox } from './inbox.js'
 
-// VT-1, AS-2, AS-7, AS-5: which tab a request stands under, and in which group.
+// VT-1, AS-2, AS-5: which tab a request stands under, and in which group.
 
 const at = (text: string): number => new Date(text).getTime()
 
-function row(id: string, more: Partial<Submission> = {}): Submission {
+function row(id: string, more: Partial<InboxRequest> = {}): InboxRequest {
   return {
     id,
     number: id,
@@ -24,34 +24,39 @@ function row(id: string, more: Partial<Submission> = {}): Submission {
     unroutable: false,
     overdue: false,
     revisions: 0,
+    allowedOutcomes: [],
+    canClaim: false,
+    needsAnswers: false,
     ...more,
   }
 }
 
-test('VT-1 a request stands under one tab, by what the reader does with it', () => {
+test('VT-1 AS-2 everything that waits on the reader is assigned to them, in parts', () => {
+  const free = { canClaim: true }
   const rows = sortInbox(
     'diane',
     [
-      row('only-me'),
-      row('pool', { assigneeCount: 4 }),
+      row('only-me', free),
+      row('pool', { ...free, assigneeCount: 4 }),
       row('taken', { assigneeCount: 4 }),
       row('back', {
         starter: { id: 'diane', displayName: 'Diane' },
         steps: [{ key: 'approval', state: 'sent-back' }],
       }),
-      row('decided-already', { assigneeCount: 3 }),
+      row('draft-back', {
+        state: 'draft',
+        revisions: 1,
+        starter: { id: 'diane', displayName: 'Diane' },
+      }),
     ],
-    [row('back'), row('with-finance')],
-    new Set(['taken']),
-    new Set(['only-me', 'pool', 'back']),
-    [row('draft', { state: 'draft' }), row('draft-back', { state: 'draft', revisions: 1 })]
+    [row('back'), row('with-finance'), row('draft', { state: 'draft' })]
   )
   const ids = Object.fromEntries(
     Object.entries(rows).map(([tab, list]) => [tab, list.map((one) => one.id)])
   )
   expect(ids).toEqual({
-    assigned: ['only-me', 'taken'],
-    available: ['pool'],
+    assigned: ['only-me', 'pool', 'taken', 'back', 'draft-back'],
+    unclaimed: ['pool'],
     returned: ['back', 'draft-back'],
     others: ['with-finance'],
   })
@@ -77,7 +82,7 @@ test('VT-1 the groups keep the order of the due times and leave empty groups out
     row('later', { dueAt: at('2027-01-04T10:00') }),
     row('late', { dueAt: at('2026-12-22T10:00'), stepSince: 2 }),
     row('later-still', { dueAt: at('2026-12-23T10:00'), stepSince: 1 }),
-  ].map((one): InboxRow => ({ ...one, tab: 'assigned' }))
+  ].map((one): InboxRow => ({ ...one, part: 'mine' }))
   expect(
     groupInbox(rows, 'due', now).map((group) => [group.key, group.rows.map((one) => one.id)])
   ).toEqual([

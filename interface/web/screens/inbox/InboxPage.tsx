@@ -53,7 +53,10 @@ export default function InboxPage(_: ScreenProps): ReactNode {
       tabs={
         <ViewTabs
           label="Parts of the inbox"
-          views={INBOX_TABS.map((entry) => ({ ...entry, count: rows?.[entry.key].length }))}
+          views={INBOX_TABS.map((entry) => ({
+            ...entry,
+            count: entry.key === 'assigned' ? inbox.data?.total : rows?.[entry.key].length,
+          }))}
           value={tab}
           onChange={(key) =>
             change({ tab: key === 'assigned' ? null : key, request: null, form: null })
@@ -438,13 +441,12 @@ function ResultBar(props: {
 /** Nothing under a tab: the fact, and what to do instead. */
 function Nothing({ tab, all }: { readonly tab: InboxTab; readonly all: InboxRows }): ReactNode {
   const others = all.others.length
-  const free = all.available.length
   const start = <Button label="New request" href={to.newRequest()} />
-  if (tab === 'available') {
+  if (tab === 'unclaimed') {
     return (
       <EmptyState
-        title="Nothing to claim"
-        description="Requests for a team that you belong to show here until somebody claims them."
+        title="Nothing is unclaimed"
+        description="Requests for a team that you belong to show here until one of you claims them."
         action={<Button label="Go to Assigned to me" href={to.inbox()} />}
       />
     )
@@ -471,20 +473,12 @@ function Nothing({ tab, all }: { readonly tab: InboxTab; readonly all: InboxRows
     <EmptyState
       title="Nothing is waiting on you"
       description={
-        free > 0
-          ? `${count(free, 'request')} can be claimed by your team.`
-          : others > 0
-            ? `${count(others, 'request')} of yours ${others === 1 ? 'is' : 'are'} with other people.`
-            : 'Requests that need your decision show here.'
+        others > 0
+          ? `${count(others, 'request')} of yours ${others === 1 ? 'is' : 'are'} with other people.`
+          : 'Requests that need your decision show here.'
       }
       action={
-        free > 0 ? (
-          <Button label="Available to claim" href={`${to.inbox()}?tab=available`} />
-        ) : others > 0 ? (
-          <Button label="Waiting on others" href={`${to.inbox()}?tab=others`} />
-        ) : (
-          start
-        )
+        others > 0 ? <Button label="Waiting on others" href={`${to.inbox()}?tab=others`} /> : start
       }
     />
   )

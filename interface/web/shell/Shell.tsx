@@ -17,7 +17,7 @@ import { to } from '../lib/addresses.js'
 import { useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
 import { match, navigate, RouterLink, usePath, useSearch } from '../lib/router.js'
-import { useSession } from '../lib/session.js'
+import { type SessionValue, useSession } from '../lib/session.js'
 import { useShortcut } from '../lib/shortcuts.js'
 import { InboxIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
 import { usePhone } from '../ui/table.js'
@@ -28,8 +28,8 @@ import { navFor } from './nav.js'
 import { ShortcutsDialog } from './ShortcutsDialog.js'
 import css from './shell.module.css'
 
-/** The organization: until the API names it, the product stands there. */
-const ORGANIZATION = 'CoForms'
+/** Whose installation this is; the product stands there when nobody named it. */
+const organizationOf = ({ session }: SessionValue): string => session.organization || 'CoForms'
 
 const OWN_BAR = ['/requests/:id', '/requests/new/:form', '/drafts/:id', '/drafts/:id/review']
 const hasOwnBar = (path: string): boolean =>
@@ -93,7 +93,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
                       className={css.count}
                       title={
                         entry.count === 'inbox'
-                          ? `${inbox?.assigned} assigned to you, ${inbox?.returned} returned to you`
+                          ? `${count} assigned to you${inbox?.returned ? `, ${inbox.returned} of them returned` : ''}`
                           : `${count} not submitted`
                       }
                     >
@@ -122,7 +122,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
       data-collapsed={collapsed && !phone ? '' : undefined}
     >
       <img src="/assets/icon.svg" alt="" width={24} height={24} />
-      <span className="truncate">{ORGANIZATION}</span>
+      <span className="truncate">{organizationOf(session)}</span>
     </RouterLink>
   )
   return (
@@ -168,7 +168,11 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
         }}
       >
         <div className={css.main}>
-          <TopBar onSearch={() => setSearching(true)} phone={phone} />
+          <TopBar
+            onSearch={() => setSearching(true)}
+            phone={phone}
+            organization={organizationOf(session)}
+          />
           <div className={css.screen}>{children}</div>
           {/* A request and a form have a bar of their own at the thumb; the header leads back. */}
           {phone && !hasOwnBar(path) && !(path === to.inbox() && search.has('request')) ? (
@@ -192,13 +196,17 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   )
 }
 
-function TopBar(props: { readonly onSearch: () => void; readonly phone: boolean }): ReactNode {
+function TopBar(props: {
+  readonly onSearch: () => void
+  readonly phone: boolean
+  readonly organization: string
+}): ReactNode {
   return (
     <div className={css.bar}>
       {props.phone ? (
         <RouterLink href={to.inbox()} className={css.brand}>
           <img src="/assets/icon.svg" alt="" width={22} height={22} />
-          <span className="truncate">{ORGANIZATION}</span>
+          <span className="truncate">{props.organization}</span>
         </RouterLink>
       ) : (
         <button type="button" className={css.searchBox} onClick={props.onSearch} data-search="">

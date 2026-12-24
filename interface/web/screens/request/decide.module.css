@@ -101,3 +101,13 @@
     flex: 1;
   }
 }
+
+/* Words of the reader that no decision took. */
+.leftover {
+  max-block-size: 96px;
+  margin: 0;
+  padding: var(--spacing-2) var(--gutter);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

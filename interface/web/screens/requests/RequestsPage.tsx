@@ -560,7 +560,7 @@ function useFilters(
       value: filter.assignee,
       options: [
         { value: 'me', label: 'Me' },
-        { value: 'unassigned', label: 'Not claimed' },
+        { value: 'unassigned', label: 'Unclaimed' },
         ...known,
       ],
       shown: view !== 'assigned' && view !== 'no-assignee' && view !== 'completed',

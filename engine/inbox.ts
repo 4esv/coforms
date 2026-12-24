@@ -43,10 +43,12 @@ function isAssignee(actor: ActorId, instance: BoardInstance): boolean {
 }
 
 /**
- * The tabs that hold a request for one person. `assigned` is what the person has
- * to do: a task they hold, their decision on a group step, or their own request
- * that came back. `returned` is the last kind alone. `available` is what they
- * may claim, and `started` is every open request of theirs with its drafts.
+ * The tabs that hold a request for one person. `assigned` is everything that
+ * waits for the person: a task they hold or may claim, their decision on a group
+ * step, or their own request that came back. `available` is the part that nobody
+ * has claimed, and `returned` the part that came back. `started` is every open
+ * request of theirs with its drafts. It is the same set as the list answers for
+ * `assignee=me`, so "assigned to me" is one number everywhere.
  */
 export function inboxPlaces(actor: ActorId, request: InboxRequest): ReadonlySet<InboxPlace> {
   const places = new Set<InboxPlace>()
@@ -62,6 +64,7 @@ export function inboxPlaces(actor: ActorId, request: InboxRequest): ReadonlySet<
   if (places.has('returned') || instance.holder === actor || (group && pending)) {
     places.add('assigned')
   } else if (!group && instance.holder === undefined && isAssignee(actor, instance)) {
+    places.add('assigned')
     places.add('available')
   }
   return places
@@ -78,8 +81,7 @@ export function inboxOffer(
 ): InboxOffer {
   const step = openStep(request)
   const places = inboxPlaces(actor, request)
-  const mine = places.has('assigned') || places.has('available')
-  if (step === undefined || !mine) {
+  if (step === undefined || !places.has('assigned')) {
     return { allowedOutcomes: [], canClaim: false, needsAnswers: false }
   }
   const resource = `flow:${request.instance.flow}/step:${step.key}`

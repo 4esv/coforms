@@ -16,13 +16,8 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type InstanceView, instancePdfUrl, readInstance } from '../../../client/client.js'
-import {
-  answersOf,
-  type RequestReads,
-  useEvents,
-  useQueue,
-  useRequest,
-} from '../../data/request.js'
+import { useQueue } from '../../data/inbox.js'
+import { answersOf, type RequestReads, useEvents, useRequest } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import type { Problem } from '../../lib/errors.js'
@@ -438,8 +433,7 @@ function Neighbours(props: {
 }): ReactNode {
   const inbox = useQueue()
   const trail = useMemo(() => readTrail(props.number), [props.number])
-  const items =
-    trail?.items ?? inbox?.map((item) => item.number).filter((number) => number !== undefined) ?? []
+  const items = trail?.items ?? inbox?.map((item) => item.number) ?? []
   const at = items.indexOf(props.number)
   const before = at > 0 ? items[at - 1] : undefined
   const after = at === -1 ? undefined : items[at + 1]
@@ -455,7 +449,7 @@ function Neighbours(props: {
     <span className={css.neighbours} data-position={`${at + 1}/${items.length}`}>
       {props.phone ? null : (
         <span className={css.quiet}>
-          {`${at + 1} of ${items.length} in ${trail?.label ?? 'Inbox'}`}
+          {`${at + 1} of ${items.length} in ${trail?.label ?? 'Assigned to me'}`}
         </span>
       )}
       <IconButton

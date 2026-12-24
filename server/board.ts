@@ -21,6 +21,7 @@ import {
   flowBoard,
   isAssigned,
   isOpen,
+  isReturned,
   matchesFilter,
   matchesFilters,
   matchesText,
@@ -237,6 +238,15 @@ function within(at: number | undefined, range: Range): boolean {
   return at !== undefined && at >= (range.from ?? -Infinity) && at <= (range.to ?? Infinity)
 }
 
+/**
+ * Whether a row is of the kinds that a query names. A request that came back is
+ * a draft again, so the list leaves it out unless it asks who has to act.
+ */
+export function ofKind(row: BoardRow, query: BoardFilters): boolean {
+  if (query.states === undefined && query.assignee !== undefined && isReturned(row)) return true
+  return matchesFilters(row, query.states)
+}
+
 /** Another view of the list: which rows it holds, what it counts and what each row says beside. */
 export type ListLens = {
   readonly keep: (row: BoardRow) => boolean
@@ -257,7 +267,7 @@ export async function listSubmissions(
   const lens = lensOf?.(read, requests)
   const matching = rows.filter((row) =>
     lens === undefined || query.states !== undefined
-      ? matchesFilters(row, query.states) && (lens?.keep(row) ?? true)
+      ? ofKind(row, query) && (lens?.keep(row) ?? true)
       : lens.keep(row)
   )
   const me = read.reader

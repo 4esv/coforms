@@ -3127,10 +3127,11 @@ paths:
           in: query
           required: false
           description: >-
-            `assigned`: a task the caller holds, a group step that waits for
-            their decision, or a request of theirs that came back. `returned`:
-            the last kind alone. `available`: a task they may claim. `started`:
-            their own open requests and drafts.
+            `assigned`: everything that waits for the caller, as `listInstances`
+            answers for `assignee=me`: a task they hold or may claim, a group
+            step that waits for their decision, or a request of theirs that came
+            back. `available`: the part that nobody has claimed. `returned`: the
+            part that came back. `started`: their own open requests and drafts.
           schema:
             type: string
             enum: [assigned, available, returned, started]

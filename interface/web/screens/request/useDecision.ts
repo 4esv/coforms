@@ -2,7 +2,7 @@
 // comment, and the intents that a decision becomes (AS-2, AS-7, WF-2, WF-3).
 // The read says who may act and with which outcomes; the engine decides.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { type FormField, formModel, type JsonValue } from '../../../app/form.js'
 import { groupOf } from '../../../app/format.js'
 import { needsComment } from '../../../app/submission/outcomes.js'
@@ -35,6 +35,11 @@ export interface Decision {
   readonly stops: (outcome: string) => boolean
   readonly comment: string
   readonly setComment: (text: string) => void
+  /** Words that the reader wrote for a decision that is not theirs to make any more. */
+  readonly leftover: string
+  /** Post those words to the people who decide on the request. */
+  readonly postLeftover: () => Promise<Problem | undefined>
+  readonly dropLeftover: () => void
   /** Something is typed that no server has yet. */
   readonly unsent: boolean
   readonly needsComment: (outcome: string) => boolean
@@ -89,12 +94,25 @@ export function useDecision(
   const [typed, setTyped] = useState<Readonly<Record<string, JsonValue | undefined>>>({})
   const [comment, setComment] = useState('')
   const [tried, setTried] = useState(false)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another step is other work
-  useEffect(() => {
+  // Somebody else took the task or decided first: the words stay with the reader (A4).
+  const [left, setLeft] = useState('')
+  const place = `${view.instanceId} ${step}`
+  const [at, setAt] = useState(place)
+  if (at !== place) {
+    setAt(place)
     setTyped({})
-    setComment('')
     setTried(false)
-  }, [step, view.instanceId])
+    if (comment.trim() !== '') setLeft(comment)
+    setComment('')
+  }
+  /** What the decision carried is with the request now. */
+  const sent = (refused: Problem | undefined): Problem | undefined => {
+    if (refused === undefined) {
+      setComment('')
+      setLeft('')
+    }
+    return refused
+  }
   const values: Record<string, JsonValue | undefined> = {}
   for (const field of fields) {
     values[field.key] = Object.hasOwn(typed, field.key) ? typed[field.key] : field.value
@@ -125,6 +143,8 @@ export function useDecision(
       : [{ type: INTENT.claimed, payload: { expectedVersion: view.version } }]
   const version = holds || view.canDecide ? view.version : view.version + 1
 
+  const leftover = acts || comment.trim() === '' ? left : comment
+
   return {
     acts,
     outcomes: view.allowedOutcomes.filter((outcome) => !returns(outcome)),
@@ -139,15 +159,29 @@ export function useDecision(
     missing,
     stops,
     comment,
-    setComment,
+    setComment: (text) => {
+      setComment(text)
+      setLeft('')
+    },
+    leftover,
+    postLeftover: async () =>
+      sent(
+        await act({
+          type: INTENT.commented,
+          payload: { text: leftover.trim(), audience: 'deciders', mentions: [] },
+        })
+      ),
+    dropLeftover: () => void sent(undefined),
     unsent: Object.keys(typed).length > 0 || comment.trim() !== '',
     needsComment: (outcome) => needsComment(view, outcome),
-    decide: (outcome, words = comment) => {
+    decide: async (outcome, words = comment) => {
       const said = words.trim() === '' ? {} : { comment: words.trim() }
       if (view.canDecide) {
-        return act({ type: INTENT.decided, payload: { version: view.version, outcome, ...said } })
+        return sent(
+          await act({ type: INTENT.decided, payload: { version: view.version, outcome, ...said } })
+        )
       }
-      const sent = Object.fromEntries(
+      const answers = Object.fromEntries(
         fields.flatMap((field) => {
           const value = values[field.key]
           // A signature that the engine holds is no value of the form (FM-8).
@@ -157,13 +191,20 @@ export function useDecision(
             : [[field.key, value]]
         })
       )
-      return act(...claiming(), {
-        type: INTENT.completed,
-        payload: { version, outcome, values: sent, ...said },
-      })
+      return sent(
+        await act(...claiming(), {
+          type: INTENT.completed,
+          payload: { version, outcome, values: answers, ...said },
+        })
+      )
     },
-    returnTo: (to, words) =>
-      act(...claiming(), { type: INTENT.sentBack, payload: { to, comment: words, version } }),
+    returnTo: async (to, words) =>
+      sent(
+        await act(...claiming(), {
+          type: INTENT.sentBack,
+          payload: { to, comment: words, version },
+        })
+      ),
     claim: () => act({ type: INTENT.claimed, payload: { expectedVersion: view.version } }),
   }
 }

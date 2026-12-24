@@ -48,8 +48,11 @@ test('VT-1 AC-4 the inbox answers rows with what the person may do, and counts e
   // The old tabs count the same work.
   const mine = await james.get<readonly unknown[]>('/inbox?tab=my')
   const free = await james.get<readonly unknown[]>('/inbox?tab=available')
-  const { assigned: held, available: open, returned } = assigned.counts
-  expect(mine.length + free.length).toBe(held - returned + open)
+  const { assigned: all, returned } = assigned.counts
+  expect(mine.length + free.length).toBe(all - returned)
+  // "Assigned to me" is one number: the list says the same as the inbox.
+  const list = await james.get<InboxPage>('/instances?assignee=me&limit=1')
+  expect(list.total).toBe(all)
   // A filter narrows the counts too.
   const one = await james.get<InboxPage>('/inbox/requests?flow=purchase-requisition')
   expect(one.items.every((row) => row.flowSlug === 'purchase-requisition')).toBe(true)
@@ -83,6 +86,8 @@ test('WF-3 VT-1 a request that comes back is in the tab for it', async () => {
   expect(returned.items.map((each) => each.id)).toContain(row.id)
   const assigned = await starter.get<InboxPage>('/inbox/requests')
   expect(assigned.items.map((each) => each.id)).toContain(row.id)
+  const list = await starter.get<InboxPage>('/instances?assignee=me')
+  expect(list.items.map((each) => each.id)).toContain(row.id)
 })
 
 test('DE-2 VT-11 the session says whose product this is and what waits', async () => {
@@ -104,7 +109,7 @@ test('DE-2 VT-11 the session says whose product this is and what waits', async (
     expect(session.limits?.fileBytes).toBe(20 * 1024 * 1024)
     expect(session.limits?.fileExtensions).toContain('.pdf')
     const { counts } = await someone.get<InboxPage>('/inbox/requests')
-    expect(session.inbox, name).toBe(counts.assigned + counts.available)
+    expect(session.inbox, name).toBe(counts.assigned)
     const { unread } = await someone.get<{ unread: number }>('/notifications/count')
     expect(session.unread, name).toBe(unread)
   }
