@@ -926,6 +926,8 @@ function validValue(field: Field): FormValue {
       return undefined
     case 'repeating':
       return [{ key: 'value' }]
+    case 'signature':
+      return { typed: 'Sam Okafor' }
   }
 }
 
@@ -945,6 +947,8 @@ function invalidValue(field: Field): FormValue {
       return 'not-an-option'
     case 'multi-select':
       return 'not a list'
+    case 'signature':
+      return { typed: 'Sam Okafor', signer: 'user:lin' }
     case 'checkbox':
       return 'true'
     case 'yes-no':
