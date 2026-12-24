@@ -4,7 +4,7 @@ CoForms can tell another system that a step is done, and take the choices of a f
 
 ## Add one
 
-Open **Connections** in the navigation. You see it when you may configure connections (the scope `org.connectors`). There are three ready-made shapes:
+Open **Connections** in the navigation, or on a phone in the menu under your name. You see it when you may configure connections (the scope `org.connectors`). There are three ready-made shapes:
 
 - **Webhook**: posts the facts of the submission and the fields you choose to an address, signed.
 - **Chat message**: posts a message to a channel through an incoming webhook, as Slack and Mattermost make them.

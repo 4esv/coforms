@@ -121,7 +121,7 @@ function row(ctx: PageContext, entry: Connection): HTMLElement {
       h('h2', null, humanize(entry.name)),
       entry.secretReady === false
         ? chip('Its secret is not set on the server', 'warn')
-        : last === undefined
+        : last === undefined || outcomeWords(last.outcome).tone === 'plain'
           ? null
           : chip(outcomeWords(last.outcome).text, outcomeWords(last.outcome).tone),
       h(
@@ -288,7 +288,15 @@ async function tryIt(connector: string, operation: ConnectorChoice): Promise<voi
       const { outcome, answer } = await tryConnector({ params }, connector, operation.name)
       const words = outcomeWords(outcome)
       result.replaceChildren(
-        h('p', { class: `call-${words.tone}` }, outcome === 'sent' ? 'It answered:' : words.text),
+        h(
+          'p',
+          { class: `call-${words.tone}` },
+          outcome === 'sent'
+            ? 'It answered:'
+            : words.tone === 'plain'
+              ? 'Not asked, this is a demo'
+              : words.text
+        ),
         ...(answer === undefined ? [] : [h('pre', null, JSON.stringify(answer, null, 2))])
       )
     } catch (error: unknown) {
