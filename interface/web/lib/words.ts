@@ -104,6 +104,7 @@ const VERBS: Readonly<Record<string, readonly [string, string]>> = {
 const PAST: Readonly<Record<string, string>> = {
   accept: 'Accepted',
   approve: 'Approved',
+  assign: 'Assigned',
   confirm: 'Confirmed',
   escalate: 'Escalated',
   forward: 'Forwarded',
