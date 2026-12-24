@@ -17,7 +17,8 @@ const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
   page.setDefaultTimeout(30_000)
-  const signOut = page.getByRole('button', { name: 'Sign out' })
+  // The account button opens a menu, and the menu holds the sign-out.
+  const account = page.locator('.account')
   const passwordField = page.locator('input[name="password"]')
 
   await page.goto(url)
@@ -25,12 +26,13 @@ try {
   await page.locator('input[name="username"]').fill(email)
   await passwordField.fill(password)
   await page.getByRole('button', { name: 'Sign In' }).click()
-  await signOut.waitFor()
+  await account.waitFor()
   const session = await page.request.get(`${url}/api/v1/session`)
   if (!session.ok()) throw new Error(`no session after sign-in: ${session.status()}`)
   console.log(`signed in as ${email}`)
 
-  await signOut.click()
+  await account.click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   // The password page again proves that Keycloak ended its session too; a
   // live one would sign the browser straight back in.
   await passwordField.waitFor()
