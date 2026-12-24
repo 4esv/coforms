@@ -715,7 +715,7 @@ export const coformsTheme = {
             }
           },
           "tokens": {
-            "--size-element-sm": "36px",
+            "--size-element-sm": "44px",
             "--size-element-md": "44px",
             "--size-element-lg": "48px"
           }
