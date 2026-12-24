@@ -380,3 +380,44 @@ test('#248 VT-2 the tracker carries the step deadline as the due time (SE-4)', (
   // The next step is not reached, so it has no start time and no due time.
   expect(tracker[2]).toEqual({ key: 'after', state: 'not-reached' })
 })
+
+test('#292 I10 SE-4 an escalation that adds somebody takes the step off the Unroutable queue', () => {
+  const sources = deps()
+  const nobody: TargetResolver = (target) => ('starter' in target ? [SAM] : [])
+  const drafted = start(seeded(sources), sources)
+  const instance = instanceAt(drafted)
+  const submitted = submitInstance(
+    instance,
+    SAM,
+    {},
+    instance.version ?? 0,
+    { flow: SLUG, definition, resolve: nobody, grants },
+    sources
+  )
+  if (!submitted.accepted || submitted.operation === undefined) throw new Error(submitted.reason)
+  const lost = apply(submitted.operation, drafted)
+  const step = instanceAt(lost).currentStep
+  expect(instanceAt(lost).queue).toBe('queue:unroutable')
+
+  const escalate = (members: readonly string[]) =>
+    apply(
+      {
+        id: `timer-${members.length}`,
+        type: 'timer.fired@1',
+        at: 1_700_000_600_000,
+        payload: {
+          instanceId: INSTANCE_ID,
+          step,
+          kind: 'escalation',
+          timerId: 'timer-1',
+          fireAt: 1_700_000_600_000,
+          assignees: [{ step, target: { user: ANA }, members }],
+        },
+      },
+      lost
+    )
+  expect(instanceAt(escalate([])).queue, 'nobody was added').toBe('queue:unroutable')
+  const reached = escalate([ANA])
+  expect(instanceAt(reached).queue).toBeUndefined()
+  expect(trackerAt(reached).find((entry) => entry.key === step)?.queue).toBeUndefined()
+})
