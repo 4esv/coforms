@@ -339,11 +339,16 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
   else if (message.type === 'file') void showFile(message.name, message.bytes)
 })
 
-/** Show a file that the server made. The page cannot save one to the device, so a PDF is drawn. */
+/** Show a file that the server made. The page cannot save one to the device, so a PDF is drawn and a CSV file is shown as text. */
 async function showFile(name: string, bytes: ArrayBuffer): Promise<void> {
   const pages = h('div', { class: 'pdf' }, h('p', { class: 'muted' }, 'Drawing the pages'))
   void dialog({ title: name, body: pages, actions: [{ label: 'Close' }] })
   pages.closest('dialog')?.classList.add('dialog-pdf')
+  if (name.endsWith('.csv')) {
+    const text = new TextDecoder().decode(bytes)
+    pages.replaceChildren(h('pre', { class: 'file-text', tabIndex: 0 }, text))
+    return
+  }
   try {
     const draw = await pdfDrawer()
     pages.replaceChildren()
