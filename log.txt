@@ -1,0 +1,30 @@
+seed demo --profile organization --config /tmp/c.toml -> 0 se-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 50 (19 open, 26 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+server: (node:3718) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+chromium console http://localhost:8090/?key=sesame Failed to load resource: the server responded with a status of 401 (Unauthorized)
+chromium key link: http://localhost:8090/api/v1/auth/login?returnTo=%2F
+chromium live: live
+chromium styles: system-ui, -apple-system, "Segoe UI", Ro
+chromium baseUrl ignored: true
+chromium kept for Dilys: ["/api/v1/flows/travel-request","/api/v1/instances/a378c571-708d-4348-b4d1-1fa4507b46fb","/api/v1/instances/a378c571-708d-4348-b4d1-1fa4507b46fb/timeline","/api/v1/instances/a378c571-708d-4348-b4d1-1fa4507b46fb/mail","/api/v1/session"]
+chromium console http://localhost:8090/?flow=purchase-over-250&instance=a378c571-708d-4348-b4d1-1fa4507b46fb Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+chromium console http://localhost:8090/?flow=purchase-over-250&instance=a378c571-708d-4348-b4d1-1fa4507b46fb Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+chromium console http://localhost:8090/?flow=purchase-over-250&instance=a378c571-708d-4348-b4d1-1fa4507b46fb WebSocket connection to 'ws://localhost:8090/api/v1/realtime' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED
+chromium console http://localhost:8090/?flow=purchase-over-250&instance=a378c571-708d-4348-b4d1-1fa4507b46fb Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+chromium console http://localhost:8090/?flow=purchase-over-250&instance=a378c571-708d-4348-b4d1-1fa4507b46fb Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+chromium offline Dilys:  DemoActing as Dilys MorganSwitch personCoForms Administrator, AdministratorIngrid Solheim, DirectorMarcus Adeyemi, 
+chromium kept after Yusuf came: ["/api/v1/session"]
+chromium Yusuf's start page: clean
+chromium console http://localhost:8090/?flow=purchase-over-250&instance=a378c571-708d-4348-b4d1-1fa4507b46fb Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+chromium console http://localhost:8090/?flow=purchase-over-250&instance=a378c571-708d-4348-b4d1-1fa4507b46fb Failed to load resource: net::ERR_FAILED
+chromium Dilys' submission offline as Yusuf: LEAK  DemoActing as Yusuf KaracaSwitch personCoForms Administrator, AdministratorIngrid Solheim, DirectorMarcus Adeyemi, Head of Exhibits and CollectionsRosalind Pike, Head of FinanceTomasz Zielinski, 
+chromium builder: live
+chromium: done
+firefox: not installed
+webkit: not installed
+END
