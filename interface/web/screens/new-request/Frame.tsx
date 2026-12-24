@@ -167,7 +167,15 @@ const stateOf = (
   errors: Readonly<Record<string, string>>
 ): { readonly look: 'error' | 'done' | 'open'; readonly words: string } => {
   const wrong = section.fields.filter((field) => errors[field.key] !== undefined).length
-  if (wrong > 0) return { look: 'error', words: `${wrong} to correct` }
+  const missing = section.fields.filter(
+    (field) => errors[field.key] !== undefined && section.missing.includes(field.key)
+  ).length
+  if (wrong > 0) {
+    return {
+      look: 'error',
+      words: wrong === missing ? `${section.missing.length} left` : `${wrong} to correct`,
+    }
+  }
   if (section.missing.length > 0) return { look: 'open', words: `${section.missing.length} left` }
   return section.answered > 0 || section.count === 0
     ? { look: 'done', words: 'Complete' }
@@ -222,11 +230,7 @@ export function SectionNav(props: {
               >
                 <span className="truncate">{section.title}</span>
                 <span className={css.navState}>
-                  {look === 'done' ? (
-                    <Icon icon="check" size="xsm" color="inherit" />
-                  ) : look === 'error' ? (
-                    <Icon icon="error" size="xsm" color="inherit" />
-                  ) : null}
+                  {look === 'done' ? <Icon icon="check" size="xsm" color="inherit" /> : null}
                   {look === 'done' ? <span className="sr-only">{words}</span> : words}
                 </span>
               </a>

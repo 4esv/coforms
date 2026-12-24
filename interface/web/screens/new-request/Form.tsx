@@ -23,6 +23,9 @@ import { FormBar, Frame, SectionButton, SectionNav, WhatNext } from './Frame.js'
 import css from './fill.module.css'
 import { closeTo, type Fill, reboundOf, useSubmit } from './useFill.js'
 
+/** So many stand in the summary; each field says its own, and the bar leads to the first. */
+const FIRST = 3
+
 /** The answers that stop a request, each a way to its field. */
 export function Problems(props: {
   readonly state: FormState
@@ -33,6 +36,7 @@ export function Problems(props: {
 }): ReactNode {
   const { state, errors, tried } = props
   const box = useRef<HTMLDivElement>(null)
+  const [all, setAll] = useState(false)
   const wrong = state.fields.filter((field) => errors[field.key] !== undefined)
   useEffect(() => {
     if (tried === 0) return
@@ -43,11 +47,12 @@ export function Problems(props: {
   return (
     <div ref={box} tabIndex={-1} role="alert" className={css.problems} data-problems={wrong.length}>
       <strong>
-        <Icon icon="error" size="sm" color="error" />
-        {`${count(wrong.length, 'answer needs', 'answers need')} attention`}
+        {wrong.every((field) => state.missing.includes(field.key))
+          ? `${count(wrong.length, 'answer is', 'answers are')} missing`
+          : `${count(wrong.length, 'answer needs', 'answers need')} attention`}
       </strong>
       <ul className={css.links}>
-        {wrong.map((field) => (
+        {(all ? wrong : wrong.slice(0, FIRST)).map((field) => (
           <li key={field.key}>
             <Link
               href={`#field-${field.key}`}
@@ -58,10 +63,18 @@ export function Problems(props: {
             >
               {labelOf(field)}
             </Link>
-            {`: ${errors[field.key]}`}
+            {state.missing.includes(field.key) ? null : `: ${errors[field.key]}`}
           </li>
         ))}
       </ul>
+      {all || wrong.length <= FIRST ? null : (
+        <Button
+          label={`Show all ${wrong.length}`}
+          size="sm"
+          variant="ghost"
+          onClick={() => setAll(true)}
+        />
+      )}
     </div>
   )
 }

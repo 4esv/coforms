@@ -45,9 +45,15 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
   const found = useMemo(() => checkForm(state, now.values), [state, now.values])
   const errors = { ...now.errors, ...(tried === 0 ? openOf(found, marks) : found) }
 
+  // What the form still needs. An open signature stands on this page, so Submit asks for it here.
+  const open = state.fields.find((field) => openOf(found, marks)[field.key] !== undefined)
   const toForm = (key?: string): void =>
     navigate(`${to.draft(session.instanceId)}${key === undefined ? '' : `#field-${key}`}`)
   const go = async (): Promise<void> => {
+    if (open !== undefined) {
+      toForm(open.key)
+      return
+    }
     if (Object.keys(found).length > 0) {
       setTried((value) => value + 1)
       return
@@ -96,12 +102,22 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
           <Button label="Back to the form" onClick={() => toForm()} />
           <Button
             label={returned ? 'Resubmit request' : 'Submit request'}
-            variant="primary"
+            variant={open === undefined ? 'primary' : 'secondary'}
             isLoading={running}
-            isDisabled={now.submitWaits || (!online && sync.store === undefined)}
+            isDisabled={
+              open !== undefined || now.submitWaits || (!online && sync.store === undefined)
+            }
             data-submit=""
             onClick={() => void go()}
           />
+          {open === undefined ? null : (
+            <Button
+              label="Show missing answers"
+              variant="primary"
+              data-show-missing=""
+              onClick={() => toForm(open.key)}
+            />
+          )}
         </FormBar>
       }
     >
@@ -117,7 +133,7 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
       />
       <AnswerList
         names={view?.names}
-        sections={answerSections(asks, now.values, (key) => (
+        sections={sectionsToShow(asks, now.values, open !== undefined, (key) => (
           <Button
             label="Edit"
             size="sm"
@@ -157,6 +173,25 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
       <div className={css.phoneNext}>{next}</div>
     </Frame>
   )
+}
+
+/** A page of "Not answered" says nothing, so an unfinished form shows the parts that somebody began. */
+function sectionsToShow(
+  ...[state, values, unfinished, action]: [
+    Parameters<typeof answerSections>[0],
+    Parameters<typeof answerSections>[1],
+    boolean,
+    (key: string) => ReactNode,
+  ]
+): ReturnType<typeof answerSections> {
+  const sections = answerSections(state, values, action)
+  if (!unfinished) return sections
+  const given = (value: unknown): boolean =>
+    value !== undefined &&
+    value !== null &&
+    value !== '' &&
+    !(Array.isArray(value) && value.length === 0)
+  return sections.filter((section) => section.answers.some((answer) => given(answer.value)))
 }
 
 const lower = (words: string): string => (words[0] ?? '').toLowerCase() + words.slice(1)
