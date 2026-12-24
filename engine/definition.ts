@@ -4,6 +4,7 @@
 // visibility and rules.
 
 import { configType } from './config.js'
+import { readCurrency } from './currency.js'
 import { MAX_DESCRIPTION, MAX_HELP, MAX_LABEL, readOutcomeLabels, readWords } from './labels.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
 import {
@@ -139,6 +140,8 @@ export type Field = {
   readonly label?: string
   /** One line that helps to fill the field in (ADR 0032). */
   readonly help?: string
+  /** What the number of a `money` field counts, as a code of ISO 4217 (ADR 0033). */
+  readonly currency?: string
   readonly statement?: string
   readonly options?: readonly string[]
   readonly required?: boolean
@@ -736,6 +739,7 @@ function readV2Field(body: unknown): Field {
     control: ControlType
     label?: string
     help?: string
+    currency?: string
     statement?: string
     options?: readonly string[]
     required?: boolean
@@ -751,6 +755,8 @@ function readV2Field(body: unknown): Field {
   }
   const help = readWords(body.help, `the help of field ${body.key}`, MAX_HELP)
   if (help !== undefined) field.help = help
+  const currency = readCurrency(body.currency, body.key, body.control)
+  if (currency !== undefined) field.currency = currency
   const statement = readStatement(body.statement, body.control as ControlType)
   if (statement !== undefined) field.statement = statement
   const options = readOptions(body.options)
@@ -1128,6 +1134,7 @@ function canonicalField(field: Field): JsonValue {
   }
   if (field.label !== undefined) canonical.label = field.label
   if (field.help !== undefined) canonical.help = field.help
+  if (field.currency !== undefined) canonical.currency = field.currency
   if (field.statement !== undefined) canonical.statement = field.statement
   if (field.options !== undefined) canonical.options = [...field.options]
   if (field.required !== undefined) canonical.required = field.required

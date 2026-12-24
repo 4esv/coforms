@@ -108,6 +108,7 @@ type InstanceViewField = {
   readonly control: ControlType
   readonly label?: string
   readonly help?: string
+  readonly currency?: string
   readonly statement?: string
   readonly options?: readonly string[]
 }
@@ -445,6 +446,7 @@ function viewForStep(
         control: field.control,
         ...(field.label === undefined ? {} : { label: field.label }),
         ...(field.help === undefined ? {} : { help: field.help }),
+        ...(field.currency === undefined ? {} : { currency: field.currency }),
         ...(field.statement === undefined ? {} : { statement: field.statement }),
         ...(field.options === undefined ? {} : { options: [...field.options] }),
       }))
