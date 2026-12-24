@@ -2,7 +2,7 @@
 
 <!-- description: A path through the CoForms demo that a person can follow on a phone: ask, approve, send back, decide in a committee, sign, build a form with somebody beside you, and see where everything stands. -->
 
-You work at a made-up museum for ten minutes, as nine of its people. A phone is enough. [Start the demo](try.md) first, or open the link that somebody gave you.
+You work at a made-up museum for ten minutes, as eight of its people. A phone is enough. [Start the demo](try.md) first, or open the link that somebody gave you.
 
 **Switch person** with the name at the top right: tap it and choose somebody. You stay on the page you are on, and see it as that person. Tap **Home** at the bottom to see what waits for them.
 
