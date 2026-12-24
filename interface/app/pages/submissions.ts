@@ -99,6 +99,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
   const notice = h('div', null)
   const heading = h('h1', null, 'Submissions')
   const views = h('div', { class: 'sub-views' })
+  const viewAction = h('span', { class: 'sub-view' })
   const saved = h('nav', { class: 'sub-chips sub-saved', aria: { label: 'Saved views' } })
 
   const choose = (next: Filters): void => {
@@ -148,18 +149,11 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     navigate(hrefOf(flow.value === '' ? rest : { ...rest, flow: flow.value }))
   })
 
-  /** The views this person saved in this browser, and the way to save or forget the one on show. */
-  const paintViews = (formTitle?: string): void => {
+  /** The views this person saved in this browser. */
+  const paintViews = (): void => {
     const here = hrefOf(filters)
     const kept = readSaved(ctx.actor)
-    const keep = (next: readonly SavedView[]): void => {
-      const stored = writeSaved(ctx.actor, next)
-      if (!stored)
-        toast('This browser keeps no views. The address of the page still holds this one.')
-      paintViews(formTitle)
-    }
-    const current = kept.find((view) => view.href === here)
-    saved.hidden = kept.length === 0 && !isOwnView(filters)
+    saved.hidden = kept.length === 0
     saved.replaceChildren(
       ...kept.map((view) =>
         h(
@@ -167,66 +161,76 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
           {
             class: 'sub-chip',
             href: view.href,
-            aria: { current: view === current ? 'true' : undefined },
+            aria: { current: view.href === here ? 'true' : undefined },
             dataset: { subSaved: view.name },
           },
           view.name
         )
-      ),
-      ...(current !== undefined
-        ? [
-            button({
-              label: 'Forget this view',
-              kind: 'quiet',
-              dataset: { subForget: '' },
-              onClick: () => {
-                keep(kept.filter((view) => view !== current))
-                toast(`Forgot ${current.name}`, {
-                  action: {
-                    label: 'Undo',
-                    run: () => keep(withView(readSaved(ctx.actor), current)),
-                  },
-                })
-              },
-            }),
-          ]
-        : isOwnView(filters)
-          ? [
-              button({
-                label: 'Save this view',
-                kind: 'quiet',
-                dataset: { subSave: '' },
-                onClick: () => {
-                  const name = h('input', {
-                    type: 'text',
-                    value: viewName(filters, formTitle),
-                    dataset: { subViewName: '' },
-                  })
-                  void dialog({
-                    title: 'Save this view',
-                    body: field({
-                      label: 'Name',
-                      control: name,
-                      hint: 'It shows above the list, for you, in this browser.',
-                    }),
-                    actions: [
-                      { label: 'Cancel', kind: 'quiet' },
-                      {
-                        label: 'Save',
-                        kind: 'primary',
-                        value: 'save',
-                        check: () => name.value.trim() !== '',
-                      },
-                    ],
-                  }).then((answer) => {
-                    if (answer !== 'save') return
-                    keep(withView(readSaved(ctx.actor), { name: name.value.trim(), href: here }))
-                  })
-                },
-              }),
-            ]
-          : [])
+      )
     )
+    viewAction.replaceChildren(...viewButton(kept, here))
+  }
+
+  const keep = (next: readonly SavedView[]): void => {
+    if (!writeSaved(ctx.actor, next)) {
+      toast('This browser keeps no views. The address of the page still holds this one.')
+    }
+    paintViews()
+  }
+
+  /** Save the filters on show under a name, or forget the saved view on show. */
+  const viewButton = (kept: readonly SavedView[], here: string): readonly HTMLElement[] => {
+    const current = kept.find((view) => view.href === here)
+    if (current !== undefined) {
+      const undo = (): void => keep(withView(readSaved(ctx.actor), current))
+      return [
+        button({
+          label: 'Forget this view',
+          kind: 'quiet',
+          dataset: { subForget: '' },
+          onClick: () => {
+            keep(kept.filter((view) => view !== current))
+            toast(`Forgot ${current.name}`, { action: { label: 'Undo', run: undo } })
+          },
+        }),
+      ]
+    }
+    if (!isOwnView(filters)) return []
+    const save = async (): Promise<void> => {
+      const title = filters.flow === undefined ? undefined : flow.selectedOptions[0]?.text
+      const name = h('input', {
+        type: 'text',
+        value: viewName(filters, title),
+        dataset: { subViewName: '' },
+      })
+      const answer = await dialog({
+        title: 'Save this view',
+        body: field({
+          label: 'Name',
+          control: name,
+          hint: 'It shows above the list, for you, in this browser.',
+        }),
+        actions: [
+          { label: 'Cancel', kind: 'quiet' },
+          {
+            label: 'Save',
+            kind: 'primary',
+            value: 'save',
+            check: () => name.value.trim() !== '',
+          },
+        ],
+      })
+      if (answer !== 'save') return
+      keep(withView(readSaved(ctx.actor), { name: name.value.trim(), href: here }))
+    }
+    return [
+      button({
+        label: 'Save this view',
+        kind: 'quiet',
+        dataset: { subSave: '' },
+        onClick: () => void save(),
+      }),
+    ]
   }
 
   const paintHead = (): void => {
@@ -247,7 +251,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     heading.textContent = title ?? 'Submissions'
     ctx.title(filters.flow === undefined ? 'Submissions' : `${title} submissions`)
     views.replaceChildren(...(filters.flow === undefined ? [] : [viewTabs(filters.flow, 'list')]))
-    paintViews(known.get(filters.flow ?? ''))
+    paintViews()
     if (data === undefined) return
     chips.replaceChildren(
       ...stateChips(data.counts, filters.state).map((chip) => {
@@ -308,9 +312,10 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     status.textContent = total === 0 ? '' : countLine(items.length, total)
     below.replaceChildren(
       ...(total === 0
-        ? [nothing(filters, data, choose, search)]
+        ? [nothing(filters, data, choose, search), viewAction]
         : [
             status,
+            viewAction,
             h('p', { class: 'sub-keys muted small' }, 'j and k move, Enter opens, / finds'),
             ...(items.length < total
               ? [

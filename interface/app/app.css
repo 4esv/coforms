@@ -1719,6 +1719,26 @@ q.quote {
   margin-left: auto;
 }
 
+.members .btn .icon,
+.people .menu .icon {
+  color: var(--muted);
+}
+
+.users > li {
+  flex-wrap: nowrap;
+}
+
+.person-work {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 12px;
+  max-width: 45%;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+
 .person-body {
   display: grid;
   flex: 1 1 200px;
@@ -1730,17 +1750,82 @@ q.quote {
   text-overflow: ellipsis;
 }
 
-.people-set {
+.page:has(> .sets) {
+  max-width: 1080px;
+}
+
+/* Teams and groups: one card for each set of people. */
+.sets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.sets > .people-set {
   display: grid;
   gap: 8px;
-  padding: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 .people-set-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0 12px;
+}
+
+.people-set-head h3 {
+  overflow-wrap: anywhere;
+}
+
+.people-set-head .menu {
+  margin-left: auto;
+}
+
+.picker {
+  position: relative;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.picker-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 264px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+.picker-list > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.picker-list > li > .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-list > li:hover,
+.picker-list > li[aria-selected="true"] {
+  background: var(--panel);
 }
 
 .created-user:not(:empty) {
@@ -1892,9 +1977,9 @@ form.sub-tools {
 .sub-row {
   display: grid;
   grid-template-areas:
-    "title title title"
+    "title title where"
     "number from age"
-    "where waits due";
+    "waits waits due";
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 3px 10px;
@@ -1917,6 +2002,7 @@ a.sub-row:hover {
   display: flex;
   grid-area: where;
   align-items: center;
+  justify-self: end;
   gap: 8px;
 }
 
@@ -1977,12 +2063,17 @@ a.sub-row:hover {
   font-size: 9px;
 }
 
+.sub-row .avatar + .avatar,
+.board-card .avatar + .avatar {
+  margin-left: -4px;
+}
+
 @container (min-width: 700px) {
   .sub-row {
     grid-template-areas: "number title from where waits age due";
     grid-template-columns:
-      104px minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(120px, 0.9fr)
-      minmax(0, 1.5fr) 88px 116px;
+      104px minmax(0, 1fr) minmax(0, 0.8fr) minmax(150px, 1fr)
+      minmax(0, 1.5fr) 72px 116px;
     gap: 16px;
     min-height: 48px;
     padding-block: 6px;
@@ -1990,6 +2081,11 @@ a.sub-row:hover {
 
   .sub-from {
     font-size: inherit;
+  }
+
+  .sub-where {
+    justify-self: stretch;
+    min-width: 0;
   }
 
   .sub-step {
@@ -2194,6 +2290,10 @@ a.sub-row:hover {
   color: var(--muted);
 }
 
+.board-waits.sub-bad {
+  color: var(--error);
+}
+
 .board-due {
   align-self: center;
   text-align: right;
@@ -2247,6 +2347,11 @@ a.sub-row:hover {
 
   .board-number {
     font-size: 18px;
+  }
+
+  /* The line above the columns says it already. */
+  .board-facts b {
+    display: none;
   }
 }
 
