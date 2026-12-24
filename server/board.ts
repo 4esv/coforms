@@ -404,6 +404,31 @@ export async function readOpenWork(pool: Pool): Promise<ReturnType<typeof openWo
   return openWork(tasks, teamResolver(changes))
 }
 
+/** The open tasks that one person holds, decides on or may take, with how many others could (AS-2, AS-4). */
+export async function readOpenWorkOf(
+  pool: Pool,
+  person: string
+): Promise<
+  readonly { readonly instanceId: string; readonly step: string; readonly others: number }[]
+> {
+  const [tasks, changes] = await Promise.all([
+    readOpenTasks(pool),
+    readEventsOfTypes(pool, [TEAM_CHANGE_TYPE]),
+  ])
+  const teams = teamResolver(changes)
+  return tasks.flatMap(({ instanceId, step, holder, assignees }) => {
+    const people = new Set(
+      assignees.flatMap(({ target, members }) => {
+        const live = 'team' in target ? teams(target) : []
+        return live.length > 0 ? live : members
+      })
+    )
+    if (holder !== person && !(holder === undefined && people.has(person))) return []
+    people.delete(person)
+    return [{ instanceId, step, others: people.size }]
+  })
+}
+
 /** The board of one flow (VT-7), or undefined when no version of it is published. */
 export async function readFlowBoard(pool: Pool, reader: BoardReader, slug: string) {
   const newest = await readNewestVersion(pool, slug)

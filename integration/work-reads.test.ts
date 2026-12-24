@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type {
+  AccessCheck,
+  DeactivationPreview,
   FlowPerformance,
   InboxPage,
   InstanceView,
@@ -202,4 +204,59 @@ test('SE-1 I8 the delivery of email is a list for the people who answer for it',
   const monica = await demo.person('Monica Alvarez')
   await monica.get('/admin/mail', 403)
   expect((await monica.send('POST', path)).status).toBe(403)
+})
+
+test('AC-1 AC-4 I8 the access check names the grant behind each right', async () => {
+  const eric = await demo.person('Eric Halvorsen')
+  const james = await demo.person('James Caldwell')
+  const path = `/admin/access?person=${james.id}&flow=purchase-requisition`
+  const check = await eric.get<AccessCheck>(path)
+  expect(check.person.displayName).toBe('James Caldwell')
+  const right = (scope: string) => check.abilities.find((each) => each.scope === scope)
+  expect(right('instance.start')).toMatchObject({
+    label: 'Start a request',
+    allowed: true,
+    sources: [{ via: 'group' }],
+  })
+  expect(right('instance.start')?.sources[0]?.principal.displayName).not.toMatch(/^[0-9a-f]{8}-/)
+  expect(right('flow.build')).toMatchObject({ allowed: false, sources: [] })
+  const review = check.steps.find((step) => step.key === 'procurement_review')
+  expect(review).toMatchObject({ label: 'Procurement review', assigned: 'yes' })
+  expect(review?.outcomes.find((each) => each.outcome === 'send_back')).toMatchObject({
+    label: 'Return for changes',
+    allowed: true,
+    sources: [{ via: 'team', principal: { displayName: 'procurement' } }],
+  })
+  expect(check.steps.find((step) => step.key === 'finance_approval')?.assigned).toBe('no')
+  // Everybody may ask about themselves and nobody else.
+  expect(await james.get<AccessCheck>('/admin/access?person=me&flow=purchase-requisition')).toEqual(
+    check
+  )
+  await james.get(`/admin/access?person=${eric.id}&flow=purchase-requisition`, 403)
+  await eric.get(`/admin/access?person=${james.id}&flow=nothing`, 404)
+  await eric.get(`/admin/access?person=nobody&flow=purchase-requisition`, 404)
+  await eric.get('/admin/access?person=me', 400)
+})
+
+test('ID-5 I4 the preview of a deactivation says what happens and changes nothing', async () => {
+  const eric = await demo.person('Eric Halvorsen')
+  const robert = await demo.person('Robert Lindqvist')
+  await robert.get(`/admin/users/${robert.id}/deactivation`, 403)
+  await eric.get('/admin/users/nobody/deactivation', 404)
+  const path = `/admin/users/${robert.id}/deactivation`
+  const before = await eric.get<{ seq: number }>('/instances?limit=1')
+  const preview = await eric.get<DeactivationPreview>(path)
+  expect((await eric.get<{ seq: number }>('/instances?limit=1')).seq).toBe(before.seq)
+  expect(preview.refused).toBeUndefined()
+  expect(preview.tasks.length).toBeGreaterThan(0)
+  expect(preview.reports).toBeGreaterThan(0)
+  // The ones that would be stuck come first.
+  const others = preview.tasks.map((task) => task.others)
+  expect(others).toEqual([...others].sort((a, b) => a - b))
+  const held = preview.tasks.filter((task) => task.role !== 'may-take')
+  const done = await eric.send('POST', `/admin/users/${robert.id}/deprovision`)
+  expect(done.status, await done.clone().text()).toBe(200)
+  const { released } = (await done.json()) as { released: { instanceId: string }[] }
+  const holds = held.filter((task) => task.role === 'holds').map((task) => task.request.id)
+  expect(released.map((task) => task.instanceId).sort()).toEqual([...holds].sort())
 })

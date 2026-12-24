@@ -1290,13 +1290,17 @@ export async function readInboxRows(
 }
 
 /** The open task of every submission that is under way, without its values (AS-2, AS-7). */
-export async function readOpenTasks(pool: Pool): Promise<readonly OpenTask[]> {
+export async function readOpenTasks(
+  pool: Pool
+): Promise<readonly (OpenTask & { readonly instanceId: string; readonly step: string })[]> {
   const result = await pool.query<{
+    instance_id: string
+    step: string
     holder: string | null
     assignees: readonly Assignee[]
     pending: readonly string[] | null
   }>(
-    `select t.holder, t.assignees, t.completion->'pending' as pending
+    `select t.instance_id, t.step, t.holder, t.assignees, t.completion->'pending' as pending
      from tasks t join instances i on i.id = t.instance_id and i.current_step = t.step
      where i.submitted and not i.done and i.withdrawal is null
        and i.id not in (
@@ -1304,6 +1308,8 @@ export async function readOpenTasks(pool: Pool): Promise<readonly OpenTask[]> {
        )`
   )
   return result.rows.map((row) => ({
+    instanceId: row.instance_id,
+    step: row.step,
     assignees: row.assignees,
     ...(row.holder === null ? {} : { holder: row.holder }),
     ...(row.pending === null ? {} : { pending: row.pending }),

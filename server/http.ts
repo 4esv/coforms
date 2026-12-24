@@ -101,6 +101,7 @@ import {
 } from '../engine/timeline.js'
 import { EVENT_UNDONE } from '../engine/undo.js'
 import { rebindDraft } from '../engine/version.js'
+import { mountAccess } from './access.js'
 import { mountAdmin } from './admin.js'
 import {
   type BoardReader,
@@ -1969,6 +1970,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountInbox(app, door)
   mountReports(app, door)
   mountDelivery(app, door)
+  mountAccess(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 

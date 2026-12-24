@@ -3363,6 +3363,101 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/access:
+    get:
+      operationId: checkAccess
+      summary: What one person may do on one form, and why
+      description: >-
+        Each right on the form and each outcome of its newest published version,
+        with the grants that give it and through whom the person holds them
+        (AC-1, AC-4). It asks the rule that every write asks. Another person
+        than the caller needs `org.grants` on `org`.
+      parameters:
+        - name: person
+          in: query
+          required: true
+          description: >-
+            The id of the person; `me` is the caller.
+          schema:
+            type: string
+        - name: flow
+          in: query
+          required: true
+          description: >-
+            The slug of the form.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The rights of the person on the form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessCheck'
+        '400':
+          description: The person or the form is not named.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller may only ask about themselves.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such person or no such form.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/users/{id}/deactivation:
+    get:
+      operationId: previewDeactivation
+      summary: What happens to the work of a person who leaves
+      description: >-
+        The answer of `deprovisionUser` before it happens, with nothing written
+        (ID-5, AS-7, I10): the tasks that go back, the ones that nobody else
+        could take, and the forms, teams and people that depend on the person.
+        It needs `org.grants` on `org`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: What would happen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeactivationPreview'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller does not hold `org.grants` on `org`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       operationId: listRoles
@@ -8190,6 +8285,167 @@ components:
           type: string
         flowTitle:
           type: string
+    AccessCheck:
+      type: object
+      required: [person, flow, abilities, steps]
+      properties:
+        person:
+          $ref: '#/components/schemas/PersonRef'
+        flow:
+          $ref: '#/components/schemas/AccessFlow'
+        abilities:
+          type: array
+          description: Every right that a form has, whether the person holds it or not.
+          items:
+            $ref: '#/components/schemas/AccessAbility'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessStep'
+    AccessFlow:
+      type: object
+      required: [slug, title]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+    AccessAbility:
+      type: object
+      required: [scope, label, allowed, sources]
+      properties:
+        scope:
+          type: string
+        label:
+          type: string
+          description: The right in words.
+        allowed:
+          type: boolean
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessSource'
+    AccessSource:
+      type: object
+      description: One grant that gives a right (AC-1), and the person, the group or the team that holds it.
+      required: [via, principal, resource]
+      properties:
+        via:
+          type: string
+          enum: [person, group, team]
+        principal:
+          $ref: '#/components/schemas/PersonRef'
+        resource:
+          type: string
+          description: What the grant is on, for example `flow:travel` or `*`.
+    AccessStep:
+      type: object
+      description: >-
+        One step of the newest published version. The person can choose an
+        outcome when the step goes to them and they hold the outcome.
+      required: [key, label, assigned, outcomes]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        assigned:
+          type: string
+          enum: ['yes', depends, 'no']
+          description: >-
+            `depends` when the starter, their manager or an answer of the
+            request decides who gets the step (AS-1).
+        outcomes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessOutcome'
+    AccessOutcome:
+      type: object
+      required: [outcome, label, allowed, sources]
+      properties:
+        outcome:
+          type: string
+        label:
+          type: string
+        allowed:
+          type: boolean
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessSource'
+    DeactivationPreview:
+      type: object
+      required: [person, tasks, drafts, forms, teams, reports]
+      properties:
+        person:
+          $ref: '#/components/schemas/PersonRef'
+        refused:
+          type: string
+          description: Why the deactivation would be refused; absent when it would not.
+        tasks:
+          type: array
+          description: >-
+            The open tasks that the person holds or decides on, and those that
+            only they could take. The ones with nobody else come first.
+          items:
+            $ref: '#/components/schemas/DeactivationTask'
+        drafts:
+          type: integer
+          description: The drafts of the person that nobody else can see or send.
+        forms:
+          type: array
+          description: The forms that the person takes care of by name.
+          items:
+            $ref: '#/components/schemas/DeactivationForm'
+        teams:
+          type: array
+          items:
+            type: string
+        reports:
+          type: integer
+          description: How many people have this person as their manager, so that steps for the manager reach nobody.
+    DeactivationTask:
+      type: object
+      required: [request, step, stepLabel, role, others]
+      properties:
+        request:
+          $ref: '#/components/schemas/DeactivationRequest'
+        step:
+          type: string
+        stepLabel:
+          type: string
+        role:
+          type: string
+          enum: [holds, decides, may-take]
+        others:
+          type: integer
+          description: How many other people could take the task. With none it waits in the Unroutable queue or for nobody.
+    DeactivationRequest:
+      type: object
+      required: [id, number, flowSlug, flowTitle]
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+        subject:
+          type: string
+          description: Absent when the caller may not read the request (I8).
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
+    DeactivationForm:
+      type: object
+      required: [slug, title, onlyOwner]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        onlyOwner:
+          type: boolean
+          description: Nobody else may build the form or reassign its tasks.
     Role:
       type: object
       required: [key, name, description, level, scopes, holders]

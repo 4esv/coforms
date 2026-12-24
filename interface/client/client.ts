@@ -1930,6 +1930,84 @@ export interface MailRequest {
   readonly flowTitle: string
 }
 
+export interface AccessCheck {
+  readonly person: PersonRef
+  readonly flow: AccessFlow
+  readonly abilities: readonly AccessAbility[]
+  readonly steps: readonly AccessStep[]
+}
+
+export interface AccessFlow {
+  readonly slug: string
+  readonly title: string
+}
+
+export interface AccessAbility {
+  readonly scope: string
+  readonly label: string
+  readonly allowed: boolean
+  readonly sources: readonly AccessSource[]
+}
+
+/**
+ * One grant that gives a right (AC-1), and the person, the group or the team that holds it.
+ */
+export interface AccessSource {
+  readonly via: string
+  readonly principal: PersonRef
+  readonly resource: string
+}
+
+/**
+ * One step of the newest published version. The person can choose an outcome when the step goes
+ * to them and they hold the outcome.
+ */
+export interface AccessStep {
+  readonly key: string
+  readonly label: string
+  readonly assigned: string
+  readonly outcomes: readonly AccessOutcome[]
+}
+
+export interface AccessOutcome {
+  readonly outcome: string
+  readonly label: string
+  readonly allowed: boolean
+  readonly sources: readonly AccessSource[]
+}
+
+export interface DeactivationPreview {
+  readonly person: PersonRef
+  readonly refused?: string
+  readonly tasks: readonly DeactivationTask[]
+  readonly drafts: number
+  readonly forms: readonly DeactivationForm[]
+  readonly teams: readonly string[]
+  readonly reports: number
+}
+
+export interface DeactivationTask {
+  readonly request: DeactivationRequest
+  readonly step: string
+  readonly stepLabel: string
+  readonly role: string
+  readonly others: number
+}
+
+export interface DeactivationRequest {
+  readonly id: string
+  readonly number: string
+  readonly subject?: string
+  readonly flowSlug: string
+  readonly flowTitle: string
+}
+
+export interface DeactivationForm {
+  readonly slug: string
+  readonly title: string
+  readonly onlyOwner: boolean
+}
+
 export interface Role {
   readonly key: string
   readonly name: string
@@ -2080,6 +2158,20 @@ export function authCallbackUrl(code: string, state: string): string {
   query.set('state', String(state))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/auth/callback${search}`
+}
+
+export async function checkAccess(person: string, flow: string): Promise<AccessCheck> {
+  const query = new URLSearchParams()
+  query.set('person', String(person))
+  query.set('flow', String(flow))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/admin/access${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as AccessCheck
 }
 
 export async function chooseDemoPerson(demoSignIn: DemoSignIn): Promise<Session> {
@@ -2544,6 +2636,16 @@ export async function markNotificationsRead(
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as UnreadCount
+}
+
+export async function previewDeactivation(id: string): Promise<DeactivationPreview> {
+  const url = `${configured().baseUrl}/api/v1/admin/users/${id}/deactivation`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as DeactivationPreview
 }
 
 export async function publishFlow(

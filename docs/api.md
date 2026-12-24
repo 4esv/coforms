@@ -161,6 +161,8 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/admin/roles` | The roles that the grants amount to, with who holds each one and where. |
 | `GET /api/v1/admin/audit?actor=&type=&kind=&target=&q=&from=&to=&before=&limit=` | The audit log, newest first: who did what, on what, when, and what it was before and after. `GET /api/v1/admin/audit.csv` exports it with the same filters. |
 | `GET /api/v1/admin/mail?status=&template=&flow=&request=&q=&from=&to=&before=&limit=` | What became of every email, the newest first: for an administrator, or for the owner of a form and the email of that form. `POST .../{mailId}/resend` sends one again. |
+| `GET /api/v1/admin/access?person=&flow=` | What one person may do on one form, and the grant that each right comes from. Everybody may ask about `me`. |
+| `GET /api/v1/admin/users/{id}/deactivation` | What a deprovision of that person would do: the tasks that go back, the ones that nobody else could take, and the drafts, forms, teams and people that depend on them. |
 | `GET /api/v1/admin/templates` | The email templates. |
 
 ## Realtime

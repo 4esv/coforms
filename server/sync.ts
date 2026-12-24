@@ -108,25 +108,11 @@ async function deprovisionOnce(
   now: number,
   by: DeprovisionActor | undefined
 ): Promise<DeprovisionOutcome> {
-  const log = await readLog(pool)
-  if (deprovisionedOf(log).has(principal)) {
+  if (deprovisionedOf(await readLog(pool)).has(principal)) {
     await revokeSessionsOfPrincipal(pool, principal, now)
     return { principal, released: [], alreadyDeprovisioned: true }
   }
-  const held: ProjectedInstance[] = []
-  for (const instanceId of await instancesHeldBy(pool, principal)) {
-    const instance = instanceOf(log, instanceId)
-    if (instance === undefined) continue
-    const decides = currentRound(instance)?.deciders.includes(principal) === true
-    if (instance.holder === principal || decides) held.push(instance)
-  }
-  const deps: OperationDeps = { clock: () => now, ids: () => newOperationId(now) }
-  const contexts = await groupContexts(pool, config, log, held, principal)
-  const contextOf = (instance: Instance) => contexts.get(instance.instanceId ?? '')
-  const result = deprovision(principal, () => [], held, deps, {
-    contextOf,
-    ...(by === undefined ? {} : { actor: by.actor, grants: by.grants }),
-  })
+  const { log, held, result } = await decideDeprovision(pool, config, principal, now, by)
   if (!result.accepted || result.operation === undefined) {
     throw new DeprovisionRefused(result.reason ?? 'the deprovision was refused')
   }
@@ -147,6 +133,32 @@ async function deprovisionOnce(
       ? (released as readonly { readonly instanceId: string; readonly step: string }[])
       : [],
   }
+}
+
+/** What the engine decides about a person who leaves (ID-5), with nothing written: the preview asks it too. */
+export async function decideDeprovision(
+  pool: Pool,
+  config: Config,
+  principal: ActorId,
+  now: number,
+  by: DeprovisionActor | undefined
+) {
+  const log = await readLog(pool)
+  const held: ProjectedInstance[] = []
+  for (const instanceId of await instancesHeldBy(pool, principal)) {
+    const instance = instanceOf(log, instanceId)
+    if (instance === undefined) continue
+    const decides = currentRound(instance)?.deciders.includes(principal) === true
+    if (instance.holder === principal || decides) held.push(instance)
+  }
+  const deps: OperationDeps = { clock: () => now, ids: () => newOperationId(now) }
+  const contexts = await groupContexts(pool, config, log, held, principal)
+  const contextOf = (instance: Instance) => contexts.get(instance.instanceId ?? '')
+  const result = deprovision(principal, () => [], held, deps, {
+    contextOf,
+    ...(by === undefined ? {} : { actor: by.actor, grants: by.grants }),
+  })
+  return { log, held, result }
 }
 
 /**
