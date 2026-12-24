@@ -400,6 +400,9 @@ function renderControl(
       const select = document.createElement('select')
       select.name = field.key
       select.disabled = !field.editable
+      // Nothing is chosen for the person: a first option that nobody picked
+      // would go out as their answer.
+      if (typeof field.value !== 'string') select.append(new Option('Choose', ''))
       for (const option of field.options) {
         const element = document.createElement('option')
         element.value = option
