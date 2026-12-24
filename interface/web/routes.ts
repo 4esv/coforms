@@ -21,8 +21,8 @@ export const ROUTES: readonly Route[] = [
   { path: '/forms/:form', load: later },
   { path: '/forms/:form/edit/:tab', load: later },
   { path: '/forms/:form/versions', load: later },
-  { path: '/reports', load: later },
-  { path: '/reports/:form', load: later },
+  { path: '/reports', load: () => import('./screens/reports/OverviewPage.js') },
+  { path: '/reports/:form', load: () => import('./screens/reports/FormReportPage.js') },
   { path: '/notifications', load: later },
   { path: '/search', load: later },
   { path: '/people', load: later },
@@ -35,7 +35,8 @@ export const ROUTES: readonly Route[] = [
   { path: '/email', load: later },
   { path: '/email/delivery', load: later },
   { path: '/audit', load: later },
-  { path: '/preferences', load: later },
+  { path: '/preferences', load: () => import('./screens/preferences/PreferencesPage.js') },
+  { path: '/preferences/:part', load: () => import('./screens/preferences/PreferencesPage.js') },
   ...(__DEV_PAGES__
     ? [{ path: '/dev/patterns', load: () => import('./dev/PatternsPage.js') }]
     : []),

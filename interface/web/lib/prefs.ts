@@ -19,6 +19,15 @@ function read<T>(name: string, fallback: T): T {
   return value as T
 }
 
+/** A choice as it stands now, outside a component. */
+export const readPref = read
+
+/** Hear every change of a choice. */
+export function onPref(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 /** One choice, with its default, shared by every component that names it. */
 export function usePref<T>(name: string, fallback: T): readonly [T, (next: T) => void] {
   const value = useSyncExternalStore(

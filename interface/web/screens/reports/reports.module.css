@@ -1,0 +1,226 @@
+.report {
+  max-inline-size: 1200px;
+  box-sizing: border-box;
+  padding: var(--spacing-1) var(--gutter) var(--spacing-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+}
+
+.report[data-previous] {
+  opacity: 0.6;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding-block-end: var(--spacing-1);
+}
+
+.span {
+  color: var(--color-text-secondary);
+  margin-inline-start: var(--spacing-1);
+}
+
+.lead {
+  display: grid;
+  gap: var(--spacing-1);
+  max-inline-size: 78ch;
+}
+
+.finding {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.second {
+  margin: 0;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.figures {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--spacing-5) var(--spacing-6);
+  padding-block: var(--spacing-4);
+  border-block: 1px solid var(--color-border);
+}
+
+.figures dt {
+  color: var(--color-text-secondary);
+}
+
+.value {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.value a {
+  font: inherit;
+}
+
+.value[data-late],
+.value[data-late] a,
+.opens[data-late] {
+  color: var(--color-text-error);
+}
+
+.figureNote {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.zero {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--spacing-3);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-inline-size: 0;
+}
+
+.section h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--spacing-8) var(--spacing-10);
+}
+
+.table {
+  border-block-start: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+
+.table :global(tbody td) {
+  block-size: 37px;
+  padding-block: 0;
+}
+
+.table :global(th:first-child),
+.table :global(td:first-child) {
+  padding-inline-start: 0;
+}
+
+.table :global(th:last-child),
+.table :global(td:last-child) {
+  padding-inline-end: var(--spacing-1);
+}
+
+@media (hover: hover) {
+  .table :global(thead th:not([aria-sort="ascending"], [aria-sort="descending"]) button svg) {
+    opacity: 0;
+  }
+
+  .table
+    :global(
+      thead
+        th:not([aria-sort="ascending"], [aria-sort="descending"]):is(:hover, :focus-within)
+        button
+        svg
+    ) {
+    opacity: 1;
+  }
+}
+
+.phoneNumbers {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.behind {
+  display: grid;
+  gap: var(--spacing-3);
+  padding-block-start: var(--spacing-2);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-3);
+}
+
+.took {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.skeleton {
+  max-inline-size: 1200px;
+  box-sizing: border-box;
+  padding: var(--spacing-2) var(--gutter);
+  display: grid;
+  gap: var(--spacing-6);
+}
+
+.skeleton .figures > div {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+@media (width < 768px) {
+  .report {
+    gap: var(--spacing-7);
+  }
+
+  .figures {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-4);
+  }
+
+  .span {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .opens {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .value .opens {
+    justify-content: flex-start;
+    min-block-size: 32px;
+  }
+}
+
+@media print {
+  .filters button {
+    display: none;
+  }
+}

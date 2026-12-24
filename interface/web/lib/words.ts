@@ -107,26 +107,55 @@ export const refuses = (outcome: string): boolean =>
 export const returns = (outcome: string): boolean => outcomeVerb(outcome) === 'Return for changes'
 
 const DAY = 86_400_000
-const dayOf = (at: number): number => new Date(at).setHours(0, 0, 0, 0)
+/** How a person wants dates and times; what is absent follows the browser (lib/dates.ts sets it). */
+export interface DateFormat {
+  readonly locale?: string
+  readonly timeZone?: string
+  readonly hour12?: boolean
+}
+let format: DateFormat = {}
+export const setDateFormat = (next: DateFormat): void => {
+  format = next
+}
+export const dateLocale = (): string | undefined => format.locale
+const zone = (): Intl.DateTimeFormatOptions =>
+  format.timeZone === undefined ? {} : { timeZone: format.timeZone }
+const cycle = (): Intl.DateTimeFormatOptions =>
+  format.hour12 === undefined ? {} : { hourCycle: format.hour12 ? 'h12' : 'h23' }
+
+/** The start of the day of a time, to compare days with. */
+const dayOf = (at: number): number =>
+  format.timeZone === undefined
+    ? new Date(at).setHours(0, 0, 0, 0)
+    : Date.parse(new Date(at).toLocaleDateString('sv-SE', zone()))
+const yearOf = (at: number): number => new Date(dayOf(at) + DAY / 2).getFullYear()
 const clock = (at: number): string =>
-  new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  new Date(at).toLocaleTimeString(format.locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+    ...zone(),
+    ...cycle(),
+  })
 
 /** The date of a table: the time within a day, "24 Dec" this year, the year with another one. */
 export function shortDate(at: number, now: number): string {
   if (Math.abs(now - at) < DAY && dayOf(at) === dayOf(now)) return clock(at)
-  const other = new Date(at).getFullYear() !== new Date(now).getFullYear()
-  return new Date(at).toLocaleDateString(undefined, {
+  const other = yearOf(at) !== yearOf(now)
+  return new Date(at).toLocaleDateString(format.locale, {
     day: 'numeric',
     month: 'short',
+    ...zone(),
     ...(other ? { year: 'numeric' } : {}),
   })
 }
 
 /** The whole time, for a tooltip and a history. */
 export const exactTime = (at: number): string =>
-  new Date(at).toLocaleString(undefined, {
+  new Date(at).toLocaleString(format.locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
+    ...zone(),
+    ...cycle(),
   })
 
 /** At most two units: "3 d 2 h". */

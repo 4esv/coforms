@@ -30,7 +30,8 @@ export const to = {
   connections: (): string => '/connections',
   email: (): string => '/email',
   audit: (): string => '/audit',
-  preferences: (): string => '/preferences',
+  preferences: (part?: string): string =>
+    part === undefined ? '/preferences' : `/preferences/${part}`,
 } as const
 
 /** The present address of an old one, or undefined when the address is a present one. */
