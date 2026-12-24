@@ -3,8 +3,13 @@
 // of it is what the reads say; a read that this person may not make says nothing.
 
 import { useMemo } from 'react'
-import { grantOutcome, missingGrants, type OutcomeGrant } from '../../../../app/builder/grants.js'
-import { startersOf } from '../../../../app/builder/model.js'
+import {
+  grantOutcome,
+  grantStart,
+  missingGrants,
+  type OutcomeGrant,
+} from '../../../../app/builder/grants.js'
+import { principalOfStarter, splitList, startersOf } from '../../../../app/builder/model.js'
 import { type Grant, listGroups, readFlowGrants } from '../../../../client/client.js'
 import { invalidate, useQuery } from '../../../lib/query.js'
 import { useSession } from '../../../lib/session.js'
@@ -21,6 +26,8 @@ export interface WorkflowPeople extends People {
   /** The outcomes of the draft that nobody has given the people of its steps. */
   readonly missing: readonly OutcomeGrant[]
   readonly give: (grants: readonly OutcomeGrant[]) => Promise<void>
+  /** Let a person, a group or a team submit the form (#232). */
+  readonly letStart: (target: string) => Promise<void>
 }
 
 export function useWorkflowPeople(builder: Builder): WorkflowPeople {
@@ -62,6 +69,20 @@ export function useWorkflowPeople(builder: Builder): WorkflowPeople {
         for (const grant of wanted) {
           await grantOutcome({ slug, actor: me.id, clock: Date.now }, grant)
         }
+        invalidate('forms', slug, 'grants')
+      },
+      letStart: async (target) => {
+        const by = { slug, actor: me.id, clock: Date.now }
+        const principal = principalOfStarter(target)
+        const [first] = model.steps
+        if (principal === '' || first === undefined) return
+        await grantStart(by, principal)
+        await grantOutcome(by, {
+          step: first.key,
+          target: 'starter',
+          principal,
+          outcome: splitList(first.outcomes)[0] ?? 'submit',
+        })
         invalidate('forms', slug, 'grants')
       },
     }
