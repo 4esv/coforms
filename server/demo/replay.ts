@@ -177,7 +177,17 @@ class World {
     for (const person of PEOPLE) this.#append(this.#profile(person, deps))
 
     const orgGrants: readonly Grant[] = [
-      { principal: steward, resource: 'org', scopes: ['org.teams', 'org.grants'] },
+      {
+        principal: steward,
+        resource: 'org',
+        scopes: ['org.teams', 'org.grants', 'org.impersonate'],
+      },
+      // The office manager makes new forms, so the grant covers a form that does not exist yet.
+      {
+        principal: steward,
+        resource: 'flow:*',
+        scopes: ['flow.build', 'flow.edit', 'flow.dryrun', 'instance.read', 'instance.timeline'],
+      },
     ]
     const grants: Grant[] = [...orgGrants]
     for (const grant of orgGrants) this.#append(addGrant(grant, steward, deps))
