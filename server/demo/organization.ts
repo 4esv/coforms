@@ -20,6 +20,7 @@ import {
   listDirectoryGroups,
   listDirectoryUsers,
 } from '../directory.js'
+import { insertFile, postgresFiles } from '../files.js'
 import { DEMO_PROFILE, grantRecordId } from '../seed.js'
 import { FLOWS } from './flows/index.js'
 import { addressOf, GROUPS, ORGANIZATION, PEOPLE, type PersonKey, TEAMS } from './people.js'
@@ -130,7 +131,16 @@ export async function seedOrganization(
       ...history.instances.map((instance) => record('instance', instance.id)),
       ...history.grants.map((grant) => record('grant', grantRecordId(grant))),
     ]
-    await appendSeedRun(pool, history.operations, records, { history: true })
+    await appendSeedRun(pool, history.operations, records, {
+      history: true,
+      beside: async (client) => {
+        const store = postgresFiles(pool)
+        for (const { file, bytes, by, at } of history.files) {
+          await insertFile(client, file, by, at)
+          await store.put(client, file.id, bytes)
+        }
+      },
+    })
     await readTheOldNews(
       pool,
       people.map((person) => person.id),

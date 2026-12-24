@@ -833,7 +833,7 @@ const contracts: readonly Story[] = [
       paper: 'Counterparty',
       known_issues:
         'The renewal adds an analytics module that profiles students. The price increases by 4 percent each year. The exit clause does not name a data format.',
-      draft: 'learning-system-renewal-draft.docx',
+      draft: 'learning-system-renewal-draft.pdf',
       contract_manager: x.id('barbara'),
     }),
     acts: [
@@ -863,7 +863,7 @@ const contracts: readonly Story[] = [
           legal_risk: 'Moderate',
           legal_summary:
             'The analytics module is removed. The exit clause now requires an export in an open format within 30 days. The liability cap is twice the yearly fee.',
-          reviewed_draft: 'learning-system-renewal-reviewed.docx',
+          reviewed_draft: 'learning-system-renewal-reviewed.pdf',
         }),
         comment:
           'Approved on condition that the counterparty signs the revised data protection schedule.',
@@ -912,7 +912,7 @@ const contracts: readonly Story[] = [
       paper: 'University',
       known_issues:
         'The facility asks for 48 hours of notice before each visit. Insurance follows the University standard.',
-      draft: 'testing-facility-agreement.docx',
+      draft: 'testing-facility-agreement.pdf',
       contract_manager: x.id('hannah'),
     }),
     acts: [
@@ -923,7 +923,7 @@ const contracts: readonly Story[] = [
           legal_risk: 'Low',
           legal_summary:
             'University template without changes to the liability and insurance clauses.',
-          reviewed_draft: 'testing-facility-agreement-final.docx',
+          reviewed_draft: 'testing-facility-agreement-final.pdf',
         }),
         comment: 'Ready for signature.',
       }),
@@ -951,7 +951,7 @@ const contracts: readonly Story[] = [
       shares_data: 'yes',
       paper: 'Counterparty',
       known_issues: 'The counterparty owns all results and may delay publications by 18 months.',
-      draft: 'collaboration-draft.docx',
+      draft: 'collaboration-draft.pdf',
     }),
     acts: [
       submit([27, '14:25']),
@@ -1586,7 +1586,7 @@ const facilities: readonly Story[] = [
         'Dust from the sieving station spreads into the room. The extraction arm has almost no flow.',
       access_times: ['Mornings', 'After hours'],
       site_phone: '+1 555 010 0119',
-      photo: 'soils-laboratory-extraction.jpg',
+      photo: 'soils-laboratory-extraction-sketch.pdf',
       chargeable: 'no',
     }),
     acts: [

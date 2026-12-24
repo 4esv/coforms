@@ -642,10 +642,10 @@ function drafts(chance: Chance): readonly Draft[] {
         shares_data: data ? 'yes' : 'no',
         paper: value > 100_000 ? 'University' : 'Counterparty',
         known_issues: issue,
-        draft: fileOf(title, 'draft').replace('.pdf', '.docx'),
+        draft: fileOf(title, 'draft'),
         contract_manager: x.id(by),
       }),
-      corrected: () => ({ draft: fileOf(title, 'draft-2').replace('.pdf', '.docx') }),
+      corrected: () => ({ draft: fileOf(title, 'draft-2') }),
       stages: () => [
         manager(by, 'department_approval', 1.3),
         {
@@ -659,7 +659,7 @@ function drafts(chance: Chance): readonly Draft[] {
           fill: () => () => ({
             legal_risk: risk,
             legal_summary: `${issue} The reviewed draft replaces the clause with the University standard.`,
-            reviewed_draft: fileOf(title, 'reviewed').replace('.pdf', '.docx'),
+            reviewed_draft: fileOf(title, 'reviewed'),
           }),
         },
         ...(data
