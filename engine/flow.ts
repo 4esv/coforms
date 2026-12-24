@@ -24,6 +24,7 @@ import { contentHash } from './instance.js'
 import {
   type ActorId,
   createOperation,
+  type Event,
   type Log,
   type Operation,
   type OperationDeps,
@@ -303,6 +304,23 @@ export function publish(
   return { flow: { ...flow, versions: [...flow.versions, published] }, operation }
 }
 
+/** The publications of each log, the newest first. A log only grows, so its length says whether they are current. */
+const publications = new WeakMap<
+  Log,
+  { readonly length: number; readonly events: readonly Event[] }
+>()
+
+/** The publications on the log. A list of instances asks for a version each time and reads the log once. */
+function publicationsOf(log: Log): readonly Event[] {
+  let held = publications.get(log)
+  if (held?.length !== log.length) {
+    const events = log.filter((event) => event.type === DEFINITION_PUBLISHED).reverse()
+    held = { length: log.length, events }
+    publications.set(log, held)
+  }
+  return held?.events ?? []
+}
+
 /**
  * Derive the newest published version of one flow from the log (#172, I4, I6,
  * DF-2). It reads the events whose type is DEFINITION_PUBLISHED and whose
@@ -313,9 +331,7 @@ export function publish(
  * (DF-2). An unknown slug gives undefined.
  */
 export function publishedFlow(log: Log, slug: string): FlowVersion | undefined {
-  for (let i = log.length - 1; i >= 0; i -= 1) {
-    const event = log[i]
-    if (event.type !== DEFINITION_PUBLISHED) continue
+  for (const event of publicationsOf(log)) {
     if (event.payload.slug !== slug) continue
     return {
       version: event.payload.version as number,
@@ -334,9 +350,7 @@ export function publishedFlow(log: Log, slug: string): FlowVersion | undefined {
  * is a pure function of the log (I6); an unknown version gives undefined.
  */
 export function publishedVersion(log: Log, slug: string, version: number): FlowVersion | undefined {
-  for (let i = log.length - 1; i >= 0; i -= 1) {
-    const event = log[i]
-    if (event.type !== DEFINITION_PUBLISHED) continue
+  for (const event of publicationsOf(log)) {
     if (event.payload.slug !== slug || event.payload.version !== version) continue
     return {
       version,
@@ -358,9 +372,7 @@ export function publishedVersion(log: Log, slug: string, version: number): FlowV
  * hold gives undefined.
  */
 export function publishedByHash(log: Log, contentHash: string): PublishedVersion | undefined {
-  for (let i = log.length - 1; i >= 0; i -= 1) {
-    const event = log[i]
-    if (event.type !== DEFINITION_PUBLISHED) continue
+  for (const event of publicationsOf(log)) {
     if (event.payload.contentHash !== contentHash) continue
     return {
       slug: event.payload.slug as string,

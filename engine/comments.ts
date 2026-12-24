@@ -19,6 +19,7 @@ import {
   type ActorId,
   createOperation,
   type Event,
+  eventsOfInstance,
   type Log,
   type Operation,
   type OperationDeps,
@@ -91,8 +92,8 @@ export type CommentResult =
 /** The comments of one instance in log order, each with its newest text (I4). */
 export function commentsOf(log: Log, instanceId: string): readonly Comment[] {
   const comments = new Map<string, Comment>()
-  for (const event of log) {
-    if (event.payload.instanceId !== instanceId || event.actor === undefined) continue
+  for (const event of eventsOfInstance(log, instanceId)) {
+    if (event.actor === undefined) continue
     const { text } = event.payload
     if (typeof text !== 'string') continue
     if (event.type === COMMENT_ADDED) {
