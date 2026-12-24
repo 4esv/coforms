@@ -228,6 +228,7 @@ function Loaded(
     : wanted === null || wanted === 'request'
       ? 'overview'
       : wanted
+  const [opened, setOpened] = useState(0)
   const show = (next: PanelKey): void => {
     if (page) change({ panel: next === (narrow ? 'request' : 'overview') ? null : next })
     else setLocal(next)
@@ -332,6 +333,7 @@ function Loaded(
     ),
     activity: () => (
       <Activity
+        key={opened}
         id={id}
         view={view}
         reads={reads}
@@ -479,7 +481,11 @@ function Loaded(
             act={intent}
             revisions={revisions}
             labelOf={labelOf}
-            onShow={show}
+            onShow={(next) => {
+              // It opens on the changes, also when somebody looked at the timeline there.
+              setOpened((count) => count + 1)
+              show(next)
+            }}
             again={again}
             acts={acts}
             back={reads.timeline.data?.findLast(
