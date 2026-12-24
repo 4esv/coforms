@@ -39,7 +39,7 @@
   }
 }
 
-/* The title of a side sheet brings its own padding; what stands under it begins on the same line. */
-.sideBody {
-  padding: 0 var(--spacing-4) var(--spacing-6);
+/* The header brings the padding of the sheet a second time, so it goes to the edges. */
+.sideHead {
+  margin: calc(-1 * var(--spacing-5)) calc(-1 * var(--spacing-5)) 0;
 }
