@@ -115,13 +115,14 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
                 <Banner
                   status="warning"
                   container="section"
-                  title="You are offline. Changes are saved on this device and sent when the connection returns."
+                  title="You are offline. You see the last copy on this device, and decisions wait for the connection."
                 />
               ),
             })}
         sideNav={
           <SideNav
             collapsible={{ isCollapsed: collapsed, onCollapsedChange: setCollapsed }}
+            resizable={{ defaultWidth: 232, minWidth: 200, maxWidth: 360 }}
             header={head}
             topContent={create}
             footer={<AccountMenu collapsed={collapsed} onKeys={() => setKeys(true)} />}
