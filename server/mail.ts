@@ -313,7 +313,11 @@ const TEMPLATE_CATALOG: readonly {
   { effect: REMINDER_EMAIL, label: 'Reminder', variables: ['step', 'link'] },
   { effect: ESCALATION_EMAIL, label: 'Escalation', variables: ['step', 'link'] },
   { effect: UNROUTABLE_ALERT, label: 'Unroutable', variables: ['step', 'link'] },
-  { effect: MENTION_EMAIL, label: 'Named in a comment', variables: ['step', 'comment', 'actor', 'link'] },
+  {
+    effect: MENTION_EMAIL,
+    label: 'Named in a comment',
+    variables: ['step', 'comment', 'actor', 'link'],
+  },
 ]
 
 /**

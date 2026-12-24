@@ -22,6 +22,7 @@ import {
   type TimelineEntry,
   type TrackerStep,
 } from '../../client/client.js'
+import { talkOn } from '../comments.js'
 import { answers, buildForm, clearErrors, type FormView, showRefusal } from '../controls.js'
 import { formModel, type JsonValue } from '../form.js'
 import {
@@ -117,6 +118,7 @@ export async function render(ctx: PageContext): Promise<void> {
   const id = ctx.url.searchParams.get('instance') ?? ''
   const { host, actor } = ctx
   host.classList.add('submission')
+  const talk = talkOn(ctx, id)
   const titles = ctx.session === undefined ? undefined : readTitles()
   let formRoute: Promise<readonly RouteStep[]> | undefined
   // The newest paint wins (#260, RT-1): an action reads again while the change
@@ -197,6 +199,7 @@ export async function render(ctx: PageContext): Promise<void> {
     )
     const again = host.querySelector('details[data-part]') !== null
     host.replaceChildren(...page(desk, facts, heading, notice))
+    talk.place(view, names)
     if (again) {
       for (const part of host.querySelectorAll<HTMLDetailsElement>('details[data-part]')) {
         part.open = open.has(part.dataset.part)
@@ -205,7 +208,7 @@ export async function render(ctx: PageContext): Promise<void> {
     // Who else looks at this submission (RT-2), and the changes that reach it
     // (RT-1): a change made elsewhere reads again once no control of the page
     // has the focus, so typing is never clobbered (A4).
-    const channel = ctx.watch(
+    const channel = talk.watch(
       { instance: id },
       () => whenIdle(host, () => void paint().catch(() => undefined)),
       (list) => {

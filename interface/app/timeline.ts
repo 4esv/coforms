@@ -22,7 +22,8 @@ export function sentence(entry: TimelineEntry): string {
     if (outcome === 'reject') return 'rejected'
     if (outcome !== 'submit') return `chose ${humanize(outcome).toLowerCase()}`
   }
-  return timelineLabel(entry.type)
+  const label = timelineLabel(entry.type)
+  return entry.audience === 'deciders' ? `${label}, for the people who decide` : label
 }
 
 export function timelineList(options: {

@@ -258,6 +258,7 @@ export interface InstanceComment {
 export interface Conversation {
   readonly comments: readonly InstanceComment[]
   readonly names: Readonly<Record<string, string>>
+  readonly starter: string
   readonly restrict: boolean
   readonly unseen: number
 }

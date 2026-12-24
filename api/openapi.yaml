@@ -2441,7 +2441,7 @@ components:
     Conversation:
       type: object
       description: The conversation on an instance as the reader may see it (VT-8, I8).
-      required: [comments, names, restrict, unseen]
+      required: [comments, names, starter, restrict, unseen]
       properties:
         comments:
           type: array
@@ -2450,9 +2450,12 @@ components:
             $ref: '#/components/schemas/InstanceComment'
         names:
           type: object
-          description: The display names of the authors and the people they name, by id.
+          description: The display names of the starter, the authors and the people they name, by id.
           additionalProperties:
             type: string
+        starter:
+          type: string
+          description: Who started the instance, and never reads a comment for the people who decide.
         restrict:
           type: boolean
           description: Whether the reader is one of the people who decide, so they may write to them alone.

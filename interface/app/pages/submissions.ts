@@ -17,6 +17,7 @@ import {
   type SubmissionList,
   type SubmissionStep,
 } from '../../client/client.js'
+import { newCommentsChip } from '../comments.js'
 import type { Scope } from '../realtime.js'
 import { navigate, reload, rewrite } from '../router.js'
 import {
@@ -340,7 +341,8 @@ function listRow(
             'span',
             { class: 'sub-from' },
             item.revisions === 1 ? 'sent back once' : `sent back ${item.revisions} times`
-          )
+          ),
+      newCommentsChip(item.newComments)
     ),
     h(
       'span',
