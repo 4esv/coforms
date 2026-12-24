@@ -156,6 +156,17 @@ export function filesOf(
   })
 }
 
+/** The files among the answers that a person sees, by field (FM-3, I8). */
+export function shownFiles(
+  definition: FlowDefinition,
+  shown: Readonly<Record<string, JsonValue>>
+): ReadonlyMap<string, FileValue> {
+  const keys = fileKeys(definition)
+  return new Map(
+    filesOf(shown).flatMap(({ field, file }) => (keys.has(field) ? [[field, file]] : []))
+  )
+}
+
 function refused(status: 400 | 403 | 409, reason: string): RedactionResult {
   return { accepted: false, status, reason }
 }

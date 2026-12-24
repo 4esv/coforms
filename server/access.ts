@@ -5,13 +5,12 @@
 import type { Hono } from 'hono'
 import { accessOf, ownedBy } from '../engine/access.js'
 import { authorize, type Grant } from '../engine/authorize.js'
-import { readableInstances } from '../engine/board.js'
 import { publishedFlow } from '../engine/flow.js'
 import { grantsOf } from '../engine/grants.js'
 import { currentRound } from '../engine/group.js'
 import { stepName } from '../engine/labels.js'
 import type { Log } from '../engine/operation.js'
-import { readerResolver, readOpenWorkOf, teamResolver } from './board.js'
+import { readOpenWorkOf } from './board.js'
 import {
   isClearedSeedRecord,
   listFlowSummaries,
@@ -23,7 +22,8 @@ import {
 import { directoryUser, listDirectoryGroups, listDirectoryUsers } from './directory.js'
 import type { Door } from './door.js'
 import { grantsFor, teamsHeldBy } from './intents.js'
-import { asInstance, readRequests } from './requests.js'
+import { readerOf } from './reader.js'
+import { readRequests } from './requests.js'
 import { DeprovisionRefused, decideDeprovision } from './sync.js'
 
 export function mountAccess(app: Hono, door: Door): void {
@@ -135,15 +135,14 @@ export function mountAccess(app: Hono, door: Door): void {
       if (!(error instanceof DeprovisionRefused)) throw error
       refused = error.message
     }
-    const context = { grants, resolve: readerResolver(principal, teamResolver(log)) }
+    const reader = readerOf(principal, log)
     const tasks = work
       .filter(({ instanceId, others }) => held.has(instanceId) || others === 0)
       .flatMap(({ instanceId, step, others }) => {
         const entry = requests.get(instanceId)
         if (entry === undefined) return []
         // An administrator who may not read a request learns that it is there, and not what it is about.
-        const readable =
-          readableInstances(principal.id, [asInstance(entry, requests)], context).length > 0
+        const readable = requests.mayRead(reader, instanceId)
         const flow = publishedFlow(log, entry.flow)
         const named = flow?.definition.steps.find((each) => each.key === step)
         return [
@@ -153,7 +152,7 @@ export function mountAccess(app: Hono, door: Door): void {
               number: entry.number,
               flowSlug: entry.flow,
               flowTitle: requests.titleOf(entry.flow),
-              ...(readable ? { subject: requests.subjectFor(principal.id, instanceId) } : {}),
+              ...(readable ? { subject: requests.subjectFor(reader, instanceId) } : {}),
             },
             step,
             stepLabel: stepName(named ?? { key: step }),

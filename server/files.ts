@@ -7,8 +7,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { Context, Hono } from 'hono'
 import type { Pool, PoolClient } from 'pg'
-import { fieldsOf, type JsonValue } from '../engine/definition.js'
-import { type FileValue, fileKeys, filesOf, type StoredFile } from '../engine/files.js'
+import { fieldsOf } from '../engine/definition.js'
+import { type FileValue, fileKeys, type StoredFile, shownFiles } from '../engine/files.js'
 import { publishedByHash } from '../engine/flow.js'
 import { instanceOf, type ProjectedInstance, readInstance } from '../engine/instances.js'
 import { requestEditable } from '../engine/submission.js'
@@ -100,17 +100,13 @@ export function mountFiles(
       return { key: found.step, ...(found.label === undefined ? {} : { label: found.label }) }
     }
     const shared = { instance, step, isFile: (field: string) => keys.has(field) }
-    const inFields = (values: Readonly<Record<string, JsonValue>>) =>
-      new Map(
-        filesOf(values).flatMap(({ field, file }) => (keys.has(field) ? [[field, file]] : []))
-      )
     // A draft is its starter's alone, and its rules may still wait for an answer.
     const [request] = definition.steps
     if (instance.submitted === false && instance.starter === principal.id && request) {
       return {
         ...shared,
         editable: instance.currentStep === undefined ? [] : requestEditable(request),
-        files: inFields(instance.values ?? {}),
+        files: shownFiles(definition, instance.values ?? {}),
       }
     }
     const view = readInstance(
@@ -130,7 +126,7 @@ export function mountFiles(
     return {
       ...shared,
       editable: view.withdrawal === undefined ? view.editable : [],
-      files: inFields(shown),
+      files: shownFiles(definition, shown),
     }
   }
 

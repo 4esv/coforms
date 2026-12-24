@@ -22,7 +22,12 @@ const MAX_LIMIT = 200
 const DAY_MS = 24 * 3_600_000
 
 /** What a message needs so that the caller may know of it: its form, and who asked. */
-type Scope = { readonly flows: readonly string[] | null; readonly person: string }
+type Scope = {
+  readonly flows: readonly string[] | null
+  /** The forms whose requests the caller reads whole, so also what the people who decide write (VT-8). */
+  readonly inside: readonly string[]
+  readonly person: string
+}
 
 type Filters = {
   readonly status?: Status
@@ -40,11 +45,13 @@ export function mountDelivery(app: Hono, door: Door): void {
   const { pool } = door
 
   const scopeOf = async (person: string, grants: readonly Grant[]): Promise<Scope | undefined> => {
-    if (authorize(grants, 'org.grants', 'org')) return { flows: null, person }
-    const flows = (await listFlowSummaries(pool))
-      .map(({ slug }) => slug)
-      .filter((slug) => authorize(grants, 'task.reassign', `flow:${slug}`))
-    return flows.length === 0 ? undefined : { flows, person }
+    const slugs = (await listFlowSummaries(pool)).map(({ slug }) => slug)
+    const holding = (scope: string) =>
+      slugs.filter((slug) => authorize(grants, scope, `flow:${slug}`))
+    const inside = holding('instance.read')
+    if (authorize(grants, 'org.grants', 'org')) return { flows: null, inside, person }
+    const flows = holding('task.reassign')
+    return flows.length === 0 ? undefined : { flows, inside, person }
   }
   const refusal = {
     error: 'the delivery of email requires org.grants on org, or task.reassign on a form',
@@ -59,7 +66,7 @@ export function mountDelivery(app: Hono, door: Door): void {
     const filters = readFilters((name) => c.req.query(name))
     if (typeof filters === 'string') return c.json({ error: filters }, 400)
     const request =
-      filters.request === undefined ? undefined : await requestId(pool, filters.request)
+      filters.request === undefined ? undefined : await requestId(pool, principal, filters.request)
     return c.json(
       await readDelivery(pool, scope, {
         ...filters,
@@ -81,8 +88,8 @@ export function mountDelivery(app: Hono, door: Door): void {
       audience: string | null
     }>(
       `select o.instance_id, o.status, o.payload->>'audience' as audience
-       ${FROM} where o.id = $3 and o.instance_id is not null and ${VISIBLE}`,
-      [scope.flows, scope.person, mailId]
+       ${FROM} where o.id = $4 and o.instance_id is not null and ${VISIBLE}`,
+      [scope.flows, scope.person, scope.inside, mailId]
     )
     const [row] = found.rows
     // A message that the caller may not know of is not there (I8).
@@ -118,15 +125,16 @@ const FROM = `from outbox o
 
 /**
  * Which messages the caller may know of: an email, of a form that is theirs to
- * see, and no word of what the people who decide said to each other about the
- * caller's own request (VT-8).
+ * see, and no sign that the people who decide wrote to each other (VT-8), unless
+ * the caller reads the requests of the form and did not make this one.
  */
 const VISIBLE = `o.effect not like 'connector:%'
   and ($1::text[] is null or o.flow_slug = any($1::text[]))
-  and not (o.payload->>'audience' is not distinct from 'deciders' and i.starter is not distinct from $2)`
+  and (o.payload->>'audience' is distinct from 'deciders'
+    or (o.flow_slug = any($3::text[]) and i.starter is distinct from $2))`
 
 async function readDelivery(pool: Pool, scope: Scope, filters: Filters) {
-  const values: unknown[] = [scope.flows, scope.person]
+  const values: unknown[] = [scope.flows, scope.person, scope.inside]
   const where = [VISIBLE]
   const add = (condition: (place: string) => string, value: unknown): void => {
     values.push(value)

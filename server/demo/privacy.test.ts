@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest'
 import type { Grant } from '../../engine/authorize.js'
+import { boardRow } from '../../engine/board.js'
 import { visibleComments } from '../../engine/comments.js'
 import { type FlowDefinition, type FlowStep, fieldsOf } from '../../engine/definition.js'
 import { exportedValues } from '../../engine/export.js'
+import { shownFiles } from '../../engine/files.js'
 import { publishedByHash } from '../../engine/flow.js'
+import { inboxOffer } from '../../engine/inbox.js'
 import {
   instanceOf,
   mayReadStep,
@@ -14,9 +17,11 @@ import {
 import { readableLog } from '../../engine/logRead.js'
 import { notificationsOf, readableNotification } from '../../engine/notifications.js'
 import { eventsOfInstance, type Log } from '../../engine/operation.js'
+import { overviewOf } from '../../engine/overview.js'
 import { readableEvents, readerOfEvents } from '../../engine/readable.js'
 import { subjectOf } from '../../engine/request.js'
 import { evaluateRules } from '../../engine/rules.js'
+import { staysOf } from '../../engine/stays.js'
 import { timelineFor } from '../../engine/timeline.js'
 import { auditRows } from '../admin.js'
 import { grantsFor } from '../intents.js'
@@ -154,6 +159,24 @@ function leaksOf(one: Case, raw = false): readonly string[] {
       ...(id.endsWith(':starter') ? { comment } : {}),
     })),
     csv: { values: exportedValues(person, instance, context, reached) },
+    files: {
+      values: Object.fromEntries(
+        shownFiles(definition, {
+          ...exportedValues(person, instance, context, reached),
+          ...view?.values,
+        })
+      ),
+    },
+    // The inbox and the report over every form say what a request wants and never what it holds.
+    inbox:
+      view === undefined
+        ? undefined
+        : inboxOffer(
+            person,
+            { instance, definition, pending: true },
+            { grants, values: instance.values ?? {} }
+          ),
+    report: view === undefined ? undefined : reportOf(instance, definition, own),
     ...events,
     ...(raw ? { raw: own } : {}),
   }
@@ -194,6 +217,16 @@ function leaksOf(one: Case, raw = false): readonly string[] {
     }
   }
   return leaks.map((leak) => `${person} ${instance.flow} ${id} ${leak}`)
+}
+
+/** The report over every form, from one request that the person reads. */
+function reportOf(instance: ProjectedInstance, definition: FlowDefinition, own: Log) {
+  const now = own[own.length - 1]?.at ?? 0
+  const row = boardRow(instance, { definition, log: own, now })
+  return overviewOf([{ row, definition, log: own, stays: staysOf(definition, own) }], {
+    from: 0,
+    to: now + 1,
+  })
 }
 
 const cases = instances.map(({ id }) => {

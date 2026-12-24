@@ -13,6 +13,7 @@ import {
   isRestricted,
   readableOf,
 } from './comments.js'
+import { FILE_REDACTED } from './files.js'
 import { publishedByHash } from './flow.js'
 import { instanceOf, type ProjectedInstance } from './instances.js'
 import type { ActorId, Event, Log } from './operation.js'
@@ -54,6 +55,7 @@ const NOTHING: Rights = {
  * - A value and a signature stay when a step shows the field to the person.
  * - What the starter typed into a draft stays theirs (ADR 0014); the submit
  *   holds what they sent.
+ * - A redaction says of which file and why to the readers of the field.
  * - The comment of a decision or a send back stays for the readers of the note
  *   (VT-3).
  * - The side effects hold values and comments, so only a reader of the whole
@@ -150,6 +152,9 @@ function shownPayload(event: Event, rights: Rights): Payload {
   const { payload } = event
   const change: Record<string, unknown> = {}
   if (!rights.may) for (const key of ['text', 'about', 'mentions']) change[key] = undefined
+  if (event.type === FILE_REDACTED && rights.may && !rights.field(String(payload.field))) {
+    for (const key of ['field', 'file', 'reason']) change[key] = undefined
+  }
   const noteHidden = typeof payload.comment === 'string' && !rights.note(event)
   if (noteHidden) change.comment = undefined
   if (!rights.whole) change.outbox = undefined
