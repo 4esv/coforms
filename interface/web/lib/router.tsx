@@ -27,6 +27,8 @@ export interface ScreenProps {
 export interface Route {
   readonly path: string
   readonly load: () => Promise<{ readonly default: ComponentType<ScreenProps> }>
+  /** Parameters that move inside the screen: it stays, with what it holds, when they change. */
+  readonly stays?: readonly string[]
 }
 
 const listeners = new Set<() => void>()

@@ -14,7 +14,7 @@ import {
 
 let mode: Mode | 'none' = 'none'
 const listeners = new Set<() => void>()
-const setMode = (next: Mode | 'none'): void => {
+export const setLiveMode = (next: Mode | 'none'): void => {
   if (mode === next) return
   mode = next
   for (const listener of [...listeners]) listener()
@@ -61,7 +61,7 @@ export function useLive(
     const opened = openRealtime({
       scope: JSON.parse(key) as Scope,
       seq: 0,
-      onMode: setMode,
+      onMode: setLiveMode,
       onChanged: (change) => latest.current(change),
       onPresence: setPresent,
       onReload: () => window.location.reload(),
@@ -71,7 +71,7 @@ export function useLive(
       opened.close()
       channel.current = undefined
       setPresent([])
-      setMode('none')
+      setLiveMode('none')
     }
   }, [key])
   return { present, say: (where) => channel.current?.presence(where) }
