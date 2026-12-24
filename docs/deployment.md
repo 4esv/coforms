@@ -33,7 +33,7 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `COFORMS_ORGANIZATION` | empty | The name of your organization, as emails and printed requests show it. |
+| `COFORMS_ORGANIZATION` | empty | The name of your organization, as the interface, emails and printed requests show it. |
 | `COFORMS_TIME_ZONE` | `UTC` | The time zone of your organization, by its IANA name, such as `America/New_York`. Emails and printed requests show their times in it. |
 | `COFORMS_PUBLIC_URL` | `http://localhost:8080` | The URL people open. Sign-in returns to it. |
 | `COFORMS_HTTP_PORT` | `8080` | The published port of the server. |
@@ -45,7 +45,6 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 | `COFORMS_SMTP_URL`, `COFORMS_MAIL_FROM` | `smtp://mailpit:1025`, `coforms@localhost` | The mail transport and sender. |
 | `COFORMS_SESSION_IDLE_MINUTES`, `COFORMS_SESSION_ABSOLUTE_HOURS` | `30`, `12` | The browser session limits. |
 | `COFORMS_SESSION_ENCRYPTION_KEY` | written by `coforms init`; a local test key in Compose | A 32-byte key in base64 that seals stored refresh tokens. |
-| `COFORMS_ORGANIZATION` | empty | The name of your organization, as the interface shows it. |
 | `COFORMS_FILES_MAX_MEGABYTES` | `20` | The largest file that a person may attach. A reverse proxy needs the same limit. |
 | `COFORMS_DIRECTORY_SYNC_SECONDS` | `300` | How often the worker synchronizes the accounts with the directory; `0` disables the schedule. |
 | `COFORMS_CONNECTOR_SECRETS` | empty | The connector secrets as JSON. See [Connectors](connectors.md). |

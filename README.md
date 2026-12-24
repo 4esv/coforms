@@ -1,24 +1,33 @@
 # CoForms
 
-CoForms is a self-hosted system for forms that go through several people: a request, an approval, a committee, a finance check. People see where every submission stands and why, and a form is also a file that a developer can edit, test and push.
+CoForms is a self-hosted system for requests that need several people: a purchase, a trip, a contract, access to a system. Somebody fills in a form, each step goes to the people who have to decide, and everyone involved can see where the request stands and why. An administrator builds the form in the browser. A developer can keep the same form as a file, test it in a pull request and push it. CoForms has an API for everything that the interface does, and it runs on your own server with PostgreSQL. It is young: version 0.1.0 is out, and nobody runs it in production yet.
 
 <p>
-<picture><source srcset="docs/assets/committee-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/committee-light.webp" alt="A committee step on a phone: two of four people approved, and the buttons are Approve and Reject." width="25%"></picture>
-<picture><source srcset="docs/assets/board-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/board-light.webp" alt="The board of a travel request on a desktop: a column for each step, with who each submission waits for." width="73%"></picture>
+<picture><source srcset="docs/assets/inbox-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/inbox-light.webp" alt="The inbox of a department chair on a desktop: the requests that wait for a decision by due date, the chosen one beside them, and the buttons Return for changes and Approve." width="100%"></picture>
+</p>
+<p>
+<picture><source srcset="docs/assets/workflow-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/workflow-light.webp" alt="The workflow of a travel form in the builder: a box for each step with who decides, when it is due and where each decision leads." width="74%"></picture>
+<picture><source srcset="docs/assets/decide-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/decide-light.webp" alt="A request on a phone, with the answers of the form and the decision at the bottom of the screen." width="24%"></picture>
 </p>
 
 ## Try it
 
-The demo needs Docker. It is a made-up university with 48 people, ten forms and about 385 submissions, and it has no passwords: you choose a person and act as them.
+You need Docker. This builds the image, starts a demo and serves it at `http://localhost:8080`:
 
 ```sh
-git clone https://github.com/4esv/coforms.git
-cd coforms
-docker build -f deploy/Dockerfile -t coforms:local .
-docker compose -f deploy/compose.demo.yaml up -d --wait
+git clone https://github.com/4esv/coforms.git && cd coforms && deploy/demo.sh up
 ```
 
-Open `http://localhost:8080`. [Try it](docs/try.md) says the rest, and what to do first.
+The command prints a link with a key. Open it and choose a person. The demo is a made-up university with 48 people, ten forms and about 380 requests, and it has no passwords. [Try it](docs/try.md) says what to do first, and `deploy/demo.sh down --volumes --yes` removes the demo.
+
+## What it does
+
+- **Forms.** Seventeen kinds of field, sections, rows, files, signatures, and conditions that show, require or lock a field.
+- **Steps.** A step goes to a person, a team, the manager of the requester or somebody named in the form. One person decides, or all of them, or a number of them. A decision can lead to the next step, back to an earlier one, or to the end.
+- **Work.** An inbox, a list of requests with filters, saved views and actions on many rows, comments with mentions, reminders, deadlines, email, and a PDF of each request.
+- **Answers.** The history of each request, an audit log, and reports that show which step takes long.
+- **Other systems.** A field takes its options from an HTTP API or a SQL database, and a step sends its result to one.
+- **Bad connections.** What you type is kept on the device until the server has it.
 
 ## A form is a file
 
@@ -52,22 +61,7 @@ export default defineFlow({
 })
 ```
 
-The types know the fields, so a misspelled one is an error in the editor. `coforms flow push` turns the file into a draft on the server, where somebody else can go on in the browser. `coforms flow pull` writes the draft back as canonical JSON.
-
-A dry run shows where a submission would go. It sends nothing and stores nothing:
-
-```text
-$ coforms flow push time-off.flow.ts
-pushed time-off.flow.ts (draft version 1, 4 changes)
-$ coforms flow dry-run time-off --data week.json --as "Christopher Dunn"
-time-off draft, as Christopher Dunn
-  request  starter             Christopher Dunn
-  manager  manager-of:starter  Rajesh Iyer
-  office   team:facilities     Kofi Mensah, Tomasz Zielinski
-email: assignment to Rajesh Iyer (manager)
-```
-
-A form can have [tests](docs/test-a-flow.md). They run without a server, so a pull request can run them. Here somebody changed the limit from 2 days to 5:
+`coforms flow push` makes it the draft on the server, where somebody else can go on in the browser. `coforms flow dry-run` says who a request would go to, and `coforms flow test` runs the [tests](docs/test-a-flow.md) of a form without a server:
 
 ```text
 $ coforms flow test
@@ -85,29 +79,22 @@ time-off.flow.ts
 1 of 2 cases failed
 ```
 
-These files are in [`examples/`](examples/). Every action has an HTTP API too, which the interface and the CLI use themselves: [`docs/api.md`](docs/api.md).
+These files are in [`examples/`](examples/).
 
-## Status
+## Run it
 
-This is a working system before its first production use. The version is 0.1.0, and the code here is ahead of it: [`CHANGELOG.md`](CHANGELOG.md) lists the difference under Unreleased. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate.
+For real use, CoForms needs PostgreSQL, Keycloak for sign-in (with Active Directory or Entra ID behind it, if you like) and a mail server. [Deployment](docs/deployment.md) has the Compose file, the systemd units and every setting. [Set it up locally](docs/quick-setup.md) starts all of it on your machine, and [Operations](docs/operations.md) covers backup, restore and upgrade.
 
-What works today:
+## What to know before you use it
 
-- Build a form in the browser, also two people at once, or as a file, and publish versions of it.
-- Send a step to a person, a team, a manager or the person named in a field, to one of them or to all of them.
-- Approve, reject, send back, sign, comment, take over, hand on, withdraw and undo.
-- Reminders, deadlines and emails, a board, a form over time, CSV and PDF.
-- Fill a field from an HTTP API or a SQL database, and write to it when a step completes. An administrator sets up an HTTP connection on a page; a SQL connector goes through the API.
+- The code here is ahead of 0.1.0. [`CHANGELOG.md`](CHANGELOG.md) lists the difference. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate.
+- No image and no package is published. You build the image from a checkout.
+- A request stands at one step at a time. There are no parallel steps.
+- One installation serves one organization.
+- The tests do not sign in through Active Directory or Entra ID, and they test SQL Server against a stand-in for its driver. PostgreSQL is tested for real.
+- Files are not scanned for malware, and a signature is a record with a trail, not a digital certificate.
 
-What does not:
-
-- **No parallel steps.** A submission stands at one step at a time. Several people can decide on that step.
-- **No published package or image.** You build the image from a checkout, as above, and the `coforms` command runs from it.
-- **One organization for each installation.**
-- **Sign-in needs Keycloak.** Active Directory or Entra ID is connected there. The tests here do not sign in through either.
-- **SQL Server** is tested against a stand-in for its driver. PostgreSQL is tested for real.
-
-[`STORIES.md`](STORIES.md) holds the acceptance tests and the evidence for each, and [`MVP.md`](MVP.md#6-out-of-scope) what is left out on purpose.
+[`MVP.md`](MVP.md#6-out-of-scope) lists what is left out on purpose, and [`STORIES.md`](STORIES.md) the acceptance tests with their evidence.
 
 ## Documentation
 
@@ -117,10 +104,10 @@ The guide is in [`docs/`](docs/index.md) and on [4esv.github.io/coforms](https:/
 |---|---|
 | learn the words | [Concepts](docs/concepts.md) |
 | build a form | [Build a form](docs/builder.md) |
-| connect another system | [Connectors](docs/connectors.md) |
+| connect another system | [Connections](docs/connectors.md) |
 | keep a form in a repository | [A flow as a file](docs/flow-files.md), [Test a flow](docs/test-a-flow.md) |
 | use it from a program or a shell | [API](docs/api.md), [CLI](docs/cli.md) |
-| run it | [Set it up locally](docs/quick-setup.md), [Deployment](docs/deployment.md), [Operations](docs/operations.md), [Security](docs/security.md) |
+| run it | [Deployment](docs/deployment.md), [Operations](docs/operations.md), [Security](docs/security.md) |
 | change it | [Contributing](CONTRIBUTING.md), [scope](MVP.md), [decisions](docs/adr/) |
 
 ## License

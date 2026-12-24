@@ -8,10 +8,10 @@
   --paper: #ffffff;
   --panel: #f5f6f8;
   --line: #dcdfe5;
-  --brand: #1f4fd8;
+  --brand: #1f56b5;
   --accent: #16181d;
   --code: #f1f2f5;
-  --sheet: #fdf3a7;
+  --mark: #e6edf9;
   color-scheme: light dark;
 }
 
@@ -25,7 +25,7 @@
     --brand: #9db8ff;
     --accent: #eceef2;
     --code: #1c1f25;
-    --sheet: #4d471b;
+    --mark: #23324d;
   }
 }
 
@@ -151,7 +151,7 @@ a:hover {
 }
 
 .side li a[aria-current="page"] {
-  background: var(--sheet);
+  background: var(--mark);
   font-weight: 600;
 }
 

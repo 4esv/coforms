@@ -72,7 +72,7 @@ The `title` of a [flow definition](flow-files.md) makes the subject from the ans
 
 ## Writes
 
-Every change is one operation that the server appends to the log. `type` names what you want, and the engine decides the rest: who may do it, whether the values are valid, where the submission goes.
+Every change is one operation that the server appends to the log. `type` names what you want, and the engine decides the rest: who may do it, whether the values are valid, where the request goes.
 
 | Type | Payload |
 |---|---|
@@ -88,7 +88,7 @@ Every change is one operation that the server appends to the log. `type` names w
 
 `step.taken-over@1`, `task.released@1`, `task.reassigned@1`, `event.undone@1`, `comment.added@1` and the others have their payload in [`schemas/events/`](https://github.com/4esv/coforms/tree/main/schemas/events) and in the OpenAPI document. A [connector](connectors.md) and a grant are operations too.
 
-You choose the `id` of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. `version` is the version of the submission you read, so nobody acts on an old view.
+You choose the `id` of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. `version` is the version of the request you read, so nobody acts on an old view.
 
 The answer is the event. A refusal has an `error` with the reason: `400` when the operation cannot be read, `403` when a scope is missing, and `409` when the view is stale or the form is not valid, for example `step request: total must be a number (FM-4)`.
 
@@ -132,12 +132,12 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/flows/{slug}/diff?from=&to=` | The differences between two versions, or a version and the draft. |
 | `POST /api/v1/flows/{slug}/dry-run` | Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers. `as` needs `org.impersonate`. |
 | `GET /api/v1/flows/{slug}/grants` | The grants of the flow, as scopes. |
-| `GET /api/v1/instances?flow=&step=&state=&assignee=&holder=&starter=&q=&dueFrom=&dueTo=&updatedFrom=&updatedTo=&submittedFrom=&submittedTo=&returned=&zone=&fields=&sort=&order=&limit=&cursor=` | The submissions the caller may read, with the step, who it waits on, the age and the due time, in pages, and the count of each state. `state` takes several with commas. `sort` takes every column, and `field:<key>` with a `flow`. `fields` adds answers of that form to each row. A range takes days, also `today+7` and `today-30`, in the time zone `zone`. |
+| `GET /api/v1/instances?flow=&step=&state=&assignee=&holder=&starter=&q=&dueFrom=&dueTo=&updatedFrom=&updatedTo=&submittedFrom=&submittedTo=&returned=&zone=&fields=&sort=&order=&limit=&cursor=` | The requests the caller may read, with the step, who it waits on, the age and the due time, in pages, and the count of each state. `state` takes several with commas. `sort` takes every column, and `field:<key>` with a `flow`. `fields` adds answers of that form to each row. A range takes days, also `today+7` and `today-30`, in the time zone `zone`. |
 | `GET /api/v1/flows/{slug}/board` | Each step of a flow with the count waiting, the oldest, the median time and the number overdue, over what the caller may read. |
-| `GET /api/v1/flows/{slug}/performance?from=&to=&version=` | A flow over a period: started, finished and ended each week, the time in each step split into waiting and working, sent back, taken over and late, the outcomes chosen, and the open tasks of each person. See [A form over time](board.md#a-form-over-time). |
+| `GET /api/v1/flows/{slug}/performance?from=&to=&version=` | A flow over a period: started, finished and ended each week, the time in each step split into waiting and working, returned, taken over and late, the outcomes chosen, and the open tasks of each person. See [Reports](board.md#reports). |
 | `GET /api/v1/reports/overview?from=&to=&previousFrom=&previousTo=&flow=` | The same over every form: the numbers of a period and of the one before it, each form, each week, the slowest steps and the open work of each person. `overview.csv` has a line for each form. |
-| `GET /api/v1/flows/{slug}/export.csv?from=&to=&version=&state=&step=&holder=&starter=&q=` | The submissions behind those numbers as CSV, a row each. |
-| `GET /api/v1/instances/export.csv?flow=&step=&state=&holder=&starter=&q=` | The submission list as CSV, with the filters of the list. |
+| `GET /api/v1/flows/{slug}/export.csv?from=&to=&version=&state=&step=&holder=&starter=&q=` | The requests behind those numbers as CSV, a row each. |
+| `GET /api/v1/instances/export.csv?flow=&step=&state=&holder=&starter=&q=` | The request list as CSV, with the filters of the list. |
 | `GET /api/v1/search?q=&kinds=&limit=` | Requests by number, subject and requester, forms by title, and people for a caller who may read the directory: at most eight of each, only what the caller may read. |
 | `GET /api/v1/instances/{id}` | The instance as the current step sees it: values, signatures with their check, status line, tracker, outcomes. |
 | `GET /api/v1/instances/{id}/timeline?includeChanges=1` | The timeline, with the configuration changes when asked. |
@@ -147,13 +147,13 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/instances/{id}/pdf` | The instance as a PDF for the current step. |
 | `GET /api/v1/instances/{id}/mail` | The emails recorded for the instance, with their status. |
 | `POST /api/v1/instances/{id}/mail/{mailId}/resend` | Queues one email again. |
-| `GET /api/v1/inbox?tab=` | My tasks, Available, Started by me. |
+| `GET /api/v1/inbox?tab=` | The tasks of the caller: `my`, `available` and `started`. |
 | `GET /api/v1/inbox/requests?tab=` | The same work as rows of the request list, with the filters, the order and the pages of `GET /api/v1/instances`, the outcomes that the caller may choose, whether a claim comes first and whether the form still needs an answer. `counts` has every tab: `assigned`, `available`, `returned` and `started`. `assigned` is everything that waits for the caller: what they hold, what they may claim and what came back to them. It is the number of `GET /api/v1/instances?assignee=me` and of `inbox` in the session. |
 | `GET /api/v1/notifications?unread=&kind=&before=&limit=` | What the caller was told, newest first, and the unread count. `GET /api/v1/notifications/count` answers the count alone. |
 | `POST /api/v1/notifications/read` | Marks some as read with `ids`, or all up to a position of the log with `through`. |
 | `GET`, `PUT /api/v1/me/preferences` | How the caller hears of each kind: in the product, by email, or both. |
 | `GET`, `POST /api/v1/views`, `PUT`, `DELETE /api/v1/views/{id}` | Saved views of the request list: a name, filters, columns, an order and the height of the rows, private or shared with a team. |
-| `GET /api/v1/unroutable` | The Unroutable queue. |
+| `GET /api/v1/unroutable` | The Unroutable queue: the requests without an assignee. |
 | `GET /api/v1/timeline?flow=&type=&kind=&order=&before=&limit=` | The global change feed. `order=desc&limit=50` reads the newest entries; `before` is the last `seq` of a page. |
 | `GET /api/v1/teams` | The teams and their members. |
 | `GET`, `POST /api/v1/admin/users`, `GET /api/v1/admin/groups` | The built-in directory. |

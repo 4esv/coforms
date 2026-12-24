@@ -18,9 +18,9 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPOSITORY_URL = 'https://github.com/4esv/coforms'
 const DEFAULT_BASE_URL = 'https://4esv.github.io/coforms/'
 const SITE_NAME = 'CoForms'
-/** The mark of the product: three sheets of a carbon set. */
+/** The mark of the product, as `interface/web/public/assets/icon.svg` draws it. */
 const MARK =
-  '<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><g stroke="#16181d" stroke-width="1.4"><rect x="9" y="2" width="12" height="15" rx="1.5" fill="#fdf3a7"/><rect x="6" y="4.5" width="12" height="15" rx="1.5" fill="#f9cfd6"/><rect x="3" y="7" width="12" height="15" rx="1.5" fill="#c9dcf1"/></g></svg>'
+  '<svg aria-hidden="true" viewBox="0 0 32 32" width="22" height="22"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>'
 const TITLE_LIMIT = 70
 const DESCRIPTION_LIMIT = 160
 
@@ -42,7 +42,7 @@ const PARTS = [
       ['routing.md', 'routing/', 'Who a step goes to'],
       ['acting.md', 'acting/', 'Act on work'],
       ['group-decisions.md', 'group-decisions/', 'Group decisions'],
-      ['board.md', 'board/', 'The board'],
+      ['board.md', 'board/', 'Lists and reports'],
       ['realtime-offline.md', 'realtime-offline/', 'Realtime and offline'],
     ],
   ],
@@ -54,7 +54,7 @@ const PARTS = [
       ['rules.md', 'rules/', 'Rules in TypeScript'],
       ['cli.md', 'cli/', 'CLI'],
       ['api.md', 'api/', 'API'],
-      ['connectors.md', 'connectors/', 'Connectors'],
+      ['connectors.md', 'connectors/', 'Connections'],
     ],
   ],
   [
@@ -289,7 +289,7 @@ function layout({ src, body, description, url, root, pageTitle, byFile }) {
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${escapeHtml(url)}">
 <meta name="robots" content="index, follow">
-<meta name="theme-color" content="#16181d">
+<meta name="theme-color" content="#1f56b5">
 <meta property="og:type" content="${src.path === '' ? 'website' : 'article'}">
 <meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:title" content="${escapeHtml(src.path === '' ? pageTitle : src.title)}">

@@ -25,7 +25,7 @@ These read the configuration file, the `COFORMS_*` environment and the flags; a 
 | `coforms demo prepare [--empty] [--admin-email <email>]` | Makes a demo server ready: migrates, creates the administrator and, the first time, loads the university. A second run changes nothing. |
 | `coforms demo reset --yes` | Starts the demo again from nothing while it runs. |
 | `coforms demo restore <file> --yes` | Puts the backup of a demo in the place of what it holds, while it runs. |
-| `coforms seed demo [--profile story\|organization]` | Loads a demo and prints its credentials once. `story` (the default) has the six people and the one flow of the golden paths, for scripts and tests. `organization` is a made-up university with 48 people, ten flows and six months of submissions. A second run changes nothing. |
+| `coforms seed demo [--profile story\|organization]` | Loads a demo and prints its credentials once. `story` (the default) has the six people and the one flow of the golden paths, for scripts and tests. `organization` is a made-up university with 48 people, ten flows and six months of requests. A second run changes nothing. |
 | `coforms seed clear --yes` | Removes only the records the seed created. |
 | `coforms doctor` | Reports the version and checks the configuration, the session key, the database, the identity provider and email. |
 | `coforms version` | Prints `coforms <version>`. |
@@ -57,8 +57,8 @@ These work on the server. Sign in first:
 | `coforms flow diff <slug> --from <v\|draft> --to <v\|draft>` | The field-level difference between two versions, or a version and the draft. |
 | `coforms flow dry-run <slug> --data <file> [--version <v\|draft>] [--as <person>] [--advance <P1D\|PT4H>]` | Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, and the timers that the moved clock fires. `--as` takes an id, a full name or an address, needs `org.impersonate`, and is logged. The connector calls of the run stand in the `--json` output. |
 | `coforms flow types <slug> [--version <v\|draft>] [--out <file>]` | The types of the newest published version, or of the one you name. |
-| `coforms flow performance <slug> [--from <day>] [--to <day>] [--version <v>]` | How the form performs over a period (the last twelve weeks): how many were sent and finished, and for each step the typical time and the slowest tenth, sent back, taken over, late, and the outcomes. A day is `YYYY-MM-DD` in UTC. With fewer than five passes it prints their times. |
-| `coforms flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]` | Writes the submissions you may read to a CSV file, a row each. |
+| `coforms flow performance <slug> [--from <day>] [--to <day>] [--version <v>]` | How the form performs over a period (the last twelve weeks): how many were sent and finished, and for each step the typical time and the slowest tenth, returned, taken over, late, and the outcomes. A day is `YYYY-MM-DD` in UTC. With fewer than five passes it prints their times. |
+| `coforms flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]` | Writes the requests you may read to a CSV file, a row each. |
 
 Without a server, `push`, `pull`, `publish`, `diff` and `dry-run` work on a local store in `.coforms/`. Its dry run gives the route only, because it knows no people.
 
@@ -91,19 +91,19 @@ coforms grant list flow:course-overload
 
 | Command | Does |
 |---|---|
-| `coforms instance start <slug> --data <file>` | Starts a submission with the values in the file. Prints the instance ID. |
+| `coforms instance start <slug> --data <file>` | Starts a request with the values in the file. Prints the instance ID. |
 | `coforms instance edit <id> [--data <file>] [--set <field>=<value>]...` | Edits the draft values. A file field takes a path after `@`: `--set quotation=@quote.pdf` uploads the file. |
 | `coforms instance submit <id> [--data <file>] [--set <field>=<value>]...` | Submits the draft. |
 | `coforms instance files <id>` | The files in the fields that you see, with their size and digest. |
 | `coforms instance file <id> <field> [--output <file>]` | Saves the file of one field. It never writes over a file. |
 | `coforms instance redact-file <id> <field> --reason <text>` | Removes the content of a file for good; it needs `org.redact`. The name and the digest stay on the log. |
-| `coforms instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]` | The submissions you may read, the longest waiting first: the ID, the flow, the starter, the step, who it waits on and for how long. The states are `waiting`, `unclaimed`, `overdue`, `unroutable`, `done`, `withdrawn`, `cancelled` and `draft` (your own). |
+| `coforms instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]` | The requests you may read, the longest waiting first: the ID, the flow, the requester, the step, who it waits on and for how long. The states are `waiting`, `unclaimed`, `overdue`, `unroutable`, `done`, `withdrawn`, `cancelled` and `draft` (your own). |
 | `coforms instance show <id>` | The instance as the current step sees it: values, status line, tracker. |
 | `coforms instance timeline <id> [--with-changes]` | The timeline; `--with-changes` adds the configuration changes in order. |
-| `coforms instance comments <id>` | The conversation on the submission, as you may read it. |
-| `coforms instance comment <id> "<text>" [--about field:<key>\|step:<key>] [--reply-to <comment>] [--private]` | Comments on it. `@Priya Raman` in the text names a person who may read the submission and sends them an email. `--private` keeps the comment to the people who decide: the starter does not see it. |
-| `coforms instance withdraw <id> --reason <text>` | Withdraws your own submission. |
-| `coforms instance cancel <id> --reason <text>` | Cancels a submission; it needs `instance.cancel`. |
+| `coforms instance comments <id>` | The conversation on the request, as you may read it. |
+| `coforms instance comment <id> "<text>" [--about field:<key>\|step:<key>] [--reply-to <comment>] [--private]` | Comments on it. `@Priya Raman` in the text names a person who may read the request and sends them an email. `--private` keeps the comment to the people who decide: the requester does not see it. |
+| `coforms instance withdraw <id> --reason <text>` | Withdraws your own request. |
+| `coforms instance cancel <id> --reason <text>` | Cancels a request; it needs `instance.cancel`. |
 | `coforms instance undo <id>` | Undoes the withdrawal or the cancellation of the instance, so it reopens at the step it was closed at. |
 
 ## Tasks
@@ -113,7 +113,7 @@ coforms grant list flow:course-overload
 | `coforms task list [--available \| --mine \| --started]` | The inbox tabs. |
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
-| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the submission or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a send back returns to. |
+| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the request or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a return returns to. |
 | `coforms task decide <id> --outcome <outcome> [--comment <text>]` | Records your decision on a step that needs several people. Nobody claims it first. |
 | `coforms task takeover <id> --reason <text>` | Takes over a claimed task when the step allows it. |
 | `coforms task release <id> [--reason <text>]` | Releases it to the pool. |

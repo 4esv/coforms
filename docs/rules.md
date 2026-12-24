@@ -61,4 +61,4 @@ A rule runs in a sandbox (ADR 0008, [Security](security.md#rules)). It has the p
 | Memory | 4 MiB |
 | Stack | 128 KiB |
 
-The work is counted and not timed, so a rule that is over the limit is over it on every machine. A rule that throws, gives anything but `true` or `false`, or goes over a limit refuses the submission and names itself; the engine never guesses an answer. The interface does not run rules: the server evaluates them and the page shows the result.
+The work is counted and not timed, so a rule that is over the limit is over it on every machine. A rule that throws, gives anything but `true` or `false`, or goes over a limit refuses the request and names itself; the engine never guesses an answer. The interface does not run rules: the server evaluates them and the page shows the result.
