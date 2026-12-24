@@ -82,6 +82,7 @@ function typeOf(schema) {
     case 'boolean':
       return 'boolean'
     case 'array':
+      if (schema.items.type === 'array') return `readonly (${typeOf(schema.items)})[]`
       return `readonly ${typeOf(schema.items)}[]`
     default:
       // A map with typed values (#269): `additionalProperties` names the

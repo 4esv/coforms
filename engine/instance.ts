@@ -9,6 +9,7 @@ import type { Version } from './concurrency.js'
 import { type FlowDefinition, type JsonValue, serialize, type Target } from './definition.js'
 import type { GroupRound } from './group.js'
 import type { ActorId } from './operation.js'
+import type { Signature } from './signature.js'
 
 /**
  * One resolved assignee of a step, with the membership snapshot that the
@@ -74,6 +75,11 @@ export type Instance = {
    * values over what the instance already held.
    */
   readonly values?: Readonly<Record<string, JsonValue>>
+  /**
+   * The newest signature of each signature field (FM-8, ADR 0020), by field
+   * key. It is never part of `values`. Absent when nobody signed.
+   */
+  readonly signatures?: Readonly<Record<string, Signature>>
   /**
    * The principal that started the instance (S06, AC-5). A start sets it. The
    * starter can always read the instance and, unless the flow prevents it, may

@@ -57,6 +57,7 @@ import { isLiveTarget } from './resolve.js'
 import { type TargetResolver, UNROUTABLE_QUEUE } from './routing.js'
 import { evaluateRules } from './rules.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK } from './sendBack.js'
+import { type SignatureView, signatureKeys, signatureViews, withSignatures } from './signature.js'
 import {
   mayRead,
   type Note,
@@ -106,6 +107,7 @@ type InstanceViewField = {
   readonly key: string
   readonly control: ControlType
   readonly label?: string
+  readonly statement?: string
   readonly options?: readonly string[]
 }
 
@@ -144,6 +146,8 @@ export type InstanceView = {
   readonly collapsed: readonly string[]
   /** The values the instance holds, restricted to the visible field keys (FM-3, FM-7). */
   readonly values: Readonly<Record<string, JsonValue>>
+  /** The signatures of the flow's signature fields, checked at this read (FM-8, ADR 0020); absent when nobody signed. */
+  readonly signatures?: readonly SignatureView[]
   /**
    * The definitions of the visible fields, in definition order (FM-1, FM-3):
    * the label, the control the form renders and the options it offers. A
@@ -409,6 +413,7 @@ function viewForStep(
         key: field.key,
         control: field.control,
         ...(field.label === undefined ? {} : { label: field.label }),
+        ...(field.statement === undefined ? {} : { statement: field.statement }),
         ...(field.options === undefined ? {} : { options: [...field.options] }),
       }))
     outcomes = formStep.outcomes ?? []
@@ -417,6 +422,9 @@ function viewForStep(
       authorize(context.grants, `step.outcome:${outcome}`, resource)
     )
   }
+  // Whatever a value holds at the key of a signature field, it is no signature.
+  const signs = signatureKeys(context.definition)
+  const signatures = signatureViews(actor, current, context.definition)
   const takeover = takeoverView(current, actor, currentStep, context.log)
   return {
     instanceId: current.instanceId,
@@ -427,7 +435,11 @@ function viewForStep(
     editable,
     required,
     collapsed,
-    values: restrict(current.values, visible),
+    values: restrict(
+      current.values,
+      visible.filter((key) => !signs.has(key))
+    ),
+    ...(signatures.length === 0 ? {} : { signatures }),
     fields,
     outcomes,
     allowedOutcomes,
@@ -678,7 +690,7 @@ function fold(
       const values = readValues(event.payload.values)
       const routed = 'currentStep' in event.payload || event.payload.done === true
       const marked: ProjectedInstance = {
-        ...instance,
+        ...withSignatures(instance, event.payload.signatures),
         submitted: true,
         ...(values === undefined ? {} : { values }),
       }
@@ -728,7 +740,10 @@ function fold(
       // did because the set of deciders changed (AS-7, ADR 0017).
       const last = event.payload.decision === false ? undefined : decisionOf(event)
       const moved: ProjectedInstance = advanced({
-        ...closeRound(instance, stringField(event.payload, 'step'), last),
+        ...withSignatures(
+          closeRound(instance, stringField(event.payload, 'step'), last),
+          event.payload.signatures
+        ),
         ...(captured === undefined ? {} : { values: { ...instance.values, ...captured } }),
         holder: undefined,
         currentStep: next,

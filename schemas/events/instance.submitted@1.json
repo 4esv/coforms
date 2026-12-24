@@ -30,6 +30,13 @@
     "values": {
       "$ref": "#/$defs/values"
     },
+    "signatures": {
+      "description": "The signatures that the engine made at this submit, by field key (FM-8, ADR 0020); absent when the form took none.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/signature"
+      }
+    },
     "skipped": {
       "description": "The steps that the submit's route skipped, in definition order, with the condition that skipped each (#192, WF-1, S05).",
       "type": "array",
@@ -67,6 +74,62 @@
     "jsonValue": {
       "description": "One JSON value: a string, number, boolean, null, array or object (FM-7, DF-1).",
       "type": ["object", "array", "string", "number", "boolean", "null"]
+    },
+    "signature": {
+      "description": "One signature (FM-8, ADR 0020). `covers` holds the SHA-256 digest of each field that the signer could see, and `hash` the SHA-256 of the whole record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signer",
+        "at",
+        "step",
+        "statement",
+        "method",
+        "definitionVersion",
+        "covers",
+        "hash"
+      ],
+      "properties": {
+        "signer": {
+          "type": "string"
+        },
+        "at": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "method": {
+          "enum": ["typed", "drawn"]
+        },
+        "name": {
+          "type": "string"
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "definitionVersion": {
+          "type": "string"
+        },
+        "covers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "hash": {
+          "type": "string"
+        }
+      }
     },
     "outboxEntry": {
       "description": "One side effect (SE-1): the connector operation, the connector, and its payload.",

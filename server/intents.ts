@@ -217,7 +217,8 @@ export function resolveClientOperation(
         resolver,
         grants,
         owner,
-        context.sources
+        context.sources,
+        context.now()
       )
       if (operation === undefined) {
         return {
@@ -246,7 +247,8 @@ export function resolveClientOperation(
         resolver,
         grants,
         owner,
-        context.sources
+        context.sources,
+        context.now()
       )
       if (operation === undefined) {
         return {

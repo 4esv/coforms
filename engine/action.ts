@@ -30,6 +30,7 @@ import { refreshLiveTargets } from './resolve.js'
 import { route, type TargetResolver } from './routing.js'
 import { evaluateRules, type StepRuleState } from './rules.js'
 import { moveBack } from './sendBack.js'
+import { missingSignature, signMarks, splitMarks, withSignatures } from './signature.js'
 import { assignmentEmails, EMAIL_CONNECTOR } from './submission.js'
 import { destinationOf, REJECTED, transitionOf } from './transitions.js'
 import { routeAfter, routeOrRefusal } from './workflow.js'
@@ -91,6 +92,8 @@ export type CompletionContext = {
    * is the actor that completes the step, so the alert is never lost.
    */
   readonly owner?: ActorId
+  /** The engine's clock for a signature (FM-8), in milliseconds; absent means the clock of the operation. */
+  readonly signedAt?: number
 }
 
 /**
@@ -252,12 +255,27 @@ export function complete(
   }
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
   const captured = capture(values, checked.captured)
+  const merged = { ...instance, values: { ...instance.values, ...captured } }
+  // The engine makes the signatures over the values the completion leaves (FM-8).
+  const signatures =
+    definitionStep === undefined
+      ? {}
+      : signMarks(
+          merged,
+          definitionStep,
+          checked.marks ?? {},
+          actor,
+          context.signedAt ?? deps.clock()
+        )
   // A skip condition that gives no answer refuses the completion (#296).
-  const data = { ...instance.values, ...captured }
-  const routing = routeOrRefusal(context.definition, step, data, outcome)
+  const routing = routeOrRefusal(context.definition, step, merged.values, outcome)
   if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
-  const extra: Record<string, JsonValue> = said === '' ? {} : { comment: said }
-  const closed = closeStep(instance, step, actor, outcome, captured, context, deps, extra)
+  const signed = withSignatures(instance, signatures)
+  const extra: Record<string, JsonValue> = {
+    ...(said === '' ? {} : { comment: said }),
+    ...(Object.keys(signatures).length === 0 ? {} : { signatures }),
+  }
+  const closed = closeStep(signed, step, actor, outcome, captured, context, deps, extra)
   return { accepted: true, ...closed }
 }
 
@@ -393,6 +411,8 @@ export const DRAFT_REFUSAL = 'the instance is a draft; the starter submits it fi
  */
 export type ValidatedStep = {
   readonly captured: readonly string[]
+  /** The marks of the signature fields (FM-8), which are no part of the captured values. */
+  readonly marks?: Readonly<Record<string, JsonValue>>
   readonly reason?: string
   readonly errors?: readonly FieldError[]
 }
@@ -418,7 +438,8 @@ export function validateStep(
   editable: readonly string[],
   refuses = false
 ): ValidatedStep {
-  const merged = { ...instance.values, ...values }
+  const { plain, marks } = splitMarks(step, values)
+  const merged = { ...instance.values, ...plain }
   let state: StepRuleState
   try {
     state = evaluateRules(step, merged, actor)
@@ -427,17 +448,32 @@ export function validateStep(
     if (error instanceof RuleFailed) return { captured: [], reason: error.message }
     throw error
   }
-  const captured = Object.keys(values).filter((key) => state.fields[key]?.skipped !== true)
-  const notEditable = captured.find((key) => !editable.includes(key))
+  const kept = Object.keys(values).filter((key) => state.fields[key]?.skipped !== true)
+  const captured = kept.filter((key) => !Object.hasOwn(marks, key))
+  const notEditable = kept.find((key) => !editable.includes(key))
   if (notEditable !== undefined) {
     return { captured, reason: `${notEditable} is not editable on this step (FM-3)` }
   }
-  const errors = checkStep(step, captured, values, merged, state, refuses)
+  const errors = checkStep(
+    step,
+    kept,
+    values,
+    { ...instance, values: merged },
+    state,
+    actor,
+    refuses
+  )
   if (errors.length > 0) {
     const named = errors.map((error) => `${error.path} ${error.message}`).join('; ')
     return { captured, errors, reason: named }
   }
-  return { captured }
+  return {
+    captured,
+    marks: capture(
+      marks,
+      kept.filter((key) => Object.hasOwn(marks, key))
+    ),
+  }
 }
 
 /** The version of the log that an instance view reflects (I5). An absent version is the empty log. */
@@ -482,15 +518,17 @@ export function stepResource(flow: string, key: string): string {
  * either, because nobody can fill a field they cannot see. Every other
  * captured value is checked against its control through `validateField`, and a
  * required field whose value the step will hold is absent, null or an empty
- * string is an error. The fields are read in definition order, so the errors
- * come out in one deterministic order (I6).
+ * string is an error. A required signature stands only while it is valid and
+ * the actor's own (FM-8). The fields are read in definition order, so the
+ * errors come out in one deterministic order (I6).
  */
 function checkStep(
   step: FlowStep,
   captured: readonly string[],
   values: Readonly<Record<string, JsonValue>>,
-  merged: Readonly<Record<string, JsonValue>>,
+  merged: Instance,
   state: StepRuleState,
+  actor: ActorId,
   refuses: boolean
 ): readonly FieldError[] {
   const errors: FieldError[] = []
@@ -502,7 +540,15 @@ function checkStep(
       const error = validateField(field, values[field.key])
       if (error !== undefined) errors.push(error)
     }
-    if (!refuses && fieldState.required && isEmpty(merged[field.key])) {
+    if (field.control === 'signature') {
+      const missing =
+        !refuses && fieldState.required && !isCaptured.has(field.key)
+          ? missingSignature(merged, step.key, field.key, actor)
+          : undefined
+      if (missing !== undefined) errors.push({ path: field.key, message: missing })
+      continue
+    }
+    if (!refuses && fieldState.required && isEmpty(merged.values?.[field.key])) {
       errors.push({ path: field.key, message: 'is required' })
     }
   }

@@ -50,8 +50,9 @@ export type Target =
   | { readonly 'manager-of': string }
 
 /**
- * The sixteen form controls (FM-1, A3). `control` of a field is one of these,
- * and `validateField` (fields.ts) checks a submitted value against it (FM-4).
+ * The seventeen form controls (FM-1, FM-8, A3). `control` of a field is one of
+ * these, and `validateField` (fields.ts) checks a submitted value against it
+ * (FM-4).
  */
 export const CONTROL_TYPES = [
   'text',
@@ -70,10 +71,14 @@ export const CONTROL_TYPES = [
   'user',
   'static',
   'repeating',
+  'signature',
 ] as const
 
 /** One kind of form control (FM-1). */
 export type ControlType = (typeof CONTROL_TYPES)[number]
+
+/** The longest statement that a signature field may ask a person to sign (FM-8). */
+export const MAX_STATEMENT = 500
 
 /** The six effects of a rule (FM-2, FM-5). */
 export const RULE_EFFECTS = ['show', 'hide', 'collapse', 'require', 'lock', 'skip'] as const
@@ -118,8 +123,9 @@ export type Rule = {
 
 /**
  * One form field of a step (FM-1, A3). `key` is the field's stable name within
- * the flow. `control` is one of the sixteen FM-1 controls. `label` is the
- * human label the form shows; absent means the form shows the key. A choice
+ * the flow. `control` is one of the seventeen controls. `label` is the
+ * human label the form shows; absent means the form shows the key.
+ * `statement` is what a person signs in a `signature` field (FM-8). A choice
  * control (`select`, `multi-select`, `radio`) lists the values it accepts in
  * `options`; the other controls ignore the list. `required` makes the field
  * mandatory, `default` is its default value, and `optionsFrom` and `valueFrom`
@@ -130,6 +136,7 @@ export type Field = {
   readonly key: string
   readonly control: ControlType
   readonly label?: string
+  readonly statement?: string
   readonly options?: readonly string[]
   readonly required?: boolean
   readonly default?: JsonValue
@@ -485,15 +492,15 @@ function readV1Fields(body: unknown): readonly Field[] | undefined {
 }
 
 /**
- * Read one v1 field: a key, one of the sixteen controls, and the optional
+ * Read one v1 field: a key, one of the sixteen v1 controls, and the optional
  * option list of a choice control (FM-1). An unknown control is refused. The
- * v1 field knows none of the v2 parts.
+ * v1 field knows none of the v2 parts, the signature included (FM-8).
  */
 function readV1Field(body: unknown): Field {
   if (!isRecord(body)) throw new Error('flow definition: a field is not an object')
   if (typeof body.key !== 'string') throw new Error('flow definition: a field has no key')
   refuseReservedKey(body.key)
-  if (!CONTROL_TYPES.includes(body.control as ControlType)) {
+  if (body.control === 'signature' || !CONTROL_TYPES.includes(body.control as ControlType)) {
     throw new Error(`flow definition: ${String(body.control)} is not a control type (FM-1)`)
   }
   const field: { key: string; control: ControlType; options?: readonly string[] } = {
@@ -657,8 +664,8 @@ function readV2Fields(body: unknown): readonly Field[] | undefined {
 }
 
 /**
- * Read one v2 field: a key, one of the sixteen controls, the optional human
- * label, the optional option list of a choice control (FM-1), and the optional
+ * Read one v2 field: a key, one of the controls, the optional human label, the
+ * statement of a signature (FM-8), the optional option list of a choice control (FM-1), and the optional
  * required, default and connector-supplied values (FM-6). An unknown control
  * or a malformed label is refused.
  */
@@ -673,6 +680,7 @@ function readV2Field(body: unknown): Field {
     key: string
     control: ControlType
     label?: string
+    statement?: string
     options?: readonly string[]
     required?: boolean
     default?: JsonValue
@@ -685,6 +693,8 @@ function readV2Field(body: unknown): Field {
     }
     field.label = body.label
   }
+  const statement = readStatement(body.statement, body.control as ControlType)
+  if (statement !== undefined) field.statement = statement
   const options = readOptions(body.options)
   if (options !== undefined) field.options = options
   if (body.required !== undefined) {
@@ -707,6 +717,20 @@ function readV2Field(body: unknown): Field {
     field.valueFrom = body.valueFrom
   }
   return field
+}
+
+/** Read the optional statement of a signature field (FM-8, ADR 0020); no other control has one. */
+function readStatement(body: unknown, control: ControlType): string | undefined {
+  if (body === undefined) return undefined
+  if (control !== 'signature') {
+    throw new Error('flow definition: only a signature field has a statement (FM-8)')
+  }
+  if (typeof body !== 'string' || body.trim() === '' || body.length > MAX_STATEMENT) {
+    throw new Error(
+      `flow definition: a statement must be a text of 1 to ${MAX_STATEMENT} characters (FM-8)`
+    )
+  }
+  return body
 }
 
 /** Read the optional sections of a v2 step (FM-1). */
@@ -1024,7 +1048,7 @@ function canonicalSection(section: Section): JsonValue {
 
 /**
  * The canonical value of one field: key, control, then the optional label,
- * options, required, default, optionsFrom and valueFrom (FM-1, FM-6).
+ * statement, options, required, default, optionsFrom and valueFrom (FM-1, FM-6).
  */
 function canonicalField(field: Field): JsonValue {
   const canonical: Record<string, JsonValue> = {
@@ -1032,6 +1056,7 @@ function canonicalField(field: Field): JsonValue {
     control: field.control,
   }
   if (field.label !== undefined) canonical.label = field.label
+  if (field.statement !== undefined) canonical.statement = field.statement
   if (field.options !== undefined) canonical.options = [...field.options]
   if (field.required !== undefined) canonical.required = field.required
   if (field.default !== undefined) canonical.default = canonicalJson(field.default)

@@ -184,7 +184,7 @@
       }
     },
     "field": {
-      "description": "One form field: a key, an optional human label, one of the sixteen controls (FM-1), the option list of a choice control, and the optional required, default and connector-supplied values (FM-6).",
+      "description": "One form field: a key, an optional human label, one of the seventeen controls (FM-1, FM-8), the statement of a signature, the option list of a choice control, and the optional required, default and connector-supplied values (FM-6).",
       "type": "object",
       "additionalProperties": false,
       "required": ["key", "control"],
@@ -204,6 +204,12 @@
           "description": "The human label the form shows for the field (FM-1). Absent means the form shows the key.",
           "type": "string",
           "minLength": 1
+        },
+        "statement": {
+          "description": "What a person signs in a `signature` field, for example \"I approve this purchase\" (FM-8, ADR 0020). Absent means the label, then the key of the step. Only a `signature` field has one.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
         },
         "options": {
           "type": "array",
@@ -226,10 +232,20 @@
           "description": "The connector read operation that supplies the default value (FM-6).",
           "type": "string"
         }
+      },
+      "if": {
+        "required": ["statement"]
+      },
+      "then": {
+        "properties": {
+          "control": {
+            "const": "signature"
+          }
+        }
       }
     },
     "control": {
-      "description": "The sixteen form controls of FM-1.",
+      "description": "The sixteen form controls of FM-1 and the signature of FM-8.",
       "enum": [
         "text",
         "long-text",
@@ -246,7 +262,8 @@
         "file",
         "user",
         "static",
-        "repeating"
+        "repeating",
+        "signature"
       ]
     },
     "target": {

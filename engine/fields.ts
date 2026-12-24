@@ -1,13 +1,14 @@
 // Issue #74, FM-1, FM-4, I6, A3: the form controls and their validation.
 //
-// FM-1: a form field is one of sixteen controls, from free text to a repeating
-// section. FM-4: the server runs all rules and validation again at each
+// FM-1, FM-8: a form field is one of seventeen controls, from free text to a
+// signature. FM-4: the server runs all rules and validation again at each
 // submission and does not trust client state, so the check lives in the engine.
 // validateField is pure and deterministic (I6): it reads only its two
 // arguments, never the clock or a random source. The value of a choice control
 // comes from the field's option list.
 
 import type { ControlType, Field } from './definition.js'
+import { readMark } from './signature.js'
 
 /** One validation failure: the path of the field and the reason (FM-1, FM-4). */
 export type FieldError = {
@@ -74,6 +75,11 @@ function check(
       return value === undefined ? undefined : 'is static text and takes no value'
     case 'repeating':
       return Array.isArray(value) && value.every(isRecord) ? undefined : 'must be a list of records'
+    case 'signature': {
+      // What a client sends is a mark; the engine makes the signature (ADR 0020).
+      const mark = readMark(value)
+      return typeof mark === 'string' ? mark : undefined
+    }
   }
 }
 

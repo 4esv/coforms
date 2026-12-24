@@ -44,6 +44,7 @@ import {
 } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { route, type TargetResolver } from './routing.js'
+import { signatureKeys, signMarks, withSignatures } from './signature.js'
 import { type Sources, sourcedDefaults, withSources } from './sources.js'
 import { routeOrRefusal } from './workflow.js'
 
@@ -100,6 +101,8 @@ export type SubmitContext = {
   readonly resolve: TargetResolver
   readonly grants?: readonly Grant[]
   readonly owner?: ActorId
+  /** The engine's clock for a signature (FM-8), in milliseconds; absent means the clock of the operation. */
+  readonly signedAt?: number
 }
 
 /**
@@ -136,6 +139,8 @@ export function startInstance(
   const resource = `flow:${flow.slug}`
   assertStartable(actor, grants, resource)
   const definition = startableDefinition(flow)
+  const signed = signedKey(definition, data)
+  if (signed !== undefined) throw new Error(`instance: ${signed} ${DRAFT_SIGNATURE}`)
   const request = requestStep(definition)
   // ADR 0014: the draft sits on the request form, the first step, and routes
   // nothing yet; the starter is its only assignee, so the starter alone edits
@@ -372,6 +377,14 @@ export function submitInstance(
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
   const kept = Object.fromEntries(checked.captured.map((key) => [key, held[key]]))
   const merged = mergeValues({ ...data, ...fixed }, kept)
+  // The engine makes the signatures over the values the submit leaves (FM-8).
+  const signatures = signMarks(
+    { ...instance, values: merged },
+    request,
+    checked.marks ?? {},
+    actor,
+    context.signedAt ?? deps.clock()
+  )
   const routing = routeOrRefusal(context.definition, request.key, merged)
   if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
   const { entry } = routing
@@ -381,7 +394,7 @@ export function submitInstance(
       : route(entry.step, context.resolve, context.owner ?? actor)
   const assignees = routed?.assignees
   const advanced: Instance = {
-    ...instance,
+    ...withSignatures(instance, signatures),
     submitted: true,
     values: merged,
     holder: undefined,
@@ -399,6 +412,7 @@ export function submitInstance(
     step: request.key,
     submitted: true,
     values: merged,
+    ...(Object.keys(signatures).length === 0 ? {} : { signatures }),
     skipped: entry.skipped,
     ...(entry.step === undefined ? { done: true } : { currentStep: entry.step.key }),
     ...(assignees === undefined ? {} : { assignees }),
@@ -465,7 +479,8 @@ export function resolveSubmitIntent(
   resolve: TargetResolver,
   grants?: readonly Grant[],
   owner?: ActorId,
-  sources?: Sources
+  sources?: Sources,
+  signedAt?: number
 ): Operation | undefined {
   const intent = asSubmitIntent(value)
   if (intent === undefined) return undefined
@@ -488,6 +503,7 @@ export function resolveSubmitIntent(
       resolve,
       grants,
       owner,
+      signedAt,
     },
     { clock: () => intent.at, ids: () => intent.id }
   )
@@ -520,6 +536,13 @@ export function resolveDraftEditIntent(log: Log, value: unknown): Operation | un
     throw new Error(`draft edit: the log holds no instance ${payload.instanceId} (DX-1)`)
   }
   const published = publishedByHash(log, instance.definitionVersion)
+  const signed =
+    published === undefined ? undefined : signedKey(published.definition, payload.values)
+  if (signed !== undefined) {
+    throw new SubmitRefused(`${signed} ${DRAFT_SIGNATURE}`, [
+      { path: signed, message: DRAFT_SIGNATURE },
+    ])
+  }
   const sent = payload.values as Record<string, JsonValue>
   const values = published === undefined ? sent : writable(published.definition, sent)
   const result = editDraft(instance, value.actor, values, {
@@ -531,6 +554,18 @@ export function resolveDraftEditIntent(log: Log, value: unknown): Operation | un
     throw new SubmitRefused(reason, [], reason.includes('starter') ? 403 : 409)
   }
   return result.operation
+}
+
+/** Why a draft takes no signature (FM-8, ADR 0020). */
+const DRAFT_SIGNATURE = 'is signed when the form is sent, so a draft cannot hold its signature'
+
+/** The first signature field that the values name; a draft may not carry one. */
+function signedKey(
+  definition: FlowDefinition,
+  values: Readonly<Record<string, unknown>>
+): string | undefined {
+  const keys = signatureKeys(definition)
+  return Object.keys(values).find((key) => keys.has(key))
 }
 
 /** Read a submit intent from an unknown value, or undefined when it is not one (ADR 0010). */
