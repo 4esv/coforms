@@ -14,6 +14,7 @@ import { apply, emptyState, type State } from '../../engine/apply.js'
 import { type CompletionResult, completeStep, version } from '../../engine/concurrency.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Operation } from '../../engine/operation.js'
+import { approve, instanceIn, submitted } from '../group-step.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
 const NOW = 1_700_000_000_000
@@ -109,4 +110,19 @@ const ignoringVersion: CompleteStep = (state, _expectedVersion, completion) => (
 
 test.fails('#11 the oracle fails when a completion ignores the version (I5)', () => {
   assertNoBlockingLocks(sample(), completions(), ignoringVersion)
+})
+
+test('#293 decisions from one view all land in any order, and exactly one completes the step (I5, AS-7)', () => {
+  const orders = ['abc', 'acb', 'bac', 'bca', 'cab', 'cba']
+  for (const completion of ['all', { count: 3 }] as const) {
+    for (const order of orders) {
+      let state = submitted(completion, ['a', 'b', 'c'])
+      // Everyone read the instance before anyone decided.
+      const read = instanceIn(state).version ?? 0
+      for (const person of order) state = approve(state, completion, person, read)
+      const types = state.log.slice(4).map((event) => event.type)
+      expect(types).toEqual(['step.decided@1', 'step.decided@1', 'step.completed@1'])
+      expect(instanceIn(state).done).toBe(true)
+    }
+  }
 })
