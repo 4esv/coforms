@@ -437,6 +437,11 @@ const TEMPLATE_CATALOG: readonly {
   },
 ]
 
+/** What each kind of message is called, by its connector operation. */
+export const MAIL_LABELS: ReadonlyMap<string, string> = new Map(
+  TEMPLATE_CATALOG.map(({ effect, label }) => [effect, label])
+)
+
 /** A due time for the previews: a fixed one, so two reads agree (I6). */
 const SAMPLE_DUE = Date.UTC(2027, 0, 15, 17)
 

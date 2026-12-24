@@ -3,6 +3,7 @@ import type {
   FlowPerformance,
   InboxPage,
   InstanceView,
+  MailPage,
   Report,
   Session,
   SubmissionList,
@@ -151,4 +152,54 @@ test('VT-9 I8 the report over all forms agrees with the report of each', async (
   const own = await monica.get<Report>(`/reports/overview?from=${start}&to=${to}`)
   expect(own.totals.submitted).toBeLessThan(report.totals.submitted)
   expect(own.forms.every((form) => form.partial)).toBe(true)
+})
+
+test('SE-1 I8 the delivery of email is a list for the people who answer for it', async () => {
+  const eric = await demo.person('Eric Halvorsen')
+  const page = await eric.get<MailPage>('/admin/mail?limit=20')
+  expect(page.items).toHaveLength(20)
+  expect(page.items[0]).toMatchObject({
+    label: expect.any(String),
+    to: { displayName: expect.any(String), email: expect.stringContaining('@example.org') },
+    request: { number: expect.stringMatching(/^REQ-/), flowTitle: expect.any(String) },
+  })
+  const next = await eric.get<MailPage>(`/admin/mail?limit=20&before=${page.nextBefore}`)
+  const both = [...page.items, ...next.items]
+  expect(new Set(both.map((mail) => mail.id)).size).toBe(40)
+  expect(both.map((mail) => mail.createdAt)).toEqual(
+    both.map((mail) => mail.createdAt).sort((a, b) => b - a)
+  )
+  // The history of the demo sent nothing.
+  const { suppressed } = page.counts
+  expect(page.counts).toEqual({ queued: page.counts.queued, sent: 0, failed: 0, suppressed })
+  const [first] = page.items
+  if (first?.request === undefined || first.to === undefined) throw new Error('no message')
+  const number = first.request.number
+  const one = await eric.get<MailPage>(`/admin/mail?request=${number}&template=${first.template}`)
+  expect(one.items.every((mail) => mail.request?.number === number)).toBe(true)
+  const named = encodeURIComponent(first.to.displayName.toUpperCase())
+  const found = await eric.get<MailPage>(`/admin/mail?q=${named}`)
+  expect(found.items.every((mail) => mail.to?.displayName === first.to?.displayName)).toBe(true)
+  for (const wrong of ['status=lost', 'limit=0', 'from=yesterday', 'before=7']) {
+    await eric.get(`/admin/mail?${wrong}`, 400)
+  }
+
+  const old = await eric.get<MailPage>('/admin/mail?status=suppressed&limit=1')
+  const id = old.items[0]?.id ?? ''
+  const path = `/admin/mail/${encodeURIComponent(id)}/resend`
+  const again = await eric.send('POST', path)
+  expect(again.status, await again.clone().text()).toBe(200)
+  expect(await again.json()).toMatchObject({ status: 'queued', attempts: 0 })
+  expect((await eric.send('POST', path)).status).toBe(409)
+  expect((await eric.send('POST', '/admin/mail/none/resend')).status).toBe(404)
+
+  // The owner of the purchase form reads its email and no other.
+  const angela = await demo.person('Angela Whitfield')
+  const own = await angela.get<MailPage>('/admin/mail?limit=200')
+  const flows = new Set(own.items.map((mail) => mail.request?.flowSlug))
+  expect(flows.has('purchase-requisition')).toBe(true)
+  expect(flows.has('contract-review')).toBe(false)
+  const monica = await demo.person('Monica Alvarez')
+  await monica.get('/admin/mail', 403)
+  expect((await monica.send('POST', path)).status).toBe(403)
 })

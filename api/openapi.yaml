@@ -3220,6 +3220,149 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/mail:
+    get:
+      operationId: listMail
+      summary: What became of every email
+      description: >-
+        The messages across the requests, the newest first (SE-1, SE-2). It
+        needs `org.grants` on `org`, or `task.reassign` on a form for the
+        messages of that form (I8). A row says nothing of what the message or
+        the request holds.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: >-
+            `queued`, `sent`, `failed` or `suppressed`.
+          schema:
+            type: string
+        - name: template
+          in: query
+          required: false
+          description: >-
+            The `effect` of a mail template, for example `send-reminder`.
+          schema:
+            type: string
+        - name: flow
+          in: query
+          required: false
+          description: >-
+            Only the messages of this form, by slug.
+          schema:
+            type: string
+        - name: request
+          in: query
+          required: false
+          description: >-
+            Only the messages of this request, by number or id.
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Text in the name or the address of the reader, in the number of the request or in the last error.
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: >-
+            The first day in UTC, as YYYY-MM-DD.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: >-
+            The last day in UTC.
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          description: >-
+            The `nextBefore` of the page in front.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: >-
+            The rows of one page, 1 to 200; 50 when absent.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: One page of messages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailPage'
+        '400':
+          description: A filter is not one that the list knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing, or the caller may not do this.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/mail/{mailId}/resend:
+    post:
+      operationId: resendMail
+      summary: Send one email again
+      description: >-
+        Queue a message that was sent, failed or suppressed once more, with an
+        attributed `mail.resent@1` event (SE-1, I14).
+      parameters:
+        - name: mailId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The message, queued again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailRow'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing, or the caller may not do this.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such message, or none that the caller may know of.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The message is on its way already.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       operationId: listRoles
@@ -7966,6 +8109,87 @@ components:
         decided:
           type: integer
           description: The decisions and returns of the person in the period.
+    MailPage:
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailDelivery'
+        counts:
+          $ref: '#/components/schemas/MailCounts'
+        nextBefore:
+          type: string
+    MailCounts:
+      type: object
+      description: The messages of each status that the other filters leave.
+      required: [queued, sent, failed, suppressed]
+      properties:
+        queued:
+          type: integer
+        sent:
+          type: integer
+        failed:
+          type: integer
+        suppressed:
+          type: integer
+          description: Not sent on purpose, because its reader turned it off or it is a part of the demo history.
+    MailDelivery:
+      type: object
+      description: One email with what became of it (SE-1).
+      required: [id, template, label, status, createdAt, attempts, canResend]
+      properties:
+        id:
+          type: string
+        template:
+          type: string
+          description: The `effect` of its template.
+        label:
+          type: string
+          description: What the kind of message is called.
+        status:
+          type: string
+          enum: [queued, sent, failed, suppressed]
+        to:
+          $ref: '#/components/schemas/MailReader'
+        request:
+          $ref: '#/components/schemas/MailRequest'
+        step:
+          type: string
+        createdAt:
+          type: integer
+        sentAt:
+          type: integer
+        attempts:
+          type: integer
+        lastError:
+          type: string
+        canResend:
+          type: boolean
+    MailReader:
+      type: object
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          description: The address in the directory now; absent when it holds none.
+    MailRequest:
+      type: object
+      required: [id, number, flowSlug, flowTitle]
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
     Role:
       type: object
       required: [key, name, description, level, scopes, holders]

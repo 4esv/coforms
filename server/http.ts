@@ -170,6 +170,7 @@ import {
   upsertBearerSession,
   upsertPrincipal,
 } from './db.js'
+import { mountDelivery } from './delivery.js'
 import { demoPeople, mountDemoSignIn } from './demoSignIn.js'
 import {
   checkIdentityProvider,
@@ -1967,6 +1968,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountFiles(app, door)
   mountInbox(app, door)
   mountReports(app, door)
+  mountDelivery(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 

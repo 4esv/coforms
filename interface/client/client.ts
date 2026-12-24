@@ -1883,6 +1883,53 @@ export interface ReportPerson {
   readonly decided: number
 }
 
+export interface MailPage {
+  readonly items: readonly MailDelivery[]
+  readonly counts: MailCounts
+  readonly nextBefore?: string
+}
+
+/**
+ * The messages of each status that the other filters leave.
+ */
+export interface MailCounts {
+  readonly queued: number
+  readonly sent: number
+  readonly failed: number
+  readonly suppressed: number
+}
+
+/**
+ * One email with what became of it (SE-1).
+ */
+export interface MailDelivery {
+  readonly id: string
+  readonly template: string
+  readonly label: string
+  readonly status: string
+  readonly to?: MailReader
+  readonly request?: MailRequest
+  readonly step?: string
+  readonly createdAt: number
+  readonly sentAt?: number
+  readonly attempts: number
+  readonly lastError?: string
+  readonly canResend: boolean
+}
+
+export interface MailReader {
+  readonly id: string
+  readonly displayName: string
+  readonly email?: string
+}
+
+export interface MailRequest {
+  readonly id: string
+  readonly number: string
+  readonly flowSlug: string
+  readonly flowTitle: string
+}
+
 export interface Role {
   readonly key: string
   readonly name: string
@@ -2346,6 +2393,37 @@ export async function listInstances(
   return (await response.json()) as SubmissionList
 }
 
+export async function listMail(
+  status?: string,
+  template?: string,
+  flow?: string,
+  request?: string,
+  q?: string,
+  from?: string,
+  to?: string,
+  before?: string,
+  limit?: number
+): Promise<MailPage> {
+  const query = new URLSearchParams()
+  if (status !== undefined) query.set('status', String(status))
+  if (template !== undefined) query.set('template', String(template))
+  if (flow !== undefined) query.set('flow', String(flow))
+  if (request !== undefined) query.set('request', String(request))
+  if (q !== undefined) query.set('q', String(q))
+  if (from !== undefined) query.set('from', String(from))
+  if (to !== undefined) query.set('to', String(to))
+  if (before !== undefined) query.set('before', String(before))
+  if (limit !== undefined) query.set('limit', String(limit))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/admin/mail${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as MailPage
+}
+
 export async function listMailTemplates(): Promise<readonly MailTemplate[]> {
   const url = `${configured().baseUrl}/api/v1/admin/templates`
   const response = await fetch(url, {
@@ -2795,6 +2873,16 @@ export async function renameFlow(renameFlow: RenameFlow, slug: string): Promise<
 
 export async function resendInstanceMail(instanceId: string, mailId: string): Promise<MailRow> {
   const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/mail/${mailId}/resend`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as MailRow
+}
+
+export async function resendMail(mailId: string): Promise<MailRow> {
+  const url = `${configured().baseUrl}/api/v1/admin/mail/${mailId}/resend`
   const response = await fetch(url, {
     method: 'POST',
     headers: headers(),
