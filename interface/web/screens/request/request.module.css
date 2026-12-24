@@ -102,11 +102,6 @@
   color: var(--color-text-secondary);
 }
 
-.turn {
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-medium);
-}
-
 .form {
   max-inline-size: 640px;
 }

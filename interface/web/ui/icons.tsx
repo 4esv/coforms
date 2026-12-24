@@ -101,8 +101,5 @@ export const SettingsIcon = glyph(
   'SettingsIcon'
 )
 export const FilterIcon = glyph('M3.5 5.5h13M6 10h8M8.5 14.5h3', 'FilterIcon')
-export const DensityIcon = glyph('M3.5 4.5h13M3.5 8.2h13M3.5 11.8h13M3.5 15.5h13', 'DensityIcon')
-export const EditIcon = glyph('M4 16l.7-3.3 8.4-8.4 2.6 2.6-8.4 8.4z', 'EditIcon')
 export const TrashIcon = glyph('M4 5.8h12M8 5.8V3.6h4v2.2M5.6 5.8l.7 10.6h7.4l.7-10.6', 'TrashIcon')
 export const CopyIcon = glyph('M7 7h9.3v9.3H7zM13 7V3.7H3.7V13H7', 'CopyIcon')
-export const HomeIcon = glyph('M3.5 9.3 10 3.8l6.5 5.5M5.2 8.2v8h9.6v-8', 'HomeIcon')
