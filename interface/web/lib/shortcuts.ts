@@ -2,6 +2,7 @@
 // every shortcut that is live in the dialog of the account menu (`?`).
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { readPref, usePref } from './prefs.js'
 
 export interface Shortcut {
   /** `j`, `Enter`, `mod+k` (Cmd or Ctrl), or two keys in turn: `g i`. */
@@ -11,6 +12,10 @@ export interface Shortcut {
   /** The part of the dialog that lists it. */
   readonly group?: string
 }
+
+/** Whether keys without Ctrl or Cmd do something (WCAG 2.1.4): a choice in Preferences. */
+export const useLetters = () => usePref('letters', true)
+const isLetter = (keys: string): boolean => /^\S( \S)?$/.test(keys)
 
 /** Every live key with what it does; none for a key that an editor handles itself. */
 const live = new Map<Shortcut, (() => void) | undefined>()
@@ -102,6 +107,7 @@ export function useShortcut(
     const listen = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.repeat || !pressed(keys, event)) return
       if (!inFields && typing(event.target)) return
+      if (isLetter(keys) && !readPref('letters', true)) return
       if (!keys.startsWith('mod+') && covered()) return
       event.preventDefault()
       latest.current(event)

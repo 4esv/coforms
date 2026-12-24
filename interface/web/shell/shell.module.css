@@ -344,3 +344,15 @@
     display: none;
   }
 }
+
+.keysHead {
+  display: grid;
+  gap: var(--spacing-2);
+  padding-block-start: var(--spacing-3);
+}
+
+.keysHead p,
+.keys p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}

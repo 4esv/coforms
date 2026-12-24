@@ -15,7 +15,9 @@ import {
 } from 'react'
 import { createRoot } from 'react-dom/client'
 import { movedTo } from './lib/addresses.js'
+import { useDateChoice } from './lib/dates.js'
 import { problemOf } from './lib/errors.js'
+import { usePref } from './lib/prefs.js'
 import { match, navigate, RouterLink, type ScreenProps, usePath } from './lib/router.js'
 import { SessionProvider } from './lib/session.js'
 import { ROUTES } from './routes.js'
@@ -72,7 +74,13 @@ class Fence extends Component<{ readonly children: ReactNode }, { readonly error
 function App(): ReactNode {
   const [theme] = useThemeChoice()
   const path = usePath()
-  const moved = movedTo(new URL(path + window.location.search, window.location.origin))
+  // The start page is a choice of the person (Preferences); a change of the dates draws all again.
+  const [start] = usePref('start', '/inbox')
+  useDateChoice()
+  const moved =
+    path === '/' && window.location.search === ''
+      ? start
+      : movedTo(new URL(path + window.location.search, window.location.origin))
   useEffect(() => {
     if (moved !== undefined) navigate(moved, { replace: true })
   }, [moved])

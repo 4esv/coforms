@@ -12,10 +12,12 @@ import {
 } from '@astryxdesign/core/DropdownMenu'
 import { Icon } from '@astryxdesign/core/Icon'
 import type { ReactNode } from 'react'
+import { to } from '../lib/addresses.js'
 import { useLiveMode, useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
+import { navigate } from '../lib/router.js'
 import { useSession } from '../lib/session.js'
-import { KeyboardIcon, SignOutIcon, SwitchIcon, ThemeIcon } from '../ui/icons.js'
+import { KeyboardIcon, SettingsIcon, SignOutIcon, SwitchIcon, ThemeIcon } from '../ui/icons.js'
 import css from './shell.module.css'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
@@ -106,6 +108,11 @@ export function AccountMenu(props: {
           <DropdownMenuRadioItem value="dark" label="Dark" />
         </DropdownMenuRadioGroup>
       </DropdownMenuSubMenu>
+      <DropdownMenuItem
+        label="Preferences"
+        icon={SettingsIcon}
+        onClick={() => navigate(to.preferences())}
+      />
       <DropdownMenuItem label="Keyboard shortcuts" icon={KeyboardIcon} onClick={props.onKeys} />
       <DropdownMenuDivider />
       <DropdownMenuItem

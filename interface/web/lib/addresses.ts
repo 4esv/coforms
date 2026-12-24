@@ -38,7 +38,8 @@ export const to = {
     const search = new URLSearchParams(query)
     return search.size === 0 ? '/audit' : `/audit?${search}`
   },
-  preferences: (): string => '/preferences',
+  preferences: (part?: string): string =>
+    part === undefined ? '/preferences' : `/preferences/${part}`,
 } as const
 
 /** The present address of an old one, or undefined when the address is a present one. */
