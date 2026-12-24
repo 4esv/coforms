@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { defaultConfig } from './config.js'
-import { oidcConfiguration } from './keycloak.js'
+import { listDirectoryGroups, oidcConfiguration } from './keycloak.js'
 
 // A container calls Keycloak at one address and a browser at another. The
 // server reads the discovery document at the first and still holds it to the
@@ -12,6 +12,25 @@ const PUBLIC = 'http://public.invalid'
 let internal = ''
 
 const server = createServer((request, response) => {
+  const path = request.url?.split('?')[0] ?? ''
+  if (path.endsWith('/token')) {
+    response.end(JSON.stringify({ access_token: 'token', expires_in: 60 }))
+    return
+  }
+  if (path.endsWith('/groups')) {
+    response.end(
+      JSON.stringify([
+        { id: 'gone', name: 'Gone' },
+        { id: 'here', name: 'Here' },
+      ])
+    )
+    return
+  }
+  if (path.endsWith('/members')) {
+    response.statusCode = path.includes('gone') ? 404 : 200
+    response.end(path.includes('gone') ? '{"error":"Could not find group"}' : '[{"id":"ana"}]')
+    return
+  }
   const realm = request.url?.split('/')[2]
   const issuer = `${realm === 'other' ? 'http://elsewhere.invalid' : PUBLIC}/realms/${realm}`
   response.setHeader('content-type', 'application/json')
@@ -41,4 +60,12 @@ test('discovery goes to the internal address and names the public issuer', async
 
 test('discovery refuses a provider that names another issuer', async () => {
   await expect(oidcConfiguration(config('other'))).rejects.toThrow()
+})
+
+test('I10 a group that is deleted while the groups are read holds nobody, and the read goes on', async () => {
+  const groups = await listDirectoryGroups(config('coforms-local'))
+  expect(groups.map(({ id, members }) => [id, members.length])).toEqual([
+    ['gone', 0],
+    ['here', 1],
+  ])
 })

@@ -658,6 +658,8 @@ async function groupMembers(
     { headers: { authorization: `Bearer ${token}` } }
   )
   const body = await response.text()
+  // Somebody deleted the group after it was listed: it holds nobody.
+  if (response.status === 404) return []
   if (!response.ok)
     throw new Error(
       `keycloak: listing the members of ${groupId} failed: ${response.status} ${body}`
