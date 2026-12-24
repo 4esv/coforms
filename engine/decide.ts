@@ -31,6 +31,7 @@ import { type ActorId, createOperation, type Operation, type OperationDeps } fro
 import { createOutboxOperation } from './outbox.js'
 import { alertOwner, UNROUTABLE_QUEUE } from './routing.js'
 import { SEND_BACK_OUTCOME } from './sendBack.js'
+import { routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a decision that leaves the step open (AS-7). */
 export const STEP_DECIDED = 'step.decided@1'
@@ -87,6 +88,8 @@ export function decide(
   const decision: Decision = { actor, outcome, ...note, at }
   const decided = withDecision(round, decision)
   if (outcome !== round.approves || isMet(decided)) {
+    const routing = routeOrRefusal(context.definition, step, instance.values ?? {})
+    if ('refusal' in routing) return refuse(routing.refusal)
     const extra = { ...(said ? { comment: said } : {}), decision: true }
     const closed = closeStep(instance, step, actor, outcome, {}, context, deps, extra, decision)
     return { accepted: true, ...closed }
@@ -152,6 +155,11 @@ export function removeDecider(
       ? createOperation(DECIDER_REMOVED, change, deps, actor)
       : createOutboxOperation(DECIDER_REMOVED, change, alerts, deps, actor)
   if (!isMet(left)) return { instance: removed, operations: [operation] }
+  // A skip condition that gives no answer keeps the step open; the next
+  // decision names the rule (#296).
+  if ('refusal' in routeOrRefusal(context.definition, step, removed.values ?? {})) {
+    return { instance: removed, operations: [operation] }
+  }
   const closed = closeStep(removed, step, actor, round.approves, {}, context, deps, {
     decision: false,
   })
