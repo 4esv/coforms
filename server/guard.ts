@@ -24,25 +24,52 @@ export function ownOrigin(headers: Headers, publicUrl: string): boolean {
   return origin === new URL(publicUrl).origin || new URL(origin).host === headers.get('host')
 }
 
+/**
+ * Read a refused body to its end and keep nothing of it. A browser that is
+ * still sending when the server hangs up shows a network error, not the answer.
+ */
+async function readOut(c: Context, most: number): Promise<void> {
+  try {
+    const reader = c.req.raw.body?.getReader()
+    for (let read = 0; reader !== undefined && read < most; ) {
+      const { done, value } = await reader.read()
+      if (done) return
+      read += value.length
+    }
+    await reader?.cancel()
+  } catch {
+    // The connection is gone, or the limit read the body already.
+  }
+}
+
+/** The one route whose body is a file (ADR 0031). */
+const UPLOAD = /^\/api\/v1\/instances\/[^/]+\/files\/[^/]+$/
+
 /** Mount the limits in front of every route. */
-export function mountGuard(app: Hono): void {
+export function mountGuard(app: Hono, maxFileBytes: number = MAX_BODY_BYTES): void {
   app.use('*', async (c, next) => {
     c.header('x-content-type-options', 'nosniff')
     c.header('x-frame-options', 'DENY')
     c.header('referrer-policy', 'same-origin')
     await next()
   })
-  app.use(
-    '*',
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) =>
-        c.json({ error: `the body is larger than ${MAX_BODY_BYTES / 1024} KiB` }, 413),
-    })
+  const values = bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: (c) => c.json({ error: `the body is larger than ${MAX_BODY_BYTES / 1024} KiB` }, 413),
+  })
+  const file = bodyLimit({
+    maxSize: maxFileBytes,
+    onError: async (c) => {
+      await readOut(c, maxFileBytes * 4)
+      return c.json({ error: `a file has at most ${maxFileBytes / 1024 / 1024} MB` }, 413)
+    },
+  })
+  app.use('*', (c, next) =>
+    c.req.method === 'POST' && UPLOAD.test(c.req.path) ? file(c, next) : values(c, next)
   )
 }
 
-/** How large the log of a demo may grow. The server holds the log in memory, and strangers write it. */
+/** How large the log and the files of a demo may grow. The server holds the log in memory, and strangers write both. */
 export const DEMO_LOG_BYTES = 64 * 1024 * 1024
 const DEMO_SIZE_KEPT_MS = 10_000
 
@@ -55,7 +82,7 @@ export function mountDemoLimit(app: Hono, pool: Pool): void {
     if (Date.now() >= until) {
       until = Date.now() + DEMO_SIZE_KEPT_MS
       const read = await pool.query<{ size: string }>(
-        "select pg_total_relation_size('events') as size"
+        "select pg_total_relation_size('events') + pg_total_relation_size('file_contents') as size"
       )
       size = Number(read.rows[0]?.size ?? 0)
     }

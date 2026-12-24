@@ -290,6 +290,8 @@ export function answerText(
     return parts.join(value.some((entry) => typeof entry === 'object') ? '\n' : ', ')
   }
   if (typeof value === 'object') {
+    // A file with a content (FM-1): its name says it.
+    if ('sha256' in value && typeof value.name === 'string') return value.name
     return Object.entries(value)
       .map(([key, entry]) => `${humanize(key)}: ${answerText(entry, names)}`)
       .join(', ')

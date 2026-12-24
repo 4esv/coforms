@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/file.redacted@1.json",
+  "title": "coforms file.redacted@1 event payload",
+  "description": "The payload of a file.redacted@1 event (D5, FM-1, ADR 0031). A holder of org.redact took the content of a file away for good. The value of the field, its digest and every signature over it stay on the log. A client posts the instance, the field and the reason, and the engine adds the file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "field", "file", "reason"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance (DX-1).",
+      "type": "string"
+    },
+    "field": {
+      "description": "The key of the file field (FM-1).",
+      "type": "string"
+    },
+    "file": {
+      "description": "The id of the file.",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Why the content had to go.",
+      "type": "string"
+    }
+  }
+}

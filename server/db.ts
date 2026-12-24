@@ -24,6 +24,7 @@ import {
   type JsonValue,
   parse,
 } from '../engine/definition.js'
+import { FILE_REDACTED } from '../engine/files.js'
 import { DEFINITION_PUBLISHED, FLOW_TITLE, type Flow, publishedByHash } from '../engine/flow.js'
 import { GRANT_CHANGE_TYPE, grantsOf } from '../engine/grants.js'
 import {
@@ -729,7 +730,11 @@ export async function appendSeedRun(
   pool: Pool,
   operations: readonly Operation[],
   records: readonly NewSeedRecord[],
-  options: { readonly history?: boolean } = {}
+  options: {
+    readonly history?: boolean
+    /** What goes into the store with the run, or not at all: the files of the demo. */
+    readonly beside?: (client: PoolClient) => Promise<void>
+  } = {}
 ): Promise<SeedAppendResult> {
   const client = await pool.connect()
   try {
@@ -758,6 +763,7 @@ export async function appendSeedRun(
         [record.profile, record.kind, record.id, record.createdAt]
       )
     }
+    await options.beside?.(client)
     await client.query('commit')
     return { operations: operations.length, records: records.length }
   } catch (error) {
@@ -2475,6 +2481,11 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
     }
     return
   }
+  if (event.type === FILE_REDACTED) {
+    // The one content that the log takes away (D5); a rebuild and a restore find it gone.
+    await client.query('delete from file_contents where id = $1', [event.payload.file])
+    return
+  }
   if (event.type === SEED_CLEARED_TYPE) {
     // The records are already marked cleared in the same transaction (DE-4).
     // Remove their projections again, so a live append and a rebuild agree.
@@ -3271,9 +3282,27 @@ function isMissingTable(error: unknown): boolean {
 // restored store answers exactly like the one that was backed up. Sessions and
 // sign-in attempts expire and are not part of a backup (ADR 0013).
 
-/** The content of one backup file, format 1. */
+/** One file with its content, as a backup carries it (ADR 0031). */
+export type FileBackup = {
+  readonly id: string
+  readonly instanceId: string
+  readonly field: string
+  readonly name: string
+  readonly type: string
+  readonly size: number
+  readonly sha256: string
+  readonly uploadedBy: string | null
+  readonly uploadedAt: number
+  /** The bytes in base64; absent when the content was removed. */
+  readonly content?: string
+}
+
+/**
+ * The content of one backup file. Format 2 adds the files, so that an older
+ * CoForms, which would lose them, refuses it. A store without files writes 1.
+ */
 export type StoreBackup = {
-  readonly format: 1
+  readonly format: 1 | 2
   /** The CoForms version that wrote the file. */
   readonly version: string
   /** When the backup was taken, in milliseconds since the epoch. */
@@ -3281,7 +3310,11 @@ export type StoreBackup = {
   readonly events: readonly Event[]
   readonly seedRecords: readonly SeedRecordRow[]
   readonly outboxDelivery: readonly OutboxDelivery[]
+  readonly files?: readonly FileBackup[]
 }
+
+/** The most file content that one JSON file carries; a larger store needs pg_dump. */
+const MAX_BACKUP_FILES = 256 * 1024 * 1024
 
 /** One row of `seed_records`, as a backup carries it (DE-4). */
 export type SeedRecordRow = {
@@ -3310,9 +3343,10 @@ export async function exportStore(
       cleared_at: string | null
     }>('select profile, kind, id, created_at, cleared_at from seed_records order by 1, 2, 3')
     const outboxDelivery = await readOutboxDelivery(client)
+    const files = await readFileBackup(client)
     await client.query('commit')
     return {
-      format: 1,
+      format: files.length === 0 ? 1 : 2,
       version,
       takenAt,
       events,
@@ -3324,6 +3358,7 @@ export async function exportStore(
         clearedAt: row.cleared_at === null ? null : Number(row.cleared_at),
       })),
       outboxDelivery,
+      ...(files.length === 0 ? {} : { files }),
     }
   } catch (error) {
     await client.query('rollback').catch(() => undefined)
@@ -3333,6 +3368,42 @@ export async function exportStore(
   }
 }
 
+/** Every file with its content, or an error when they do not fit into one JSON file. */
+async function readFileBackup(client: PoolClient): Promise<readonly FileBackup[]> {
+  const total = await client.query<{ size: string }>(
+    'select coalesce(sum(size), 0) as size from files'
+  )
+  if (Number(total.rows[0]?.size ?? 0) > MAX_BACKUP_FILES) {
+    throw new Error(
+      'the attached files are too large for one JSON file; back the database up with pg_dump (docs/operations.md)'
+    )
+  }
+  const found = await client.query<{
+    id: string
+    instance_id: string
+    field: string
+    name: string
+    type: string
+    size: string
+    sha256: string
+    uploaded_by: string | null
+    uploaded_at: string
+    bytes: Uint8Array | null
+  }>('select f.*, c.bytes from files f left join file_contents c on c.id = f.id order by f.id')
+  return found.rows.map((row) => ({
+    id: row.id,
+    instanceId: row.instance_id,
+    field: row.field,
+    name: row.name,
+    type: row.type,
+    size: Number(row.size),
+    sha256: row.sha256,
+    uploadedBy: row.uploaded_by,
+    uploadedAt: Number(row.uploaded_at),
+    ...(row.bytes === null ? {} : { content: Buffer.from(row.bytes).toString('base64') }),
+  }))
+}
+
 /**
  * Load a backup into an empty store and rebuild the projections (DE-5). A
  * store that already holds an event refuses the restore: the log is
@@ -3340,7 +3411,8 @@ export async function exportStore(
  * numbers and operation IDs, so every reference by `seq` stays valid.
  */
 export async function importStore(pool: Pool, backup: StoreBackup): Promise<number> {
-  if (backup.format !== 1) throw new Error(`unknown backup format ${String(backup.format)}`)
+  if (backup.format !== 1 && backup.format !== 2)
+    throw new Error(`unknown backup format ${String(backup.format)}`)
   const client = await pool.connect()
   try {
     await client.query('begin')
@@ -3368,6 +3440,29 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
          on conflict (profile, kind, id) do update set created_at = excluded.created_at, cleared_at = excluded.cleared_at`,
         [record.profile, record.kind, record.id, record.createdAt, record.clearedAt]
       )
+    }
+    for (const file of backup.files ?? []) {
+      await client.query(
+        `insert into files (id, instance_id, field, name, type, size, sha256, uploaded_by, uploaded_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          file.id,
+          file.instanceId,
+          file.field,
+          file.name,
+          file.type,
+          file.size,
+          file.sha256,
+          file.uploadedBy,
+          file.uploadedAt,
+        ]
+      )
+      if (file.content !== undefined) {
+        await client.query('insert into file_contents (id, bytes) values ($1, $2)', [
+          file.id,
+          Buffer.from(file.content, 'base64'),
+        ])
+      }
     }
     // One transaction with the events: a worker never sees the messages of the
     // past without the record of what was sent or suppressed (I3, SE-1).

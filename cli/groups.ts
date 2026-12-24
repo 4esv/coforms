@@ -19,6 +19,8 @@ import {
   dryRunFlow,
   exportFlowUrl,
   type FlowPerformance,
+  type InstanceView,
+  listFiles,
   listInstanceReaders,
   listInstances,
   listUsers,
@@ -37,6 +39,7 @@ import {
   type SubmissionFilter,
 } from '../interface/client/client.js'
 import { type Args, flag, has, optionalFlag, report, required } from './args.js'
+import { download, filesText, withUploads } from './files.js'
 import { FLOW_SUFFIX, readFlowFile, slugOfFile } from './flowfile.js'
 import { typesOf } from './flowtypes.js'
 import {
@@ -68,8 +71,11 @@ const USAGE = {
   grantList: 'grant list <resource>',
   grantRevoke: 'grant revoke <principal> <scope[,scope]> <resource>',
   instanceStart: 'instance start <slug> --data <file>',
-  instanceEdit: 'instance edit <id> --data <file>',
-  instanceSubmit: 'instance submit <id> [--data <file>]',
+  instanceEdit: 'instance edit <id> [--data <file>] [--set <field>=<value>]...',
+  instanceSubmit: 'instance submit <id> [--data <file>] [--set <field>=<value>]...',
+  instanceFiles: 'instance files <id>',
+  instanceFile: 'instance file <id> <field> [--output <file>]',
+  instanceRedact: 'instance redact-file <id> <field> --reason <text>',
   instanceList: 'instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]',
   instanceShow: 'instance show <id>',
   instanceComment:
@@ -496,7 +502,33 @@ export async function runInstanceGroup(
     report(json, { ok: true, instanceId, ...conversation }, conversationText(conversation))
     return 0
   }
+  if (action === 'files') {
+    await session(args, env)
+    const { items } = await listFiles(instanceId)
+    report(json, { ok: true, instanceId, items }, filesText(items))
+    return 0
+  }
   const current = await session(args, env)
+  if (action === 'file') {
+    const field = required(args.positionals[3], USAGE.instanceFile)
+    const token = current.credential.accessToken
+    const { path, file } = await download(
+      instanceId,
+      field,
+      token,
+      optionalFlag(args, '--output'),
+      cwd
+    )
+    report(json, { ok: true, path, ...file }, `saved ${path}`)
+    return 0
+  }
+  if (action === 'redact-file') {
+    const field = required(args.positionals[3], USAGE.instanceRedact)
+    const reason = flag(args, '--reason', USAGE.instanceRedact)
+    const event = await postIntent(current, 'file.redacted@1', { instanceId, field, reason })
+    report(json, { ok: true, event }, `removed the content of ${field} from ${instanceId}`)
+    return 0
+  }
   if (action === 'comment') {
     const text = required(args.positionals[3], USAGE.instanceComment)
     // `@Priya Raman` names a person by the name the server knows them by.
@@ -522,15 +554,18 @@ export async function runInstanceGroup(
     return 0
   }
   if (action === 'edit') {
-    const values = readValues(cwd, flag(args, '--data', USAGE.instanceEdit))
+    if (!has(args, '--data') && !has(args, '--set')) {
+      throw new Error(`usage: coforms ${USAGE.instanceEdit}`)
+    }
+    const { fields } = await currentInstance(instanceId)
+    const values = await formValues(instanceId, fields, args, cwd)
     const event = await postIntent(current, 'draft.edited@1', { instanceId, values })
     report(json, { ok: true, event }, `edited ${instanceId}`)
     return 0
   }
   const view = await currentInstance(instanceId)
   if (action === 'submit') {
-    const dataFile = optionalFlag(args, '--data')
-    const values = dataFile === undefined ? {} : readValues(cwd, dataFile)
+    const values = await formValues(instanceId, view.fields, args, cwd)
     const event = await postIntent(current, 'instance.submitted@1', {
       instanceId,
       version: view.version,
@@ -567,6 +602,21 @@ export async function runInstanceGroup(
     return 0
   }
   throw new Error(`unknown instance command: ${action ?? ''}`.trim())
+}
+
+/** The values of `--data` and `--set`, which wins. A file field takes `@path` and uploads it (ADR 0031). */
+async function formValues(
+  instanceId: string,
+  fields: InstanceView['fields'],
+  args: Args,
+  cwd: string
+): Promise<Record<string, unknown>> {
+  const dataFile = optionalFlag(args, '--data')
+  const values = {
+    ...(dataFile === undefined ? {} : readValues(cwd, dataFile)),
+    ...valuesOf(args.flags.get('--set') ?? [], fields),
+  }
+  return withUploads(instanceId, fields, values, cwd)
 }
 
 /** The inbox tab of `task list`: `--mine` by default (S09, VT-1). */
@@ -639,11 +689,7 @@ export async function runTaskGroup(
       report(json, { ok: true, event }, `sent ${instanceId} back to ${to}`)
       return 0
     }
-    const dataFile = optionalFlag(args, '--data')
-    const values = {
-      ...(dataFile === undefined ? {} : readValues(cwd, dataFile)),
-      ...valuesOf(args.flags.get('--set') ?? [], view.fields),
-    }
+    const values = await formValues(instanceId, view.fields, args, cwd)
     const asField = view.editable.includes('comment')
     const event = await postIntent(current, 'step.completed@1', {
       instanceId,

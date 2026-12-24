@@ -48,6 +48,7 @@ import { type FlowDefinition, type FlowStep, type JsonValue, parse } from '../en
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
 import { dryRun } from '../engine/dryrun.js'
 import { classifyChange, type DefinitionChange } from '../engine/edit.js'
+import { fileIds } from '../engine/files.js'
 import {
   changeTitle,
   createFlow,
@@ -175,6 +176,7 @@ import {
   useDirectoryPool,
 } from './directory.js'
 import type { Door } from './door.js'
+import { maxFileBytes, mountFiles, readStoredFiles } from './files.js'
 import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
@@ -267,7 +269,7 @@ type Auth =
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
   mountRequestNumbers(app, pool)
-  mountGuard(app)
+  mountGuard(app, maxFileBytes(config))
   if (isDemo(config)) {
     useDirectoryPool(config, pool)
     mountDemoLimit(app, pool)
@@ -1777,12 +1779,15 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     tell: hub.tell,
     apply: (c, principal, intent, before) =>
       serveOperation(c, pool, config, { principal }, intent, before),
+    resolver: (log, instance) =>
+      resolverForRequest(config, pool, log, instance.starter, instance.values ?? {}),
     body: readJsonObject,
   }
   mountSearch(app, door)
   mountNotifications(app, door)
   mountViews(app, door)
   mountBulk(app, door)
+  mountFiles(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 
@@ -1886,6 +1891,11 @@ async function serveOperation(
   const person = COMMENT_TYPES.has(String(body.type)) ? await personSource(pool, log) : undefined
   const payload = isRecord(intent.payload) ? intent.payload : {}
   const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
+  // What a client puts into a file field is checked against what the store holds (FM-4, ADR 0031).
+  const files =
+    isRecord(payload.values) && fileIds(payload.values).length > 0
+      ? await readStoredFiles(pool, acted[0])
+      : undefined
   // The append lands only on the state the engine decided on (I5, ADR 0017).
   // When another action on the instance landed first, the engine decides
   // again: two decisions on a group step both land, and a second claim is
@@ -1904,6 +1914,7 @@ async function serveOperation(
       const resolved = resolveClientOperation(
         {
           sources,
+          ...(files === undefined ? {} : { files }),
           log: decided,
           principal: auth.principal,
           grants: grantsFor(decided, auth.principal),

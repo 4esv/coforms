@@ -86,6 +86,12 @@ export type DirectoryConfig = {
   readonly syncSeconds: number
 }
 
+/** The files that people attach (FM-1, ADR 0031). */
+export type FilesConfig = {
+  /** The largest file, in megabytes. A proxy in front of the server needs the same limit. */
+  readonly maxMegabytes: number
+}
+
 /**
  * One connector secret (SE-6, SE-7, ADR 0015). A connector on the log names
  * it; the value stays in the configuration. An HTTP secret goes only to
@@ -113,6 +119,7 @@ export type Config = {
   readonly session: SessionConfig
   readonly mail: MailConfig
   readonly directory: DirectoryConfig
+  readonly files: FilesConfig
   /** `[connectorSecrets.<name>]`, or `COFORMS_CONNECTOR_SECRETS` as JSON. */
   readonly connectorSecrets: Readonly<Record<string, ConnectorSecret>>
   readonly logLevel: string
@@ -152,6 +159,9 @@ export const defaultConfig: Config = {
   directory: {
     syncSeconds: 300,
   },
+  files: {
+    maxMegabytes: 20,
+  },
   connectorSecrets: {},
   logLevel: 'info',
 }
@@ -178,6 +188,7 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
   '--smtp-url': ['mail', 'smtpUrl'],
   '--mail-from': ['mail', 'from'],
   '--directory-sync-seconds': ['directory', 'syncSeconds'],
+  '--files-max-megabytes': ['files', 'maxMegabytes'],
 }
 
 /** The environment variables that name a configuration value, and the key they set. */
@@ -202,6 +213,7 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_SMTP_URL: ['mail', 'smtpUrl'],
   COFORMS_MAIL_FROM: ['mail', 'from'],
   COFORMS_DIRECTORY_SYNC_SECONDS: ['directory', 'syncSeconds'],
+  COFORMS_FILES_MAX_MEGABYTES: ['files', 'maxMegabytes'],
 }
 
 /** The deprecated OIDC names that an existing Compose file and unit may still carry. */
@@ -242,6 +254,9 @@ type Draft = {
   }
   directory: {
     syncSeconds: number
+  }
+  files: {
+    maxMegabytes: number
   }
   connectorSecrets: Record<string, unknown>
 }
@@ -448,6 +463,11 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
     draft.directory.syncSeconds = numberValue(directory.syncSeconds, draft.directory.syncSeconds)
   }
 
+  const files = section(values.files)
+  if (files !== undefined) {
+    draft.files.maxMegabytes = numberValue(files.maxMegabytes, draft.files.maxMegabytes)
+  }
+
   // A later source replaces a secret of the same name as a whole, so a header
   // never pairs with the origin of another source.
   Object.assign(draft.connectorSecrets, section(values.connectorSecrets))
@@ -485,6 +505,7 @@ function draftOf(config: Config): Draft {
     session: { ...config.session },
     mail: { ...config.mail },
     directory: { ...config.directory },
+    files: { ...config.files },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }
@@ -521,6 +542,9 @@ function finalize(draft: Draft): Config {
     },
     directory: {
       syncSeconds: nonNegativeNumber(draft.directory.syncSeconds, 'directory.syncSeconds'),
+    },
+    files: {
+      maxMegabytes: positiveNumber(draft.files.maxMegabytes, 'files.maxMegabytes'),
     },
     connectorSecrets: Object.fromEntries(
       Object.entries(draft.connectorSecrets).map(([name, value]) => [name, secretOf(name, value)])
@@ -576,6 +600,7 @@ function tomlOf(config: Config): Record<string, unknown> {
     session: { ...config.session },
     mail: { ...config.mail },
     directory: { ...config.directory },
+    files: { ...config.files },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }

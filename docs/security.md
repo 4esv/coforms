@@ -17,7 +17,7 @@ Browser sessions are server-side, with an idle limit (30 minutes by default) and
 A server with `identity.provider = "demo"` has no real sign-in ([The demo server](demo.md)). Every visitor can act as every demo person, the administrator included. Use it for evaluation only and keep real data out of it.
 
 - The server refuses the demo directory on a database that Keycloak people have used, and refuses Keycloak on a demo database. Nobody can open a real installation this way.
-- A demo takes people with addresses of example domains only, such as `name@example.org`, so nobody can make it write to a stranger. Its log stops at 64 MiB, and the server then refuses writes until the owner starts it again from nothing.
+- A demo takes people with addresses of example domains only, such as `name@example.org`, so nobody can make it write to a stranger. Its log and its files stop at 64 MiB, and the server then refuses writes until the owner starts it again from nothing.
 - `identity.demoKey` keeps strangers out of a public demo. The server compares it in constant time and never logs it, and the cookie holds a proof, not the key. A key in a link still shows in the access log of a reverse proxy, so treat it as a door code and not as a password.
 - A choice of person is a write: the server refuses it from another origin, and a switch needs the CSRF token of the session it ends. Everything after the choice is authorized as in any installation.
 
@@ -39,13 +39,19 @@ Whoever may read a submission reads its comments. A comment for the people who d
 
 Every rule and every validation runs again on the server at each submission. The read of a submission leaves out the fields that its open step does not show. That is a matter of layout and not of secrecy yet: whoever may read a submission can print the form of any of its steps and read its events, with their values and comments. A step completion records only the values of the fields the step made editable.
 
-The interface page has a content security policy: it runs the scripts of its own server, talks to no other host and is shown in no frame. A return path after a sign-in never leaves the server, and a body holds at most 1 MiB.
+The interface page has a content security policy: it runs the scripts of its own server, talks to no other host and is shown in no frame. A return path after a sign-in never leaves the server, and a body holds at most 1 MiB, except the upload of a file.
+
+## Files
+
+What a person attaches is untrusted. The server reads the type from the first bytes, takes only a short list of types, and refuses a file whose name says something else. No HTML, SVG, script, program or document with macros is taken. A file is served as a download, with `nosniff`, no cache and a policy that runs no script; only a PDF or an image can be shown in the browser. CoForms does not scan for malware, and it stores a content in the database as it came (ADR 0031).
+
+Whoever reads the field reads the file, and nobody else does: a field that a person may not see answers as if it held none. A client can only put a file into a field that was uploaded for that field of that request.
 
 ## The log
 
 Every change is attributed, versioned and appended to one log in one global order. Nothing is edited in place and nothing is deleted: an undo adds a compensating event. The log is the audit record, and the timeline and the change feed are views of it. Reads of the log are authorized per event: a person reads the events of the instances they may read, the configuration changes of the flows they may follow, and everything with `org.grants`.
 
-The one exception the design reserves is **redaction**: a legal deletion is a redaction event that requires `org.redact`, is attributed, and is not reversible. The event type is defined; no command or route issues it yet.
+The one exception the design reserves is **redaction**: a legal deletion is a redaction event that requires `org.redact`, is attributed, and is not reversible. One kind exists: `file.redacted@1` removes the content of an attached file and keeps its name and digest (`coforms instance redact-file`).
 
 ## Signatures
 
