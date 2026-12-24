@@ -47,6 +47,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Fixed
 
 - A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
+### Added
+
+- The submissions page `/?submissions=1` shows where every submission stands: a list across the forms with the route, who each one waits on, how long and the due time, filtered by state, form, person and text, and a live board for one form with the count, the median time, the oldest and the overdue of each step and a sentence that names the step that holds it up (#292, VT-7, A4).
+- `GET /api/v1/instances` lists the submissions the caller may read, in pages and with the count of each state, and `GET /api/v1/flows/{slug}/board` answers the numbers of each step. Every row is authorized before it is counted, and a draft shows to its starter alone. `coforms instance list` prints the list (#292, VT-7, VT-4, I8, DX-3).
+
+### Changed
+
+- `coforms instance start` gives a submission a random id instead of a time-ordered one, so its short number differs from the others of the same hour (#292, DX-3).
 
 ## [0.1.0] - 2026-12-23
 
