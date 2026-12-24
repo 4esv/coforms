@@ -1,0 +1,120 @@
+.part {
+  padding-block-start: var(--spacing-4);
+}
+
+.rows {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-4);
+  min-block-size: 52px;
+  padding-block: var(--spacing-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.rowName {
+  display: grid;
+}
+
+.about {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+  line-height: 1.45;
+}
+
+.rowName .about {
+  max-inline-size: 60ch;
+}
+
+.control {
+  min-inline-size: 0;
+  max-inline-size: 280px;
+}
+
+.saved {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+}
+
+.profile {
+  margin: 0;
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.profile > div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: var(--spacing-4);
+}
+
+.profile dt {
+  color: var(--color-text-secondary);
+}
+
+.profile dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kinds {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.kinds :is(th, td) {
+  padding-block: var(--spacing-2);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  font-weight: var(--font-weight-normal);
+}
+
+.kinds thead th {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.kinds :is(th, td):not(:first-child) {
+  inline-size: 110px;
+  padding-inline-start: var(--spacing-3);
+}
+
+.kindName {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+.kinds th > .about {
+  display: block;
+}
+
+.refused {
+  display: block;
+  margin-block-start: var(--spacing-2);
+}
+
+@media (width < 768px) {
+  .row:has([role="radiogroup"], [role="combobox"]) {
+    grid-template-columns: 1fr auto;
+    padding-block: var(--spacing-3);
+  }
+
+  .row:has([role="radiogroup"], [role="combobox"]) .control {
+    grid-column: 1 / -1;
+    max-inline-size: none;
+  }
+
+  .kinds :is(th, td):not(:first-child) {
+    inline-size: 72px;
+  }
+
+  .kinds tbody td {
+    block-size: 56px;
+  }
+}
