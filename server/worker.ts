@@ -31,9 +31,10 @@ import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
 import type { Config } from './config.js'
-import { type ConnectorConfig, callConnector, egressOf, readConnectors } from './connectors.js'
+import { callConnector, egressOf, readConnectors } from './connectors.js'
 import { appendOperation, createPool, fireDueTimers } from './db.js'
 import { listDirectoryGroups } from './directory.js'
+import { DEMO_CALLS_NOTHING } from './egress.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
 import { syncDirectory } from './sync.js'
 
@@ -127,7 +128,7 @@ async function scheduledSync(pool: Pool, config: Config, stopped: () => boolean)
 /** Claim and deliver the due outbox rows until `stopped` (SE-1, I3). */
 async function run(
   pool: Pool,
-  config: ConnectorConfig,
+  config: Config,
   mailer: Mailer | undefined,
   groupMembers: () => Promise<ReadonlyMap<string, readonly string[]>>,
   stopped: () => boolean
@@ -171,8 +172,17 @@ async function run(
   }
 }
 
+/** Mark a call that this server never makes: nobody tries it again (ID-7). */
+async function markSuppressed(pool: Pool, id: string, reason: string): Promise<void> {
+  await pool.query(
+    `update outbox set status = 'suppressed', attempts = attempts + 1, last_error = $2
+     where id = $1 and status = 'sending'`,
+    [id, reason]
+  )
+}
+
 /** Make one claimed connector call, record it on the log and settle the row (SE-6, I3, I13). */
-async function deliverCall(pool: Pool, config: ConnectorConfig, row: OutboxRow): Promise<void> {
+async function deliverCall(pool: Pool, config: Config, row: OutboxRow): Promise<void> {
   const step = typeof row.payload.step === 'string' ? row.payload.step : undefined
   const params = row.payload.params
   const outcome = await callConnector(
@@ -182,6 +192,7 @@ async function deliverCall(pool: Pool, config: ConnectorConfig, row: OutboxRow):
       name: row.effect,
       params: typeof params === 'object' && params !== null ? { ...params } : {},
       idempotencyKey: row.id,
+      publicUrl: config.publicUrl,
     },
     undefined,
     egressOf(config)
@@ -189,7 +200,8 @@ async function deliverCall(pool: Pool, config: ConnectorConfig, row: OutboxRow):
   const time = Date.now()
   await appendOperation(
     pool,
-    callRecord(`call:${row.id}:${row.attempts + 1}`, {
+    // The time is part of the id: a call that a person sends again counts from one.
+    callRecord(`call:${row.id}:${row.attempts + 1}:${time}`, {
       instanceId: row.instanceId,
       step,
       operation: row.effect,
@@ -198,6 +210,8 @@ async function deliverCall(pool: Pool, config: ConnectorConfig, row: OutboxRow):
     })
   )
   if (outcome === SENT_OUTCOME) await markSent(pool, row.id, time)
+  // A demo never sends it, so trying again would only fill the log.
+  else if (outcome === DEMO_CALLS_NOTHING) await markSuppressed(pool, row.id, outcome)
   else await markFailed(pool, row, outcome, time)
   process.stderr.write(`coforms worker: ${row.effect} ${row.id}: ${outcome}\n`)
 }

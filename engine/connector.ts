@@ -7,6 +7,7 @@
 // (server/connectors.ts) does the calls.
 
 import { authorize, type Grant } from './authorize.js'
+import { submissionNumber } from './board.js'
 import { type ConditionData, evaluate } from './condition.js'
 import { configOperation, configType } from './config.js'
 import type { FlowStep } from './definition.js'
@@ -41,6 +42,8 @@ export type HttpOperation = {
   readonly method: HttpMethod
   /** Appended to the connector's URL. */
   readonly path: string
+  /** The names of the parameters it takes, for whoever maps a form to them. */
+  readonly params?: readonly string[]
   readonly timeoutMs: number
 }
 
@@ -55,6 +58,8 @@ export type SqlOperation = {
 
 export type HttpConnector = {
   readonly name: string
+  /** What the connector is for, in the words of the administrator. */
+  readonly purpose?: string
   readonly kind: 'http'
   readonly url: string
   /** The name of a secret in the installation configuration, never its value. */
@@ -64,6 +69,7 @@ export type HttpConnector = {
 
 export type SqlConnector = {
   readonly name: string
+  readonly purpose?: string
   readonly kind: 'sql'
   readonly dialect: SqlDialect
   /** The secret that holds the database URL, with its user and password. */
@@ -85,6 +91,7 @@ export class ConnectorRefused extends Error {
 
 const CONNECTOR_NAME = /^[a-z][a-z0-9-]{0,62}$/
 const OPERATION_NAME = /^[a-z][a-z0-9_-]{0,62}$/
+const PARAMETER_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,62}$/
 
 /**
  * Read one connector definition. The keys are closed: an unknown key is
@@ -97,7 +104,7 @@ export function parseConnector(name: unknown, value: unknown): Connector {
   }
   const kind = (value as { readonly kind?: unknown } | null | undefined)?.kind
   if (kind === 'sql') return parseSqlConnector(name, value)
-  const source = closed(value, 'definition', ['kind', 'url', 'secret', 'operations'])
+  const source = closed(value, 'definition', ['kind', 'purpose', 'url', 'secret', 'operations'])
   if (source.kind !== 'http') {
     throw new ConnectorRefused("definition.kind: the kind must be 'http' or 'sql'")
   }
@@ -106,6 +113,7 @@ export function parseConnector(name: unknown, value: unknown): Connector {
   const operations = parseOperations(source.operations, parseHttpOperation)
   return {
     name,
+    ...parsePurpose(source.purpose),
     kind: 'http',
     url,
     ...(secret === undefined ? {} : { secret }),
@@ -114,7 +122,7 @@ export function parseConnector(name: unknown, value: unknown): Connector {
 }
 
 function parseSqlConnector(name: string, value: unknown): SqlConnector {
-  const source = closed(value, 'definition', ['kind', 'dialect', 'secret', 'operations'])
+  const source = closed(value, 'definition', ['kind', 'purpose', 'dialect', 'secret', 'operations'])
   const dialect = SQL_DIALECTS.find((candidate) => candidate === source.dialect)
   if (dialect === undefined) {
     throw new ConnectorRefused(
@@ -125,7 +133,22 @@ function parseSqlConnector(name: string, value: unknown): SqlConnector {
   const operations = parseOperations(source.operations, (operation, path) =>
     parseSqlOperation(operation, path, dialect)
   )
-  return { name, kind: 'sql', dialect, secret, operations }
+  return {
+    name,
+    ...parsePurpose(source.purpose),
+    kind: 'sql',
+    dialect,
+    secret,
+    operations,
+  }
+}
+
+function parsePurpose(value: unknown): { readonly purpose?: string } {
+  if (value === undefined) return {}
+  if (typeof value !== 'string' || value.trim() === '' || value.length > 200) {
+    throw new ConnectorRefused('definition.purpose: say in 1 to 200 characters what it is for')
+  }
+  return { purpose: value.trim() }
 }
 
 function parseSecretName(value: unknown): string {
@@ -165,7 +188,7 @@ function parseUrl(value: unknown): string {
 }
 
 function parseHttpOperation(value: unknown, path: string): HttpOperation {
-  const source = closed(value, path, ['name', 'access', 'method', 'path', 'timeoutMs'])
+  const source = closed(value, path, ['name', 'access', 'method', 'path', 'params', 'timeoutMs'])
   const { name, access, timeoutMs } = parseOperation(source, path)
   const method = HTTP_METHODS.find((candidate) => candidate === source.method)
   if (method === undefined) {
@@ -175,7 +198,28 @@ function parseHttpOperation(value: unknown, path: string): HttpOperation {
   if (typeof route !== 'string' || !route.startsWith('/') || /[?#\s\\]/.test(route)) {
     throw new ConnectorRefused(`${path}.path: a path starts with / and holds no query or fragment`)
   }
-  return { name, access, method, path: route, timeoutMs }
+  const params = source.params
+  if (
+    params !== undefined &&
+    !(
+      Array.isArray(params) &&
+      params.length <= 50 &&
+      params.every((entry) => typeof entry === 'string' && PARAMETER_NAME.test(entry)) &&
+      new Set(params).size === params.length
+    )
+  ) {
+    throw new ConnectorRefused(
+      `${path}.params: list each parameter once; a name is letters, digits, _, . and -`
+    )
+  }
+  return {
+    name,
+    access,
+    method,
+    path: route,
+    ...(params === undefined || params.length === 0 ? {} : { params: params as string[] }),
+    timeoutMs,
+  }
 }
 
 function parseSqlOperation(value: unknown, path: string, dialect: SqlDialect): SqlOperation {
@@ -285,6 +329,12 @@ export function connectorsOf(log: Log): ReadonlyMap<string, Connector> {
   return connectors
 }
 
+/**
+ * How the engine writes the address of a page: it knows the page and not where
+ * the installation stands. The executor puts the public URL in its place.
+ */
+export const PAGE_PREFIX = 'coforms:/?'
+
 /** The prefix that marks an outbox entry as a connector call. */
 const OUTBOX_PREFIX = 'connector:'
 
@@ -306,7 +356,8 @@ export function parseCallName(
 /**
  * The outbox entries of the calls that a step makes when it completes (SE-7,
  * I2). Each parameter is a JSON Logic expression over the instance's values and
- * the `context` root. A parameter that reads data the instance does not have is
+ * the `context` root: the step, its outcome, the person, and which submission
+ * of which form it is. A parameter that reads data the instance does not have is
  * left out, so the call records that it is missing and no person's step fails.
  */
 export function callEntries(
@@ -316,10 +367,32 @@ export function callEntries(
     readonly values: ConditionData
     readonly user: ActorId
     readonly outcome?: string
+    /** The slug of the flow. */
+    readonly form?: string
   }
 ): readonly OutboxEntry[] {
-  const { instanceId, values, user, outcome } = context
-  const data = { ...values, context: { step: step.key, user } }
+  const { instanceId, values, user, outcome, form } = context
+  const data = {
+    ...values,
+    context: {
+      step: step.key,
+      user,
+      // The request form has one way to complete.
+      outcome: outcome ?? 'submit',
+      ...(form === undefined ? {} : { form }),
+      ...(instanceId === undefined
+        ? {}
+        : {
+            submission: instanceId,
+            number: submissionNumber(instanceId),
+            ...(form === undefined
+              ? {}
+              : {
+                  link: `${PAGE_PREFIX}${new URLSearchParams({ flow: form, instance: instanceId })}`,
+                }),
+          }),
+    },
+  }
   return (step.calls ?? [])
     .filter(
       (call) =>

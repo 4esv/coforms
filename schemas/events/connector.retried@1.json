@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/connector.retried@1.json",
+  "title": "coforms connector.retried@1 event payload",
+  "description": "The payload of a connector.retried@1 event (SE-6, I14, ADR 0023). A person sent a call that failed again: the event names the instance, the outbox row that the worker takes up and the operation. Each attempt is its own connector.called@1 event.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "callId", "operation"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance that caused the call (DX-1).",
+      "type": "string"
+    },
+    "callId": {
+      "description": "The id of the outbox row, which is the idempotency key of the call (I3).",
+      "type": "string"
+    },
+    "operation": {
+      "description": "The operation in the outbox, as connector:<connector>.<operation>.",
+      "type": "string"
+    }
+  }
+}

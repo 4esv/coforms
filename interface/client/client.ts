@@ -141,6 +141,7 @@ export type ConnectorDefinition = HttpConnectorDefinition | SqlConnectorDefiniti
 
 export interface HttpConnectorDefinition {
   readonly kind: string
+  readonly purpose?: string
   readonly url: string
   readonly secret?: string
   readonly operations: readonly Record<string, unknown>[]
@@ -148,6 +149,7 @@ export interface HttpConnectorDefinition {
 
 export interface SqlConnectorDefinition {
   readonly kind: string
+  readonly purpose?: string
   readonly dialect: string
   readonly secret: string
   readonly operations: readonly Record<string, unknown>[]
@@ -462,6 +464,66 @@ export interface TimelineCall {
   readonly operation: string
   readonly time: number
   readonly outcome: string
+}
+
+/**
+ * One call to another system that an instance caused (SE-6).
+ */
+export interface InstanceCall {
+  readonly id: string
+  readonly operation: string
+  readonly step?: string
+  readonly status: string
+  readonly attempts: number
+  readonly lastError?: string
+  readonly createdAt: number
+  readonly sentAt?: number
+}
+
+/**
+ * One operation as a builder chooses it.
+ */
+export interface ConnectorChoice {
+  readonly name: string
+  readonly access: string
+  readonly parameters: readonly string[]
+}
+
+/**
+ * One recorded call of a connector (I13).
+ */
+export interface ConnectorCall {
+  readonly operation: string
+  readonly at: number
+  readonly outcome: string
+  readonly instanceId?: string
+  readonly flow?: string
+}
+
+/**
+ * One connector. The definition, the state of its secret and the last calls are present only
+ * for a reader with `org.connectors`.
+ */
+export interface Connection {
+  readonly name: string
+  readonly kind: string
+  readonly purpose?: string
+  readonly operations: readonly ConnectorChoice[]
+  readonly definition?: ConnectorDefinition
+  readonly secretReady?: boolean
+  readonly calls?: readonly ConnectorCall[]
+}
+
+/**
+ * The parameters of a try. `user` is the signed-in person unless it is given.
+ */
+export interface ConnectorTryRequest {
+  readonly params?: Record<string, unknown>
+}
+
+export interface ConnectorTryAnswer {
+  readonly outcome: string
+  readonly answer?: Record<string, unknown>
 }
 
 /**
@@ -1578,6 +1640,16 @@ export function instancePdfUrl(instanceId: string, step?: string): string {
   return `${configured().baseUrl}/api/v1/instances/${instanceId}/pdf${search}`
 }
 
+export async function listConnectors(): Promise<readonly Connection[]> {
+  const url = `${configured().baseUrl}/api/v1/connectors`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as readonly Connection[]
+}
+
 export async function listFlows(): Promise<readonly FlowSummary[]> {
   const url = `${configured().baseUrl}/api/v1/flows`
   const response = await fetch(url, {
@@ -1848,6 +1920,16 @@ export async function readInstance(instanceId: string, actor?: string): Promise<
   return (await response.json()) as InstanceView
 }
 
+export async function readInstanceCalls(instanceId: string): Promise<readonly InstanceCall[]> {
+  const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/calls`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as readonly InstanceCall[]
+}
+
 export async function readInstanceMail(instanceId: string): Promise<readonly MailRow[]> {
   const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/mail`
   const response = await fetch(url, {
@@ -1958,12 +2040,37 @@ export async function resendInstanceMail(instanceId: string, mailId: string): Pr
   return (await response.json()) as MailRow
 }
 
+export async function retryInstanceCall(instanceId: string, callId: string): Promise<InstanceCall> {
+  const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/calls/${callId}/retry`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as InstanceCall
+}
+
 export function streamEventsUrl(instance?: string, flow?: string): string {
   const query = new URLSearchParams()
   if (instance !== undefined) query.set('instance', String(instance))
   if (flow !== undefined) query.set('flow', String(flow))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/realtime/events${search}`
+}
+
+export async function tryConnector(
+  connectorTryRequest: ConnectorTryRequest,
+  connector: string,
+  operation: string
+): Promise<ConnectorTryAnswer> {
+  const url = `${configured().baseUrl}/api/v1/connectors/${connector}/operations/${operation}/try`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(connectorTryRequest),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as ConnectorTryAnswer
 }
 
 export async function writeDraft(draftWrite: DraftWrite, slug: string): Promise<DraftFlow> {

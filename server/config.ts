@@ -129,10 +129,14 @@ export type DirectoryConfig = {
  */
 export type ConnectorSecret =
   | {
-      /** The whole `Authorization` header value, for example `Bearer ...`. */
-      readonly authorization: string
       /** The scheme, host and port that may receive it. */
       readonly origin: string
+      /** The whole `Authorization` header value, for example `Bearer ...`. */
+      readonly authorization?: string
+      /** The key that signs each request, so the receiver knows who sent it (ADR 0023). */
+      readonly signingKey?: string
+      /** The part of the address that is itself a secret, as in a chat webhook. */
+      readonly path?: string
     }
   | {
       /** `postgres://` or `sqlserver://` with the user, password and database. */
@@ -641,7 +645,7 @@ function finalize(draft: Draft): Config {
 
 /** One connector secret, or an error that names it and never its value. */
 function secretOf(name: string, value: unknown): ConnectorSecret {
-  const { authorization, origin, url } = section(value) ?? {}
+  const { authorization, origin, url, signingKey, path } = section(value) ?? {}
   if (url !== undefined) {
     if (typeof url !== 'string' || !/^(postgres|postgresql|sqlserver):/.test(url)) {
       throw new Error(`invalid connectorSecrets.${name}: url is a postgres or sqlserver URL`)
@@ -651,10 +655,23 @@ function secretOf(name: string, value: unknown): ConnectorSecret {
     }
     return { url }
   }
-  if (typeof authorization !== 'string' || typeof origin !== 'string' || !URL.canParse(origin)) {
-    throw new Error(`invalid connectorSecrets.${name}: it needs authorization and an origin URL`)
+  if (typeof origin !== 'string' || !URL.canParse(origin)) {
+    throw new Error(`invalid connectorSecrets.${name}: it needs an origin URL`)
   }
-  return { authorization, origin }
+  const held = Object.entries({ authorization, signingKey, path }).filter(
+    ([, text]) => text !== undefined
+  )
+  if (held.length === 0 || held.some(([, text]) => typeof text !== 'string' || text === '')) {
+    throw new Error(
+      `invalid connectorSecrets.${name}: it needs authorization, signingKey or path, as text`
+    )
+  }
+  if (typeof path === 'string' && !/^\/[^?#\s\\]*$/.test(path)) {
+    throw new Error(
+      `invalid connectorSecrets.${name}: path starts with / and holds no query or fragment`
+    )
+  }
+  return { origin, ...(Object.fromEntries(held) as { readonly [key: string]: string }) }
 }
 
 /** The schedule of the demo reset, or an error that shows the one form it has. */

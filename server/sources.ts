@@ -55,7 +55,8 @@ export async function runRead(
   connectors: ReadonlyMap<string, Connector>,
   call: {
     readonly operation: string
-    readonly step: string
+    /** Absent when an administrator tries the read on the Connections page. */
+    readonly step?: string
     readonly params: Readonly<Record<string, JsonValue>>
     readonly instanceId?: string | undefined
   },
@@ -73,7 +74,7 @@ export async function runRead(
     pool,
     callRecord(`read:${randomUUID()}`, {
       ...(instanceId === undefined ? {} : { instanceId }),
-      step,
+      ...(step === undefined ? {} : { step }),
       operation,
       time: Date.now(),
       outcome,

@@ -113,6 +113,7 @@ import {
   unseenByInstance,
 } from './comments.js'
 import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config.js'
+import { connectionsOf, instanceCalls, requeueCall } from './connections.js'
 import { readConnectors } from './connectors.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
@@ -1591,6 +1592,99 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       )
     )
     return c.json(row)
+  })
+
+  // SE-6, I8, I13, ADR 0023: what the submission sent to other systems, with
+  // the state of each call, and one more try for a flow owner or a holder of
+  // `org.connectors`.
+  app.get('/api/v1/instances/:instanceId/calls', async (c) => {
+    const checked = await openInstance(c, c.req.param('instanceId'))
+    if (checked.kind === 'answer') return checked.response
+    return c.json(await instanceCalls(pool, checked.instance.instanceId))
+  })
+
+  app.post('/api/v1/instances/:instanceId/calls/:callId/retry', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    if (!csrfOk(c, auth)) return csrfRefused(c)
+    const checked = await openInstance(c, c.req.param('instanceId'))
+    if (checked.kind === 'answer') return checked.response
+    const { grants, instance, principal } = checked
+    const allowed =
+      authorize(grants, 'task.reassign', `flow:${instance.flow}`) ||
+      authorize(grants, 'org.connectors', 'org') ||
+      authorize(grants, 'org.grants', 'org')
+    if (!allowed) {
+      return c.json(
+        { error: `sending again requires the scope task.reassign on flow:${instance.flow}` },
+        403
+      )
+    }
+    const call = await requeueCall(pool, instance.instanceId, c.req.param('callId'))
+    if (call === undefined) return c.json({ error: 'the instance has no such failed call' }, 404)
+    await appendOperation(
+      pool,
+      createOperation(
+        'connector.retried@1',
+        {
+          instanceId: instance.instanceId,
+          callId: call.id,
+          operation: `connector:${call.operation}`,
+        },
+        operationDeps,
+        principal
+      )
+    )
+    return c.json(call)
+  })
+
+  // SE-6, SE-7, FM-6, I8, ADR 0023: the connectors. `org.connectors` on `org`
+  // reads them whole; `flow.build` on any flow reads the names to choose from.
+  app.get('/api/v1/connectors', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const full = authorize(grants, 'org.connectors', 'org')
+    if (!full && !grants.some((grant) => grant.scopes.includes('flow.build'))) {
+      return c.json(
+        { error: 'reading the connectors requires org.connectors on org, or flow.build' },
+        403
+      )
+    }
+    return c.json(await connectionsOf(pool, config.connectorSecrets, full))
+  })
+
+  // One read, made now, for the person who configures it (SE-6, D4, I7). A
+  // write is refused: a try never changes the other system.
+  app.post('/api/v1/connectors/:connector/operations/:operation/try', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    if (!csrfOk(c, auth)) return csrfRefused(c)
+    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    if (!authorize(grants, 'org.connectors', 'org')) {
+      return c.json({ error: 'trying a connector requires the scope org.connectors on org' }, 403)
+    }
+    const name = `connector:${c.req.param('connector')}.${c.req.param('operation')}`
+    const connectors = await readConnectors(pool)
+    if (!isRead(connectors, name)) {
+      return c.json({ error: 'only a configured operation that reads can be tried' }, 400)
+    }
+    const body: unknown = await c.req.json().catch(() => undefined)
+    const given = isRecord(body) && isRecord(body.params) ? body.params : {}
+    let data: JsonValue | undefined
+    const outcome = await runRead(
+      pool,
+      config,
+      connectors,
+      {
+        operation: name,
+        params: { user: auth.principal.id, ...(given as Record<string, JsonValue>) },
+      },
+      (answer) => {
+        data = answer
+      }
+    )
+    return c.json({ outcome, ...(data === undefined ? {} : { answer: data }) })
   })
 
   // Issue #246, VT-6, S15, I4, I8: the global change feed. It answers the log

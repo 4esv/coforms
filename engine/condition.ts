@@ -4,7 +4,7 @@
 // JSON Logic syntax (ADR 0008). This module evaluates the subset that the
 // stories use: a path read (`var`), comparison (`==`, `===`, `!=`, `!==`,
 // `<`, `<=`, `>`, `>=`), membership (`in`), logic (`and`, `or`, `not`, `!`, `if`, `!!`) and arithmetic
-// (`+`, `-`, `*`, `/`, `%`). It is a pure function of the expression and the
+// (`+`, `-`, `*`, `/`, `%`) and `cat`, which joins its operands to one text. It is a pure function of the expression and the
 // data (I6): it reads no clock, no random source and no I/O. An unknown
 // operator, an expression that is not one operator node, or a `var` path that
 // the data does not have throws, so a wrong expression cannot give a silent
@@ -123,6 +123,7 @@ function runTsNode(node: TsNode, all: ConditionData): boolean {
 function evaluateOperator(operator: string, raw: JsonValue, data: ConditionData): JsonValue {
   if (operator === 'var') return readVar(raw, data)
   if (operator === 'in') return isIn(raw, data)
+  if (operator === 'cat') return textOf(raw, data)
   const args = argsOf(raw, data)
   switch (operator) {
     case 'and':
@@ -172,6 +173,35 @@ function evaluateOperator(operator: string, raw: JsonValue, data: ConditionData)
     default:
       throw new Error(`condition: ${operator} is not a known operator`)
   }
+}
+
+/**
+ * Join the operands to one text (JSON Logic `cat`). An answer that nobody gave
+ * leaves its place empty, so a message about an optional field still goes out.
+ */
+function textOf(raw: JsonValue, data: ConditionData): string {
+  const words = (value: JsonValue): string => {
+    if (Array.isArray(value)) return value.map(words).join(', ')
+    if (value === null) return ''
+    return typeof value === 'object' ? JSON.stringify(value) : String(value)
+  }
+  return (Array.isArray(raw) ? raw : [raw])
+    .map((part) => {
+      const reads = isJsonObject(part) && Object.keys(part).join() === 'var'
+      if (reads && typeof part.var === 'string' && !hasPath(part.var, data)) return ''
+      return words(resolve(part, data))
+    })
+    .join('')
+}
+
+/** Whether the data holds a dotted path. */
+function hasPath(path: string, data: ConditionData): boolean {
+  let current: JsonValue = data
+  for (const part of path.split('.')) {
+    if (!isJsonObject(current) || !(part in current)) return false
+    current = current[part]
+  }
+  return true
 }
 
 /** Resolve an operator's operands. A single value is one operand; an array is the operand list. */

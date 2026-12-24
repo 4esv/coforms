@@ -174,6 +174,7 @@ const TIMELINE_TYPES: Readonly<Record<string, string>> = {
   'comment.added@1': 'commented',
   'comment.corrected@1': 'corrected a comment',
   'connector.called@1': 'called a connector',
+  'connector.retried@1': 'sent a call again',
   'config.definition.changed@1': 'changed the form',
   'config.definition.published@1': 'published the form',
   'config.flow.title@1': 'changed the title',
