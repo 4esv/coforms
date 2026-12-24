@@ -16,6 +16,18 @@
       "minLength": 1,
       "maxLength": 200
     },
+    "description": {
+      "description": "What the form is for, for a person who looks for the right one (ADR 0032).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "category": {
+      "description": "The group that the form stands in, for example \"Finance\" (ADR 0032).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
     "anonymous": {
       "type": "boolean"
     },
@@ -45,6 +57,12 @@
         "key": {
           "type": "string",
           "minLength": 1
+        },
+        "label": {
+          "description": "What a person reads for the step, for example \"Department approval\" (ADR 0032). Absent means the key in words.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
         },
         "targets": {
           "type": "array",
@@ -88,6 +106,15 @@
           "items": {
             "type": "string",
             "minLength": 1
+          }
+        },
+        "outcomeLabels": {
+          "description": "What a person reads for an outcome, by an outcome that the step lists (WF-2, ADR 0032), for example { \"send_back\": \"Return for changes\" }.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           }
         },
         "completion": {
@@ -178,6 +205,12 @@
           "type": "string",
           "minLength": 1
         },
+        "label": {
+          "description": "What a person reads above the fields (ADR 0032). Absent means the key in words.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
         "fields": {
           "type": "array",
           "items": {
@@ -210,6 +243,12 @@
           "description": "The human label the form shows for the field (FM-1). Absent means the form shows the key.",
           "type": "string",
           "minLength": 1
+        },
+        "help": {
+          "description": "One line that helps to fill the field in (ADR 0032).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
         },
         "statement": {
           "description": "What a person signs in a `signature` field, for example \"I approve this purchase\" (FM-8, ADR 0020). Absent means the label, then the key of the step. Only a `signature` field has one.",

@@ -53,6 +53,32 @@ A `$schema` key in the flow file itself would not last: it is no part of the flo
 
 Lists, the inbox, search and notifications show it. A reader sees only the answers that they may read. Without a `title`, the title of the form and the first text answer make the subject.
 
+## The words of a form
+
+A step, an outcome, a section and a field have a key, which never changes, and a label, which is what people read. Without a label they read the key in words: `dept-chair` is "Dept chair".
+
+```json
+{
+  "schemaVersion": 2,
+  "description": "Buy equipment, supplies or a service.",
+  "category": "Finance",
+  "steps": [
+    {
+      "key": "finance_approval",
+      "label": "Finance approval",
+      "targets": [{ "team": "finance" }],
+      "sections": [
+        { "key": "budget", "label": "Budget", "fields": [{ "key": "code", "control": "text", "label": "Budget code", "help": "Ten digits, as on the ledger." }] }
+      ],
+      "outcomes": ["approve", "send_back"],
+      "outcomeLabels": { "send_back": "Return for changes" }
+    }
+  ]
+}
+```
+
+`description` and `category` stand in the list of forms. All of them are optional, and changing one needs only `flow.edit` ([ADR 0032](adr/0032-labels.md)).
+
 ## Dry run
 
 ```text

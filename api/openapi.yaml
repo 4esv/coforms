@@ -4922,6 +4922,21 @@ components:
             definition.
           items:
             $ref: '#/components/schemas/InstanceField'
+        stepLabel:
+          type: string
+          description: What a person reads for the step of the form (ADR 0032); absent when it has no label.
+        outcomeLabels:
+          type: object
+          description: What a person reads for an outcome of the step (ADR 0032), by outcome.
+          additionalProperties:
+            type: string
+        sections:
+          type: array
+          description: >-
+            The sections of the form that show a field (FM-1), in order; absent
+            for a form of flat fields.
+          items:
+            $ref: '#/components/schemas/InstanceSection'
         outcomes:
           type: array
           description: >-
@@ -5133,6 +5148,9 @@ components:
         key:
           type: string
           description: The definition key of the step (WF-1).
+        label:
+          type: string
+          description: What a person reads for the step (ADR 0032); absent when the form gives none.
         state:
           type: string
           description: The one state the step shows (VT-2).
@@ -5358,6 +5376,9 @@ components:
           description: >-
             The human label the form shows; absent means the form shows the
             key (FM-1).
+        help:
+          type: string
+          description: One line that helps to fill the field in (ADR 0032).
         statement:
           type: string
           description: >-
@@ -5787,6 +5808,12 @@ components:
             The title that the builder shows for the flow. It is absent when
             the definition holds none, because the flow definition format has
             no title (`schemas/flow/v2.json`).
+        description:
+          type: string
+          description: What the form is for, as its newest version says (ADR 0032).
+        category:
+          type: string
+          description: The group that the form stands in (ADR 0032).
         draftVersion:
           type: integer
           minimum: 1
@@ -6382,6 +6409,9 @@ components:
       properties:
         key:
           type: string
+        label:
+          type: string
+          description: What a person reads for the step (ADR 0032); absent when the form gives none.
         state:
           type: string
           enum: [not-reached, unopened, opened, completed, skipped, sent-back]
@@ -7253,6 +7283,20 @@ components:
           type: integer
         uploadedBy:
           $ref: '#/components/schemas/PersonRef'
+    InstanceSection:
+      type: object
+      description: One section of the form of an instance, with the keys of its visible fields (FM-1).
+      required: [key, fields]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+          description: What a person reads above the fields (ADR 0032).
+        fields:
+          type: array
+          items:
+            type: string
     Role:
       type: object
       required: [key, name, description, level, scopes, holders]

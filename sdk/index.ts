@@ -146,6 +146,7 @@ export type TargetSpec<F extends FieldSpecs> =
 
 type SectionSpec<F extends FieldSpecs> = {
   readonly key: string
+  readonly label?: string
   readonly fields: readonly KeyOf<F>[]
   readonly collapsed?: boolean
 }

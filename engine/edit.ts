@@ -73,6 +73,15 @@ export function classifyChange(
       ...(next.title === undefined ? {} : { after: next.title }),
     })
   }
+  changes.push(
+    ...classifyWords(
+      '/description',
+      'the description of the form',
+      previous.description,
+      next.description
+    ),
+    ...classifyWords('/category', 'the category of the form', previous.category, next.category)
+  )
   for (const setting of ['anonymous', 'undoHours', 'finalStep'] as const) {
     changes.push(
       ...classifyValue(
@@ -140,6 +149,15 @@ function classifySteps(
 function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionChange[] {
   const path = `/steps/${next.key}`
   const changes: DefinitionChange[] = []
+  changes.push(
+    ...classifyWords(`${path}/label`, `the label of step ${next.key}`, previous.label, next.label),
+    ...classifyWords(
+      `${path}/outcomeLabels`,
+      `the outcome labels of step ${next.key}`,
+      previous.outcomeLabels,
+      next.outcomeLabels
+    )
+  )
   if (!same(previous.targets, next.targets)) {
     changes.push({
       class: 'structural',
@@ -242,6 +260,14 @@ function classifyForm(
         continue
       }
       changes.push(
+        ...classifyWords(
+          `${sectionPath}/label`,
+          `the label of section ${section.key} in step ${key}`,
+          earlier.label,
+          section.label
+        )
+      )
+      changes.push(
         ...classifyValue(
           `${sectionPath}/collapsed`,
           `the collapsed default of section ${section.key} in step ${key}`,
@@ -307,6 +333,14 @@ function classifyFields(
         ...(field.label === undefined ? {} : { after: field.label }),
       })
     }
+    changes.push(
+      ...classifyWords(
+        `${fieldPath}/help`,
+        `the help text of field ${field.key} in step ${step}`,
+        earlier.help,
+        field.help
+      )
+    )
     if (earlier.control !== field.control) {
       changes.push({
         class: 'structural',
@@ -504,6 +538,16 @@ function classifyValue(
   }
   if (same(previous, next)) return []
   return [{ class: 'structural', message: `${what} changed`, path, before: previous, after: next }]
+}
+
+/** Classify the change of words that a person reads: they change no route and no right (DF-5). */
+function classifyWords(
+  path: string,
+  what: string,
+  previous: JsonValue | undefined,
+  next: JsonValue | undefined
+): readonly DefinitionChange[] {
+  return classifyValue(path, what, previous, next).map((change) => ({ ...change, class: 'edit' }))
 }
 
 /** The two lists hold the same values, in any order. */

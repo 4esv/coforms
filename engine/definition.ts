@@ -4,6 +4,7 @@
 // visibility and rules.
 
 import { configType } from './config.js'
+import { MAX_DESCRIPTION, MAX_HELP, MAX_LABEL, readOutcomeLabels, readWords } from './labels.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
 import {
   checkTransitions,
@@ -136,6 +137,8 @@ export type Field = {
   readonly key: string
   readonly control: ControlType
   readonly label?: string
+  /** One line that helps to fill the field in (ADR 0032). */
+  readonly help?: string
   readonly statement?: string
   readonly options?: readonly string[]
   readonly required?: boolean
@@ -150,6 +153,8 @@ export type Field = {
  */
 export type Section = {
   readonly key: string
+  /** What a person reads above the fields (ADR 0032). */
+  readonly label?: string
   readonly fields: readonly Field[]
   readonly collapsed?: boolean
 }
@@ -183,12 +188,16 @@ export type FlowStep = {
   /** The named connector queries that the step's completion calls (SE-7). */
   readonly calls?: readonly StepCall[]
   readonly key: string
+  /** What a person reads for the step, for example "Department approval" (ADR 0032). */
+  readonly label?: string
   readonly targets: readonly Target[]
   readonly fields?: readonly Field[]
   readonly sections?: readonly Section[]
   readonly visible?: readonly string[]
   readonly editable?: readonly string[]
   readonly outcomes?: readonly string[]
+  /** What a person reads for an outcome, by an outcome of the step (WF-2, ADR 0032). */
+  readonly outcomeLabels?: Readonly<Record<string, string>>
   /**
    * Who must decide before the step completes (AS-7). An absent setting means
    * `first`: the person who claims the task (AS-2).
@@ -240,6 +249,10 @@ export type FlowDefinition = {
    * title of the form and the first text answer.
    */
   readonly title?: string
+  /** What the form is for, for a person who looks for the right one (ADR 0032). */
+  readonly description?: string
+  /** The group that the form stands in, for example "Finance" (ADR 0032). */
+  readonly category?: string
   /**
    * Whether a visitor who is not signed in may open the form (ID-3). The
    * setting is explicit and per flow; absent means false, so the default sends
@@ -394,6 +407,8 @@ function readV2Definition(body: unknown): FlowDefinition {
   const definition: {
     schemaVersion: number
     title?: string
+    description?: string
+    category?: string
     anonymous?: boolean
     undoHours?: number
     finalStep?: string
@@ -403,6 +418,10 @@ function readV2Definition(body: unknown): FlowDefinition {
   checkTransitions(definition.steps)
   const title = readTitle(body.title, definition.steps)
   if (title !== undefined) definition.title = title
+  const description = readWords(body.description, 'description', MAX_DESCRIPTION)
+  if (description !== undefined) definition.description = description
+  const category = readWords(body.category, 'category', MAX_LABEL)
+  if (category !== undefined) definition.category = category
   const anonymous = readAnonymous(body.anonymous)
   if (anonymous !== undefined) definition.anonymous = anonymous
   const undoHours = readUndoHours(body.undoHours)
@@ -557,12 +576,14 @@ function readV2Step(body: unknown): FlowStep {
   }
   const step: {
     key: string
+    label?: string
     targets: readonly Target[]
     fields?: readonly Field[]
     sections?: readonly Section[]
     visible?: readonly string[]
     editable?: readonly string[]
     outcomes?: readonly string[]
+    outcomeLabels?: Readonly<Record<string, string>>
     completion?: StepCompletion
     transitions?: Transitions
     takeover?: TakeoverSetting
@@ -574,6 +595,8 @@ function readV2Step(body: unknown): FlowStep {
     rules?: readonly Rule[]
     calls?: readonly StepCall[]
   } = { key: body.key, targets: readTargets(body.targets) }
+  const label = readWords(body.label, `the label of step ${body.key}`, MAX_LABEL)
+  if (label !== undefined) step.label = label
   if (fields !== undefined) step.fields = fields
   if (sections !== undefined) step.sections = sections
 
@@ -591,6 +614,8 @@ function readV2Step(body: unknown): FlowStep {
 
   const outcomes = readOutcomes(body.outcomes)
   if (outcomes !== undefined) step.outcomes = outcomes
+  const outcomeLabels = readOutcomeLabels(body.outcomeLabels, body.key, outcomes)
+  if (outcomeLabels !== undefined) step.outcomeLabels = outcomeLabels
   const completion = readCompletion(body.completion, body.key, editable)
   if (completion !== undefined) step.completion = completion
   const transitions = readTransitions(body.transitions, body.key, outcomes)
@@ -710,6 +735,7 @@ function readV2Field(body: unknown): Field {
     key: string
     control: ControlType
     label?: string
+    help?: string
     statement?: string
     options?: readonly string[]
     required?: boolean
@@ -723,6 +749,8 @@ function readV2Field(body: unknown): Field {
     }
     field.label = body.label
   }
+  const help = readWords(body.help, `the help of field ${body.key}`, MAX_HELP)
+  if (help !== undefined) field.help = help
   const statement = readStatement(body.statement, body.control as ControlType)
   if (statement !== undefined) field.statement = statement
   const options = readOptions(body.options)
@@ -777,10 +805,17 @@ function readSection(body: unknown): Section {
   if (!Array.isArray(body.fields)) {
     throw new Error('flow definition: a section has no fields (FM-1)')
   }
-  const section: { key: string; fields: readonly Field[]; collapsed?: boolean } = {
+  const section: {
+    key: string
+    label?: string
+    fields: readonly Field[]
+    collapsed?: boolean
+  } = {
     key: body.key,
     fields: body.fields.map(readV2Field),
   }
+  const label = readWords(body.label, `the label of section ${body.key}`, MAX_LABEL)
+  if (label !== undefined) section.label = label
   if (body.collapsed !== undefined) {
     if (typeof body.collapsed !== 'boolean') {
       throw new Error('flow definition: collapsed must be a boolean (FM-1)')
@@ -1004,6 +1039,8 @@ function readOutcomes(body: unknown): readonly string[] | undefined {
 function canonicalDefinition(definition: FlowDefinition): JsonValue {
   const canonical: Record<string, JsonValue> = { schemaVersion: definition.schemaVersion }
   if (definition.title !== undefined) canonical.title = definition.title
+  if (definition.description !== undefined) canonical.description = definition.description
+  if (definition.category !== undefined) canonical.category = definition.category
   if (definition.anonymous !== undefined) canonical.anonymous = definition.anonymous
   if (definition.undoHours !== undefined) canonical.undoHours = definition.undoHours
   if (definition.finalStep !== undefined) canonical.finalStep = definition.finalStep
@@ -1020,6 +1057,7 @@ function canonicalDefinition(definition: FlowDefinition): JsonValue {
 function canonicalStep(step: FlowStep): JsonValue {
   const canonical: Record<string, JsonValue> = {
     key: step.key,
+    ...(step.label === undefined ? {} : { label: step.label }),
     targets: step.targets.map((target) => ({ ...target })),
   }
   if (step.fields !== undefined) canonical.fields = step.fields.map(canonicalField)
@@ -1027,6 +1065,7 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.visible !== undefined) canonical.visible = [...step.visible]
   if (step.editable !== undefined) canonical.editable = [...step.editable]
   if (step.outcomes !== undefined) canonical.outcomes = [...step.outcomes]
+  if (step.outcomeLabels !== undefined) canonical.outcomeLabels = { ...step.outcomeLabels }
   if (step.completion !== undefined) {
     canonical.completion =
       typeof step.completion === 'string' ? step.completion : { count: step.completion.count }
@@ -1071,6 +1110,7 @@ function canonicalTransitions(step: FlowStep): JsonValue {
 function canonicalSection(section: Section): JsonValue {
   const canonical: Record<string, JsonValue> = {
     key: section.key,
+    ...(section.label === undefined ? {} : { label: section.label }),
     fields: section.fields.map(canonicalField),
   }
   if (section.collapsed !== undefined) canonical.collapsed = section.collapsed
@@ -1087,6 +1127,7 @@ function canonicalField(field: Field): JsonValue {
     control: field.control,
   }
   if (field.label !== undefined) canonical.label = field.label
+  if (field.help !== undefined) canonical.help = field.help
   if (field.statement !== undefined) canonical.statement = field.statement
   if (field.options !== undefined) canonical.options = [...field.options]
   if (field.required !== undefined) canonical.required = field.required
