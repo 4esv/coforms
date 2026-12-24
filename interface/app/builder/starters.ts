@@ -28,8 +28,7 @@ export function renderStarters(builder: Builder): HTMLElement {
       })
       if (!builder.starters.includes(principal)) builder.starters.push(principal)
       builder.starterMessage = `Added ${nameOf(builder, principal)}.`
-      const typed = builder.root.querySelector<HTMLInputElement>('[data-starter-input]')
-      if (typed !== null) typed.value = ''
+      builder.starterText = ''
     } catch (error: unknown) {
       builder.starterMessage = messageOf(error)
     }
@@ -80,19 +79,17 @@ export function renderStarters(builder: Builder): HTMLElement {
       row(
         known.length === 0 ? 'Add someone' : 'Or by id',
         input({
-          value: '',
+          value: builder.starterText,
           where: 'starters/add',
           dataset: { starterInput: '' },
           placeholder: 'user:<id>, group:<id> or team:<name>',
+          onInput: (value) => (builder.starterText = value),
         })
       ),
       press({
         label: 'Add',
         dataset: { addStarter: '' },
-        onClick: () =>
-          void add(
-            builder.root.querySelector<HTMLInputElement>('[data-starter-input]')?.value ?? ''
-          ),
+        onClick: () => void add(builder.starterText),
       })
     ),
     el(

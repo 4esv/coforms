@@ -62,6 +62,8 @@ export type Builder = {
   message: string
   published: string
   starterMessage: string
+  /** The id a person types for a new starter: it leaves the input when they press Add. */
+  starterText: string
   mode: Mode
   people: readonly Present[]
   /** Places that changed a moment ago, and who changed them. */
