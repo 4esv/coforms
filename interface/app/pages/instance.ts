@@ -30,8 +30,9 @@ import { headActions } from '../submission/actions.js'
 import { after } from '../submission/after.js'
 import type { Desk, Facts, Work } from '../submission/desk.js'
 import { log, messages } from '../submission/history.js'
+import { endingOf } from '../submission/outcomes.js'
 import { reboundNotice } from '../submission/rebound.js'
-import { carbonSet, notesCount } from '../submission/sheets.js'
+import { answersSheet, carbonSet, notesCount } from '../submission/sheets.js'
 import { actorName } from '../timeline.js'
 import { avatar, button, chip, h, linkButton, relativeTime, serial, serialOf } from '../ui.js'
 
@@ -252,6 +253,7 @@ function page(
         'div',
         { class: 'desk-main' },
         carbonSet(desk, facts),
+        answersSheet(desk, facts),
         // What people say about the submission stands under the sheets (VT-8).
         h('div', { class: 'desk-slot', dataset: { slot: 'under-sheets' } })
       ),
@@ -287,7 +289,10 @@ function head(desk: Desk, facts: Facts, title: string): HTMLElement {
         ? chip(standing.label, standing.tone)
         : h(
             'p',
-            { class: `stamp stamp-${standing.tone}`, dataset: { done: '', stamp: standing.key } },
+            {
+              class: `stamp stamp-${standing.tone}`,
+              dataset: { done: '', stamp: standing.key, ended: endingOf(view)?.result },
+            },
             standing.stamp
           ),
       headActions(desk, facts)
@@ -299,6 +304,9 @@ function head(desk: Desk, facts: Facts, title: string): HTMLElement {
       standing.sentence,
       standing.place === undefined ? null : [' ', h('span', { class: 'muted' }, standing.place)]
     ),
+    standing.reason === undefined
+      ? null
+      : h('p', { class: 'quote', dataset: { endedComment: '' } }, standing.reason),
     starter === undefined
       ? null
       : h(
