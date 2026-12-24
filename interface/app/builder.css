@@ -43,28 +43,36 @@
 
 .b-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  padding: 8px 0;
+  gap: 4px 8px;
+  padding: 6px 0;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 
 .b-heading {
-  flex: 1 1 200px;
+  flex: 1 1 0;
   min-width: 0;
 }
 
 .b-heading h1 {
   overflow: hidden;
   font-size: var(--large);
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .b-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
   color: var(--muted);
+}
+
+.b-reach::before {
+  margin-right: 8px;
+  content: "·";
 }
 
 .b-state.is-offline,
@@ -78,20 +86,26 @@
 
 .b-commands {
   display: flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-
-.b-commands .btn {
   flex: none;
+  align-items: center;
 }
 
 .b-redo .icon {
   transform: scaleX(-1);
 }
 
+.b-more .menu-list {
+  min-width: 220px;
+  max-height: 70dvh;
+}
+
+.b-more .menu-list .btn {
+  width: 100%;
+}
+
 .b-people {
   display: flex;
+  align-items: center;
 }
 
 .b-person {
@@ -100,6 +114,19 @@
   padding: 0;
   background: none;
   border: 0;
+}
+
+.b-person .avatar {
+  outline: 2px solid var(--peer);
+  outline-offset: 1px;
+}
+
+.b-person.is-followed .avatar {
+  outline-width: 4px;
+}
+
+.b-people-line:empty {
+  display: none;
 }
 
 .b-person-name {
@@ -156,6 +183,7 @@
   border-top: 6px solid var(--ply);
   border-radius: var(--radius);
   scroll-snap-align: start;
+  opacity: 0.82;
 }
 
 .b-sheet::before {
@@ -168,10 +196,20 @@
   background: var(--edge);
 }
 
+.b-sheet:hover {
+  opacity: 1;
+}
+
+/* The sheet in use lies on top: it has its colour, the others show an edge of it. */
 .b-sheet.is-current {
-  border-right-color: var(--ink);
-  border-bottom-color: var(--ink);
-  border-left-color: var(--ink);
+  background: var(--ply);
+  border-color: var(--edge);
+  opacity: 1;
+  transform: translateY(-6px);
+}
+
+.b-sheet.is-current .b-sheet-line {
+  color: var(--ink);
 }
 
 .b-sheet-open {
@@ -182,11 +220,12 @@
   justify-items: start;
   align-content: start;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 8px 12px 10px;
   font-weight: 400;
   text-align: left;
   background: none;
   border: 0;
+  user-select: none;
 }
 
 .b-sheet-name {
@@ -202,11 +241,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-}
-
-.b-sheet-tools {
-  display: flex;
-  border-top: 1px solid var(--line);
 }
 
 .b-grip {
@@ -262,8 +296,23 @@
   border-radius: var(--radius);
 }
 
-.b-page-head .btn {
-  margin-left: -14px;
+.b-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.b-page-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.b-step-tools {
+  display: flex;
+  align-items: center;
+  margin-right: -12px;
 }
 
 .b-fields {
@@ -282,6 +331,11 @@
   padding: 6px 8px 10px 0;
   border: 1px solid transparent;
   border-radius: var(--radius);
+  scroll-margin: 130px 0 90px;
+}
+
+.b-field:focus {
+  outline: none;
 }
 
 .b-field:hover {
@@ -301,38 +355,67 @@
 
 .b-field-label {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .b-star {
+  padding-top: 8px;
+  font-weight: 650;
   color: var(--error);
 }
 
 /* The words stand where the form shows them; the box appears on use. */
-.builder input.b-inline {
+.builder .b-inline {
   padding: 6px 4px;
   font-weight: 550;
   background: none;
   border-color: transparent;
-  field-sizing: content;
   min-width: min(180px, 60vw);
   max-width: 100%;
   width: auto;
 }
 
-.builder input.b-inline:hover {
+/* The mirror below the box holds the same words, so the box grows with them. */
+.b-grow {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.b-grow::after,
+.b-grow > .b-inline {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 4px;
+  overflow: hidden;
+  font: inherit;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+}
+
+.b-grow::after {
+  padding-right: 8px;
+  content: attr(data-words) " ";
+  visibility: hidden;
+}
+
+.b-grow > .b-inline {
+  width: 100%;
+  resize: none;
+}
+
+.builder .b-inline:hover {
   border-color: var(--line);
 }
 
-.builder input.b-inline:focus {
+.builder .b-inline:focus {
   background: var(--paper);
   border-color: var(--action);
-}
-
-@supports not (field-sizing: content) {
-  .builder input.b-inline {
-    width: 100%;
-  }
 }
 
 .b-blank {
@@ -358,8 +441,20 @@
 .b-field-tools {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 2;
-  margin: 4px 0 -6px -12px;
+  grid-column: 1 / -1;
+  align-items: center;
+  margin: 6px 0 -6px 0;
+  padding-left: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.b-field-tools .btn {
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+.b-toggle[aria-pressed="true"] {
+  background: var(--action-soft);
 }
 
 .b-field-tools .btn:last-child {
@@ -377,8 +472,14 @@
   align-items: center;
 }
 
-.b-section-head input {
-  flex: 1;
+.b-section-head .b-inline {
+  flex: 1 1 160px;
+  font-size: var(--large);
+  font-weight: 650;
+}
+
+.b-section-head label {
+  color: var(--muted);
 }
 
 .b-actions {
@@ -413,6 +514,18 @@
   gap: 8px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+
+.b-answers {
+  gap: 12px 20px;
+}
+
+.b-answer-way {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  align-content: start;
+  max-width: 200px;
 }
 
 .b-empty {
@@ -564,8 +677,160 @@
   border-bottom: 1px solid var(--line);
 }
 
+.b-outcomes ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b-outcomes li {
+  display: grid;
+  gap: 4px;
+}
+
+.b-outcome-name {
+  display: flex;
+}
+
+.b-outcome-name input {
+  flex: 1;
+  min-width: 0;
+}
+
+.b-way {
+  display: grid;
+}
+
+/* ---- The preview -------------------------------------------------------- */
+
+.b-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 12px;
+  max-width: 680px;
+  margin: 0 auto 14px;
+}
+
+.b-preview-who {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 4px;
+}
+
+.b-note {
+  padding: 10px 12px;
+  background: var(--panel);
+  border-left: 3px solid var(--line-strong);
+}
+
+.b-side-list {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.b-side-list ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b-turn {
+  display: grid;
+  gap: 2px;
+  justify-content: stretch;
+  justify-items: start;
+  width: 100%;
+  padding: 10px 12px;
+  font-weight: 400;
+  text-align: left;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--edge);
+}
+
+.b-turn[aria-current="true"] {
+  background: var(--ply);
+  border-color: var(--edge);
+}
+
+.b-keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.b-keys dd {
+  margin: 0;
+}
+
+.b-keys kbd {
+  font-family: var(--mono);
+  font-size: var(--small);
+}
+
 /* On a phone the settings are a sheet; the form stays in view above it. */
 @media (max-width: 899px) {
+  .b-wide,
+  .b-preview-open {
+    display: none;
+  }
+
+  .builder {
+    gap: 10px;
+  }
+
+  .page.wide:has(> .builder) {
+    margin-top: -12px;
+  }
+
+  .b-bar {
+    flex-wrap: wrap;
+  }
+
+  .b-people {
+    flex: 1 0 100%;
+    margin-bottom: -4px;
+  }
+
+  .b-commands .btn-icon {
+    padding: 0;
+  }
+
+  .b-strip {
+    margin: 0 -16px;
+    padding: 12px 16px 4px;
+    scroll-padding: 16px;
+  }
+
+  .b-work {
+    gap: 16px;
+  }
+
+  .b-page {
+    padding: 12px 14px 16px;
+  }
+
+  .b-dry {
+    position: fixed;
+    z-index: 45;
+    inset: auto 0 0;
+    max-height: 88dvh;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+    border-top: 1px solid var(--line-strong);
+    box-shadow: var(--shadow);
+  }
+
   .b-panel.is-open {
     position: fixed;
     z-index: 45;
@@ -591,7 +856,8 @@
 }
 
 @media (min-width: 900px) {
-  .b-narrow {
+  .b-narrow,
+  .menu-item.b-narrow {
     display: none;
   }
 
@@ -611,6 +877,16 @@
     position: sticky;
     top: 130px;
     display: block;
+    max-height: calc(100dvh - 146px);
+    padding-left: 20px;
+    overflow-y: auto;
+    border-left: 1px solid var(--line);
+  }
+
+  .b-dry,
+  .b-side-list {
+    position: sticky;
+    top: 130px;
     max-height: calc(100dvh - 146px);
     padding-left: 20px;
     overflow-y: auto;
@@ -750,9 +1026,42 @@
 .b-dry {
   display: grid;
   gap: 12px;
+  align-content: start;
+}
+
+.b-starters {
   max-width: 680px;
   padding-top: 20px;
   border-top: 1px solid var(--line);
+}
+
+.b-dry-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.b-dry-result ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b-dry-result ol li {
+  padding: 6px 10px;
+  border-left: 6px solid var(--edge);
+}
+
+.b-dry-result ul {
+  margin: 0;
+  padding-left: 18px;
 }
 
 .b-dry-result {
@@ -773,6 +1082,14 @@
 .create-flow {
   max-width: 480px;
   margin-top: 20px;
+}
+
+.b-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin-top: -8px;
 }
 
 .b-shapes {

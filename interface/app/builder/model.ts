@@ -99,6 +99,12 @@ export type BuilderRule = {
   targets: string
 }
 
+/**
+ * Whether the engine reads `transitions` (WF-2). Until it does, the builder
+ * says where an outcome leads and offers no choice that would have no effect.
+ */
+export const ROUTES: boolean = false
+
 /** One destination of an outcome (WF-2): the end with a result, a named step, or the next one. */
 export type Transition = {
   readonly to?: string

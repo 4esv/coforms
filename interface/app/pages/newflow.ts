@@ -14,6 +14,6 @@ export async function render(ctx: PageContext): Promise<void> {
 
 /** The create form, or the first page of an empty organization. */
 export function getStarted(ctx: PageContext, creating: boolean): void {
-  ctx.title(creating ? 'Create a flow' : 'Build your first flow')
+  ctx.title(creating ? 'New form' : 'Build your first form')
   renderCreate({ root: ctx.host, first: !creating, open: navigate })
 }

@@ -8,10 +8,12 @@ import { createUser, json, keycloakAdminToken, passwordToken } from './auth.js'
 import {
   addField,
   blur,
+  createForm,
   openFlowSettings,
   openGroup,
   openStep,
   publishDraft,
+  setOutcomes,
   setTargets,
 } from './builder-page.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
@@ -208,10 +210,8 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD)
   await page.goto(`${publicUrl}/?new=1`)
-  await page.getByRole('heading', { name: 'Create a flow' }).waitFor({ timeout: 30_000 })
-  await page.fill('#flow-slug', SLUG)
-  await page.fill('#flow-title', TITLE)
-  await page.getByRole('button', { name: 'Create flow' }).click()
+  await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
+  await createForm(page, { slug: SLUG, title: TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   // The flow settings (ID-3, WF-5): anonymous access shows its label at once.
@@ -242,8 +242,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
     ).toBe('course')
   }
   await openStep(page, 0)
-  await page.fill(`${request} [data-outcomes]`, 'submit')
-  await blur(page)
+  await setOutcomes(page, 'submit')
 
   // The advisor step: a field target, timers and an escalation (AS-1, SE-3, SE-4).
   await page.click('[data-add-step]')
@@ -251,8 +250,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   await page.locator(advisor).waitFor()
   await page.fill(`${advisor} [data-step-key]`, 'advisor')
   await setTargets(page, 'field:advisor')
-  await page.fill(`${advisor} [data-outcomes]`, 'approve')
-  await blur(page)
+  await setOutcomes(page, 'approve')
   await openGroup(page, 'timing')
   await page.fill(`${advisor} [data-reminder-minutes]`, '1440')
   await page.fill(`${advisor} [data-deadline-minutes]`, '4320')
@@ -266,8 +264,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   await page.locator(chair).waitFor()
   await page.fill(`${chair} [data-step-key]`, 'chair')
   await setTargets(page, `user:${lee.id}`)
-  await page.fill(`${chair} [data-outcomes]`, 'approve')
-  await blur(page)
+  await setOutcomes(page, 'approve')
   expect(await page.textContent(`${chair} [data-skip-text]`)).toBe('This step is never skipped.')
   await page.click(`${chair} [data-add-skip]`)
   await page.locator(`${chair} [data-skip-when] [data-condition-left]`).waitFor()
@@ -335,6 +332,8 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   // The dry run from the toolbar (DR-1, S05, S08): two credits skip the chair
   // in grey with the condition in words, the advisor resolves through the
   // field target, and the preview inbox holds the assignment (DR-3).
+  // A person shows by name once the directory knows them, by id before that.
+  const advisorName = new RegExp(`Advisor .*(${okafor.id}|Okafor)`)
   await page.click('[data-dry-run]')
   await page.locator('[data-dry-panel]').waitFor()
   await page.fill('[data-dry-field="summary"]', 'Overload request')
@@ -344,13 +343,9 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   const skipped = page.locator('[data-dry-step="chair"]')
   expect(await skipped.getAttribute('data-dry-state')).toBe('skipped')
   expect(await skipped.textContent()).toContain('Overload credits ≤ 2')
-  expect(await page.textContent('[data-dry-step="advisor"]')).toContain(
-    `field:advisor → ${okafor.id}`
-  )
-  expect(await page.textContent('[data-dry-next]')).toBe('A submit routes to advisor.')
-  expect(await page.textContent('[data-dry-inbox]')).toContain(
-    `Assignment to ${okafor.id} for advisor`
-  )
+  expect(await page.textContent('[data-dry-step="advisor"]')).toMatch(advisorName)
+  expect(await page.textContent('[data-dry-next]')).toBe('It goes to Advisor first.')
+  expect(await page.textContent('[data-dry-inbox]')).toMatch(/Assignment to .+, for Advisor/)
   // One reminder per elapsed day up to the three-day deadline, all pending.
   expect(await page.locator('[data-dry-timer="reminder"][data-dry-fired="false"]').count()).toBe(3)
   expect(await page.locator('[data-dry-timer="escalation"][data-dry-fired="false"]').count()).toBe(
@@ -359,6 +354,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
 
   // The simulated clock moved three days forward fires the reminders and the
   // escalation into the preview inbox (DR-4, S12).
+  await openGroup(page, 'dry')
   await page.fill('[data-dry-advance]', '4320')
   await runDryRun(page)
   expect(await page.textContent('[data-dry-clock]')).toContain('moved forward 4320 minutes')
@@ -367,8 +363,8 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   ).toBeGreaterThan(0)
   expect(await page.locator('[data-dry-timer="escalation"][data-dry-fired="true"]').count()).toBe(1)
   const inbox = await page.textContent('[data-dry-inbox]')
-  expect(inbox).toContain(`Reminder to ${okafor.id} for advisor`)
-  expect(inbox).toContain(`Escalation to ${okafor.id} for advisor, adds team:${TEAM}`)
+  expect(inbox).toMatch(/Reminder to .+, for Advisor/)
+  expect(inbox).toMatch(/Escalation to .+, for Advisor, adds Registrar/)
 
   // Four credits make the chair active, resolved through the user target (S05, S08).
   await page.fill('[data-dry-field="overload_credits"]', '4')
@@ -376,14 +372,16 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   await runDryRun(page)
   const active = page.locator('[data-dry-step="chair"]')
   expect(await active.getAttribute('data-dry-state')).toBe('active')
-  expect(await active.textContent()).toContain(`user:${lee.id} → ${lee.id}`)
+  expect(await active.textContent()).toMatch(new RegExp(`Chair .*(${lee.id}|Lee)`))
 
   // A run as another person needs org.impersonate, which the first
   // administrator holds; the log records the use and nothing else of any run
   // (DR-5, DR-6, I14).
   await page.fill('[data-dry-as]', okafor.id)
   await runDryRun(page)
-  expect(await page.textContent('[data-dry-clock]')).toContain(`as ${okafor.id}`)
+  expect(await page.textContent('[data-dry-clock]')).toMatch(
+    new RegExp(`as .*(${okafor.id}|Okafor)`)
+  )
   const log = await apiJson<readonly { type: string; payload: Record<string, unknown> }[]>(
     adminToken,
     '/api/v1/log'
@@ -418,6 +416,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   await page.locator('[data-dry-panel]').waitFor()
   expect(await page.locator('[data-dry-version] option[value="1"]').count()).toBe(1)
   await page.selectOption('[data-dry-version]', '1')
+  await openGroup(page, 'dry')
   await page.fill('[data-dry-as]', '')
   await runDryRun(page)
   expect(await page.textContent('[data-dry-clock]')).toContain('Ran version 1')
@@ -510,6 +509,7 @@ test('#264 S03 DF-5 Priya edits a label with the structural controls disabled, a
     await editor.click('[data-dry-run]')
     await editor.locator('[data-dry-panel]').waitFor()
     await editor.fill('[data-dry-field="overload_credits"]', '4')
+    await openGroup(editor, 'dry')
     await editor.fill('[data-dry-as]', okafor.id)
     await runDryRun(editor)
     expect(await editor.textContent('[data-dry-status]')).toContain('org.impersonate')

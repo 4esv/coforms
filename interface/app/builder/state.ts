@@ -56,8 +56,18 @@ export type Builder = {
   readonly grants: Map<string, boolean>
   publishedVersion: number | undefined
   readonly dry: DryRunPanel
+  /** Whether the menu of the bar is open. */
+  more: boolean
+  /** The person the form is shown as; empty is anyone, and absent is building. */
+  preview: string | undefined
+  /** The answers typed in the preview, which its rules read. */
+  readonly answers: Map<string, unknown>
+  /** The person whose place this screen follows (RT-2). */
+  following: string | undefined
   directory: Directory
   readonly names: Map<string, string>
+  /** The members of each team, by its target. */
+  readonly members: Map<string, readonly string[]>
   /** The answer to the last command, until the next edit. */
   message: string
   published: string
@@ -173,10 +183,11 @@ const PARTS: Readonly<Record<string, string>> = {
   statement: 'Statement',
   required: 'Required',
   targets: 'Who acts',
-  outcomes: 'Buttons',
+  outcomes: 'Answers',
   skipWhen: 'Skip condition',
   completion: 'Who must decide',
   rules: 'Rules',
+  transitions: 'Where the answers lead',
   steps: 'Order of the steps',
   fields: 'Order of the fields',
   sections: 'Sections',
@@ -333,6 +344,8 @@ export function input(options: {
   readonly class?: string
   readonly label?: string
   readonly min?: string
+  /** The id of the list that suggests values. */
+  readonly list?: string
   readonly onInput?: (value: string) => void
   readonly onCommit?: (value: string) => void
 }): HTMLInputElement {
@@ -346,6 +359,7 @@ export function input(options: {
     autocomplete: 'off',
     ...(options.min === undefined ? {} : { min: options.min }),
     dataset: { ...options.dataset, field: options.where },
+    ...(options.list === undefined ? {} : { attributes: { list: options.list } }),
     aria: { label: options.label },
     ...(onInput === undefined ? {} : { onInput: (event) => onInput(textOf(event)) }),
     ...(onCommit === undefined ? {} : { onChange: (event) => onCommit(textOf(event)) }),

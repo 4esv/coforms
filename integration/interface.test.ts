@@ -5,7 +5,15 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createUser, keycloakAdminToken, passwordToken } from './auth.js'
-import { addField, openGroup, openStep, publishDraft, setTargets } from './builder-page.js'
+import {
+  addField,
+  createForm,
+  openGroup,
+  openStep,
+  publishDraft,
+  setOutcomes,
+  setTargets,
+} from './builder-page.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -145,11 +153,9 @@ function instanceOfHref(href: string, publicUrl: string): string {
 test('#224 a person signs in, builds a flow, publishes it and opens the form', async () => {
   const { page, publicUrl } = requireSetup()
   await signIn(page, publicUrl)
-  await page.getByRole('heading', { name: 'Build your first flow' }).waitFor({ timeout: 30_000 })
+  await page.getByRole('heading', { name: 'Build your first form' }).waitFor({ timeout: 30_000 })
 
-  await page.fill('#flow-slug', SLUG)
-  await page.fill('#flow-title', TITLE)
-  await page.getByRole('button', { name: 'Create your first flow' }).click()
+  await createForm(page, { slug: SLUG, title: TITLE }, 'Create your first form')
 
   // The builder loads the draft that the creation pushed: one starter step.
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
@@ -208,10 +214,8 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   // A fresh two-step flow: `request` is filled by the starter, `approve` is
   // approved by the starter too, so one person can walk the whole journey.
   await page.goto(`${publicUrl}/?new=1`)
-  await page.getByRole('heading', { name: 'Create a flow' }).waitFor({ timeout: 30_000 })
-  await page.fill('#flow-slug', JOURNEY_SLUG)
-  await page.fill('#flow-title', JOURNEY_TITLE)
-  await page.getByRole('button', { name: 'Create flow' }).click()
+  await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
+  await createForm(page, { slug: JOURNEY_SLUG, title: JOURNEY_TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   await page.fill('[data-step-index="0"] [data-step-key]', 'request')
@@ -224,13 +228,13 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   // change event that re-renders the grant grid, so the checkboxes name the
   // outcomes the step now offers.
   await openStep(page, 0)
-  await page.fill('[data-step-index="0"] [data-outcomes]', 'submit')
+  await setOutcomes(page, 'submit')
   await page.locator('[data-builder-title]').click()
   await openGroup(page, 'grants')
   await page.locator('[data-step-index="0"] [data-grant-outcome="submit"]').waitFor()
   await openStep(page, 1)
   await page.fill('[data-step-index="1"] [data-step-key]', 'approve')
-  await page.fill('[data-step-index="1"] [data-outcomes]', 'approve')
+  await setOutcomes(page, 'approve')
   await page.locator('[data-builder-title]').click()
   await openGroup(page, 'grants')
   await page.locator('[data-step-index="1"] [data-grant-outcome="approve"]').waitFor()
@@ -409,10 +413,8 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   // The administrator builds and publishes the two-step flow: the starter
   // fills `summary` and submits, the created user approves (DF-1, DF-4).
   await page.goto(`${publicUrl}/?new=1`)
-  await page.getByRole('heading', { name: 'Create a flow' }).waitFor({ timeout: 30_000 })
-  await page.fill('#flow-slug', TWO_USER_SLUG)
-  await page.fill('#flow-title', TWO_USER_TITLE)
-  await page.getByRole('button', { name: 'Create flow' }).click()
+  await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
+  await createForm(page, { slug: TWO_USER_SLUG, title: TWO_USER_TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   await page.fill('[data-step-index="0"] [data-step-key]', 'request')
@@ -430,7 +432,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   await page.click('[data-add-step]')
   await page.locator('[data-step-index="1"]').waitFor()
   await openStep(page, 0)
-  await page.fill('[data-step-index="0"] [data-outcomes]', 'submit')
+  await setOutcomes(page, 'submit')
   await page.locator('[data-builder-title]').click()
   await openGroup(page, 'grants')
   await page.locator('[data-step-index="0"] [data-grant-outcome="submit"]').waitFor()
@@ -440,7 +442,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   // Both spellings reach the one immutable id: `user:<id>` normalizes to the
   // id in the definition and in the grant principal (ID-4).
   await setTargets(page, `user:${approverId}`)
-  await page.fill('[data-step-index="1"] [data-outcomes]', 'approve')
+  await setOutcomes(page, 'approve')
   await page.locator('[data-builder-title]').click()
   await openGroup(page, 'grants')
   const approverGrant = page.locator('[data-step-index="1"] [data-grant-outcome="approve"]')
@@ -593,10 +595,8 @@ test('#232 a requester added as a starter starts and submits a published flow', 
 
   // The administrator builds and publishes the two-step flow.
   await page.goto(`${publicUrl}/?new=1`)
-  await page.getByRole('heading', { name: 'Create a flow' }).waitFor({ timeout: 30_000 })
-  await page.fill('#flow-slug', STARTER_SLUG)
-  await page.fill('#flow-title', STARTER_TITLE)
-  await page.getByRole('button', { name: 'Create flow' }).click()
+  await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
+  await createForm(page, { slug: STARTER_SLUG, title: STARTER_TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   await page.fill('[data-step-index="0"] [data-step-key]', 'request')
@@ -605,13 +605,13 @@ test('#232 a requester added as a starter starts and submits a published flow', 
   await page.click('[data-add-step]')
   await page.locator('[data-step-index="1"]').waitFor()
   await openStep(page, 0)
-  await page.fill('[data-step-index="0"] [data-outcomes]', 'submit')
+  await setOutcomes(page, 'submit')
   await page.locator('[data-builder-title]').click()
   await openGroup(page, 'grants')
   await page.locator('[data-step-index="0"] [data-grant-outcome="submit"]').waitFor()
   await openStep(page, 1)
   await page.fill('[data-step-index="1"] [data-step-key]', 'approve')
-  await page.fill('[data-step-index="1"] [data-outcomes]', 'approve')
+  await setOutcomes(page, 'approve')
   await page.locator('[data-builder-title]').click()
 
   await page.click('[data-save]')

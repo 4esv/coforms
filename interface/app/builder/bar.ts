@@ -1,7 +1,9 @@
 // Issue #294, A4, DF-2, DF-3: the bar over the builder: what this form is,
 // whether the edits are saved, who else is here, and the commands.
 
-import { ply } from '../ui.js'
+import { navigate } from '../router.js'
+import { type IconName, icon } from '../ui.js'
+import { showKeys } from './commands.js'
 import { el, press } from './dom.js'
 import { renderPeople } from './presence.js'
 import { publish } from './publish.js'
@@ -54,12 +56,26 @@ export function renderBar(builder: Builder): HTMLElement {
           role: 'status',
           dataset: { saveState: state },
         },
-        stateWords(state, {
-          offline: builder.mode === 'offline',
-          waiting: sync.pending(),
-          conflicts: conflicts.length,
-          reason: sync.reason(),
-        })
+        el(
+          'span',
+          {},
+          stateWords(state, {
+            offline: builder.mode === 'offline',
+            waiting: sync.pending(),
+            conflicts: conflicts.length,
+            reason: sync.reason(),
+          })
+        ),
+        ' ',
+        state === 'saved' || state === 'saving'
+          ? el(
+              'span',
+              { class: 'b-reach', dataset: { reach: '' } },
+              builder.publishedVersion === undefined
+                ? 'Not published yet'
+                : `Version ${builder.publishedVersion} is open`
+            )
+          : null
       ),
       first === undefined
         ? null
@@ -72,6 +88,8 @@ export function renderBar(builder: Builder): HTMLElement {
               const at = /^step:([^/]+)(?:\/field:([^/]+))?/.exec(place)
               if (at?.[1] === undefined) {
                 builder.tab = 'flow'
+                builder.dry.open = false
+                builder.preview = undefined
                 builder.sheet = true
                 builder.render()
               } else builder.select(at[1], at[2], at[2] === undefined ? 'step' : 'field')
@@ -79,68 +97,148 @@ export function renderBar(builder: Builder): HTMLElement {
             },
           })
     ),
-    renderPeople(builder),
+    renderCommands(builder),
+    renderPeople(builder)
+  )
+}
+
+/** Undo, preview and publish stay in reach; a narrow screen keeps the rest in the menu. */
+function renderCommands(builder: Builder): HTMLElement {
+  const openForm = (): void => {
+    builder.tab = 'flow'
+    builder.sheet = true
+    builder.dry.open = false
+    builder.preview = undefined
+    builder.render()
+  }
+  const preview = (): void => {
+    builder.preview = builder.preview === undefined ? '' : undefined
+    builder.dry.open = false
+    builder.sheet = false
+    builder.render()
+  }
+  const dryRun = (): void => {
+    builder.dry.open = !builder.dry.open
+    builder.preview = undefined
+    builder.render()
+  }
+  const save = (): void => {
+    builder.message = ''
+    void builder.sync.flush().then(() => {
+      builder.message = builder.sync.state() === 'saved' ? 'Saved' : ''
+      builder.render()
+    })
+  }
+  const item = (
+    label: string,
+    glyph: IconName,
+    narrow: boolean,
+    key: string,
+    run: () => void,
+    disabled = false
+  ): HTMLElement =>
     el(
-      'div',
-      { class: 'b-commands', key: 'commands' },
-      press({
-        label: 'Undo',
-        icon: 'undo',
-        iconOnly: true,
-        kind: 'quiet',
-        disabled: !builder.canUndo(),
-        dataset: { undo: '' },
-        onClick: builder.undo,
-      }),
-      press({
-        label: 'Redo',
-        icon: 'undo',
-        iconOnly: true,
-        kind: 'quiet',
-        class: 'b-redo',
-        disabled: !builder.canRedo(),
-        dataset: { redo: '' },
-        onClick: builder.redo,
-      }),
-      press({
-        label: 'Form settings',
-        kind: 'quiet',
-        dataset: { openFlow: '' },
+      'button',
+      {
+        type: 'button',
+        class: `menu-item${narrow ? ' b-narrow' : ''}`,
+        key,
+        role: 'menuitem',
+        disabled,
+        dataset: { menuItem: key },
         onClick: () => {
-          builder.tab = 'flow'
-          builder.sheet = true
+          builder.more = false
+          run()
+          builder.render()
+        },
+      },
+      icon(glyph),
+      label
+    )
+  return el(
+    'div',
+    { class: 'b-commands', key: 'commands' },
+    press({
+      label: 'Undo',
+      icon: 'undo',
+      iconOnly: true,
+      kind: 'quiet',
+      disabled: !builder.canUndo(),
+      dataset: { undo: '' },
+      onClick: builder.undo,
+    }),
+    press({
+      label: 'Redo',
+      icon: 'undo',
+      iconOnly: true,
+      kind: 'quiet',
+      class: 'b-redo b-wide',
+      disabled: !builder.canRedo(),
+      dataset: { redo: '' },
+      onClick: builder.redo,
+    }),
+    press({
+      label: 'Save',
+      kind: 'quiet',
+      class: 'b-wide',
+      dataset: { save: '' },
+      onClick: save,
+    }),
+    press({
+      label: 'Dry run',
+      kind: 'quiet',
+      class: 'b-wide',
+      pressed: builder.dry.open,
+      dataset: { dryRun: '' },
+      onClick: dryRun,
+    }),
+    press({
+      label: 'Preview',
+      kind: 'quiet',
+      icon: 'eye',
+      class: 'b-preview-open',
+      pressed: builder.preview !== undefined,
+      dataset: { preview: '' },
+      onClick: preview,
+    }),
+    press({
+      label: 'Publish',
+      kind: 'primary',
+      dataset: { publish: '' },
+      onClick: () => void publish(builder),
+    }),
+    el(
+      'span',
+      { class: 'menu b-more', dataset: { more: '' } },
+      press({
+        label: 'More commands',
+        icon: 'more',
+        iconOnly: true,
+        kind: 'quiet',
+        dataset: { moreOpen: '' },
+        onClick: () => {
+          builder.more = !builder.more
           builder.render()
         },
       }),
-      press({
-        label: 'Dry run',
-        kind: 'quiet',
-        pressed: builder.dry.open,
-        dataset: { dryRun: '' },
-        onClick: () => {
-          builder.dry.open = !builder.dry.open
-          builder.render()
-        },
-      }),
-      press({
-        label: 'Save',
-        kind: 'quiet',
-        dataset: { save: '' },
-        onClick: () => {
-          builder.message = ''
-          void sync.flush().then(() => {
-            const now = sync.state()
-            builder.message = now === 'saved' ? 'Saved' : ''
-            builder.render()
-          })
-        },
-      }),
-      press({
-        label: 'Publish',
-        kind: 'primary',
-        dataset: { publish: '' },
-        onClick: () => void publish(builder),
-      })
+      builder.more
+        ? el(
+            'div',
+            { class: 'menu-list', role: 'menu', aria: { label: 'More commands' } },
+            item('Redo', 'undo', true, 'redo', builder.redo, !builder.canRedo()),
+            item('Preview', 'eye', true, 'preview', preview),
+            item('Dry run', 'branch', true, 'dry-run', dryRun),
+            item('Form settings', 'settings', false, 'settings', openForm),
+            item('Save now', 'check', true, 'save', save),
+            item('Who can start it', 'people', false, 'starters', () =>
+              document.getElementById('starters')?.scrollIntoView({ block: 'start' })
+            ),
+            item('Open the form', 'out', false, 'open', () =>
+              navigate(`/?flow=${encodeURIComponent(builder.slug)}`)
+            ),
+            item('Keyboard', 'search', false, 'keys', () => void showKeys())
+          )
+        : null
     )
   )
 }
@@ -185,14 +283,7 @@ export function renderLines(builder: Builder): readonly (HTMLElement | null)[] {
       : el(
           'p',
           { class: 'b-line', key: 'edit only', dataset: { editOnly: '' } },
-          'You can change labels and options here. Changing steps, fields and settings needs the permission to build (flow.build).'
+          'You can change labels and options here. Changing steps, fields and settings needs the permission to build.'
         ),
-    el(
-      'p',
-      { class: `b-line small muted ${ply(0)}`, key: 'reach' },
-      builder.publishedVersion === undefined
-        ? 'This is a draft. Nobody can fill it in until you publish it.'
-        : `People fill in version ${builder.publishedVersion}. Your edits reach them when you publish.`
-    ),
   ]
 }

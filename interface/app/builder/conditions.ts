@@ -6,16 +6,27 @@ import { el, press } from './dom.js'
 import { defaultCondition } from './edits.js'
 import {
   COMPARE_OPS,
-  COMPARE_SYMBOLS,
   type CompareOp,
   type Condition,
   isCompareOp,
   type Literal,
   literalText,
+  optionList,
   splitList,
   treeOf,
 } from './model.js'
 import { type Builder, input, row, select } from './state.js'
+
+/** The comparisons as a person picks them; the sentence above shows their signs. */
+const COMPARE_WORDS: Readonly<Record<CompareOp, string>> = {
+  '==': 'is',
+  '!=': 'is not',
+  '<': 'is less than',
+  '<=': 'is at most',
+  '>': 'is more than',
+  '>=': 'is at least',
+  in: 'is one of',
+}
 
 export type ConditionOptions = {
   readonly condition: Condition
@@ -44,17 +55,17 @@ export function renderCondition(builder: Builder, options: ConditionOptions): HT
         dataset: { conditionKind: '' },
         disabled,
         choices: [
-          ['compare', 'compares a value'],
-          ['and', 'all of these'],
-          ['or', 'any of these'],
-          ['not', 'the opposite of'],
-          ['json', 'written as JSON Logic'],
+          ['compare', 'One comparison'],
+          ['and', 'All of these'],
+          ['or', 'Any of these'],
+          ['not', 'The opposite of'],
+          ['json', 'Written as JSON Logic'],
         ],
         onPick: (next) => set(conditionAs(next, condition, labels)),
       })
     ),
     condition.kind === 'compare'
-      ? renderCompare(condition, options, disabled)
+      ? renderCompare(builder, condition, options, disabled)
       : condition.kind === 'json'
         ? renderJson(builder, condition, options)
         : condition.kind === 'not'
@@ -69,11 +80,13 @@ export function renderCondition(builder: Builder, options: ConditionOptions): HT
 }
 
 function renderCompare(
+  builder: Builder,
   condition: Extract<Condition, { kind: 'compare' }>,
   options: ConditionOptions,
   disabled: boolean
 ): HTMLElement {
   const { where, labels, set } = options
+  const known = choicesOf(builder, condition.left)
   const values: [string, string][] = [
     ...labels.entries(),
     ['context.step', 'Step'],
@@ -95,30 +108,62 @@ function renderCompare(
       })
     ),
     row(
-      'Is',
+      'Compare',
       select({
         value: condition.op,
         where: `${where}/op`,
         dataset: { conditionOp: '' },
         disabled,
-        choices: COMPARE_OPS.map((op) => [op, COMPARE_SYMBOLS[op]] as const),
+        choices: COMPARE_OPS.map((op) => [op, COMPARE_WORDS[op]] as const),
         onPick: (op) => {
           if (isCompareOp(op))
             set({ ...condition, op, right: literalOf(literalText(condition.right), op) })
         },
       })
     ),
-    row(
-      condition.op === 'in' ? 'One of, separated by commas' : 'Compared with',
-      input({
-        value: literalText(condition.right),
-        where: `${where}/right`,
-        dataset: { conditionRight: '' },
-        disabled,
-        onInput: (text) => set({ ...condition, right: literalOf(text, condition.op) }, true),
-      })
-    )
+    known !== undefined && condition.op !== 'in'
+      ? row(
+          'With',
+          select({
+            value: String(condition.right),
+            where: `${where}/right`,
+            dataset: { conditionRight: '' },
+            disabled,
+            choices: [['', 'Choose'] as const, ...known],
+            onPick: (text) => set({ ...condition, right: literalOf(text, condition.op) }),
+          })
+        )
+      : row(
+          condition.op === 'in' ? 'These, separated by commas' : 'With',
+          input({
+            value: literalText(condition.right),
+            where: `${where}/right`,
+            dataset: { conditionRight: '' },
+            disabled,
+            onInput: (text) => set({ ...condition, right: literalOf(text, condition.op) }, true),
+          })
+        )
   )
+}
+
+/** The values a field can hold, when it is a choice. */
+function choicesOf(
+  builder: Builder,
+  key: string
+): readonly (readonly [string, string])[] | undefined {
+  const field = builder.model.steps.flatMap((step) => step.fields).find((one) => one.key === key)
+  if (field?.control === 'yes-no')
+    return [
+      ['yes', 'Yes'],
+      ['no', 'No'],
+    ]
+  if (field?.control === 'checkbox')
+    return [
+      ['true', 'Checked'],
+      ['false', 'Not checked'],
+    ]
+  if (field?.control !== 'select' && field?.control !== 'radio') return undefined
+  return optionList(field).map((option) => [option, option] as const)
 }
 
 function renderGroup(
