@@ -8,7 +8,9 @@
 
 ## Context
 
-A step and an outcome had a key and nothing else. A page, an email and a PDF turned the key into words, so people read "Send back", "Ciso approval" and "Dept chair". Changing the key was no way out: the log, the grants and the transitions name it.
+A step and an outcome had a key and nothing else. Every page made words of the key, so people read "Ciso approval" and "Dept chair".
+
+Changing the key was no way out: the log, the grants and the transitions name it.
 
 ## Decision
 
@@ -19,6 +21,8 @@ A step and an outcome had a key and nothing else. A page, an email and a PDF tur
 **A key in words is the fallback.** `keyWords` in `engine/labels.ts` is the one place that makes them, for the mail and the PDF. A read answers the label only when the form has one, so a client can tell the two apart.
 
 **A label is an edit** (DF-5). It changes no route and no right, so `flow.edit` is enough, and the diff names it on its own path. An outcome label that names no outcome of the step is refused at the push.
+
+**The content hash does not depend on the order of the labels** (DF-2). The canonical file has them in the order of the outcomes, because PostgreSQL returns the keys of `jsonb` in an order of its own.
 
 **One language.** A form has the words that its author wrote. Translations need a language for each person and each text, and nobody has asked for them.
 
