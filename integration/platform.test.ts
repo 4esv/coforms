@@ -562,7 +562,16 @@ test('VT-7 FM-3 I8 the list sorts by every column and shows the answers of one f
   expect(due.items.every((item) => (item.dueAt ?? Infinity) <= Date.parse(today) + 864e5)).toBe(
     true
   )
+  // Days of the reader, also as a distance from today.
+  const zone = 'zone=America/New_York&limit=200'
+  expect((await list(`submittedFrom=today-3650&${zone}`)).total).toBe(total)
+  expect((await list(`submittedFrom=today%2B1&${zone}`)).total).toBe(0)
+  const returned = await list(`returned=1&${zone}`)
+  expect(returned.items.every((item) => item.revisions > 0)).toBe(true)
   for (const query of [
+    'zone=Mars/Olympus',
+    'returned=yes',
+    'submittedTo=tomorrow',
     'sort=smell',
     'order=up',
     'state=done,lost',
