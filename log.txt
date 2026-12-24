@@ -1,0 +1,42 @@
+$ docker stop $(docker ps -q)
+573d35f02d02
+
+[0]
+$ docker compose -f deploy/compose.yaml up -d --wait postgres keycloak mailpit 2>&1 | tail -5
+ Container coforms-postgres-1 Waiting 
+ Container coforms-keycloak-1 Waiting 
+ Container coforms-postgres-1 Healthy 
+ Container coforms-mailpit-1 Healthy 
+ Container coforms-keycloak-1 Healthy 
+
+[0]
+$ pnpm exec vitest run --project integration integration/interface.test.ts integration/withdraw.test.ts integration/organization.test.ts integration/realtime-ui.test.ts integration/builder.test.ts integration/tracker.test.ts
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.3 [39m[90m/home/runner/work/coforms/coforms[39m
+
+ [32m✓[39m [30m[45m integration [49m[39m integration/interface.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 18701[2mms[22m[39m
+   [33m[2m✓[22m[39m #224 a person signs in, builds a flow, publishes it and opens the form[33m 2326[2mms[22m[39m
+   [33m[2m✓[22m[39m #226 a person fills, claims, approves and reads the three inbox tabs[33m 5069[2mms[22m[39m
+   [33m[2m✓[22m[39m #228 an administrator creates a second user who claims and approves[33m 4646[2mms[22m[39m
+   [33m[2m✓[22m[39m #232 a requester added as a starter starts and submits a published flow[33m 4818[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/builder.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 7542[2mms[22m[39m
+   [33m[2m✓[22m[39m #264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, conditions and timers, dry-runs it and publishes[33m 3828[2mms[22m[39m
+   [33m[2m✓[22m[39m #264 S03 DF-5 Priya edits a label with the structural controls disabled, and Dana sees her change and her cursor[33m 2326[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/tracker.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 5341[2mms[22m[39m
+   [33m[2m✓[22m[39m #244 VT-2 the demo request instance shows the tracker in Chromium[33m 1197[2mms[22m[39m
+   [33m[2m✓[22m[39m #250 VT-2 the tracker and the inbox show the relative due label in Chromium[33m 1019[2mms[22m[39m
+   [33m[2m✓[22m[39m #244 I4 a rebuild reproduces the tracker from the log[33m 543[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/withdraw.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 5113[2mms[22m[39m
+   [33m[2m✓[22m[39m #238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log keeps both[33m 3219[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/realtime-ui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 3933[2mms[22m[39m
+   [33m[2m✓[22m[39m #260 RT-1 RT-2 the page shows Live, names the other viewer, and re-reads a change made elsewhere[33m 2031[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/organization.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 7434[2mms[22m[39m
+   [33m[2m✓[22m[39m #295 DE-4 the organization loads, its people work in it, and it goes away again[33m 6070[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m6 passed[39m[22m[90m (6)[39m
+[2m      Tests [22m [1m[32m16 passed[39m[22m[90m (16)[39m
+[2m   Start at [22m 13:55:53
+[2m   Duration [22m 50.49s[2m (tests 96%, import 3%, transform 1%)[22m
+
+
+[0]
