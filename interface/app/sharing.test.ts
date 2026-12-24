@@ -171,6 +171,16 @@ test('#294 AC-3 a grant reads as a person, a preset and a step, and a name leads
   expect(
     grantWords({ principal: 'team:finance', scopes: ['step.outcome:send_back'], resource: step })
   ).toBe('finance (team): Reviewer, at Chair review')
+  expect(
+    grantWords(
+      {
+        principal: 'group:g-1',
+        scopes: ['flow.read', 'instance.start'],
+        resource: 'flow:hall',
+      },
+      { 'group:g-1': 'All Staff (group)' }
+    )
+  ).toBe('All Staff (group): can see how it is built, fill it in')
   expect(idOf('hana watabe', names)).toBe('u-1')
   expect(idOf('Sam Lee', names), 'two people with one name stay for the server to refuse').toBe(
     'Sam Lee'

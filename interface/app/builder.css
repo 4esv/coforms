@@ -1095,6 +1095,62 @@
   overflow-wrap: anywhere;
 }
 
+/* Publish is the one primary button of the page. */
+.b-below button[type="submit"] {
+  justify-self: start;
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--line-strong);
+}
+
+.grants {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grants > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+
+.grants > li > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.b-below form {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+  max-width: none;
+  margin-top: 20px;
+}
+
+.b-below form > :is(h3, p, details) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.b-below form :is(input, select) {
+  font-weight: 400;
+}
+
+@media (min-width: 700px) {
+  .b-below form {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+
+  .b-below form:is(.who-can, .diff-points) {
+    grid-template-columns: 1fr 1fr auto;
+  }
+}
+
 .b-below > summary {
   display: flex;
   align-items: center;

@@ -12,12 +12,14 @@
 import {
   appendOperation,
   type Grant,
+  listGroups,
   type Operation,
   readDraft,
   readFlowGrants,
 } from '../client/client.js'
 import { stepKeys } from './form.js'
 import { humanize } from './format.js'
+import { h } from './ui.js'
 
 /** The event type of a grant change (AC-2, I14). */
 const GRANT_CHANGE_TYPE = 'config.grant.changed@1'
@@ -28,6 +30,8 @@ export type Preset = {
   readonly label: string
   readonly scopes: readonly string[]
   readonly on: 'flow' | 'step'
+  /** What the person can then do. */
+  readonly does: string
 }
 
 /** The scopes of the Editor preset; Builder adds `flow.build` to them (DF-5). */
@@ -44,17 +48,48 @@ const EDITOR_SCOPES = [
  * engine: a preset is the panel's shorthand for the scopes it lists.
  */
 export const PRESETS: readonly Preset[] = [
-  { key: 'starter', label: 'Starter', scopes: ['instance.start'], on: 'flow' },
+  {
+    key: 'starter',
+    label: 'Starter',
+    scopes: ['instance.start'],
+    on: 'flow',
+    does: 'fills in the form',
+  },
   {
     key: 'approver',
     label: 'Approver',
     scopes: ['step.outcome:approve', 'step.outcome:reject'],
     on: 'step',
+    does: 'approves or rejects at a step',
   },
-  { key: 'reviewer', label: 'Reviewer', scopes: ['step.outcome:send_back'], on: 'step' },
-  { key: 'editor', label: 'Editor', scopes: EDITOR_SCOPES, on: 'flow' },
-  { key: 'builder', label: 'Builder', scopes: ['flow.build', ...EDITOR_SCOPES], on: 'flow' },
-  { key: 'viewer', label: 'Viewer', scopes: ['instance.read', 'instance.timeline'], on: 'flow' },
+  {
+    key: 'reviewer',
+    label: 'Reviewer',
+    scopes: ['step.outcome:send_back'],
+    on: 'step',
+    does: 'sends back at a step',
+  },
+  {
+    key: 'editor',
+    label: 'Editor',
+    scopes: EDITOR_SCOPES,
+    on: 'flow',
+    does: 'changes the words, follows submissions',
+  },
+  {
+    key: 'builder',
+    label: 'Builder',
+    scopes: ['flow.build', ...EDITOR_SCOPES],
+    on: 'flow',
+    does: 'changes everything, follows submissions',
+  },
+  {
+    key: 'viewer',
+    label: 'Viewer',
+    scopes: ['instance.read', 'instance.timeline'],
+    on: 'flow',
+    does: 'reads submissions',
+  },
 ]
 
 /** What the add form names: the principal, the step when any, and a preset or explicit scopes. */
@@ -123,9 +158,36 @@ export function describeGrant(grant: Grant): string {
   return `${grant.principal} holds ${grant.scopes.join(', ')} on ${grant.resource}`
 }
 
-/** One grant as a person reads it: who, what in the words of a preset or an answer, and where. */
+/** What a scope lets a person do. A scope without words here shows as itself. */
+const SCOPE_WORDS: Readonly<Record<string, string>> = {
+  'instance.start': 'fill it in',
+  'flow.read': 'see how it is built',
+  'flow.edit': 'change its words',
+  'flow.build': 'build it',
+  'flow.dryrun': 'try it out',
+  'flow.grant': 'give permissions',
+  'instance.read': 'read submissions',
+  'instance.timeline': 'see their history',
+  'instance.cancel': 'cancel them',
+  'task.reassign': 'reassign tasks',
+}
+
+function whoWords(principal: string, names: Readonly<Record<string, string>> = {}): string {
+  return names[principal] ?? principal.replace(/^(group|team):(.*)$/, '$2 ($1)')
+}
+
+/** One grant as a person reads it, in one line. */
 export function grantWords(grant: Grant, names: Readonly<Record<string, string>> = {}): string {
-  const who = names[grant.principal] ?? grant.principal.replace(/^(group|team):(.*)$/, '$2 ($1)')
+  const { who, what } = grantParts(grant, names)
+  return `${who}: ${what}`
+}
+
+/** Who a grant is for, and what it lets them do in the words of a preset, an answer or a scope, and where. */
+function grantParts(
+  grant: Grant,
+  names: Readonly<Record<string, string>>
+): { readonly who: string; readonly what: string } {
+  const who = whoWords(grant.principal, names)
   const scopes = [...grant.scopes].sort().join(' ')
   const preset = PRESETS.find((entry) => [...entry.scopes].sort().join(' ') === scopes)
   const answers = grant.scopes.filter((scope) => scope.startsWith('step.outcome:'))
@@ -134,9 +196,9 @@ export function grantWords(grant: Grant, names: Readonly<Record<string, string>>
       ? preset.label
       : answers.length === grant.scopes.length
         ? `may answer ${answers.map((scope) => humanize(scope.slice('step.outcome:'.length))).join(', ')}`
-        : grant.scopes.join(', ')
+        : `can ${grant.scopes.map((scope) => SCOPE_WORDS[scope] ?? scope).join(', ')}`
   const step = /\/step:(.+)$/.exec(grant.resource)?.[1]
-  return `${who}: ${what}${step === undefined ? '' : `, at ${humanize(step)}`}`
+  return { who, what: `${what}${step === undefined ? '' : `, at ${humanize(step)}`}` }
 }
 
 /**
@@ -210,7 +272,15 @@ export async function mountSharing(options: SharingOptions): Promise<void> {
     panel.appendChild(status)
     return
   }
-  const state: SharingState = { ...options, grants, steps }
+  // A grant to a group holds the id of the group; an administrator reads its name.
+  const groups = grants.some((grant) => grant.principal.startsWith('group:'))
+    ? await listGroups().catch(() => [])
+    : []
+  const names = {
+    ...options.names,
+    ...Object.fromEntries(groups.map((group) => [`group:${group.id}`, `${group.name} (group)`])),
+  }
+  const state: SharingState = { ...options, names, grants, steps }
   render(state, panel)
 }
 
@@ -228,142 +298,125 @@ function render(state: SharingState, panel: HTMLElement): void {
 
 /** The stored grants, as scopes (AC-3), each with its revoke control. */
 function renderList(state: SharingState, panel: HTMLElement): HTMLElement {
-  const list = document.createElement('ul')
-  list.dataset.grantList = ''
-  if (state.grants.length === 0) {
-    const empty = document.createElement('li')
-    empty.textContent = 'Nobody has a permission on this form yet.'
-    list.appendChild(empty)
-  }
-  for (const grant of state.grants) {
-    const item = document.createElement('li')
-    item.dataset.grant = ''
-    item.dataset.grantPrincipal = grant.principal
-    item.dataset.grantResource = grant.resource
-    item.dataset.grantScopes = grant.scopes.join(' ')
-    const text = document.createElement('span')
-    text.textContent = grantWords(grant, state.names)
-    text.title = describeGrant(grant)
-    const revoke = document.createElement('button')
-    revoke.type = 'button'
-    revoke.textContent = 'Revoke'
-    revoke.dataset.revoke = ''
-    revoke.addEventListener('click', () => {
-      void change(state, panel, grant, 'revoked')
-    })
-    item.append(text, ' ', revoke)
-    list.appendChild(item)
-  }
-  return list
+  return h(
+    'ul',
+    { class: 'grants', dataset: { grantList: '' } },
+    state.grants.length === 0
+      ? h('li', { class: 'muted' }, 'Nobody has a permission on this form yet.')
+      : state.grants.map((grant) => {
+          const { who, what } = grantParts(grant, state.names ?? {})
+          return h(
+            'li',
+            {
+              dataset: {
+                grant: '',
+                grantPrincipal: grant.principal,
+                grantResource: grant.resource,
+                grantScopes: grant.scopes.join(' '),
+              },
+            },
+            h(
+              'span',
+              { title: describeGrant(grant) },
+              h('strong', null, who),
+              h('span', { class: 'muted small' }, what)
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'btn btn-quiet',
+                aria: { label: `Revoke: ${who}, ${what}` },
+                dataset: { revoke: '' },
+                onClick: () => void change(state, panel, grant, 'revoked'),
+              },
+              'Revoke'
+            )
+          )
+        })
+  )
 }
 
 /** The question "Who can <outcome> at <step>?", answered from the stored grants (AC-4). */
 function renderWhoCan(state: SharingState): HTMLElement {
-  const form = document.createElement('form')
-  form.className = 'who-can'
-  const stepLabel = document.createElement('label')
-  stepLabel.textContent = 'Who can '
-  const outcome = document.createElement('input')
-  outcome.name = 'outcome'
-  outcome.placeholder = 'approve'
-  outcome.dataset.whoOutcome = ''
-  const atLabel = document.createElement('label')
-  atLabel.textContent = ' at '
-  const step = document.createElement('select')
-  step.name = 'step'
-  step.dataset.whoStep = ''
-  for (const key of state.steps) {
-    const option = document.createElement('option')
-    option.value = key
-    option.textContent = humanize(key)
-    step.appendChild(option)
-  }
-  atLabel.appendChild(step)
-  const ask = document.createElement('button')
-  ask.type = 'submit'
-  ask.textContent = 'Ask'
-  ask.dataset.whoAsk = ''
-  const answer = document.createElement('p')
-  answer.dataset.whoAnswer = ''
-  form.append(stepLabel, outcome, atLabel, ' ', ask, answer)
-  form.addEventListener('submit', (event) => {
-    event.preventDefault()
-    const who = whoCan(state.grants, state.slug, step.value, outcome.value.trim())
-    answer.textContent =
-      who.length === 0
-        ? `Nobody can ${outcome.value.trim()} at ${step.value}.`
-        : `${who.map((id) => state.names?.[id] ?? id).join(', ')} can ${outcome.value.trim()} at ${step.value}.`
+  const outcome = h('input', {
+    name: 'outcome',
+    placeholder: 'approve',
+    dataset: { whoOutcome: '' },
   })
-  return form
+  const step = h(
+    'select',
+    { name: 'step', dataset: { whoStep: '' } },
+    state.steps.map((key) => h('option', { value: key }, humanize(key)))
+  )
+  const answer = h('p', { role: 'status', dataset: { whoAnswer: '' } })
+  const ask = (): void => {
+    const wanted = outcome.value.trim() || outcome.placeholder
+    const key = wanted.toLowerCase().replace(/ /g, '_')
+    const who = whoCan(state.grants, state.slug, step.value, key)
+    answer.textContent = `${
+      who.length === 0
+        ? 'Nobody'
+        : who.map((principal) => whoWords(principal, state.names)).join(', ')
+    } can ${humanize(key).toLowerCase()} at ${humanize(step.value)}.`
+  }
+  return h(
+    'form',
+    {
+      class: 'who-can',
+      onSubmit: (event) => {
+        event.preventDefault()
+        ask()
+      },
+    },
+    h('h3', null, 'Who can answer?'),
+    h('label', null, 'Answer', outcome),
+    h('label', null, 'At', step),
+    h('button', { type: 'submit', dataset: { whoAsk: '' } }, 'Look up'),
+    answer
+  )
 }
 
 /** The add form: a principal, the flow or a step, and a preset or explicit scopes (AC-3). */
 function renderAdd(state: SharingState, panel: HTMLElement): HTMLElement {
-  const form = document.createElement('form')
-  form.className = 'share'
-  const principalLabel = document.createElement('label')
-  principalLabel.textContent = 'Person, group or team '
-  const principal = document.createElement('input')
-  principal.name = 'principal'
-  principal.placeholder = 'A name, group:<name> or team:<name>'
-  principal.dataset.sharePrincipal = ''
   // A name leads to its id; an id, a group and a team stay as typed.
-  const known = document.createElement('datalist')
-  known.id = 'share-people'
-  for (const name of Object.values(state.names ?? {})) {
-    const option = document.createElement('option')
-    option.value = name
-    known.appendChild(option)
-  }
-  principal.setAttribute('list', known.id)
-  principalLabel.append(principal, known)
-  const onLabel = document.createElement('label')
-  onLabel.textContent = ' On '
-  const resource = document.createElement('select')
-  resource.name = 'resource'
-  resource.dataset.shareResource = ''
-  const flowOption = document.createElement('option')
-  flowOption.value = ''
-  flowOption.textContent = 'the whole form'
-  resource.appendChild(flowOption)
-  for (const key of state.steps) {
-    const option = document.createElement('option')
-    option.value = key
-    option.textContent = humanize(key)
-    resource.appendChild(option)
-  }
-  onLabel.appendChild(resource)
-  const presetLabel = document.createElement('label')
-  presetLabel.textContent = ' May '
-  const preset = document.createElement('select')
-  preset.name = 'preset'
-  preset.dataset.sharePreset = ''
-  const none = document.createElement('option')
-  none.value = ''
-  none.textContent = 'What the scopes below say'
-  preset.appendChild(none)
-  for (const candidate of PRESETS) {
-    const option = document.createElement('option')
-    option.value = candidate.key
-    option.textContent = candidate.label
-    option.title = candidate.scopes.join(', ')
-    preset.appendChild(option)
-  }
-  presetLabel.appendChild(preset)
-  const scopesLabel = document.createElement('label')
-  scopesLabel.textContent = ' Or these scopes '
-  const scopes = document.createElement('input')
-  scopes.name = 'scopes'
-  scopes.placeholder = 'instance.read, instance.timeline'
-  scopes.dataset.shareScopes = ''
-  scopesLabel.appendChild(scopes)
-  const add = document.createElement('button')
-  add.type = 'submit'
-  add.textContent = 'Give permission'
-  add.dataset.shareAdd = ''
-  form.append(principalLabel, onLabel, presetLabel, scopesLabel, ' ', add)
-  form.addEventListener('submit', (event) => {
-    event.preventDefault()
+  const known = h(
+    'datalist',
+    { id: 'share-people' },
+    Object.entries(state.names ?? {})
+      .filter(([id]) => !id.startsWith('group:'))
+      .map(([, name]) => h('option', { value: name }))
+  )
+  const principal = h('input', {
+    name: 'principal',
+    placeholder: 'A name, or team:finance',
+    attributes: { list: known.id },
+    dataset: { sharePrincipal: '' },
+  })
+  const resource = h(
+    'select',
+    { name: 'resource', dataset: { shareResource: '' } },
+    h('option', { value: '' }, 'The whole form'),
+    state.steps.map((key) => h('option', { value: key }, humanize(key)))
+  )
+  const preset = h(
+    'select',
+    { name: 'preset', dataset: { sharePreset: '' } },
+    h('option', { value: '' }, 'Choose'),
+    PRESETS.map((entry) =>
+      h(
+        'option',
+        { value: entry.key, title: entry.scopes.join(', ') },
+        `${entry.label}: ${entry.does}`
+      )
+    )
+  )
+  const scopes = h('input', {
+    name: 'scopes',
+    placeholder: 'instance.read, instance.timeline',
+    dataset: { shareScopes: '' },
+  })
+  const add = (): void => {
     const grant = grantFor({
       slug: state.slug,
       principal: idOf(principal.value, state.names),
@@ -372,12 +425,37 @@ function renderAdd(state: SharingState, panel: HTMLElement): HTMLElement {
       scopes: scopes.value,
     })
     if ('error' in grant) {
-      statusOf(panel).textContent = grant.error
+      statusOf(panel).textContent =
+        principal.value.trim() === ''
+          ? 'Name who gets the permission.'
+          : preset.value === ''
+            ? 'Choose what they can do.'
+            : 'Choose the step where they answer.'
       return
     }
     void change(state, panel, grant, 'added')
-  })
-  return form
+  }
+  return h(
+    'form',
+    {
+      class: 'share',
+      onSubmit: (event) => {
+        event.preventDefault()
+        add()
+      },
+    },
+    h('h3', null, 'Give a permission'),
+    h('label', null, 'Person, group or team', principal, known),
+    h('label', null, 'On', resource),
+    h('label', null, 'As', preset),
+    h(
+      'details',
+      null,
+      h('summary', null, 'Exact scopes, for developers'),
+      h('label', null, 'Scopes', scopes)
+    ),
+    h('button', { type: 'submit', dataset: { shareAdd: '' } }, 'Give permission')
+  )
 }
 
 /** Post one grant change and re-read the stored grants (AC-2, I1, I14). */
@@ -404,9 +482,7 @@ async function change(
     state.grants = await readFlowGrants(state.slug)
     render(state, panel)
     statusOf(panel).textContent =
-      kind === 'added'
-        ? `Granted ${grant.scopes.join(', ')} to ${grant.principal} on ${grant.resource}`
-        : `Revoked ${grant.scopes.join(', ')} from ${grant.principal} on ${grant.resource}`
+      `${kind === 'added' ? 'Given to' : 'Revoked from'} ${grantWords(grant, state.names)}`
   } catch (error: unknown) {
     statusOf(panel).textContent = messageOf(error)
   }
