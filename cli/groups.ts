@@ -33,6 +33,7 @@ import {
   readInbox,
   readInstanceTimeline,
   readLog,
+  renameFlow,
   type Submission,
   type SubmissionFilter,
 } from '../interface/client/client.js'
@@ -94,6 +95,7 @@ const USAGE = {
   flowPull: 'flow pull <slug>',
   flowPush: 'flow push <file>',
   flowPublish: 'flow publish <slug>',
+  flowRename: 'flow rename <slug> "<title>"',
   flowTypes: 'flow types <slug | flow file> [--version <v|draft>] [--out <file>]',
   flowDiff: 'flow diff <slug> --from <v|draft> --to <v|draft>',
   flowDryRun:
@@ -968,6 +970,13 @@ export async function runRemoteFlow(
       { ok: true, slug, version: published.version, contentHash: published.contentHash },
       `published ${slug} v${published.version} ${published.contentHash}`
     )
+    return 0
+  }
+  if (action === 'rename') {
+    const slug = required(name, USAGE.flowRename)
+    const title = required(args.positionals[3], USAGE.flowRename)
+    const renamed = await renameFlow({ title }, slug)
+    report(json, { ok: true, ...renamed }, `${slug} is now “${renamed.title}”`)
     return 0
   }
   if (action === 'dry-run') {

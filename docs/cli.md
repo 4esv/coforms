@@ -50,6 +50,7 @@ These work on the server. Sign in first:
 | `coforms flow pull <slug>` | Writes the draft to `<slug>.flow.json` in canonical form. A pull after a push gives the same bytes. |
 | `coforms flow push <file>` | Makes the draft equal to the file, and creates the flow when there is none. A structural change needs `flow.build`; a label change needs `flow.edit`. |
 | `coforms flow publish <slug>` | Publishes the draft as the next version with its content hash. |
+| `coforms flow rename <slug> "<title>"` | Gives the form another title. The slug, the draft and the versions stay. Needs `flow.edit`. |
 | `coforms flow diff <slug> --from <v\|draft> --to <v\|draft>` | The field-level difference between two versions, or a version and the draft. |
 | `coforms flow dry-run <slug> --data <file> [--version <v\|draft>] [--as <person>] [--advance <P1D\|PT4H>]` | Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, and the timers that the moved clock fires. `--as` takes an id, a full name or an address, needs `org.impersonate`, and is logged. |
 | `coforms flow types <slug> [--version <v\|draft>] [--out <file>]` | The types of the newest published version, or of the one you name. |

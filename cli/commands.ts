@@ -178,6 +178,7 @@ const REMOTE_FLOW_COMMANDS = new Set([
   'pull',
   'push',
   'publish',
+  'rename',
   'diff',
   'dry-run',
   'performance',
@@ -200,8 +201,8 @@ function runFlowGroup(
   // without one the local `.coforms/` store serves an offline session.
   if (action !== undefined && REMOTE_FLOW_COMMANDS.has(action)) {
     const server = serverOf(args.flags, process.env)
-    // Only a server has submissions to measure, so without one the command asks for a sign-in.
-    if (server !== undefined || action === 'performance' || action === 'export') {
+    // Only a server has titles, and submissions to measure, so without one the command asks for a sign-in.
+    if (server !== undefined || ['performance', 'export', 'rename'].includes(action)) {
       return runRemoteFlow(action, name, args, json, process.env, cwd)
     }
   }
