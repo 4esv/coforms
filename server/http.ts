@@ -2062,11 +2062,10 @@ async function serveOperation(
   // again: two decisions on a group step both land, and a second claim is
   // refused as stale. Each round appends one of the competing operations.
   for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt += 1) {
-    if (attempt > 0) {
-      log = await readLog(pool)
-      const landed = log.find((event) => event.operationId === body.id)
-      if (landed !== undefined) return retried(c, landed, auth)
-    }
+    if (attempt > 0) log = await readLog(pool)
+    // The same intent may have landed from another request since the look above (I1).
+    const landed = log.findLast((event) => event.operationId === body.id)
+    if (landed !== undefined) return retried(c, landed, auth)
     // An intent that goes `before` this one, as the claim before an approval,
     // is decided first and this one on what it leaves. Both land or neither (I2).
     const operations: Operation[] = []

@@ -305,7 +305,7 @@ test('SE-6 SE-7 I3 a step sends, a failure shows, and a person sends it again', 
 
     // The chat had its message at once, at the address that only the server knows.
     const message = received.find((request) => request.url === CHAT)
-    expect(JSON.parse(message?.body ?? '{}').text).toMatch(/^Lyon is sent, No\. \w+ http:/)
+    expect(JSON.parse(message?.body ?? '{}').text).toMatch(/^Lyon is sent, No\. REQ-\d+ http:/)
     expect(message?.body).toContain(`${origin}/?flow=${slug}&instance=${instanceId}`)
 
     broken = false
