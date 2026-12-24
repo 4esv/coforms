@@ -75,7 +75,7 @@ test('#295 DE-4 every person has a manager in the university, except the preside
 
 test('#295 DF-1 I9 every definition parses and survives the canonical round trip', () => {
   for (const flow of Object.values<DemoFlow>(FLOWS)) {
-    for (const make of [flow.definition, flow.earlier ?? flow.definition]) {
+    for (const make of [flow.definition, flow.earlier?.definition ?? flow.definition]) {
       const text = serialize(make(cast))
       const definition = parse(text)
       expect(serialize(definition), flow.key).toBe(text)
@@ -103,7 +103,7 @@ test('#295 FM-1 FM-2 the flows use all seventeen controls and all but one rule e
 
 test('ADR 0018 WF-2 a rejection ends the submission in every flow, and says why', () => {
   for (const flow of Object.values(FLOWS)) {
-    for (const make of [flow.definition, flow.earlier ?? flow.definition]) {
+    for (const make of [flow.definition, flow.earlier?.definition ?? flow.definition]) {
       expect(transitionWarnings(parse(serialize(make(cast)))), flow.key).toEqual([])
     }
   }
@@ -258,13 +258,14 @@ test('#295 SE-2 every message of the history goes to a person of the university'
     // A reminder of a task that nobody has names nobody; the owner got the alert (I10).
     if (event.type === 'timer.fired@1' && event.payload.instanceId === lost) continue
     for (const entry of outboxOfEvent(event)) {
+      // A call goes to a system, not to a person (SE-6).
       if (entry.operation.startsWith('connector:')) continue
       expect(people, `${event.type} ${entry.operation}`).toContain(entry.payload.to)
     }
   }
 })
 
-test('SE-7 an approved trip and an approved purchase are told to a system that does not exist', () => {
+test('SE-7 an approved trip, an approved purchase and a new vendor are told to a system that does not exist', () => {
   const { log } = replay()
   const configured = connectorsOf(log)
   expect([...configured.keys()].sort()).toEqual(['accounting', 'chat'])
@@ -274,7 +275,11 @@ test('SE-7 an approved trip and an approved purchase are told to a system that d
     .flatMap((event) => outboxOfEvent(event))
     .filter((entry) => entry.operation.startsWith('connector:'))
   expect(new Set(calls.map((entry) => entry.operation))).toEqual(
-    new Set(['connector:accounting.book-purchase', 'connector:chat.message'])
+    new Set([
+      'connector:accounting.book-purchase',
+      'connector:accounting.create-vendor',
+      'connector:chat.message',
+    ])
   )
   const said = calls.find((entry) => entry.operation === 'connector:chat.message')
   expect(JSON.stringify(said?.payload.params)).toMatch(

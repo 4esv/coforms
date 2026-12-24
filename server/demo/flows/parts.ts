@@ -3,6 +3,7 @@
 import type { Field, FlowDefinition, JsonValue, Section } from '../../../engine/definition.js'
 import type { Transitions } from '../../../engine/transitions.js'
 import type { Cast, PersonKey } from '../people.js'
+import type { Moment } from '../script.js'
 
 /** One flow of the demo organization. */
 export type DemoFlow = {
@@ -14,7 +15,12 @@ export type DemoFlow = {
   readonly owner: PersonKey
   readonly definition: (cast: Cast) => FlowDefinition
   /** An earlier version, so the change feed and the diff have something to show. */
-  readonly earlier?: (cast: Cast) => FlowDefinition
+  readonly earlier?: {
+    readonly definition: (cast: Cast) => FlowDefinition
+    readonly until: Moment
+  }
+  /** What the owner works on and has not published. */
+  readonly next?: (cast: Cast) => FlowDefinition
 }
 
 /** A rejection ends the submission and says why (WF-2, ADR 0018). */
@@ -118,7 +124,7 @@ export const department: Field = field('select', 'department', 'Department', {
   required: true,
 })
 
-export const costCenter: Field = field('text', 'cost_center', 'Cost center or project number', {
+export const costCenter: Field = field('text', 'cost_center', 'Cost center', {
   required: true,
 })
 

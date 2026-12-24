@@ -6,10 +6,11 @@
 export const CONNECTORS = {
   accounting: {
     kind: 'http',
-    purpose: 'Books a purchase order, and knows the cost centers',
+    purpose: 'Books a purchase order, opens a vendor, and knows the cost centers',
     url: 'https://accounting.example/api',
     operations: [
       { name: 'book-purchase', access: 'write', method: 'POST', path: '/purchases' },
+      { name: 'create-vendor', access: 'write', method: 'POST', path: '/vendors' },
       { name: 'cost-centers', access: 'read', method: 'GET', path: '/cost-centers' },
     ],
   },

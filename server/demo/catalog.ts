@@ -54,7 +54,7 @@ const PRINT = '6100 Printing and publications'
 export const PURCHASES: readonly PurchaseRow[] = [
   [
     'monica',
-    'Triaxial test cell for the soil mechanics course',
+    'Triaxial test cell',
     'ostrander',
     EQUIPMENT,
     [
@@ -65,7 +65,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'monica',
-    'Laptops for incoming graduate assistants',
+    'Laptops for graduate assistants',
     'delmarch',
     HARDWARE,
     [
@@ -87,7 +87,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'monica',
-    'Annual renewal of structural analysis software',
+    'Structural analysis software renewal',
     'quillhaven',
     SOFTWARE,
     [['Campus license, structural analysis suite', 18600, 1]],
@@ -95,7 +95,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'monica',
-    'Printed laboratory manuals for three courses',
+    'Laboratory manuals for three courses',
     'fennimore',
     PRINT,
     [['Laboratory manual, 96 pages, bound', 11.4, 240]],
@@ -111,7 +111,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'monica',
-    'Calibration of load cells and displacement sensors',
+    'Calibration of load cells and sensors',
     'underhill',
     REPAIR,
     [
@@ -144,7 +144,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'monica',
-    'Water quality sondes for the river monitoring course',
+    'Water quality sondes for river monitoring',
     'grantham',
     EQUIPMENT,
     [
@@ -155,7 +155,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'hannah',
-    'Hydraulic actuator service for the structures laboratory',
+    'Hydraulic actuator service',
     'larkmoor',
     REPAIR,
     [
@@ -338,7 +338,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'christopher',
-    'Electronic parts inventory for teaching laboratories',
+    'Electronic parts for teaching laboratories',
     'cobham',
     SUPPLIES,
     [
@@ -368,7 +368,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'teresa',
-    'Rotary evaporators for the organic teaching laboratory',
+    'Rotary evaporators for the organic laboratory',
     'ridgeline',
     EQUIPMENT,
     [['Rotary evaporator, 1 L', 4120, 6]],
@@ -510,7 +510,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'paul',
-    'Annual database subscription for primary sources',
+    'Primary source database, annual',
     'lysander',
     SOFTWARE,
     [['Primary source database, annual subscription', 13900, 1]],
@@ -629,7 +629,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'kevin',
-    'Standing desk converters for approved accommodations',
+    'Standing desk converters',
     'norvale',
     FURNITURE,
     [['Desk converter', 365, 11]],
@@ -732,7 +732,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'eric',
-    'Storage expansion for the document management system',
+    'Storage expansion for the document system',
     'delmarch',
     HARDWARE,
     [
@@ -829,7 +829,7 @@ export type TripRow = readonly [
 export const TRIPS: readonly TripRow[] = [
   [
     'wei',
-    'Conference on Structural Health Monitoring',
+    'Structural health monitoring conference',
     'Port Alden',
     'Domestic',
     'Present two accepted papers and chair the session on sensor networks.',
@@ -839,7 +839,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'wei',
-    'Bridge inspection at the Route 9 test site',
+    'Bridge inspection at Route 9',
     'Millbrook',
     'In state',
     'Install sensors with the project team of the state transportation department.',
@@ -849,7 +849,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'wei',
-    'International Symposium on Bridge Engineering',
+    'Bridge engineering symposium',
     'Hamburg',
     'Germany',
     'Give an invited lecture and meet the partners of the joint project.',
@@ -859,7 +859,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'wei',
-    'Sponsor review meeting for the monitoring award',
+    'Sponsor review of the monitoring award',
     'Fairmont',
     'Domestic',
     'Report the results of the second year to the program officer.',
@@ -869,7 +869,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'sarah',
-    'Congress on Geotechnical Engineering',
+    'Geotechnical engineering conference',
     'Lakemont',
     'Domestic',
     'Present the landfill liner results and recruit a doctoral student.',
@@ -879,7 +879,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'sarah',
-    'Coastal soil sampling, first campaign',
+    'First coastal soil sampling',
     'Seabrook Point',
     'In state',
     'Collect cores at eight locations with two graduate students.',
@@ -889,7 +889,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'sarah',
-    'Coastal soil sampling, second campaign',
+    'Second coastal soil sampling',
     'Marsh Landing',
     'In state',
     'Repeat the cores after the winter storms, as the test plan requires.',
@@ -969,7 +969,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'diane',
-    'Advisory board meeting with regional employers',
+    'Advisory board of regional employers',
     'Granger',
     'In state',
     'Present the revised curriculum and collect internship commitments.',
@@ -999,7 +999,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'rajesh',
-    'Conference on Power Electronics',
+    'Power electronics conference',
     'Rotterdam',
     'Netherlands',
     'Keynote on grid converters and a meeting with two industrial sponsors.',
@@ -1009,7 +1009,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'rajesh',
-    'Program committee for the microwave symposium',
+    'Microwave symposium committee',
     'Port Alden',
     'Domestic',
     'Select papers with the committee, travel at the cost of the department.',
@@ -1019,7 +1019,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'amara',
-    'Summer Conference on Heterogeneous Catalysis',
+    'Heterogeneous catalysis conference',
     'Ellisville',
     'Domestic',
     'Invited talk on low-temperature ammonia synthesis.',
@@ -1039,7 +1039,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'amara',
-    'European Congress on Chemical Reaction Engineering',
+    'Reaction engineering congress',
     'Lyon',
     'France',
     'Present the award results and plan a joint proposal.',
@@ -1109,7 +1109,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'gregory',
-    'Annual Meeting of the Society for Regional History',
+    'Regional history annual meeting',
     'Kingsford',
     'Domestic',
     'Present a paper and interview candidates for the visiting position.',
@@ -1199,7 +1199,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'alicia',
-    'Recruitment fair for health and safety positions',
+    'Health and safety recruitment fair',
     'Granger',
     'In state',
     'Four open positions were not filled in the first search.',
@@ -1219,7 +1219,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'rebecca',
-    'Higher education compensation survey meeting',
+    'Compensation survey meeting',
     'Kingsford',
     'Domestic',
     'Review of the benchmark data for the salary study.',
@@ -1289,7 +1289,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'priya',
-    'Higher education information security conference',
+    'Information security conference',
     'Weston',
     'Domestic',
     'Present the phishing-resistant sign-in project.',
@@ -1309,7 +1309,7 @@ export const TRIPS: readonly TripRow[] = [
   ],
   [
     'laura',
-    'Enterprise applications executive briefing',
+    'Enterprise applications briefing',
     'Port Alden',
     'Domestic',
     'Roadmap session with the vendor of the financial system.',
@@ -1434,7 +1434,7 @@ export type WorkRow = readonly [
 export const WORK: readonly WorkRow[] = [
   [
     'monica',
-    'Repair of the door closer at the main entrance',
+    'Door closer at the main entrance',
     0,
     'North entrance',
     'Carpentry',
@@ -1454,7 +1454,7 @@ export const WORK: readonly WorkRow[] = [
   ],
   [
     'monica',
-    'Water stain on the ceiling of the seminar room',
+    'Water stain on the seminar room ceiling',
     0,
     'Room 210',
     'Plumbing',
@@ -1464,7 +1464,7 @@ export const WORK: readonly WorkRow[] = [
   ],
   [
     'monica',
-    'Access card reader for the sample storage room',
+    'Card reader for the sample storage room',
     0,
     'Room B12',
     'Locks and access',
@@ -1474,7 +1474,7 @@ export const WORK: readonly WorkRow[] = [
   ],
   [
     'monica',
-    'Relocation of office furniture for two new faculty members',
+    'Relocation of furniture for new faculty',
     0,
     'Rooms 322 and 324',
     'Moving and setup',
@@ -1544,7 +1544,7 @@ export const WORK: readonly WorkRow[] = [
   ],
   [
     'christopher',
-    'Grounding inspection of the high-voltage laboratory',
+    'Grounding check, high-voltage laboratory',
     0,
     'Room 042',
     'Electrical',
@@ -1930,7 +1930,7 @@ export const ACCESS: readonly AccessRow[] = [
   [
     'monica',
     'monica',
-    'Position data for the department',
+    'Position data of the department',
     2,
     'Read only',
     'Confidential',
@@ -2200,7 +2200,7 @@ export const ACCESS: readonly AccessRow[] = [
   [
     'eric',
     'eric',
-    'Document system connector configuration',
+    'Document system connector, administrator',
     4,
     'Administrator',
     'Internal',
@@ -2981,7 +2981,7 @@ export const PROPOSALS: readonly ProposalRow[] = [
   [
     'monica',
     'wei',
-    'Long-term monitoring of prestressed concrete bridges',
+    'Monitoring of prestressed concrete bridges',
     'State Transportation Research Program',
     'Renewal',
     412000,
@@ -3021,7 +3021,7 @@ export const PROPOSALS: readonly ProposalRow[] = [
   [
     'wei',
     'wei',
-    'Machine learning for crack detection in steel girders',
+    'Machine learning for girder crack detection',
     'Applied Engineering Foundation',
     'New',
     148000,
@@ -3031,7 +3031,7 @@ export const PROPOSALS: readonly ProposalRow[] = [
   [
     'sarah',
     'sarah',
-    'Early career award: coastal soils under cyclic loading',
+    'Coastal soils under cyclic loading',
     'National Geosciences Fund',
     'New',
     402000,
@@ -3182,7 +3182,7 @@ export const DISCLOSURES: readonly DisclosureRow[] = [
   ],
   [
     'rajesh',
-    'Technical advisory board of a converter manufacturer',
+    'Advisory board of a converter manufacturer',
     'Wexcombe Electronics',
     'Board membership',
     12000,
@@ -3290,7 +3290,7 @@ export type ExceptionRow = readonly [
 export const EXCEPTIONS: readonly ExceptionRow[] = [
   [
     'hannah',
-    'Unsupported operating system on the shake table controller',
+    'Unsupported system on the shake table',
     'Information security',
     'Endpoint standard, section 4.2',
     'The manufacturer supports the controller only on the earlier system.',
@@ -3300,7 +3300,7 @@ export const EXCEPTIONS: readonly ExceptionRow[] = [
   ],
   [
     'christopher',
-    'Local administrator rights for the design laboratory',
+    'Administrator rights, design laboratory',
     'Information security',
     'Endpoint standard, section 3.1',
     'The tool installer needs the rights at each monthly update.',
@@ -3310,7 +3310,7 @@ export const EXCEPTIONS: readonly ExceptionRow[] = [
   ],
   [
     'teresa',
-    'Shared instrument account for the mass spectrometer',
+    'Shared account for the mass spectrometer',
     'Information security',
     'Access control policy, section 2.4',
     'The instrument software allows one account only.',
@@ -3320,7 +3320,7 @@ export const EXCEPTIONS: readonly ExceptionRow[] = [
   ],
   [
     'wei',
-    'External collaborators without University accounts',
+    'Collaborators without University accounts',
     'Information security',
     'Access control policy, section 5.1',
     'Two partners of the joint project need the data before their accounts exist.',
@@ -3380,7 +3380,7 @@ export const EXCEPTIONS: readonly ExceptionRow[] = [
   ],
   [
     'denise',
-    'Overtime above the monthly limit during the winter',
+    'Overtime above the monthly limit in winter',
     'Human resources',
     'Working time policy, section 2.2',
     'Snow removal needs two shifts and three positions are vacant.',

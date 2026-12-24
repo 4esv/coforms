@@ -29,7 +29,7 @@ export const BUILDINGS = [
 const location: Section = {
   key: 'location',
   fields: [
-    must('text', 'summary', 'Summary of the work'),
+    must('text', 'summary', 'Work needed'),
     department,
     must('select', 'building', 'Building', BUILDINGS),
     must('text', 'room', 'Room or area'),
@@ -53,16 +53,16 @@ const work: Section = {
       'Safety equipment',
     ]),
     must('radio', 'priority', 'Priority', ['Routine', 'Urgent', 'Safety concern']),
-    must('long-text', 'description', 'Description of the work'),
-    must('multi-select', 'access_times', 'Times when the area is available', [
+    must('long-text', 'description', 'Description'),
+    must('multi-select', 'access_times', 'Access times', [
       'Mornings',
       'Afternoons',
       'After hours',
       'Weekends',
     ]),
-    may('phone', 'site_phone', 'Phone of the site contact'),
-    may('file', 'photo', 'Photograph or drawing'),
-    must('yes-no', 'chargeable', 'Is this an improvement that your department pays for?'),
+    may('phone', 'site_phone', 'Site contact phone'),
+    may('file', 'photo', 'Photo or floor plan'),
+    must('yes-no', 'chargeable', 'Charged to the department'),
     may('text', 'cost_center', 'Cost center'),
   ],
 }
@@ -92,7 +92,7 @@ const COMPLETION = ['completed_on', 'labor_hours', 'materials', 'completion_note
 
 export const facilities: DemoFlow = {
   key: 'facilities-request',
-  title: 'Facilities work request',
+  title: 'Work order',
   subject: 'summary',
   owner: 'carlos',
   definition: (cast) => ({
@@ -141,11 +141,11 @@ export const facilities: DemoFlow = {
           {
             key: 'completion',
             fields: [
-              must('date', 'completed_on', 'Work completed on'),
+              must('date', 'completed_on', 'Completed on'),
               must('number', 'labor_hours', 'Labor hours'),
               may('repeating', 'materials', 'Materials: description, quantity and cost'),
               may('long-text', 'completion_note', 'Completion note'),
-              may('file', 'contractor_invoice', 'Invoice of the contractor'),
+              may('file', 'contractor_invoice', 'Contractor invoice'),
             ],
           },
         ],
@@ -170,18 +170,15 @@ export const facilities: DemoFlow = {
           {
             key: 'completion',
             fields: [
-              may('date', 'completed_on', 'Work completed on'),
+              may('date', 'completed_on', 'Completed on'),
               may('long-text', 'completion_note', 'Completion note'),
             ],
           },
           {
             key: 'confirmation',
             fields: [
-              must('radio', 'satisfaction', 'Result of the work', [
-                'Resolved',
-                'Resolved with follow-up',
-              ]),
-              may('long-text', 'follow_up', 'Follow-up required'),
+              must('radio', 'satisfaction', 'Result', ['Resolved', 'Resolved with follow-up']),
+              may('long-text', 'follow_up', 'Follow-up'),
             ],
           },
         ],

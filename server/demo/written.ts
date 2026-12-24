@@ -73,7 +73,7 @@ const purchases: readonly Story[] = [
   requisition(
     'monica',
     [8, '09:12'],
-    'Universal testing machine for the structures laboratory',
+    'Universal testing machine, 600 kN',
     'Ostrander Test Systems',
     [
       ['Universal testing machine, 600 kN', 84600, 1],
@@ -132,7 +132,7 @@ const purchases: readonly Story[] = [
   requisition(
     'monica',
     [6, '13:08'],
-    'Portable ground penetrating radar for the bridge inspection course and field research',
+    'Portable ground penetrating radar',
     'Grantham Field Equipment',
     [
       ['Ground penetrating radar, dual frequency', 23800, 1],
@@ -157,7 +157,7 @@ const purchases: readonly Story[] = [
   requisition(
     'monica',
     [3, '10:18'],
-    'Replacement of 24 student workstations in Whitlock 140',
+    '24 student workstations for Whitlock 140',
     'Delmarch Computing',
     [
       ['Workstation, 64 GB memory', 2340, 24],
@@ -311,7 +311,7 @@ const purchases: readonly Story[] = [
   requisition(
     'owen',
     [18, '10:10'],
-    'Privileged access management platform, three-year term',
+    'Privileged access platform, three years',
     'Quillhaven Software',
     [
       ['Privileged access platform, annual fee', 58200, 3],
@@ -537,7 +537,7 @@ const travel: readonly Story[] = [
     by: 'monica',
     at: [5, '14:03'],
     values: (x) => ({
-      trip: 'National meeting of college business officers',
+      trip: 'College business officers meeting',
       department: 'Civil Engineering',
       destination: 'Lakemont',
       region: 'Domestic',
@@ -552,7 +552,7 @@ const travel: readonly Story[] = [
       payment: 'University travel card',
       fund_type: 'Department operating budget',
       cost_center: '20-4110',
-      itinerary: 'business-officers-meeting.pdf',
+      itinerary: 'business-officers-agenda.pdf',
     }),
     acts: [
       submit([5, '14:16']),
@@ -759,7 +759,7 @@ const travel: readonly Story[] = [
       payment: 'University travel card',
       fund_type: 'Department operating budget',
       cost_center: '20-4120',
-      itinerary: 'trade-fair-program-and-hotel.pdf',
+      itinerary: 'trade-fair-agenda.pdf',
     }),
     acts: [
       submit([21, '09:40']),
@@ -900,7 +900,7 @@ const contracts: readonly Story[] = [
     by: 'monica',
     at: [13, '10:51'],
     values: (x) => ({
-      agreement_title: 'Joint use of the regional materials testing facility',
+      agreement_title: 'Joint use of the materials testing facility',
       counterparty: 'Yardley Materials Testing',
       department: 'Civil Engineering',
       agreement_type: 'Services agreement',
@@ -940,7 +940,7 @@ const contracts: readonly Story[] = [
     by: 'christopher',
     at: [27, '14:12'],
     values: (x) => ({
-      agreement_title: 'Research collaboration with a converter manufacturer',
+      agreement_title: 'Collaboration with a converter manufacturer',
       counterparty: 'Wexcombe Electronics',
       department: 'Electrical Engineering',
       agreement_type: 'Affiliation agreement',
@@ -981,7 +981,7 @@ const accessRequests: readonly Story[] = [
     by: 'kevin',
     at: [5, '09:18'],
     values: (x) => ({
-      summary: 'Temporary administrator access for the payroll upgrade',
+      summary: 'Payroll upgrade, temporary administrator',
       access_for: x.id('kevin'),
       department: 'Human Resources',
       system: 'Human resources system',
@@ -1027,7 +1027,7 @@ const accessRequests: readonly Story[] = [
     by: 'eric',
     at: [2, '13:12'],
     values: (x) => ({
-      summary: 'Read access to the position records for form integration',
+      summary: 'Position records, read only',
       access_for: x.id('eric'),
       department: 'Enterprise Applications',
       system: 'Human resources system',
@@ -1039,7 +1039,14 @@ const accessRequests: readonly Story[] = [
       duration: 'Permanent',
       training_complete: true,
     }),
-    acts: [submit([2, '13:24'])],
+    acts: [
+      submit([2, '13:24']),
+      say(
+        'laura',
+        [1, '15:20'],
+        '@Eric Halvorsen please name the four fields, so that I can check them against the data agreement.'
+      ),
+    ],
   },
   {
     name: 'escalated to the CISO',
@@ -1410,7 +1417,7 @@ const proposals: readonly Story[] = [
     by: 'teresa',
     at: [7, '08:53'],
     values: (x) => ({
-      proposal_title: 'Electrochemical recovery of nutrients from wastewater',
+      proposal_title: 'Nutrient recovery from wastewater',
       department: 'Chemistry',
       investigator: x.id('amara'),
       sponsor: 'National Water Safety Agency',
@@ -1553,7 +1560,7 @@ const disclosures: readonly Story[] = [
     by: 'sarah',
     at: [4, '15:17'],
     values: () => ({
-      subject: 'Paid review of coastal defense plans for a county',
+      subject: 'Paid review of coastal defense plans',
       department: 'Civil Engineering',
       disclosure_type: 'New interest',
       has_interest: 'yes',
@@ -1586,7 +1593,7 @@ const facilities: readonly Story[] = [
         'Dust from the sieving station spreads into the room. The extraction arm has almost no flow.',
       access_times: ['Mornings', 'After hours'],
       site_phone: '+1 555 010 0119',
-      photo: 'soils-laboratory-extraction-sketch.pdf',
+      photo: 'soils-laboratory-floor-plan.png',
       chargeable: 'no',
     }),
     acts: [
@@ -1671,7 +1678,7 @@ const facilities: readonly Story[] = [
     by: 'steven',
     at: [7, '10:22'],
     values: () => ({
-      summary: 'Accessible service counter in the registration hall',
+      summary: 'Accessible counter in the registration hall',
       department: 'Registrar',
       building: 'Student Services Building',
       room: 'Registration hall',
@@ -1700,7 +1707,7 @@ const exceptions: readonly Story[] = [
     by: 'hannah',
     at: [6, '09:58'],
     values: (x) => ({
-      summary: 'Network connection for the legacy crane control computer',
+      summary: 'Network connection for the crane computer',
       department: 'Civil Engineering',
       policy_area: 'Information security',
       policy_section: 'Endpoint standard, section 4.2',
@@ -1737,6 +1744,30 @@ const exceptions: readonly Story[] = [
   },
 ]
 
+/** How many workdays closer to today a story is than its lines say, so that few of them are late. */
+const CLOSER: Readonly<Record<string, number>> = {
+  'Emergency repair of the overhead crane': 3,
+  'Laser displacement sensors for the Route 9 bridge': 5,
+  'the first visit to a partner abroad': 2,
+  'changed after the approval': 1,
+  'waits for the signature of the director': 2,
+  'privileged access for the payroll upgrade': 1,
+  'escalated to the CISO': 3,
+  'reassigned while a colleague is away': 3,
+  'waits for the dean': 4,
+  'legacy data system': 2,
+}
+
+function closer(story: Story): Story {
+  const days = CLOSER[story.name] ?? 0
+  const move = ([workdays, clock]: Moment): Moment => [workdays - days, clock]
+  return {
+    ...story,
+    at: move(story.at),
+    acts: story.acts.map((act) => ({ ...act, at: move(act.at) })),
+  }
+}
+
 /** The requests that are written by hand. */
 export const WRITTEN: readonly Story[] = [
   ...purchases,
@@ -1749,4 +1780,4 @@ export const WRITTEN: readonly Story[] = [
   ...disclosures,
   ...facilities,
   ...exceptions,
-]
+].map(closer)

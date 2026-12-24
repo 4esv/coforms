@@ -20,14 +20,14 @@ import {
 const disclosure: Section = {
   key: 'disclosure',
   fields: [
-    must('text', 'subject', 'Subject of the disclosure'),
+    must('text', 'subject', 'Subject'),
     department,
-    must('radio', 'disclosure_type', 'Type of disclosure', [
+    must('radio', 'disclosure_type', 'Disclosure type', [
       'Annual',
       'New interest',
       'Change to an earlier disclosure',
     ]),
-    must('yes-no', 'has_interest', 'Do you have an outside interest or activity to disclose?'),
+    must('yes-no', 'has_interest', 'Outside interest'),
   ],
 }
 
@@ -35,7 +35,7 @@ const interests: Section = {
   key: 'outside_interests',
   fields: [
     may('repeating', 'interests', 'Interests: organization, relationship and yearly value'),
-    may('multi-select', 'relationship', 'Nature of the interest', [
+    may('multi-select', 'relationship', 'Relationship', [
       'Paid consulting',
       'Board membership',
       'Equity ownership',
@@ -43,8 +43,8 @@ const interests: Section = {
       'Family member employed',
       'Outside teaching',
     ]),
-    may('yes-no', 'does_business', 'Does the organization do business with the University?'),
-    may('long-text', 'overlap', 'Overlap with University duties'),
+    may('yes-no', 'does_business', 'Business with the University'),
+    may('long-text', 'overlap', 'Overlap with duties'),
   ],
 }
 
@@ -57,7 +57,7 @@ const certification: Section = {
     ),
     signature(
       'discloser_signature',
-      'Signature of the person who discloses',
+      'Signature',
       'This disclosure is complete and accurate to the best of my knowledge.'
     ),
   ],
@@ -79,7 +79,7 @@ const assessment: Section = {
       'Potential conflict',
       'Actual conflict',
     ]),
-    may('long-text', 'proposed_plan', 'Proposed management plan'),
+    may('long-text', 'proposed_plan', 'Management plan'),
   ],
 }
 
@@ -91,7 +91,7 @@ const NOT_PERMITTED: Transitions = {
 
 export const disclosure_: DemoFlow = {
   key: 'conflict-disclosure',
-  title: 'Conflict of interest disclosure',
+  title: 'Conflict disclosure',
   subject: 'subject',
   owner: 'julia',
   definition: (cast) => ({
@@ -118,7 +118,7 @@ export const disclosure_: DemoFlow = {
           ...read,
           {
             key: 'manager_statement',
-            fields: [must('long-text', 'manager_statement', 'Statement of the manager')],
+            fields: [must('long-text', 'manager_statement', 'Manager statement')],
           },
         ],
         editable: ['manager_statement'],
@@ -161,7 +161,7 @@ export const disclosure_: DemoFlow = {
             fields: [
               signature(
                 'plan_signature',
-                'Acceptance of the management plan',
+                'Signature',
                 'I will follow the management plan and report any change.'
               ),
             ],

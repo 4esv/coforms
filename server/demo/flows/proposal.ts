@@ -27,7 +27,7 @@ const proposal: Section = {
     must('user', 'investigator', 'Principal investigator'),
     may('repeating', 'co_investigators', 'Co-investigators: name, department and effort'),
     must('text', 'sponsor', 'Sponsor'),
-    must('select', 'proposal_type', 'Type of proposal', [
+    must('select', 'proposal_type', 'Proposal type', [
       'New',
       'Renewal',
       'Continuation',
@@ -45,12 +45,12 @@ const budget: Section = {
       'rate_help',
       'The negotiated indirect cost rate is 54.5 percent on campus and 26 percent off campus.'
     ),
-    must('date', 'period_start', 'Project start date'),
-    must('date', 'period_end', 'Project end date'),
+    must('date', 'period_start', 'Project start'),
+    must('date', 'period_end', 'Project end'),
     must('money', 'direct_costs', 'Direct costs'),
-    must('number', 'indirect_rate', 'Indirect cost rate, percent'),
+    must('number', 'indirect_rate', 'Indirect cost rate (%)'),
     must('money', 'total', 'Total requested'),
-    must('yes-no', 'cost_share', 'Does the proposal commit cost sharing?'),
+    must('yes-no', 'cost_share', 'Cost sharing'),
     may('money', 'cost_share_amount', 'Cost sharing amount'),
   ],
 }
@@ -58,7 +58,7 @@ const budget: Section = {
 const compliance: Section = {
   key: 'compliance',
   fields: [
-    must('yes-no', 'needs_compliance', 'Does the project involve a regulated activity?'),
+    must('yes-no', 'needs_compliance', 'Regulated activity'),
     may('multi-select', 'regulated_activities', 'Regulated activities', [
       'Human subjects',
       'Animal subjects',
@@ -72,7 +72,7 @@ const documents: Section = {
   key: 'documents',
   fields: [
     must('file', 'narrative', 'Project narrative'),
-    must('file', 'budget_file', 'Detailed budget and justification'),
+    must('file', 'budget_file', 'Detailed budget'),
   ],
 }
 
@@ -111,7 +111,7 @@ const dean = (key: string, person: string, departments: readonly string[]) =>
 
 export const proposal_: DemoFlow = {
   key: 'research-proposal',
-  title: 'Research proposal routing',
+  title: 'Research proposal',
   subject: 'proposal_title',
   owner: 'helen',
   definition: (cast) => ({
@@ -181,7 +181,7 @@ export const proposal_: DemoFlow = {
           {
             key: 'proposal_review',
             fields: [
-              must('checkbox', 'budget_checked', 'Budget and indirect cost rate verified'),
+              must('checkbox', 'budget_checked', 'Budget and rate verified'),
               must('checkbox', 'guidelines_checked', 'Sponsor guidelines verified'),
               may('long-text', 'review_note', 'Review note'),
             ],
@@ -205,8 +205,8 @@ export const proposal_: DemoFlow = {
           {
             key: 'submission',
             fields: [
-              must('text', 'sponsor_reference', 'Sponsor reference number'),
-              must('date', 'submitted_on', 'Submitted to the sponsor on'),
+              must('text', 'sponsor_reference', 'Sponsor reference'),
+              must('date', 'submitted_on', 'Submitted on'),
             ],
           },
         ],

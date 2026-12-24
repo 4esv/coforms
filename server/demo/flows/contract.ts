@@ -26,10 +26,10 @@ export const COMMITTEE_LIMIT = 250_000
 const agreement: Section = {
   key: 'agreement',
   fields: [
-    must('text', 'agreement_title', 'Title of the agreement'),
+    must('text', 'agreement_title', 'Agreement title'),
     must('text', 'counterparty', 'Counterparty'),
     department,
-    must('select', 'agreement_type', 'Type of agreement', [
+    must('select', 'agreement_type', 'Agreement type', [
       'Services agreement',
       'Software license',
       'Lease',
@@ -37,32 +37,29 @@ const agreement: Section = {
       'Affiliation agreement',
       'Amendment or renewal',
     ]),
-    must('money', 'value', 'Total value over the term'),
-    must('date', 'term_start', 'Start of the term'),
-    must('date', 'term_end', 'End of the term'),
+    must('money', 'value', 'Total value'),
+    must('date', 'term_start', 'Term start'),
+    must('date', 'term_end', 'Term end'),
   ],
 }
 
 const terms: Section = {
   key: 'terms',
   fields: [
-    must('yes-no', 'auto_renewal', 'Does the agreement renew automatically?'),
-    may('number', 'notice_days', 'Notice to cancel, in days'),
-    must('yes-no', 'shares_data', 'Does the counterparty receive University data?'),
-    must('radio', 'paper', 'Whose template is used?', ['University', 'Counterparty']),
-    may('long-text', 'known_issues', 'Terms that need attention'),
+    must('yes-no', 'auto_renewal', 'Automatic renewal'),
+    may('number', 'notice_days', 'Notice period in days'),
+    must('yes-no', 'shares_data', 'University data exchange'),
+    must('radio', 'paper', 'Contract template', ['University', 'Counterparty']),
+    may('long-text', 'known_issues', 'Open terms'),
   ],
 }
 
 const files: Section = {
   key: 'documents',
   fields: [
-    help(
-      'draft_help',
-      'Attach an editable draft. Legal Affairs returns its changes in the same file.'
-    ),
+    help('draft_help', 'An editable draft. Legal Affairs returns its changes in the same file.'),
     must('file', 'draft', 'Draft agreement'),
-    may('user', 'contract_manager', 'Contract manager after signature'),
+    may('user', 'contract_manager', 'Contract manager'),
   ],
 }
 
@@ -78,7 +75,7 @@ const legal: Section = {
   key: 'legal_review',
   fields: [
     must('radio', 'legal_risk', 'Legal risk', ['Low', 'Moderate', 'High']),
-    must('long-text', 'legal_summary', 'Summary of the review'),
+    must('long-text', 'legal_summary', 'Review summary'),
     may('file', 'reviewed_draft', 'Reviewed draft'),
   ],
 }
@@ -157,7 +154,7 @@ export const contract: DemoFlow = {
           {
             key: 'data_protection',
             fields: [
-              must('checkbox', 'data_terms', 'Data protection terms are included'),
+              must('checkbox', 'data_terms', 'Data protection terms included'),
               must('long-text', 'security_findings', 'Findings'),
             ],
           },

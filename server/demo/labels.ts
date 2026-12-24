@@ -9,83 +9,209 @@ import type { FlowKey } from './flows/index.js'
 type Words = {
   readonly category: string
   readonly description: string
-  /** The first step is "Request" unless the form says otherwise. */
-  readonly steps?: Readonly<Record<string, string>>
+  /** What a request is called in a list: what is asked, and for what. */
+  readonly title: string
+  /** The name of every step after the request, short enough for a column. */
+  readonly steps: Readonly<Record<string, string>>
+  /** A section whose key does not say it. */
+  readonly sections?: Readonly<Record<string, string>>
   /** A line of help between the fields that belongs to one field: it stands under that field. */
   readonly under?: Readonly<Record<string, string>>
   readonly help?: Readonly<Record<string, string>>
 }
 
+const DEANS = {
+  dean_of_engineering: 'Dean, Engineering',
+  dean_of_arts_and_sciences: 'Dean, Arts & Sci.',
+} as const
+
 const WORDS: Readonly<Record<FlowKey, Words>> = {
   purchase: {
     category: 'Finance',
     description:
-      'Buy equipment, supplies, software or a service. Finance reviews a total above 10,000, and the Vice President one above 100,000.',
+      'Buy equipment, supplies, software or a service. Finance reviews a total above $10,000, and the Vice President one above $100,000.',
+    title: 'Purchase: {title}',
+    steps: {
+      department_approval: 'Manager',
+      procurement_review: 'Procurement',
+      finance_approval: 'Finance',
+      executive_approval: 'Vice President',
+      purchase_order: 'Purchase order',
+    },
+    sections: { requisition: 'Request', order: 'Purchase order', executive: 'Authorization' },
     under: { vendor_help: 'vendor_status', quotation_help: 'quotations' },
     help: {
+      title: 'What you buy, in a few words.',
       needed_by: 'The last day on which the delivery is of use.',
+      total: 'With tax and freight.',
+      cost_center: 'Or the number of the project that pays.',
       award_number: 'As the award notice shows it, for example NIR-26123.',
     },
   },
   vendor: {
     category: 'Finance',
     description: 'Set up a company or a person that the University pays for the first time.',
+    title: 'New vendor: {legal_name}',
+    steps: {
+      vendor_screening: 'Screening',
+      security_review: 'Security review',
+      procurement_approval: 'Procurement',
+      vendor_record: 'Vendor record',
+    },
+    sections: { vendor_contact: 'Contact', record: 'Vendor record' },
+    under: { bank_help: 'contact_phone' },
     help: {
       legal_name: 'As it stands on the tax form.',
+      trading_name: 'Only if it differs from the legal name.',
+      annual_spend: 'What the University expects to pay in a year.',
+      handles_data: 'Yes when the vendor stores or processes University data.',
       insurance_certificate: 'Needed for work on University property.',
     },
   },
   travel: {
     category: 'Finance',
     description: 'Get a trip approved before you book it, also when somebody else pays for it.',
-    help: { itinerary: 'Attach the program of the event or a fare quotation.' },
+    title: 'Travel: {trip}, {destination}',
+    steps: {
+      manager_approval: 'Manager',
+      export_control_review: 'Export control',
+      cost_review: 'Cost review',
+    },
+    under: { limit_help: 'total' },
+    help: {
+      region: 'International is every destination outside the United States.',
+      purpose: 'The University business that you do there.',
+      carries_equipment: 'Laptops with research data count.',
+      cost_center: 'Or the number of the project that pays.',
+      itinerary: 'The agenda of the event, or a fare quotation.',
+    },
   },
   position: {
     category: 'Human resources',
-    description: 'Open a new position or fill one that is vacant.',
+    description: 'Open a new position, fill one that is vacant or extend one that ends.',
+    title: '{request_type}: {position_title}',
     steps: {
-      dean_of_engineering: 'Dean of Engineering',
-      dean_of_arts_and_sciences: 'Dean of Arts and Sciences',
+      manager_approval: 'Manager',
+      ...DEANS,
+      classification: 'Classification',
+      position_control: 'Position control',
     },
-    help: { fte: '1 is full time, 0.5 is half time.' },
+    help: {
+      fte: '1 is full time, 0.5 is half time.',
+      incumbent: 'Who held the position, and their last day.',
+      end_date: 'Only for a position with a fixed term.',
+      justification: 'Say also what happens when the position stays open.',
+      cost_center: 'Or the number of the project that pays.',
+    },
   },
   access: {
     category: 'Information technology',
     description: 'Ask for access to a system that holds University data, or change what you have.',
+    title: 'Access: {summary}',
     steps: {
-      ciso_approval: 'CISO approval',
-      data_owner_approval: 'Approval of the data owner',
+      manager_approval: 'Manager',
+      data_owner_approval: 'Data owner',
+      security_review: 'Security review',
+      ciso_approval: 'CISO',
+      provisioning: 'Provisioning',
     },
-    under: { owner_help: 'system' },
+    under: { owner_help: 'data_owner' },
+    help: {
+      summary: 'The data or the task, in a few words.',
+      access_for: 'Yourself or a colleague.',
+      classification: 'The highest class of data that the access shows.',
+    },
   },
   proposal: {
     category: 'Research',
     description:
       'Route a proposal through the University before it goes to the sponsor. Start at least ten workdays before the deadline.',
+    title: 'Proposal: {proposal_title}',
     steps: {
-      dean_of_engineering: 'Dean of Engineering',
-      dean_of_arts_and_sciences: 'Dean of Arts and Sciences',
+      department_approval: 'Manager',
+      ...DEANS,
+      compliance_review: 'Compliance',
+      sponsored_programs_review: 'Sponsored programs',
+      sponsor_submission: 'Submission',
     },
     under: { rate_help: 'indirect_rate' },
+    help: {
+      cost_share: 'Yes when the University promises money or effort of its own.',
+      needs_compliance: 'Yes with human or animal subjects, hazardous materials or export control.',
+    },
   },
   disclosure: {
     category: 'Research',
     description: 'Tell the University about an outside interest that could affect your work.',
+    title: 'Disclosure: {subject}',
+    steps: {
+      manager_review: 'Manager',
+      compliance_review: 'Compliance',
+      committee_decision: 'Committee',
+      plan_acceptance: 'Plan acceptance',
+    },
+    under: { policy_help: 'disclosure_type' },
+    help: {
+      has_interest: 'Paid work, equity, a board seat or family at an organization in your field.',
+      does_business: 'Yes when the University buys from the organization or works with it.',
+    },
   },
   contract: {
     category: 'Legal',
     description: 'Have an agreement reviewed and signed for the University.',
+    title: 'Contract: {agreement_title}',
+    steps: {
+      department_approval: 'Manager',
+      legal_review: 'Legal',
+      security_review: 'Security review',
+      review_committee: 'Review committee',
+      director_signature: 'Director signature',
+      executive_signature: 'Vice President',
+    },
+    sections: { execution: 'Signature' },
     under: { draft_help: 'draft' },
+    help: {
+      value: 'Over the whole term.',
+      notice_days: 'How long before the renewal the University has to cancel.',
+      shares_data: 'Yes when the counterparty receives University data.',
+      paper: 'Whose template the draft is written on.',
+      known_issues: 'Terms that you want Legal to look at first.',
+      contract_manager: 'Who looks after the agreement once it is signed.',
+    },
   },
   facilities: {
     category: 'Facilities',
     description: 'Report a fault or ask for work in a building.',
-    steps: { confirmation: 'Your confirmation' },
+    title: 'Work order: {summary}',
+    steps: {
+      assignment: 'Assignment',
+      cost_approval: 'Cost approval',
+      work: 'Work',
+      confirmation: 'Confirmation',
+    },
+    under: { emergency_help: 'priority' },
+    help: {
+      access_times: 'When the trades can work in the room.',
+      chargeable: 'Yes for an improvement, no for a repair.',
+    },
   },
   exception: {
     category: 'Legal',
     description: 'Ask to depart from a University policy for a limited time.',
-    under: { term_help: 'ends_on' },
+    title: 'Exception: {summary}',
+    steps: {
+      manager_approval: 'Manager',
+      security_policy_review: 'Security policy',
+      procurement_policy_review: 'Procurement policy',
+      employment_policy_review: 'Employment policy',
+      executive_approval: 'Vice President',
+    },
+    under: { term_help: 'term' },
+    help: {
+      policy_section: 'For example: Purchasing policy, section 6.3.',
+      reason: 'Why the policy cannot be met.',
+      controls: 'What keeps the risk small in the meantime.',
+    },
   },
 }
 
@@ -93,20 +219,20 @@ const OUTCOMES: Readonly<Record<string, string>> = {
   send_back: 'Return for changes',
   approve_with_conditions: 'Approve with conditions',
   no_conflict: 'No conflict',
-  refer_to_committee: 'Refer to the committee',
-  issue: 'Issue the order',
-  activate: 'Activate the vendor',
-  forward: 'Forward to compliance',
-  accept: 'Accept the plan',
-  submit: 'Submit to the sponsor',
-  complete: 'Mark as complete',
-  confirm: 'Confirm the work',
-  reopen: 'Report it as not done',
+  refer_to_committee: 'Refer to committee',
+  issue: 'Issue order',
+  activate: 'Activate vendor',
+  forward: 'Forward',
+  accept: 'Accept plan',
+  submit: 'Submit to sponsor',
+  complete: 'Mark complete',
+  confirm: 'Confirm',
+  reopen: 'Reopen',
 }
 
 /** A flow of the demo with the words that its people read. */
 export function labelled(key: FlowKey, definition: FlowDefinition): FlowDefinition {
-  const { category, description, steps = {}, under = {}, help = {} } = WORDS[key]
+  const { category, description, title, steps, sections = {}, under = {}, help = {} } = WORDS[key]
   const notes = new Map<string, string>(Object.entries(help))
   const fields = (list: readonly Field[], editable: boolean): readonly Field[] => {
     for (const { key: name, label } of list) {
@@ -121,6 +247,7 @@ export function labelled(key: FlowKey, definition: FlowDefinition): FlowDefiniti
   }
   return {
     ...definition,
+    title,
     description,
     category,
     steps: definition.steps.map((step, index): FlowStep => {
@@ -134,7 +261,7 @@ export function labelled(key: FlowKey, definition: FlowDefinition): FlowDefiniti
           : {
               sections: step.sections.map((section) => ({
                 ...section,
-                label: keyWords(section.key),
+                label: sections[section.key] ?? keyWords(section.key),
                 fields: fields(section.fields, index === 0),
               })),
             }),

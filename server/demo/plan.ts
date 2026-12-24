@@ -1,0 +1,120 @@
+// FM-1, DE-4: the floor plan that somebody attaches to a work order: a PNG
+// made here, byte by byte, so that the demo needs no image and no package. The
+// pixels are packed two bits deep and stored without compression, because the
+// browser edition has no zlib, and a plan of this size is small anyway.
+
+const WIDTH = 600
+const HEIGHT = 380
+const [PAPER, FLOOR, WALL, MARK] = [0, 1, 2, 3]
+/** White, a pale gray for the floor, near black for the walls and the words, red for the place. */
+const PALETTE = [255, 255, 255, 238, 241, 244, 45, 52, 60, 196, 43, 28]
+
+/** Capital letters and figures, three points wide and five high, as fifteen bits each. */
+const LETTERS =
+  'A2bed B6bae C3923 D6b6e E79a7 F79a4 G396b H5bed I7497 J126a K5bad L4927 M5fed N7b6d O7b6f P7bc9 Q7b79 R6bad S388e T7492 U5b6f V5b6a W5bfd X5aad Y5a92 Z72a7 07b6f 12c97 262a7 3628e 45bc9 578ce 6726f 77292 87aef 97bce'
+const GLYPHS = new Map(
+  LETTERS.split(' ').map((entry) => [entry[0], Number.parseInt(entry.slice(1), 16)])
+)
+
+/** A plan of a corridor with four rooms; the place of the work has a cross. */
+export function floorPlan(words: {
+  readonly building: string
+  readonly room: string
+  readonly date: string
+}): Uint8Array {
+  const pixels = new Uint8Array(WIDTH * HEIGHT).fill(PAPER)
+  const box = (x: number, y: number, width: number, height: number, color: number): void => {
+    for (let row = y; row < y + height; row += 1) {
+      pixels.fill(color, row * WIDTH + x, row * WIDTH + x + width)
+    }
+  }
+  const write = (x: number, y: number, size: number, text: string, color = WALL): void => {
+    let at = x
+    for (const letter of text.toUpperCase()) {
+      const bits = GLYPHS.get(letter) ?? 0
+      for (let point = 0; point < 15; point += 1) {
+        if ((bits >> (14 - point)) & 1) {
+          box(at + (point % 3) * size, y + Math.floor(point / 3) * size, size, size, color)
+        }
+      }
+      at += 4 * size
+    }
+  }
+  const [left, top, right, bottom] = [30, 70, WIDTH - 30, HEIGHT - 50]
+  box(left, top, right - left, bottom - top, WALL)
+  box(left + 5, top + 5, right - left - 10, bottom - top - 10, FLOOR)
+  // The corridor, and the walls between the rooms, each with its door.
+  for (const y of [top + 110, top + 150]) box(left, y, right - left, 4, WALL)
+  for (const x of [left + 180, left + 360]) {
+    box(x, top, 4, 112, WALL)
+    box(x, top + 150, 4, bottom - top - 150, WALL)
+  }
+  for (const x of [left + 120, left + 300, left + 480]) {
+    box(x, top + 110, 34, 4, FLOOR)
+    box(x, top + 150, 34, 4, FLOOR)
+  }
+  write(left + 230, top + 124, 3, 'CORRIDOR')
+  write(left, 24, 4, words.building.slice(0, 30))
+  write(left + 196, top + 16, 3, words.room.slice(0, 13))
+  // A cross where the work is.
+  for (let step = -11; step <= 11; step += 1) {
+    box(left + 268 + step, top + 72 + step, 4, 4, MARK)
+    box(left + 268 + step, top + 72 - step, 4, 4, MARK)
+  }
+  write(left, HEIGHT - 34, 2, `SAMPLE PLAN NOT TO SCALE   ${words.date.replaceAll('-', ' ')}`)
+  return png(pixels)
+}
+
+function png(pixels: Uint8Array): Uint8Array {
+  const stride = WIDTH / 4 + 1
+  const rows = new Uint8Array(stride * HEIGHT)
+  pixels.forEach((color, at) => {
+    const x = at % WIDTH
+    rows[Math.floor(at / WIDTH) * stride + 1 + (x >> 2)] |= color << (6 - (x % 4) * 2)
+  })
+  return Uint8Array.from([
+    ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    ...chunk('IHDR', [...long(WIDTH), ...long(HEIGHT), 2, 3, 0, 0, 0]),
+    ...chunk('PLTE', PALETTE),
+    ...chunk('IDAT', stored(rows)),
+    ...chunk('IEND', []),
+  ])
+}
+
+const long = (value: number): readonly number[] => [
+  (value >>> 24) & 255,
+  (value >>> 16) & 255,
+  (value >>> 8) & 255,
+  value & 255,
+]
+
+/** A zlib stream of stored blocks (RFC 1950, RFC 1951): the bytes as they are, with their sum. */
+function stored(bytes: Uint8Array): readonly number[] {
+  const out = [0x78, 0x01]
+  let [low, high] = [1, 0]
+  for (const byte of bytes) {
+    low = (low + byte) % 65_521
+    high = (high + low) % 65_521
+  }
+  for (let from = 0; from < bytes.length; from += 65_535) {
+    const block = bytes.subarray(from, from + 65_535)
+    const { length } = block
+    const last = from + length === bytes.length ? 1 : 0
+    out.push(last, length & 255, length >> 8, ~length & 255, (~length >> 8) & 255, ...block)
+  }
+  out.push(high >> 8, high & 255, low >> 8, low & 255)
+  return out
+}
+
+const CRC = Array.from({ length: 256 }, (_, value) => {
+  let rest = value
+  for (let bit = 0; bit < 8; bit += 1) rest = rest & 1 ? 0xedb88320 ^ (rest >>> 1) : rest >>> 1
+  return rest >>> 0
+})
+
+function chunk(name: string, data: readonly number[]): readonly number[] {
+  const body = [...name].map((letter) => letter.charCodeAt(0)).concat(data)
+  let sum = 0xffffffff
+  for (const byte of body) sum = (CRC[(sum ^ byte) & 255] ?? 0) ^ (sum >>> 8)
+  return [...long(data.length), ...body, ...long((sum ^ 0xffffffff) >>> 0)]
+}

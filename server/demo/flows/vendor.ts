@@ -2,7 +2,9 @@
 // by information security when it handles University data, and by the director
 // of procurement above a yearly spend.
 
-import type { Rule, Section } from '../../../engine/definition.js'
+import type { FlowDefinition, Rule, Section, Target } from '../../../engine/definition.js'
+import type { Cast } from '../people.js'
+import { VENDOR_VERSION } from '../script.js'
 import {
   DAY,
   DECISION,
@@ -23,9 +25,9 @@ export const SPEND_LIMIT = 50_000
 const company: Section = {
   key: 'company',
   fields: [
-    must('text', 'legal_name', 'Legal name of the vendor'),
-    may('text', 'trading_name', 'Trading name, if different'),
-    must('select', 'vendor_type', 'Type of entity', [
+    must('text', 'legal_name', 'Legal name'),
+    may('text', 'trading_name', 'Trading name'),
+    must('select', 'vendor_type', 'Entity type', [
       'Corporation',
       'Partnership',
       'Sole proprietor',
@@ -45,7 +47,7 @@ const contact: Section = {
     may('phone', 'contact_phone', 'Contact phone'),
     help(
       'bank_help',
-      'Do not enter bank details here. Accounts Payable collects them from the vendor and verifies them by telephone.'
+      'Leave bank details out. Accounts Payable collects them from the vendor and verifies them by phone.'
     ),
   ],
 }
@@ -54,10 +56,10 @@ const engagement: Section = {
   key: 'engagement',
   fields: [
     department,
-    must('long-text', 'services', 'Goods or services to be provided'),
-    must('money', 'annual_spend', 'Estimated annual spend'),
-    must('yes-no', 'handles_data', 'Will the vendor store or process University data?'),
-    may('multi-select', 'data_types', 'Types of data', [
+    must('long-text', 'services', 'Goods or services'),
+    must('money', 'annual_spend', 'Annual spend'),
+    must('yes-no', 'handles_data', 'University data access'),
+    may('multi-select', 'data_types', 'Data types', [
       'Student records',
       'Employee records',
       'Research data',
@@ -70,9 +72,9 @@ const engagement: Section = {
 const documents: Section = {
   key: 'documents',
   fields: [
-    must('file', 'tax_form', 'Tax identification form'),
+    must('file', 'tax_form', 'Tax form'),
     may('file', 'insurance_certificate', 'Certificate of insurance'),
-    may('file', 'security_questionnaire', 'Completed security questionnaire'),
+    may('file', 'security_questionnaire', 'Security questionnaire'),
   ],
 }
 
@@ -88,21 +90,18 @@ const screening: Section = {
   key: 'screening',
   fields: [
     must('checkbox', 'tax_form_verified', 'Tax form matches the legal name'),
-    must('radio', 'sanctions_result', 'Sanctions and debarment screening', [
+    must('radio', 'sanctions_result', 'Sanctions screening', [
       'No match',
       'Possible match, cleared',
       'Match',
     ]),
-    must('radio', 'duplicate_check', 'Duplicate vendor check', ['No duplicate', 'Merged record']),
+    must('radio', 'duplicate_check', 'Duplicate check', ['No duplicate', 'Merged record']),
   ],
 }
 
-export const vendor: DemoFlow = {
-  key: 'vendor-onboarding',
-  title: 'Vendor onboarding',
-  subject: 'legal_name',
-  owner: 'thomas',
-  definition: (cast) => ({
+/** The form, with the people who approve a vendor above the yearly spend. */
+function definition(approver: (cast: Cast) => Target): (cast: Cast) => FlowDefinition {
+  return (cast) => ({
     schemaVersion: 2,
     steps: [
       {
@@ -156,7 +155,7 @@ export const vendor: DemoFlow = {
       },
       {
         key: 'procurement_approval',
-        targets: [{ user: cast.user('angela') }],
+        targets: [approver(cast)],
         sections: [...read, shownSection(screening)],
         outcomes: ['approve', 'reject', 'send_back'],
         transitions: REJECTION,
@@ -176,17 +175,40 @@ export const vendor: DemoFlow = {
             fields: [
               must('text', 'vendor_number', 'Vendor number'),
               must('select', 'payment_terms', 'Payment terms', ['Net 30', 'Net 45', 'Net 60']),
-              must('checkbox', 'bank_verified', 'Bank details verified by telephone'),
+              must('checkbox', 'bank_verified', 'Bank details verified by phone'),
             ],
           },
         ],
         editable: ['vendor_number', 'payment_terms', 'bank_verified'],
         outcomes: ['activate', 'send_back'],
+        calls: [
+          {
+            operation: 'accounting.create-vendor',
+            params: {
+              number: { var: 'vendor_number' },
+              name: { var: 'legal_name' },
+              terms: { var: 'payment_terms' },
+            },
+            outcomes: ['activate'],
+          },
+        ],
         rules: [noData],
         takeover: 'always',
         reminderMinutes: 3 * DAY,
         deadlineMinutes: 5 * DAY,
       },
     ],
-  }),
+  })
+}
+
+export const vendor: DemoFlow = {
+  key: 'vendor-onboarding',
+  title: 'Vendor onboarding',
+  subject: 'legal_name',
+  owner: 'thomas',
+  definition: definition((cast) => ({ user: cast.user('angela') })),
+  earlier: {
+    definition: definition((cast) => ({ team: cast.team('procurement') })),
+    until: VENDOR_VERSION,
+  },
 }

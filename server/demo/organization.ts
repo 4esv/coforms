@@ -17,13 +17,23 @@ import {
   createDirectoryUser,
   deleteDirectoryGroup,
   deleteDirectoryUser,
+  isDemo,
   listDirectoryGroups,
   listDirectoryUsers,
 } from '../directory.js'
 import { insertFile, postgresFiles } from '../files.js'
 import { DEMO_PROFILE, grantRecordId } from '../seed.js'
 import { FLOWS } from './flows/index.js'
-import { addressOf, GROUPS, ORGANIZATION, PEOPLE, type PersonKey, TEAMS } from './people.js'
+import type { PersonNews } from './news.js'
+import {
+  addressOf,
+  FIRST_PERSON,
+  GROUPS,
+  ORGANIZATION,
+  PEOPLE,
+  type PersonKey,
+  TEAMS,
+} from './people.js'
 import { type ReplayedInstance, type ReplayInput, replayHistory } from './replay.js'
 
 /** One person of the organization, with the password that is shown once. */
@@ -141,11 +151,8 @@ export async function seedOrganization(
         }
       },
     })
-    await readTheOldNews(
-      pool,
-      people.map((person) => person.id),
-      now
-    )
+    await readTheOldNews(pool, history.news)
+    await nameTheFirstAccount(config, pool, users.laura)
     return {
       profile: DEMO_PROFILE,
       alreadySeeded: false,
@@ -170,17 +177,37 @@ export async function seedOrganization(
   }
 }
 
-/** How far back the demo people have not read their notifications. */
-const NEWS_MS = 3 * 24 * 3_600_000
-
-/** Six weeks of history would arrive as news, so the demo people have read all but the last days (VT-11). */
-async function readTheOldNews(pool: Pool, people: readonly string[], now: number): Promise<void> {
+/** Six months of history would arrive as news, so the demo people have read what news.ts says (VT-11). */
+async function readTheOldNews(pool: Pool, news: readonly PersonNews[]): Promise<void> {
   await pool.query(
     `insert into notification_marks (principal, seq)
-     select person, (select coalesce(max(seq), 0) from events where at < $2)
-     from unnest($1::text[]) person
+     select read.person, events.seq
+     from unnest($1::text[], $2::text[]) read (person, operation)
+     join events on events.operation_id = read.operation
      on conflict (principal) do nothing`,
-    [people, now - NEWS_MS]
+    [news.map(({ person }) => person), news.map(({ through }) => through)]
+  )
+  const reads = news.flatMap(({ person, read }) => read.map((id) => [person, id] as const))
+  await pool.query(
+    `insert into notification_reads (principal, id)
+     select * from unnest($1::text[], $2::text[]) on conflict do nothing`,
+    [reads.map(([person]) => person), reads.map(([, id]) => id)]
+  )
+}
+
+/** The name that `coforms init` gives the first account, when nobody gave it one. */
+const FIRST_ACCOUNT = 'CoForms Administrator'
+
+/**
+ * The first account of an installation is a technical one. In the demo
+ * directory it gets the name of a person, so no list of colleagues shows it as
+ * a product. A real directory is not touched (ID-6).
+ */
+async function nameTheFirstAccount(config: Config, pool: Pool, manager: string): Promise<void> {
+  if (!isDemo(config)) return
+  await pool.query(
+    'update demo_people set display_name = $2, title = $3, manager_id = $4 where display_name = $1',
+    [FIRST_ACCOUNT, FIRST_PERSON.displayName, FIRST_PERSON.title, manager]
   )
 }
 

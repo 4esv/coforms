@@ -279,6 +279,9 @@ export const PEOPLE: readonly (Person & {
   readonly manager?: PersonKey
 })[] = LIST
 
+/** Who the first account of a demo installation is: a colleague of the administrator, in no team. */
+export const FIRST_PERSON = { displayName: 'Naomi Ferris', title: 'Systems Administrator' } as const
+
 /** The people that a visitor starts as, each with work of a different kind. */
 export const MAIN_PEOPLE: readonly { readonly key: PersonKey; readonly does: string }[] = [
   { key: 'monica', does: 'Submits requests for a department' },

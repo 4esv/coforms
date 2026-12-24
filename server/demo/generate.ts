@@ -29,7 +29,7 @@ import { FIRST_TRAVEL_LIMIT, TRAVEL_LIMIT } from './flows/travel.js'
 import { SPEND_LIMIT } from './flows/vendor.js'
 import { GROUPS, managerOf, PEOPLE, type PersonKey, TEAMS } from './people.js'
 import { PHRASES, type PhraseKind, TALKS } from './phrases.js'
-import { type Act, type Facts, type Moment, SECOND_VERSION, type Story } from './script.js'
+import { type Act, type Facts, type Moment, SECOND_VERSION, type Story, timeOf } from './script.js'
 import { markOf } from './signatures.js'
 
 /** One working day in minutes, from ten past eight. */
@@ -170,6 +170,8 @@ const fileOf = (text: string, end: string): string =>
     .split(/ +/)
     .slice(0, 4)
     .join('-')}-${end}.pdf`
+const planOf = (building: number, room: string): string =>
+  fileOf(`${BUILDINGS[building]} ${room}`, 'floor-plan').replace(/pdf$/, 'png')
 const nameOf = (key: PersonKey): string =>
   PEOPLE.find((person) => person.key === key)?.displayName ?? key
 export const dollars = (amount: number): string =>
@@ -357,7 +359,8 @@ function drafts(chance: Chance): readonly Draft[] {
         fund_type:
           by === 'wei' || by === 'amara' ? 'Sponsored project' : 'Department operating budget',
         cost_center: costCenterOf(by),
-        itinerary: fileOf(`${city} ${event}`, 'itinerary'),
+        // Who pays a registration has the agenda of an event; the others have their route.
+        itinerary: fileOf(`${city} ${event}`, fee > 0 ? 'agenda' : 'itinerary'),
       }),
       corrected: () => ({ itinerary: fileOf(`${city} ${event}`, 'itinerary-revised') }),
       stages: ({ travel }) => [
@@ -430,6 +433,7 @@ function drafts(chance: Chance): readonly Draft[] {
         site_phone: `+1 555 010 0${100 + ((summary.length * 7) % 90)}`,
         chargeable: paid ? 'yes' : 'no',
         ...(paid ? { cost_center: costCenterOf(by) } : {}),
+        ...(paid || urgent !== 'Routine' ? { photo: planOf(building, room) } : {}),
       }),
       corrected: () => ({ photo: fileOf(summary, 'photographs') }),
       stages: () => [
@@ -1004,58 +1008,157 @@ function place(by: PersonKey): string {
   return 'Administration Building, mail services'
 }
 
-/** The work that waits today: how many requests of a form wait at a step, and who has taken them. */
+/** When a task is due: it passed, it is today, it is tomorrow, or it has time. */
+type Due = 'late' | 'today' | 'tomorrow' | 'later'
+
+/** The work that waits now: how many requests of a form wait at a step, who has taken them and when they are due. */
 type Waiting = {
   readonly flow: FlowKey
   readonly step: string
   readonly count: number
   /** Only requests of these people, so the task goes to their manager or back to them. */
   readonly from?: readonly PersonKey[]
-  /** The people who have taken one, for the first ones of the count. */
-  readonly held?: readonly PersonKey[]
+  /** The people who have taken one, for the first ones of the count; `first` is the first who can. */
+  readonly held?: readonly (PersonKey | 'first')[]
+  /** When the first ones of the count are due. The others have time. */
+  readonly due?: readonly Due[]
+  /** The step returned the request, which waits for changes of the person who asked. */
+  readonly returned?: true
 }
 
 const CIVIL: readonly PersonKey[] = ['monica', 'wei', 'sarah', 'hannah']
 
 const WAITING: readonly Waiting[] = [
-  { flow: 'purchase', step: 'department_approval', count: 3, from: CIVIL },
-  { flow: 'purchase', step: 'department_approval', count: 2, from: ['christopher', 'teresa'] },
-  { flow: 'purchase', step: 'procurement_review', count: 9, held: ['james', 'james', 'nadia'] },
-  { flow: 'purchase', step: 'finance_approval', count: 4 },
-  { flow: 'purchase', step: 'executive_approval', count: 1 },
-  { flow: 'purchase', step: 'purchase_order', count: 4, held: ['james', 'peter'] },
-  { flow: 'travel', step: 'manager_approval', count: 3, from: CIVIL },
-  { flow: 'travel', step: 'manager_approval', count: 3 },
-  { flow: 'travel', step: 'export_control_review', count: 1 },
-  { flow: 'travel', step: 'cost_review', count: 3, held: ['susan'] },
+  // What came back for changes.
+  { flow: 'purchase', step: 'procurement_review', count: 1, from: ['monica'], returned: true },
+  {
+    flow: 'purchase',
+    step: 'department_approval',
+    count: 1,
+    from: ['christopher'],
+    returned: true,
+  },
+  { flow: 'facilities', step: 'assignment', count: 1, from: ['monica'], returned: true },
+  { flow: 'travel', step: 'manager_approval', count: 1, from: ['wei'], returned: true },
+  { flow: 'travel', step: 'cost_review', count: 1, from: ['gregory', 'amara'], returned: true },
+  { flow: 'access', step: 'security_review', count: 1, from: ['teresa', 'steven'], returned: true },
+  { flow: 'vendor', step: 'vendor_screening', count: 1, from: ['paul', 'gary'], returned: true },
+  { flow: 'contract', step: 'legal_review', count: 1, from: ['paul', 'teresa'], returned: true },
+  {
+    flow: 'purchase',
+    step: 'department_approval',
+    count: 3,
+    from: CIVIL,
+    held: ['first'],
+    due: ['tomorrow', 'today'],
+  },
+  {
+    flow: 'purchase',
+    step: 'department_approval',
+    count: 2,
+    from: ['christopher', 'teresa'],
+    held: ['first'],
+  },
+  {
+    flow: 'purchase',
+    step: 'procurement_review',
+    count: 6,
+    held: ['james', 'nadia', 'james', 'peter'],
+    due: ['late', 'later', 'tomorrow', 'today'],
+  },
+  {
+    flow: 'purchase',
+    step: 'finance_approval',
+    count: 2,
+    held: ['first'],
+    due: ['later', 'today'],
+  },
+  { flow: 'purchase', step: 'executive_approval', count: 1, held: ['first'] },
+  {
+    flow: 'purchase',
+    step: 'purchase_order',
+    count: 4,
+    held: ['james', 'peter', 'nadia'],
+    due: ['today', 'late', 'tomorrow'],
+  },
+  { flow: 'travel', step: 'manager_approval', count: 2, from: CIVIL, due: ['tomorrow'] },
+  { flow: 'travel', step: 'manager_approval', count: 3, held: ['first', 'first'] },
+  { flow: 'travel', step: 'export_control_review', count: 1, held: ['julia'] },
+  { flow: 'travel', step: 'cost_review', count: 3, held: ['susan', 'grace'], due: ['tomorrow'] },
   { flow: 'vendor', step: 'vendor_screening', count: 2, held: ['grace'] },
-  { flow: 'vendor', step: 'security_review', count: 3, held: ['priya'] },
+  { flow: 'vendor', step: 'security_review', count: 2, held: ['priya'], due: ['today'] },
   { flow: 'vendor', step: 'procurement_approval', count: 1 },
-  { flow: 'vendor', step: 'vendor_record', count: 1 },
-  { flow: 'position', step: 'manager_approval', count: 1, from: CIVIL },
-  { flow: 'position', step: 'classification', count: 1, held: ['rebecca'] },
-  { flow: 'position', step: 'position_control', count: 2 },
-  { flow: 'access', step: 'manager_approval', count: 2, from: CIVIL },
-  { flow: 'access', step: 'data_owner_approval', count: 3 },
-  { flow: 'access', step: 'security_review', count: 6, held: ['priya', 'priya'] },
-  { flow: 'access', step: 'provisioning', count: 3, held: ['eric'] },
-  { flow: 'proposal', step: 'dean_of_engineering', count: 1 },
-  { flow: 'proposal', step: 'compliance_review', count: 1 },
-  { flow: 'proposal', step: 'sponsored_programs_review', count: 2, held: ['samuel'] },
-  { flow: 'disclosure', step: 'compliance_review', count: 3 },
+  { flow: 'vendor', step: 'vendor_record', count: 2, held: ['susan'], due: ['tomorrow'] },
+  { flow: 'position', step: 'manager_approval', count: 1, from: CIVIL, held: ['first'] },
+  {
+    flow: 'position',
+    step: 'classification',
+    count: 2,
+    held: ['rebecca', 'kevin'],
+    due: ['today'],
+  },
+  { flow: 'position', step: 'position_control', count: 1, due: ['tomorrow'] },
+  { flow: 'access', step: 'manager_approval', count: 1, from: CIVIL, due: ['today'] },
+  { flow: 'access', step: 'manager_approval', count: 1, held: ['first'], due: ['tomorrow'] },
+  {
+    flow: 'access',
+    step: 'data_owner_approval',
+    count: 3,
+    held: ['first'],
+    due: ['later', 'late'],
+  },
+  {
+    flow: 'access',
+    step: 'security_review',
+    count: 4,
+    held: ['priya', 'michael'],
+    due: ['tomorrow', 'later', 'late'],
+  },
+  {
+    flow: 'access',
+    step: 'provisioning',
+    count: 5,
+    held: ['eric', 'owen', 'eric'],
+    due: ['today'],
+  },
+  { flow: 'proposal', step: 'dean_of_engineering', count: 1, held: ['first'] },
+  { flow: 'proposal', step: 'compliance_review', count: 1, due: ['late'] },
+  { flow: 'proposal', step: 'sponsored_programs_review', count: 2, held: ['samuel', 'emily'] },
+  { flow: 'disclosure', step: 'manager_review', count: 1, held: ['first'] },
+  { flow: 'disclosure', step: 'compliance_review', count: 2, held: ['julia'], due: ['tomorrow'] },
   { flow: 'disclosure', step: 'committee_decision', count: 1 },
-  { flow: 'contract', step: 'legal_review', count: 2, held: ['joel'] },
-  { flow: 'contract', step: 'security_review', count: 2 },
+  { flow: 'contract', step: 'legal_review', count: 2, held: ['joel', 'caroline'] },
+  { flow: 'contract', step: 'security_review', count: 1, due: ['today'] },
   { flow: 'contract', step: 'review_committee', count: 1 },
-  { flow: 'contract', step: 'director_signature', count: 2 },
-  { flow: 'facilities', step: 'assignment', count: 3 },
+  { flow: 'contract', step: 'director_signature', count: 1, due: ['today'] },
+  {
+    flow: 'facilities',
+    step: 'assignment',
+    count: 3,
+    held: ['denise'],
+    due: ['tomorrow', 'today'],
+  },
   { flow: 'facilities', step: 'cost_approval', count: 1, from: CIVIL },
-  { flow: 'facilities', step: 'work', count: 6, held: ['gary', 'gary', 'denise', 'gary'] },
+  {
+    flow: 'facilities',
+    step: 'work',
+    count: 6,
+    held: ['gary', 'gary', 'denise', 'gary', 'carlos'],
+    due: ['today', 'later', 'tomorrow'],
+  },
   { flow: 'facilities', step: 'confirmation', count: 2, from: ['monica'] },
-  { flow: 'facilities', step: 'confirmation', count: 1, from: ['teresa'] },
-  { flow: 'exception', step: 'security_policy_review', count: 2, held: ['priya'] },
-  { flow: 'exception', step: 'executive_approval', count: 1 },
+  { flow: 'facilities', step: 'confirmation', count: 1, from: ['teresa'], due: ['late'] },
+  { flow: 'exception', step: 'security_policy_review', count: 1, held: ['priya'] },
+  { flow: 'exception', step: 'executive_approval', count: 1, due: ['tomorrow'] },
 ]
+
+/** The deadline of every step in minutes, as its form sets it. */
+const DEADLINES: ReadonlyMap<string, number> = new Map(
+  (Object.keys(FLOWS) as FlowKey[]).flatMap((flow) => {
+    const { steps } = FLOWS[flow].definition({ user: String, team: String, group: String })
+    return steps.map((step) => [`${flow} ${step.key}`, step.deadlineMinutes ?? 0] as const)
+  })
+)
 
 /** How busy each month is for a form, January first: a fiscal year ends in June, a term starts in August. */
 const SEASON: Partial<Record<FlowKey, readonly number[]>> = {
@@ -1070,12 +1173,15 @@ const SEASON: Partial<Record<FlowKey, readonly number[]>> = {
 
 type Timed = { readonly at: number; readonly make: (moment: Moment) => Act }
 
-/** What people did with the catalog, up to yesterday evening. */
+/** What people did with the catalog, up to now. */
 export function generated(now: number): readonly Story[] {
   const chance = chanceOf(20_260_917)
   const pool = [...drafts(chance)]
   const say = speaker(chance)
   const stories: Story[] = []
+  const today = minutesToday(now)
+  // Over a weekend some of the written requests pass their deadline too, so fewer of these do.
+  let late = [1, 2].includes(new Date(now).getDay()) ? 3 : 6
   // Those that ask for certain people choose first.
   const order = [...WAITING.filter((each) => each.from), ...WAITING.filter((each) => !each.from)]
   for (const waiting of order) {
@@ -1083,7 +1189,8 @@ export function generated(now: number): readonly Story[] {
       const fits = pool.filter(
         (draft) =>
           draft.flow === waiting.flow &&
-          (waiting.from === undefined || waiting.from.includes(draft.by)) &&
+          // Monica has enough of her own (written.ts), so the others wait in the lists too.
+          (waiting.from === undefined ? draft.by !== 'monica' : waiting.from.includes(draft.by)) &&
           draft.stages({ travel: TRAVEL_LIMIT }).some((stage) => stage.step === waiting.step)
       )
       if (fits.length === 0) {
@@ -1091,16 +1198,81 @@ export function generated(now: number): readonly Story[] {
       }
       const found = pool.indexOf(chance.pick(fits))
       const [draft] = pool.splice(found, 1)
-      // Most of it came in this week; every fifth one of a queue is late.
-      const age = turn % 5 === 3 ? chance.between(9, 17) : chance.between(0, 2) + chance.next()
-      stories.push(waits(draft, waiting.step, age * DAY + 40, waiting.held?.[turn], chance, say))
+      let due = waiting.due?.[turn] ?? 'later'
+      if (due === 'late') {
+        late -= 1
+        if (late < 0) due = 'later'
+      }
+      const since =
+        waiting.returned === true
+          ? today - chance.between(90, 3 * DAY)
+          : sinceFor(waiting, due, now, today, chance)
+      stories.push(waits(draft, waiting, since, today, waiting.held?.[turn], chance, say))
     }
   }
+  if (today < 60) stories.push(...early(pool, now, chance))
   for (const draft of pool) {
     const day = startDay(now, draft.flow, chance)
-    stories.push(happens(draft, day, chance, say))
+    stories.push(happens(draft, day, today, chance, say))
   }
   return stories
+}
+
+/** The minutes of work that today has had. A weekend and an early morning have none. */
+function minutesToday(now: number): number {
+  const time = new Date(now)
+  if (time.getDay() === 0 || time.getDay() === 6) return 0
+  return Math.min(DAY - 1, Math.max(0, time.getHours() * 60 + time.getMinutes() - OPENS - 2))
+}
+
+/**
+ * When a task began, in minutes of work, so that it is due as the plan says. A
+ * deadline runs on every day and people begin on workdays, so some days have
+ * no such time; the task then has time.
+ */
+function sinceFor(waiting: Waiting, due: Due, now: number, today: number, chance: Chance): number {
+  const deadline = (DEADLINES.get(`${waiting.flow} ${waiting.step}`) ?? 0) * 60_000
+  const dayOf = (time: number): string => new Date(time).toDateString()
+  const tomorrow = new Date(now)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const found: number[] = []
+  const roomy: number[] = []
+  for (let since = today - 25; since > -18 * DAY; since -= 17) {
+    const at = timeOf(now, momentOf(since)) + deadline
+    const age = today - since
+    if (age < 2 * DAY + 200 && (deadline === 0 || at > now + 2 * 86_400_000)) roomy.push(since)
+    if (due === 'late' && at < now - 3_600_000 && at > now - 6 * 86_400_000) found.push(since)
+    if (due === 'today' && at > now + 1_200_000 && dayOf(at) === dayOf(now)) found.push(since)
+    if (due === 'tomorrow' && dayOf(at) === tomorrow.toDateString()) found.push(since)
+  }
+  if (found.length > 0) return chance.pick(found)
+  return roomy.length > 0 ? chance.pick(roomy) : today - 25
+}
+
+/** Before the offices open, and on a weekend, a few people have asked for something already. */
+function early(pool: Draft[], now: number, chance: Chance): readonly Story[] {
+  const time = new Date(now)
+  const minutes = time.getHours() * 60 + time.getMinutes()
+  if (minutes < 30) return []
+  const clock = (minute: number): Moment => [
+    0,
+    `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`,
+  ]
+  return (['travel', 'purchase', 'access'] as const).flatMap((flow) => {
+    const found = pool.findIndex((draft) => draft.flow === flow)
+    const [draft] = found === -1 ? [] : pool.splice(found, 1)
+    if (draft === undefined) return []
+    const start = minutes - chance.between(12, Math.min(minutes - 2, 150))
+    const at = clock(start)
+    return {
+      name: draft.subject,
+      flow,
+      by: draft.by,
+      at,
+      values: (facts: Facts) => draft.values(facts, 0),
+      acts: [{ do: 'submit', at: clock(start + 7) }],
+    } satisfies Story
+  })
 }
 
 /** A day of the last six months, by how busy each month is for the form. */
@@ -1214,33 +1386,45 @@ function talk(draft: Draft, by: PersonKey, at: number, chance: Chance): readonly
   ]
 }
 
-/** A request that waits at one step today, for `age` minutes of work. */
+/** A request that waits at one step now, since a minute of work. */
 function waits(
   draft: Draft,
-  step: string,
-  age: number,
-  held: PersonKey | undefined,
+  waiting: Waiting,
+  since: number,
+  today: number,
+  held: PersonKey | 'first' | undefined,
   chance: Chance,
   say: Say
 ): Story {
   const acts: Timed[] = [submitAt(draft, chance.between(6, 34))]
+  const age = today - since
   let at = 40
   const stages = draft.stages({ travel: TRAVEL_LIMIT })
   for (const stage of stages) {
-    if (stage.step === step) {
+    if (stage.step === waiting.step) {
       const [first] = stage.who
-      if (stage.votes !== undefined) {
-        // One or two of the committee have decided, and the others wait to.
+      const holder = held === 'first' ? first : held
+      if (waiting.returned === true && first !== undefined) {
+        const comment = say('return', draft)
+        const took = at + chance.between(50, DAY)
+        acts.push(take(first, took), {
+          at: took + 18,
+          make: (moment) => ({ do: 'send back', by: first, at: moment, to: 'request', comment }),
+        })
+        at = took + 18
+      } else if (stage.votes !== undefined) {
+        // One of the committee has decided, and the others wait to.
         const comment = say('vote', draft)
         const by = stage.who[1] as PersonKey
         acts.push({
           at: at + Math.round(age * 0.6),
           make: (moment) => ({ do: 'decide', by, at: moment, outcome: 'approve', comment }),
         })
-      } else if (held !== undefined) {
-        acts.push(take(held, at + Math.round(age * 0.5)))
-        if (chance.next() < 0.6) acts.push(...talk(draft, held, at + Math.round(age * 0.6), chance))
-      } else if (first !== undefined && age > 5 * DAY && chance.next() < 0.6) {
+      } else if (holder !== undefined) {
+        acts.push(take(holder, at + Math.round(age * 0.5)))
+        if (chance.next() < 0.6)
+          acts.push(...talk(draft, holder, at + Math.round(age * 0.6), chance))
+      } else if (first !== undefined && age > 4 * DAY && chance.next() < 0.6) {
         acts.push(...talk(draft, first, at + Math.round(age * 0.7), chance))
       }
       break
@@ -1249,7 +1433,7 @@ function waits(
     acts.push(...passed.acts)
     at = passed.at
   }
-  return told(draft, -(at + age), acts)
+  return told(draft, since - at, today, acts)
 }
 
 const submitAt = (draft: Draft, at: number): Timed => ({
@@ -1264,7 +1448,7 @@ const submitAt = (draft: Draft, at: number): Timed => ({
 })
 
 /** A request that went its way from one day on, with what can happen on the way. */
-function happens(draft: Draft, day: number, chance: Chance, say: Say): Story {
+function happens(draft: Draft, day: number, today: number, chance: Chance, say: Say): Story {
   const start = -day * DAY + chance.between(0, DAY - 60)
   const limit = day > SECOND_VERSION[0] ? FIRST_TRAVEL_LIMIT : TRAVEL_LIMIT
   const stages = draft.stages({ travel: limit })
@@ -1277,7 +1461,7 @@ function happens(draft: Draft, day: number, chance: Chance, say: Say): Story {
       at: at + chance.between(30, 170),
       make: (moment) => ({ do: 'withdraw', at: moment, reason }),
     })
-    return told(draft, start, acts)
+    return over(draft, start, today, acts, chance)
   }
   if (ends > 0.98 && stages.length > 1) {
     const reason = say('cancel', draft)
@@ -1286,7 +1470,7 @@ function happens(draft: Draft, day: number, chance: Chance, say: Say): Story {
       at: at + chance.between(120, 700),
       make: (moment) => ({ do: 'cancel', by, at: moment, reason }),
     })
-    return told(draft, start, acts)
+    return over(draft, start, today, acts, chance)
   }
   let returned = draft.corrected !== undefined && chance.next() < 0.17
   const refused = chance.next() < 0.13
@@ -1383,11 +1567,25 @@ function happens(draft: Draft, day: number, chance: Chance, say: Say): Story {
     acts.push(...passed.acts)
     at = passed.at
   }
-  return told(draft, start, acts)
+  return over(draft, start, today, acts, chance)
 }
 
-/** The story of a request, with every act that comes before today. */
-function told(draft: Draft, start: number, acts: readonly Timed[]): Story {
+/** A request that came to its end, some time before now. */
+function over(
+  draft: Draft,
+  start: number,
+  today: number,
+  acts: readonly Timed[],
+  chance: Chance
+): Story {
+  const end = start + Math.max(...acts.map((act) => act.at))
+  // What is still open is made on purpose (WAITING), so this one ends a little earlier.
+  const late = end >= today - 15 ? end - today + chance.between(20, 6 * DAY) : 0
+  return told(draft, start - late, today, acts)
+}
+
+/** The story of a request, with every act that comes before now. */
+function told(draft: Draft, start: number, today: number, acts: readonly Timed[]): Story {
   const at = momentOf(start)
   return {
     name: draft.subject,
@@ -1396,13 +1594,13 @@ function told(draft: Draft, start: number, acts: readonly Timed[]): Story {
     at,
     values: (facts) => draft.values(facts, at[0]),
     acts: acts
-      .filter((act) => start + act.at < 0)
+      .filter((act) => start + act.at < today)
       .sort((a, b) => a.at - b.at)
       .map((act) => act.make(momentOf(start + act.at))),
   }
 }
 
-/** Minutes of work before today, as a day and a time. */
+/** Minutes of work from the start of today, as a day and a time. */
 function momentOf(minutes: number): Moment {
   const day = -Math.floor(minutes / DAY)
   const time = OPENS + (((minutes % DAY) + DAY) % DAY)

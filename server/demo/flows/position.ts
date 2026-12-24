@@ -33,19 +33,19 @@ const position: Section = {
       'Support staff',
       'Research staff',
     ]),
-    must('radio', 'request_type', 'Type of request', ['New position', 'Replacement', 'Extension']),
-    may('text', 'incumbent', 'Previous incumbent and last day'),
-    must('number', 'fte', 'Full-time equivalent, for example 1.0'),
-    must('date', 'start_date', 'Proposed start date'),
-    may('date', 'end_date', 'End date of a fixed-term position'),
+    must('radio', 'request_type', 'Request type', ['New position', 'Replacement', 'Extension']),
+    may('text', 'incumbent', 'Previous incumbent'),
+    must('number', 'fte', 'FTE'),
+    must('date', 'start_date', 'Start date'),
+    may('date', 'end_date', 'End date'),
   ],
 }
 
 const pay: Section = {
   key: 'compensation',
   fields: [
-    must('money', 'salary_minimum', 'Salary range, minimum'),
-    must('money', 'salary_maximum', 'Salary range, maximum'),
+    must('money', 'salary_minimum', 'Minimum salary'),
+    must('money', 'salary_maximum', 'Maximum salary'),
     must('select', 'fund_type', 'Funding source', FUNDING),
     costCenter,
   ],
@@ -54,7 +54,7 @@ const pay: Section = {
 const need: Section = {
   key: 'justification',
   fields: [
-    must('long-text', 'justification', 'Justification and consequence of not filling'),
+    must('long-text', 'justification', 'Justification'),
     may('user', 'hiring_manager', 'Hiring manager'),
     may('file', 'position_description', 'Position description'),
   ],

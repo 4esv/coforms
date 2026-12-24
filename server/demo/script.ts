@@ -63,6 +63,12 @@ export type Story = {
 /** When the administrator set the forms up, and when the travel limit went from 1000 to 2000. */
 export const SET_UP: Moment = [136, '08:05']
 export const SECOND_VERSION: Moment = [62, '07:40']
+/** When the approval of a vendor went from the procurement team to its director. */
+export const VENDOR_VERSION: Moment = [17, '10:20']
+/** When the contracts specialist got to read the contract requests. */
+export const NEW_READER: Moment = [9, '14:05']
+/** When finance began to work on the next travel limit, which is not published. */
+export const TRAVEL_DRAFT: Moment = [2, '16:10']
 
 export const submit = (at: Moment, values?: Values): Act =>
   values === undefined ? { do: 'submit', at } : { do: 'submit', at, values }
@@ -116,3 +122,32 @@ export const vote = (by: PersonKey, at: Moment, comment: string, outcome = 'appr
   outcome,
   comment,
 })
+
+/**
+ * The time of one moment: a number of workdays before today and a time of day,
+ * in the time zone of the process (`TZ`).
+ */
+export function timeOf(now: number, [workdays, clock]: Moment): number {
+  const day = workday(now, -workdays)
+  const [hours, minutes] = clock.split(':').map(Number)
+  day.setHours(hours, minutes, 0, 0)
+  return day.getTime()
+}
+
+/** The ISO date a number of workdays from today; negative is in the past. */
+export function dateOf(now: number, workdays: number): string {
+  const day = workday(now, workdays)
+  const two = (value: number): string => String(value).padStart(2, '0')
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
+}
+
+/** The day that is a number of workdays from today, Monday to Friday. */
+function workday(now: number, workdays: number): Date {
+  const day = new Date(now)
+  const direction = workdays < 0 ? -1 : 1
+  for (let left = Math.abs(workdays); left > 0; ) {
+    day.setDate(day.getDate() + direction)
+    if (day.getDay() !== 0 && day.getDay() !== 6) left -= 1
+  }
+  return day
+}

@@ -11,19 +11,15 @@
 import { STEP_CLAIMED, STEP_COMPLETED } from '../../engine/action.js'
 import type { Grant } from '../../engine/authorize.js'
 import { COMMENT_ADDED, commentsOf } from '../../engine/comments.js'
-import { changeConnector } from '../../engine/connector.js'
-import {
-  type FlowDefinition,
-  type FlowStep,
-  fieldsOf,
-  type JsonValue,
-} from '../../engine/definition.js'
+import { callRecord, changeConnector, parseCallName } from '../../engine/connector.js'
+import { type FlowStep, fieldsOf, type JsonValue } from '../../engine/definition.js'
 import type { StoredFile } from '../../engine/files.js'
 import { changeTitle, createFlow, type Flow, publish, push } from '../../engine/flow.js'
-import { addGrant } from '../../engine/grants.js'
+import { addGrant, revokeGrant } from '../../engine/grants.js'
 import { uuidv7 } from '../../engine/id.js'
 import { instanceOf, type ProjectedInstance } from '../../engine/instances.js'
 import type { Event, Operation, OperationDeps } from '../../engine/operation.js'
+import { outboxOfEvent } from '../../engine/outbox.js'
 import {
   assigneesAddedBy,
   nextReminderTimer,
@@ -35,7 +31,13 @@ import { sideEffectKey } from '../../engine/sideEffects.js'
 import { DRAFT_EDITED, INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../../engine/submission.js'
 import { STEP_TAKEN_OVER } from '../../engine/takeover.js'
 import { addTeamMember, createTeam } from '../../engine/teams.js'
-import { EVENT_UNDONE, TASK_REASSIGNED, TASK_RELEASED, UNDOABLE_TYPES } from '../../engine/undo.js'
+import {
+  EVENT_UNDONE,
+  SENT_OUTCOME,
+  TASK_REASSIGNED,
+  TASK_RELEASED,
+  UNDOABLE_TYPES,
+} from '../../engine/undo.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from '../../engine/withdraw.js'
 import { grantsFor, resolveClientOperation, resolverFor } from '../intents.js'
 import { type DueTimer, timerFiredOperation, timerRecipient } from '../timers.js'
@@ -45,8 +47,18 @@ import { FLOWS, type FlowKey } from './flows/index.js'
 import type { DemoFlow } from './flows/parts.js'
 import { storiesUntil } from './history.js'
 import { labelled } from './labels.js'
+import { newsOf, type PersonNews } from './news.js'
 import { type Cast, GROUPS, PEOPLE, type PersonKey, STEWARD, TEAMS } from './people.js'
-import { type Moment, SECOND_VERSION, SET_UP, type Story } from './script.js'
+import {
+  dateOf,
+  type Moment,
+  NEW_READER,
+  SET_UP,
+  type Story,
+  TRAVEL_DRAFT,
+  timeOf,
+  VENDOR_VERSION,
+} from './script.js'
 
 /** What one replay needs from outside: the ids of the directory and the two sources of I6. */
 export type ReplayInput = {
@@ -84,6 +96,8 @@ export type Replay = {
   readonly pending: readonly DueTimer[]
   /** The files that the people attached, with their content (ADR 0031). */
   readonly files: readonly DemoFile[]
+  /** What each person has not read yet (VT-11). */
+  readonly news: readonly PersonNews[]
 }
 
 /** Replay the history of the demo organization up to `now` (DE-4). */
@@ -100,15 +114,22 @@ export function replayHistory(input: ReplayInput): Replay {
 
   const setUp = world.setUp(slugOf)
   for (const act of schedule(input, random)) world.act(act, slugOf(act.story.flow))
+  world.changeUntil(input.now)
   world.fireUntil(input.now, true)
 
   return {
     operations: world.operations,
     log: world.log,
     ...setUp,
+    grants: world.grants,
     instances: world.instances(),
     pending: [...world.pending.values()].sort((a, b) => a.fireAt - b.fireAt),
     files: [...world.files.values()],
+    news: newsOf(
+      world.log,
+      world.projected(),
+      PEOPLE.map((person) => cast.user(person.key))
+    ),
   }
 }
 
@@ -132,6 +153,9 @@ function schedule(input: ReplayInput, random: RandomBytes): readonly ScheduledAc
   return acts.sort((a, b) => a.at - b.at)
 }
 
+/** The first call after this one is slow, so there is a call that was sent again. */
+const LAST_WEEKS: Moment = [12, '08:00']
+
 /** One decision on a step that needs several (AS-7, #293). The engine serves it with `completion`. */
 const STEP_DECIDED = 'step.decided@1'
 
@@ -147,12 +171,8 @@ const SAME_TASK: ReadonlySet<string> = new Set([
   COMMENT_ADDED,
 ])
 
-/** A definition with its words, whose requests are named by the subject field of the form (VT-10). */
-function named(flow: DemoFlow, definition: FlowDefinition): FlowDefinition {
-  const key = (Object.keys(FLOWS) as FlowKey[]).find((each) => FLOWS[each].key === flow.key)
-  const titled = { ...definition, title: `{${flow.subject}}` }
-  return key === undefined ? titled : labelled(key, titled)
-}
+/** A change of a form or of a right, at its time. */
+type Change = { readonly at: number; readonly run: () => void }
 
 /** The log in memory, the directory that the history reads, and the worker's timers. */
 class World {
@@ -160,6 +180,7 @@ class World {
   readonly log: Event[] = []
   readonly pending = new Map<string, DueTimer>()
   readonly files = new Map<string, DemoFile>()
+  readonly grants: Grant[] = []
   readonly #stored = new Map<string, StoredFile>()
   /** The events that belong to no submission, and those of each one: a long log is read by its parts. */
   readonly #shared: Event[] = []
@@ -192,7 +213,7 @@ class World {
   }
 
   /** The profiles, the teams, the grants and the flows, made by the platform administrator. */
-  setUp(slugOf: (key: FlowKey) => string): Pick<Replay, 'flows' | 'teams' | 'grants'> {
+  setUp(slugOf: (key: FlowKey) => string): Pick<Replay, 'flows' | 'teams'> {
     const steward = this.#cast.user(STEWARD)
     let at = timeOf(this.#input.now, SET_UP)
     const deps: OperationDeps = {
@@ -210,6 +231,8 @@ class World {
         resource: 'org',
         scopes: ['org.teams', 'org.grants', 'org.impersonate', 'org.connectors'],
       },
+      // As the first administrator of an installation has it (server/bootstrap.ts).
+      { principal: steward, resource: '*', scopes: ['task.reassign'] },
       // The administrator makes new forms, so the grant covers a form that does not exist yet.
       {
         principal: steward,
@@ -217,8 +240,7 @@ class World {
         scopes: ['flow.build', 'flow.edit', 'flow.dryrun', 'instance.read', 'instance.timeline'],
       },
     ]
-    const grants: Grant[] = [...orgGrants]
-    for (const grant of orgGrants) this.#append(addGrant(grant, steward, deps))
+    for (const grant of orgGrants) this.#grant(grant, steward, deps)
     for (const [connector, definition] of Object.entries(CONNECTORS)) {
       const change = { connector, change: 'configured', definition }
       this.#append(changeConnector(change, steward, orgGrants, deps))
@@ -237,10 +259,9 @@ class World {
     const flows: { slug: string; title: string }[] = []
     for (const [key, flow] of Object.entries(FLOWS) as [FlowKey, DemoFlow][]) {
       const slug = slugOf(key)
-      const definition = named(flow, (flow.earlier ?? flow.definition)(this.#cast))
+      const definition = labelled(key, (flow.earlier?.definition ?? flow.definition)(this.#cast))
       const flowGrants = this.#grantsOf(flow, slug, definition.steps)
-      for (const grant of flowGrants) this.#append(addGrant(grant, steward, deps))
-      grants.push(...flowGrants)
+      for (const grant of flowGrants) this.#grant(grant, steward, deps)
       const owner = this.#cast.user(flow.owner)
       const own = flowGrants.filter((grant) => grant.principal === owner)
       const pushed = push(createFlow(slug), definition, deps, owner, own)
@@ -250,37 +271,99 @@ class World {
       this.#append(published.operation)
       this.#steps.set(slug, definition.steps)
       flows.push({ slug, title: flow.title })
-      if (flow.earlier !== undefined) this.#later(flow, slug, published.flow, owner, own)
+      this.#later(key, slug, published.flow, owner, own)
     }
-    return { flows, teams, grants }
+    this.#changes.push(...this.#rightsLater(slugOf))
+    this.#changes.sort((a, b) => a.at - b.at)
+    return { flows, teams }
   }
 
-  /** The later version of a flow, published in the middle of the history. */
-  readonly #laterVersions: { readonly at: number; readonly run: () => void }[] = []
+  /** What people changed about the forms and the rights in the middle of the history. */
+  readonly #changes: Change[] = []
 
-  #later(flow: DemoFlow, slug: string, state: Flow, owner: string, own: readonly Grant[]): void {
-    const at = timeOf(this.#input.now, SECOND_VERSION)
-    this.#laterVersions.push({
-      at,
-      run: () => {
-        const deps = { clock: () => at, ids: () => uuidv7(at, this.#random) }
-        const definition = named(flow, flow.definition(this.#cast))
+  /** The later version of a form, and the one that its owner has not published. */
+  #later(key: FlowKey, slug: string, first: Flow, owner: string, own: readonly Grant[]): void {
+    const flow: DemoFlow = FLOWS[key]
+    let state = first
+    const change = (moment: Moment, make: DemoFlow['definition'], publishes: boolean): void => {
+      const at = timeOf(this.#input.now, moment)
+      const run = (): void => {
+        const deps = this.#depsAt(at)
+        const definition = labelled(key, make(this.#cast))
         const pushed = push(state, definition, deps, owner, own)
         this.#append(pushed.operation)
-        this.#append(publish(pushed.flow, deps, owner, own).operation)
+        state = pushed.flow
+        if (!publishes) return
+        const published = publish(state, deps, owner, own)
+        this.#append(published.operation)
+        state = published.flow
         this.#steps.set(slug, definition.steps)
+      }
+      this.#changes.push({ at, run })
+    }
+    if (flow.earlier !== undefined) change(flow.earlier.until, flow.definition, true)
+    if (flow.next !== undefined) change(TRAVEL_DRAFT, flow.next, false)
+  }
+
+  /**
+   * The rights that changed in the last weeks (AC-2, I14): the team that no
+   * longer approves a vendor, and the specialist who reads the contracts.
+   */
+  #rightsLater(slugOf: (key: FlowKey) => string): readonly Change[] {
+    const steward = this.#cast.user(STEWARD)
+    const scopes = ['approve', 'reject', 'send_back'].map((outcome) => `step.outcome:${outcome}`)
+    const step = `flow:${slugOf('vendor')}/step:procurement_approval`
+    const vendorAt = timeOf(this.#input.now, VENDOR_VERSION)
+    const readerAt = timeOf(this.#input.now, NEW_READER)
+    return [
+      {
+        at: vendorAt + 260_000,
+        run: () => {
+          const deps = this.#depsAt(vendorAt + 260_000)
+          const director = { principal: this.#cast.user('angela'), resource: step, scopes }
+          this.#grant(director, steward, deps)
+          const team = { principal: this.#cast.team('procurement'), resource: step, scopes }
+          this.#append(revokeGrant(team, steward, deps))
+          const held = this.grants.findIndex((grant) => same(grant, team))
+          if (held !== -1) this.grants.splice(held, 1)
+        },
       },
-    })
+      {
+        at: readerAt,
+        run: () => {
+          const reader = {
+            principal: this.#cast.user('linda'),
+            resource: `flow:${slugOf('contract')}`,
+            scopes: ['instance.read', 'instance.timeline'],
+          }
+          this.#grant(reader, steward, this.#depsAt(readerAt))
+        },
+      },
+    ]
+  }
+
+  #depsAt(at: number): OperationDeps {
+    return { clock: () => at, ids: () => uuidv7(at, this.#random) }
+  }
+
+  #grant(grant: Grant, by: string, deps: OperationDeps): void {
+    this.#append(addGrant(grant, by, deps))
+    this.grants.push(grant)
+  }
+
+  /** Make every change that is due by a time. */
+  changeUntil(time: number): void {
+    while (this.#changes[0] !== undefined && this.#changes[0].at <= time) {
+      const change = this.#changes.shift()
+      if (change === undefined) break
+      this.fireUntil(change.at)
+      change.run()
+    }
   }
 
   /** One act through the release write path, or an error that names the story. */
   act(scheduled: ScheduledAct, slug: string): void {
-    while (this.#laterVersions[0] !== undefined && this.#laterVersions[0].at <= scheduled.at) {
-      const later = this.#laterVersions.shift()
-      if (later === undefined) break
-      this.fireUntil(later.at)
-      later.run()
-    }
+    this.changeUntil(scheduled.at)
     this.fireUntil(scheduled.at)
     const { story, act, instanceId } = scheduled
     const by = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
@@ -313,6 +396,7 @@ class World {
       throw new Error(`demo history: "${story.name}", ${act.do} was refused: ${result.error}`)
     }
     this.#append(result.operation)
+    this.#call(result.operation, instanceId)
     if (act.do === 'start') this.#started.push(instanceId)
     this.#reschedule(result.operation, instanceId)
   }
@@ -435,6 +519,46 @@ class World {
     }
   }
 
+  /** The calls that a completion makes (SE-7), as the worker records them: the first one had no answer in time. */
+  readonly #calls: { readonly at: number; readonly record: Operation }[] = []
+  #failed = false
+
+  #call(operation: Operation, instanceId: string): void {
+    const event: Event = { ...operation, operationId: operation.id, seq: this.log.length }
+    for (const [index, entry] of outboxOfEvent(event).entries()) {
+      if (parseCallName(entry.operation) === undefined) continue
+      const recent = operation.at > timeOf(this.#input.now, LAST_WEEKS)
+      const outcomes = recent && !this.#failed ? ['timeout', SENT_OUTCOME] : [SENT_OUTCOME]
+      this.#failed ||= recent
+      for (const [turn, outcome] of outcomes.entries()) {
+        // The worker waits ten seconds for an answer, and half a minute before it calls again.
+        const at = operation.at + (outcomes.length === 1 ? 1900 : turn === 0 ? 11_400 : 43_100)
+        const { step } = entry.payload
+        this.#calls.push({
+          at,
+          record: callRecord(`call:${operation.id}:${index}:${turn + 1}`, {
+            instanceId,
+            ...(typeof step === 'string' ? { step } : {}),
+            operation: entry.operation,
+            time: at,
+            outcome,
+          }),
+        })
+      }
+    }
+  }
+
+  /** Record every call that was made by a time. */
+  #callUntil(time: number): void {
+    while (this.#calls[0] !== undefined && this.#calls[0].at <= time) {
+      const call = this.#calls.shift()
+      if (call === undefined) break
+      const at = Math.max(call.at, (this.log.at(-1)?.at ?? 0) + 1)
+      if (at > time) return
+      this.#append({ ...call.record, at })
+    }
+  }
+
   /**
    * Fire every timer that is due by a time, oldest first, as the worker would
    * have (SE-3, SE-4). `last` also counts a timer that is due right at `now`.
@@ -444,6 +568,7 @@ class World {
       const due = [...this.pending.values()]
         .filter((timer) => (last ? timer.fireAt <= time : timer.fireAt < time))
         .sort((a, b) => a.fireAt - b.fireAt)[0]
+      this.#callUntil(due === undefined ? time : Math.min(time, due.fireAt))
       if (due === undefined) return
       this.pending.delete(due.id)
       this.#fired.add(due.id)
@@ -514,6 +639,11 @@ class World {
       return definition.steps.find((step) => step.key === instance.currentStep)
     }
     return undefined
+  }
+
+  /** Every submission as the log leaves it. */
+  projected(): readonly ProjectedInstance[] {
+    return this.#started.flatMap((id) => instanceOf(this.#logOf(id), id) ?? [])
   }
 
   /** Where every submission stands at the end. */
@@ -666,33 +796,4 @@ function uuidv4(random: RandomBytes): string {
 /** Up to 59 seconds, so that no act falls on a full minute. */
 function seconds(random: RandomBytes): number {
   return (random(1)[0] % 60) * 1000 + random(1)[0]
-}
-
-/**
- * The time of one moment: a number of workdays before today and a time of day,
- * in the time zone of the process (`TZ`).
- */
-function timeOf(now: number, [workdays, clock]: Moment): number {
-  const day = workday(now, -workdays)
-  const [hours, minutes] = clock.split(':').map(Number)
-  day.setHours(hours, minutes, 0, 0)
-  return day.getTime()
-}
-
-/** The ISO date a number of workdays from today; negative is in the past. */
-function dateOf(now: number, workdays: number): string {
-  const day = workday(now, workdays)
-  const two = (value: number): string => String(value).padStart(2, '0')
-  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
-}
-
-/** The day that is a number of workdays from today, Monday to Friday. */
-function workday(now: number, workdays: number): Date {
-  const day = new Date(now)
-  const direction = workdays < 0 ? -1 : 1
-  for (let left = Math.abs(workdays); left > 0; ) {
-    day.setDate(day.getDate() + direction)
-    if (day.getDay() !== 0 && day.getDay() !== 6) left -= 1
-  }
-  return day
 }

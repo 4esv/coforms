@@ -30,9 +30,9 @@ export const EXECUTIVE_LIMIT = 100_000
 const requisition: Section = {
   key: 'requisition',
   fields: [
-    must('text', 'title', 'Requisition title'),
+    must('text', 'title', 'Subject'),
     department,
-    must('date', 'needed_by', 'Date required'),
+    must('date', 'needed_by', 'Needed by'),
     must('text', 'delivery_location', 'Delivery location'),
   ],
 }
@@ -40,13 +40,13 @@ const requisition: Section = {
 const vendor: Section = {
   key: 'vendor',
   fields: [
-    must('text', 'vendor_name', 'Vendor'),
+    must('text', 'vendor_name', 'Vendor name'),
     must('radio', 'vendor_status', 'Vendor status', ['Active vendor', 'New vendor']),
     help(
       'vendor_help',
-      'A new vendor needs an approved vendor onboarding request before a purchase order can be issued.'
+      'A new vendor needs an approved vendor onboarding request before the order is issued.'
     ),
-    may('email', 'vendor_email', 'Vendor email for the purchase order'),
+    may('email', 'vendor_email', 'Vendor email'),
   ],
 }
 
@@ -54,7 +54,7 @@ const items: Section = {
   key: 'line_items',
   fields: [
     must('repeating', 'lines', 'Line items: description, quantity and unit price'),
-    must('money', 'total', 'Total including tax and freight'),
+    must('money', 'total', 'Total'),
   ],
 }
 
@@ -63,7 +63,7 @@ const funding: Section = {
   fields: [
     must('select', 'fund_type', 'Funding source', FUNDING),
     costCenter,
-    may('text', 'award_number', 'Sponsor award number'),
+    may('text', 'award_number', 'Award number'),
   ],
 }
 
@@ -79,7 +79,7 @@ const justification: Section = {
     may('long-text', 'sole_source_reason', 'Sole source justification'),
     help(
       'quotation_help',
-      'Attach one quotation up to 10,000 and three quotations above 10,000. A purchase on a University contract needs the contract price sheet.'
+      'One quotation up to $10,000, three above it. For a University contract, the price sheet of the contract.'
     ),
     may('file', 'quotations', 'Quotations or price sheet'),
   ],
@@ -177,7 +177,7 @@ export const purchase: DemoFlow = {
           {
             key: 'finance',
             fields: [
-              must('checkbox', 'budget_verified', 'Budget availability verified'),
+              must('checkbox', 'budget_verified', 'Budget available'),
               signature(
                 'finance_signature',
                 'Signature of the Director of Finance',
@@ -228,8 +228,8 @@ export const purchase: DemoFlow = {
           {
             key: 'order',
             fields: [
-              must('text', 'po_number', 'Purchase order number'),
-              must('date', 'expected_delivery', 'Expected delivery date'),
+              must('text', 'po_number', 'Order number'),
+              must('date', 'expected_delivery', 'Expected delivery'),
             ],
           },
         ],

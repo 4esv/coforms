@@ -30,15 +30,15 @@ export const SYSTEMS = [
 const access: Section = {
   key: 'access',
   fields: [
-    must('text', 'summary', 'Summary of the access required'),
+    must('text', 'summary', 'Access needed'),
     must('user', 'access_for', 'Access is for'),
     department,
     must('select', 'system', 'System', SYSTEMS),
     must('radio', 'access_level', 'Access level', ['Read only', 'Standard user', 'Administrator']),
-    must('user', 'data_owner', 'Data owner of the system'),
+    must('user', 'data_owner', 'Data owner'),
     help(
       'owner_help',
-      'The data owner of the student information system is the University Registrar. For the financial system it is the Director of Finance.'
+      'The University Registrar owns the student information system, and the Director of Finance the financial system.'
     ),
   ],
 }
@@ -47,15 +47,15 @@ const reason: Section = {
   key: 'business_need',
   fields: [
     must('long-text', 'business_need', 'Business need'),
-    must('select', 'classification', 'Highest data classification', [
+    must('select', 'classification', 'Data classification', [
       'Public',
       'Internal',
       'Confidential',
       'Restricted',
     ]),
     must('radio', 'duration', 'Duration', ['Permanent', 'Temporary']),
-    may('date', 'expires_on', 'Access ends on'),
-    must('checkbox', 'training_complete', 'Security awareness training completed this year'),
+    may('date', 'expires_on', 'End date'),
+    must('checkbox', 'training_complete', 'Security training completed this year'),
   ],
 }
 
@@ -69,7 +69,7 @@ const permanent: Rule = {
 
 export const access_: DemoFlow = {
   key: 'system-access',
-  title: 'System access request',
+  title: 'System access',
   subject: 'summary',
   owner: 'michael',
   definition: (cast) => ({
@@ -114,7 +114,7 @@ export const access_: DemoFlow = {
           {
             key: 'security_assessment',
             fields: [
-              must('radio', 'least_privilege', 'Least privilege assessment', [
+              must('radio', 'least_privilege', 'Least privilege', [
                 'Access level is appropriate',
                 'Reduced access recommended',
               ]),

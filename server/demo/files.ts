@@ -1,12 +1,13 @@
 // FM-1, DE-4, ADR 0031: the files that the people of the demo attached. Each is
 // a small PDF made from the answers of its own request, so a quotation has the
-// items and the total that the form has. The bytes are the same for the same
+// items and the total that the form has, or a floor plan (plan.ts). The bytes are the same for the same
 // history (I6), because a signature covers their digest.
 
 import { createHash } from 'node:crypto'
 import type { JsonValue } from '../../engine/definition.js'
 import type { FileValue, StoredFile } from '../../engine/files.js'
 import { ORGANIZATION } from './people.js'
+import { floorPlan } from './plan.js'
 
 export type DemoFile = {
   readonly file: StoredFile
@@ -43,7 +44,11 @@ export function demoFile(
   }
 ): DemoFile {
   const { instanceId, field, values, by, at } = about
-  const bytes = pdf(sheetOf(field, name, values), new Date(at).toISOString().slice(0, 10))
+  const date = new Date(at).toISOString().slice(0, 10)
+  const image = name.endsWith('.png')
+  const bytes = image
+    ? floorPlan({ building: String(values.building), room: String(values.room), date })
+    : pdf(sheetOf(field, name, values), date)
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   const seed = createHash('sha256').update(`${instanceId}\n${field}\n${sha256}`).digest('hex')
   const file: StoredFile = {
@@ -51,7 +56,7 @@ export function demoFile(
     id: `${seed.slice(0, 8)}-${seed.slice(8, 12)}-8${seed.slice(13, 16)}-a${seed.slice(17, 20)}-${seed.slice(20, 32)}`,
     name,
     size: bytes.length,
-    type: 'application/pdf',
+    type: image ? 'image/png' : 'application/pdf',
     sha256,
     instanceId,
     field,
@@ -119,6 +124,30 @@ function sheetOf(field: string, name: string, values: Values): Sheet {
         text: [say('work_done') || say('description'), 'Payment is due 30 days after the date.'],
       }
     case 'itinerary':
+      if (name.includes('agenda')) {
+        return {
+          from: say('trip') || 'Event',
+          title: `Agenda${revised}`,
+          rows: rows(
+            ['Place', say('destination')],
+            ['Opens', say('departs')],
+            ['Closes', say('returns')],
+            ['Registration', sum('registration')]
+          ),
+          table: {
+            head: ['Session', 'Time'],
+            rows: [
+              ['Registration and opening', '8:30 to 9:15'],
+              ['Keynote and discussion', '9:15 to 10:30'],
+              ['Parallel sessions, morning', '10:45 to 12:15'],
+              ['Parallel sessions, afternoon', '13:30 to 15:00'],
+              ['Working groups', '15:15 to 16:45'],
+              ['Reception', '17:30'],
+            ],
+          },
+          text: ['The hours are the same on each day. Registration includes lunch.'],
+        }
+      }
       return {
         from: 'University travel desk',
         title: `Itinerary and estimate${revised}`,
@@ -320,7 +349,12 @@ function pdf(sheet: Sheet, date: string): Uint8Array {
     y -= 8
   }
   rule(52)
-  write(56, 38, 8, 'Page 1 of 1. A document of the demo organization; every name in it is made up.')
+  write(
+    56,
+    38,
+    8,
+    'Sample document, page 1 of 1. The organization and every name in it are made up.'
+  )
   return assembled(out.join('\n'))
 }
 

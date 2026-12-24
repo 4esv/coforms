@@ -4,6 +4,7 @@
 
 import type { FlowDefinition, Section } from '../../../engine/definition.js'
 import type { Cast } from '../people.js'
+import { SECOND_VERSION } from '../script.js'
 import {
   above,
   costCenter,
@@ -25,31 +26,29 @@ import {
 /** Up to this amount the manager's approval is enough. The first version had a lower limit. */
 export const TRAVEL_LIMIT = 2000
 export const FIRST_TRAVEL_LIMIT = 1000
+/** The limit of the draft that finance has not published. */
+const NEXT_TRAVEL_LIMIT = 2500
 
 const trip: Section = {
   key: 'trip',
   fields: [
-    must('text', 'trip', 'Event or reason for travel'),
+    must('text', 'trip', 'Event or reason'),
     department,
-    must('text', 'destination', 'Destination city'),
-    must('radio', 'region', 'Travel region', ['In state', 'Domestic', 'International']),
+    must('text', 'destination', 'Destination'),
+    must('radio', 'region', 'Region', ['In state', 'Domestic', 'International']),
     may('text', 'country', 'Country'),
     must('date', 'departs', 'Departure date'),
     must('date', 'returns', 'Return date'),
-    must('long-text', 'purpose', 'University business to be conducted'),
+    must('long-text', 'purpose', 'Business purpose'),
   ],
 }
 
 const international: Section = {
   key: 'international_travel',
   fields: [
-    may(
-      'yes-no',
-      'carries_equipment',
-      'Will University equipment or research data leave the country?'
-    ),
-    may('text', 'emergency_contact', 'Emergency contact during travel'),
-    may('phone', 'emergency_phone', 'Emergency contact phone'),
+    may('yes-no', 'carries_equipment', 'Equipment or data taken abroad'),
+    may('text', 'emergency_contact', 'Emergency contact'),
+    may('phone', 'emergency_phone', 'Emergency phone'),
   ],
 }
 
@@ -59,17 +58,17 @@ function cost(limit: number): Section {
     fields: [
       help(
         'limit_help',
-        `Up to ${limit} the approval of your manager is sufficient. Above ${limit} Accounts Payable reviews the estimate as well.`
+        `Up to $${limit.toLocaleString('en-US')} the approval of your manager is enough. Above that, Accounts Payable reviews the estimate too.`
       ),
-      must('money', 'airfare', 'Airfare or ground transport'),
+      must('money', 'airfare', 'Airfare or ground travel'),
       must('money', 'lodging', 'Lodging'),
       must('money', 'meals', 'Meals and incidentals'),
-      must('money', 'registration', 'Registration fees'),
-      must('money', 'total', 'Total estimated cost'),
-      must('radio', 'payment', 'Method of payment', ['University travel card', 'Reimbursement']),
+      must('money', 'registration', 'Registration'),
+      must('money', 'total', 'Estimated total'),
+      must('radio', 'payment', 'Payment method', ['University travel card', 'Reimbursement']),
       must('select', 'fund_type', 'Funding source', FUNDING),
       costCenter,
-      may('file', 'itinerary', 'Itinerary or fare quotation'),
+      may('file', 'itinerary', 'Agenda or itinerary'),
     ],
   }
 }
@@ -108,7 +107,7 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
           ...read,
           {
             key: 'absence',
-            fields: [may('text', 'coverage', 'Coverage of duties during the absence')],
+            fields: [may('text', 'coverage', 'Covered by')],
           },
         ],
         editable: ['coverage'],
@@ -188,9 +187,10 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
 
 export const travel: DemoFlow = {
   key: 'travel-authorization',
-  title: 'Travel authorization',
+  title: 'Travel request',
   subject: 'trip',
   owner: 'robert',
   definition: definition(TRAVEL_LIMIT),
-  earlier: definition(FIRST_TRAVEL_LIMIT),
+  earlier: { definition: definition(FIRST_TRAVEL_LIMIT), until: SECOND_VERSION },
+  next: definition(NEXT_TRAVEL_LIMIT),
 }

@@ -20,7 +20,7 @@ import {
 const exception: Section = {
   key: 'exception',
   fields: [
-    must('text', 'summary', 'Exception requested'),
+    must('text', 'summary', 'Exception'),
     department,
     must('radio', 'policy_area', 'Policy area', [
       'Information security',
@@ -28,7 +28,7 @@ const exception: Section = {
       'Human resources',
     ]),
     must('text', 'policy_section', 'Policy and section'),
-    must('long-text', 'reason', 'Reason that the policy cannot be met'),
+    must('long-text', 'reason', 'Reason'),
   ],
 }
 
@@ -37,12 +37,9 @@ const risk: Section = {
   fields: [
     must('long-text', 'risk', 'Risk to the University'),
     must('long-text', 'controls', 'Compensating controls'),
-    must('radio', 'term', 'Term of the exception', ['Up to 90 days', 'Up to one year']),
-    must('date', 'ends_on', 'Exception ends on'),
-    help(
-      'term_help',
-      'An exception of more than 90 days needs the approval of the Vice President.'
-    ),
+    must('radio', 'term', 'Term', ['Up to 90 days', 'Up to one year']),
+    must('date', 'ends_on', 'End date'),
+    help('term_help', 'More than 90 days needs the approval of the Vice President.'),
     may('file', 'evidence', 'Supporting document'),
   ],
 }
@@ -54,7 +51,7 @@ const recommendation: Section = {
   key: 'recommendation',
   fields: [
     must('radio', 'risk_rating', 'Risk rating', ['Low', 'Moderate', 'High']),
-    must('long-text', 'recommendation', 'Recommendation of the policy owner'),
+    must('long-text', 'recommendation', 'Recommendation'),
   ],
 }
 
