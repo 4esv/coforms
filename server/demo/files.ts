@@ -252,8 +252,10 @@ function sheetOf(field: string, name: string, values: Values): Sheet {
 
 const words = (key: string): string => key[0].toUpperCase() + key.slice(1).replaceAll('_', ' ')
 
+const WHOLE = new Intl.NumberFormat('en-US')
+const CENTS = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 })
 const money = (amount: number): string =>
-  `$${amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 === 0 ? 0 : 2 })}`
+  `$${(amount % 1 === 0 ? WHOLE : CENTS).format(amount)}`
 
 /** One page of A4 as PDF 1.4, with the fonts that every reader has. */
 function pdf(sheet: Sheet, date: string): Uint8Array {
@@ -344,7 +346,9 @@ function assembled(content: string): Uint8Array {
   text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
   text += places.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')
   text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`
-  return Uint8Array.from(text, (letter) => letter.charCodeAt(0))
+  const bytes = new Uint8Array(text.length)
+  for (let at = 0; at < text.length; at += 1) bytes[at] = text.charCodeAt(at)
+  return bytes
 }
 
 /** The width of a figure or a short word in Helvetica, in parts of its size. */
