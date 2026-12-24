@@ -544,6 +544,274 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/flows/{slug}/performance:
+    get:
+      operationId: readFlowPerformance
+      summary: Read how one flow performs over a period
+      description: >-
+        How many submissions of the flow start, finish and end otherwise in each
+        week, how long each step takes, split into the time nobody had the task
+        and the time somebody worked on it, and which outcomes people choose
+        (VT-9). The numbers come from the log (I4) and cover only the
+        submissions that the principal may read, as on the board (I8). A pass
+        through a step counts in the period that it finished in. With fewer than
+        five passes the answer holds their times and no typical one. The answer
+        measures the form: a person shows only with the tasks open with them
+        now, never with a speed.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: >-
+            The first day of the period, as YYYY-MM-DD in UTC. Absent means
+            twelve weeks back. The answer starts at the first submission when
+            that is later.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: >-
+            The last day of the period, as YYYY-MM-DD in UTC. Absent means
+            today.
+          schema:
+            type: string
+        - name: version
+          in: query
+          required: false
+          description: >-
+            Only the submissions that run on this version of the form.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The numbers of the period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowPerformance'
+        '400':
+          description: A day is not a date, the period ends before it starts, or the version is not a number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The principal may read neither the flow nor any submission of it (I8).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no published flow with this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/flows/{slug}/export.csv:
+    get:
+      operationId: exportFlow
+      summary: Export the submissions of one flow as CSV
+      description: >-
+        One row for each submission that the principal may read (VT-9, I8),
+        newest first, with its number, starter, state and dates, the times and
+        the outcome of each step, and the form values that the principal may
+        read (FM-3): the values of the steps that the submission reached, less
+        the fields that those steps hide. A repeating field is one cell with a
+        line for each of its rows. Text that a spreadsheet would run as a
+        formula starts with an apostrophe. The file starts with a byte order
+        mark, so that a spreadsheet reads it as UTF-8.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: >-
+            Only the submissions that were under way on or after this day, as
+            YYYY-MM-DD in UTC.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: >-
+            Only the submissions that were sent on or before this day, as
+            YYYY-MM-DD in UTC.
+          schema:
+            type: string
+        - name: version
+          in: query
+          required: false
+          description: >-
+            Only the submissions that run on this version of the form.
+          schema:
+            type: integer
+            minimum: 1
+        - name: step
+          in: query
+          required: false
+          description: >-
+            Only the submissions that wait at this step, by its key.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: >-
+            Only one kind, as `listInstances` names them. Absent means every
+            submission that is not a draft.
+          schema:
+            $ref: '#/components/schemas/SubmissionFilter'
+        - name: holder
+          in: query
+          required: false
+          description: >-
+            Only the submissions whose open step this principal holds; `me` is
+            the caller.
+          schema:
+            type: string
+        - name: starter
+          in: query
+          required: false
+          description: >-
+            Only the submissions that this principal started; `me` is the
+            caller.
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Text to find in the starter's name, the short number or the id.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A CSV file in UTF-8 with a header row.
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: A day is not a date, or the version or the state is not one the export knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The principal may read neither the flow nor any submission of it (I8).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no published flow with this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/export.csv:
+    get:
+      operationId: exportInstances
+      summary: Export the submission list as CSV
+      description: >-
+        One row for each submission that the principal may read (VT-9, I8),
+        newest first, with its number, starter, state and dates, the times and
+        the outcome of each step, and the form values that the principal may
+        read (FM-3): the values of the steps that the submission reached, less
+        the fields that those steps hide. A repeating field is one cell with a
+        line for each of its rows. Text that a spreadsheet would run as a
+        formula starts with an apostrophe. The filters are those of
+        `listInstances`. Without `flow` the rows are of several forms, which
+        share no steps and no fields, so the file holds only the columns that
+        every form has.
+      parameters:
+        - name: flow
+          in: query
+          required: false
+          description: >-
+            Only the submissions of this flow, by slug.
+          schema:
+            type: string
+        - name: step
+          in: query
+          required: false
+          description: >-
+            Only the submissions that wait at this step, by its key.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: >-
+            Only one kind, as `listInstances` names them. Absent means every
+            submission that is not a draft.
+          schema:
+            $ref: '#/components/schemas/SubmissionFilter'
+        - name: holder
+          in: query
+          required: false
+          description: >-
+            Only the submissions whose open step this principal holds; `me` is
+            the caller.
+          schema:
+            type: string
+        - name: starter
+          in: query
+          required: false
+          description: >-
+            Only the submissions that this principal started; `me` is the
+            caller.
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Text to find in the starter's name, the short number or the id.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A CSV file in UTF-8 with a header row.
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: The state is not one the list knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/instances/{instanceId}:
     get:
       operationId: readInstance
@@ -5023,6 +5291,207 @@ components:
         medianMs:
           type: integer
           description: The median time from the first submit to the end.
+    PerformanceTimes:
+      type: object
+      description: >-
+        How long something took (VT-9). From five values on it holds the median
+        and the time that the slowest tenth took at least; below five it holds
+        the values themselves, because a typical time would claim too much.
+      required: [count]
+      properties:
+        count:
+          type: integer
+        medianMs:
+          type: integer
+        slowestTenthMs:
+          type: integer
+        values:
+          type: array
+          items:
+            type: integer
+    PerformanceWeek:
+      type: object
+      required: [from, started, finished, ended]
+      properties:
+        from:
+          type: integer
+          description: Monday 00:00 UTC. The first and the last week hold only their days inside the period.
+        started:
+          type: integer
+          description: The submissions that were sent for the first time.
+        finished:
+          type: integer
+        ended:
+          type: integer
+          description: The submissions that were withdrawn or cancelled.
+    PerformanceOutcome:
+      type: object
+      required: [outcome, count]
+      properties:
+        outcome:
+          type: string
+        count:
+          type: integer
+    PerformanceStep:
+      type: object
+      description: >-
+        One step over the period (VT-9). For the request form the passes are
+        the times that a step sent it back and the starter sent it again.
+      required:
+        - key
+        - index
+        - form
+        - retired
+        - passes
+        - submissions
+        - time
+        - waiting
+        - working
+        - sentBack
+        - takeovers
+        - late
+        - outcomes
+        - open
+        - overdue
+      properties:
+        key:
+          type: string
+        index:
+          type: integer
+          description: The position in the definition, from 1.
+        form:
+          type: boolean
+        retired:
+          type: boolean
+          description: Whether the newest version no longer has the step.
+        passes:
+          type: integer
+          description: How many stays at the step finished in the period.
+        submissions:
+          type: integer
+          description: How many submissions made those passes.
+        time:
+          $ref: '#/components/schemas/PerformanceTimes'
+        waiting:
+          $ref: '#/components/schemas/PerformanceTimes'
+        working:
+          $ref: '#/components/schemas/PerformanceTimes'
+        sentBack:
+          type: integer
+          description: The passes that sent the submission back to an earlier step.
+        takeovers:
+          type: integer
+        late:
+          type: integer
+          description: The passes that finished after their due time.
+        outcomes:
+          type: array
+          description: >-
+            How often each outcome was chosen, the most frequent first. Each
+            decision of a step that several people decide counts.
+          items:
+            $ref: '#/components/schemas/PerformanceOutcome'
+        open:
+          type: integer
+          description: The submissions at the step now.
+        overdue:
+          type: integer
+          description: Those of them that are past their due time now.
+    PerformanceFinding:
+      type: object
+      description: The step with the longest typical wait or work. Absent when no step has a typical time.
+      required: [step, part, ms]
+      properties:
+        step:
+          type: string
+        part:
+          type: string
+          enum: [waiting, working]
+        ms:
+          type: integer
+        ofMs:
+          type: integer
+          description: The typical time from sent to done, when most finished submissions passed the step.
+    PerformanceTotals:
+      type: object
+      required: [started, finished, withdrawn, cancelled, open, endToEnd]
+      properties:
+        started:
+          type: integer
+        finished:
+          type: integer
+        withdrawn:
+          type: integer
+        cancelled:
+          type: integer
+        open:
+          type: integer
+          description: The submissions that wait at a step now.
+        endToEnd:
+          $ref: '#/components/schemas/PerformanceTimes'
+    PerformancePerson:
+      type: object
+      description: The tasks open with one person now. It says who carries how much, never how fast.
+      required: [id, displayName, holds, mayTake]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        holds:
+          type: integer
+          description: The tasks that the person has claimed.
+        mayTake:
+          type: integer
+          description: The tasks that nobody has claimed and that the person may act on.
+    PerformanceVersion:
+      type: object
+      required: [version, submissions]
+      properties:
+        version:
+          type: integer
+        submissions:
+          type: integer
+          description: The submissions of the whole flow that run on it, in any period.
+    FlowPerformance:
+      type: object
+      required: [slug, version, versions, from, to, totals, weeks, steps, people]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        version:
+          type: integer
+          description: The newest published version.
+        versions:
+          type: array
+          description: The versions that submissions run on, the newest first.
+          items:
+            $ref: '#/components/schemas/PerformanceVersion'
+        from:
+          type: integer
+          description: The start of the period.
+        to:
+          type: integer
+          description: The end of the period; the period does not hold it.
+        totals:
+          $ref: '#/components/schemas/PerformanceTotals'
+        weeks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PerformanceWeek'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PerformanceStep'
+        people:
+          type: array
+          description: Everyone with an open task, in the order of their names.
+          items:
+            $ref: '#/components/schemas/PerformancePerson'
+        finding:
+          $ref: '#/components/schemas/PerformanceFinding'
     FlowBoard:
       type: object
       required: [slug, version, steps, totals]

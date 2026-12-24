@@ -21,6 +21,7 @@ import {
   DEFINITION_CHANGED,
   type FlowDefinition,
   type FlowStep,
+  type JsonValue,
   parse,
 } from '../engine/definition.js'
 import { DEFINITION_PUBLISHED, FLOW_TITLE, type Flow, publishedByHash } from '../engine/flow.js'
@@ -1255,6 +1256,18 @@ export async function readInstanceEvents(
     events.set(id, held)
   }
   return events
+}
+
+/** The form values of some instances (VT-9, FM-7). The caller restricts them to what the reader may see (I8). */
+export async function readInstanceValues(
+  pool: Pool,
+  ids: readonly string[]
+): Promise<ReadonlyMap<string, Readonly<Record<string, JsonValue>>>> {
+  const result = await pool.query<{ id: string; values: Record<string, JsonValue> }>(
+    'select id, values from instances where id = any($1::text[])',
+    [ids]
+  )
+  return new Map(result.rows.map((row) => [row.id, row.values]))
 }
 
 /** The published versions with these content hashes, keyed by flow and hash (#292, DF-2). */
