@@ -29,6 +29,34 @@ The first eligible person to claim a task holds it. Each step sets when another 
 
 A holder can **release** a task back to the pool. A flow owner (a holder of `task.reassign`) can **reassign** it to a person with a reason.
 
+## Where an outcome leads
+
+An outcome completes the step and the submission goes to the next one. That is also true for an outcome named `reject`, unless the step says otherwise. Set `transitions` on the step to say where an outcome leads:
+
+```json
+{
+  "key": "finance",
+  "targets": [{ "team": "finance" }],
+  "outcomes": ["approve", "reject", "ask_director", "revise", "send_back"],
+  "transitions": {
+    "reject": { "end": "rejected", "comment": "required" },
+    "ask_director": { "to": "director" },
+    "revise": { "to": "request" }
+  }
+}
+```
+
+| Entry | What happens |
+|---|---|
+| none, or `{ "next": true }` | The next step whose skip condition is false. |
+| `{ "end": "rejected" }` | The submission is done at once with that result. The starter gets an email with the comment. The result is one lower-case word; `rejected` shows as a refusal, and any other word as you write it. |
+| `{ "to": "<later step>" }` | That step, also when its skip condition holds. The steps between are passed over. |
+| `{ "to": "<earlier step>" }` | A send back: it needs a comment, and the step opens again as a new revision. |
+
+`"comment": "required"` in an entry makes the person say why. A rejection does not need the required fields of its step. `send_back` takes no entry, because the person chooses the step each time. The request form takes no `transitions`.
+
+A push is refused when an entry names a step or an outcome that is not there, and when a submission could never reach an end. `coforms flow validate` warns about a `reject` with no entry. A dry run shows where each outcome leads. See [ADR 0018](adr/0018-outcome-transitions.md).
+
 ## Several people decide
 
 A step can need more than one decision. Set `completion` on the step:
@@ -39,7 +67,7 @@ A step can need more than one decision. Set `completion` on the step:
 | `"all"` | every assignee approves |
 | `{ "count": 2 }` | two assignees approve |
 
-Nobody claims such a step. Each assignee records one decision, with a comment if they want. `approve` counts toward the policy, or the first outcome in the list when the step has no `approve`. Any other outcome closes the step at once: a send back returns to the step it names, and the rest move the submission on with that outcome.
+Nobody claims such a step. Each assignee records one decision, with a comment if they want. `approve` counts toward the policy, or the first outcome in the list when the step has no `approve`. Any other outcome closes the step at once: a send back returns to the step it names, and the rest lead where the step says, which is the next step by default.
 
 The people are fixed when the submission enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for. A flow owner can add a person with a reassign, or replace one who has not decided. An escalation adds its targets to the people who decide. If too few people resolve to meet the policy, the task goes to the Unroutable queue.
 
