@@ -46,24 +46,24 @@ export function bytes(value: number): string {
 
 export interface Kept {
   readonly unsent: number
-  readonly pages: number
+  readonly files: number
   readonly bytes: number | undefined
 }
 
 /** What this browser holds of the product for this person. */
 export async function keptHere(sync: Sync): Promise<Kept> {
   const unsent = (await sync.store?.pending().catch(() => []))?.length ?? 0
-  let pages = 0
+  let files = 0
   let used: number | undefined
   try {
     for (const name of await caches.keys()) {
-      pages += (await (await caches.open(name)).keys()).length
+      files += (await (await caches.open(name)).keys()).length
     }
     used = (await navigator.storage.estimate()).usage
   } catch {
     // A sandboxed frame and a plain http address have no such storage.
   }
-  return { unsent, pages, bytes: used }
+  return { unsent, files, bytes: used }
 }
 
 /** Forget what a person chose for this device (lib/prefs.ts). */

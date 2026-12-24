@@ -446,8 +446,8 @@ function Device(): ReactNode {
             {kept === undefined
               ? ''
               : kept.bytes === undefined
-                ? count(kept.pages, 'page')
-                : `${count(kept.pages, 'page')}, ${bytes(kept.bytes)}`}
+                ? count(kept.files, 'file')
+                : `${count(kept.files, 'file')}, ${bytes(kept.bytes)}`}
           </span>
         </Row>
         <Row label="Clear local data" about="Drafts that were synced stay on the server">

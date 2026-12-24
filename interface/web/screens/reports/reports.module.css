@@ -136,7 +136,7 @@
 }
 
 /* The heading of a number ends where the numbers end. */
-.table :global(th[data-end] > div) {
+.table :global(th[data-end] div:has(> button)) {
   flex-direction: row-reverse;
   justify-content: flex-start;
 }

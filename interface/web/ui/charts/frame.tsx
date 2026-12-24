@@ -39,15 +39,17 @@ export function ChartFrame(props: {
           <h2 className={css.title}>{props.title}</h2>
           {props.note === undefined ? null : <p className={css.note}>{props.note}</p>}
         </div>
-        <SegmentedControl
-          label={`Show “${props.title}” as`}
-          size="sm"
-          value={shown}
-          onChange={setShown}
-        >
-          <SegmentedControlItem value="chart" label="Chart" />
-          <SegmentedControlItem value="table" label="Table" />
-        </SegmentedControl>
+        <span className={css.views}>
+          <SegmentedControl
+            label={`Show “${props.title}” as`}
+            size="sm"
+            value={shown}
+            onChange={setShown}
+          >
+            <SegmentedControlItem value="chart" label="Chart" />
+            <SegmentedControlItem value="table" label="Table" />
+          </SegmentedControl>
+        </span>
       </figcaption>
       {shown === 'chart' ? props.children : null}
       <div className={shown === 'chart' ? 'sr-only' : css.numbers}>

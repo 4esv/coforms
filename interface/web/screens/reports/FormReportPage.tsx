@@ -83,7 +83,7 @@ export default function FormReportPage({ params }: ScreenProps): ReactNode {
           title={title}
           description={<Link href={`${to.reports()}${keep(search)}`}>All reports</Link>}
           actions={
-            data === undefined ? null : (
+            data === undefined || data.now.versions.length === 0 ? null : (
               <>
                 <Button
                   label="Export CSV"
@@ -164,6 +164,15 @@ function Report(props: {
   const nothing =
     totals.started + totals.finished + totals.withdrawn + totals.cancelled === 0 &&
     steps.every((row) => row.step.passes === 0)
+  if (data.now.versions.length === 0) {
+    return (
+      <EmptyState
+        title="No requests to report on"
+        description="There is no request of this form that you can open."
+        action={<Button label="All reports" href={to.reports()} />}
+      />
+    )
+  }
   if (nothing) {
     return (
       <EmptyState
@@ -213,7 +222,7 @@ function Report(props: {
       note: (
         <>
           {'of '}
-          <Link href={to.requests({ form: data.slug, status: 'waiting' })}>
+          <Link type="inherit" href={to.requests({ form: data.slug, status: 'waiting' })}>
             {count(totals.open, 'open request')}
           </Link>
         </>
@@ -286,7 +295,9 @@ function Report(props: {
         />
       ) : null}
       <Figures figures={figures} />
-      {steps.length < 2 ? null : <StepTimes steps={steps} />}
+      {steps.every((row) => row.step.form || row.step.passes === 0) ? null : (
+        <StepTimes steps={steps} />
+      )}
       <StepTable steps={steps} />
       <Weeks data={data} period={period} />
       <Durations data={data} chosen={chosen} done={done} />
