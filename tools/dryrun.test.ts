@@ -148,3 +148,50 @@ test('#264 DR-4 S12 a simulated clock moved forward fires the reminders and the 
   // Without a clock move nothing fires, and a step without timers has none.
   expect(dryRun(base).timers.every((timer) => !timer.fired)).toBe(true)
 })
+
+const calling = parse(`{
+  "schemaVersion": 2,
+  "steps": [
+    {
+      "key": "request",
+      "targets": [{ "starter": "starter" }],
+      "fields": [{ "key": "credits", "control": "number", "valueFrom": "sis.credits" }],
+      "calls": [{ "operation": "sis.lookup", "params": { "who": { "var": "context.user" } } }]
+    },
+    {
+      "key": "registrar",
+      "targets": [{ "team": "registrar-office" }],
+      "outcomes": ["approve", "return"],
+      "skipWhen": { "<=": [{ "var": "credits" }, 2] },
+      "calls": [
+        { "operation": "sis.record", "outcomes": ["approve"], "params": { "credits": { "var": "credits" }, "by": { "var": "context.user" } } }
+      ]
+    }
+  ]
+}
+`)
+
+test.fails('#88 DR-2 a dry run uses what the reads answered, names the reads to run and captures the writes', async () => {
+  const { dryRun } = await dryrun()
+  const result = dryRun({
+    definition: calling,
+    data: {},
+    actor: 'user:sam',
+    resolve,
+    now: 1_000,
+    sources: { 'sis.credits': 4 },
+    isRead: (name: string) => name === 'connector:sis.lookup',
+  } as Parameters<DryRun['dryRun']>[0]) as unknown as Record<string, unknown>
+  expect(result.route).toEqual({ active: ['request', 'registrar'], skipped: [] })
+  expect(result.reads).toEqual([
+    { operation: 'connector:sis.lookup', step: 'request', params: { who: 'user:sam' } },
+  ])
+  expect(result.writes).toEqual([
+    {
+      operation: 'connector:sis.record',
+      step: 'registrar',
+      params: { credits: 4, by: 'user:lee' },
+      outcomes: ['approve'],
+    },
+  ])
+})
