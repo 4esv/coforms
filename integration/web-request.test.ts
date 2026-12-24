@@ -131,7 +131,7 @@ test('S11 WF-3 VT-3 I8 the advisor returns a request with a reason, and loses th
 
     await starter.screen.open(id)
     expect(await starter.screen.status()).toEqual({ key: 'returned', words: 'Returned' })
-    await starter.screen.banner('Returned for changes').waitFor()
+    await starter.screen.banner(/returned this for changes/).waitFor()
     await starter.screen.banner(REASON).waitFor()
     expect(await starter.screen.mayClaim(), 'a draft is not claimed').toBe(false)
     expect(await starter.screen.mayReturn()).toBe(false)

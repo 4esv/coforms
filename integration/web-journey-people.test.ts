@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import type { Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { inboxScreen } from '../tools/ui/inbox.js'
 import { go, SHOWS, words } from '../tools/ui/parts.js'
@@ -89,6 +91,29 @@ test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is t
   })
 }, 180_000)
 
+/** The first administrator may reassign everywhere; one who came later gives rights away and has not this one. */
+async function loseReassign(page: Page, origin: string): Promise<void> {
+  const session = await page.request.get(`${origin}/api/v1/session`)
+  const { principal } = (await session.json()) as { principal: { id: string } }
+  const answer = await page.request.post(`${origin}/api/v1/operations`, {
+    headers: { origin },
+    data: {
+      id: randomUUID(),
+      type: 'config.grant.changed@1',
+      at: Date.now(),
+      actor: principal.id,
+      payload: {
+        principal: principal.id,
+        resource: '*',
+        scopes: ['task.reassign'],
+        change: 'revoked',
+      },
+    },
+  })
+  expect(answer.ok(), await answer.text()).toBe(true)
+  await page.reload()
+}
+
 test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () => {
   await open().journey('F', async (journey) => {
     const { origin, enter, act } = journey
@@ -99,6 +124,7 @@ test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () =
     await inboxScreen(diane.page, origin).about(what.title).click()
 
     const eric = await enter('Eric Halvorsen')
+    await loseReassign(eric.page, origin)
     const people = peopleScreen(eric.page, origin)
     await go(eric.page, 'People')
     await act(

@@ -14,7 +14,7 @@ export function auditScreen(page: Page, origin: string) {
       await page.locator('[data-open-entry]').first().waitFor({ timeout: SHOWS })
     },
     search: (text: string) =>
-      page.getByRole('searchbox', { name: 'Search action, person or object' }).fill(text),
+      page.getByRole('searchbox', { name: 'Filter events by action, person or object' }).fill(text),
     /** Every row that shows is about this request: the search is done. */
     only: async (number: string) => {
       await table
