@@ -24,9 +24,9 @@ test('VT-10 the page offers what it does, not how to move in it', () => {
     { keys: 'x', label: 'Reject' },
   ]
   expect(actionsOf(live).map((shortcut) => shortcut.label)).toEqual([
-    'Undo the last decision',
     'Approve',
     'Reject',
+    'Undo the last decision',
   ])
 })
 

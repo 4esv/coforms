@@ -242,6 +242,33 @@
   gap: var(--spacing-1);
 }
 
+@media (width < 768px) {
+  /* The subject takes the first line, the number and the state the second. */
+  .hit:has(.hitNumber) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .hit:has(.hitNumber) .hitLabel {
+    flex: 1 1 calc(100% - 32px);
+  }
+
+  .hitNumber {
+    order: 1;
+    margin-inline-start: 24px;
+  }
+
+  .hitStatus {
+    order: 2;
+  }
+
+  .hit:has(.hitNumber) .hitNote,
+  .hit .hint,
+  .keysHint {
+    display: none;
+  }
+}
+
 .nothing {
   display: flex;
   flex-direction: column;

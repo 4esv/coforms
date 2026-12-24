@@ -81,6 +81,14 @@
   color: var(--color-text-secondary);
 }
 
+.whole {
+  white-space: nowrap;
+}
+
+.reference > :last-child {
+  flex: none;
+}
+
 .reference {
   display: flex;
   align-items: center;

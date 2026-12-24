@@ -39,15 +39,21 @@ export function marked(
 /** The keys that move in a list say nothing in a menu. */
 const MOVES = new Set(['j', 'k', 'e', 'x', 'Enter', 'Escape', ' ', '/'])
 const EVERYWHERE = 'Everywhere'
+/** The decision first, in the order of its buttons. */
+const FIRST = ['a', 'r', 'x', 'c', 'u']
+const rank = ({ keys }: Shortcut): number =>
+  FIRST.includes(keys) ? FIRST.indexOf(keys) : FIRST.length
 
 /** What the page that shows can do now: its shortcuts, without the ones that only move. */
 export const actionsOf = (shortcuts: readonly Shortcut[]): readonly Shortcut[] =>
-  shortcuts.filter(
-    (shortcut) =>
-      shortcut.group !== EVERYWHERE &&
-      !(shortcut.group !== undefined && MOVES.has(shortcut.keys)) &&
-      !['Enter', 'Escape', '/'].includes(shortcut.keys)
-  )
+  shortcuts
+    .filter(
+      (shortcut) =>
+        shortcut.group !== EVERYWHERE &&
+        !(shortcut.group !== undefined && MOVES.has(shortcut.keys)) &&
+        !['Enter', 'Escape', '/', 'j', 'k'].includes(shortcut.keys)
+    )
+    .sort((a, b) => rank(a) - rank(b))
 
 /** Keep the newest of what somebody opened, each once. */
 export const remember = (held: readonly string[], id: string, most = 6): readonly string[] => [

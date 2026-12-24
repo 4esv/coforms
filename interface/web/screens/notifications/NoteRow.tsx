@@ -12,6 +12,7 @@ import {
   notificationWords,
 } from '../../data/notifications.js'
 import { RouterLink } from '../../lib/router.js'
+import { exactTime, shortDate } from '../../lib/words.js'
 import { CommentIcon, InboxIcon, PersonIcon, UndoIcon } from '../../ui/icons.js'
 import { When } from '../../ui/status.js'
 import css from './notifications.module.css'
@@ -33,6 +34,8 @@ const SIGNS: Readonly<Record<string, ComponentType<SVGProps<SVGSVGElement>> | st
 export function NoteRow(props: {
   readonly note: Notification
   readonly onOpen?: () => void
+  /** Under the heading of its day, so the row says the time only. */
+  readonly dated?: boolean
 }): ReactNode {
   const { note } = props
   const unread = !note.read
@@ -74,7 +77,13 @@ export function NoteRow(props: {
         {note.comment === undefined ? null : <q className={css.quote}>{note.comment}</q>}
       </div>
       <span className={css.when}>
-        <When at={note.at} />
+        {props.dated === true ? (
+          <time dateTime={new Date(note.at).toISOString()} title={exactTime(note.at)}>
+            {shortDate(note.at, note.at)}
+          </time>
+        ) : (
+          <When at={note.at} />
+        )}
       </span>
       <span className={css.act}>
         {unread ? (
