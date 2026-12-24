@@ -440,7 +440,7 @@ function listRow(
     },
     serial(item.id),
     h('span', { class: 'sub-title' }, oneFlow ? item.starter.displayName : titleOf(item)),
-      newCommentsChip(item.newComments, true),
+    newCommentsChip(item.newComments, true),
     h('span', { class: 'sub-from' }, from.join(', ')),
     h(
       'span',

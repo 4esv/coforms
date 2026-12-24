@@ -381,7 +381,7 @@ const TEMPLATE_CATALOG: readonly {
   {
     effect: MENTION_EMAIL,
     label: 'Named in a comment',
-    variables: ['step', 'comment', 'actor', 'link'],
+    variables: [...COMMON, 'actor', 'comment'],
   },
 ]
 
