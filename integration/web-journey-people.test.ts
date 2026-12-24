@@ -52,7 +52,7 @@ test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is t
     for (const { member, at } of seats) await at.comment(`Agreed. ${member.name.split(' ')[0]}`)
     const settled = (seat: (typeof seats)[number]) =>
       seat.inbox.result
-        .getByText(/approved/i)
+        .getByText(/^Approved /)
         .or(seat.at.leftover)
         .or(seat.at.refusal)
         .first()
@@ -67,7 +67,7 @@ test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is t
       )
     )
     const counted = await Promise.all(
-      seats.map((seat) => seat.inbox.result.getByText(/approved/i).isVisible())
+      seats.map((seat) => seat.inbox.result.getByText(/^Approved /).isVisible())
     )
     expect(counted.filter(Boolean), 'two more votes finish the step').toHaveLength(2)
     const late = seats[counted.indexOf(false)]
@@ -92,7 +92,7 @@ test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is t
 test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () => {
   await open().journey('F', async (journey) => {
     const { origin, enter, act } = journey
-    const what = chairs('Safety glasses for the concrete laboratory')
+    const what = chairs('Safety glasses for the concrete laboratory', 'Safety glasses, box of 12')
     const monica = await enter('Monica Alvarez')
     await filePurchase(journey, monica, what)
     const diane = await enter('Diane Kaplan')
@@ -107,7 +107,7 @@ test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () =
       () => people.follow('Diane Kaplan'),
       () => people.work.first().waitFor()
     )
-    const leaves = await people.openDeactivation('Diane Kaplan')
+    const leaves = await people.openDeactivation()
     expect(await words(leaves.follows)).toMatch(/will have no assignee/)
     await leaves.giveTo('William Achterberg')
     // He may give rights away and has not this one: the dialog gives it to him, and says so.
@@ -134,7 +134,7 @@ test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () =
       william,
       'approves what he inherited',
       () => inbox.request.decide('approve'),
-      () => inbox.result.getByText(/approved/i).waitFor()
+      () => inbox.result.getByText(/^Approved /).waitFor()
     )
     // The person who asked reads who decided.
     const own = requestScreen(monica.page, origin)

@@ -192,7 +192,7 @@ export function Decide(props: {
       onClick: () => choose(outcome),
     })),
     ...(tight && !writes ? [{ label: 'Add comment', onClick: () => setCommenting(true) }] : []),
-    ...(tight && !decision.holds && decision.mayClaim && !alone
+    ...(!decision.holds && decision.mayClaim && (tight || alone)
       ? [{ label: 'Claim', onClick: () => void decision.claim() }]
       : []),
   ]
@@ -223,10 +223,17 @@ export function Decide(props: {
       <DecisionBar
         note={
           <>
-            <strong className="truncate" title={step}>
-              {step}
-            </strong>
-            {acting && !online ? <span>Sent when the connection is back</span> : null}
+            {acting && !online ? (
+              <strong>Sent when the connection is back</strong>
+            ) : (
+              <strong
+                className="truncate"
+                title={step}
+                {...(!decision.holds && decision.mayClaim ? { 'data-may-claim': '' } : {})}
+              >
+                {step}
+              </strong>
+            )}
             {wanted.length > 0 ? (
               <button
                 type="button"
@@ -283,7 +290,7 @@ export function Decide(props: {
         {inMenu.length === 0 ? null : (
           <DropdownMenu
             button={{
-              label: tight ? 'More' : 'More decisions',
+              label: 'More',
               variant: 'secondary',
               ...(phone
                 ? { isIconOnly: true, icon: <Icon icon="moreHorizontal" size="sm" /> }

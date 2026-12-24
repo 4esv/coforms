@@ -57,7 +57,7 @@ test('VT-1 AS-2 S09 a task goes from Available to Assigned to me, and leaves wit
     await inbox.request.decide('approve')
     await inbox.row(id).waitFor({ state: 'detached' })
     expect((await api.get<InstanceView>(`/instances/${id}`)).status.state).toBe('done')
-    await inbox.result.getByText(/approved/i).waitFor()
+    await inbox.result.getByText(/^Approved /).waitFor()
   })
 }, 120_000)
 

@@ -127,7 +127,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       diane,
       'returns it',
       () => back.send(),
-      () => inbox.result.getByText(/returned/i).waitFor()
+      () => inbox.result.getByText(/^Returned for changes /).waitFor()
     )
 
     /* ---- Monica changes it and sends it again ---- */
@@ -181,7 +181,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       diane,
       'approves with a condition',
       () => paper.decide('approve'),
-      () => inbox.result.getByText(/approved/i).waitFor()
+      () => inbox.result.getByText(/^Approved /).waitFor()
     )
     await diane.close()
 
@@ -215,7 +215,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       james,
       'approves with the keyboard',
       () => james.page.keyboard.press('Enter'),
-      () => desk.result.getByText(/approved/i).waitFor()
+      () => desk.result.getByText(/^Approved /).waitFor()
     )
 
     /* ---- Finance and the vice president sign ---- */
@@ -238,7 +238,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
         person,
         'signs and approves',
         () => decide(at),
-        () => list.result.getByText(/approved/i).waitFor()
+        () => list.result.getByText(/^Approved /).waitFor()
       )
       return person
     }
@@ -278,7 +278,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       james,
       'issues the order',
       () => task.decide('issue'),
-      () => desk.result.getByText(/issue/i).waitFor()
+      () => desk.result.getByText(/^Issued order /).waitFor()
     )
     await james.close()
 
@@ -370,7 +370,7 @@ test('S18 WF-2 a refusal says why to the person who asked', async () => {
       diane,
       'rejects it with a reason',
       () => inbox.request.refuse('reject', reason, 'Reject request'),
-      () => inbox.result.getByText(/rejected/i).waitFor()
+      () => inbox.result.getByText(/^Rejected /).waitFor()
     )
 
     const own = requestScreen(monica.page, origin)

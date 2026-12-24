@@ -46,7 +46,7 @@ export function bell(page: Page) {
   return {
     open: async () => {
       await page
-        .getByRole('button', { name: /notifications?$/i })
+        .getByRole('button', { name: /^Notifications/ })
         .first()
         .click()
       await notes.first().waitFor({ timeout: SHOWS })

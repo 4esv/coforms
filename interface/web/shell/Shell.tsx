@@ -143,7 +143,11 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
                 <Banner
                   status="warning"
                   container="section"
-                  title="You are offline. You see the last copy on this device, and decisions wait for the connection."
+                  title={
+                    phone
+                      ? 'You are offline. Decisions wait.'
+                      : 'You are offline. You see the last copy on this device, and decisions wait for the connection.'
+                  }
                 />
               ),
             })}

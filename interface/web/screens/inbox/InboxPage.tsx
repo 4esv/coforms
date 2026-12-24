@@ -213,7 +213,7 @@ function Work(props: {
     if (row !== undefined) setDecided((held) => new Map(held).set(id, turnOf(row)))
     if (next === undefined) select(undefined)
     else goTo(next)
-    const title = `${done.past}: ${done.subject}`
+    const title = `${done.past} “${done.subject}”`
     const back = done.undo
     setResult({
       title,

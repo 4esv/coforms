@@ -92,10 +92,14 @@ export function requestScreen(page: Page, origin: string) {
         ),
 
     /** The one button of a step that nobody holds. */
-    mayClaim: async () => (await bar.locator('[data-claim]').count()) > 0,
+    mayClaim: async () => (await bar.locator('[data-claim], [data-may-claim]').count()) > 0,
+    /** Take the step: from its button, or from "More" where nobody else could take it. */
     claim: async () => {
-      await bar.locator('[data-claim]').first().click()
-      await bar.locator('[data-claim]').first().waitFor({ state: 'detached', timeout: SHOWS })
+      await press(bar.locator('[data-claim]').first(), 'Claim')
+      await bar
+        .locator('[data-claim], [data-may-claim]')
+        .first()
+        .waitFor({ state: 'detached', timeout: SHOWS })
     },
     /** The outcomes that the bar offers, in order; the primary one is last. */
     outcomes: () =>

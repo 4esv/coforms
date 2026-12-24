@@ -35,8 +35,8 @@ export function peopleScreen(page: Page, origin: string) {
     /** What the page lists as open work of the person. */
     work: page.getByRole('main').locator('a[href^="/requests/REQ-"]'),
     /** What follows from a deactivation, before it happens (ID-5). */
-    openDeactivation: async (name: string) => {
-      const menu = await openMenu(page, `More about ${name}`)
+    openDeactivation: async () => {
+      const menu = await openMenu(page, 'More actions')
       await menu.getByRole('menuitem', { name: 'Deactivate' }).click()
       const form = dialog(page)
       await form.locator('[data-deactivation]').waitFor({ timeout: SHOWS })

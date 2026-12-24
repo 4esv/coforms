@@ -41,8 +41,8 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
     const { origin, enter, act } = journey
     const monica = await enter('Monica Alvarez')
     const [first, second] = [
-      chairs('Stools for the soils laboratory'),
-      chairs('Lamps for the reading room'),
+      chairs('Stools for the soils laboratory', 'Laboratory stool, adjustable'),
+      chairs('Lamps for the reading room', 'Reading lamp, brass'),
     ]
     await filePurchase(journey, monica, first)
     const number = await filePurchase(journey, monica, second)
@@ -87,7 +87,7 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       diane,
       'approves with the comment',
       () => request.outcome('approve').tap(),
-      () => inbox.result.getByText(/approved/i).waitFor()
+      () => inbox.result.getByText(/^Approved /).waitFor()
     )
 
     /* ---- The second, and the connection drops while the answer is on its way ---- */
@@ -110,7 +110,10 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       diane,
       'learns that it stands',
       () => again(),
-      () => inbox.result.getByText(`Approved: ${second.title}`).waitFor({ timeout: SHOWS })
+      () =>
+        inbox.result
+          .getByText(new RegExp(`^Approved .*${second.title}`))
+          .waitFor({ timeout: SHOWS })
     )
     expect(await page.getByText(/cannot be reached/).count(), 'nothing false is left').toBe(0)
 

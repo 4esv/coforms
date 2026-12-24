@@ -138,9 +138,10 @@ export const STEP = {
 } as const
 
 /** A small purchase: the department and procurement decide on it, finance does not. */
-export const chairs = (title: string): Purchase => ({
+export const chairs = (title: string, item = 'Task chair, adjustable'): Purchase => ({
   title,
-  lines: [['Task chair, adjustable', 4, 310]],
+  // What it lists is what it is about: a picture of it goes to people who decide on such things.
+  lines: [[item, 4, 310]],
   total: 1298.5,
 })
 
