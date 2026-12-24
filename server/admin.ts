@@ -252,7 +252,13 @@ export function* auditRows(
     if (query.kind !== undefined && kind !== query.kind) continue
     const target = targetOf(entry, event, requests)
     if (query.target !== undefined && ![target.id, target.label].includes(query.target)) continue
-    const action = auditAction(event)
+    const labels = requests.labelsOf(entry.instance, entry.step, entry.outcome)
+    const action = auditAction(
+      event,
+      entry.outcome === undefined || labels.outcomeLabel === undefined
+        ? undefined
+        : { [entry.outcome]: labels.outcomeLabel }
+    )
     const actor = entry.actor === undefined ? '' : (requests.nameOf(entry.actor) ?? entry.actor)
     if (
       words !== undefined &&
@@ -276,7 +282,7 @@ export function* auditRows(
       target,
       ...(step === undefined ? {} : { step }),
       ...(outcome === undefined ? {} : { outcome }),
-      ...requests.labelsOf(entry.instance, step, outcome),
+      ...labels,
       ...(comment === undefined ? {} : { comment }),
       ...(reason === undefined ? {} : { reason }),
     }

@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest'
 import type { AuditEntry } from '../../../client/client.js'
-import { detailOf, differenceOf, differencesOf, nameFor, objectOf, periods } from './words.js'
+import {
+  detailOf,
+  differenceOf,
+  differencesOf,
+  foldClaims,
+  nameFor,
+  objectOf,
+  periods,
+} from './words.js'
 
 const ANA = '6fc93dc2-d1f8-4b2f-8cf6-62904aa3a596'
 const GROUP = '63e4852e-1597-4a8f-9f18-793112117e40'
@@ -92,14 +100,26 @@ test('A8 a team change names who came and who went', () => {
 
 test('A8 what happened to a request says the outcome, the step and the words', () => {
   const done = entry({ type: 'step.completed@1', step: 'manager_approval', outcome: 'approve' })
-  expect(detailOf(done)).toBe('Approved at Manager approval')
-  expect(detailOf({ ...done, comment: 'Within budget' })).toBe(
-    'Approved at Manager approval: “Within budget”'
-  )
+  expect(detailOf(done)).toBe('Manager approval')
+  expect(detailOf({ ...done, comment: 'Within budget' })).toBe('Manager approval: “Within budget”')
 })
 
 test('A8 last month is a whole month, also in January', () => {
   const at = (now: Date) => periods(now.getTime()).find((one) => one.label === 'Last month')?.range
   expect(at(new Date(2026, 11, 24, 12))).toEqual({ start: '2026-11-01', end: '2026-11-30' })
   expect(at(new Date(2027, 0, 31, 12))).toEqual({ start: '2026-12-01', end: '2026-12-31' })
+})
+
+test('A8 a claim that a decision made by itself is no row of its own, and one before it is', () => {
+  const base = { target: { type: 'request' as const, id: 'r1', label: 'REQ-1' }, step: 'finance' }
+  const by = (id: string) => ({ actor: { id, displayName: id } })
+  const rows = [
+    entry({ ...base, ...by('a'), seq: 9, at: 100_000, type: 'step.completed@1' }),
+    entry({ ...base, ...by('a'), seq: 8, at: 99_800, type: 'step.claimed@1' }),
+    entry({ ...base, ...by('b'), seq: 7, at: 99_700, type: 'step.claimed@1' }),
+    entry({ ...base, ...by('a'), seq: 6, at: 50_000, type: 'step.claimed@1' }),
+  ]
+  const folded = foldClaims(rows)
+  expect(folded.rows.map((row) => row.seq)).toEqual([9, 7, 6])
+  expect(folded.claims.get(9)?.seq).toBe(8)
 })

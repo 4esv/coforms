@@ -4,7 +4,7 @@
 
 import { describeTarget } from '../../../app/format.js'
 import type { AuditChange, AuditEntry } from '../../../client/client.js'
-import { conditionWords, duration, humanize, outcomePast, outcomeVerb } from '../../lib/words.js'
+import { conditionWords, duration, humanize, outcomeVerb } from '../../lib/words.js'
 
 type Data = Readonly<Record<string, unknown>>
 const isData = (value: unknown): value is Data =>
@@ -400,7 +400,7 @@ const joined = (lines: readonly string[]): string => lines.join(', ')
 
 /** The one line of a table that says what exactly was done. */
 export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): string {
-  const { step, stepLabel, outcome, outcomeLabel, comment, reason, type } = entry
+  const { step, stepLabel, comment, reason, type } = entry
   const differences = differencesOf(entry, names)
   if (type.startsWith('config.grant.')) {
     const change = differences[0]
@@ -426,14 +426,47 @@ export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): s
     const change = is === '' && was === '' ? '' : was === '' ? `: ${is}` : `: ${was} → ${is}`
     return `${first.title}${change}${more === 0 ? '' : `, and ${more} more`}`
   }
-  const place =
-    outcome !== undefined && step !== undefined
-      ? `${outcomePast(outcome, outcomeLabel)} at ${stepLabel ?? humanize(step)}`
-      : step !== undefined
-        ? (stepLabel ?? humanize(step))
-        : ''
+  // The action of the entry is the outcome already.
+  const place = step === undefined ? '' : (stepLabel ?? humanize(step))
   const said = comment ?? reason
   return [place, said === undefined ? '' : `“${said}”`].filter((part) => part !== '').join(': ')
+}
+
+const DECISIONS: ReadonlySet<string> = new Set([
+  'step.completed@1',
+  'step.decided@1',
+  'step.sent-back@1',
+])
+/** A person who claims first and decides later needs longer than the page, which posts both at once. */
+const SAME_PRESS_MS = 2_000
+
+/**
+ * The rows without the claims that a decision made by itself: one press is one
+ * row. The claim stays on the log, in the file and beside its decision.
+ */
+export function foldClaims(rows: readonly AuditEntry[]): {
+  readonly rows: readonly AuditEntry[]
+  readonly claims: ReadonlyMap<number, AuditEntry>
+} {
+  const claims = new Map<number, AuditEntry>()
+  const folded = new Set<number>()
+  // The newest is first, so the decision stands before its claim.
+  const decided = new Map<string, AuditEntry>()
+  for (const row of rows) {
+    const on = `${row.target.id} ${row.step ?? ''}`
+    if (DECISIONS.has(row.type)) decided.set(row.target.id, row)
+    if (row.type !== 'step.claimed@1') continue
+    const act = decided.get(row.target.id)
+    const same =
+      act !== undefined &&
+      act.actor?.id === row.actor?.id &&
+      act.at - row.at <= SAME_PRESS_MS &&
+      (act.type === 'step.sent-back@1' || `${act.target.id} ${act.step ?? ''}` === on)
+    if (!same) continue
+    claims.set(act.seq, row)
+    folded.add(row.seq)
+  }
+  return { rows: rows.filter((row) => !folded.has(row.seq)), claims }
 }
 
 /* ---- The period ------------------------------------------------------------- */
@@ -487,22 +520,5 @@ export function periodOptions(
   return options.filter((one, index) => options.findIndex((o) => o.value === one.value) === index)
 }
 
-/** To the second; the heading of the column says the zone. */
-export function auditTime(at: number, now: number): string {
-  const date = new Date(at)
-  const other = date.getFullYear() !== new Date(now).getFullYear()
-  return `${date.toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    ...(other ? { year: 'numeric' } : {}),
-  })}, ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`
-}
-
-/** The zone of the reader in short: "EST". */
-export function zoneName(at: number): string {
-  return (
-    new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
-      .formatToParts(at)
-      .find((part) => part.type === 'timeZoneName')?.value ?? 'local time'
-  )
-}
+/** The heading of the column says the zone. */
+export { logTime as auditTime, zoneName } from '../../lib/words.js'

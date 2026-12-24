@@ -16,6 +16,7 @@ import { SETTING_CHANGE_TYPE } from './notifications.js'
 import type { Event, Log } from './operation.js'
 import { TEAM_CHANGE_TYPE } from './teams.js'
 import { VIEW_CHANGE_TYPE } from './views.js'
+import { outcomePast } from './wording.js'
 
 export const AUDIT_KINDS = ['requests', 'forms', 'people', 'configuration'] as const
 export type AuditKind = (typeof AUDIT_KINDS)[number]
@@ -37,14 +38,14 @@ const ACTIONS: Readonly<Record<string, string>> = {
   'instance.undone@1': 'Reopened a request',
   'draft.edited@1': 'Edited a draft',
   'draft.rebound@1': 'Moved a draft to the newest version',
-  'step.claimed@1': 'Took a task',
+  'step.claimed@1': 'Claimed a step',
   'step.completed@1': 'Completed a step',
   'step.decided@1': 'Recorded a decision',
   'step.sent-back@1': 'Returned a request for changes',
-  'step.taken-over@1': 'Took over a task',
+  'step.taken-over@1': 'Took over a step',
   'step.decider-removed@1': 'Removed a person from a decision',
-  'task.released@1': 'Released a task',
-  'task.reassigned@1': 'Reassigned a task',
+  'task.released@1': 'Released a step',
+  'task.reassigned@1': 'Reassigned a request',
   'task.reminded@1': 'Sent a reminder',
   'event.undone@1': 'Undid an action',
   'comment.added@1': 'Commented',
@@ -61,9 +62,27 @@ const ACTIONS: Readonly<Record<string, string>> = {
   [FLOW_TITLE]: 'Renamed a form',
 }
 
-/** What an event did, in words. */
-export function auditAction({ type, payload }: Pick<Event, 'type' | 'payload'>): string {
-  const { change } = payload
+/** The outcomes that decide nothing: somebody finished their part. */
+const FINISHES: ReadonlySet<string> = new Set(['submit', 'complete', 'done'])
+
+/**
+ * What an event did, in words. A decision is its outcome, as the form calls it
+ * (`outcomeLabels`): an auditor looks for who approved, and not for who
+ * completed a step.
+ */
+export function auditAction(
+  { type, payload }: Pick<Event, 'type' | 'payload'>,
+  outcomeLabels?: Readonly<Record<string, string>>
+): string {
+  const { change, outcome } = payload
+  if (type === 'step.completed@1' || type === 'step.decided@1') {
+    const signed = Object.keys(Object(payload.signatures ?? {})).length > 0
+    if (typeof outcome !== 'string' || (FINISHES.has(outcome) && outcomeLabels === undefined)) {
+      return signed ? 'Signed' : (ACTIONS[type] ?? type)
+    }
+    const past = outcomePast(outcome, outcomeLabels)
+    return signed ? `Signed and ${past.charAt(0).toLowerCase()}${past.slice(1)}` : past
+  }
   switch (type) {
     case GRANT_CHANGE_TYPE:
       return change === 'revoked' ? 'Revoked access' : 'Granted access'

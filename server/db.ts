@@ -1658,12 +1658,13 @@ export async function hasGrant(pool: Pool, grant: Grant): Promise<boolean> {
  */
 export async function upsertPrincipal(pool: Pool, principal: Principal): Promise<void> {
   const existing = await principalById(pool, principal.id)
+  // A directory lists the groups in any order, and another order is no change of the person.
+  const groupsOf = (one: Principal): string => JSON.stringify([...one.groups].sort())
   if (
     existing !== undefined &&
     existing.displayName === principal.displayName &&
     existing.email === principal.email &&
-    existing.groups.length === principal.groups.length &&
-    existing.groups.every((group, index) => group === principal.groups[index])
+    groupsOf(existing) === groupsOf(principal)
   ) {
     return
   }

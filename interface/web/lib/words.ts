@@ -200,6 +200,25 @@ export const exactTime = (at: number): string =>
     ...cycle(),
   })
 
+/** The time of an event in a log, to the second: "Dec 24, 2:00:28 PM". */
+export const logTime = (at: number, now: number): string =>
+  new Date(at).toLocaleString(format.locale, {
+    month: 'short',
+    day: 'numeric',
+    ...(yearOf(at) === yearOf(now) ? {} : { year: 'numeric' }),
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    ...zone(),
+    ...cycle(),
+  })
+
+/** The zone that every time shows in: "EST". */
+export const zoneName = (at: number): string =>
+  new Intl.DateTimeFormat(format.locale, { timeZoneName: 'short', ...zone() })
+    .formatToParts(at)
+    .find((part) => part.type === 'timeZoneName')?.value ?? 'local time'
+
 /** As exact as it matters: "40 min", "23 h", "2 d 4 h", "6 d". */
 export function duration(milliseconds: number): string {
   const minutes = Math.max(1, Math.round(milliseconds / 60_000))

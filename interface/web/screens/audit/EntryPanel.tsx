@@ -9,7 +9,7 @@ import { type ReactNode, useState } from 'react'
 import { type AuditEntry, readLog } from '../../../client/client.js'
 import { to } from '../../lib/addresses.js'
 import { useQuery } from '../../lib/query.js'
-import { humanize, outcomePast } from '../../lib/words.js'
+import { humanize, logTime, zoneName } from '../../lib/words.js'
 import { CodeView } from '../../ui/code.js'
 import { InsetFrame } from '../../ui/inset.js'
 import { TextSkeleton } from '../../ui/page.js'
@@ -48,21 +48,11 @@ export function Actor({ entry }: { readonly entry: AuditEntry }): ReactNode {
   return <Person id={actor.id} name={named ? actor.displayName : 'Unknown person'} />
 }
 
-const full = (at: number, zone?: string): string =>
-  new Date(at).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZoneName: 'short',
-    ...(zone === undefined ? {} : { timeZone: zone }),
-  })
-
 export function EntryPanel(props: {
   readonly entry: AuditEntry
   readonly names: Names
+  /** The claim that this decision made by itself. */
+  readonly claimed: AuditEntry | undefined
   /** The form of a grant, when the entry does not name it. */
   readonly form?: string | undefined
   /** Show every entry about the same thing. */
@@ -76,10 +66,7 @@ export function EntryPanel(props: {
     <div className={css.panel} data-entry={entry.seq}>
       <MetadataList columns="single" label={{ position: 'start', width: 96 }}>
         <MetadataListItem label="Time">
-          <span className={css.times}>
-            <span className="tnum">{full(entry.at)}</span>
-            <span className={`tnum ${css.quiet}`}>{full(entry.at, 'UTC')}</span>
-          </span>
+          <span className="tnum">{`${logTime(entry.at, Date.now())} ${zoneName(entry.at)}`}</span>
         </MetadataListItem>
         <MetadataListItem label="Done by">
           <Actor entry={entry} />
@@ -97,9 +84,9 @@ export function EntryPanel(props: {
             {entry.stepLabel ?? humanize(entry.step)}
           </MetadataListItem>
         )}
-        {entry.outcome === undefined ? null : (
-          <MetadataListItem label="Outcome">
-            {outcomePast(entry.outcome, entry.outcomeLabel)}
+        {props.claimed === undefined ? null : (
+          <MetadataListItem label="Claimed">
+            {`With the decision (event ${props.claimed.seq.toLocaleString()})`}
           </MetadataListItem>
         )}
         <MetadataListItem label="Sequence">

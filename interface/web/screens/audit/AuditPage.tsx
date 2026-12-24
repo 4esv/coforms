@@ -125,7 +125,7 @@ export default function AuditPage(): ReactNode {
         key: 'sequence',
         label: 'Sequence',
         width: pixel(112),
-        leaves: 3,
+        hidden: true,
         align: 'end',
         cell: (row) => <span className={`tnum ${css.quiet}`}>{row.seq.toLocaleString()}</span>,
       },
@@ -183,6 +183,7 @@ export default function AuditPage(): ReactNode {
     entry === undefined ? null : (
       <EntryPanel
         entry={entry}
+        claimed={audit.claims.get(entry.seq)}
         names={names}
         form={grantForms.get(entry.seq)}
         onObject={(object) => change({ ...CLEAR, object }, { push: true })}

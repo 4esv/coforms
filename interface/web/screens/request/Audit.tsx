@@ -14,7 +14,7 @@ import { type PublishedForm, useEvents } from '../../data/request.js'
 import { notNeeded } from '../../lib/conditions.js'
 import { useQuery } from '../../lib/query.js'
 import { usePeople } from '../../lib/session.js'
-import { outcomePast } from '../../lib/words.js'
+import { logTime, outcomePast, zoneName } from '../../lib/words.js'
 import { ErrorState, TextSkeleton } from '../../ui/page.js'
 import { ChangeRow } from './Changes.js'
 import { type AuditEntry, auditOf } from './history.js'
@@ -22,25 +22,8 @@ import { stepName } from './names.js'
 import css from './request.module.css'
 import { eventWords } from './sentences.js'
 
-const second = (at: number): string =>
-  new Date(at).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-  })
-
-const whole = (at: number): string =>
-  new Date(at).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZoneName: 'short',
-  })
+const second = (at: number): string => logTime(at, Date.now())
+const whole = (at: number): string => `${second(at)} ${zoneName(at)}`
 
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined
@@ -66,9 +49,6 @@ export function Audit(props: {
     )
   }
   const name = (id: string): string => nameOf(id, view.names)
-  const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
-    .formatToParts(Date.now())
-    .find((part) => part.type === 'timeZoneName')?.value
   const changes = (form.data ?? []).filter((entry) => entry.type.startsWith('config.'))
   // One order for the request and its form: the order of the log (I4).
   const rows: readonly (readonly [number, ReactNode])[] = [
@@ -111,7 +91,7 @@ export function Audit(props: {
         <p className={css.quiet}>The form did not change.</p>
       )}
       <p className={css.quiet}>
-        {`${rows.length} events, newest first. Times are in ${zone ?? 'your time zone'}.`}
+        {`${rows.length} events, newest first. Times are in ${zoneName(Date.now())}.`}
       </p>
       <ol>{[...rows].sort(([a], [b]) => b - a).map(([, row]) => row)}</ol>
     </div>
@@ -165,7 +145,10 @@ function AuditRow(props: {
   }
   const facts: readonly (readonly [string, string | undefined])[] = [
     ['Time', whole(event.at)],
-    ['Outcome', outcome === undefined ? undefined : outcomePast(outcome)],
+    [
+      'Outcome',
+      outcome === undefined ? undefined : outcomePast(outcome, view.outcomeLabels?.[outcome]),
+    ],
     [
       event.type === 'step.sent-back@1' ? 'Returned to' : 'Assigned to',
       event.type === 'step.sent-back@1'

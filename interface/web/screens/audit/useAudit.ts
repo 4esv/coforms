@@ -15,9 +15,10 @@ import { useForms } from '../../data/requests.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
 import { useQuery } from '../../lib/query.js'
 import { usePeople } from '../../lib/session.js'
-import type { Names } from './words.js'
+import { foldClaims, type Names } from './words.js'
 
 const PAGE = 100
+const NO_CLAIMS: ReadonlyMap<number, AuditEntry> = new Map()
 
 /** What the page shows, as its address holds it. */
 export interface AuditFilter {
@@ -59,6 +60,8 @@ export const exportOf = (filter: AuditFilter): string => exportAuditUrl(...asked
 
 export interface Audit {
   readonly rows: readonly AuditEntry[] | undefined
+  /** The claim that a decision made by itself, by the position of the decision. */
+  readonly claims: ReadonlyMap<number, AuditEntry>
   readonly problem: Problem | undefined
   readonly fetching: boolean
   readonly reload: () => void
@@ -122,12 +125,16 @@ export function useAudit(filter: AuditFilter): Audit {
     () => read(filter, undefined, 50),
     { pollMs: 30_000 }
   )
-  const rows = useMemo(
-    () => (first.data === undefined ? undefined : [...first.data.items, ...(older?.items ?? [])]),
+  const { rows, claims } = useMemo(
+    () =>
+      first.data === undefined
+        ? { rows: undefined, claims: NO_CLAIMS }
+        : foldClaims([...first.data.items, ...(older?.items ?? [])]),
     [first.data, older]
   )
   return {
     rows,
+    claims,
     problem: first.problem,
     fetching: first.fetching && first.data !== undefined,
     reload: () => void first.reload(),
