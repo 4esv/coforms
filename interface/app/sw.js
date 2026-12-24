@@ -43,6 +43,34 @@ function keyOf(url) {
   return url.pathname.startsWith('/api/v1/') ? url.href : url.origin + url.pathname
 }
 
+/** Who a kept session names, or undefined. */
+async function personOf(response) {
+  try {
+    return (await response?.clone().json())?.principal?.id
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Keep an answer for a time without a connection. The reads belong to the
+ * person who made them (I11, I8): when the session ends or names another
+ * person, all that the one before read goes first.
+ */
+async function keep(url, response) {
+  const cache = await caches.open(CACHE)
+  const session = url.pathname === '/api/v1/session'
+  if (session && response.status < 500) {
+    const before = await personOf(await cache.match(keyOf(url)))
+    if (before !== undefined && before !== (await personOf(response))) {
+      for (const request of await cache.keys()) {
+        if (new URL(request.url).pathname.startsWith('/api/')) await cache.delete(request)
+      }
+    }
+  }
+  if (response.ok) await cache.put(keyOf(url), response.clone())
+}
+
 // The page names the resources it loaded before the worker controlled it
 // (the document, its modules, the reads it rendered from), so the first
 // refresh without a connection already finds them (RT-4). The page waits for
@@ -53,7 +81,6 @@ self.addEventListener('message', (event) => {
   const urls = Array.isArray(data.urls) ? data.urls : []
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(CACHE)
       for (const entry of urls) {
         let url
         try {
@@ -64,8 +91,7 @@ self.addEventListener('message', (event) => {
         const request = new Request(url.href, { credentials: 'include' })
         if (!cacheable(request)) continue
         try {
-          const response = await fetch(request)
-          if (response.ok) await cache.put(keyOf(url), response.clone())
+          await keep(url, await fetch(request))
         } catch {
           // Offline already: the cache keeps what it has.
         }
@@ -80,19 +106,20 @@ self.addEventListener('fetch', (event) => {
   if (!cacheable(request)) return
   event.respondWith(
     (async () => {
-      const cache = await caches.open(CACHE)
       // The page URL carries the flow and the instance in its query; the
       // shell is one document, so the cached entry is keyed by path alone.
-      const key = keyOf(new URL(request.url))
+      const url = new URL(request.url)
+      let response
       try {
-        const response = await fetch(request)
-        if (response.ok) await cache.put(key, response.clone())
-        return response
+        response = await fetch(request)
       } catch (error) {
-        const cached = await cache.match(key)
+        const cached = await (await caches.open(CACHE)).match(keyOf(url))
         if (cached !== undefined) return cached
         throw error
       }
+      // A device without room keeps nothing; the page still gets its answer.
+      await keep(url, response).catch(() => undefined)
+      return response
     })()
   )
 })
