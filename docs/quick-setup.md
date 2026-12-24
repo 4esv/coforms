@@ -53,9 +53,21 @@ From a second terminal:
 make seed
 ```
 
-`coforms seed demo` creates six users, two teams, their grants, a published course-overload flow and four submissions at different steps. It prints each demo email, its generated password and the flow URL once. CoForms stores no password; if you lose them, run `make seed-clear` and `make seed` again.
+This runs `coforms seed demo --profile organization`. It loads the Merrowbank Science Museum, which is made up: 13 people with managers, four teams, two directory groups, seven published flows and about fifty submissions from the last six weeks. It prints each address with its generated password, and the URL of each flow, once. CoForms stores no password; if you lose them, run `make seed-clear` and `make seed` again.
 
-Open the flow URL it printed, sign in as the student it names, and you are looking at a form that routes to an advisor, a department chair and the registrar's office. Sign in as the advisor in a private window to see the task in the inbox.
+Sign in as one of these people, each in a private window, to see the same work from different sides:
+
+| Person | What waits for them |
+|---|---|
+| Kofi Mensah, technician | Equipment to hand out and take back, and a report that is late |
+| Beatriz Navarro, finance | A trip over the limit and a purchase that a colleague gave her |
+| Hana Watabe, curator | The exhibit committee, and a proposal of her own that is still a draft |
+| Dilys Morgan, office manager | A travel request that found no approver, because the director has no manager |
+| Ingrid Solheim, director | A purchase that passed its deadline and an accident to sign off |
+
+The history went through the same engine as your own work, so the timelines, the send backs, the takeovers and the late tasks are real records. Its emails are marked `suppressed` and are never sent. Times fall in working hours of the time zone of the command; set `TZ`, for example `TZ=Europe/Oslo make seed`, for another one.
+
+Some tasks still have a reminder or a deadline ahead of them. Those are live: a running worker sends them when they are due, to addresses at `example.org`.
 
 ## 4. Send email (optional)
 
