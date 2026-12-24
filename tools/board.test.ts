@@ -8,6 +8,7 @@ import {
   matchesFilter,
   matchesText,
   median,
+  openWork,
   pageRows,
   passesOf,
   readableInstances,
@@ -315,4 +316,16 @@ test('#292 the median is the middle value, or the mean of the two in the middle'
   expect(median([5])).toBe(5)
   expect(median([9, 1, 5])).toBe(5)
   expect(median([1, 2, 10, 4])).toBe(3)
+})
+
+test('#290 AS-2 AS-7 a person holds a task, may take one, or has yet to decide one', () => {
+  const target = { team: 'managers' }
+  const assignees = [{ step: 'review', target, members: ['user:gone'] }]
+  const work = openWork(
+    [{ holder: 'user:ana', assignees }, { assignees }, { assignees, pending: ['user:okafor'] }],
+    () => ['user:ana', 'user:okafor']
+  )
+  expect(work.get('user:ana')).toEqual({ holding: 1, waiting: 1 })
+  expect(work.get('user:okafor')).toEqual({ holding: 0, waiting: 2 })
+  expect(work.has('user:gone'), 'a team answers with its members now (AS-4)').toBe(false)
 })

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { Client, escapeIdentifier, Pool, type PoolClient } from 'pg'
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import type { Grant } from '../engine/authorize.js'
-import type { BoardInstance } from '../engine/board.js'
+import type { BoardInstance, OpenTask } from '../engine/board.js'
 import { DECIDER_REMOVED, STEP_DECIDED } from '../engine/decide.js'
 import {
   DEFINITION_CHANGED,
@@ -1055,6 +1055,27 @@ export async function readInboxRows(
     required: row.required ?? null,
     approvals: row.approvals ?? null,
     lastActivityAt: Number(row.last_activity_at),
+  }))
+}
+
+/** The open task of every submission that is under way, without its values (AS-2, AS-7). */
+export async function readOpenTasks(pool: Pool): Promise<readonly OpenTask[]> {
+  const result = await pool.query<{
+    holder: string | null
+    assignees: readonly Assignee[]
+    pending: readonly string[] | null
+  }>(
+    `select t.holder, t.assignees, t.completion->'pending' as pending
+     from tasks t join instances i on i.id = t.instance_id and i.current_step = t.step
+     where i.submitted and not i.done and i.withdrawal is null
+       and i.id not in (
+         select id from seed_records where kind = 'instance' and cleared_at is not null
+       )`
+  )
+  return result.rows.map((row) => ({
+    assignees: row.assignees,
+    ...(row.holder === null ? {} : { holder: row.holder }),
+    ...(row.pending === null ? {} : { pending: row.pending }),
   }))
 }
 
