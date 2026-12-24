@@ -36,6 +36,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Undo and redo of one's own edits in the builder, and edits made without a connection that stay on the device and merge in later (#294, DF-3, I15).
 - A new form starts blank or from a shape: request and approve, request, review and approve, or a report (#294, DF-1, S01).
 - A step's settings say who must decide: the first person, everyone, or a number of people (#294, AS-7).
+- The submissions page `/?submissions=1` shows where every submission stands: a list across the forms with the route, who each one waits on, how long and the due time, filtered by state, form, person and text, and a live board for one form with the count, the median time, the oldest and the overdue of each step and a sentence that names the step that holds it up (#292, VT-7, A4).
+- `GET /api/v1/instances` lists the submissions the caller may read, in pages and with the count of each state, and `GET /api/v1/flows/{slug}/board` answers the numbers of each step. Every row is authorized before it is counted, and a draft shows to its starter alone. `coforms instance list` prints the list (#292, VT-7, VT-4, I8, DX-3).
+- CoForms runs without Keycloak for an evaluation: `docker compose -f deploy/compose.demo.yaml up` starts PostgreSQL and CoForms with the demo organization, the sign-in page lists the demo people and one tap acts as one of them, `coforms login --as <person>` does the same from the terminal, and `COFORMS_DEMO_KEY` keeps a public demo closed. A database belongs to the first identity provider that used it (#291, ID-7, A3, A4).
+- `coforms seed demo --profile organization`, which `make seed` runs, loads a demo organization to explore: a made-up museum with 13 people and their managers, four teams, two directory groups, seven flows that use all sixteen controls, and about fifty submissions with six weeks of history through the engine: finished, waiting, late, sent back, taken over, undone, withdrawn, cancelled, refused and unroutable. `coforms seed demo` alone still loads the small demo of the golden paths (#295, DE-4, ID-6).
+- A message can have the delivery status `suppressed`: a seeded history records its emails that way, and the worker never sends them (#295, DE-4, SE-1, I3).
+- A step can need several decisions: `completion` is `"first"` (the default), `"all"` or `{ "count": n }`. Each assignee records one decision through a `step.decided@1` intent or `coforms task decide`, with no claim first; an outcome that does not approve closes the step at once. The tracker, the PDF and the dry run show the policy, who decided and who is still to decide, the inbox shows the task under My tasks until the person decides, and reminders reach only those who have not. A person undoes their own decision while the step is open, a flow owner adds or replaces a person with a reassign (`from`, `--from`), and a deprovisioned person is no longer waited for (#293, AS-7, S17, WF-5, SE-3, ID-5, ADR 0017).
+- A timeline entry names the outcome of a completion or a decision (#293, VT-5).
+- A condition can be written in TypeScript (#296, FM-5): a `{ "ts": "data.credits > 2" }` node stands wherever a condition does, in a step's skip condition or a rule and inside `and`, `or` and `not`, with an optional `label` for people. It runs in a sandbox without a clock, a network or any part of the server, with counted limits on work, memory and stack. A push refuses a syntax error with the rule, line and column, and so does `coforms flow validate`; a rule that gives no answer refuses the submission and is named.
 
 ### Changed
 
@@ -44,50 +52,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The page of a form starts a new submission after the last one went out, instead of showing the one already sent (#290, RT-4, S06).
 - Publishing first says what changes for the people who fill in the form, and offers the permissions that the people named in the steps still need (#294, DF-2, DF-6, AC-4).
 - A page whose live connection dropped returns to live when the server answers again, without a reload (#294, RT-1).
-
-### Fixed
-
-- A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
-### Added
-
-- The submissions page `/?submissions=1` shows where every submission stands: a list across the forms with the route, who each one waits on, how long and the due time, filtered by state, form, person and text, and a live board for one form with the count, the median time, the oldest and the overdue of each step and a sentence that names the step that holds it up (#292, VT-7, A4).
-- `GET /api/v1/instances` lists the submissions the caller may read, in pages and with the count of each state, and `GET /api/v1/flows/{slug}/board` answers the numbers of each step. Every row is authorized before it is counted, and a draft shows to its starter alone. `coforms instance list` prints the list (#292, VT-7, VT-4, I8, DX-3).
-
-### Changed
-
 - `coforms instance start` gives a submission a random id instead of a time-ordered one, so its short number differs from the others of the same hour (#292, DX-3).
-### Added
-
-- CoForms runs without Keycloak for an evaluation: `docker compose -f deploy/compose.demo.yaml up` starts PostgreSQL and CoForms with the demo organization, the sign-in page lists the demo people and one tap acts as one of them, `coforms login --as <person>` does the same from the terminal, and `COFORMS_DEMO_KEY` keeps a public demo closed. A database belongs to the first identity provider that used it (#291, ID-7, A3, A4).
-
-### Changed
-
 - `coforms worker` waits for the migrations of the store before it starts (#291, DE-3).
-### Added
-
-- `coforms seed demo --profile organization`, which `make seed` runs, loads a demo organization to explore: a made-up museum with 13 people and their managers, four teams, two directory groups, seven flows that use all sixteen controls, and about fifty submissions with six weeks of history through the engine: finished, waiting, late, sent back, taken over, undone, withdrawn, cancelled, refused and unroutable. `coforms seed demo` alone still loads the small demo of the golden paths (#295, DE-4, ID-6).
-- A message can have the delivery status `suppressed`: a seeded history records its emails that way, and the worker never sends them (#295, DE-4, SE-1, I3).
 
 ### Fixed
 
+- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
+- Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
+- A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
 - The values that a step captures stay with the submission: a later step, its PDF and a skip condition read what an earlier step wrote (#295, FM-7, WF-1, OU-1).
 - The flow list, the session and the administrator reads count the grants of a person's directory groups and teams, as the writes already did, so a flow that a group may start stands in the list of each member (#295, AC-1, I8).
-### Added
-
-- A step can need several decisions: `completion` is `"first"` (the default), `"all"` or `{ "count": n }`. Each assignee records one decision through a `step.decided@1` intent or `coforms task decide`, with no claim first; an outcome that does not approve closes the step at once. The tracker, the PDF and the dry run show the policy, who decided and who is still to decide, the inbox shows the task under My tasks until the person decides, and reminders reach only those who have not. A person undoes their own decision while the step is open, a flow owner adds or replaces a person with a reassign (`from`, `--from`), and a deprovisioned person is no longer waited for (#293, AS-7, S17, WF-5, SE-3, ID-5, ADR 0017).
-- A timeline entry names the outcome of a completion or a decision (#293, VT-5).
-
-### Fixed
-
 - Two actions on one instance at the same moment no longer both land on the same state: the server appends an operation only if the instance has no newer event than the one the engine decided on, and otherwise decides again. Two people who claimed a task at once could both be told that they hold it (#293, I5, AS-2).
 - An instance read carries `names`, as the API document says (#293, VT-3).
 - A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).
-### Added
-
-- A condition can be written in TypeScript (#296, FM-5): a `{ "ts": "data.credits > 2" }` node stands wherever a condition does, in a step's skip condition or a rule and inside `and`, `or` and `not`, with an optional `label` for people. It runs in a sandbox without a clock, a network or any part of the server, with counted limits on work, memory and stack. A push refuses a syntax error with the rule, line and column, and so does `coforms flow validate`; a rule that gives no answer refuses the submission and is named.
-
-### Fixed
-
 - A condition that the builder writes with "One of" or "not" now runs: the engine knows the operators `in` and `!` (#296, FM-5).
 - A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).
 
