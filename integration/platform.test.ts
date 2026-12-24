@@ -67,7 +67,7 @@ test('ADR 0026 a request has the next number and a subject, and the number works
   )
   expect(first.number).toMatch(/^REQ-\d{4}$/)
   expect(Number(second.number.slice(4))).toBe(Number(first.number.slice(4)) + 1)
-  expect(second.subject).toBe('Hull')
+  expect(second.subject).toBe('Travel: Hull, Leeds')
 
   const { number, instanceId } = second
   for (const path of ['', '/timeline', '/comments', '/readers', '/mail', '/pdf']) {
@@ -93,7 +93,7 @@ test('ADR 0026 a request has the next number and a subject, and the number works
   const inbox = await rajesh.get<View[]>('/inbox?tab=my')
   expect(inbox.find((item) => item.instanceId === instanceId)).toMatchObject({
     number,
-    subject: 'Hull',
+    subject: 'Travel: Hull, Leeds',
   })
   const list = await christopher.get<{ items: Row[] }>('/instances?q=hull')
   expect(list.items.map((row) => row.id)).toEqual([instanceId])

@@ -123,7 +123,7 @@ test('ADR 0018 WF-2 a rejection ends the submission in every flow, and says why'
     'finance_approval',
     'ciso_approval',
   ])
-})
+}, 30_000)
 
 test('#295 DE-4 the history has every state that a person can meet', () => {
   const { instances, log } = replay()

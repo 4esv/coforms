@@ -4,7 +4,6 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs'
 import { Button } from '@astryxdesign/core/Button'
-import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
@@ -18,6 +17,7 @@ import { invalidate, useQuery } from '../../lib/query.js'
 import { navigate, type ScreenProps, useSearch } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
 import { count, humanize } from '../../lib/words.js'
+import { CodeView } from '../../ui/code.js'
 import { Confirm, SideSheet } from '../../ui/dialogs.js'
 import { ViewTabs } from '../../ui/filters.js'
 import {
@@ -373,14 +373,11 @@ function Operations({ connection }: { readonly connection: Connection }): ReactN
       </div>
       {definition?.kind === 'sql'
         ? definition.operations.map((operation) => (
-            <CodeBlock
+            <CodeView
               key={operation.name}
               title={humanize(operation.name)}
               code={operation.query}
-              hasLanguageLabel={false}
-              size="sm"
-              width="100%"
-              isWrapped
+              wraps
             />
           ))
         : null}
@@ -455,14 +452,7 @@ function Test(props: {
           <>
             <StatusText status={{ ...result, label: 'The other system answered' }} />
             {answer?.answer === undefined ? null : (
-              <CodeBlock
-                title="Answer"
-                code={JSON.stringify(answer.answer, null, 2)}
-                hasLanguageLabel={false}
-                size="sm"
-                width="100%"
-                maxHeight={420}
-              />
+              <CodeView title="Answer" code={JSON.stringify(answer.answer, null, 2)} />
             )}
           </>
         )}

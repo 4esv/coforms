@@ -2,7 +2,6 @@
 // and the event as the log holds it for whoever needs the record itself.
 
 import { Button } from '@astryxdesign/core/Button'
-import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
@@ -11,6 +10,7 @@ import { type AuditEntry, readLog } from '../../../client/client.js'
 import { to } from '../../lib/addresses.js'
 import { useQuery } from '../../lib/query.js'
 import { humanize, outcomePast } from '../../lib/words.js'
+import { CodeView } from '../../ui/code.js'
 import { TextSkeleton } from '../../ui/page.js'
 import { Person } from '../../ui/status.js'
 import css from './audit.module.css'
@@ -209,13 +209,7 @@ function RawEvent({ entry }: { readonly entry: AuditEntry }): ReactNode {
       ) : shown === undefined ? (
         <TextSkeleton lines={4} />
       ) : (
-        <CodeBlock
-          code={JSON.stringify(shown, null, 2)}
-          hasLanguageLabel={false}
-          size="sm"
-          width="100%"
-          maxHeight={360}
-        />
+        <CodeView title="The change as it is stored" code={JSON.stringify(shown, null, 2)} />
       )}
     </Collapsible>
   )
