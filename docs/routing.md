@@ -29,9 +29,25 @@ The first eligible person to claim a task holds it. Each step sets when another 
 
 A holder can **release** a task back to the pool. A flow owner (a holder of `task.reassign`) can **reassign** it to a person with a reason.
 
+## Several people decide
+
+A step can need more than one decision. Set `completion` on the step:
+
+| Value | The step completes when |
+|---|---|
+| absent or `"first"` | the person who claims the task completes it |
+| `"all"` | every assignee approves |
+| `{ "count": 2 }` | two assignees approve |
+
+Nobody claims such a step. Each assignee records one decision, with a comment if they want. `approve` counts toward the policy, or the first outcome in the list when the step has no `approve`. Any other outcome closes the step at once: a send back returns to the step it names, and the rest move the submission on with that outcome.
+
+The people are fixed when the submission enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for. A flow owner can add a person with a reassign, or replace one who has not decided. An escalation adds its targets to the people who decide. If too few people resolve to meet the policy, the task goes to the Unroutable queue.
+
+These steps capture no values, so they list no `editable` fields. The request form cannot be one.
+
 ## Reminders and escalation
 
-Each step can set a reminder interval and a deadline from the task's start. Reminders go to the holder, or to the assignees while nobody holds the task, at the interval, and stop at the deadline. At the deadline the escalation notifies a person or adds targets; it never removes the current owner.
+Each step can set a reminder interval and a deadline from the task's start. Reminders go to the holder, or to the assignees while nobody holds the task, at the interval, and stop at the deadline. On a step that several people decide, each person who has not decided gets one. At the deadline the escalation notifies a person or adds targets; it never removes the current owner.
 
 Timers are durable jobs in PostgreSQL. The engine creates and cancels them in the same transaction as the task they belong to, so a task completed before the deadline cancels its timers atomically, and a worker that stops and restarts near the deadline fires the escalation exactly once.
 

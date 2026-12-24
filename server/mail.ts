@@ -205,7 +205,7 @@ function templateOf(entry: MailEntry): Template {
     return {
       subject: (step) => `coforms: task is unroutable${stepSuffix(step)}`,
       lines: (step) => [
-        `A task${step === undefined ? '' : ` at the ${step} step`} resolved to nobody and is in the Unroutable queue.`,
+        `A task${step === undefined ? '' : ` at the ${step} step`} has nobody, or too few people, to act on it and is in the Unroutable queue.`,
       ],
     }
   }

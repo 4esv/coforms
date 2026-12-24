@@ -62,6 +62,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - The values that a step captures stay with the submission: a later step, its PDF and a skip condition read what an earlier step wrote (#295, FM-7, WF-1, OU-1).
 - The flow list, the session and the administrator reads count the grants of a person's directory groups and teams, as the writes already did, so a flow that a group may start stands in the list of each member (#295, AC-1, I8).
+### Added
+
+- A step can need several decisions: `completion` is `"first"` (the default), `"all"` or `{ "count": n }`. Each assignee records one decision through a `step.decided@1` intent or `coforms task decide`, with no claim first; an outcome that does not approve closes the step at once. The tracker, the PDF and the dry run show the policy, who decided and who is still to decide, the inbox shows the task under My tasks until the person decides, and reminders reach only those who have not. A person undoes their own decision while the step is open, a flow owner adds or replaces a person with a reassign (`from`, `--from`), and a deprovisioned person is no longer waited for (#293, AS-7, S17, WF-5, SE-3, ID-5, ADR 0017).
+- A timeline entry names the outcome of a completion or a decision (#293, VT-5).
+
+### Fixed
+
+- Two actions on one instance at the same moment no longer both land on the same state: the server appends an operation only if the instance has no newer event than the one the engine decided on, and otherwise decides again. Two people who claimed a task at once could both be told that they hold it (#293, I5, AS-2).
+- An instance read carries `names`, as the API document says (#293, VT-3).
+- A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).
 
 ## [0.1.0] - 2026-12-23
 

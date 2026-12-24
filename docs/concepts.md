@@ -14,7 +14,7 @@ The engine keeps a **canonical file form** of a definition. `coforms flow pull` 
 
 ## Step
 
-A **step** has a key, a form, targets and outcomes. The first step is the **request**: the starter fills it in and submits. Each later step is a **task** for the people its targets resolve to. A step can be **skipped** by a condition, **sent back** to an earlier step with a comment, and configured with a reminder interval, a deadline with escalation, and a takeover policy.
+A **step** has a key, a form, targets and outcomes. The first step is the **request**: the starter fills it in and submits. Each later step is a **task** for the people its targets resolve to. A step can be **skipped** by a condition, **sent back** to an earlier step with a comment, and configured with a reminder interval, a deadline with escalation, and a takeover policy. A step can also need the decision of **every** assignee, or of a stated number of them.
 
 ## Target
 
