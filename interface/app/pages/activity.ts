@@ -22,7 +22,7 @@ import {
   sentenceOf,
   whoIs,
 } from '../activity.js'
-import { humanize, reasonOf } from '../format.js'
+import { humanize, lateWords, reasonOf } from '../format.js'
 import { rowLink } from '../parts.js'
 import { rewrite } from '../router.js'
 import { readTitles } from '../rows.js'
@@ -358,7 +358,14 @@ function feedEntry(entry: TimelineEntry, given: FeedNames, raw: boolean): HTMLEl
         'p',
         null,
         sentence(doer, sentenceOf(entry, names), names),
-        entry.undone === true ? h('span', { class: 'muted' }, ' (undone)') : null
+        entry.undone === true ? h('span', { class: 'muted' }, ' (undone)') : null,
+        entry.receivedAt === undefined
+          ? null
+          : h(
+              'span',
+              { class: 'muted', dataset: { timelineReceived: '' } },
+              ` (${lateWords(entry)})`
+            )
       ),
       quotes.map((text) => h('p', { class: 'timeline-comment quote' }, text)),
       raw ? h('code', { class: 'muted small' }, `${entry.type} #${entry.seq}`) : null

@@ -170,3 +170,15 @@ test('#295 I3 a rebuild and a restore leave a suppressed message suppressed at e
     await restored.end()
   }
 })
+
+test('I14 the log keeps when the server received a change, through a backup too', async () => {
+  await appendOperation(pool, { ...titled('dated-back'), receivedAt: 7_000 })
+  await appendOperation(pool, titled('of-the-server'))
+  const read = (events: readonly { operationId: string; receivedAt?: number }[]) =>
+    events
+      .filter((event) => /dated|server/.test(event.operationId))
+      .map((event) => event.receivedAt)
+  expect(read(await readLog(pool))).toEqual([7_000, undefined])
+  const { events } = await exportStore(pool, 'test', 1)
+  expect(read(JSON.parse(JSON.stringify(events)))).toEqual([7_000, undefined])
+})

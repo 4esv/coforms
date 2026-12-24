@@ -9,6 +9,7 @@ import {
   groupOf,
   humanize,
   lateness,
+  lateWords,
   moneyValue,
   nameOf,
   namesOr,
@@ -202,4 +203,11 @@ test('#290 FM-5 a condition reads with the labels of its fields', () => {
   fields.set('urgent', { label: 'Is it urgent?', control: 'yes-no' })
   expect(words({ '==': [{ var: 'urgent' }, 'no'] })).toBe('Is it urgent? No')
   expect(words({ odd: 1 })).toBe('its condition applied')
+})
+
+test('I14 a change made offline says when it was received, and any other says nothing', () => {
+  expect(lateWords({})).toBe('')
+  expect(lateWords({ receivedAt: Date.UTC(2026, 11, 24, 12) }, 'en-US')).toMatch(
+    /^made offline, received Dec 24, 2026/
+  )
 })

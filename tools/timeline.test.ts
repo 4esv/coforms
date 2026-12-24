@@ -140,3 +140,20 @@ test('#290 VT-4 the feed tells nobody but the starter of a draft', () => {
   expect(seqs('user:owner')).toEqual([3, 4])
   expect(seqs(SAM)).toEqual([1, 2, 3, 4])
 })
+
+test('I14 a change that arrived long after its own time says when it was received', () => {
+  const decided = (at: number, receivedAt?: number): Event => ({
+    seq: 1,
+    operationId: 'op-1',
+    type: 'step.decided@1',
+    at,
+    actor: 'user:lin',
+    payload: { instanceId: 'inst-1', step: 'chair', outcome: 'approve' },
+    ...(receivedAt === undefined ? {} : { receivedAt }),
+  })
+  const now = 1_800_000_000_000
+  const received = (event: Event) => timeline([event])[0]?.receivedAt
+  expect(received(decided(now - 365 * 86_400_000, now))).toBe(now)
+  expect(received(decided(now - 5 * 60_000, now))).toBeUndefined()
+  expect(received(decided(now))).toBeUndefined()
+})

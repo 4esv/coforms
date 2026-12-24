@@ -66,6 +66,13 @@ export function exactTime(at: number, locale?: string): string {
   return clock(at, { dateStyle: 'medium', timeStyle: 'short' }, locale)
 }
 
+/** That a change reached the server long after its own time, or nothing (I14). */
+export function lateWords(entry: { readonly receivedAt?: number }, locale?: string): string {
+  return entry.receivedAt === undefined
+    ? ''
+    : `made offline, received ${exactTime(entry.receivedAt, locale)}`
+}
+
 /** A stored day (`2026-12-29`) as people write it; any other text stays as it is. */
 export function dateValue(value: string, now: number, locale?: string): string {
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)

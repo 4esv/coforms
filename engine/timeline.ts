@@ -60,6 +60,8 @@ export type TimelineEntry = {
   readonly seq: number
   /** The time of the event, from the injected clock (I6). */
   readonly at: number
+  /** When the server took it, when that was much later: a change made offline (I14). */
+  readonly receivedAt?: number
   /** Who made the change (I14); absent for an occurrence that is not a change. */
   readonly actor?: ActorId
   /** The versioned event type (MVP.md 9.1). */
@@ -215,6 +217,9 @@ function aboutOf(event: Event): Pick<TimelineEntry, 'instance' | 'person' | 'tea
   }
 }
 
+/** How long after its own time an event may arrive before the timeline says so (I14). */
+const LATE_MS = 5 * 60_000
+
 /** Project one event of the log into one entry of the timeline (VT-5, VT-6, I13). */
 function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
   const flow = flowOf(event)
@@ -233,6 +238,9 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
   return {
     seq: event.seq,
     at: event.at,
+    ...(event.receivedAt !== undefined && event.receivedAt - event.at > LATE_MS
+      ? { receivedAt: event.receivedAt }
+      : {}),
     ...(event.actor === undefined ? {} : { actor: event.actor }),
     type: event.type,
     ...(flow === undefined ? {} : { flow }),

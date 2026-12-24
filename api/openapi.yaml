@@ -3280,6 +3280,12 @@ components:
           type: number
           description: >-
             Milliseconds since the epoch, from the injected clock (I6).
+        receivedAt:
+          type: number
+          description: >-
+            When the server took the operation from a client (I14). `at` is
+            the time that the client gave, so the two differ for a change made
+            offline. Absent for an event that the server made itself.
         actor:
           $ref: '#/components/schemas/ActorId'
         payload:
@@ -3415,6 +3421,11 @@ components:
         at:
           type: integer
           description: The time of the event, from the injected clock (I6).
+        receivedAt:
+          type: number
+          description: >-
+            When the server took it from a client, present only when that was
+            more than five minutes after `at`: a change made offline (I14).
         actor:
           $ref: '#/components/schemas/ActorId'
         type:

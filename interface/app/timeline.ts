@@ -4,7 +4,7 @@
 // decides nothing.
 
 import type { TimelineEntry } from '../client/client.js'
-import { dayLabel, humanize, nameOf, resultLabel, timelineLabel } from './format.js'
+import { dayLabel, humanize, lateWords, nameOf, resultLabel, timelineLabel } from './format.js'
 import { when } from './parts.js'
 import { avatar, type Child, empty, h, relativeTime } from './ui.js'
 
@@ -160,6 +160,13 @@ export function timelineList(options: {
               ? null
               : h('span', { class: 'timeline-step muted' }, ` ${humanize(entry.step)}`),
             entry.undone === true ? h('span', { class: 'muted' }, ' (undone)') : null,
+            entry.receivedAt === undefined
+              ? null
+              : h(
+                  'span',
+                  { class: 'muted', dataset: { timelineReceived: '' } },
+                  ` (${lateWords(entry)})`
+                ),
             ' ',
             parts.flatMap((part) => [part, ' '])
           ),

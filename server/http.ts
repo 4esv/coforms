@@ -1923,7 +1923,9 @@ async function serveOperation(
       )
     }
     try {
-      await appendOperation(pool, resolved.operation, basisOf(log, acted))
+      // The client gave the time, so the log also keeps when it arrived (I14).
+      const received = { ...resolved.operation, receivedAt: Date.now() }
+      await appendOperation(pool, received, basisOf(log, acted))
     } catch (error) {
       if (error instanceof StaleBasis) continue
       throw error

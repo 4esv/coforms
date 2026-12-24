@@ -425,6 +425,7 @@ export interface Event {
   readonly operationId: OperationId
   readonly type: string
   readonly at: number
+  readonly receivedAt?: number
   readonly actor?: ActorId
   readonly payload: Record<string, unknown>
 }
@@ -495,6 +496,7 @@ export type TimelineKind = string
 export interface TimelineEntry {
   readonly seq: number
   readonly at: number
+  readonly receivedAt?: number
   readonly actor?: ActorId
   readonly type: string
   readonly flow?: string

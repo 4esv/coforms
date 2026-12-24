@@ -396,8 +396,8 @@ async function appendOperationIn(client: PoolClient, operation: Operation): Prom
   if (operation.type === DEFINITION_CHANGED) await settleIn(client, operation.payload.flow)
   if (operation.type === DEFINITION_PUBLISHED) await settleIn(client, operation.payload.slug)
   const result = await client.query<{ seq: string }>(
-    `insert into events (operation_id, type, at, actor, payload)
-     values ($1, $2, $3, $4, $5::jsonb)
+    `insert into events (operation_id, type, at, actor, payload, received_at)
+     values ($1, $2, $3, $4, $5::jsonb, $6)
      on conflict (operation_id) do nothing
      returning seq`,
     [
@@ -406,6 +406,7 @@ async function appendOperationIn(client: PoolClient, operation: Operation): Prom
       operation.at,
       operation.actor ?? null,
       JSON.stringify(operation.payload),
+      operation.receivedAt ?? null,
     ]
   )
   const seq = result.rows[0]?.seq
@@ -699,26 +700,37 @@ export const LOG_CHANNEL = 'coforms_log'
 /** The channel that every save of a draft notifies with the slug of the flow (ADR 0022). */
 export const DRAFT_CHANNEL = 'coforms_draft'
 
-/** The events after one log position, in order (I4): what a follower or a poll reads (#260, RT-1). */
-export async function readEventsAfter(pool: Pool, after: number): Promise<readonly Event[]> {
-  const result = await pool.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>('select seq, operation_id, type, at, actor, payload from events where seq > $1 order by seq', [
-    after,
-  ])
-  return result.rows.map((row) => ({
+/** One row of `events`. */
+type EventRow = {
+  readonly seq: string
+  readonly operation_id: string
+  readonly type: string
+  readonly at: string
+  readonly received_at?: string | null
+  readonly actor: string | null
+  readonly payload: Record<string, unknown>
+}
+
+/** One event as the engine reads it (I4). */
+function eventOf(row: EventRow): Event {
+  return {
     seq: Number(row.seq),
     operationId: row.operation_id,
     type: row.type,
     at: Number(row.at),
-    actor: row.actor ?? undefined,
+    ...(row.received_at == null ? {} : { receivedAt: Number(row.received_at) }),
+    ...(row.actor === null ? {} : { actor: row.actor }),
     payload: row.payload,
-  }))
+  }
+}
+
+/** The events after one log position, in order (I4): what a follower or a poll reads (#260, RT-1). */
+export async function readEventsAfter(pool: Pool, after: number): Promise<readonly Event[]> {
+  const result = await pool.query<EventRow>(
+    'select seq, operation_id, type, at, received_at, actor, payload from events where seq > $1 order by seq',
+    [after]
+  )
+  return result.rows.map(eventOf)
 }
 
 /** Read one event by the client-created operation id (I1), or undefined when it is absent. */
@@ -726,26 +738,13 @@ export async function readEventByOperation(
   pool: Pool,
   operationId: string
 ): Promise<Event | undefined> {
-  const result = await pool.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>('select seq, operation_id, type, at, actor, payload from events where operation_id = $1', [
-    operationId,
-  ])
+  const result = await pool.query<EventRow>(
+    'select seq, operation_id, type, at, received_at, actor, payload from events where operation_id = $1',
+    [operationId]
+  )
   const row = result.rows[0]
   if (row === undefined) return undefined
-  return {
-    seq: Number(row.seq),
-    operationId: row.operation_id,
-    type: row.type,
-    at: Number(row.at),
-    actor: row.actor ?? undefined,
-    payload: row.payload,
-  }
+  return eventOf(row)
 }
 
 /**
@@ -1435,15 +1434,8 @@ export async function readInstanceEvents(
 ): Promise<ReadonlyMap<string, readonly Event[]>> {
   const events = new Map<string, Event[]>()
   if (ids.length === 0) return events
-  const result = await pool.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>(
-    `select seq, operation_id, type, at, actor,
+  const result = await pool.query<EventRow>(
+    `select seq, operation_id, type, at, received_at, actor,
             payload - array['values', 'outbox', 'assignees'] as payload
      from events
      where payload->>'instanceId' = any($1::text[]) and type <> $2
@@ -1453,14 +1445,7 @@ export async function readInstanceEvents(
   for (const row of result.rows) {
     const id = String(row.payload.instanceId)
     const held = events.get(id) ?? []
-    held.push({
-      seq: Number(row.seq),
-      operationId: row.operation_id,
-      type: row.type,
-      at: Number(row.at),
-      ...(row.actor === null ? {} : { actor: row.actor }),
-      payload: row.payload,
-    })
+    held.push(eventOf(row))
     events.set(id, held)
   }
   return events
@@ -1539,26 +1524,12 @@ export async function readEventsOfTypes(
   pool: Pool,
   types: readonly string[]
 ): Promise<readonly Event[]> {
-  const result = await pool.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>(
-    `select seq, operation_id, type, at, actor, payload from events
+  const result = await pool.query<EventRow>(
+    `select seq, operation_id, type, at, received_at, actor, payload from events
      where type = any($1::text[]) order by seq`,
     [types]
   )
-  return result.rows.map((row) => ({
-    seq: Number(row.seq),
-    operationId: row.operation_id,
-    type: row.type,
-    at: Number(row.at),
-    ...(row.actor === null ? {} : { actor: row.actor }),
-    payload: row.payload,
-  }))
+  return result.rows.map(eventOf)
 }
 
 /** The names the profile cache holds for some principals (#292, ID-4). */
@@ -1994,27 +1965,13 @@ async function readInstanceLog(
   instanceId: string,
   upTo: number
 ): Promise<readonly Event[]> {
-  const result = await client.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>(
-    `select seq, operation_id, type, at, actor, payload from events
+  const result = await client.query<EventRow>(
+    `select seq, operation_id, type, at, received_at, actor, payload from events
      where seq <= $1 and (payload->>'instanceId' = $2 or type = any($3::text[]))
      order by seq`,
     [upTo, instanceId, [DEFINITION_PUBLISHED, TEAM_CHANGE_TYPE]]
   )
-  return result.rows.map((row) => ({
-    seq: Number(row.seq),
-    operationId: row.operation_id,
-    type: row.type,
-    at: Number(row.at),
-    actor: row.actor ?? undefined,
-    payload: row.payload,
-  }))
+  return result.rows.map(eventOf)
 }
 
 /** Project the rows that one event type changes; projectRound corrects them for a group step. */
@@ -2903,25 +2860,11 @@ async function reprojectInstance(
   instanceId: string,
   event: Event
 ): Promise<void> {
-  const rows = await client.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>(
-    'select seq, operation_id, type, at, actor, payload from events where seq <= $1 order by seq',
+  const rows = await client.query<EventRow>(
+    'select seq, operation_id, type, at, received_at, actor, payload from events where seq <= $1 order by seq',
     [event.seq]
   )
-  const log: Event[] = rows.rows.map((row) => ({
-    seq: Number(row.seq),
-    operationId: row.operation_id,
-    type: row.type,
-    at: Number(row.at),
-    actor: row.actor ?? undefined,
-    payload: row.payload,
-  }))
+  const log: Event[] = rows.rows.map(eventOf)
   const instance = instanceOf(log, instanceId)
   if (instance === undefined) return
   const published = publishedByHash(log, instance.definitionVersion)
@@ -3053,28 +2996,12 @@ async function teamMembershipAt(
   client: PoolClient,
   seq: number
 ): Promise<ReturnType<typeof teamMembership>> {
-  const result = await client.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>(
-    `select seq, operation_id, type, at, actor, payload from events
+  const result = await client.query<EventRow>(
+    `select seq, operation_id, type, at, received_at, actor, payload from events
      where type = $1 and seq <= $2 order by seq`,
     [TEAM_CHANGE_TYPE, seq]
   )
-  return teamMembership(
-    result.rows.map((row) => ({
-      seq: Number(row.seq),
-      operationId: row.operation_id,
-      type: row.type,
-      at: Number(row.at),
-      actor: row.actor ?? undefined,
-      payload: row.payload,
-    }))
-  )
+  return teamMembership(result.rows.map(eventOf))
 }
 
 /** The resolved assignees that a task row holds, or none when the row is absent (SE-4, I4). */
@@ -3525,9 +3452,17 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
     }
     for (const event of backup.events) {
       await client.query(
-        `insert into events (seq, operation_id, type, at, actor, payload)
-         overriding system value values ($1, $2, $3, $4, $5, $6)`,
-        [event.seq, event.operationId, event.type, event.at, event.actor ?? null, event.payload]
+        `insert into events (seq, operation_id, type, at, actor, payload, received_at)
+         overriding system value values ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          event.seq,
+          event.operationId,
+          event.type,
+          event.at,
+          event.actor ?? null,
+          event.payload,
+          event.receivedAt ?? null,
+        ]
       )
     }
     await client.query(
@@ -3556,22 +3491,10 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
 
 /** The log through one client, in order (I4). */
 async function readLogWith(client: PoolClient): Promise<readonly Event[]> {
-  const result = await client.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>('select seq, operation_id, type, at, actor, payload from events order by seq')
-  return result.rows.map((row) => ({
-    seq: Number(row.seq),
-    operationId: row.operation_id,
-    type: row.type,
-    at: Number(row.at),
-    actor: row.actor ?? undefined,
-    payload: row.payload,
-  }))
+  const result = await client.query<EventRow>(
+    'select seq, operation_id, type, at, received_at, actor, payload from events order by seq'
+  )
+  return result.rows.map(eventOf)
 }
 
 // Issue #269, SE-1, I3, I14: the messages of an instance and a resend. The

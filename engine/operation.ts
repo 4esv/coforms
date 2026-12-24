@@ -32,6 +32,12 @@ export type Operation = {
   /** The time of the change, from the injected clock (I6). */
   readonly at: number
   /**
+   * When the server took it from a client (I14). `at` is the time that the
+   * client gave, so the two differ for a change made offline. Absent when the
+   * server made it.
+   */
+  readonly receivedAt?: number
+  /**
    * Who made the change (I14). An operation that affects no behavior may omit
    * it; a change that affects behavior always names its principal.
    */
@@ -48,6 +54,12 @@ export type Event = {
   readonly operationId: OperationId
   readonly type: string
   readonly at: number
+  /**
+   * When the server took it from a client (I14). `at` is the time that the
+   * client gave, so the two differ for a change made offline. Absent when the
+   * server made it.
+   */
+  readonly receivedAt?: number
   /** Who made the change (I14). It is the actor of the operation that records it. */
   readonly actor?: ActorId
   readonly payload: Readonly<Record<string, unknown>>

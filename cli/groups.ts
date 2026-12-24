@@ -485,6 +485,9 @@ export async function runInstanceGroup(
             `${entry.seq}  ${new Date(entry.at).toISOString()}  ${entry.actor ?? 'system'}  ${entry.type}` +
             (entry.step === undefined ? '' : `  ${entry.step}`) +
             (entry.outcome === undefined ? '' : `  ${entry.outcome}`) +
+            (entry.receivedAt === undefined
+              ? ''
+              : `  received ${new Date(entry.receivedAt).toISOString()}`) +
             (entry.result === undefined ? '' : `  ended as ${entry.result}`) +
             (entry.comment === undefined ? '' : `  "${entry.comment}"`)
         )
