@@ -36,6 +36,14 @@ export function standingOf(view: InstanceView, reader: Reader): Standing {
   const { status, names } = view
   const total = status.totalSteps
   if (status.state === 'draft') {
+    if (view.tracker.some((step) => step.state === 'sent-back')) {
+      return {
+        key: 'draft',
+        label: 'Sent back',
+        tone: 'warn',
+        sentence: 'It came back to you. Change it and send it again.',
+      }
+    }
     return {
       key: 'draft',
       label: 'Draft',

@@ -292,7 +292,7 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
   await signIn(samPage, publicUrl, sam.email, sam.password)
   await samPage.goto(taskUrl)
   await samPage.locator('[data-submit]').waitFor({ timeout: 30_000 })
-  expect(await samPage.textContent('.instance-status')).toContain('Draft, not submitted yet.')
+  expect(await samPage.textContent('.instance-status')).toContain('It came back to you.')
   const samNote = samPage.locator('[data-note]')
   await samNote.first().waitFor({ timeout: 30_000 })
   expect(await samNote.first().textContent()).toContain(COMMENT)

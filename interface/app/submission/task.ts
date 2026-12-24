@@ -85,6 +85,7 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
     if (words === '' && needsComment(view, outcome)) {
       status.textContent = `Say why: ${humanize(outcome).toLowerCase()} needs a comment.`
       comment.setAttribute('aria-invalid', 'true')
+      comment.placeholder = 'Say why'
       comment.focus()
       return
     }

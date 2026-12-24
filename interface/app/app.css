@@ -1899,6 +1899,12 @@ q.quote {
     position: static;
   }
 
+  /* The finished sheets keep to a line each while a decision waits. */
+  .set:has(.decision-bar) .sheet-done:not([open]) .notes,
+  .set:has(.decision-bar) .sheet:not([data-current]) .tracker-condition {
+    display: none;
+  }
+
   .action-bar textarea {
     resize: none;
   }
