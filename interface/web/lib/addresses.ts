@@ -16,6 +16,7 @@ export const to = {
     form === undefined ? '/requests/new' : `/requests/new/${part(form)}`,
   drafts: (): string => '/drafts',
   draft: (id: string): string => `/drafts/${part(id)}`,
+  review: (id: string): string => `/drafts/${part(id)}/review`,
   forms: (): string => '/forms',
   form: (slug: string): string => `/forms/${part(slug)}`,
   editForm: (slug: string, tab = 'fields'): string => `/forms/${part(slug)}/edit/${tab}`,

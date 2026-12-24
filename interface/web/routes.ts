@@ -8,14 +8,15 @@ const later = (): ReturnType<Route['load']> => import('./screens/later/LaterPage
 
 export const ROUTES: readonly Route[] = [
   { path: '/requests', load: () => import('./screens/requests/RequestsPage.js') },
-  { path: '/requests/new', load: later },
-  { path: '/requests/new/:form', load: later },
+  { path: '/requests/new', load: () => import('./screens/new-request/ChooseFormPage.js') },
+  { path: '/requests/new/:form', load: () => import('./screens/new-request/NewRequestPage.js') },
   { path: '/requests/:id', load: () => import('./screens/request/RequestPage.js') },
 
   // Built by the other lanes. Until then the page says where the classic one is.
   { path: '/inbox', load: later },
-  { path: '/drafts', load: later },
-  { path: '/drafts/:id', load: () => import('./screens/request/RequestPage.js') },
+  { path: '/drafts', load: () => import('./screens/drafts/DraftsPage.js') },
+  { path: '/drafts/:id', load: () => import('./screens/new-request/DraftPage.js') },
+  { path: '/drafts/:id/review', load: () => import('./screens/new-request/ReviewPage.js') },
   { path: '/forms', load: later },
   { path: '/forms/new', load: later },
   { path: '/forms/:form', load: later },
