@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "steps": [
+    {
+      "key": "proposal",
+      "targets": [{ "starter": "starter" }],
+      "fields": [
+        { "key": "title", "control": "text", "label": "Name of the event", "required": true },
+        {
+          "key": "visitors",
+          "control": "number",
+          "label": "Visitors you expect",
+          "required": true
+        },
+        { "key": "lead", "control": "user", "label": "Who leads it on the day?", "required": true }
+      ]
+    },
+    {
+      "key": "lead",
+      "targets": [{ "field": "lead" }],
+      "fields": [
+        { "key": "title", "control": "text", "label": "Name of the event" },
+        { "key": "visitors", "control": "number", "label": "Visitors you expect" }
+      ],
+      "outcomes": ["approve", "send_back"]
+    },
+    {
+      "key": "committee",
+      "targets": [{ "group": "Events Committee" }],
+      "fields": [
+        { "key": "title", "control": "text", "label": "Name of the event" },
+        { "key": "visitors", "control": "number", "label": "Visitors you expect" }
+      ],
+      "outcomes": ["approve", "send_back"],
+      "completion": { "count": 2 }
+    },
+    {
+      "key": "safety",
+      "targets": [{ "team": "safety" }],
+      "fields": [
+        { "key": "visitors", "control": "number", "label": "Visitors you expect" },
+        { "key": "stewards", "control": "number", "label": "Stewards needed", "required": true }
+      ],
+      "editable": ["stewards"],
+      "outcomes": ["approve", "send_back"],
+      "skipWhen": { "<": [{ "var": "visitors" }, 100] }
+    }
+  ]
+}
