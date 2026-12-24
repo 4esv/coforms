@@ -334,7 +334,13 @@ export async function faultsOfLayer(
       break
     }
   }
+  await page.waitForTimeout(400)
   const before = await at()
+  // A tip over a control is a layer too, and the first Escape is for it (WCAG 1.4.13).
+  const tips = await page
+    .locator('[role="tooltip"]')
+    .evaluateAll((all) => all.filter((tip) => tip.checkVisibility()).length)
+  if (tips > 0) await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
   const back = await at()
