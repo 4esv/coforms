@@ -129,7 +129,7 @@ export function splitKey(returnTo: string): { readonly key?: string; readonly re
   return { key, returnTo: `${url.pathname}${url.search}${url.hash}` }
 }
 
-/** Serve the chooser and the choice (ID-7). Both answer as before without the demo directory. */
+/** Serve the chooser and the choice (ID-7). A server with Keycloak passes every route on. */
 export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Lent): void {
   const keyCookie = `${config.session.cookieName}_demo_key`
   const { demoKey } = config.identity
@@ -180,6 +180,16 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
       })
     )
   })
+
+  // The two routes that need an identity provider do not exist on a demo server.
+  app.get('/api/v1/auth/cli', async (c, next) => {
+    if (!isDemo(config)) return next()
+    const error = 'this server runs a demo; choose a person with coforms login --as <name>'
+    return c.json({ error }, 404)
+  })
+  app.get('/api/v1/auth/callback', async (c, next) =>
+    isDemo(config) ? c.json({ error: 'not found' }, 404) : next()
+  )
 
   app.post('/api/v1/auth/demo', async (c) => {
     if (!isDemo(config)) return c.json({ error: 'not found' }, 404)
