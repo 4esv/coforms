@@ -36,9 +36,9 @@ import {
   revokeSessionsOfPrincipal,
   upsertPrincipal,
 } from './db.js'
+import { directoryUser, listDirectoryGroups } from './directory.js'
 import { newOperationId } from './ids.js'
 import type { ResolverDirectory } from './intents.js'
-import { directoryUser, listDirectoryGroups } from './keycloak.js'
 
 /** What a deprovision released (ID-5, A1). */
 export type DeprovisionOutcome = {

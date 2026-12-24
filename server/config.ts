@@ -22,6 +22,22 @@ export type KeycloakConfig = {
   readonly adminPassword: string
 }
 
+/** Where people and groups come from (ID-1, ID-7). */
+export const IDENTITY_PROVIDERS = ['keycloak', 'demo'] as const
+
+export type IdentityProvider = (typeof IDENTITY_PROVIDERS)[number]
+
+/** The choice of identity provider (ID-7, ADR 0016). */
+export type IdentityConfig = {
+  /** `demo` replaces Keycloak with a directory in PostgreSQL, for evaluation only. */
+  readonly provider: IdentityProvider
+  /**
+   * The key that a first visit to a demo server must carry. An empty value
+   * leaves the demo open to everyone who can reach it.
+   */
+  readonly demoKey: string
+}
+
 /** The session settings of an installation (ADR 0012, #218). */
 export type SessionConfig = {
   readonly cookieName: string
@@ -81,6 +97,7 @@ export type Config = {
   readonly publicUrl: string
   readonly httpAddr: string
   readonly databaseUrl: string
+  readonly identity: IdentityConfig
   readonly keycloak: KeycloakConfig
   readonly session: SessionConfig
   readonly mail: MailConfig
@@ -98,6 +115,10 @@ export const defaultConfig: Config = {
   publicUrl: 'http://localhost:8080',
   httpAddr: '0.0.0.0:8080',
   databaseUrl: 'postgres://coforms:coforms@localhost:5432/coforms',
+  identity: {
+    provider: 'keycloak',
+    demoKey: '',
+  },
   keycloak: {
     url: 'http://localhost:8081',
     publicUrl: '',
@@ -130,6 +151,8 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
   '--http-addr': ['httpAddr'],
   '--database-url': ['databaseUrl'],
   '--log-level': ['logLevel'],
+  '--identity-provider': ['identity', 'provider'],
+  '--demo-key': ['identity', 'demoKey'],
   '--keycloak-url': ['keycloak', 'url'],
   '--keycloak-public-url': ['keycloak', 'publicUrl'],
   '--keycloak-realm': ['keycloak', 'realm'],
@@ -152,6 +175,8 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_HTTP_ADDR: ['httpAddr'],
   COFORMS_DATABASE_URL: ['databaseUrl'],
   COFORMS_LOG_LEVEL: ['logLevel'],
+  COFORMS_IDENTITY_PROVIDER: ['identity', 'provider'],
+  COFORMS_DEMO_KEY: ['identity', 'demoKey'],
   COFORMS_KEYCLOAK_URL: ['keycloak', 'url'],
   COFORMS_KEYCLOAK_PUBLIC_URL: ['keycloak', 'publicUrl'],
   COFORMS_KEYCLOAK_REALM: ['keycloak', 'realm'],
@@ -181,6 +206,10 @@ type Draft = {
   httpAddr: string
   databaseUrl: string
   logLevel: string
+  identity: {
+    provider: string
+    demoKey: string
+  }
   keycloak: {
     url: string
     publicUrl: string
@@ -372,6 +401,12 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
   draft.databaseUrl = text(values.databaseUrl, draft.databaseUrl)
   draft.logLevel = text(values.logLevel, draft.logLevel)
 
+  const identity = section(values.identity)
+  if (identity !== undefined) {
+    draft.identity.provider = text(identity.provider, draft.identity.provider)
+    draft.identity.demoKey = text(identity.demoKey, draft.identity.demoKey)
+  }
+
   const keycloak = section(values.keycloak)
   if (keycloak !== undefined) {
     draft.keycloak.url = text(keycloak.url, draft.keycloak.url)
@@ -434,6 +469,7 @@ function draftOf(config: Config): Draft {
     httpAddr: config.httpAddr,
     databaseUrl: config.databaseUrl,
     logLevel: config.logLevel,
+    identity: { ...config.identity },
     keycloak: { ...config.keycloak },
     session: { ...config.session },
     mail: { ...config.mail },
@@ -449,6 +485,10 @@ function finalize(draft: Draft): Config {
     httpAddr: String(draft.httpAddr),
     databaseUrl: String(draft.databaseUrl),
     logLevel: String(draft.logLevel),
+    identity: {
+      provider: providerOf(draft.identity.provider),
+      demoKey: String(draft.identity.demoKey),
+    },
     keycloak: {
       url: String(draft.keycloak.url).replace(/\/+$/, ''),
       publicUrl: String(draft.keycloak.publicUrl).replace(/\/+$/, ''),
@@ -495,6 +535,17 @@ function secretOf(name: string, value: unknown): ConnectorSecret {
   return { authorization, origin }
 }
 
+/** One of the known identity providers, or an error that names them (ID-7). */
+function providerOf(value: string): IdentityProvider {
+  const provider = IDENTITY_PROVIDERS.find((known) => known === value)
+  if (provider === undefined) {
+    throw new Error(
+      `invalid identity.provider: ${value}; it is one of ${IDENTITY_PROVIDERS.join(', ')}`
+    )
+  }
+  return provider
+}
+
 /** Coerce a configuration number that may be zero, or name the field. */
 function nonNegativeNumber(value: unknown, field: string): number {
   const number = typeof value === 'number' ? value : Number(value)
@@ -520,6 +571,7 @@ function tomlOf(config: Config): Record<string, unknown> {
     httpAddr: config.httpAddr,
     databaseUrl: config.databaseUrl,
     logLevel: config.logLevel,
+    identity: { ...config.identity },
     keycloak: { ...config.keycloak },
     session: { ...config.session },
     mail: { ...config.mail },

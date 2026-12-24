@@ -16,8 +16,8 @@ import {
   hasGrant,
   runMigrations,
 } from './db.js'
+import { type AdministratorInput, ensureAdministrator } from './directory.js'
 import { newOperationId } from './ids.js'
-import { type AdministratorInput, ensureAdministrator } from './keycloak.js'
 
 /** The scopes of the first administrator (MVP.md 5.6, DE-1). */
 const ADMINISTRATOR_GRANTS: readonly Grant[] = [
