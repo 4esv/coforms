@@ -8,6 +8,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { type ReactNode, useSyncExternalStore } from 'react'
 import { useSession } from '../lib/session.js'
+import { currentTime } from '../lib/sources.js'
 import { dueWords, exactTime, type StatusWords, shortDate, type Tone } from '../lib/words.js'
 import css from './status.module.css'
 
@@ -64,7 +65,7 @@ export function Person(props: {
   )
 }
 
-let minute = Date.now()
+let minute = currentTime()
 const ticks = new Set<() => void>()
 let timer: ReturnType<typeof setInterval> | undefined
 /** The present time, moving once a minute, so a page left open stays true. */
@@ -73,7 +74,7 @@ export function useNow(): number {
     (listener) => {
       ticks.add(listener)
       timer ??= setInterval(() => {
-        minute = Date.now()
+        minute = currentTime()
         for (const tick of [...ticks]) tick()
       }, 60_000)
       return () => {

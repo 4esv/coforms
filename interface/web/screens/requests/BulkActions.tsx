@@ -16,6 +16,7 @@ import type { RequestRow } from '../../data/requests.js'
 import { Problem, problemOf, sentence } from '../../lib/errors.js'
 import { changedRequest, INTENT } from '../../lib/intents.js'
 import { useSession } from '../../lib/session.js'
+import { operationId, operationTime } from '../../lib/sources.js'
 import { count } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
@@ -74,7 +75,7 @@ export function BulkActions(props: {
   ): Promise<Problem | undefined> => {
     try {
       const answer = await applyBulk({
-        id: crypto.randomUUID(),
+        id: operationId(),
         requests: over.map((row) => row.id),
         intent,
       })
@@ -96,9 +97,9 @@ export function BulkActions(props: {
       try {
         const { version } = await readInstance(row.id)
         await appendOperation({
-          id: crypto.randomUUID(),
+          id: operationId(),
           type: INTENT.cancelled,
-          at: Date.now(),
+          at: operationTime(),
           actor: session.me.id,
           payload: { instanceId: row.id, version, reason: words },
         })
