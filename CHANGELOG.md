@@ -73,14 +73,7 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - `coforms task complete --set <field>=<value>` fills in one field of the form without a file (DX-3).
 - `GET /api/v1/instances` lists the submissions the caller may read, in pages and with the count of each state, and `GET /api/v1/flows/{slug}/board` answers the numbers of each step. Every row is authorized before it is counted, and a draft shows to its starter alone. `coforms instance list` prints the list (#292, VT-7, VT-4, I8, DX-3).
 - `GET /api/v1/timeline` reads in pages from the newest entry (`order`, `before`, `limit`), keeps one `kind` (`submissions`, `forms` or `people`), filters the submissions of a form with it, and names the submission, the team and the people of an entry. `GET /api/v1/admin/users` says how many open tasks each person holds and may take (#290, VT-6, ID-6, AS-2).
-- A person saves a view of the submissions list under a name, and moves through the list with `j`, `k`, Enter and `/` (#292, VT-7).
-- A person joins a team by name from a picker, and a removal offers Undo (#290, AS-6).
-- A submission has a conversation. Whoever may read it can comment, answer, point at one answer of the form and name a person with `@`, who gets one email. The people who decide can write to each other without the starter reading it in the page, the timeline, the log, the messages, the realtime channel or the PDF. An author corrects a comment for 15 minutes and the first text stays readable. A comment changes no version, so it never makes a decision stale. Home and the list show what is new to you. `GET /api/v1/instances/{id}/comments` and `/readers`, `coforms instance comment` and `coforms instance comments` serve it (VT-8, I4, I5, I8, ADR 0019).
-- `coforms flow test` runs the test cases of a flow file, or of every flow in a folder, without a server. A case names the data of one request and the actions that follow, and what must be true: the route, the people, the buttons, the state of fields, the emails, where the submission stands, or the refusal. A case that does not hold says what differs and which condition did it, and the exit code is 1. The format is `schemas/cases/v1.json` (DX-6, DR-1).
-- A flow can be written in TypeScript: `defineFlow` from `coforms` declares each field once and knows the field keys, options and steps in conditions, visibility lists and targets, and a rule can be a function. `coforms flow push`, `validate`, `test` and `types` take a `<slug>.flow.ts`, `flow init --ts` starts one, and `flow json` prints the canonical form (DX-5, DF-4).
-- `coforms flow types <slug>` writes the TypeScript types of the values, the steps and the outcomes of a flow (DX-5).
-- `examples/` holds three flows with their test cases, and a test runs them (DX-6).
-- The guide has pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
+- The guide has [a tour of the demo](docs/tour.md) for a phone, and pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, connectors, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
 - The person who started a submission gets an email when its last step is done, with who finished it, the answer and the comment. A case file may expect it as `completed` (SE-2, DX-6).
 - A holder of `flow.edit` renames a form: the pencil beside the title in the builder, `coforms flow rename <slug> "<title>"`, or `PUT /api/v1/flows/{slug}/title`. The log names who did it (#220, I14).
 - A task shows on Home when it arrives, with a count in the navigation and in the title of the tab. A person may follow their own inbox over the realtime channel (VT-1, RT-1, I8).
@@ -93,7 +86,6 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - `coforms demo reset --yes` starts a demo again from nothing while people read it, and `COFORMS_DEMO_RESET="daily 04:00 UTC"` lets the worker do it. `coforms demo prepare` makes a new demo ready, with `--empty` without example data (#291, ID-7, DE-4).
 - `coforms admin backup` takes a demo with its people and groups, and `coforms demo restore <file> --yes` puts it back while the demo runs (#291, ID-7, DE-5).
 - An installation can limit the changes and the wrong demo keys in a minute, for each client address and for all (`limits`, `COFORMS_LIMIT_*`). One too many answers 429 with `rate-limited` and `Retry-After`. `COFORMS_TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` counts. No limit is set by default (#291, ID-7).
-- The guide has [a tour of the demo](docs/tour.md) for a phone, and pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, connectors, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
 
 ### Changed
 
@@ -119,9 +111,6 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - A page whose live connection dropped returns to live when the server answers again, without a reload (#294, RT-1).
 - `coforms instance start` gives a submission a random id instead of a time-ordered one, so its short number differs from the others of the same hour (#292, DX-3).
 - `coforms worker` waits for the migrations of the store before it starts (#291, DE-3).
-- A finished step is one line that opens, and says of its due time only that it was late. Each comment stands once, on the sheet of its step. Release, reassign, withdraw, cancel and send back are dialogs behind a menu or a button (#290, VT-2, VT-3, WF-3, WF-4, WF-5).
-- The status of a submission reads as a sentence, "Waiting for Owen Trask or you.", dates are short and in the reader's own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).
-- A refusal names a field by its label and takes the person to it (#290, FM-4).
 - The demo has a request that moves on after the office manager approves it, and more finished exhibit proposals and purchases (DE-4).
 - The saves of the builder wait beside the log, and the log and the activity page get one change for each stretch of work: when a person pauses for a minute, when somebody else changes the form, and before a dry run, a publication or a backup. Co-editors still see each save at once, and a write of the CLI or the API is one change as before (#294, DF-3, I14, ADR 0022).
 - The TypeScript rules of a step share one limit of 40 million steps, and so do the skip conditions of a route. Before, 40 rules at their own limit held the server for seconds at each read (#296, FM-5).
@@ -156,6 +145,13 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
 - A condition that the builder writes with "One of" or "not" now runs: the engine knows the operators `in` and `!` (#296, FM-5).
 - A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).
+- A dry run sends "yes" or "no" for a yes-or-no field; it sent true or false, which the engine refused (#294, DR-1, FM-1).
+- A dry run opened right after a publish offers the version just published (DR-1, DF-2).
+- `coforms flow dry-run` names the people instead of their ids and says in words when a step is skipped, and `--as` takes a full name or an address (DX-3, DR-1).
+- `coforms flow push` of a new flow names the scope that is missing, and no longer says that the draft cannot be read (DF-4, AC-1).
+- The container image starts from any working directory, so `docker run -v "$PWD:/flows" -w /flows coforms:local flow test` works (DE-3).
+- An instance read carries `names`, as the API document says (#293, VT-3).
+- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - A form whose options or defaults a connector reads can be started again: the recorded read no longer counts as a second start of the submission (#79, FM-6, I13).
 - `coforms flow dry-run` works for a person who may not read the directory; people show by their id then (#264, DX-3, DR-1).
 - A signed value that was edited in the database reads as changed at once, on the page and in the PDF, without a restart (FM-8, I4).
@@ -164,20 +160,13 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - The numbers over time and the CSV file count an outcome that leads back by its own name, not as `send_back` (VT-9, WF-2).
 - A formula inside a text of the CSV file, after a semicolon, a tab or a line break, gets an apostrophe too (VT-9, I8).
 - `coforms flow test` reads the fields of a step as the person at that step, so a rule on `context.user` answers as on a server (DX-6, FM-2).
-- The answers of the later steps are still there after a send back to the request form and a new submit (FM-7, WF-3).
 - A completion with an outcome that the step does not list is refused, also when the person holds `step.outcome:*` (WF-2).
 - Whoever may read a submission no longer reads the fields of steps that were never theirs: not in the log, the timeline, the change feed, the state, the PDF of another step, a signature, the CSV file or a comment about such a field. The starter keeps reading their request while a later step is open. An administrator without `instance.read` sees that things happened, and not the answers (ADR 0021, VT-3, VT-4, I8).
 - The timeline and the log show the comment of a send back or a decision only to the people who read it on the submission (VT-3, I8).
 - An action or a page read asks Keycloak only for the groups that the form names, not for every group of the realm. When the directory does not answer, a claim says so instead of reading an empty group (#267, AS-4, I10).
 - The server could be made to call its own network through a connector or a name that points inside. The address is now checked on the connection itself, and a demo server refuses every connector call and change with the code `demo-connectors` (#84, #291, SE-6, ID-7, ADR 0024).
 - `coforms serve` stops on SIGTERM again and says that it serves. It missed its own start, so a container waited ten seconds and was killed (DE-3).
-- A dry run sends "yes" or "no" for a yes-or-no field; it sent true or false, which the engine refused (#294, DR-1, FM-1).
-- A dry run opened right after a publish offers the version just published (DR-1, DF-2).
-- `coforms flow dry-run` names the people instead of their ids and says in words when a step is skipped, and `--as` takes a full name or an address (DX-3, DR-1).
-- `coforms flow push` of a new flow names the scope that is missing, and no longer says that the draft cannot be read (DF-4, AC-1).
-- The container image starts from any working directory, so `docker run -v "$PWD:/flows" -w /flows coforms:local flow test` works (DE-3).
-- An instance read carries `names`, as the API document says (#293, VT-3).
-- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
+- A form with an optional phone, email or choice that is left blank can be sent (#290, FM-1, FM-4).
 
 ## [0.1.0] - 2026-12-23
 
