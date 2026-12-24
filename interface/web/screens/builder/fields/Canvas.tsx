@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { fieldName, stepName } from '../../../../app/builder/edits.js'
+import { fieldName, outcomeLabel, stepName } from '../../../../app/builder/edits.js'
 import {
   type BuilderControl,
   type BuilderField,
@@ -54,6 +54,12 @@ export function Canvas(): ReactNode {
   const phone = usePhone()
   const [adding, setAdding] = useState<Spot | undefined>(undefined)
   const anchor = useRef<HTMLElement>(null)
+  const ground = useRef<HTMLDivElement>(null)
+  // Another step is another form, so it starts at its top.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the step is what changes
+  useEffect(() => {
+    if (builder.fields.length === 0) ground.current?.scrollTo({ top: 0 })
+  }, [step.key])
   const { line, handlers } = useDrop((what: Dragged, spot) => {
     if (what.kind === 'control') commands.add(what.control, spot)
     else if (what.kind === 'fields') commands.place(what.keys, spot)
@@ -76,6 +82,7 @@ export function Canvas(): ReactNode {
     // biome-ignore lint/a11y/noStaticElementInteractions: a press on the empty ground selects nothing
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape does the same
     <div
+      ref={ground}
       className={css.canvas}
       data-canvas=""
       {...handlers}
@@ -101,6 +108,9 @@ export function Canvas(): ReactNode {
       >
         <header className={css.formHead}>
           <Heading level={2}>{builder.stepIndex === 0 ? builder.title : stepName(step)}</Heading>
+          {builder.stepIndex === 0 && typeof model.raw?.description === 'string' ? (
+            <p>{model.raw.description}</p>
+          ) : null}
         </header>
         {step.fields.length === 0 && step.sections.length === 0 ? (
           <div className={css.firstField}>
@@ -132,7 +142,7 @@ export function Canvas(): ReactNode {
             key={section?.key ?? ''}
             className={css.part}
             data-titled={section === undefined ? undefined : ''}
-            aria-label={section === undefined ? undefined : sectionName(section.key)}
+            aria-label={section === undefined ? undefined : sectionName(section)}
           >
             {section === undefined ? null : (
               <SectionHead section={section} notes={conditions(sectionTarget(section.key))} />
@@ -169,7 +179,10 @@ export function Canvas(): ReactNode {
             {splitList(step.outcomes).map((outcome, index) => (
               <Button
                 key={outcome}
-                label={builder.stepIndex === 0 ? 'Review and submit' : outcomeVerb(outcome)}
+                label={
+                  outcomeLabel(step, outcome) ??
+                  (builder.stepIndex === 0 ? 'Review and submit' : outcomeVerb(outcome))
+                }
                 variant={index === 0 && !refuses(outcome) ? 'primary' : 'secondary'}
               />
             ))}
@@ -231,6 +244,8 @@ function shown(field: BuilderField): FormField {
     control: field.control,
     label: fieldName(field),
     ...(field.statement === undefined ? {} : { statement: field.statement }),
+    ...(typeof field.raw?.help === 'string' ? { help: field.raw.help } : {}),
+    ...(typeof field.raw?.currency === 'string' ? { currency: field.raw.currency } : {}),
     options: optionList(field),
     required: field.required,
     editable: true,
@@ -272,6 +287,7 @@ function CanvasField(props: {
       data-canvas-field={field.key}
       data-place={place}
       data-chosen={chosen ? '' : undefined}
+      data-alone={alone ? '' : undefined}
       data-peer={other === undefined ? undefined : ''}
       data-recent={recent === undefined ? undefined : ''}
       data-conflict-mark={conflict ? '' : undefined}
@@ -461,7 +477,7 @@ function SectionHead(props: {
   const builder = useBuilder()
   const { commands, editing } = useFieldsTab()
   const { may } = builder
-  const name = sectionName(section.key)
+  const name = sectionName(section)
   const chosen = builder.section === section.key
   const named = editing?.kind === 'section' && editing.key === section.key
   const [text, setText] = useState(name)

@@ -141,7 +141,10 @@ test('FM-1 sections: add, rename, order, remove', () => {
   const [request] = readModel(next).steps
   expect(request?.sections.map((section) => section.key)).toEqual(['section_2', 'about_you'])
   expect(request?.fields[0]?.section).toBe('about_you')
-  expect([sectionName('section_2'), sectionName('about_you')]).toEqual(['Section 2', 'About you'])
+  expect([sectionName({ key: 'section_2' }), sectionName({ key: 'about_you' })]).toEqual([
+    'Section 2',
+    'About you',
+  ])
   const removed = applyEdit(next, (model) => {
     const [held] = model.steps
     if (held !== undefined) removeSection(held, 'about_you', false)

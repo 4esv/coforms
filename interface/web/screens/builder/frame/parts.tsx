@@ -173,6 +173,7 @@ export function ConflictBox({ place }: { readonly place: string }): ReactNode {
       >
         <Banner
           status="warning"
+          collapsible={false}
           title={`You and ${author} both changed ${part === '' ? placeName(builder.model, place) : part}`}
         >
           <dl className={css.versions}>

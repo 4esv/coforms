@@ -4,6 +4,7 @@
 import {
   fieldLabels,
   fieldName,
+  fieldOf,
   fieldsInOrder,
   readsOf,
   stepName,
@@ -16,6 +17,7 @@ import {
   splitList,
 } from '../../../../app/builder/model.js'
 import { placeOf } from './places.js'
+import { homeOf } from './shared.js'
 
 export interface FormProblem {
   /** An error is a form that nobody can complete; a warning is likely a mistake. */
@@ -30,7 +32,7 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
   const known = new Set(labels.keys())
   if (model.steps.every((step) => step.fields.length === 0)) {
     found.push({
-      level: 'error',
+      level: 'warning',
       words: 'The form has no fields',
       place: placeOf(model.steps[0]?.key),
     })
@@ -74,7 +76,11 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
         place,
       })
     }
-    for (const field of unsureReads(model, step.skipWhen)) {
+    // A copy on a later step is never required; the step that asks decides (FM-3).
+    const unsure = new Set(unsureReads(model, step.skipWhen).map((field) => field.key))
+    for (const key of unsure) {
+      const field = fieldOf(homeOf(model, key), key)
+      if (field === undefined || field.required || field.control === 'yes-no') continue
       found.push({
         level: 'warning',
         words: `${name} is skipped by ${fieldName(field)}, which people may leave empty`,

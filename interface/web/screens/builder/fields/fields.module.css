@@ -197,6 +197,11 @@
   padding-block-end: var(--spacing-4);
 }
 
+.formHead p {
+  margin: var(--spacing-1) 0 0;
+  color: var(--color-text-secondary);
+}
+
 .part {
   padding-block-end: var(--spacing-4);
 }
@@ -242,6 +247,11 @@
 
 .press:focus-visible {
   outline: 2px solid var(--color-accent);
+  outline-offset: 0;
+}
+
+/* Among several, the one that the keys act on has a second ring. */
+.row[data-chosen]:not([data-alone]) .press:focus-visible {
   outline-offset: 3px;
 }
 
@@ -274,16 +284,15 @@
   inset: auto var(--spacing-3) calc(-1 * var(--spacing-2)) auto;
 }
 
+/* On the line of the label, inside the frame, so it covers no other field. */
 .actions {
   position: absolute;
-  inset: -18px var(--spacing-2) auto auto;
+  inset: 3px var(--spacing-2) auto auto;
   z-index: 3;
   display: flex;
   align-items: center;
-  border: 1px solid var(--color-border-emphasized);
-  border-radius: var(--radius-element);
-  background: var(--color-background-popover);
-  box-shadow: var(--shadow-low);
+  block-size: 26px;
+  background: var(--color-background-surface);
 }
 
 .grip {
@@ -454,6 +463,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-1);
+}
+
+.optionsEnd,
+.conditionEnd {
+  margin-inline-start: calc(-1 * var(--spacing-3));
+}
+
+.optionsEnd > .count {
+  margin-inline-start: var(--spacing-3);
 }
 
 .buttons {

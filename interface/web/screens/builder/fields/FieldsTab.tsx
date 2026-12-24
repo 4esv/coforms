@@ -35,16 +35,16 @@ import { Palette } from './Palette.js'
 const KEYS = [
   { keys: 'a', label: 'Add a field' },
   { keys: 's', label: 'Add a section' },
-  { keys: 'ArrowUp', label: 'Select the field above' },
-  { keys: 'ArrowDown', label: 'Select the field below' },
+  { keys: 'up', label: 'Select the field above' },
+  { keys: 'down', label: 'Select the field below' },
   { keys: 'Enter', label: 'Edit the label of the field' },
-  { keys: 'alt+ArrowUp', label: 'Move up' },
-  { keys: 'alt+ArrowDown', label: 'Move down' },
+  { keys: 'alt+up', label: 'Move up' },
+  { keys: 'alt+down', label: 'Move down' },
   { keys: 'r', label: 'Required, or not' },
   { keys: 'd', label: 'Duplicate' },
   { keys: 'mod+c', label: 'Copy the fields' },
   { keys: 'mod+v', label: 'Paste fields, in any form' },
-  { keys: 'Delete', label: 'Remove' },
+  { keys: 'Del', label: 'Remove' },
   { keys: 'Escape', label: 'Select nothing' },
 ].map((entry) => ({ ...entry, group: 'Fields' }))
 
@@ -87,10 +87,11 @@ function Start(): ReactNode {
   const { commands } = useFieldsTab()
   const top = useResizable({
     direction: 'vertical',
-    defaultSize: 380,
+    // The tree of a form needs the room; the palette has its search.
+    defaultSize: Math.max(300, Math.round((window.innerHeight - 132) * 0.6)),
     minSize: 160,
-    maxSize: 720,
-    autoSaveId: 'coforms.builder.fields.outline',
+    maxSize: 900,
+    autoSaveId: 'coforms.builder.fields.outline.2',
   })
   if (!may.build) return <Outline />
   return (
@@ -243,7 +244,7 @@ function PhoneFields(): ReactNode {
                   setSheet('settings')
                 }}
               >
-                {sectionName(section.key)}
+                {sectionName(section)}
               </button>
             )}
             <ul className={css.phoneList}>

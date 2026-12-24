@@ -209,6 +209,7 @@ export function commandsOf(
     },
     removeSection: (key, withFields) => {
       const inside = fieldsInSection(step, key)
+      const name = sectionName(step.sections.find((entry) => entry.key === key) ?? { key })
       builder.edit(`${placeOf(step.key)} remove ${token()}`, (model) => {
         if (withFields) for (const field of inside) dropField(model, step.key, field.key)
         const held = stepOf(model, step.key)
@@ -217,8 +218,8 @@ export function commandsOf(
       builder.selectSection(undefined)
       builder.say(
         withFields && inside.length > 0
-          ? `Removed ${sectionName(key)} with ${count(inside.length, 'field')}`
-          : `Removed ${sectionName(key)}`,
+          ? `Removed ${name} with ${count(inside.length, 'field')}`
+          : `Removed ${name}`,
         { undo: true }
       )
     },

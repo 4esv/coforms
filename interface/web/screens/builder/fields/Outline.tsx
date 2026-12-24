@@ -5,7 +5,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { TreeList, type TreeListItemData } from '@astryxdesign/core/TreeList'
-import type { MouseEvent, ReactNode } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react'
 import { addStep, fieldName, stepName } from '../../../../app/builder/edits.js'
 import type { BuilderField } from '../../../../app/builder/model.js'
 import { count } from '../../../lib/words.js'
@@ -25,6 +25,13 @@ export function Outline(props: { readonly onOpen?: () => void }): ReactNode {
   const builder = useBuilder()
   const { commands } = useFieldsTab()
   const { step, may } = builder
+  const root = useRef<HTMLDivElement>(null)
+  const last = builder.fields.at(-1) ?? builder.section
+  useEffect(() => {
+    if (last === undefined) return
+    const row = root.current?.querySelector(`[data-key="${CSS.escape(last)}"]`)
+    row?.closest('[role=treeitem]')?.firstElementChild?.scrollIntoView({ block: 'nearest' })
+  }, [last])
   const { line, handlers } = useDrop((what: Dragged, spot) => {
     if (what.kind === 'control') commands.add(what.control, spot)
     else if (what.kind === 'fields') commands.place(what.keys, spot)
@@ -89,11 +96,11 @@ export function Outline(props: { readonly onOpen?: () => void }): ReactNode {
                 data-outline-section={section.key}
                 draggable={may.build}
                 onDragStart={(event) =>
-                  startDrag(event, { kind: 'section', key: section.key }, sectionName(section.key))
+                  startDrag(event, { kind: 'section', key: section.key }, sectionName(section))
                 }
                 onDragEnd={endDrag}
               >
-                <span className="truncate">{sectionName(section.key)}</span>
+                <span className="truncate">{sectionName(section)}</span>
               </span>
             ),
             endContent: <span className={css.count}>{fields.length}</span>,
@@ -106,7 +113,7 @@ export function Outline(props: { readonly onOpen?: () => void }): ReactNode {
         ]
   )
   return (
-    <div className={css.outline}>
+    <div ref={root} className={css.outline}>
       <div className={css.outlineHead}>
         <h2>Steps</h2>
         {may.build ? (

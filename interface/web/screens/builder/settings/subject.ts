@@ -71,25 +71,30 @@ export function exampleOf(field: BuilderField): string {
     case 'multi-select':
       return options[0] ?? 'First option'
     default:
-      return `[${fieldName(field)}]`
+      return 'Example answer'
   }
 }
 
-/** What a list shows for a request, with made-up answers. */
+/** The answers of a request, in words, by the key of the field. */
+export type Answers = Readonly<Record<string, string>>
+
+/** What a list shows for a request: with the answers of one, else with made-up ones. */
 export function exampleSubject(
   template: string,
   title: string,
-  fields: readonly BuilderField[]
+  fields: readonly BuilderField[],
+  answers: Answers = {}
 ): string {
+  const said = (field: BuilderField): string => answers[field.key] ?? exampleOf(field)
   if (template.trim() === '') {
     const text = fields.find((field) => field.control === 'text')
-    return text === undefined ? title : `${title}: ${exampleOf(text)}`
+    return text === undefined ? title : `${title}: ${said(text)}`
   }
-  const said = template.replace(/\{([^{}]*)\}/g, (_, key: string) => {
+  const words = template.replace(/\{([^{}]*)\}/g, (_, key: string) => {
     const field = fields.find((entry) => entry.key === key.trim())
-    return field === undefined ? '' : exampleOf(field)
+    return field === undefined ? '' : said(field)
   })
-  return said.replace(/\s+/g, ' ').trim() || title
+  return words.replace(/\s+/g, ' ').trim() || title
 }
 
 /** Put a field at the caret. */
