@@ -1,0 +1,50 @@
+seed demo --profile organization --config /tmp/c.toml -> 0 se-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 50 (19 open, 26 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+server: (node:3660) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+console Yusuf Karaca http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+undone: 2 of 4 approvals so far. Waiting for Hana Watabe and Rosalind Pike. Step 5 of 5: Committee.
+console Rosalind Pike http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+GUI 
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.3 [39m[90m/home/runner/work/coforms/coforms[39m
+
+ [32m✓[39m [30m[46m browser [49m[39m stories/interface-shell/gui.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 1460[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 ID-3 the form of an anonymous flow carries a visible label, and the page is styled[33m 911[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 S06 AC-1 a person who may not start the flow reads the refusal with the scope it needs[33m 547[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/fm-4-refusal/gui.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 1896[2mms[22m[39m
+   [33m[2m✓[22m[39m #106 FM-4 the browser shows a server refusal at its control by path[33m 1373[2mms[22m[39m
+   [33m[2m✓[22m[39m #106 FM-4 the holder completes the step and the browser appends the engine operation[33m 520[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S06-start-submission/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 3042[2mms[22m[39m
+   [33m[2m✓[22m[39m #27 the S06 gui path maps its declared prefix to the engine steps[33m 3040[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S16-undo/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 1718[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S16 gui path undoes from the timeline, marks the sent email, and nothing is undoable past the final step[33m 1716[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S14-find-status/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2054[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S14 gui path claims, releases, sends back, and shows the starter the status and the tracker[33m 2052[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/fm-1-controls/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 6802[2mms[22m[39m
+   [33m[2m✓[22m[39m #106 FM-1 the browser renders the sixteen controls and submits values the server accepts[33m 6800[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S07-lose-connection/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 6999[2mms[22m[39m
+   [33m[2m✓[22m[39m #44 the S07 gui path types offline, refreshes, submits when back online, and loses nothing (S07)[33m 6996[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S10-takeover/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2285[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S10 gui path takes the task over and the previous holder undoes it from the timeline[33m 2282[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S09-claim-approve/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2984[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S09 gui path claims, undoes from the notification, claims again and approves[33m 2982[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S11-send-back/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 5016[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S11 gui path sends back with a note, resubmits, approves and sends back again[33m 5015[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S15-investigate/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2832[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S15 gui path shows the configuration changes in the timeline, in order, with a link to the difference[33m 2830[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S12-reminders-escalation/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2136[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S12 gui path shows the due date, the reminders and the escalation on the tracker, then approves[33m 2133[2mms[22m[39m
+ [32m✓[39m [30m[46m browser [49m[39m stories/S13-withdraw-cancel/gui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 3399[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 the S13 gui path withdraws and undoes, cancels and undoes, each with a reason[33m 3397[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m      Tests [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m   Start at [22m 14:19:31
+[2m   Duration [22m 18.06s[2m (tests 83%, import 15%, transform 2%)[22m
+
+
+done
