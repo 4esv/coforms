@@ -80,7 +80,7 @@ const PICTURES = [
       const isVote = (item) =>
         item.flowSlug === 'contract-review' && /committee/.test(item.currentStep)
       await openOwn(page, isVote)
-      await page.locator('[data-tab-value="approvals"]:visible').first().click()
+      await page.locator('[data-tab-value="overview"]:visible').first().click()
     },
   },
   {
