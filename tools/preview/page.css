@@ -371,7 +371,9 @@ body {
 .mail {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  justify-content: stretch;
   width: 100%;
   max-width: 640px;
   padding: 14px 4px 14px 18px;
@@ -496,6 +498,15 @@ body {
 @media (max-width: 899px) {
   .beside-label {
     display: none;
+  }
+
+  /* Room for the state beside a count of many messages. */
+  .preview-tabs .tab {
+    padding-inline: 6px;
+  }
+
+  .preview-bar {
+    gap: 0;
   }
 
   /* No bar of the interface is at the edge of this page. */
