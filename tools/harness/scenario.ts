@@ -31,6 +31,12 @@ export type Step = {
    * they post the declared operation as it is.
    */
   readonly intent?: Readonly<Record<string, unknown>>
+  /**
+   * The type the intent is posted as, when it is not the type of the event it
+   * becomes (#293): the decision that closes a group step is posted as
+   * `step.decided@1` and recorded as `step.completed@1`.
+   */
+  readonly intentType?: string
 }
 
 /**

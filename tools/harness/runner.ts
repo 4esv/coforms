@@ -125,7 +125,7 @@ async function cliRun(scenario: Scenario): Promise<RunOutcome> {
   for (let i = 0; i < scenario.steps.length; i++) {
     const step = scenario.steps[i]
     const operation = stepOperation(step, i, clockOf(scenario))
-    const posted = step.intent === undefined ? operation : { ...operation, payload: step.intent }
+    const posted = postedOperation(step, i, clockOf(scenario))
     state = await cliApply(posted, state, scenario)
     if (step.intent !== undefined) {
       const event = state.log.find((entry) => entry.operationId === operation.id)
