@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Prove the browser edition in Chromium: the built folder, served as a careful
+// Prove the browser edition in a real browser: the built folder, served as a careful
 // host serves it, with a strict policy and in a sandboxed frame.
 //
 //   node tools/preview/prove-page.mjs <built folder> [--out <folder for the pictures>] [--only <part of a step>]
+//     [--browser chromium|webkit|firefox]
 //
 // People sign in, approve, submit, build and publish, read what was sent and
 // open a PDF. Then the page loads again and everything is there. It fails on an
@@ -14,13 +15,14 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { chromium } from 'playwright'
+import * as playwright from 'playwright'
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     out: { type: 'string', default: 'preview-proof' },
     only: { type: 'string', default: '' },
+    browser: { type: 'string', default: 'chromium' },
   },
 })
 const site = resolve(positionals[0] ?? 'preview-site')
@@ -96,7 +98,7 @@ const outer = await listen((request, response) => {
 
 /* ---- the browser ---- */
 
-const browser = await chromium.launch()
+const browser = await playwright[flags.browser].launch()
 const DESK = { viewport: { width: 1440, height: 900 } }
 const PHONE = {
   viewport: { width: 390, height: 844 },
@@ -236,6 +238,7 @@ await step('start', async () => {
 })
 
 await step('slow network', async () => {
+  if (flags.browser !== 'chromium') return say('only Chromium has a slow network here')
   const context = await browser.newContext(PHONE)
   const page = await context.newPage()
   const devtools = await context.newCDPSession(page)

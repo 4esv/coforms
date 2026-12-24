@@ -201,7 +201,6 @@ async function prove() {
       {
         key: 'approval',
         targets: [{ user: approver.id }],
-        visible: ['reason', 'paper'],
         outcomes: ['approve', 'send_back'],
       },
     ],
@@ -225,7 +224,7 @@ async function prove() {
   const granters = [builder]
   for (const person of people) granters.push(await client(`grant-${person.id}`, person.id))
   for (const [resource, scopes] of [
-    [`flow:${slug}`, ['flow.read']],
+    [`flow:${slug}`, ['flow.read', 'instance.read']],
     [`flow:${slug}/step:approval`, ['step.outcome:approve', 'step.outcome:send_back']],
   ]) {
     let granted = false

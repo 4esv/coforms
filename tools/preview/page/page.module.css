@@ -134,6 +134,11 @@
   gap: var(--spacing-1);
 }
 
+/* What is open now, also when the pointer is elsewhere. */
+.tools [aria-pressed="true"] {
+  background: var(--color-accent-muted);
+}
+
 .count {
   margin-inline-start: var(--spacing-1-5);
   min-inline-size: 18px;
