@@ -35,7 +35,8 @@ import {
 import type { Assignee } from '../engine/instance.js'
 import { contentHash, mergeAssignees } from '../engine/instance.js'
 import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
-import type { Event, Log, Operation } from '../engine/operation.js'
+import { USER_DEPROVISIONED } from '../engine/membership.js'
+import { type Event, eventsOfInstance, type Log, type Operation } from '../engine/operation.js'
 import { type OutboxEntry, outboxOfEvent } from '../engine/outbox.js'
 import {
   assigneesAddedBy,
@@ -136,22 +137,27 @@ export type SessionRow = {
 export type AppendResult = { readonly inserted: boolean; readonly seq: number | null }
 
 /**
- * What an operation was decided on (I5, ADR 0017): each instance it acts on,
- * and the newest event of that instance the engine read.
+ * What an operation was decided on (I5, ADR 0017): each instance it acts on
+ * with the newest event of it that the engine read, the position of the log
+ * for who may act, and the flow whose draft the writer read.
  */
-export type AppendBasis = ReadonlyMap<string, number>
+export type AppendBasis = {
+  readonly instances?: ReadonlyMap<string, number>
+  /** No grant, team or account changed after this position (I8). */
+  readonly rights?: number
+  /** Nobody changed this flow after this position (S03). */
+  readonly flow?: { readonly slug: string; readonly seq: number }
+}
 
-/** An instance moved on after the engine decided, so nothing was appended (I5): read the log and decide again. */
+/** Something the engine read moved on, so nothing was appended (I5): read the log and decide again. */
 export class StaleBasis extends Error {}
 
 /** The basis of an operation on some instances, from the log the engine decided on. */
 export function basisOf(log: Log, instanceIds: readonly string[]): AppendBasis {
-  return new Map(
-    instanceIds.map((id) => [
-      id,
-      log.findLast((event) => event.payload.instanceId === id)?.seq ?? 0,
-    ])
-  )
+  return {
+    instances: new Map(instanceIds.map((id) => [id, eventsOfInstance(log, id).at(-1)?.seq ?? 0])),
+    rights: log.at(-1)?.seq ?? 0,
+  }
 }
 
 /** The event that records a seed profile clear (DE-4, I14). It is internal: no interface reads it. */
@@ -311,7 +317,7 @@ export async function appendOperation(
 export async function appendOperations(
   pool: Pool,
   operations: readonly Operation[],
-  basis: AppendBasis = new Map()
+  basis: AppendBasis = {}
 ): Promise<readonly AppendResult[]> {
   const client = await pool.connect()
   try {
@@ -326,7 +332,7 @@ export async function appendOperations(
     await client.query('rollback')
     // Two appends that PostgreSQL found waiting for each other: one goes on,
     // and this one starts again.
-    if (basis.size > 0 && (error as { code?: string }).code === '40P01') {
+    if ((error as { code?: string }).code === '40P01') {
       throw new StaleBasis('the append met another one, retry')
     }
     throw error
@@ -335,19 +341,39 @@ export async function appendOperations(
   }
 }
 
+/** The events that change who may act (I8). */
+const RIGHTS_TYPES = [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE, USER_DEPROVISIONED]
+
 /**
- * Check that no instance moved on since the engine decided (I5). The row lock
- * lasts for this append, which updates the row anyway; no person holds it.
+ * Check that nothing the engine read moved on since it decided (I5). This
+ * transaction has the log's turn, so no other append can come between the
+ * check and the commit.
  */
 async function assertBasis(client: PoolClient, basis: AppendBasis): Promise<void> {
-  for (const [instanceId, seq] of [...basis].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    await client.query('select id from instances where id = $1 for update', [instanceId])
+  for (const [instanceId, seq] of basis.instances ?? []) {
     const newer = await client.query(
       `select 1 from events where payload->>'instanceId' = $1 and seq > $2 limit 1`,
       [instanceId, seq]
     )
     if (newer.rows.length > 0) {
       throw new StaleBasis(`the instance ${instanceId} changed, read it again`)
+    }
+  }
+  if (basis.rights !== undefined) {
+    const newer = await client.query(
+      'select 1 from events where seq > $1 and type = any($2::text[]) limit 1',
+      [basis.rights, RIGHTS_TYPES]
+    )
+    if (newer.rows.length > 0) throw new StaleBasis('the grants changed, read them again')
+  }
+  if (basis.flow !== undefined) {
+    const newer = await client.query(
+      `select 1 from events where seq > $1 and type like 'config.%'
+         and $2 in (payload->>'flow', payload->>'slug') limit 1`,
+      [basis.flow.seq, basis.flow.slug]
+    )
+    if (newer.rows.length > 0) {
+      throw new StaleBasis(`the flow ${basis.flow.slug} changed, read it again`)
     }
   }
 }

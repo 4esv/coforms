@@ -62,7 +62,13 @@ import {
 } from '../engine/instances.js'
 import { readableLog } from '../engine/logRead.js'
 import { definitionByHash, mergeDefinitions } from '../engine/merge.js'
-import { createOperation, type Log, type OperationDeps } from '../engine/operation.js'
+import {
+  createOperation,
+  type Event,
+  type Log,
+  type Operation,
+  type OperationDeps,
+} from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
@@ -78,6 +84,7 @@ import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config
 import { readConnectors } from './connectors.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
+  type AppendBasis,
   appendOperation,
   basisOf,
   clearedSeedIds,
@@ -180,6 +187,12 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
   STEP_DECIDED,
 ])
 
+/**
+ * What PostgreSQL answers to a value that no column holds: a NUL or half a
+ * character in a text, and a number that is no whole one or out of its range.
+ */
+const STORAGE_REFUSALS: ReadonlySet<string> = new Set(['22P05', '22P02', '22021', '22003'])
+
 /** How often one request decides again after another action on the instance landed first (I5). */
 const MAX_APPEND_ATTEMPTS = 25
 
@@ -208,6 +221,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (error instanceof RuleFailed)
       return c.json({ error: error.message, code: 'rule-failed' }, 422)
     if (error instanceof HTTPException) return error.getResponse()
+    if (STORAGE_REFUSALS.has((error as { code?: string }).code ?? '')) {
+      return c.json({ error: 'the request holds a character or a number that is not stored' }, 400)
+    }
     console.error(error)
     return c.text('Internal Server Error', 500)
   })
@@ -639,12 +655,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (!authorize(grants, 'flow.build', resource)) {
       return c.json({ error: `creating a flow requires the scope flow.build on ${resource}` }, 403)
     }
-    if (await flowExists(pool, input.slug)) {
-      return c.json(
+    const taken = () =>
+      c.json(
         { error: `a flow with the slug ${input.slug} already exists`, code: 'slug-exists' },
         409
       )
-    }
+    if (await flowExists(pool, input.slug)) return taken()
     const pushed = push(
       createFlow(input.slug),
       STARTER_DEFINITION,
@@ -652,7 +668,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       auth.principal.id,
       grants
     )
-    await appendOperation(pool, pushed.operation)
+    const flow = { slug: input.slug, seq: 0 }
+    if (!(await appendedOn(pool, pushed.operation, { flow }))) return taken()
     if (input.title !== undefined) {
       await appendOperation(
         pool,
@@ -706,6 +723,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       )
     }
     const slug = c.req.param('slug')
+    const head = await readHead(pool)
     const stored = await readFlowProjection(pool, slug)
     if (stored === undefined) {
       return c.json({ error: `there is no flow with the slug ${slug}` }, 404)
@@ -769,7 +787,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: refusalFor(slug, changes) }, 403)
     }
     const pushed = push(stored.flow, definition, operationDeps, auth.principal.id, grants)
-    await appendOperation(pool, pushed.operation)
+    if (!(await appendedOn(pool, pushed.operation, { flow: { slug, seq: head } }))) {
+      return flowMoved(c, slug)
+    }
     // The write answers the field-level changes it made, with their paths, so
     // the builder shows what changed (DF-3, DF-6, #256), and the hash of the
     // draft it left, so the next write names its base (S03).
@@ -922,6 +942,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: 'the body needs a version' }, 400)
     }
     const slug = c.req.param('slug')
+    const head = await readHead(pool)
     const stored = await readFlowProjection(pool, slug)
     if (stored === undefined || stored.flow.draft === undefined) {
       return c.json({ error: `no flow with the slug ${slug} has a draft` }, 404)
@@ -941,7 +962,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: refusalFor(slug, changes) }, 403)
     }
     const published = publish(stored.flow, operationDeps, auth.principal.id, grants)
-    await appendOperation(pool, published.operation)
+    if (!(await appendedOn(pool, published.operation, { flow: { slug, seq: head } }))) {
+      return flowMoved(c, slug)
+    }
     const version = published.flow.versions[published.flow.versions.length - 1]
     return c.json({
       slug,
@@ -1554,10 +1577,17 @@ async function serveOperation(
   // answers the event the log holds and resolves nothing again, so a client
   // whose first answer was lost never reads a refusal for a change that
   // landed.
-  if (typeof body.id === 'string') {
-    const applied = await readEventByOperation(pool, body.id)
-    if (applied !== undefined) return c.json(applied, 201)
+  if (typeof body.id !== 'string' || body.id === '' || body.id.length > 200) {
+    return c.json({ error: 'an operation needs an id of 1 to 200 characters (I1)' }, 400)
   }
+  if (typeof body.at !== 'number' || body.at < 0) {
+    return c.json({ error: 'an operation needs a time, in milliseconds (I6)' }, 400)
+  }
+  // A device without a connection stamps what it queues, so the time may be
+  // past. It is never ahead: an undo period and a deadline count from it.
+  const intent = { ...body, at: Math.min(Math.floor(body.at), Date.now()) }
+  const applied = await readEventByOperation(pool, body.id)
+  if (applied !== undefined) return retried(c, applied, auth)
   let log = await readLog(pool)
   // The directory is read once per request (AS-4, #252), and only for an
   // intent that routes a step or claims one (#267): the team projection and
@@ -1597,7 +1627,7 @@ async function serveOperation(
     if (attempt > 0) {
       log = await readLog(pool)
       const landed = log.find((event) => event.operationId === body.id)
-      if (landed !== undefined) return c.json(landed, 201)
+      if (landed !== undefined) return retried(c, landed, auth)
     }
     const resolved = resolveClientOperation(
       {
@@ -1609,7 +1639,7 @@ async function serveOperation(
           resolverFor(starter, data, teamMembers, groupMembers, directory),
         now: () => Date.now(),
       },
-      body
+      intent
     )
     if ('error' in resolved) {
       return c.json(
@@ -1653,6 +1683,13 @@ function formOf(
       ? steps?.[0]
       : steps?.find((candidate) => candidate.key === instance.currentStep)
   return { step, instanceId }
+}
+
+/** The event a retry finds. The id of another person's operation is refused: their event is not for this one (I8). */
+function retried(c: Context, event: Event, auth: Auth) {
+  return event.actor === auth.principal.id
+    ? c.json(event, 201)
+    : c.json({ error: 'the operation id is taken; make a new one (I1)' }, 409)
 }
 
 /**
@@ -2143,6 +2180,22 @@ function readPublish(body: Record<string, unknown>): { version: number } | undef
 /** Whether a value is a JSON object. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Append an operation, or answer false when what it was decided on moved on (I5). */
+async function appendedOn(pool: Pool, operation: Operation, basis: AppendBasis): Promise<boolean> {
+  try {
+    await appendOperation(pool, operation, basis)
+    return true
+  } catch (error) {
+    if (error instanceof StaleBasis) return false
+    throw error
+  }
+}
+
+/** The answer to a write on a draft that another write left first (S03): read it, merge and retry. */
+function flowMoved(c: Context, slug: string) {
+  return c.json({ error: `the flow ${slug} changed since it was read`, code: 'version-stale' }, 409)
 }
 
 /** One 401 body, the same shape for every credential (ADR 0012). */
