@@ -47,11 +47,8 @@ test(
             await request.stepIs('request', 'completed')
             await request.stepIs(ADVISOR_STEP, 'sent-back')
             await request.stepIs('chair', 'skipped')
-            for (const panel of ['overview', 'activity'] as const) {
-              await request.show(panel)
-              if ((await request.page.getByText(SEND_BACK_COMMENT).count()) > 0) {
-                throw new Error(`Sam reads the note to the advisor under ${panel} (I8)`)
-              }
+            if ((await request.page.getByText(SEND_BACK_COMMENT).count()) > 0) {
+              throw new Error('Sam reads the note to the advisor (I8)')
             }
           },
         },

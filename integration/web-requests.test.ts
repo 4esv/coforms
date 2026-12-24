@@ -92,6 +92,10 @@ test('VT-7 A9 the list shows what the API answers, in its order, and a filter is
 
     // The server sorts, the heading says how, and a reload keeps it.
     await list.sortBy('Number')
+    await expect.poll(() => list.order('Number')).toBe('ascending')
+    const oldest = await api.get<SubmissionList>('/instances?sort=number&order=asc&limit=50')
+    await expect.poll(() => list.ids()).toEqual(oldest.items.map((item) => item.id))
+    await list.sortBy('Number')
     await expect.poll(() => list.order('Number')).toBe('descending')
     const byNumber = await api.get<SubmissionList>('/instances?sort=number&order=desc&limit=50')
     await expect.poll(() => list.ids()).toEqual(byNumber.items.map((item) => item.id))
