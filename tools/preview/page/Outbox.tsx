@@ -3,6 +3,8 @@
 
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { Button } from '@astryxdesign/core/Button'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '../../../interface/web/ui/page.js'
@@ -73,7 +75,13 @@ export function Outbox(): ReactNode {
         <h1>Email outbox</h1>
         <p>What an installed server would have sent, newest first. No email leaves this page.</p>
       </div>
-      <Button label="Back to CoForms" onClick={() => show('product')} data-close-outbox="" />
+      <IconButton
+        label="Close the outbox"
+        icon={<Icon icon="close" size="sm" />}
+        variant="ghost"
+        onClick={() => show('product')}
+        data-close-outbox=""
+      />
     </header>
   )
   if (mails.length === 0) {
@@ -158,12 +166,15 @@ function Message(props: {
     <article className={css.message} aria-label={mail.message.subject}>
       <header>
         {onBack === undefined ? null : (
-          <Button label="All email" size="sm" variant="ghost" onClick={onBack} />
+          <button type="button" className={css.back} onClick={onBack}>
+            <Icon icon="chevronLeft" size="sm" color="inherit" />
+            All email
+          </button>
         )}
         <h2>{mail.message.subject}</h2>
         <div className={css.to}>
           <Avatar name={to?.displayName ?? '?'} size={32} tooltip={false} alt="" />
-          <div>
+          <div className={css.toWhom}>
             <span>
               To <strong>{to?.displayName ?? mail.message.to}</strong>
             </span>

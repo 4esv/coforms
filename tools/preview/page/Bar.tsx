@@ -62,12 +62,13 @@ export function Bar(): ReactNode {
       <div className={css.tools}>
         {wide ? (
           <Button
-            label={two ? 'One person' : 'Second person'}
+            label="Second person"
             icon={<Icon icon={PanelIcon} size="sm" />}
             variant="ghost"
             size="sm"
             tooltip={two ? 'Close the second person' : 'Show a second person beside this one'}
-            onClick={() => (two ? closeSecond() : openSecond())}
+            aria-pressed={two}
+            onClick={() => (two ? closeSecond() : void openSecond())}
             data-second=""
           />
         ) : null}
@@ -156,7 +157,7 @@ function Tools(props: {
       ) : null}
       <DropdownMenuItem
         label="Move the clock on one day"
-        description="Reminders and escalations that are due then are sent"
+        description="Sends the email that is due by then"
         icon={AuditIcon}
         onClick={nextDay}
       />

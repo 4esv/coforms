@@ -396,8 +396,14 @@ await step('routing', async () => {
   await main.locator('[data-publish]').click()
   await page.waitForTimeout(1_200)
   await shot(page, 'desk-publish')
+  await main.locator('dialog button[type=submit]').last().click()
+  await main
+    .locator('dialog')
+    .waitFor({ state: 'detached', timeout: 15_000 })
+    .catch(() => {})
+  await main.getByText('Version 2').first().waitFor({ timeout: 15_000 })
+  await shot(page, 'desk-published')
   // Two people on one form.
-  await page.keyboard.press('Escape')
   await page.locator('[data-second]').click()
   await settled(page, 'second')
   await page.waitForTimeout(1_000)
