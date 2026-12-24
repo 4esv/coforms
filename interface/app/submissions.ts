@@ -11,7 +11,7 @@ export const STATES = [
   { key: 'waiting', label: 'Waiting' },
   { key: 'overdue', label: 'Overdue' },
   { key: 'unclaimed', label: 'Not opened' },
-  { key: 'unroutable', label: 'Nobody can act' },
+  { key: 'unroutable', label: 'Reaches nobody' },
   { key: 'done', label: 'Done' },
   { key: 'rejected', label: 'Rejected' },
   { key: 'withdrawn', label: 'Withdrawn' },
@@ -75,6 +75,62 @@ export function isNarrowed(filters: Filters): boolean {
   return filters.step !== undefined || filters.who !== undefined || filters.q !== undefined
 }
 
+/* ---- Saved views -------------------------------------------------------- */
+
+/** A view a person saved: a name, and the URL that holds its filters. */
+export type SavedView = { readonly name: string; readonly href: string }
+const MOST_VIEWS = 12
+
+/** Whether the list shows something other than what the page opens with. */
+export function isOwnView(filters: Filters): boolean {
+  return hrefOf(filters) !== '/?submissions=1'
+}
+
+/** A first name for a view, from its filters: "Overdue, Travel request, open with me". */
+export function viewName(filters: Filters, formTitle?: string): string {
+  const state = STATES.find((entry) => entry.key === filters.state)?.label ?? ''
+  return [
+    state,
+    formTitle,
+    filters.step === undefined ? undefined : `at ${stepName(filters.step)}`,
+    filters.who === undefined
+      ? undefined
+      : filters.who === 'holder'
+        ? 'open with me'
+        : 'sent by me',
+    filters.q === undefined ? undefined : `"${filters.q}"`,
+  ]
+    .filter((part) => part !== undefined && part !== '')
+    .join(', ')
+}
+
+/** The views in a stored text. What is not a view of this page is left out. */
+export function readViews(text: string | null): readonly SavedView[] {
+  try {
+    const stored: unknown = JSON.parse(text ?? '[]')
+    if (!Array.isArray(stored)) return []
+    return stored
+      .filter(
+        (entry): entry is SavedView =>
+          typeof entry?.name === 'string' &&
+          typeof entry.href === 'string' &&
+          entry.href.startsWith('/?submissions=1')
+      )
+      .slice(0, MOST_VIEWS)
+      .map(({ name, href }) => ({ name, href }))
+  } catch {
+    return []
+  }
+}
+
+/** The views with one more, or with a new name for one that is there. */
+export function withView(views: readonly SavedView[], view: SavedView): readonly SavedView[] {
+  const known = views.some((entry) => entry.href === view.href)
+  return known
+    ? views.map((entry) => (entry.href === view.href ? view : entry))
+    : [...views, view].slice(-MOST_VIEWS)
+}
+
 /** The filter chips with their counts. A kind that is empty shows only when it is a main one or is chosen. */
 export function stateChips(
   counts: SubmissionCounts,
@@ -97,19 +153,26 @@ export function isWaiting(item: Submission): boolean {
   return item.state === 'waiting' || item.state === 'in-progress'
 }
 
-/** Who the submission waits on, in words. */
-export function waitsOn(item: Submission, reader: string): string {
+/**
+ * Who the submission waits on, in words. `mayAssign` is whether the reader runs
+ * the form, and so can choose somebody for a step that reached nobody (I10).
+ */
+export function waitsOn(item: Submission, reader: string, mayAssign = false): string {
   if (!isWaiting(item)) return ''
   const name = (person: { readonly id: string; readonly displayName: string }): string =>
     person.id === reader ? 'you' : person.displayName
   if (item.holder !== undefined) return `Open with ${name(item.holder)}`
-  if (item.unroutable || item.assigneeCount === 0) return 'Nobody can act on it'
+  if (item.unroutable || item.assigneeCount === 0) {
+    // A group step can have some people and still too few to finish (AS-7).
+    const why = item.assigneeCount === 0 ? 'Reaches nobody' : 'Too few people to decide'
+    return mayAssign ? `${why}: choose someone` : `${why}: its owner was told`
+  }
   // The reader comes first: "you or 2 others" is what they look for.
   const people = [...item.assignees].sort(
     (a, b) => Number(b.id === reader) - Number(a.id === reader)
   )
   const [first, second] = people
-  if (first === undefined) return 'Nobody can act on it'
+  if (first === undefined) return `For ${item.assigneeCount} people`
   if (item.assigneeCount === 1) return `For ${name(first)}`
   if (item.assigneeCount === 2 && second !== undefined)
     return `For ${name(first)} or ${name(second)}`
@@ -156,9 +219,13 @@ export function bottleneckLine(board: FlowBoard): string | undefined {
 }
 
 /** The numbers of a flow, each with its words. */
-export function totalsOf(
-  board: FlowBoard
-): readonly { readonly value: string; readonly label: string; readonly late?: boolean }[] {
+export function totalsOf(board: FlowBoard): readonly {
+  readonly value: string
+  readonly label: string
+  readonly late?: boolean
+  /** Left out where there is little room. */
+  readonly extra?: boolean
+}[] {
   const { totals } = board
   return [
     { value: String(totals.waiting), label: 'waiting' },
@@ -169,6 +236,6 @@ export function totalsOf(
     ...(totals.rejected === 0 ? [] : [{ value: String(totals.rejected), label: 'rejected' }]),
     ...(totals.medianMs === undefined
       ? []
-      : [{ value: duration(totals.medianMs), label: 'from sent to done, typically' }]),
+      : [{ value: duration(totals.medianMs), label: 'from sent to done, typically', extra: true }]),
   ]
 }
