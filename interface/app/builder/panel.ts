@@ -23,6 +23,7 @@ import {
   setListed,
   stepName,
   stepOf,
+  unsureReads,
   wordsOf,
 } from './edits.js'
 import { grantOutcome, grantsOfStep } from './grants.js'
@@ -679,6 +680,7 @@ function renderSkip(
 ): HTMLElement {
   const held = step.skipWhen
   const words = held === undefined ? '' : conditionText(held, labels)
+  const unsure = unsureReads(builder.model, held)
   return el(
     'fieldset',
     { class: 'b-skip', key: 'skip', dataset: { skipWhen: '' } },
@@ -697,6 +699,28 @@ function renderSkip(
           set: (next, typing) =>
             changeStep(builder, step, 'skipWhen', (entry) => (entry.skipWhen = next), typing),
         }),
+    unsure.length === 0
+      ? null
+      : el(
+          'div',
+          { class: 'b-note', key: 'unsure', dataset: { skipUnsure: '' } },
+          el(
+            'p',
+            {},
+            `Without an answer to ${unsure.map((field) => `“${fieldName(field)}”`).join(' and ')} the form cannot be sent on.`
+          ),
+          press({
+            label: 'Require it',
+            kind: 'quiet',
+            disabled: !builder.build,
+            dataset: { requireRead: '' },
+            onClick: () =>
+              builder.edit(`${placeOf(step.key)}/skipWhen/require`, (model) => {
+                for (const field of unsureReads(model, stepOf(model, step.key)?.skipWhen))
+                  field.required = true
+              }),
+          })
+        ),
     held === undefined
       ? press({
           label: 'Add skip condition',
