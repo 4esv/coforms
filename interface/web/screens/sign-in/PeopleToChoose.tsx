@@ -195,12 +195,12 @@ export function PeopleToChoose(props: {
           </section>
         )}
         {rest.length === 0 ? null : (
-          <section className={css.part} aria-label="Everybody else">
+          <section className={css.part} aria-label="More people">
             <div className={css.partHead}>
-              <Heading level={2}>{main.length === 0 ? 'People' : 'Everybody else'}</Heading>
+              <Heading level={2}>{main.length === 0 ? 'People' : 'More people'}</Heading>
               <span className="tnum">{rest.length}</span>
             </div>
-            {table('Everybody else', rest, false)}
+            {table('More people', rest, false)}
           </section>
         )}
       </div>

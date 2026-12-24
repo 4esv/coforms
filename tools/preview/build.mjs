@@ -278,9 +278,17 @@ async function pages() {
           if (warning.code !== 'MODULE_LEVEL_DIRECTIVE') warn(warning)
         },
         output: {
-          manualChunks: (id) => {
-            if (!id.includes('node_modules')) return undefined
-            return /\/node_modules\/(?:react|react-dom|scheduler)\//.test(id) ? 'react' : 'library'
+          // As the interface builds them (interface/web/vite.config.ts). The first script needs
+          // only React, so the server starts to load beside the library and not after it.
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react',
+                test: /\/node_modules\/(?:react|react-dom|scheduler)\/|vite\/preload-helper/,
+                priority: 2,
+              },
+              { name: 'library', test: /\/node_modules\//, priority: 1 },
+            ],
           },
         },
       },
@@ -356,6 +364,32 @@ async function demoDatabase() {
   void worker.terminate()
   return { ...dumped, snapshot: new Uint8Array(dumped.snapshot), first }
 }
+
+/**
+ * The scripts of the first screen, named in app.html, so a device asks for all of
+ * them at once and not for each when the one before it arrived.
+ */
+function preloadFirstScreen() {
+  const assets = readdirSync(join(out, 'assets'))
+  const needed = new Set()
+  const need = (name) => {
+    if (needed.has(name) || !assets.includes(name)) return
+    needed.add(name)
+    const code = readFileSync(join(out, 'assets', name), 'utf8')
+    for (const [, from] of code.matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) need(from)
+  }
+  for (const start of ['main', 'InboxPage', 'RequestView']) {
+    const name = assets.find((each) => each.startsWith(`${start}-`) && each.endsWith('.js'))
+    if (name === undefined) throw new Error(`preview: the build has no ${start}`)
+    need(name)
+  }
+  const html = readFileSync(join(out, 'app.html'), 'utf8')
+  const links = [...needed]
+    .filter((name) => !html.includes(name))
+    .map((name) => `    <link rel="modulepreload" crossorigin href="./assets/${name}" />\n`)
+  writeFileSync(join(out, 'app.html'), html.replace('  </head>', `${links.join('')}  </head>`))
+}
+preloadFirstScreen()
 
 if (values.base !== undefined) {
   for (const name of ['index.html', 'app.html']) {
