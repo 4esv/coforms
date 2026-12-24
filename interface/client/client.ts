@@ -1512,6 +1512,81 @@ export interface FoundPerson {
   readonly email?: string
 }
 
+/**
+ * What a notification says (VT-11). `assigned`: a step waits for you. `reassigned`: a task was
+ * given to you or taken over from you. `returned`: a request was sent back to you. `mentioned`:
+ * a comment names you. `decided`: somebody answered a step of your request, or ended it with a
+ * result. `completed`: your request finished. `reminder`: a step still waits for you.
+ * `overdue`: a step passed its deadline. `closed`: a request that you had was withdrawn,
+ * cancelled or undone. `unroutable`: a request on your form reached nobody (I10).
+ */
+export type NotificationKind = string
+
+export interface Notification {
+  readonly id: string
+  readonly seq: number
+  readonly at: number
+  readonly kind: NotificationKind
+  readonly read: boolean
+  readonly request: RequestRef
+  readonly step?: string
+  readonly actor?: PersonRef
+  readonly outcome?: string
+  readonly result?: string
+  readonly comment?: string
+}
+
+/**
+ * A request, as something else names it.
+ */
+export interface RequestRef {
+  readonly id: string
+  readonly number: string
+  readonly subject: string
+  readonly flowSlug: string
+  readonly flowTitle: string
+}
+
+export interface NotificationList {
+  readonly items: readonly Notification[]
+  readonly unread: number
+  readonly nextBefore?: number
+}
+
+export interface UnreadCount {
+  readonly unread: number
+}
+
+/**
+ * Either `ids`, at most 200, or `through`.
+ */
+export interface ReadNotifications {
+  readonly ids?: readonly string[]
+  readonly through?: number
+}
+
+export interface Preferences {
+  readonly notifications: readonly NotificationPreference[]
+}
+
+export interface NotificationPreference {
+  readonly kind: NotificationKind
+  readonly inApp: boolean
+  readonly email: boolean
+  readonly emailAvailable: boolean
+  readonly required: boolean
+}
+
+export interface PreferencesChange {
+  readonly notifications: readonly NotificationPreferenceChange[]
+}
+
+export interface NotificationPreferenceChange {
+  readonly kind: NotificationKind
+  readonly inApp?: boolean
+  readonly email?: boolean
+}
+
 export interface ClientConfig {
   readonly baseUrl: string
   readonly token: string
@@ -1601,6 +1676,16 @@ export async function chooseDemoPerson(demoSignIn: DemoSignIn): Promise<Session>
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as Session
+}
+
+export async function countNotifications(): Promise<UnreadCount> {
+  const url = `${configured().baseUrl}/api/v1/notifications/count`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as UnreadCount
 }
 
 export async function createFlow(createFlow: CreateFlow): Promise<DraftFlow> {
@@ -1780,6 +1865,27 @@ export async function listMailTemplates(): Promise<readonly MailTemplate[]> {
   return (await response.json()) as readonly MailTemplate[]
 }
 
+export async function listNotifications(
+  unread?: string,
+  kind?: NotificationKind,
+  before?: number,
+  limit?: number
+): Promise<NotificationList> {
+  const query = new URLSearchParams()
+  if (unread !== undefined) query.set('unread', String(unread))
+  if (kind !== undefined) query.set('kind', String(kind))
+  if (before !== undefined) query.set('before', String(before))
+  if (limit !== undefined) query.set('limit', String(limit))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/notifications${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as NotificationList
+}
+
 export async function listTeams(): Promise<readonly Team[]> {
   const url = `${configured().baseUrl}/api/v1/teams`
   const response = await fetch(url, {
@@ -1836,6 +1942,19 @@ export async function markCommentsSeen(seenMark: SeenMark, instanceId: string): 
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as SeenMark
+}
+
+export async function markNotificationsRead(
+  readNotifications: ReadNotifications
+): Promise<UnreadCount> {
+  const url = `${configured().baseUrl}/api/v1/notifications/read`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(readNotifications),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as UnreadCount
 }
 
 export async function publishFlow(
@@ -2038,6 +2157,16 @@ export async function readLog(
   return (await response.json()) as Log
 }
 
+export async function readPreferences(): Promise<Preferences> {
+  const url = `${configured().baseUrl}/api/v1/me/preferences`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Preferences
+}
+
 export async function readSession(): Promise<Session> {
   const url = `${configured().baseUrl}/api/v1/session`
   const response = await fetch(url, {
@@ -2135,11 +2264,11 @@ export async function search(q: string, kinds?: string, limit?: number): Promise
   return (await response.json()) as SearchResults
 }
 
-export function streamEventsUrl(instance?: string, flow?: string, inbox?: string): string {
+export function streamEventsUrl(instance?: string, flow?: string, person?: string): string {
   const query = new URLSearchParams()
   if (instance !== undefined) query.set('instance', String(instance))
   if (flow !== undefined) query.set('flow', String(flow))
-  if (inbox !== undefined) query.set('inbox', String(inbox))
+  if (person !== undefined) query.set('person', String(person))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/realtime/events${search}`
 }
@@ -2168,4 +2297,15 @@ export async function writeDraft(draftWrite: DraftWrite, slug: string): Promise<
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as DraftFlow
+}
+
+export async function writePreferences(preferencesChange: PreferencesChange): Promise<Preferences> {
+  const url = `${configured().baseUrl}/api/v1/me/preferences`
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(preferencesChange),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Preferences
 }

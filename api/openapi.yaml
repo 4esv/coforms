@@ -227,10 +227,11 @@ paths:
     get:
       operationId: streamEvents
       x-url-only: true
-      summary: Stream the changes of one instance, one flow or the own inbox (Server-Sent Events)
+      summary: Stream the changes of one instance, one flow or yourself (Server-Sent Events)
       description: >-
         The Server-Sent Events fallback of the realtime channel (RT-1, DX-2,
-        ADR 0006). The stream names one instance, one flow or the inbox of the signed-in person, is authorized
+        ADR 0006). The stream names one instance, one flow or, with
+        `person=me`, the tasks and the notifications of the caller, is authorized
         when it opens (I8), and sends `welcome`, then every `changed` and
         `presence` message of the scope as `schemas/realtime/v1.json`
         describes them, with a `ping` every 25 seconds. A change carries no
@@ -248,12 +249,13 @@ paths:
           required: false
           schema:
             type: string
-        - name: inbox
+        - name: person
           in: query
           required: false
-          description: The id of the signed-in person, to hear that their inbox changed (VT-1).
+          description: '`me` says that a task or a notification of the caller changed (VT-1, VT-11).'
           schema:
             type: string
+            enum: [me]
       responses:
         '200':
           description: The event stream.
@@ -2359,6 +2361,182 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '401':
           description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/notifications:
+    get:
+      operationId: listNotifications
+      summary: Read what the caller was told
+      description: >-
+        The notifications of the caller, newest first (VT-11, ADR 0027). They
+        are a read of the log: the messages that the events carry for this
+        person, and the answers to their own requests. A notification about a
+        request that the caller may no longer read is absent (I8), and so is a
+        kind that they turned off in the product.
+      parameters:
+        - name: unread
+          in: query
+          required: false
+          description: '`1` keeps the unread ones.'
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/NotificationKind'
+        - name: before
+          in: query
+          required: false
+          description: The `nextBefore` of the page before this one.
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          description: >-
+            The notifications of one page, 1 to 100. The ones of a single event
+            stay together, so a page can hold a few more.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        '200':
+          description: One page, with the unread count over every page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '400':
+          description: The kind, the position or the limit is not one the list knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/notifications/count:
+    get:
+      operationId: countNotifications
+      summary: Count the unread notifications of the caller
+      responses:
+        '200':
+          description: The unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/notifications/read:
+    post:
+      operationId: markNotificationsRead
+      summary: Mark notifications as read
+      description: >-
+        Mark some notifications by `ids`, or everything up to a position of the
+        log with `through`. A mark never moves back and never runs ahead of the
+        log. It is a personal mark, not an event: it changes nothing for anybody
+        else. The open pages of the caller hear of it (RT-1).
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadNotifications'
+      responses:
+        '200':
+          description: The unread count that is left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+        '400':
+          description: The body names neither ids nor a position.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/preferences:
+    get:
+      operationId: readPreferences
+      summary: Read how the caller wants to hear of each kind
+      responses:
+        '200':
+          description: The choices of the caller, over the default of both ways.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    put:
+      operationId: writePreferences
+      summary: Change how the caller wants to hear of some kinds
+      description: >-
+        The kinds that the body leaves out stay as they are. The change is an
+        attributed `config.setting.changed@1` on the log (I14), and the worker
+        sends no email that the person turned off (SE-1): the message gets the
+        status `suppressed`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesChange'
+      responses:
+        '200':
+          description: The choices after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '400':
+          description: A kind is unknown, has no email, or always shows in the product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
           content:
             application/json:
               schema:
@@ -6061,3 +6239,146 @@ components:
           type: string
         email:
           type: string
+    NotificationKind:
+      type: string
+      enum:
+        - assigned
+        - reassigned
+        - returned
+        - mentioned
+        - decided
+        - completed
+        - reminder
+        - overdue
+        - closed
+        - unroutable
+      description: >-
+        What a notification says (VT-11). `assigned`: a step waits for you.
+        `reassigned`: a task was given to you or taken over from you.
+        `returned`: a request was sent back to you. `mentioned`: a comment names
+        you. `decided`: somebody answered a step of your request, or ended it
+        with a result. `completed`: your request finished. `reminder`: a step
+        still waits for you. `overdue`: a step passed its deadline. `closed`: a
+        request that you had was withdrawn, cancelled or undone. `unroutable`: a
+        request on your form reached nobody (I10).
+    Notification:
+      type: object
+      required: [id, seq, at, kind, read, request]
+      properties:
+        id:
+          type: string
+          description: Stable; the id of the message when the event sent one.
+        seq:
+          type: integer
+          description: The position of the event on the log (I4).
+        at:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/NotificationKind'
+        read:
+          type: boolean
+        request:
+          $ref: '#/components/schemas/RequestRef'
+        step:
+          type: string
+          description: The key of the step that it is about.
+        actor:
+          $ref: '#/components/schemas/PersonRef'
+          description: Who caused it; absent for a timer.
+        outcome:
+          type: string
+        result:
+          type: string
+          description: The result, when the outcome ended the request (ADR 0018).
+        comment:
+          type: string
+          description: The words of the person who caused it, such as a comment or a reason.
+    RequestRef:
+      type: object
+      description: A request, as something else names it.
+      required: [id, number, subject, flowSlug, flowTitle]
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+        subject:
+          type: string
+          description: What the request is about, for this reader (ADR 0026).
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
+    NotificationList:
+      type: object
+      required: [items, unread]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        unread:
+          type: integer
+          description: The unread notifications over every page and every kind.
+        nextBefore:
+          type: integer
+          description: The `before` of the next page; absent on the last.
+    UnreadCount:
+      type: object
+      required: [unread]
+      properties:
+        unread:
+          type: integer
+    ReadNotifications:
+      type: object
+      description: Either `ids`, at most 200, or `through`.
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+        through:
+          type: integer
+          minimum: 0
+    Preferences:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationPreference'
+    NotificationPreference:
+      type: object
+      required: [kind, inApp, email, emailAvailable, required]
+      properties:
+        kind:
+          $ref: '#/components/schemas/NotificationKind'
+        inApp:
+          type: boolean
+        email:
+          type: boolean
+        emailAvailable:
+          type: boolean
+          description: Whether the product sends an email of this kind at all.
+        required:
+          type: boolean
+          description: Whether this kind always shows in the product (I10).
+    PreferencesChange:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationPreferenceChange'
+    NotificationPreferenceChange:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: '#/components/schemas/NotificationKind'
+        inApp:
+          type: boolean
+        email:
+          type: boolean

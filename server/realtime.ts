@@ -21,17 +21,21 @@ import { DRAFT_CHANNEL, LOG_CHANNEL, readEventsAfter } from './db.js'
 /** The protocol versions this server speaks (MVP.md 9.3): the current one and the previous one. */
 export const SUPPORTED_PROTOCOLS: readonly number[] = [1]
 
-/** What a subscription names: one instance, one flow, or the inbox of the person who subscribes (VT-1). */
+/**
+ * What a subscription names: one instance, one flow, or what concerns one person,
+ * their tasks and their notifications (VT-1, VT-11). A client says `person: "me"`,
+ * and the server knows who that is.
+ */
 export type Scope =
   | { readonly instance: string }
   | { readonly flow: string }
-  | { readonly inbox: string }
+  | { readonly person: string }
 
-/** The one thing that a message about an inbox says (I8): read it again. */
+/** The one thing that a message to a person says of an event (I8): read your lists again. */
 const INBOX_CHANGED = 'inbox.changed'
 
-/** The events that change no inbox: a value somebody types, and a record of a call. */
-const NOT_IN_INBOX = new Set(['draft.edited@1', 'connector.called@1'])
+/** The events that concern no person: a value somebody types, and a record of a call. */
+const CONCERNS_NOBODY = new Set(['draft.edited@1', 'connector.called@1'])
 
 /** One person on the channel (ID-4): the id and the name the messages show, and the groups the reads authorize with. */
 export type Person = {
@@ -52,7 +56,7 @@ export type HubDeps = {
   readonly authorize: (person: Person, scope: Scope) => Promise<'ok' | 'missing' | 'refused'>
   /** Whether the person may know of one restricted event of a scope they read (VT-8, I8). */
   readonly receives?: (person: Person, event: Event) => Promise<boolean>
-  /** Whose inbox an event may have changed (VT-1); read only while somebody follows one. */
+  /** The people whose tasks an event moved or whom it tells something (VT-1, VT-11); read only while somebody listens. */
   readonly concerns?: (event: ChangedEvent) => Promise<readonly string[]>
   /** The current log position (I4). */
   readonly head: () => Promise<number>
@@ -124,18 +128,23 @@ function pointerOf(
 
 /** The key of a scope in the registries. */
 function keyOf(scope: Scope): string {
-  if ('inbox' in scope) return `inbox:${scope.inbox}`
+  if ('person' in scope) return `person:${scope.person}`
   return 'instance' in scope ? `instance:${scope.instance}` : `flow:${scope.flow}`
+}
+
+/** A scope as a message names it: a person only ever hears of themselves. */
+function named(scope: Scope): Scope {
+  return 'person' in scope ? { person: 'me' } : scope
 }
 
 /** The scope object of a message that names one, or undefined (DX-2). */
 function scopeOf(message: Record<string, unknown>): Scope | undefined {
-  const instance = message.instance
-  const { flow, inbox } = message
-  if ([instance, flow, inbox].filter((name) => name !== undefined).length !== 1) return undefined
-  if (typeof instance === 'string' && instance !== '') return { instance }
-  if (typeof flow === 'string' && flow !== '') return { flow }
-  if (typeof inbox === 'string' && inbox !== '') return { inbox }
+  const { instance, flow, person } = message
+  if (person !== undefined) {
+    return person === 'me' && instance === undefined && flow === undefined ? { person } : undefined
+  }
+  if (typeof instance === 'string' && instance !== '' && flow === undefined) return { instance }
+  if (typeof flow === 'string' && flow !== '' && instance === undefined) return { flow }
   return undefined
 }
 
@@ -151,7 +160,7 @@ export function scopesOfEvent(event: Pick<Event, 'type' | 'payload'>): readonly 
 
 /** The change notification of one event (DX-2): the seq, the type and the scope, no payload (I8). */
 function changedMessage(event: ChangedEvent, scope: Scope): ServerMessage {
-  return { type: 'changed', seq: event.seq, eventType: event.type, ...scope }
+  return { type: 'changed', seq: event.seq, eventType: event.type, ...named(scope) }
 }
 
 export type Hub = {
@@ -159,6 +168,11 @@ export type Hub = {
   readonly configure: (deps: HubDeps) => void
   /** Publish one new event of the log to the subscribers of its scopes. */
   readonly publish: (event: ChangedEvent) => void
+  /** Tell the pages of one person that their notifications changed (VT-11). */
+  readonly tell: (
+    person: string,
+    change: { readonly seq: number; readonly eventType: string }
+  ) => void
   /** Listen to one scope as a person (the SSE fallback); the answer unsubscribes. */
   readonly subscribe: (scope: Scope, listener: Listener, person?: Person) => () => void
   /**
@@ -254,19 +268,27 @@ export function createHub(): Hub {
     }
   }
 
-  /** Tell the people whose tasks an event moved, and only those who follow their inbox. */
-  const tellInboxes = async (event: ChangedEvent): Promise<void> => {
-    if (NOT_IN_INBOX.has(event.type) || isRestricted(event)) return
-    if (typeof event.payload.instanceId !== 'string') return
-    if (![...listeners.keys()].some((key) => key.startsWith('inbox:'))) return
-    for (const inbox of new Set(await deps?.concerns?.(event))) {
-      broadcast({ inbox }, { type: 'changed', seq: event.seq, eventType: INBOX_CHANGED, inbox })
+  const tell: Hub['tell'] = (person, { seq, eventType }) =>
+    broadcast({ person }, { type: 'changed', seq, eventType, person: 'me' })
+
+  /** Tell the people whom an event concerns that something of theirs changed, and never what (I8). */
+  const tellConcerned = async (event: ChangedEvent): Promise<void> => {
+    if (CONCERNS_NOBODY.has(event.type)) return
+    if (![...listeners.keys()].some((key) => key.startsWith('person:'))) return
+    const { concerns, receives } = required()
+    const message = { type: 'changed', seq: event.seq, eventType: INBOX_CHANGED, person: 'me' }
+    // Whoever may not read a comment does not learn that one was written (VT-8).
+    const secret = event.type.startsWith('comment.')
+    for (const id of new Set(await concerns?.(event))) {
+      for (const { listener, person } of [...(listeners.get(`person:${id}`)?.values() ?? [])]) {
+        if (!secret || (person && (await receives?.(person, event as Event)))) listener(message)
+      }
     }
   }
 
   const publish = (event: ChangedEvent): void => {
-    // A lost message costs no task: the page reads its inbox again when it is opened.
-    void tellInboxes(event).catch(() => undefined)
+    // A lost message costs nothing: the page reads its lists again when it is opened.
+    void tellConcerned(event).catch(() => undefined)
     for (const scope of scopesOfEvent(event)) {
       // A comment may be for the people who decide, or about a field that not everyone sees.
       if (isRestricted(event) || event.type.startsWith('comment.')) void inform(scope, event)
@@ -305,7 +327,7 @@ export function createHub(): Hub {
       }
     }
     const refuse = (reason: string, scope?: Scope): void =>
-      send({ type: 'refused', ...(scope ?? {}), reason })
+      send({ type: 'refused', ...(scope === undefined ? {} : named(scope)), reason })
     const leave = (): void => {
       for (const { scope, off } of subscriptions.values()) {
         off()
@@ -384,11 +406,12 @@ export function createHub(): Hub {
           return
         }
         if (message.type === 'subscribe' || message.type === 'unsubscribe') {
-          const scope = scopeOf(message)
-          if (scope === undefined) {
-            refuse('a subscription names one instance, one flow or the own inbox')
+          const asked = scopeOf(message)
+          if (asked === undefined) {
+            refuse('a subscription names one instance, one flow, or yourself as person me')
             return
           }
+          const scope = 'person' in asked ? { person: person.id } : asked
           const key = keyOf(scope)
           if (message.type === 'unsubscribe') {
             const held = subscriptions.get(key)
@@ -411,12 +434,12 @@ export function createHub(): Hub {
             return
           }
           if (!subscriptions.has(key)) subscriptions.set(key, { scope, off: join(scope) })
-          send({ type: 'subscribed', ...scope, seq: await required().head() })
+          send({ type: 'subscribed', ...named(scope), seq: await required().head() })
           return
         }
         if (message.type === 'presence') {
           const scope = scopeOf(message)
-          if (scope === undefined || 'inbox' in scope) {
+          if (scope === undefined || 'person' in scope) {
             refuse('a presence names one instance or one flow')
             return
           }
@@ -431,7 +454,7 @@ export function createHub(): Hub {
         }
         if (message.type === 'pointer') {
           const scope = scopeOf(message)
-          if (scope === undefined || 'inbox' in scope) {
+          if (scope === undefined || 'person' in scope) {
             refuse('a pointer names one instance or one flow')
             return
           }
@@ -462,6 +485,7 @@ export function createHub(): Hub {
       deps = next
     },
     publish,
+    tell,
     subscribe,
     connect,
     connections: () => open,

@@ -479,7 +479,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
     void countAgain()
     let soon: ReturnType<typeof setTimeout> | undefined
     openRealtime({
-      scope: { inbox: actor },
+      scope: { person: 'me' },
       seq: 0,
       // Without a channel the inbox is read twice a minute; the log is not.
       pollMs: 30_000,

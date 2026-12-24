@@ -271,12 +271,12 @@ test('VT-1 I8 a person follows their own inbox only, and it says no more than th
   const ana = await connect()
   send(ana.ws, { type: 'hello', protocol: 1 })
   await ana.next()
-  send(ana.ws, { type: 'subscribe', inbox: 'user-2' })
-  expect(await ana.next()).toEqual({ type: 'refused', inbox: 'user-2', reason: 'not readable' })
-  send(ana.ws, { type: 'subscribe', inbox: 'user-1' })
-  expect(await ana.next()).toEqual({ type: 'subscribed', inbox: 'user-1', seq: 1 })
+  send(ana.ws, { type: 'subscribe', person: 'user-2' })
+  expect(await ana.next()).toMatchObject({ type: 'refused' })
+  send(ana.ws, { type: 'subscribe', person: 'me' })
+  expect(await ana.next()).toEqual({ type: 'subscribed', person: 'me', seq: 1 })
   // An inbox has one reader, so nobody is present on it.
-  send(ana.ws, { type: 'presence', inbox: 'user-1' })
+  send(ana.ws, { type: 'presence', person: 'me' })
   expect(await ana.next()).toMatchObject({ type: 'refused' })
   // Somebody else's task and a value that a person types say nothing.
   hub.publish({ seq: 20, type: 'step.completed@1', payload: { instanceId: 'inst-8' } })
@@ -290,7 +290,7 @@ test('VT-1 I8 a person follows their own inbox only, and it says no more than th
     type: 'changed',
     seq: 22,
     eventType: 'inbox.changed',
-    inbox: 'user-1',
+    person: 'me',
   })
   ana.ws.close()
 })

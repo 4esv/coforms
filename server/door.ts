@@ -23,6 +23,11 @@ export type Door = {
   ) => Promise<{ readonly caller: Caller } | { readonly refusal: Response }>
   /** Whether grants let their holder read a flow (I8). */
   readonly mayReadFlow: (grants: readonly Grant[], slug: string) => boolean
+  /** Tell the open pages of one person, and nobody else, to read their notifications again. */
+  readonly tell: (
+    person: string,
+    change: { readonly seq: number; readonly eventType: string }
+  ) => void
   /** The JSON object of a body, or undefined. */
   readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
 }
