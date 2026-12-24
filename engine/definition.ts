@@ -1071,7 +1071,7 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.visible !== undefined) canonical.visible = [...step.visible]
   if (step.editable !== undefined) canonical.editable = [...step.editable]
   if (step.outcomes !== undefined) canonical.outcomes = [...step.outcomes]
-  if (step.outcomeLabels !== undefined) canonical.outcomeLabels = { ...step.outcomeLabels }
+  if (step.outcomeLabels !== undefined) canonical.outcomeLabels = canonicalLabels(step)
   if (step.completion !== undefined) {
     canonical.completion =
       typeof step.completion === 'string' ? step.completion : { count: step.completion.count }
@@ -1097,6 +1097,15 @@ function canonicalCall(call: StepCall): JsonValue {
     ...(call.params === undefined ? {} : { params: canonicalJson(call.params) }),
     ...(call.outcomes === undefined ? {} : { outcomes: [...call.outcomes] }),
   }
+}
+
+/** The canonical outcome labels of a step: in the order of its outcomes, however a store kept them. */
+function canonicalLabels(step: FlowStep): Readonly<Record<string, string>> {
+  const { outcomeLabels = {}, outcomes = [] } = step
+  const position = (outcome: string): number => outcomes.indexOf(outcome)
+  return Object.fromEntries(
+    Object.entries(outcomeLabels).sort(([a], [b]) => position(a) - position(b))
+  )
 }
 
 /** The canonical transitions of a step (WF-2): in the order of its outcomes, each with its comment last. */
