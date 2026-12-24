@@ -198,9 +198,23 @@ test('VT-9 the numbers of a period, worked out by hand', () => {
   expect(read.finding).toEqual({
     step: 'manager',
     part: 'waiting',
+    passes: 5,
     ms: 3 * HOUR,
     ofMs: 4 * HOUR,
   })
+})
+
+test('VT-9 a step with few passes is named as the slowest without a typical time', () => {
+  const slow: Performed = {
+    ...performed('f', MONDAY, HOUR, 0),
+    stays: staysOf(definition, [
+      submitted(MONDAY),
+      approved(MONDAY + HOUR, { currentStep: 'committee' }),
+      event('step.completed@1', MONDAY + 9 * DAY, { step: 'committee', outcome: 'approve' }),
+    ]),
+  }
+  const read = flowPerformance(definition, [...FIVE, slow], PERIOD)
+  expect(read.finding).toEqual({ step: 'committee', part: 'waiting', passes: 1 })
 })
 
 test('VT-9 a period holds what started, finished or ended inside it', () => {

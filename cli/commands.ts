@@ -168,7 +168,15 @@ function run(argv: readonly string[], json: boolean, cwd: string): number | Prom
 }
 
 /** The `flow` commands that a signed-in person runs against the server (#258). */
-const REMOTE_FLOW_COMMANDS = new Set(['pull', 'push', 'publish', 'diff', 'dry-run'])
+const REMOTE_FLOW_COMMANDS = new Set([
+  'pull',
+  'push',
+  'publish',
+  'diff',
+  'dry-run',
+  'performance',
+  'export',
+])
 
 /** The service commands that ADR 0011 gives the one `coforms` binary. */
 const SERVICE_COMMANDS = new Set(['init', 'serve', 'migrate', 'worker', 'admin', 'seed', 'doctor'])
@@ -186,7 +194,10 @@ function runFlowGroup(
   // without one the local `.coforms/` store serves an offline session.
   if (action !== undefined && REMOTE_FLOW_COMMANDS.has(action)) {
     const server = serverOf(args.flags, process.env)
-    if (server !== undefined) return runRemoteFlow(action, name, args, json, process.env, cwd)
+    // Only a server has submissions to measure, so without one the command asks for a sign-in.
+    if (server !== undefined || action === 'performance' || action === 'export') {
+      return runRemoteFlow(action, name, args, json, process.env, cwd)
+    }
   }
   if (action === 'init') return flowInit(name, json, cwd)
   if (action === 'validate') return flowValidate(name, json, cwd)
@@ -435,7 +446,7 @@ function printHelp(): void {
       '  help      print this help',
       '',
       'Flow commands:',
-      '  flow init|validate|pull|push|publish|diff|dry-run',
+      '  flow init|validate|pull|push|publish|diff|dry-run|performance|export',
       '',
       'Story commands (through the server; sign in first):',
       '  login [--server <url>] [--username <name> --password <secret> | --as <demo person>], logout',
