@@ -2271,14 +2271,18 @@ export async function serveHttp(config: Config): Promise<ServedHttp> {
   const app = createApp(config, pool, hub)
   const { hostname, port } = listenAddress(config)
   const server = serve({ fetch: app.fetch, hostname, port })
+  // Asked for at once: the event comes while the log is read below, and a
+  // server that misses it never reports that it serves and never drains (DE-3).
+  const listening = new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve)
+    server.once('error', reject)
+  })
+  listening.catch(() => undefined)
   // The WebSocket channel rides the same server (RT-1), and this process
   // follows the log so a write by any process reaches its subscribers.
   attachRealtime(server as Server, hub)
   const stopFollowing = await followLog(hub, pool)
-  await new Promise<void>((resolve, reject) => {
-    server.once('listening', resolve)
-    server.once('error', reject)
-  })
+  await listening
   const address = server.address()
   const boundPort = typeof address === 'object' && address !== null ? address.port : port
   return {

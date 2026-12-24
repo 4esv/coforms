@@ -159,6 +159,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The timeline and the log show the comment of a send back or a decision only to the people who read it on the submission (VT-3, I8).
 - An action or a page read asks Keycloak only for the groups that the form names, not for every group of the realm. When the directory does not answer, a claim says so instead of reading an empty group (#267, AS-4, I10).
 - The server could be made to call its own network through a connector or a name that points inside. The address is now checked on the connection itself, and a demo server refuses every connector call and change with the code `demo-connectors` (#84, #291, SE-6, ID-7, ADR 0024).
+- `coforms serve` stops on SIGTERM again and says that it serves. It missed its own start, so a container waited ten seconds and was killed (DE-3).
 
 ## [0.1.0] - 2026-12-23
 

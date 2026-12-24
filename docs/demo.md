@@ -57,7 +57,7 @@ Without a real identity provider, everyone who has the key can act as anyone. Ke
 | `deploy/demo.sh backup <file>` | Writes the log, the people and the groups to a file. |
 | `deploy/demo.sh restore <file> --yes` | Puts a backup in the place of what the demo holds now. |
 | `deploy/demo.sh down` | Stops it and keeps the data. `up` starts it again. |
-| `deploy/demo.sh down --volumes --yes` | Removes it with its data, key and settings. Then remove the image with `docker image rm coforms:demo` and the site from the proxy. |
+| `deploy/demo.sh down --volumes --yes` | Removes it with its data, key and settings; `deploy/demo-backup.json` stays when an update wrote one. Then remove the image with `docker image rm coforms:demo` and the site from the proxy. |
 
 The script works on the Compose project `coforms-demo` and on nothing else.
 
