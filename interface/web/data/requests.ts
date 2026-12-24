@@ -166,7 +166,21 @@ export function useViewCounts(): ViewCounts {
   const mine = useQuery(['requests', 'counts', 'mine'], () =>
     listInstances(undefined, undefined, undefined, undefined, 'me', undefined, undefined, 1)
   )
-  const inbox = useInboxItems()
+  const assigned = useQuery(['requests', 'counts', 'assigned'], () =>
+    listInstances(
+      undefined,
+      undefined,
+      'waiting',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      1,
+      undefined,
+      undefined,
+      'me'
+    )
+  )
   return {
     ...(all.data === undefined
       ? {}
@@ -177,7 +191,7 @@ export function useViewCounts(): ViewCounts {
           completed: all.data.counts.done,
         }),
     ...(mine.data === undefined ? {} : { mine: mine.data.counts.all }),
-    ...(inbox === undefined ? {} : { assigned: inbox.length }),
+    ...(assigned.data === undefined ? {} : { assigned: assigned.data.total }),
   }
 }
 

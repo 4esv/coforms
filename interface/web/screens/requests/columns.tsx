@@ -71,9 +71,11 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
     sort: 'subject',
     cell: (row) => (
       <span className={css.subject}>
-        <Link href={to.request(row.id)} color="inherit" className="truncate">
-          {row.subject}
-        </Link>
+        <span className="truncate">
+          <Link href={to.request(row.id)} color="inherit">
+            {row.subject}
+          </Link>
+        </span>
         {row.newComments === undefined || row.newComments === 0 ? null : (
           <span className={css.fresh} title={`${row.newComments} new comments`}>
             {row.newComments}
@@ -86,7 +88,7 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'form',
     label: 'Form',
-    width: proportional(1.15, { minWidth: 128 }),
+    width: proportional(1.1, { minWidth: 120 }),
     sort: 'form',
     cell: formOf,
   },
@@ -106,28 +108,28 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'assignee',
     label: 'Assigned to',
-    width: proportional(1.4, { minWidth: 150 }),
+    width: proportional(1.35, { minWidth: 148 }),
     sort: 'assignee',
     cell: (row) => <Assignees row={row} />,
   },
   {
     key: 'requester',
     label: 'Requester',
-    width: proportional(1.1, { minWidth: 120 }),
+    width: proportional(1, { minWidth: 112 }),
     sort: 'requester',
     cell: (row) => <Person bare id={row.starter.id} name={row.starter.displayName} />,
   },
   {
     key: 'submitted',
     label: 'Submitted',
-    width: pixel(100),
+    width: pixel(110),
     sort: 'submitted',
     cell: (row) => <When at={row.submittedAt} />,
   },
   {
     key: 'due',
     label: 'Due',
-    width: pixel(128),
+    width: pixel(144),
     sort: 'due',
     cell: (row) => (isOpen(row) ? <Due at={row.dueAt} /> : <None label="Closed" />),
   },

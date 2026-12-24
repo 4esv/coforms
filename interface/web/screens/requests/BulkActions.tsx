@@ -30,7 +30,7 @@ function refusedAs(status: number, reason: string | undefined): Problem {
     status === 404
       ? 'You do not have access to it.'
       : reason === undefined || /is not an assignee|has already decided/.test(reason)
-        ? 'It does not wait for you.'
+        ? 'It is not assigned to you.'
         : /open the request/.test(reason)
           ? 'This step asks for more than an approval. Open the request.'
           : sentence(reason)

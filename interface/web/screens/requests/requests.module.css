@@ -15,6 +15,10 @@
   max-inline-size: 100%;
 }
 
+.subject a {
+  display: inline;
+}
+
 .fresh {
   flex: none;
   min-inline-size: 16px;

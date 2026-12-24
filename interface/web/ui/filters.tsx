@@ -188,7 +188,7 @@ function SearchField(props: {
       type="search"
       label={props.label}
       isLabelHidden
-      placeholder={props.label}
+      placeholder={props.size === 'md' ? 'Search' : props.label}
       size={props.size}
       startIcon="search"
       hasClear
