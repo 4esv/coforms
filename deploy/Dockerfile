@@ -9,6 +9,7 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.json tsconfig.build.json ./
 COPY engine ./engine
+COPY sdk ./sdk
 COPY server ./server
 COPY cli ./cli
 # The CLI imports the generated API client.
