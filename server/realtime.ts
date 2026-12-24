@@ -32,7 +32,7 @@ export type Scope =
   | { readonly person: string }
 
 /** The one thing that a message to a person says of an event (I8): read your lists again. */
-const INBOX_CHANGED = 'inbox.changed'
+export const INBOX_CHANGED = 'inbox.changed'
 
 /** The events that concern no person: a value somebody types, and a record of a call. */
 const CONCERNS_NOBODY = new Set(['draft.edited@1', 'connector.called@1'])

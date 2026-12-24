@@ -10,7 +10,7 @@ People and groups are identified by immutable directory IDs, never by names or e
 
 ## Sessions
 
-Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that `coforms init` writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device's sealed drafts and their key, and the reads that the device kept for a time without a connection. When a session ends and another person signs in in the same tab, the copies of the first go before the page opens. An open realtime connection proves its session and its rights again every 30 seconds.
+Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that `coforms init` writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device's sealed drafts and their key, and the reads that the device kept for a time without a connection. When a session ends and another person signs in in the same tab, the copies of the first go before the page opens. An open realtime connection proves its session and its rights again every 30 seconds, and the pages of a person whom an administrator deactivates read again at once.
 
 ## The demo directory
 

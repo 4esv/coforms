@@ -215,6 +215,7 @@ import {
   createHub,
   followLog,
   type Hub,
+  INBOX_CHANGED,
   RECHECK_MS,
   type Scope,
 } from './realtime.js'
@@ -632,12 +633,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     }
     if (user !== undefined) await disableDirectoryUser(config, id)
     try {
-      return c.json(
-        await deprovisionPrincipal(pool, config, id, Date.now(), {
-          actor: auth.principal.id,
-          grants,
-        })
-      )
+      const outcome = await deprovisionPrincipal(pool, config, id, Date.now(), {
+        actor: auth.principal.id,
+        grants,
+      })
+      // An open page of theirs reads again and learns that its session ended, and
+      // not only when its connection proves itself the next time (ID-5).
+      hub.tell(id, { seq: await hub.deps().head(), eventType: INBOX_CHANGED })
+      return c.json(outcome)
     } catch (error) {
       if (error instanceof DeprovisionRefused) return c.json({ error: error.message }, 403)
       throw error
