@@ -7,8 +7,10 @@
 
 import { expect, test } from 'vitest'
 import { apply, emptyState, type State } from '../../engine/apply.js'
+import { commentsOf } from '../../engine/comments.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Operation } from '../../engine/operation.js'
+import { OKAFOR, said, waiting } from '../conversation.js'
 import { approve, instanceIn, submitted } from '../group-step.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
@@ -98,4 +100,12 @@ test('#293 a decision that is delivered twice counts once (I1, AS-7)', () => {
   const twice = apply({ ...event, id: event.operationId }, once)
   expect(twice).toEqual(once)
   expect(instanceIn(twice).rounds?.committee?.decisions).toHaveLength(1)
+})
+
+test('VT-8 a comment that is delivered twice stands once (I1)', () => {
+  const once = said(waiting(), OKAFOR, 'Which bus?')
+  const event = once.log[once.log.length - 1]
+  const twice = apply({ ...event, id: event.operationId }, once)
+  expect(twice).toEqual(once)
+  expect(commentsOf(twice.log, 'trip')).toHaveLength(1)
 })

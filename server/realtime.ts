@@ -2,6 +2,7 @@ import type { IncomingMessage, Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import type { Pool } from 'pg'
 import { type WebSocket, WebSocketServer } from 'ws'
+import { isRestricted } from '../engine/comments.js'
 import type { Event } from '../engine/operation.js'
 import { flowOf } from '../engine/timeline.js'
 import { LOG_CHANNEL, readEventsAfter } from './db.js'
@@ -40,6 +41,8 @@ export type HubDeps = {
   readonly authenticate: (headers: Headers) => Promise<Person | undefined>
   /** `ok` when the person may read the scope, `missing` when the log does not hold it, `refused` otherwise. */
   readonly authorize: (person: Person, scope: Scope) => Promise<'ok' | 'missing' | 'refused'>
+  /** Whether the person may know of one restricted event of a scope they read (VT-8, I8). */
+  readonly receives?: (person: Person, event: Event) => Promise<boolean>
   /** The current log position (I4). */
   readonly head: () => Promise<number>
 }
@@ -56,6 +59,9 @@ const MAX_ELEMENT_NAME = 200
 
 /** One listener of a scope: an SSE stream or a WebSocket connection. */
 type Listener = (message: ServerMessage) => void
+
+/** What a change notification reads of an event. */
+type ChangedEvent = Pick<Event, 'seq' | 'type' | 'payload'> & Partial<Event>
 
 /** One connection's presence on a scope. */
 type Presence = { readonly person: Person; readonly where?: string }
@@ -100,10 +106,7 @@ export function scopesOfEvent(event: Pick<Event, 'type' | 'payload'>): readonly 
 }
 
 /** The change notification of one event (DX-2): the seq, the type and the scope, no payload (I8). */
-function changedMessage(
-  event: Pick<Event, 'seq' | 'type' | 'payload'>,
-  scope: Scope
-): ServerMessage {
+function changedMessage(event: ChangedEvent, scope: Scope): ServerMessage {
   return { type: 'changed', seq: event.seq, eventType: event.type, ...scope }
 }
 
@@ -111,9 +114,9 @@ export type Hub = {
   /** Give the hub the server's authentication and authorization (I8). */
   readonly configure: (deps: HubDeps) => void
   /** Publish one new event of the log to the subscribers of its scopes. */
-  readonly publish: (event: Pick<Event, 'seq' | 'type' | 'payload'>) => void
-  /** Listen to one scope (the SSE fallback); the answer unsubscribes. */
-  readonly subscribe: (scope: Scope, listener: Listener) => () => void
+  readonly publish: (event: ChangedEvent) => void
+  /** Listen to one scope as a person (the SSE fallback); the answer unsubscribes. */
+  readonly subscribe: (scope: Scope, listener: Listener, person?: Person) => () => void
   /** Serve one WebSocket connection of a signed-in person. */
   readonly connect: (socket: WebSocket, person: Person) => void
   /** How many WebSocket connections are open. */
@@ -127,7 +130,7 @@ export type Hub = {
 /** One in-memory hub per process. */
 export function createHub(): Hub {
   let deps: HubDeps | undefined
-  const listeners = new Map<string, Set<Listener>>()
+  const listeners = new Map<string, Map<object, { listener: Listener; person?: Person }>>()
   const presence = new Map<string, Map<object, Presence>>()
   // The WebSocket subscribers of a scope by connection: a pointer goes to
   // them, not to the SSE streams and not back to its sender (#294, I8).
@@ -139,19 +142,34 @@ export function createHub(): Hub {
     return deps
   }
 
-  const subscribe = (scope: Scope, listener: Listener): (() => void) => {
+  const subscribe = (scope: Scope, listener: Listener, person?: Person): (() => void) => {
     const key = keyOf(scope)
-    const set = listeners.get(key) ?? new Set<Listener>()
-    set.add(listener)
-    listeners.set(key, set)
+    const held = listeners.get(key) ?? new Map()
+    const owner = {}
+    held.set(owner, { listener, ...(person === undefined ? {} : { person }) })
+    listeners.set(key, held)
     return () => {
-      set.delete(listener)
-      if (set.size === 0) listeners.delete(key)
+      held.delete(owner)
+      if (held.size === 0) listeners.delete(key)
     }
   }
 
   const broadcast = (scope: Scope, message: ServerMessage): void => {
-    for (const listener of listeners.get(keyOf(scope)) ?? []) listener(message)
+    for (const { listener } of listeners.get(keyOf(scope))?.values() ?? []) listener(message)
+  }
+
+  /**
+   * Tell only the listeners that may know of a restricted event (VT-8, I8): a
+   * notification without a payload would still say that something was written.
+   */
+  const inform = async (scope: Scope, event: ChangedEvent): Promise<void> => {
+    const { receives } = required()
+    const message = changedMessage(event, scope)
+    for (const { listener, person } of [...(listeners.get(keyOf(scope))?.values() ?? [])]) {
+      if (person === undefined || receives === undefined) continue
+      const allowed = await receives(person, event as Event).catch(() => false)
+      if (allowed) listener(message)
+    }
   }
 
   const presenceOf = (scope: Scope): readonly Shown[] =>
@@ -183,8 +201,11 @@ export function createHub(): Hub {
     }
   }
 
-  const publish = (event: Pick<Event, 'seq' | 'type' | 'payload'>): void => {
-    for (const scope of scopesOfEvent(event)) broadcast(scope, changedMessage(event, scope))
+  const publish = (event: ChangedEvent): void => {
+    for (const scope of scopesOfEvent(event)) {
+      if (isRestricted(event)) void inform(scope, event)
+      else broadcast(scope, changedMessage(event, scope))
+    }
   }
 
   const connect = (socket: WebSocket, person: Person): void => {
@@ -208,7 +229,7 @@ export function createHub(): Hub {
     }
     /** Listen to a scope: its changes and presence, and the pointers of the others. */
     const join = (scope: Scope): (() => void) => {
-      const off = subscribe(scope, send)
+      const off = subscribe(scope, send, person)
       const key = keyOf(scope)
       const others = pointers.get(key) ?? new Map<object, Listener>()
       others.set(owner, send)

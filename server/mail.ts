@@ -12,6 +12,7 @@
 // installation's server in production); there is no fake sink in this path.
 
 import { createTransport, type Transporter } from 'nodemailer'
+import { MENTION_EMAIL } from '../engine/comments.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
@@ -135,8 +136,8 @@ type Template = {
 }
 
 /**
- * The template of one connector operation (SE-2). The eight event types that
- * SE-2 names each have a template; an unknown operation gets a generic
+ * The template of one connector operation (SE-2). The event types that
+ * SE-2 names, and a mention (VT-8), each have a template; an unknown operation gets a generic
  * notification that carries no payload value.
  */
 function templateOf(entry: MailEntry): Template {
@@ -183,6 +184,17 @@ function templateOf(entry: MailEntry): Template {
     return {
       subject: () => 'coforms: change undone',
       lines: () => ['A change that reached you was undone.', ...reasonLine(entry, 'reason')],
+    }
+  }
+  if (entry.effect === MENTION_EMAIL) {
+    const text = textOf(entry.payload.comment)
+    return {
+      subject: () => 'coforms: a comment names you',
+      lines: () => [
+        'A comment on a submission names you.',
+        ...(text === undefined ? [] : [text]),
+        ...actorLine(entry),
+      ],
     }
   }
   if (entry.effect === REMINDER_EMAIL) {
@@ -275,7 +287,7 @@ export type MailTemplate = {
   readonly preview: { readonly subject: string; readonly text: string; readonly html: string }
 }
 
-/** The eight effects that SE-2 names, each with its label and the variables its template reads. */
+/** The eight effects that SE-2 names and the mention of VT-8, each with its label and the variables its template reads. */
 const TEMPLATE_CATALOG: readonly {
   readonly effect: string
   readonly label: string
@@ -301,6 +313,7 @@ const TEMPLATE_CATALOG: readonly {
   { effect: REMINDER_EMAIL, label: 'Reminder', variables: ['step', 'link'] },
   { effect: ESCALATION_EMAIL, label: 'Escalation', variables: ['step', 'link'] },
   { effect: UNROUTABLE_ALERT, label: 'Unroutable', variables: ['step', 'link'] },
+  { effect: MENTION_EMAIL, label: 'Named in a comment', variables: ['step', 'comment', 'actor', 'link'] },
 ]
 
 /**

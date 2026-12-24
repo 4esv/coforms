@@ -15,6 +15,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
     [
       'send-assignment',
       'send-escalation',
+      'send-mention',
       'send-reminder',
       'send-sent-back',
       'send-takeover',

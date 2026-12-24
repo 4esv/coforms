@@ -7,8 +7,10 @@
 
 import { expect, test } from 'vitest'
 import { apply, emptyState, rebuild, type State } from '../../engine/apply.js'
+import { COMMENT_CORRECTED, commentsOf } from '../../engine/comments.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Log, type Operation } from '../../engine/operation.js'
+import { OKAFOR, said, waiting } from '../conversation.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
 const NOW = 1_700_000_000_000
@@ -77,4 +79,19 @@ function rebuildDroppingLast(log: Log): State {
 test.fails('#10 the oracle fails when a rebuild drops an event', () => {
   const { state, next } = sample()
   assertAppendOnly(state, next, rebuildDroppingLast)
+})
+
+test('VT-8 a correction adds an event, and the first text of the comment stays (I4)', () => {
+  const state = said(waiting(), OKAFOR, 'Which buss?')
+  const [comment] = commentsOf(state.log, 'trip')
+  const correction = createOperation(
+    COMMENT_CORRECTED,
+    { instanceId: 'trip', corrects: comment.id, text: 'Which bus?' },
+    { clock: () => NOW, ids: () => 'correction' },
+    OKAFOR
+  )
+  assertAppendOnly(state, correction)
+  expect(commentsOf(apply(correction, state).log, 'trip')).toMatchObject([
+    { text: 'Which bus?', original: 'Which buss?' },
+  ])
 })

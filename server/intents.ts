@@ -17,13 +17,20 @@
 
 import { claim, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
+import {
+  addComment,
+  COMMENT_ADDED,
+  COMMENT_CORRECTED,
+  correctComment,
+  readAbout,
+} from '../engine/comments.js'
 import { CompletionRefused, resolveCompletion } from '../engine/completions.js'
 import { CONNECTOR_CHANGE_TYPE, ConnectorRefused, changeConnector } from '../engine/connector.js'
 import { decide, STEP_DECIDED } from '../engine/decide.js'
 import { type Target, takeoverIdleMs } from '../engine/definition.js'
 import { publishedByHash } from '../engine/flow.js'
 import { addGrant, flowOwner, GRANT_CHANGE_TYPE, grantsOf, revokeGrant } from '../engine/grants.js'
-import { instanceOf } from '../engine/instances.js'
+import { instanceOf, refreshLive } from '../engine/instances.js'
 import type { ActorId, Log, Operation } from '../engine/operation.js'
 import { reassign, release } from '../engine/reassign.js'
 import type { TargetResolver } from '../engine/routing.js'
@@ -87,6 +94,11 @@ export type IntentContext = {
   ) => TargetResolver
   /** The server clock (I6). A client time is only the envelope's time. */
   readonly now: () => number
+  /**
+   * A person a comment names, with the groups they hold (VT-8), or undefined
+   * when the directory does not hold them; absent knows every person and no group.
+   */
+  readonly person?: (id: ActorId) => ActingPrincipal | undefined
   /** The undo period for a flow that sets none, in hours (WF-5); absent means 24. */
   readonly defaultUndoHours?: number
 }
@@ -119,6 +131,8 @@ export const INTENT_TYPES: readonly string[] = [
   TASK_REASSIGNED,
   TEAM_CHANGE_TYPE,
   CONNECTOR_CHANGE_TYPE,
+  COMMENT_ADDED,
+  COMMENT_CORRECTED,
 ]
 
 /**
@@ -141,6 +155,7 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
   if (type === STEP_CLAIMED) return 'expectedVersion' in payload
   if (type === GRANT_CHANGE_TYPE || type === TEAM_CHANGE_TYPE) return true
   if (type === CONNECTOR_CHANGE_TYPE) return true
+  if (type === COMMENT_ADDED || type === COMMENT_CORRECTED) return true
   if (type === STEP_SENT_BACK) return !('from' in payload) && !('revision' in payload)
   if (type === INSTANCE_WITHDRAWN || type === INSTANCE_CANCELLED) {
     return !hasEngineCloseField(payload)
@@ -261,6 +276,9 @@ export function resolveClientOperation(
     if (body.type === TASK_RELEASED || body.type === TASK_REASSIGNED) {
       return reassignOperation(context, body)
     }
+    if (body.type === COMMENT_ADDED || body.type === COMMENT_CORRECTED) {
+      return commentOperation(context, body)
+    }
     return { status: 400, error: `the operation type ${String(body.type)} is not served` }
   } catch (error) {
     if (error instanceof ConnectorRefused) {
@@ -278,6 +296,80 @@ export function resolveClientOperation(
     if (refusalStatus(message) === 403) return { status: 403, error: message }
     return { status: 400, error: message }
   }
+}
+
+/**
+ * Add or correct a comment through the engine (VT-8, ADR 0019). The server
+ * clock stamps it, so a client time neither moves a comment in the
+ * conversation nor extends the time to correct it. It names no version: a
+ * comment is no action on a step (I5).
+ */
+function commentOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
+  const { log, principal, grants } = context
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const { text, audience, about, replyTo, mentions, corrects } = payload
+  const instanceId = stringValue(payload.instanceId)
+  const correction = body.type === COMMENT_CORRECTED
+  const wrong =
+    instanceId === undefined || typeof text !== 'string' || typeof body.id !== 'string'
+      ? 'a comment needs an id, an instance and a text'
+      : 'outbox' in payload
+        ? 'a raw comment is refused; post the comment intent'
+        : correction && typeof corrects !== 'string'
+          ? 'a correction names the comment it corrects'
+          : audience !== undefined && audience !== 'everyone' && audience !== 'deciders'
+            ? 'the audience is everyone or deciders'
+            : about !== undefined && readAbout(about) === undefined
+              ? 'a comment is about one field or one step'
+              : replyTo !== undefined && typeof replyTo !== 'string'
+                ? 'replyTo is the id of a comment'
+                : mentions !== undefined && !isStrings(mentions)
+                  ? 'mentions is a list of person ids'
+                  : undefined
+  if (wrong !== undefined) return { status: 400, error: wrong }
+  const recorded = instanceOf(log, instanceId as string)
+  const published =
+    recorded === undefined ? undefined : publishedByHash(log, recorded.definitionVersion)
+  if (recorded === undefined || published === undefined) {
+    return { status: 400, error: `the log holds no instance ${instanceId} (DX-1)` }
+  }
+  const instance = refreshLive(
+    recorded,
+    context.resolver(recorded.starter, recorded.values ?? {}),
+    published.definition
+  )
+  const at = context.now()
+  const deps = { clock: () => at, ids: () => body.id as string }
+  const read = { flow: instance.flow, definition: published.definition, log, grants }
+  const result = correction
+    ? correctComment(instance, principal.id, corrects as string, text as string, read, deps)
+    : addComment(
+        instance,
+        principal.id,
+        {
+          text: text as string,
+          audience: audience as 'everyone' | 'deciders' | undefined,
+          about: readAbout(about),
+          replyTo: replyTo as string | undefined,
+          mentions: mentions as readonly string[] | undefined,
+        },
+        {
+          ...read,
+          grantsOf: (id) => {
+            const person = context.person === undefined ? { id, groups: [] } : context.person(id)
+            return person === undefined ? undefined : grantsFor(log, person)
+          },
+        },
+        deps
+      )
+  return result.accepted
+    ? { operation: result.operation }
+    : { status: result.status, error: result.reason }
+}
+
+/** Whether a value is a list of strings. */
+function isStrings(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 }
 
 /**

@@ -9,7 +9,20 @@
 
 import { expect, test } from 'vitest'
 import { authorize, type Grant } from '../../engine/authorize.js'
+import { visibleComments, withoutRestricted } from '../../engine/comments.js'
+import { readableLog } from '../../engine/logRead.js'
 import type { ActorId } from '../../engine/operation.js'
+import {
+  COMMENT_ADDED,
+  definition,
+  LEE,
+  OKAFOR,
+  SAM,
+  SLUG,
+  said,
+  tripIn,
+  waiting,
+} from '../conversation.js'
 
 /** The flow of every story (STORIES.md, the example flow). */
 const FLOW = 'flow:course-overload'
@@ -116,4 +129,24 @@ function authorizeByOutcomePrefix(grants: readonly Grant[], scope: string): bool
 
 test.fails('#14 the oracle fails when a step outcome scope over-grants (I8)', () => {
   assertAuthorized(authorizeByOutcomePrefix)
+})
+
+/** What one person reads of the conversation: the page, the log and the filter of the channel (I8). */
+function heard(actor: ActorId, admin = false): readonly number[] {
+  const { log } = said(said(waiting(), OKAFOR, 'Hello'), OKAFOR, 'Between us', 'deciders')
+  const grants = admin ? [{ principal: actor, scopes: ['org.grants'], resource: 'org' }] : []
+  const context = { flow: SLUG, definition, log, grants }
+  const comments = log.filter((event) => event.type === COMMENT_ADDED)
+  return [
+    visibleComments(actor, tripIn({ applied: new Set(), log }), context).length,
+    readableLog(log, actor, { grants }).filter((event) => event.type === COMMENT_ADDED).length,
+    withoutRestricted(comments, actor, log, grants).length,
+  ]
+}
+
+test('VT-8 no read gives the starter a comment for the people who decide (I8)', () => {
+  expect(heard(OKAFOR)).toEqual([2, 2, 2])
+  expect(heard(LEE)).toEqual([2, 2, 2])
+  expect(heard(SAM)).toEqual([1, 1, 1])
+  expect(heard(SAM, true), 'not even as an administrator').toEqual([1, 1, 1])
 })
