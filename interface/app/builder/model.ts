@@ -92,6 +92,8 @@ export type BuilderField = {
 /** One named group of fields of a step (FM-1). */
 export type BuilderSection = {
   key: string
+  /** What people read; without it the key in words (ADR 0032). */
+  label?: string
   collapsed: boolean
 }
 
@@ -189,6 +191,9 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
     const first = step.sections[0]?.key ?? ''
     body.sections = step.sections.map((section) => ({
       key: section.key,
+      ...(section.label === undefined || section.label.trim() === ''
+        ? {}
+        : { label: section.label.trim() }),
       ...(section.collapsed ? { collapsed: true } : {}),
       fields: step.fields
         .map((field, index) => ({ field, written: fields[index] }))
@@ -217,6 +222,14 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
       : listOrUndefined(step.editable)
   setOrDelete(body, 'editable', decidesTogether(step) ? undefined : editable)
   setOrDelete(body, 'outcomes', listOrUndefined(step.outcomes))
+  // A label belongs to an outcome that the step has (ADR 0032).
+  const labels = isRecord(body.outcomeLabels) ? body.outcomeLabels : {}
+  const named = splitList(step.outcomes).filter((name) => typeof labels[name] === 'string')
+  setOrDelete(
+    body,
+    'outcomeLabels',
+    named.length === 0 ? undefined : Object.fromEntries(named.map((name) => [name, labels[name]]))
+  )
   const led = splitList(step.outcomes).filter((name) => step.transitions[name] !== undefined)
   setOrDelete(
     body,
@@ -281,6 +294,8 @@ function writeField(field: BuilderField): Record<string, unknown> {
   )
   setOrDelete(body, 'options', CHOICE_CONTROLS.has(field.control) ? optionList(field) : undefined)
   setOrDelete(body, 'required', field.required ? true : undefined)
+  // Only an amount has a currency (ADR 0033).
+  if (field.control !== 'money') delete body.currency
   return body
 }
 
@@ -325,7 +340,11 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
   if (Array.isArray(step.sections)) {
     for (const entry of step.sections) {
       if (!isRecord(entry) || typeof entry.key !== 'string') continue
-      sections.push({ key: entry.key, collapsed: entry.collapsed === true })
+      sections.push({
+        key: entry.key,
+        ...(typeof entry.label === 'string' ? { label: entry.label } : {}),
+        collapsed: entry.collapsed === true,
+      })
       for (const field of Array.isArray(entry.fields) ? entry.fields : []) {
         const read = readField(field, entry.key)
         if (read !== undefined) fields.push(read)

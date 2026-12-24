@@ -22,8 +22,19 @@ export function wordsOf(key: string): string {
   return words === '' ? 'Untitled' : words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** The words that a definition gives a part, when it does (ADR 0032). */
+function labelOf(part: { readonly raw?: Record<string, unknown> }): string | undefined {
+  const label = part.raw?.label
+  return typeof label === 'string' && label.trim() !== '' ? label.trim() : undefined
+}
+
 /** The name of a step on the screen; a step nobody named says so. */
-export function stepName(step: { readonly key: string }): string {
+export function stepName(step: {
+  readonly key: string
+  readonly raw?: Record<string, unknown>
+}): string {
+  const label = labelOf(step)
+  if (label !== undefined) return label
   const fresh = /^step(\d+)$/.exec(step.key)
   return fresh === null ? wordsOf(step.key) : `Step ${fresh[1]}`
 }
@@ -189,9 +200,30 @@ export function outcomeFrom(text: string, taken: readonly string[]): string {
   return keyFrom(text.trim().toLowerCase(), taken)
 }
 
-/** Give an outcome another name, and its destination with it. */
+/** The label that the definition gives an outcome (WF-2, ADR 0032), or undefined. */
+export function outcomeLabel(step: BuilderStep, outcome: string): string | undefined {
+  const label = (step.raw?.outcomeLabels as Record<string, unknown> | undefined)?.[outcome]
+  return typeof label === 'string' ? label : undefined
+}
+
+/** Say what people read for an outcome; the key, its destination and the grants on it stay. */
+export function labelOutcome(step: BuilderStep, outcome: string, text: string): void {
+  const labels = { ...(step.raw?.outcomeLabels as Record<string, unknown> | undefined) }
+  if (text.trim() === '' || text.trim() === wordsOf(outcome)) delete labels[outcome]
+  else labels[outcome] = text.trim()
+  step.raw = { ...step.raw, outcomeLabels: labels }
+}
+
+/**
+ * Give an outcome another name, and its destination with it. One that has a
+ * label keeps its key and gets another label.
+ */
 export function renameOutcome(step: BuilderStep, outcome: string, text: string): void {
   const held = splitList(step.outcomes)
+  if (outcomeLabel(step, outcome) !== undefined) {
+    labelOutcome(step, outcome, text)
+    return
+  }
   if (text.trim() === wordsOf(outcome)) return
   const next = outcomeFrom(
     text,
@@ -222,12 +254,23 @@ export function outcomeWords(model: BuilderModel, step: BuilderStep, outcome: st
   return next === undefined ? 'Finishes it' : `Goes on to ${stepName(next)}`
 }
 
-/** Give a step a new key, and the final step with it. Returns the key it has now. */
+/**
+ * Give a step another name. A step that has a label keeps its key, which the
+ * grants name (AC-4), and gets another label. Else the key follows the name,
+ * and the final step with it. Returns the key it has now.
+ */
 export function renameStep(model: BuilderModel, key: string, text: string): string {
   const step = stepOf(model, key)
+  if (step === undefined || text.trim() === '') return key
+  const name = text.trim().charAt(0).toUpperCase() + text.trim().slice(1)
+  if (labelOf(step) !== undefined) {
+    step.raw = { ...step.raw, label: name }
+    return key
+  }
   const others = model.steps.filter((entry) => entry !== step).map((entry) => entry.key)
-  const next = keyFrom(text, others)
-  if (step === undefined || next === '') return key
+  const next = keyFrom(text.trim().toLowerCase(), others)
+  if (next === '') return key
+  if (wordsOf(next) !== name && name !== stepName(step)) step.raw = { ...step.raw, label: name }
   step.key = next
   if (model.finalStep === key) model.finalStep = next
   for (const entry of model.steps) {
