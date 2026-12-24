@@ -74,10 +74,12 @@ function pressed(keys: string, event: KeyboardEvent): boolean {
 }
 
 if (typeof window !== 'undefined') {
-  // Listens last, so a sequence sees the key before this one.
+  // After every other listener, so a sequence sees the key before this one. A
+  // microtask would run between two listeners.
   window.addEventListener('keydown', (event) => {
-    queueMicrotask(() => {
-      first = typing(event.target) ? undefined : { key: event.key, at: performance.now() }
+    const key = typing(event.target) ? undefined : { key: event.key, at: performance.now() }
+    setTimeout(() => {
+      first = key
     })
   })
 }

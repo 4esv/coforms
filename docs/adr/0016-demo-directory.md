@@ -16,7 +16,7 @@ Every module that read people and groups called the Keycloak client directly, so
 
 The server reads people and groups through one interface, `server/directory.ts`. `identity.provider` chooses who answers: `keycloak`, the default, or `demo`, a directory in PostgreSQL. The demo directory holds what Keycloak would hold: people with a job title, groups, memberships and managers. It holds no domain state, so the log stays the truth and a rebuild does not touch it (I4).
 
-A demo server serves its own sign-in page. It lists the people, and one tap opens a normal cookie session as one of them. The same route switches between people. After that, grants, scopes and the engine decide as in any installation (I8).
+A demo server signs in on the page `/sign-in` of the interface, which reads `GET /api/v1/auth/options`. It lists the people, and one press opens a normal cookie session as one of them. The same route switches between people. After that, grants, scopes and the engine decide as in any installation (I8).
 
 Three rules keep the demo away from real data:
 
