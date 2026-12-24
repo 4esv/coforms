@@ -79,7 +79,9 @@ export function readable(model: BuilderModel): readonly BuilderField[] {
 
 /** The first comparison that a new condition offers. */
 export function firstCondition(model: BuilderModel, without?: string): Condition {
-  const field = readable(model).find((entry) => entry.key !== without)
+  const others = readable(model).filter((entry) => entry.key !== without)
+  // A choice has a value to start with; a text would compare with nothing.
+  const field = others.find((entry) => firstValue(entry) !== '') ?? others[0]
   return { kind: 'compare', op: '==', left: field?.key ?? 'context.step', right: firstValue(field) }
 }
 
