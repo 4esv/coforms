@@ -477,13 +477,22 @@ await step('missing answers on a phone', async () => {
     await settled(page)
     const button = main.locator('[data-show-missing]')
     await button.waitFor()
+    // The box that would end the words with dots is as wide as they are.
     const cut = await button.evaluate((one) => {
+      const text = document.createTreeWalker(one, NodeFilter.SHOW_TEXT).nextNode()
       const words = document.createRange()
-      words.selectNodeContents(one)
-      const { paddingLeft, paddingRight } = getComputedStyle(one)
-      const room =
-        one.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight)
-      return words.getBoundingClientRect().width > room + 1
+      words.selectNodeContents(text)
+      const { width: wide } = words.getBoundingClientRect()
+      for (let box = text.parentElement; box !== one.parentElement; box = box.parentElement) {
+        const style = getComputedStyle(box)
+        const around = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+        const room = around.reduce(
+          (sum, side) => sum - Number.parseFloat(style[side]),
+          box.getBoundingClientRect().width
+        )
+        if (style.overflowX !== 'visible' && wide > room + 0.1) return true
+      }
+      return false
     })
     await shot(page, `phone-${width}-review-missing`)
     assert.equal(cut, false, `the button is cut at ${width} px`)

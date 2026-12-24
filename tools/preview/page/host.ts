@@ -166,7 +166,7 @@ const SAME_PAGE_MS = 2_500
 function moved(url: string): void {
   const { notice } = state
   if (notice === undefined) return
-  if (url.startsWith('/sign-in') || performance.now() - notice.at > SAME_PAGE_MS) {
+  if (pathOf(url).startsWith('/sign-in') || performance.now() - notice.at > SAME_PAGE_MS) {
     set({ notice: undefined })
   }
 }
