@@ -18,7 +18,7 @@ try {
   const page = await browser.newPage()
   page.setDefaultTimeout(30_000)
   // The account button opens a menu, and the menu holds the sign-out.
-  const account = page.locator('.account')
+  const account = page.locator('[data-account]').first()
   const passwordField = page.locator('input[name="password"]')
 
   await page.goto(url)

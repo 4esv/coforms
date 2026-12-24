@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -237,7 +238,7 @@ async function signIn(
   password: string
 ): Promise<void> {
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -297,7 +298,7 @@ test('#244 VT-2 the demo request instance shows the tracker in Chromium', async 
     const page = await context.newPage()
     await signIn(page, publicUrl, sam.email, sam.password)
     await page.goto(
-      `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(request.id)}`
+      `${publicUrl}/classic/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(request.id)}`
     )
     await page.locator('[data-tracker]').waitFor({ timeout: 30_000 })
 
@@ -322,7 +323,7 @@ test('#244 VT-2 the demo request instance shows the tracker in Chromium', async 
     // skipped, with its condition (S05, VT-2).
     const registrar = demoInstance((instance) => instance.step === 'registrar')
     await page.goto(
-      `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(registrar.id)}`
+      `${publicUrl}/classic/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(registrar.id)}`
     )
     await page.locator('[data-tracker]').waitFor({ timeout: 30_000 })
     expect(
@@ -465,7 +466,7 @@ test('#250 VT-2 the tracker and the inbox show the relative due label in Chromiu
 
     // A finished step says nothing of its due time unless it was late (#290).
     await page.goto(
-      `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(done.id)}`
+      `${publicUrl}/classic/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(done.id)}`
     )
     await page.locator('[data-done]').waitFor({ timeout: 30_000 })
     expect(await page.locator('[data-tracker-due]').count()).toBe(0)
@@ -474,7 +475,7 @@ test('#250 VT-2 the tracker and the inbox show the relative due label in Chromiu
     // carries the relative label and keeps the absolute time for the datetime
     // attribute (VT-2).
     await page.goto(
-      `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(registrar.id)}`
+      `${publicUrl}/classic/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(registrar.id)}`
     )
     const trackerDue = page.locator('[data-tracker-step="registrar"] [data-tracker-due]')
     await trackerDue.waitFor({ timeout: 30_000 })
@@ -491,7 +492,7 @@ test('#250 VT-2 the tracker and the inbox show the relative due label in Chromiu
 
     // The open registrar instance is in the starter's Started tab, and the
     // inbox item shows the same relative label (VT-1, VT-2).
-    await page.goto(`${publicUrl}/?inbox=1&tab=started`)
+    await page.goto(`${publicUrl}/classic/?inbox=1&tab=started`)
     const item = page.locator(`[data-inbox-instance="${registrar.id}"]`)
     await item.waitFor({ timeout: 30_000 })
     const inboxDue = item.locator('[data-inbox-due]')

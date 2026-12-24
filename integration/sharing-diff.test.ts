@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createUser, json, keycloakAdminToken, passwordToken, readSession } from './auth.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -143,7 +144,7 @@ function requireSetup(): Setup {
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   const { publicUrl } = requireSetup()
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -273,7 +274,7 @@ test('#264 S02 a preset grants scopes only, the panel answers who can approve, a
   // Dana opens the builder: the sharing panel lists no grant of the flow yet
   // but the ones the creation made, and she grants through the presets.
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-  await page.goto(`${publicUrl}/?flow=${SHARE_SLUG}&builder=1`)
+  await page.goto(`${publicUrl}/classic/?flow=${SHARE_SLUG}&builder=1`)
   await page.locator('[data-share-add]').waitFor({ timeout: 30_000 })
   const share = async (principal: string, step: string, preset: string): Promise<void> => {
     await page.fill('[data-share-principal]', principal)
@@ -354,7 +355,7 @@ test('#264 S02 a preset grants scopes only, the panel answers who can approve, a
   const jordanPage = await context.newPage()
   try {
     await signIn(jordanPage, jordan.username, PASSWORD)
-    await jordanPage.goto(`${publicUrl}/?flow=${SHARE_SLUG}&instance=${instanceId}`)
+    await jordanPage.goto(`${publicUrl}/classic/?flow=${SHARE_SLUG}&instance=${instanceId}`)
     await jordanPage.locator('[data-claim]').waitFor({ timeout: 30_000 })
     await jordanPage.click('[data-claim]')
     await jordanPage.locator('[data-outcome="send_back"]').waitFor({ timeout: 30_000 })
@@ -448,7 +449,7 @@ test('#264 S03 Priya and Dana edit the same draft at the same time, nobody is bl
   // The diff view on Dana's builder page shows the draft against version 1
   // with the author of each change (DF-6, S03).
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-  await page.goto(`${publicUrl}/?flow=${EDIT_SLUG}&builder=1`)
+  await page.goto(`${publicUrl}/classic/?flow=${EDIT_SLUG}&builder=1`)
   await page.locator('[data-diff-change]').first().waitFor({ timeout: 30_000 })
   const changes = page.locator('[data-diff-change]')
   const byPath = new Map<string, string | null>()
@@ -503,7 +504,7 @@ test('#264 S04 Dana publishes a new required field while Sam has a draft open: h
   const samPage = await context.newPage()
   try {
     await signIn(samPage, sam.username, PASSWORD)
-    await samPage.goto(`${publicUrl}/?flow=${LIVE_SLUG}&instance=${instanceId}`)
+    await samPage.goto(`${publicUrl}/classic/?flow=${LIVE_SLUG}&instance=${instanceId}`)
     const notice = samPage.locator('[data-form-changed]')
     await notice.waitFor({ timeout: 30_000 })
     expect(await notice.textContent()).toBe('This form changed. One new field needs your answer.')
@@ -516,7 +517,7 @@ test('#264 S04 Dana publishes a new required field while Sam has a draft open: h
 
   // The difference from version 1 to version 2 shows the new field (DF-6).
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-  await page.goto(`${publicUrl}/?flow=${LIVE_SLUG}&builder=1`)
+  await page.goto(`${publicUrl}/classic/?flow=${LIVE_SLUG}&builder=1`)
   await page.locator('[data-diff-show]').waitFor({ timeout: 30_000 })
   await page.selectOption('[data-diff-from]', '1')
   await page.selectOption('[data-diff-to]', '2')

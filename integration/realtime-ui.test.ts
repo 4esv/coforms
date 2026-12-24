@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { passwordToken } from './auth.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -124,7 +125,7 @@ function demoUser(role: string): DemoUser {
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   const { publicUrl } = requireSetup()
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -142,7 +143,7 @@ test('#260 RT-1 RT-2 the page shows Live, names the other viewer, and re-reads a
   const request = seed.instances?.find((entry) => entry.step === 'advisor')
   if (slug === undefined || request === undefined)
     throw new Error('the seed has no advisor request')
-  const url = `${publicUrl}/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(request.id)}`
+  const url = `${publicUrl}/classic/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(request.id)}`
 
   const samContext = await browser.newContext()
   const okaforContext = await browser.newContext()

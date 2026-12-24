@@ -284,7 +284,7 @@ test('#72 ID-4 a browser sign-in records the group ids of the directory', async 
     await page.fill('#username', email)
     await page.fill('#password', PASSWORD)
     await page.click('#kc-login')
-    await page.locator('.app-header').waitFor({ timeout: 30_000 })
+    await page.locator('[data-account]').first().waitFor({ timeout: 30_000 })
     const session = await page.request.get(`${publicUrl}/api/v1/session`)
     const { principal } = (await session.json()) as SessionView
     expect(principal).toMatchObject({ id: visitor.id, groups: [group] })

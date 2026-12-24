@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
+import { classicPage } from './classic.js'
 import {
   databaseUrlForRun,
   freePort,
@@ -163,7 +164,7 @@ async function signIn(
   password: string
 ): Promise<void> {
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -201,7 +202,7 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
   const sam = castMember('starter')
   const advisorInstance = seed.instances?.find((instance) => instance.step === 'advisor')
   if (advisorInstance === undefined) throw new Error('the demo seed has no advisor instance')
-  const taskUrl = `${publicUrl}/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(advisorInstance.id)}`
+  const taskUrl = `${publicUrl}/classic/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(advisorInstance.id)}`
 
   // Okafor claims the advisor task, then the page offers Send back with the
   // earlier steps the read names (S11, WF-3).

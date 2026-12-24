@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -259,7 +260,7 @@ async function signIn(
   password: string
 ): Promise<void> {
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -485,7 +486,7 @@ test('#246 S15 VT-5 Chromium shows the timeline, the tracker times and the toggl
     const page = await context.newPage()
     await signIn(page, publicUrl, priya.email, priya.password)
     await page.goto(
-      `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(instance.id)}`
+      `${publicUrl}/classic/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(instance.id)}`
     )
     await page.locator('[data-timeline]').waitFor({ timeout: 30_000 })
     await expect.poll(async () => page.locator('[data-timeline-seq]').count()).toBe(ownEvents)
