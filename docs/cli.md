@@ -87,6 +87,8 @@ coforms grant list flow:course-overload
 | `coforms instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]` | The submissions you may read, the longest waiting first: the ID, the flow, the starter, the step, who it waits on and for how long. The states are `waiting`, `unclaimed`, `overdue`, `unroutable`, `done`, `withdrawn`, `cancelled` and `draft` (your own). |
 | `coforms instance show <id>` | The instance as the current step sees it: values, status line, tracker. |
 | `coforms instance timeline <id> [--with-changes]` | The timeline; `--with-changes` adds the configuration changes in order. |
+| `coforms instance comments <id>` | The conversation on the submission, as you may read it. |
+| `coforms instance comment <id> "<text>" [--about field:<key>\|step:<key>] [--reply-to <comment>] [--private]` | Comments on it. `@Priya Raman` in the text names a person who may read the submission and sends them an email. `--private` keeps the comment to the people who decide: the starter does not see it. |
 | `coforms instance withdraw <id> --reason <text>` | Withdraws your own submission. |
 | `coforms instance cancel <id> --reason <text>` | Cancels a submission; it needs `instance.cancel`. |
 | `coforms instance undo <id>` | Undoes the withdrawal or the cancellation of the instance, so it reopens at the step it was closed at. |

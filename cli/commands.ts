@@ -440,7 +440,7 @@ function printHelp(): void {
       'Story commands (through the server; sign in first):',
       '  login [--server <url>] [--username <name> --password <secret> | --as <demo person>], logout',
       '  grant add|list|revoke',
-      '  instance list|start|edit|submit|show|timeline|withdraw|cancel|undo',
+      '  instance list|start|edit|submit|show|timeline|comment|comments|withdraw|cancel|undo',
       '  task list|show|claim|complete|decide|takeover|release|reassign',
       '  undo <event-seq> --instance <id> --reason <text>',
       '  log [--instance <id>] [--limit <n>]',
