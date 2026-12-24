@@ -58,6 +58,8 @@ export interface FieldProps {
   readonly names?: Readonly<Record<string, string>> | undefined
   /** The title of the section says the same as the label of the rows. */
   readonly titled?: boolean
+  /** Another field of the same part says the total of these rows (`totalIsStated`). */
+  readonly totalStated?: boolean
 }
 
 /**
@@ -152,6 +154,7 @@ function ControlOf(props: FieldProps): ReactNode {
           label={field.label}
           currency={field.currency}
           names={props.names}
+          totalStated={props.totalStated === true}
         />
       </div>
     )
@@ -347,6 +350,7 @@ function ControlOf(props: FieldProps): ReactNode {
           onChange={onChange}
           error={error}
           titled={props.titled === true}
+          totalStated={props.totalStated === true}
         />
       )
   }

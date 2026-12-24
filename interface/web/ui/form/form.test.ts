@@ -13,7 +13,7 @@ import {
   readByRules,
   routeAhead,
 } from './model.js'
-import { columnsOf, filledRows, labelledColumns, rowsOf, totalsOf } from './rows.js'
+import { columnsOf, filledRows, labelledColumns, rowsOf, totalIsStated, totalsOf } from './rows.js'
 
 const definition = travel.definition({
   user: (key: string) => key,
@@ -131,6 +131,24 @@ test('a quantity and a unit price give an amount for each row and a total', () =
     total: 40.28,
   })
   expect(filledRows(rows)).toHaveLength(2)
+})
+
+test('the total of the rows is said once when an amount of the same part says it', () => {
+  const lines = { key: 'lines', label: 'Lines: description, quantity and unit price' }
+  const value = [
+    { description: 'Workstation', quantity: 24, unit_price: 2340 },
+    { description: 'Monitor', quantity: 24, unit_price: 268 },
+  ]
+  const part = (total: number | null) => [
+    { control: 'repeating', value },
+    { control: 'money', value: total },
+  ]
+  expect(totalIsStated(lines, value, part(62_592))).toBe(true)
+  // Nobody typed the total yet, or it is another one: the sum of the rows helps.
+  expect(totalIsStated(lines, value, part(null))).toBe(false)
+  expect(totalIsStated(lines, value, part(62_000))).toBe(false)
+  expect(totalIsStated(lines, value, [{ control: 'number', value: 62_592 }])).toBe(false)
+  expect(totalIsStated({ key: 'notes', label: 'Notes' }, ['A'], part(0))).toBe(false)
 })
 
 test('WF-1 the steps ahead follow the answers', () => {

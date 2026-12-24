@@ -41,6 +41,8 @@ export interface RowsFieldProps {
   readonly error?: string | undefined
   /** The section around it has the same title, so the label is for a screen reader only. */
   readonly titled?: boolean
+  /** A field of the same part says the total of the rows. */
+  readonly totalStated?: boolean
 }
 
 export function RowsField(props: RowsFieldProps): ReactNode {
@@ -54,7 +56,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
   // The first row stands ready. It is an answer only when somebody types in it.
   const rows = held.length === 0 ? [blankRow(columns)] : held
   const totals = totalsOf(columns, rows)
-  const money = (value: number): string => amount(value, field.currency, { exact: true })
+  const money = (value: number): string => amount(value, field.currency)
 
   const write = (next: readonly Row[]): void =>
     onChange(
@@ -266,7 +268,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
             data-add-row={field.key}
             onClick={add}
           />
-          {totals === undefined || held.length === 0 ? null : (
+          {totals === undefined || held.length === 0 || props.totalStated === true ? null : (
             <output className={css.total} data-rows-total={field.key}>
               <span>Total of the rows</span>
               <span className="tnum">{money(totals.total)}</span>

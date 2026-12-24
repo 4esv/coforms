@@ -9,6 +9,7 @@ import type { JsonValue } from '../../../app/form.js'
 import { Field, type FieldMode, Fields, labelOf, type SavedState } from './Field.js'
 import css from './form.module.css'
 import type { FormState, SectionState, Values } from './model.js'
+import { totalIsStated } from './rows.js'
 
 export const sectionAnchor = (key: string): string => `section-${key}`
 const fieldAnchor = (key: string): string => `field-${key}`
@@ -81,6 +82,17 @@ export function FormSections(props: FormSectionsProps): ReactNode {
               field.control === 'repeating' &&
               section.title !== '' &&
               labelOf(field) === section.title
+            }
+            totalStated={
+              field.control === 'repeating' &&
+              totalIsStated(
+                field,
+                props.values[field.key] ?? field.value,
+                section.fields.map(({ key, control, value }) => ({
+                  control,
+                  value: props.values[key] ?? value,
+                }))
+              )
             }
           />
           {props.under?.(field.key)}

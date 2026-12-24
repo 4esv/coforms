@@ -11,7 +11,14 @@ import { usePeople } from '../lib/session.js'
 import { amount, humanize } from '../lib/words.js'
 import css from './answers.module.css'
 import { fileOf, sizeWords, useFiles } from './form/files.js'
-import { columnsOf, filledRows, labelledColumns, rowsOf, totalsOf } from './form/rows.js'
+import {
+  columnsOf,
+  filledRows,
+  labelledColumns,
+  rowsOf,
+  totalIsStated,
+  totalsOf,
+} from './form/rows.js'
 import { FileIcon } from './icons.js'
 import { SignatureView } from './signature.js'
 import { Person } from './status.js'
@@ -26,13 +33,12 @@ const blank = (value: JsonValue | undefined): boolean =>
 export function answerWords(
   value: JsonValue | undefined,
   control?: Control,
-  currency?: string,
-  exact = false
+  currency?: string
 ): string {
   if (value === undefined || value === null) return ''
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'number')
-    return control === 'money' ? amount(value, currency, { exact }) : value.toLocaleString()
+    return control === 'money' ? amount(value, currency) : value.toLocaleString()
   if (typeof value === 'string') return control === 'yes-no' ? humanize(value) : value
   if (Array.isArray(value)) return value.map((entry) => answerWords(entry as JsonValue)).join(', ')
   // A file with a content (FM-1): its name says it.
@@ -68,6 +74,8 @@ export function AnswerValue(props: {
   readonly label?: string | undefined
   /** The names that the read carries. */
   readonly names?: Readonly<Record<string, string>> | undefined
+  /** Another answer of the same part says the total of these rows. */
+  readonly totalStated?: boolean
 }): ReactNode {
   const { control, value, names } = props
   const { nameOf } = usePeople()
@@ -88,7 +96,14 @@ export function AnswerValue(props: {
     case 'signature':
       return <SignatureView value={value} names={names} />
     case 'repeating':
-      return <Rows value={value} label={props.label ?? ''} currency={props.currency} />
+      return (
+        <Rows
+          value={value}
+          label={props.label ?? ''}
+          currency={props.currency}
+          totalStated={props.totalStated === true}
+        />
+      )
     default:
       return <span className="tnum">{answerWords(value, control, props.currency)}</span>
   }
@@ -150,6 +165,7 @@ function Rows(props: {
   readonly value: JsonValue | undefined
   readonly label: string
   readonly currency: string | undefined
+  readonly totalStated: boolean
 }): ReactNode {
   const { value, label, currency } = props
   const rows = filledRows(rowsOf(value))
@@ -189,26 +205,23 @@ function Rows(props: {
                   {answerWords(
                     row[column.key],
                     column.kind === 'money' ? 'money' : undefined,
-                    currency,
-                    true
+                    currency
                   )}
                 </td>
               ))}
               {totals?.amounts === undefined ? null : (
-                <td data-number="">
-                  {amount(totals.amounts[index] ?? 0, currency, { exact: true })}
-                </td>
+                <td data-number="">{amount(totals.amounts[index] ?? 0, currency)}</td>
               )}
             </tr>
           ))}
         </tbody>
-        {totals === undefined || rows.length < 2 ? null : (
+        {totals === undefined || rows.length < 2 || props.totalStated ? null : (
           <tfoot>
             <tr>
               <th scope="row" colSpan={last - 1}>
                 Total of the rows
               </th>
-              <td data-number="">{amount(totals.total, currency, { exact: true })}</td>
+              <td data-number="">{amount(totals.total, currency)}</td>
             </tr>
           </tfoot>
         )}
@@ -262,6 +275,10 @@ export function Answers(props: {
                   field={answer.key}
                   currency={answer.currency}
                   names={props.names}
+                  totalStated={
+                    answer.control === 'repeating' &&
+                    totalIsStated(answer, answer.value, props.answers)
+                  }
                 />
                 {answer.end}
               </dd>

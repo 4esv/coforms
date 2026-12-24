@@ -240,7 +240,11 @@ function writeAnswers(paper: Paper, input: InstancePdfInput, nameOf: NameOf): vo
       if (field.control === 'repeating') {
         flush()
         const table = tableOf(label, value)
-        writeRows(paper, table, field, table.title !== section.title)
+        // One of the two is enough when an amount of the section says the total of the rows.
+        const stated = section.fields.some(
+          ({ key, control }) => control === 'money' && view.values[key] === table.total
+        )
+        writeRows(paper, table, field, { named: table.title !== section.title, summed: !stated })
         continue
       }
       if (field.control === 'signature') {
@@ -304,7 +308,12 @@ function groupBySection(
 }
 
 /** A repeating section as a table, with the amount of each row and the total. */
-function writeRows(paper: Paper, table: RowTable, field: ViewField, named: boolean): void {
+function writeRows(
+  paper: Paper,
+  table: RowTable,
+  field: ViewField,
+  { named, summed }: { readonly named: boolean; readonly summed: boolean }
+): void {
   const { columns, rows, amounts, total } = table
   paper.room(60)
   if (named) {
@@ -325,7 +334,7 @@ function writeRows(paper: Paper, table: RowTable, field: ViewField, named: boole
       ...(amounts === undefined ? [] : [money(amounts[index])]),
     ],
   }))
-  if (total !== undefined && rows.length > 1) {
+  if (total !== undefined && summed && rows.length > 1) {
     const sum =
       amounts === undefined ? columns.findIndex(({ kind }) => kind === 'money') : columns.length
     const cells = Array.from({ length: columns.length + (amounts === undefined ? 0 : 1) }, () => '')

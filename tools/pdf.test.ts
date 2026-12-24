@@ -233,6 +233,27 @@ test('#OU-1 FM-1 rows are a table that goes on over the pages, with amounts and 
   })
 })
 
+test('#OU-1 FM-1 an amount under the rows that says their total is there once', async () => {
+  const lines = { key: 'lines', control: 'repeating' as const, label: 'Items', currency: 'USD' }
+  const total = { key: 'total', control: 'money' as const, label: 'Total', currency: 'USD' }
+  const text = (sum: number): Promise<string> =>
+    textOf(
+      renderInstancePdf({
+        ...input,
+        view: {
+          ...view(),
+          fields: [lines, total],
+          values: { lines: [{ cost: 3 }, { cost: 4 }], total: sum },
+          required: [],
+          visible: ['lines', 'total'],
+        },
+      })
+    )
+  expect((await text(7)).match(/\$7\.00/g)).toHaveLength(1)
+  // Another amount is no total of these rows, so both stand there.
+  expect(await text(9)).toMatch(/\$7\.00.*\$9\.00/)
+})
+
 test('#OU-1 VT-8 the conversation stands at the end, an answer under its comment', async () => {
   const comment = {
     seq: 5,

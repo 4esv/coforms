@@ -130,3 +130,21 @@ export function totalsOf(
   const total = Math.round(amounts.reduce((sum, amount) => sum + amount, 0) * 100) / 100
   return { column: price.key, amounts: perUnit ? amounts : undefined, total }
 }
+
+/**
+ * Whether another amount of the same part of the form says the total of these
+ * rows already: a purchase has a "Total" under its line items, and one of the
+ * two is enough. While they differ, both show.
+ */
+export function totalIsStated(
+  rows: Pick<FormField, 'key' | 'label'>,
+  value: JsonValue | undefined,
+  part: readonly { readonly control: string; readonly value: JsonValue | undefined }[]
+): boolean {
+  const filled = filledRows(rowsOf(value))
+  const totals = totalsOf(columnsOf(rows, filled), filled)
+  return (
+    totals !== undefined &&
+    part.some((field) => field.control === 'money' && field.value === totals.total)
+  )
+}

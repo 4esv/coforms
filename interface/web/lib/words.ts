@@ -261,19 +261,11 @@ export function dueInSentence(dueAt: number, now: number): string {
   return tone === 'neutral' ? `due ${text}` : text.replace(/^Due/, 'due')
 }
 
-/** An amount: "$4,345" or "$84.50" when the form names a currency, else two decimals alone. */
-export function amount(
-  value: number,
-  currency?: string,
-  options: { readonly exact?: boolean } = {}
-): string {
-  if (currency === undefined) return moneyValue(value)
-  return value.toLocaleString(undefined, {
-    style: 'currency',
-    currency,
-    trailingZeroDisplay: options.exact === true ? 'auto' : 'stripIfInteger',
-  })
-}
+/** An amount, always with its cents: "$4,345.00" when the form names a currency, else "4,345.00". */
+export const amount = (value: number, currency?: string): string =>
+  currency === undefined
+    ? moneyValue(value)
+    : value.toLocaleString(undefined, { style: 'currency', currency })
 
 /** "2 comments, 1 new": all of them, as the request counts them, and the ones to read. */
 export const commentWords = (row: {
