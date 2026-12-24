@@ -136,6 +136,18 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 
 ### Fixed
 
+- An optional answer that a person took back no longer stops a submit: a null is no answer, so its form is not checked, and a required field still says that it is required (FM-4).
+- A read-only field of the request form keeps the value the server set on it through a submit, and a start or a draft edit cannot write it (FM-3, FM-6).
+- A `field:` target reads the values the submit or the completion records: a person named at a completion receives the next step, and a draft value of a later step picks nobody (AS-1, FM-3, FM-7).
+- The task page keeps what an action did, such as Claimed with its Undo, when the change also reaches the page over the channel (RT-1, WF-5).
+- A submit records and checks only what the request form may write: a field of a later step that a start or a draft edit carried is dropped, and a value the draft holds is validated like a submitted one (FM-3, FM-4, I8).
+- A dry run opened right after a publish offers the version just published (DR-1, DF-2).
+- A team cannot take a name that reads as a user or group id, and a team already so named grants its members nothing (AS-6, AC-1, ID-4).
+- A deprovision signs the person out: their open browser sessions are revoked (ID-5).
+- The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).
+- A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).
+- Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
+- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - A start on the id of an existing submission is refused. It used to take the other person's place in every list, with their values gone (#293, I4, I8).
 - A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).
 - Two actions on one instance at the same moment no longer both land on the same state: the server appends an operation only if the instance has no newer event than the one the engine decided on, and otherwise decides again. Two people who claimed a task at once could both be told that they hold it (#293, I5, AS-2).

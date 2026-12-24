@@ -297,6 +297,18 @@ test('#256 a submit validates the request form, routes and notifies the assignee
   ])
 })
 
+test('FM-4 an optional answer that the starter took back is no answer, and a required one is missing', async () => {
+  const { submitInstance } = await draftModule()
+  const started = startInstance(flow, 'inst-1', {}, SAM, deps('op-1', 1), resolve, grants)
+  const context = { flow: SLUG, definition, resolve, grants, owner: LEE }
+  const cleared = { summary: 'three', overload_credits: null, urgent: false }
+  const submitted = submitInstance(started.instance, SAM, cleared, 0, context, deps('op-2', 2))
+  expect(submitted.accepted).toBe(true)
+  const missing = { ...cleared, summary: null }
+  const refused = submitInstance(started.instance, SAM, missing, 0, context, deps('op-2', 2))
+  expect(refused.errors).toEqual([{ path: 'summary', message: 'is required' }])
+})
+
 test('#256 a submit of a one-step flow finishes the instance (WF-1)', async () => {
   const { submitInstance } = await draftModule()
   const single = parse(`{
