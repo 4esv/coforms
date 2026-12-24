@@ -92,17 +92,22 @@ A permission that you gave is not undone this way. Remove it in the builder.
 
 ## What an email says
 
-An email names the form, who sent it and what is asked, when it is due, and holds one link. It never holds an answer from the form. An administrator sees every kind of email with a preview on the **Emails** tab of Activity. The templates read these variables:
+The subject line says what is needed, the number and the subject of the request, and the day it is due: "Approval needed: REQ-1323 Records Specialist, due Jan 2". The email then says who asks or who acted, quotes what that person wrote, gives the facts, and has one button and the same address as text. At the end it says why you get it and links to your preferences, where you choose which kinds you want. Every time is in the time zone of the organization.
+
+An email holds two things from the form. One is the subject of the request, as you see it in the product. The other is the answers that the form names in [`emailFields`](flow-files.md), such as a total, and only the ones that your steps show you. All other answers stay in the product. An administrator sees every kind of email with a preview on the **Emails** tab of Activity. The templates read these variables:
 
 | Variable | Is |
 |---|---|
-| `form`, `number` | The title of the form and the number of the submission. |
+| `form`, `number`, `subject` | The title of the form, the number of the submission, and what it is about. |
 | `starter` | Who sent it. |
 | `step` | The step that the message is about. |
 | `actor` | Who sent it back, took it over, closed it or undid it. |
 | `comment`, `reason` | What that person wrote. |
-| `due` | When the step is due, in UTC. |
-| `answers` | What the step may answer, such as Approve or Send back. |
+| `due` | When the step is due, in the time zone of the organization. |
+| `answers` | What the step may answer, such as Approve or Return for changes. |
+| `fields` | The answers that the form names in `emailFields`. |
+| `result`, `outcome` | How the request ended, and what the last person chose. |
+| `undone` | The action that somebody undid. |
 | `link` | The page of the submission. |
 
 ## From a terminal

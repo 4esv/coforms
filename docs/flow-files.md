@@ -53,6 +53,16 @@ A `$schema` key in the flow file itself would not last: it is no part of the flo
 
 Lists, the inbox, search and notifications show it. A reader sees only the answers that they may read. Without a `title`, the title of the form and the first text answer make the subject.
 
+## The answers in an email
+
+`emailFields` names one to six fields whose answers an email may hold, in the order that it shows them:
+
+```json
+{ "schemaVersion": 2, "emailFields": ["total", "department"], "steps": [] }
+```
+
+A person who has to act gets them in the email when their steps show these fields. Without `emailFields`, an email holds the subject and no other answer. An email stays in a mailbox, so name only what decides ([ADR 0034](adr/0034-what-an-email-holds.md)).
+
 ## Dry run
 
 ```text

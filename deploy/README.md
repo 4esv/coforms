@@ -25,6 +25,8 @@ public URL. It reads `.env` and the `COFORMS_*` variables of the environment.
 | `COFORMS_ADMIN_PASSWORD` | `admin-dev-password` |
 | `COFORMS_SMTP_URL` | `smtp://127.0.0.1:1025`, the Mailpit of the stack |
 | `COFORMS_MAIL_FROM` | `coforms@localhost` |
+| `COFORMS_ORGANIZATION` | empty |
+| `COFORMS_TIME_ZONE` | `UTC` |
 | `COFORMS_DIRECTORY_SYNC_SECONDS` | `300` |
 
 `make worker` runs the worker against the same configuration, and `make doctor`

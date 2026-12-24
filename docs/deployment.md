@@ -33,6 +33,8 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `COFORMS_ORGANIZATION` | empty | The name of your organization, as emails and printed requests show it. |
+| `COFORMS_TIME_ZONE` | `UTC` | The time zone of your organization, by its IANA name, such as `America/New_York`. Emails and printed requests show their times in it. |
 | `COFORMS_PUBLIC_URL` | `http://localhost:8080` | The URL people open. Sign-in returns to it. |
 | `COFORMS_HTTP_PORT` | `8080` | The published port of the server. |
 | `COFORMS_DATABASE_URL` | `postgres://coforms:coforms@postgres:5432/coforms` | The store. |

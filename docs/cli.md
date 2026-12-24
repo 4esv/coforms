@@ -12,7 +12,7 @@ These read the configuration file, the `COFORMS_*` environment and the flags; a 
 
 | Command | Does |
 |---|---|
-| `coforms init --admin-email <email> --admin-password <password> [--config <path>] [--smtp-url <url>] [--mail-from <address>] [--no-serve] [--no-open]` | Writes the configuration, creates the database, migrates, creates the first administrator and serves. |
+| `coforms init --admin-email <email> --admin-password <password> [--config <path>] [--smtp-url <url>] [--mail-from <address>] [--organization <name>] [--time-zone <zone>] [--no-serve] [--no-open]` | Writes the configuration, creates the database, migrates, creates the first administrator and serves. |
 | `coforms serve [--auto-migrate]` | Serves the public URL: the interface at the root and the API under `/api/v1`. |
 | `coforms migrate [--status]` | Applies the pending schema migrations and reports the ones it applied; `--status` lists applied and pending. |
 | `coforms worker` | Delivers the outbox through SMTP with retries and backoff, makes the [connector calls](connectors.md), fires due timers, and runs the scheduled directory sync. |

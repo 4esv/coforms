@@ -963,15 +963,16 @@ paths:
         the same `mayRead` authorization answers 403 to a principal that may
         not read the instance, and the form holds only the fields the step
         makes visible and only the values the actor may read (FM-3, I8). The
-        tracker states and the instance's timeline are the step history
-        (VT-2, VT-5, I4), and a connector call shows its operation, time and
-        outcome and never a response body (I13). The current step is the
+        page holds the number, the subject and the status, who decided what
+        and when (VT-2, VT-5, I4), the signatures and the comments that
+        everybody in the request can read (VT-8), and no id, key or call.
+        The current step is the
         default; `step` renders the form of another step of the pinned
         definition with the same rules, while the history stays the
         instance's. A person prints the steps they have: the request form for
         the starter, each step they were an assignee, a holder or a decider
-        of, and every step with `instance.read` on the flow (ADR 0021). The response is a PDF with a filename that names the
-        instance and the step. A cleared or unknown instance answers 404 and
+        of, and every step with `instance.read` on the flow (ADR 0021). The response is a PDF with a filename of the
+        number, such as `REQ-1323.pdf`, and of the step that `step` names. A cleared or unknown instance answers 404 and
         an unknown step answers 404.
       parameters:
         - name: instanceId
@@ -1880,8 +1881,10 @@ paths:
         One template per event type that SE-2 names (task assigned, sent
         back, taken over, withdrawn or cancelled, undone, reminder,
         escalation, unroutable), each with the variables it reads and a
-        preview rendered from a sample at the `review` step. The read
-        requires `org.grants` on `org` (I8). A template reads no form value.
+        preview rendered from a sample. `send-reassigned` is the assignment
+        that somebody gave to the reader. The read requires `org.grants` on
+        `org` (I8). An email holds the subject of the request as its reader
+        sees it, and the answers that the form names in `emailFields`.
       responses:
         '200':
           description: The templates
@@ -6039,12 +6042,12 @@ components:
           description: The effect the template renders, such as send-assignment.
         label:
           type: string
-          description: The template in words, such as "Task assigned".
+          description: The template in words, such as "Request assigned".
         variables:
           type: array
           items:
             type: string
-          description: The payload keys the template reads, such as step, comment, reason, actor, link.
+          description: What the template fills in, such as step, comment, reason, actor, link.
         preview:
           $ref: '#/components/schemas/MailPreview'
     MailPreview:

@@ -92,4 +92,4 @@ The server validates each submission against the published version the instance 
 
 ## Printing
 
-**Print / PDF** on a submission (`/api/v1/instances/<id>/pdf`) shows it as the current step does, with the same visibility rules as the page. It shows each signature with the person, the time, the statement, the start of the hash and the result of the check.
+**Print / PDF** on a submission (`/api/v1/instances/<id>/pdf`) shows it as the current step does, with the same visibility rules as the page: the subject, the status and the facts, the answers in their sections, rows as a table with their total, the approvals with person, outcome and date, the signatures and the comments that everybody in the request can read. A signature stands with the person, the time, the statement, the start of the hash and the result of the check. Each page names the request, and the foot says who printed it and when, in the time zone of the organization. A name prints in Latin, Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Chinese, Japanese and Korean script.
