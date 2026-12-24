@@ -1,0 +1,50 @@
+$ pnpm build:web -> 0
+       16.20 kB │ gzip:   6.09 kB
+interface/dist/assets/FormReportPage-Dv0BeA0i.js                      19.91 kB │ gzip:   6.76 kB
+interface/dist/assets/PermissionsTab-CEBB-WnR.js                      20.12 kB │ gzip:   7.28 kB
+interface/dist/assets/RequestsPage-qr2UQktb.js                        30.61 kB │ gzip:  11.12 kB
+interface/dist/assets/OverviewPage-6XSurkzv.js                        32.45 kB │ gzip:  11.47 kB
+interface/dist/assets/builder-1L5_0D_i.js                             36.88 kB │ gzip:  13.71 kB
+interface/dist/assets/WorkflowTab-CCsbaabP.js                         41.85 kB │ gzip:  14.25 kB
+interface/dist/assets/FieldsTab-E5EKpNm5.js                           50.46 kB │ gzip:  15.51 kB
+interface/dist/assets/session-oZJ3_bwK.js                             57.50 kB │ gzip:  17.47 kB
+interface/dist/assets/RequestView-BogLWFvg.js                         58.23 kB │ gzip:  18.87 kB
+interface/dist/assets/index-CN7IIH2Q.js                               92.93 kB │ gzip:  28.90 kB
+interface/dist/assets/library-Ba7SpUfX.js                          1,828.18 kB │ gzip: 597.22 kB
+
+[32m✓ built in 1.14s[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+$ node cli/main.ts demo prepare -> 0
+loaded the demo
+
+$ node tools/pictures.mjs http://localhost:8090 /tmp/shots -> 0
+sign-in-light.webp 53 kB
+sign-in-dark.webp 50 kB
+inbox-light.webp 103 kB
+inbox-dark.webp 98 kB
+requests-light.webp 142 kB
+requests-dark.webp 134 kB
+request-light.webp 79 kB
+request-dark.webp 75 kB
+decide-light.webp 49 kB
+decide-dark.webp 46 kB
+committee-light.webp 56 kB
+committee-dark.webp 52 kB
+new-request-light.webp 42 kB
+new-request-dark.webp 39 kB
+fields-light.webp 55 kB
+fields-dark.webp 53 kB
+workflow-light.webp 45 kB
+workflow-dark.webp 43 kB
+report-light.webp 68 kB
+report-dark.webp 64 kB
+
+without a key: http://localhost:8090/sign-in?returnTo=%2Finbox Enter the access key
+with the link: http://localhost:8090/sign-in?returnTo=%2F Choose a person
+requests whose Referer held the key: 0
+signed in at http://localhost:8090/inbox
