@@ -1,0 +1,50 @@
+build 0   7.87 kB
+interface/dist/assets/RequestPage-DnV3c8Ye.js                         35.13 kB │ gzip:  11.52 kB
+interface/dist/assets/index-CHSKu_Fu.js                               73.02 kB │ gzip:  23.08 kB
+interface/dist/assets/library-Bis3HF5x.js                          1,593.41 kB │ gzip: 521.31 kB
+
+[32m✓ built in 1.14s[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0  http://localhost:8090/?flow=exhibit-proposal
+  Purchase over 250 http://localhost:8090/?flow=purchase-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 58 (20 open, 33 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+14 people
+CoForms Administrator Administrator admin=true 0 items
+Ingrid Solheim Director admin=false 3 items
+Marcus Adeyemi Head of Exhibits and Collections admin=false 1 items
+Rosalind Pike Head of Finance admin=false 4 items
+Tomasz Zielinski Head of Facilities and Safety admin=false 7 items
+Priyanka Deshmukh Head of Learning and Visitors admin=false 2 items
+Dilys Morgan Office Manager admin=true 1 items
+Owen Trask Visitor Services Supervisor admin=false 2 items
+Yusuf Karaca Exhibit Designer admin=false 0 items
+Hana Watabe Curator of Earth Sciences admin=false 2 items
+Leilani Kahale Schools Programme Officer admin=false 0 items
+Beatriz Navarro Finance Officer admin=false 2 items
+Kofi Mensah Workshop Technician admin=false 6 items
+Arjun Pillai Front of House Assistant admin=false 1 items
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests/ef91de59-b081-4dd1-a382-ca8606557fd8 Failed to load resource: the server responded with a status of 409 (Conflict)
+console http://localhost:8090/requests/nothing-here Failed to load resource: the server responded with a status of 404 (Not Found)
+dev build 0 00 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done
