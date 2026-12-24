@@ -1908,6 +1908,53 @@ q.quote {
   text-decoration: line-through;
 }
 
+/* The change feed: days, with one line for what nobody did by hand. */
+.feed {
+  display: grid;
+  gap: 20px;
+}
+
+.feed[aria-busy="true"]:not(:empty) {
+  opacity: 0.6;
+}
+
+.feed-day > h2 {
+  margin-bottom: 4px;
+  font-size: var(--body);
+}
+
+.feed-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feed-tools > select {
+  flex: 0 1 260px;
+}
+
+.feed-raw,
+.feed-raw > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed summary {
+  cursor: pointer;
+}
+
+.timeline .timeline {
+  margin-top: 8px;
+}
+
+.avatar-none {
+  background: none;
+  border: 1px dashed var(--line-strong);
+}
+
 .undo-form {
   max-width: 420px;
   gap: 8px;
@@ -2004,11 +2051,23 @@ q.quote {
   border-top: 1px solid var(--line);
 }
 
-.template pre {
-  margin: 0;
+.template-mail {
   padding: 12px;
   background: var(--panel);
   border-radius: var(--radius);
+}
+
+.template-subject {
+  font-weight: 600;
+}
+
+.template pre {
+  margin: 8px 0 0;
+  padding: 0;
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: none;
 }
 
 /* ---- The builder and its panels (S01 to S05) --------------------------- */
@@ -2087,7 +2146,8 @@ td {
   background: var(--panel);
 }
 
-.sub-chip[aria-current="true"] {
+.sub-chip[aria-current="true"],
+.sub-chip[aria-pressed="true"] {
   border-color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--ink);
 }
