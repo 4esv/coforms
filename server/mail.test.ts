@@ -20,14 +20,27 @@ test('#240 SE-2 the assignment template carries the recipient, the step and the 
       payload: { to: 'principal-1', step: 'advisor' },
       instanceId: 'instance-1',
       flowSlug: 'course overload',
+      facts: {
+        form: 'Course Overload',
+        starter: 'Sam Rivera',
+        dueAt: Date.UTC(2027, 0, 15, 17),
+        outcomes: ['approve', 'send_back'],
+      },
     },
     PUBLIC_URL
   )
   expect(mail.to).toBe('okafor@example.test')
-  expect(mail.subject).toBe('coforms: task assigned (advisor)')
-  expect(mail.text).toContain('advisor step')
-  expect(mail.text).toContain(
-    'https://forms.example.test/app/?flow=course%20overload&instance=instance-1'
+  expect(mail.subject).toBe('Your turn: Course Overload from Sam Rivera (Advisor)')
+  expect(mail.text).toBe(
+    [
+      'Course Overload No. 0001 waits for you at the Advisor step.',
+      '',
+      'From: Sam Rivera',
+      'Due: Friday 15 January, 17:00 UTC',
+      'Your answer: Approve or Send back',
+      '',
+      'Open No. 0001: https://forms.example.test/app/?flow=course%20overload&instance=instance-1',
+    ].join('\n')
   )
   expect(mail.html).toContain('course%20overload&amp;instance=instance-1')
 })
@@ -44,7 +57,7 @@ test('#240 SE-2 the sent-back template escapes the comment in the HTML body', ()
     },
     PUBLIC_URL
   )
-  expect(mail.subject).toBe('coforms: task sent back (request)')
+  expect(mail.subject).toBe('Sent back to you: Flow 2 (Request)')
   expect(mail.text).toContain('<script>alert(1)</script>')
   expect(mail.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
   expect(mail.html).not.toContain('<script>alert(1)</script>')
@@ -60,9 +73,25 @@ test('#240 SE-2 an unknown operation renders a generic message without its paylo
     },
     PUBLIC_URL
   )
-  expect(mail.subject).toBe('coforms: notification')
+  expect(mail.subject).toBe('Notification: A submission')
   expect(mail.text).toContain('send-something-new')
   expect(mail.text).not.toContain('restricted value')
+})
+
+test('#290 SE-2 a message without the facts of its submission still names the form and the step', () => {
+  const mail = renderMail(
+    {
+      id: 'op-5:0',
+      effect: ASSIGNMENT_EMAIL,
+      recipient: 'okafor@example.test',
+      payload: { to: 'principal-1', step: 'dept-chair' },
+      instanceId: 'instance-5',
+      flowSlug: 'course-overload',
+    },
+    PUBLIC_URL
+  )
+  expect(mail.subject).toBe('Your turn: Course overload (Dept chair)')
+  expect(mail.text).not.toContain('undefined')
 })
 
 test('#240 SE-1 a row without a resolved email address is refused', () => {

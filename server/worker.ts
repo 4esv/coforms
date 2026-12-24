@@ -218,11 +218,29 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       flow_slug: string | null
       recipient: string | null
       attempts: number
+      form: string | null
+      starter: string | null
+      actor: string | null
+      closed: 'withdrawn' | 'cancelled' | null
+      due_at: string | null
+      outcomes: readonly unknown[] | null
     }>(
       `select o.id, o.effect, o.payload, o.instance_id, o.flow_slug, o.attempts,
-              p.email as recipient
+              p.email as recipient, f.title as form, i.withdrawal as closed,
+              nullif(s.display_name, '') as starter, nullif(a.display_name, '') as actor,
+              (select max(t.fire_at) from timers t
+               where t.kind = 'escalation' and t.cancelled_at is null
+                 and t.instance_id = o.instance_id and t.step = o.payload->>'step') as due_at,
+              (select step.value->'outcomes'
+               from flow_versions v, jsonb_array_elements(v.definition->'steps') step
+               where v.slug = i.flow_slug and v.content_hash = i.definition_version
+                 and step.value->>'key' = o.payload->>'step' limit 1) as outcomes
        from outbox o
        left join principals p on p.id = o.payload->>'to'
+       left join instances i on i.id = o.instance_id
+       left join flows f on f.slug = o.flow_slug
+       left join principals s on s.id = i.starter
+       left join principals a on a.id = o.payload->>'actor'
        where o.status in ('queued', 'failed')
          and o.attempts < $1
          and o.next_attempt_at <= $2
@@ -247,6 +265,16 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       attempts: row.attempts,
       ...(row.instance_id === null ? {} : { instanceId: row.instance_id }),
       ...(row.flow_slug === null ? {} : { flowSlug: row.flow_slug }),
+      facts: {
+        ...(row.form === null ? {} : { form: row.form }),
+        ...(row.starter === null ? {} : { starter: row.starter }),
+        ...(row.actor === null ? {} : { actor: row.actor }),
+        ...(row.closed === null ? {} : { closed: row.closed }),
+        ...(row.due_at === null ? {} : { dueAt: Number(row.due_at) }),
+        ...(row.outcomes === null
+          ? {}
+          : { outcomes: row.outcomes.filter((name) => typeof name === 'string') }),
+      },
     }))
   } catch (error) {
     await client.query('rollback')

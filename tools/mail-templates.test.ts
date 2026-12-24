@@ -26,7 +26,9 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   for (const template of catalog) {
     expect(template.label.length, `${template.effect} has a label`).toBeGreaterThan(3)
     expect(template.variables, `${template.effect} names its variables`).toContain('step')
-    expect(template.preview.subject).toMatch(/^coforms: /)
+    expect(template.preview.subject, 'the subject names the form and who started it').toContain(
+      'Equipment request from Sam Rivera'
+    )
     expect(template.preview.text, `${template.effect} previews a body`).toContain(PUBLIC_URL)
     expect(template.preview.text, 'a preview carries no form value').not.toContain(
       'Three extra credits'
@@ -34,7 +36,27 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   }
   const sentBack = catalog.find((template) => template.effect === 'send-sent-back')
   expect(sentBack?.variables).toEqual(expect.arrayContaining(['comment', 'actor']))
-  expect(sentBack?.preview.text).toContain('review')
+  expect(sentBack?.preview.text).toContain('Review')
+  // Each variable that a template documents shows in its preview.
+  const shown: Readonly<Record<string, string>> = {
+    form: 'Equipment request',
+    number: 'No. 1AE97E',
+    starter: 'Sam Rivera',
+    actor: 'Lee Okafor',
+    comment: 'missing attachment',
+    reason: 'by phone',
+    due: '15 January',
+    answers: 'Approve or Send back',
+    link: PUBLIC_URL,
+  }
+  for (const { effect, preview, variables } of catalog) {
+    for (const name of variables) {
+      if (name === 'step') continue
+      expect(`${preview.subject}\n${preview.text}`, `${effect} shows ${name}`).toContain(
+        shown[name]
+      )
+    }
+  }
   // Deterministic (I6): two reads give the same previews.
   expect(templateCatalog(PUBLIC_URL)).toEqual(catalog)
 })
