@@ -2,7 +2,17 @@
 // takes part, and why it did not. A negation goes into the words ("is not",
 // "is over"), so nobody reads "not (…)". Pure: labels and controls come in.
 
-import { type FieldWords, humanize, moneyValue } from '../../app/format.js'
+import { humanize, moneyValue } from '../../app/format.js'
+
+/** The words of a field: its label, its control and the currency of an amount. */
+export type FieldWords = ReadonlyMap<
+  string,
+  {
+    readonly label: string
+    readonly control?: string
+    readonly currency?: string | undefined
+  }
+>
 
 type Tree = Readonly<Record<string, unknown>>
 const isTree = (value: unknown): value is Tree =>
@@ -74,9 +84,16 @@ class Speaker {
     return label.endsWith('?') ? `“${label}”` : label
   }
 
-  value(value: unknown, control?: string): string {
+  value(value: unknown, control?: string, currency?: string): string {
     if (typeof value === 'boolean') return value ? 'Yes' : 'No'
     if (typeof value === 'number') {
+      if (currency !== undefined) {
+        return value.toLocaleString(this.locale, {
+          style: 'currency',
+          currency,
+          trailingZeroDisplay: 'stripIfInteger',
+        })
+      }
       return control === 'money'
         ? moneyValue(value, this.locale)
         : value.toLocaleString(this.locale)
@@ -93,8 +110,8 @@ class Speaker {
   }
 
   /** One side of a comparison: a field, a value or a sum. */
-  side(node: unknown, control?: string): string {
-    if (!isTree(node)) return this.value(node, control)
+  side(node: unknown, control?: string, currency?: string): string {
+    if (!isTree(node)) return this.value(node, control, currency)
     const [op, items] = partsOf(node)
     if (op === 'var') return this.label(String(items[0]))
     if (SIGN[op] !== undefined) {
@@ -118,6 +135,15 @@ class Speaker {
     return this.control(items)
   }
 
+  /** The currency of the first field that a side names. */
+  currency(node: unknown): string | undefined {
+    if (Array.isArray(node)) return node.map((entry) => this.currency(entry)).find(Boolean)
+    if (!isTree(node)) return undefined
+    const [op, items] = partsOf(node)
+    if (op === 'var') return this.fields.get(String(items[0]))?.currency
+    return this.currency(items)
+  }
+
   compare(op: string, left: unknown, right: unknown): string {
     if (!isTree(left) && isTree(right)) return this.compare(MIRROR[op] ?? op, right, left)
     if (right === '' || right === null) {
@@ -130,7 +156,7 @@ class Speaker {
       if (other !== undefined) return this.compare('==', left, other)
     }
     const verbs = control === 'date' ? DATE_VERB : VERB
-    return `${this.side(left)} ${verbs[op] ?? 'is'} ${this.side(right, control)}`
+    return `${this.side(left)} ${verbs[op] ?? 'is'} ${this.side(right, control, this.currency(left))}`
   }
 
   /** What is the case when the condition is `wanted`. */
@@ -221,8 +247,8 @@ class Speaker {
     const [name] = names
     if (names.size !== 1 || name === undefined) return undefined
     if (limits['>='] === undefined || limits['<='] === undefined) return undefined
-    const control = this.fields.get(name)?.control
-    return `${this.label(name)} is from ${this.value(limits['>='], control)} to ${this.value(limits['<='], control)}`
+    const { control, currency } = this.fields.get(name) ?? {}
+    return `${this.label(name)} is from ${this.value(limits['>='], control, currency)} to ${this.value(limits['<='], control, currency)}`
   }
 }
 

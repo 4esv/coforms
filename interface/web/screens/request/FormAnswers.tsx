@@ -10,13 +10,14 @@ import type { Answer } from '../../data/request.js'
 import { to } from '../../lib/addresses.js'
 import type { Act } from '../../lib/intents.js'
 import { usePeople, useSession } from '../../lib/session.js'
-import { count, exactTime, humanize } from '../../lib/words.js'
+import { count, exactTime } from '../../lib/words.js'
 import { Answers, answerWords } from '../../ui/answers.js'
 import { Field, Fields } from '../../ui/fields.js'
 import { labelledColumns } from '../../ui/form/rows.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { PageSection } from '../../ui/page.js'
 import type { Change } from './history.js'
+import { stepName } from './names.js'
 import css from './request.module.css'
 import type { Decision } from './useDecision.js'
 
@@ -67,7 +68,9 @@ export function FormAnswers(props: {
     const said = about.get(answer.key) ?? 0
     return (
       <span className={css.answerEnd}>
-        {change === undefined ? null : <Was change={change} control={answer.control} />}
+        {change === undefined ? null : (
+          <Was change={change} control={answer.control} currency={answer.currency} />
+        )}
         {said > 0 ? (
           <Button
             label={String(said)}
@@ -94,8 +97,17 @@ export function FormAnswers(props: {
       </span>
     )
   }
-  const entries = (list: readonly Answer[]) =>
-    list.map((answer) => ({ ...answer, end: answer.control === 'static' ? null : end(answer) }))
+  const currencies = new Set(answers.map((answer) => answer.currency).filter(Boolean))
+  const only = currencies.size === 1 ? [...currencies][0] : undefined
+  const entries = (list: readonly Answer[], title?: string) =>
+    list.map((answer) => ({
+      ...answer,
+      // "Line items" over a table of line items stands there once.
+      titled: title !== undefined && labelledColumns(answer).title === title,
+      // The rows of a table are in the one currency that the form uses.
+      currency: answer.currency ?? (answer.control === 'repeating' ? only : undefined),
+      end: answer.control === 'static' ? null : end(answer),
+    }))
 
   if (view.status.state === 'draft') {
     return (
@@ -129,7 +141,7 @@ export function FormAnswers(props: {
             <PageSection
               key={group.step ?? 'form'}
               isTitleHidden={props.narrow && group.step === view.tracker[0]?.key}
-              title={group.step === undefined ? 'Form' : humanize(group.step)}
+              title={group.step === undefined ? 'Form' : stepName(view, group.step)}
               note={
                 act === undefined
                   ? undefined
@@ -146,13 +158,9 @@ export function FormAnswers(props: {
               }
             >
               {partsOf(group.answers).map((part) => (
-                <div
-                  key={part.name ?? ''}
-                  className={css.part}
-                  data-one={saysTheSame(part) ? '' : undefined}
-                >
-                  {part.name === undefined ? null : <h3>{humanize(part.name)}</h3>}
-                  <Answers answers={entries(part.answers)} names={view.names} />
+                <div key={part.name ?? ''} className={css.part}>
+                  {part.name === undefined ? null : <h3>{part.name}</h3>}
+                  <Answers answers={entries(part.answers, part.name)} names={view.names} />
                 </div>
               ))}
             </PageSection>
@@ -160,7 +168,7 @@ export function FormAnswers(props: {
         })}
       {decision.fields.length === 0 ? null : (
         <PageSection
-          title={`Your step: ${humanize(view.status.currentStep ?? '')}`}
+          title={`Your step: ${stepName(view, view.status.currentStep ?? '')}`}
           note="Saved with your decision"
           id="your-step"
         >
@@ -181,7 +189,7 @@ export function FormAnswers(props: {
       )}
       {coming.length === 0 ? null : (
         <p className={css.coming}>
-          {`Next: ${coming.map((entry) => humanize(entry.key)).join(', ')}`}
+          {`Next: ${coming.map((entry) => stepName(view, entry.key)).join(', ')}`}
         </p>
       )}
     </>
@@ -198,19 +206,6 @@ function partsOf(
   return names.map((name) => ({ name, answers: shown.filter((one) => one.section === name) }))
 }
 
-/** A part with one table of the same name: "Line items" stands there once. */
-const saysTheSame = (part: {
-  readonly name: string | undefined
-  readonly answers: readonly Answer[]
-}): boolean => {
-  const [first] = part.answers
-  return (
-    first?.control === 'repeating' &&
-    part.name !== undefined &&
-    labelledColumns(first).title === humanize(part.name)
-  )
-}
-
 /** Bring a field into view and put the focus on its control. */
 export function focusField(key: string): void {
   const row = document.querySelector<HTMLElement>(`[data-field-row="${CSS.escape(key)}"]`)
@@ -223,11 +218,13 @@ export function focusField(key: string): void {
 function Was({
   change,
   control,
+  currency,
 }: {
   readonly change: Change
   readonly control: Answer['control']
+  readonly currency: string | undefined
 }): ReactNode {
-  const before = answerWords(change.before, control)
+  const before = answerWords(change.before, control, currency)
   const long = before.length > 40 || control === 'repeating' || control === 'signature'
   return (
     <span className={css.was} data-changed={change.key} {...(long ? { title: before } : {})}>

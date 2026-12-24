@@ -26,6 +26,7 @@ import {
   type TimelineEntry,
 } from '../../client/client.js'
 import { type Query, useQuery } from '../lib/query.js'
+import { humanize } from '../lib/words.js'
 import { type RequestRow, useInboxItems } from './requests.js'
 
 /** One field of the published form, with the step that shows it first. */
@@ -34,6 +35,8 @@ export interface FormFieldWords {
   readonly label: string
   readonly control: Control
   readonly step: string
+  /** ISO 4217, when the form names one for the amount. */
+  readonly currency?: string | undefined
   /** The part of the step that holds it, when the form has parts. */
   readonly section: string | undefined
 }
@@ -63,7 +66,13 @@ function fieldsOf(definition: Readonly<Record<string, unknown>>): readonly FormF
           label: words.get(key)?.label ?? key,
           control: (words.get(key)?.control ?? 'text') as Control,
           step: String(step.key),
-          section: group === step ? undefined : String(group.key ?? ''),
+          currency: typeof field.currency === 'string' ? field.currency : undefined,
+          section:
+            group === step
+              ? undefined
+              : typeof group.label === 'string'
+                ? group.label
+                : humanize(String(group.key ?? '')),
         })
       }
     }
@@ -147,6 +156,7 @@ export interface Answer {
   readonly control: Control
   readonly step: string | undefined
   readonly section: string | undefined
+  readonly currency: string | undefined
   readonly value: JsonValue | undefined
 }
 
@@ -169,6 +179,7 @@ export function answersOf(view: InstanceView, form: PublishedForm | undefined): 
         control: field.control as Control,
         step: words?.step,
         section: words?.section,
+        currency: field.currency ?? words?.currency,
         value: values[field.key],
       }
     })

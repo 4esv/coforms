@@ -9,6 +9,7 @@ import { usePeople, useSession } from '../../lib/session.js'
 import { count, exactTime, humanize, outcomePast } from '../../lib/words.js'
 import { useNow } from '../../ui/status.js'
 import type { Revision } from './history.js'
+import { stepName } from './names.js'
 import type { PanelKey } from './RequestView.js'
 
 export function Banners(props: {
@@ -32,7 +33,7 @@ export function Banners(props: {
         key="ended"
         container="section"
         status={ended.result === 'rejected' ? 'error' : 'info'}
-        title={`${words}${ended.by === undefined ? '' : ` by ${who(ended.by)}`} at ${humanize(ended.step)}, ${exactTime(ended.at)}`}
+        title={`${words}${ended.by === undefined ? '' : ` by ${who(ended.by)}`} at ${stepName(view, ended.step)}, ${exactTime(ended.at)}`}
         {...(ended.comment === undefined ? {} : { description: ended.comment })}
       />
     )
@@ -79,7 +80,7 @@ export function Banners(props: {
         key="nobody"
         container="section"
         status="error"
-        title={`No assignee for ${humanize(status.currentStep ?? 'this step')}`}
+        title={`No assignee for ${stepName(view, status.currentStep ?? 'this step')}`}
         description={
           view.canReassign ? 'Reassign the step to go on.' : 'The owner of the form was told.'
         }

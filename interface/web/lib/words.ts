@@ -12,7 +12,7 @@ export {
   routeOf,
 } from '../../app/format.js'
 
-import { humanize as spoken } from '../../app/format.js'
+import { moneyValue, humanize as spoken } from '../../app/format.js'
 
 const INITIALS = /\b(?:ceo|cfo|cio|ciso|hr|irb|pdf|url|vp)\b/gi
 /** A key as a person reads it: "ciso_approval" is "CISO approval". */
@@ -183,6 +183,20 @@ export function dueWords(dueAt: number, now: number): DueWords {
   const text =
     days === 0 ? `Today, ${clock(dueAt)}` : days === 1 ? 'Tomorrow' : shortDate(dueAt, now)
   return { text, tone: dueAt - now < DAY ? 'warning' : 'neutral' }
+}
+
+/** An amount: "$4,345" or "$84.50" when the form names a currency, else two decimals alone. */
+export function amount(
+  value: number,
+  currency?: string,
+  options: { readonly exact?: boolean } = {}
+): string {
+  if (currency === undefined) return moneyValue(value)
+  return value.toLocaleString(undefined, {
+    style: 'currency',
+    currency,
+    trailingZeroDisplay: options.exact === true ? 'auto' : 'stripIfInteger',
+  })
 }
 
 /** "1 request", "12 requests". */

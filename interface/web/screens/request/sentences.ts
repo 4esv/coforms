@@ -32,9 +32,10 @@ export function eventWords(
     readonly step?: string | undefined
     readonly outcome?: string | undefined
   },
-  first: string | undefined
+  first: string | undefined,
+  nameOf: (step: string) => string = humanize
 ): string {
-  const step = entry.step === undefined ? '' : ` ${humanize(entry.step)}`
+  const step = entry.step === undefined ? '' : ` ${nameOf(entry.step)}`
   if (entry.type === 'instance.submitted@1' || entry.type.startsWith('comment.')) {
     return WORDS[entry.type] ?? ''
   }

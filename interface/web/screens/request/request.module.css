@@ -207,14 +207,6 @@
   font-size: var(--text-supporting-size);
 }
 
-.part[data-one] > dl > :first-child > dt {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 .part + .part {
   margin-block-start: var(--spacing-5);
 }
@@ -798,8 +790,9 @@
 
 .files li {
   display: grid;
-  grid-template-columns: 16px 1fr;
+  grid-template-columns: 16px 1fr auto;
   gap: var(--spacing-2);
+  align-items: start;
   padding-block: var(--spacing-3);
   border-block-end: 1px solid var(--color-border);
 }

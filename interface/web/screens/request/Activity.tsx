@@ -30,6 +30,7 @@ import { Timeline, type TimelineItem } from '../../ui/timeline.js'
 import { Audit } from './Audit.js'
 import { Changes } from './Changes.js'
 import type { Revision } from './history.js'
+import { stepName } from './names.js'
 import css from './request.module.css'
 import { eventWords as wordsOf } from './sentences.js'
 
@@ -66,9 +67,9 @@ const MAIL: Readonly<Record<string, string>> = {
   'send-undone': 'Undone',
   'send-mention': 'Mentioned in a comment',
 }
-const mailWords = (row: MailRow): string => {
+const mailWords = (view: InstanceView, row: MailRow): string => {
   const about = MAIL[row.effect] ?? humanize(row.effect.replace(/^send-/, ''))
-  return row.step === undefined ? about : `${about}: ${humanize(row.step)}`
+  return row.step === undefined ? about : `${about}: ${stepName(view, row.step)}`
 }
 
 type Mode = 'summary' | 'changes' | 'all' | 'mail'
@@ -161,8 +162,8 @@ export function Activity(props: {
         type: entry.type,
         who: timer ? 'Reminder' : who(entry.actor),
         what: timer
-          ? `sent${entry.step === undefined ? '' : ` for ${humanize(entry.step)}`}`
-          : wordsOf(entry, first),
+          ? `sent${entry.step === undefined ? '' : ` for ${stepName(view, entry.step)}`}`
+          : wordsOf(entry, first, (key) => stepName(view, key)),
         tone: toneOf(entry),
         quote: entry.comment ?? entry.reason,
         undone: entry.undone === true,
@@ -199,7 +200,7 @@ export function Activity(props: {
       who: rows.length === 1 ? 'Email' : count(rows.length, 'email'),
       what:
         rows.length === 1
-          ? `to ${recipient(row, (person) => nameOf(person, names))}. ${mailWords(row)}`
+          ? `to ${recipient(row, (person) => nameOf(person, names))}. ${mailWords(view, row)}`
           : `to ${[...new Set(rows.map((one) => recipient(one, (person) => nameOf(person, names))))].join(', ')}`,
       icon: MailIcon,
       tone: failed > 0 ? ('error' as const) : ('neutral' as const),
@@ -227,7 +228,7 @@ export function Activity(props: {
         description={
           undoing === undefined
             ? undefined
-            : `${who(undoing.actor)} ${wordsOf(undoing, first)}. The request goes back to that step, and the history keeps both.`
+            : `${who(undoing.actor)} ${wordsOf(undoing, first, (key) => stepName(view, key))}. The request goes back to that step, and the history keeps both.`
         }
         onClose={() => setUndoing(undefined)}
         action={{
@@ -333,7 +334,7 @@ function Emails(props: {
           <li key={row.id} data-mail={row.id} data-mail-status={row.status}>
             <div>
               <span>{recipient(row, (person) => nameOf(person, view.names))}</span>
-              <span className={css.quiet}>{mailWords(row)}</span>
+              <span className={css.quiet}>{mailWords(view, row)}</span>
               {row.lastError === undefined ? null : (
                 <span className={css.failed}>{row.lastError}</span>
               )}

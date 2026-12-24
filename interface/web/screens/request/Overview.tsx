@@ -1,16 +1,18 @@
 // The panel beside a request: its approvals and its details, and its files.
 
+import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { useToast } from '@astryxdesign/core/Toast'
 import type { ReactNode } from 'react'
-import type { InstanceView, TimelineEntry } from '../../../client/client.js'
+import { type InstanceView, readFileUrl, type TimelineEntry } from '../../../client/client.js'
 import type { Answer, RequestReads } from '../../data/request.js'
 import { to } from '../../lib/addresses.js'
 import { usePeople } from '../../lib/session.js'
 import { count, exactTime, humanize } from '../../lib/words.js'
+import { fileOf, sizeWords, useFiles } from '../../ui/form/files.js'
 import { CopyIcon, FileIcon } from '../../ui/icons.js'
 import { EmptyState } from '../../ui/page.js'
 import { When } from '../../ui/status.js'
@@ -85,18 +87,31 @@ export function Files(props: {
 }): ReactNode {
   const { files, view } = props
   const { nameOf } = usePeople()
+  const links = useFiles()
   if (files.length === 0) return <EmptyState compact title="No files" />
   return (
     <div className={css.fileList}>
       <ul className={css.files}>
         {files.map((file) => {
+          const stored = fileOf(file.value)
           const by = props.acts.get(file.step ?? '')
           return (
             <li key={file.key} data-file={file.key}>
               <Icon icon={FileIcon} size="sm" color="secondary" />
               <div>
-                <p className={css.fileName}>{String(file.value)}</p>
-                <p className={css.quiet}>{file.label}</p>
+                <p className={css.fileName}>
+                  {stored?.stored === true && links !== undefined ? (
+                    <Link href={links.url(file.key)} target="_blank" rel="noopener">
+                      {stored.name}
+                    </Link>
+                  ) : (
+                    stored?.name
+                  )}
+                </p>
+                <p className={css.quiet}>
+                  {file.label}
+                  {stored?.size === undefined ? null : `, ${sizeWords(stored.size)}`}
+                </p>
                 {by === undefined ? null : (
                   <p className={css.quiet}>
                     {by.actor === undefined ? null : `${nameOf(by.actor, view.names)}, `}
@@ -104,11 +119,22 @@ export function Files(props: {
                   </p>
                 )}
               </div>
+              {stored?.stored === true ? (
+                <Button
+                  label="Download"
+                  size="sm"
+                  variant="ghost"
+                  href={readFileUrl(view.instanceId, file.key)}
+                  data-download={file.key}
+                />
+              ) : null}
             </li>
           )
         })}
       </ul>
-      <p className={css.quiet}>The request keeps the name of a file, not its content.</p>
+      {files.some((file) => fileOf(file.value)?.stored !== true) ? (
+        <p className={css.quiet}>A name without a link has no stored content.</p>
+      ) : null}
     </div>
   )
 }

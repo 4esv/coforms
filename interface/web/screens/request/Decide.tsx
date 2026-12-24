@@ -17,12 +17,13 @@ import type { Problem } from '../../lib/errors.js'
 import { useOnline } from '../../lib/live.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
-import { count, humanize, outcomeVerb, refuses } from '../../lib/words.js'
+import { count, refuses } from '../../lib/words.js'
 import { DecisionBar, useWidth } from '../../ui/detail.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { CommentIcon } from '../../ui/icons.js'
 import css from './decide.module.css'
 import { focusField } from './FormAnswers.js'
+import { outcomeName, stepName } from './names.js'
 import type { Decision } from './useDecision.js'
 
 const POSITIVE = ['approve', 'accept', 'submit', 'complete', 'done']
@@ -71,7 +72,7 @@ export function Decide(props: {
   const [commenting, setCommenting] = useState(false)
   const [to, setTo] = useState<string | undefined>(undefined)
   const [words, setWords] = useState('')
-  const step = humanize(view.status.currentStep ?? '')
+  const step = stepName(view, view.status.currentStep ?? '')
   const { refusals, others, primary } = ordered(decision.outcomes)
   const group = groupOf(view.tracker.find((entry) => entry.key === view.status.currentStep))
 
@@ -99,7 +100,7 @@ export function Decide(props: {
   }
   const when = decision.acts && !acting && online
   useShortcut(
-    { keys: 'a', label: primary === undefined ? 'Approve' : outcomeVerb(primary) },
+    { keys: 'a', label: primary === undefined ? 'Approve' : outcomeName(view, primary) },
     () => primary !== undefined && choose(primary),
     { when: when && primary !== undefined }
   )
@@ -144,7 +145,7 @@ export function Decide(props: {
   const writes = commenting || decision.comment !== ''
   const inMenu = [
     ...hidden.map((outcome) => ({
-      label: `${outcomeVerb(outcome)}${decision.needsComment(outcome) || refuses(outcome) ? '…' : ''}`,
+      label: `${outcomeName(view, outcome)}${decision.needsComment(outcome) || refuses(outcome) ? '…' : ''}`,
       isDisabled: !online,
       ...(refuses(outcome) ? { variant: 'destructive' as const } : {}),
       onClick: () => choose(outcome),
@@ -168,7 +169,7 @@ export function Decide(props: {
   const outcomeButton = (outcome: string): ReactNode => (
     <Button
       key={outcome}
-      label={outcomeVerb(outcome)}
+      label={outcomeName(view, outcome)}
       variant="secondary"
       {...(refuses(outcome) ? { className: css.refuse } : {})}
       data-outcome={outcome}
@@ -256,7 +257,7 @@ export function Decide(props: {
         {primary === undefined ? null : (
           <span className={css.primary}>
             <Button
-              label={outcomeVerb(primary)}
+              label={outcomeName(view, primary)}
               variant="primary"
               isLoading={acting && asking === undefined}
               data-outcome={primary}
@@ -291,7 +292,7 @@ export function Decide(props: {
               <RadioListItem
                 key={key}
                 value={key}
-                label={humanize(key)}
+                label={stepName(view, key)}
                 {...(person === undefined ? {} : { description: person })}
               />
             )
@@ -318,7 +319,7 @@ export function Decide(props: {
       {asking === undefined || asking === 'return' ? null : (
         <ActionDialog
           open
-          title={titled(outcomeVerb(asking), number)}
+          title={titled(outcomeName(view, asking), number)}
           {...(view.transitions?.[asking]?.end === undefined && !refuses(asking)
             ? {}
             : {
@@ -326,7 +327,7 @@ export function Decide(props: {
               })}
           onClose={() => setAsking(undefined)}
           action={{
-            label: `${outcomeVerb(asking)}${refuses(asking) ? ' request' : ''}`,
+            label: `${outcomeName(view, asking)}${refuses(asking) ? ' request' : ''}`,
             destructive: refuses(asking),
             disabled: decision.needsComment(asking) && words.trim() === '',
             onAction: async () => {

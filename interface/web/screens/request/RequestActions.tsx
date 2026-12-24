@@ -10,10 +10,11 @@ import { groupOf } from '../../../app/format.js'
 import type { InstanceView } from '../../../client/client.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { usePeople } from '../../lib/session.js'
-import { exactTime, humanize } from '../../lib/words.js'
+import { exactTime } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
 import { useNow } from '../../ui/status.js'
+import { stepName } from './names.js'
 
 type Asking = 'reassign' | 'withdraw' | 'cancel' | 'take-over'
 
@@ -31,7 +32,7 @@ export function RequestActions(props: {
   const [person, setPerson] = useState<string | undefined>(undefined)
   const step = view.status.currentStep
   const open = step !== undefined && view.status.state !== 'draft'
-  const name = humanize(step ?? '')
+  const name = stepName(view, step ?? '')
   const group = groupOf(view.tracker.find((entry) => entry.key === step))
   const ask = (next: Asking): void => {
     setReason('')

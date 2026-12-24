@@ -7,9 +7,10 @@ import type { Control, JsonValue } from '../../../app/form.js'
 import type { InstanceView } from '../../../client/client.js'
 import type { PublishedForm } from '../../data/request.js'
 import { usePeople, useSession } from '../../lib/session.js'
-import { count, exactTime, humanize } from '../../lib/words.js'
+import { count, exactTime } from '../../lib/words.js'
 import { answerWords } from '../../ui/answers.js'
 import { type Change, type Revision, rowsChanged } from './history.js'
+import { stepName } from './names.js'
 import css from './request.module.css'
 
 const listed = (value: JsonValue | undefined): boolean =>
@@ -20,6 +21,7 @@ export function ChangeRow(props: {
   readonly change: Change
   readonly label: string
   readonly control: Control
+  readonly currency?: string | undefined
   readonly nameOf: (id: string) => string
 }): ReactNode {
   const { change, label, control } = props
@@ -32,7 +34,7 @@ export function ChangeRow(props: {
         ? value === undefined || value === null
           ? ''
           : 'Signed'
-        : answerWords(value, control)
+        : answerWords(value, control, props.currency)
   const table = listed(change.before) || listed(change.after)
   const pairs = table
     ? rowsChanged(change.before, change.after).map((entry) => ({
@@ -73,7 +75,7 @@ export function Changes(props: {
     <div className={css.versions}>
       {[...revisions].reverse().map((revision, index) => {
         const changes = revision.changes.filter((change) => readable.has(change.key))
-        const name = humanize(revision.step)
+        const name = stepName(view, revision.step)
         return (
           <section key={revision.at} data-version={revision.version}>
             <h3>
@@ -83,7 +85,7 @@ export function Changes(props: {
             <p className={css.quiet}>{`${who(revision.by)}, ${exactTime(revision.at)}`}</p>
             <div className={css.returnedBy}>
               <p>
-                {`${who(revision.returned.by)} returned version ${revision.version - 1}${revision.returned.from === undefined ? '' : ` at ${humanize(revision.returned.from)}`}, ${exactTime(revision.returned.at)}`}
+                {`${who(revision.returned.by)} returned version ${revision.version - 1}${revision.returned.from === undefined ? '' : ` at ${stepName(view, revision.returned.from)}`}, ${exactTime(revision.returned.at)}`}
               </p>
               {revision.returned.comment === undefined ? null : (
                 <blockquote>{revision.returned.comment}</blockquote>
@@ -103,6 +105,7 @@ export function Changes(props: {
                       control={
                         form?.fields.find((field) => field.key === change.key)?.control ?? 'text'
                       }
+                      currency={form?.fields.find((field) => field.key === change.key)?.currency}
                       nameOf={(id) => nameOf(id, view.names)}
                     />
                   ))}
