@@ -1,0 +1,25 @@
+$ pnpm exec vitest run --project integration integration/pdf.test.ts integration/mail.test.ts integration/takeover.test.ts -> 0 in 35989 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/mail.test.ts (9 tests) 21743ms
+   ✓ #240 SE-1 SE-2 the worker sends the assignment email through Mailpit 1859ms
+   ✓ #240 I3 I4 a rebuild keeps the delivery status and a second pass sends no duplicate 3377ms
+   ✓ #240 SE-2 a send back delivers its own template 1971ms
+   ✓ #240 SE-2 a withdrawal delivers the withdrawn-or-cancelled template 1850ms
+   ✓ #240 SE-1 a missing SMTP configuration leaves the outbox queued and the worker alive 3277ms
+   ✓ #240 SE-1 a refused connection records the attempt, the error and the backoff 2365ms
+   ✓ #269 SE-1 a flow owner sends a delivered message again, and the page shows each message 3209ms
+   ✓ #269 SE-2 the templates page shows each event type with its variables and a preview 922ms
+ ✓  integration  integration/takeover.test.ts (1 test) 7657ms
+   ✓ #242 S10 Lee takes over Ana’s registrar task after the idle period, is refused before it, and Ana is notified 5527ms
+ ✓  integration  integration/pdf.test.ts (7 tests) 5187ms
+   ✓ #OU-1 coforms admin rebuild leaves the PDF content the same 664ms
+   ✓ #OU-1 the instance page offers the generated PDF URL in Chromium 921ms
+   ✓ #OU-1 a cleared seed instance answers 404 964ms
+
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+   Start at  19:50:55
+   Duration  35.57s (tests 98%, import 2%)
+

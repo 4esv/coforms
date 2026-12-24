@@ -1,0 +1,4 @@
+$ node tools/ui/smoke.mjs --only email -> 0 in 23395 ms
+coforms: serving http://127.0.0.1:33119 on 127.0.0.1:33119
+coforms: this is a demo; anyone who can reach it can act as anyone (set COFORMS_DEMO_KEY to ask for a key)
+12 pages, 0 faults

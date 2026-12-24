@@ -1,0 +1,124 @@
+$ pnpm build:web -> 0 in 1412 ms
+
+> coforms@0.1.0 build:web /home/runner/work/coforms/coforms
+> vite build --config interface/web/vite.config.ts
+
+vite v8.3.7 building client environment for production...
+transforming...
+✓ 3494 modules transformed.
+rendering chunks...
+computing gzip size...
+interface/dist/index.html                                              1.20 kB │ gzip:   0.53 kB
+interface/dist/assets/figtree-latin-ext-500-normal-Du0rIuHj.woff2      6.15 kB
+interface/dist/assets/figtree-latin-ext-700-normal-CS4sQkGV.woff2      6.17 kB
+interface/dist/assets/figtree-latin-ext-400-normal-CXAzuTZb.woff2      6.18 kB
+interface/dist/assets/figtree-latin-ext-600-normal-DJlfifZj.woff2      6.24 kB
+interface/dist/assets/figtree-latin-700-normal-th6qEP7c.woff2         11.37 kB
+interface/dist/assets/figtree-latin-400-normal-g7Dtegnw.woff2         11.38 kB
+interface/dist/assets/figtree-latin-500-normal-BWnGEVsr.woff2         11.43 kB
+interface/dist/assets/figtree-latin-600-normal-Cv_xCTDl.woff2         11.54 kB
+interface/dist/assets/CheckAccess-qLWOFper.css                         0.39 kB │ gzip:   0.22 kB
+interface/dist/assets/VersionsTab-CKjgHdHj.css                         1.17 kB │ gzip:   0.48 kB
+interface/dist/assets/code-fahzePRw.css                                1.19 kB │ gzip:   0.50 kB
+interface/dist/assets/DraftsPage-DoRSlc6g.css                          1.42 kB │ gzip:   0.53 kB
+interface/dist/assets/SettingsTab-BAK3jwLP.css                         1.50 kB │ gzip:   0.56 kB
+interface/dist/assets/filters-BNq75G_J.css                             1.65 kB │ gzip:   0.64 kB
+interface/dist/assets/ChangeList-BIFLwVDE.css                          1.70 kB │ gzip:   0.56 kB
+interface/dist/assets/timeline-DAlwNoYK.css                            1.79 kB │ gzip:   0.65 kB
+interface/dist/assets/parts-B88rs0NC.css                               1.91 kB │ gzip:   0.60 kB
+interface/dist/assets/PreferencesPage-BxbJy__9.css                     1.95 kB │ gzip:   0.63 kB
+interface/dist/assets/AuditPage-zw9ospQK.css                           2.04 kB │ gzip:   0.67 kB
+interface/dist/assets/EmailPage-ClQs6c3v.css                           2.31 kB │ gzip:   0.77 kB
+interface/dist/assets/RequestsPage-CFfgAa6y.css                        2.39 kB │ gzip:   0.74 kB
+interface/dist/assets/PermissionsTab-CxMIQXan.css                      2.61 kB │ gzip:   0.84 kB
+interface/dist/assets/useConnections-BLtdfb-_.css                      2.64 kB │ gzip:   0.86 kB
+interface/dist/assets/columns-BteQ7M3I.css                             2.70 kB │ gzip:   0.84 kB
+interface/dist/assets/TestTab-BRKbTk8A.css                             2.93 kB │ gzip:   0.84 kB
+interface/dist/assets/answers-bd5Be4TD.css                             3.07 kB │ gzip:   1.00 kB
+interface/dist/assets/RequestView-Chlbl2HF.css                         3.09 kB │ gzip:   0.93 kB
+interface/dist/assets/FormActions-Dp0xAmyN.css                         3.44 kB │ gzip:   0.99 kB
+interface/dist/assets/BuilderPage-CZhvLrWJ.css                         3.60 kB │ gzip:   1.05 kB
+interface/dist/assets/parts-DBIQiYDZ.css                               4.32 kB │ gzip:   1.18 kB
+interface/dist/assets/InboxPage-BlJ-JQ55.css                           4.57 kB │ gzip:   1.12 kB
+interface/dist/assets/session-D36VG236.css                             5.20 kB │ gzip:   1.34 kB
+interface/dist/assets/fill-DtCedIuD.css                                5.97 kB │ gzip:   1.50 kB
+interface/dist/assets/Field-y019uxI3.css                               6.72 kB │ gzip:   1.65 kB
+interface/dist/assets/OverviewPage-CPwDIuki.css                        9.80 kB │ gzip:   2.39 kB
+interface/dist/assets/WorkflowTab-13PUk9oJ.css                        11.06 kB │ gzip:   2.52 kB
+interface/dist/assets/FieldsTab-Rgn9P44I.css                          11.63 kB │ gzip:   2.50 kB
+interface/dist/assets/Approvals-1hG0GX63.css                          14.60 kB │ gzip:   2.97 kB
+interface/dist/assets/index-Dx4HvlI9.css                             404.42 kB │ gzip:  61.52 kB
+interface/dist/assets/fields-DKYDRviy.js                               0.02 kB │ gzip:   0.04 kB
+interface/dist/assets/RequestPage-DZ16XESF.js                          0.18 kB │ gzip:   0.16 kB
+interface/dist/assets/FormPage-DGA75xma.js                             0.37 kB │ gzip:   0.28 kB
+interface/dist/assets/rolldown-runtime-XKyaHtl9.js                     0.72 kB │ gzip:   0.42 kB
+interface/dist/assets/LiveText-cej0VGKn.js                             0.84 kB │ gzip:   0.48 kB
+interface/dist/assets/fill.module-h28HUetz.js                          0.87 kB │ gzip:   0.40 kB
+interface/dist/assets/code-CcjIvfck.js                                 1.19 kB │ gzip:   0.71 kB
+interface/dist/assets/timeline-DdL_ZOZ3.js                             1.64 kB │ gzip:   0.80 kB
+interface/dist/assets/DraftPage-C00Aqy5L.js                            2.03 kB │ gzip:   1.03 kB
+interface/dist/assets/data-BI2mRTvQ.js                                 2.13 kB │ gzip:   1.02 kB
+interface/dist/assets/RolePage-B9zndhsc.js                             2.65 kB │ gzip:   1.27 kB
+interface/dist/assets/CheckAccess-6M6fJ0Te.js                          2.66 kB │ gzip:   1.32 kB
+interface/dist/assets/NotificationsPage-pFj1GedM.js                    2.83 kB │ gzip:   1.35 kB
+interface/dist/assets/ChooseFormPage-nOItATsl.js                       2.87 kB │ gzip:   1.48 kB
+interface/dist/assets/NewRequestPage-Dno-0JSQ.js                       3.03 kB │ gzip:   1.47 kB
+interface/dist/assets/facts-D1ZxREZa.js                                3.10 kB │ gzip:   1.52 kB
+interface/dist/assets/AccessPage-DL89VMxk.js                           3.22 kB │ gzip:   1.56 kB
+interface/dist/assets/History-BdF9q7_Q.js                              3.27 kB │ gzip:   1.47 kB
+interface/dist/assets/people-D-21JoD9.js                               3.60 kB │ gzip:   1.58 kB
+interface/dist/assets/parts-zr6ZMxeN.js                                3.86 kB │ gzip:   1.42 kB
+interface/dist/assets/ReviewPage-RBq242nG.js                           3.89 kB │ gzip:   1.88 kB
+interface/dist/assets/PublishDialog-HHZw2BrM.js                        4.31 kB │ gzip:   1.90 kB
+interface/dist/assets/form-BbMK04EC.js                                 4.44 kB │ gzip:   1.29 kB
+interface/dist/assets/ConnectionsPage-CeKVrAnn.js                      4.64 kB │ gzip:   1.98 kB
+interface/dist/assets/GroupsPage-lDP3CXnC.js                           4.84 kB │ gzip:   2.24 kB
+interface/dist/assets/NewFormPage-CLxS42Pi.js                          5.38 kB │ gzip:   2.34 kB
+interface/dist/assets/DraftsPage-D26QOfDB.js                           5.80 kB │ gzip:   2.45 kB
+interface/dist/assets/HeldTable-XnJ_UN2t.js                            6.15 kB │ gzip:   2.44 kB
+interface/dist/assets/shared-B32algVN.js                               6.28 kB │ gzip:   2.38 kB
+interface/dist/assets/GroupPage-BiB7wSh8.js                            6.46 kB │ gzip:   2.69 kB
+interface/dist/assets/problems-7SUuGTLB.js                             6.55 kB │ gzip:   2.73 kB
+interface/dist/assets/useConnections-WJXD4CgJ.js                       6.83 kB │ gzip:   3.05 kB
+interface/dist/assets/filters-CjOcaxRV.js                              6.83 kB │ gzip:   2.62 kB
+interface/dist/assets/columns-BFsbdo2F.js                              7.22 kB │ gzip:   2.59 kB
+interface/dist/assets/PeoplePage-zHBGL-UL.js                           7.86 kB │ gzip:   3.23 kB
+interface/dist/assets/FormActions-DV0H7H2L.js                          8.41 kB │ gzip:   3.67 kB
+interface/dist/assets/VersionsTab-BxB_Awxr.js                          8.70 kB │ gzip:   3.58 kB
+interface/dist/assets/SettingsTab-DpZpV5Rq.js                          8.93 kB │ gzip:   3.69 kB
+interface/dist/assets/words-D1CkI_gq.js                                9.88 kB │ gzip:   3.75 kB
+interface/dist/assets/useFill-B6mK4mAN.js                              9.91 kB │ gzip:   3.71 kB
+interface/dist/assets/Approvals-mGcgPFMb.js                           10.11 kB │ gzip:   3.80 kB
+interface/dist/assets/form-C8gqspoK.js                                10.20 kB │ gzip:   3.90 kB
+interface/dist/assets/ChangeList-CbIhfT21.js                          10.31 kB │ gzip:   3.72 kB
+interface/dist/assets/FormsPage-CudzgO9e.js                           10.41 kB │ gzip:   3.94 kB
+interface/dist/assets/PreferencesPage-DOk91sao.js                     10.75 kB │ gzip:   3.85 kB
+interface/dist/assets/answers-bEno9_3z.js                             12.08 kB │ gzip:   4.75 kB
+interface/dist/assets/useSubmitted-BJI_88BZ.js                        12.51 kB │ gzip:   4.78 kB
+interface/dist/assets/AuditPage-BEoBFQ_N.js                           12.66 kB │ gzip:   4.84 kB
+interface/dist/assets/EmailPage-CZSxjBsJ.js                           12.69 kB │ gzip:   4.73 kB
+interface/dist/assets/InboxPage-0NPVccSH.js                           13.00 kB │ gzip:   4.88 kB
+interface/dist/assets/Field-CIN9a7su.js                               13.49 kB │ gzip:   4.69 kB
+interface/dist/assets/parts-DrOCuzjY.js                               14.42 kB │ gzip:   5.57 kB
+interface/dist/assets/PersonPage-DRES9YtV.js                          14.49 kB │ gzip:   5.16 kB
+interface/dist/assets/ConnectionPage-Bu4fmT2S.js                      15.00 kB │ gzip:   5.00 kB
+interface/dist/assets/BuilderPage-BTdq98Mz.js                         15.81 kB │ gzip:   5.96 kB
+interface/dist/assets/TestTab-iA7iU9Jp.js                             16.20 kB │ gzip:   6.09 kB
+interface/dist/assets/FormReportPage-DasSRJUV.js                      19.91 kB │ gzip:   6.76 kB
+interface/dist/assets/PermissionsTab-DngbCwTM.js                      20.12 kB │ gzip:   7.27 kB
+interface/dist/assets/RequestsPage-2KKgeN5E.js                        30.61 kB │ gzip:  11.12 kB
+interface/dist/assets/OverviewPage-BhGX_Z_4.js                        32.45 kB │ gzip:  11.47 kB
+interface/dist/assets/builder-DRl6JCgl.js                             36.88 kB │ gzip:  13.71 kB
+interface/dist/assets/WorkflowTab-DvXNyQni.js                         41.85 kB │ gzip:  14.25 kB
+interface/dist/assets/FieldsTab-CYVk0sHy.js                           50.46 kB │ gzip:  15.50 kB
+interface/dist/assets/session-oZJ3_bwK.js                             57.50 kB │ gzip:  17.47 kB
+interface/dist/assets/RequestView-BHeennRq.js                         58.23 kB │ gzip:  18.87 kB
+interface/dist/assets/index-B0NqimI-.js                               92.93 kB │ gzip:  28.89 kB
+interface/dist/assets/library-Ba7SpUfX.js                          1,828.18 kB │ gzip: 597.22 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.05s

@@ -1,0 +1,3 @@
+$ node tools/preview/prove-page.mjs /tmp/preview-site --out /tmp/shots/edition-chromium --browser chromium --only approve -> 0 in 14788 ms
+ok    approve  14458 ms
+0 steps failed, 0 problems on the pages

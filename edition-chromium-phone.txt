@@ -1,0 +1,4 @@
+$ node tools/preview/prove-page.mjs /tmp/preview-site --out /tmp/shots/edition-chromium --browser chromium --only phone -> 0 in 21563 ms
+ok    phone light  10628 ms
+ok    phone dark  10607 ms
+0 steps failed, 0 problems on the pages

@@ -1,0 +1,115 @@
+$ bash -c docker stop $(docker ps -q --filter ancestor=postgres:17); docker compose -f deploy/compose.yaml up -d --wait postgres keycloak mailpit -> 0 in 31342 ms
+53d2e386e068
+ Image quay.io/keycloak/keycloak:26.0 Pulling 
+ Image axllent/mailpit:v1.27.8 Pulling 
+ 11dfa8a13442 Pulling fs layer 0B
+ d6ea156ac0fb Pulling fs layer 0B
+ fc9beb5ca6a3 Pulling fs layer 0B
+ e3a2c2426f91 Pulling fs layer 0B
+ f85b91ff2bfd Pulling fs layer 0B
+ 189506c8a8f9 Pulling fs layer 0B
+ cee884ca3cc0 Pulling fs layer 0B
+ 9824c27679d3 Pulling fs layer 0B
+ f85b91ff2bfd Downloading 2.097MB
+ fc9beb5ca6a3 Downloading 4.194MB
+ 189506c8a8f9 Download complete 0B
+ 9824c27679d3 Download complete 0B
+ cee884ca3cc0 Downloading 4.194MB
+ 11dfa8a13442 Download complete 0B
+ e3a2c2426f91 Download complete 0B
+ 9824c27679d3 Extracting 1B
+ cee884ca3cc0 Download complete 0B
+ c0b6c4935c78 Download complete 0B
+ f85b91ff2bfd Download complete 0B
+ fc9beb5ca6a3 Downloading 10.49MB
+ d6ea156ac0fb Downloading 4.194MB
+ 9824c27679d3 Extracting 1B
+ f85b91ff2bfd Extracting 1B
+ fc9beb5ca6a3 Downloading 16.78MB
+ d6ea156ac0fb Downloading 12.58MB
+ e0cc2607a39d Download complete 0B
+ 9824c27679d3 Pull complete 0B
+ f85b91ff2bfd Extracting 1B
+ cee884ca3cc0 Extracting 1B
+ fc9beb5ca6a3 Downloading 19.92MB
+ d6ea156ac0fb Downloading 18.87MB
+ 189506c8a8f9 Extracting 1B
+ e3a2c2426f91 Pull complete 0B
+ cee884ca3cc0 Pull complete 0B
+ f85b91ff2bfd Pull complete 0B
+ 189506c8a8f9 Pull complete 0B
+ Image axllent/mailpit:v1.27.8 Pulled 
+ fc9beb5ca6a3 Downloading 20.97MB
+ d6ea156ac0fb Downloading 20.97MB
+ fc9beb5ca6a3 Downloading 27.26MB
+ d6ea156ac0fb Downloading 27.26MB
+ fc9beb5ca6a3 Downloading 33.55MB
+ d6ea156ac0fb Downloading 35.65MB
+ fc9beb5ca6a3 Downloading 39.85MB
+ d6ea156ac0fb Downloading 47.19MB
+ fc9beb5ca6a3 Downloading 44.04MB
+ d6ea156ac0fb Downloading 56.62MB
+ fc9beb5ca6a3 Downloading 48.23MB
+ d6ea156ac0fb Downloading 61.87MB
+ fc9beb5ca6a3 Downloading 52.43MB
+ d6ea156ac0fb Downloading 69.21MB
+ fc9beb5ca6a3 Downloading 59.77MB
+ d6ea156ac0fb Downloading 77.59MB
+ d6ea156ac0fb Downloading 82.84MB
+ fc9beb5ca6a3 Downloading 69.21MB
+ fc9beb5ca6a3 Downloading 71.3MB
+ d6ea156ac0fb Downloading 87.03MB
+ fc9beb5ca6a3 Downloading 77.59MB
+ d6ea156ac0fb Downloading 95.42MB
+ fc9beb5ca6a3 Download complete 0B
+ d6ea156ac0fb Downloading 104.9MB
+ fc9beb5ca6a3 Extracting 1B
+ d6ea156ac0fb Downloading 112.2MB
+ fc9beb5ca6a3 Extracting 1B
+ d6ea156ac0fb Downloading 120.6MB
+ fc9beb5ca6a3 Extracting 1B
+ d6ea156ac0fb Downloading 131.1MB
+ fc9beb5ca6a3 Extracting 1B
+ d6ea156ac0fb Downloading 139.5MB
+ fc9beb5ca6a3 Extracting 1B
+ d6ea156ac0fb Downloading 146.7MB
+ fc9beb5ca6a3 Extracting 1B
+ d6ea156ac0fb Download complete 0B
+ fc9beb5ca6a3 Extracting 1B
+ fc9beb5ca6a3 Extracting 1B
+ fc9beb5ca6a3 Extracting 1B
+ fc9beb5ca6a3 Extracting 1B
+ fc9beb5ca6a3 Extracting 1B
+ fc9beb5ca6a3 Pull complete 0B
+ d6ea156ac0fb Extracting 1B
+ d6ea156ac0fb Extracting 1B
+ d6ea156ac0fb Extracting 1B
+ d6ea156ac0fb Extracting 1B
+ d6ea156ac0fb Extracting 1B
+ 11dfa8a13442 Pull complete 0B
+ d6ea156ac0fb Pull complete 0B
+ Image quay.io/keycloak/keycloak:26.0 Pulled 
+ Network coforms_coforms Creating 
+ Network coforms_coforms Created 
+ Volume coforms_postgres-data Creating 
+ Volume coforms_postgres-data Created 
+ Container coforms-postgres-1 Creating 
+ Container coforms-mailpit-1 Creating 
+ Container coforms-mailpit-1 Created 
+ Container coforms-postgres-1 Created 
+ Container coforms-keycloak-1 Creating 
+ Container coforms-keycloak-1 Created 
+ Container coforms-mailpit-1 Starting 
+ Container coforms-postgres-1 Starting 
+ Container coforms-mailpit-1 Started 
+ Container coforms-postgres-1 Started 
+ Container coforms-postgres-1 Waiting 
+ Container coforms-postgres-1 Healthy 
+ Container coforms-keycloak-1 Starting 
+ Container coforms-keycloak-1 Started 
+ Container coforms-keycloak-1 Waiting 
+ Container coforms-mailpit-1 Waiting 
+ Container coforms-postgres-1 Waiting 
+ Container coforms-mailpit-1 Healthy 
+ Container coforms-postgres-1 Healthy 
+ Container coforms-keycloak-1 Healthy 

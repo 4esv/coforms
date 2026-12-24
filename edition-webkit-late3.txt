@@ -1,0 +1,6 @@
+$ node tools/preview/prove-page.mjs /tmp/preview-site --out /tmp/shots/edition-webkit --browser webkit --only late -> 1 in 50955 ms
+FAIL  late  locator.waitFor: Timeout 40000ms exceeded.
+Call log:
+  - waiting for locator('[data-file=csv] table') to be visible
+
+1 steps failed, 0 problems on the pages
