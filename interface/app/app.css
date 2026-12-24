@@ -1739,3 +1739,419 @@ td {
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
+
+/* ---- Submissions: the list and the board (#292) -------------------------- */
+
+.page:has(> .sub-head) {
+  max-width: 1440px;
+}
+
+.sub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.sub-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 12px;
+}
+
+.sub-bad {
+  color: var(--error);
+}
+
+.sub-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sub-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.sub-chip:hover {
+  background: var(--panel);
+}
+
+.sub-chip[aria-current="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.sub-count {
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.sub-late .sub-count {
+  font-weight: 650;
+  color: var(--error);
+}
+
+form.sub-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sub-tools > input {
+  grid-column: 1 / -1;
+}
+
+.sub-list {
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.sub-list[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.sub-row {
+  display: grid;
+  grid-template-areas:
+    "number what age"
+    "where waits due";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 64px;
+  padding: 9px 4px;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+
+a.sub-row:hover {
+  background: var(--panel);
+}
+
+.sub-row > .serial {
+  grid-area: number;
+}
+
+.sub-what {
+  grid-area: what;
+}
+
+.sub-where {
+  display: flex;
+  grid-area: where;
+  align-items: center;
+  gap: 8px;
+}
+
+.sub-waits {
+  display: flex;
+  grid-area: waits;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--small);
+}
+
+.sub-what,
+.sub-waits > span:last-child,
+.sub-step {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-title {
+  font-weight: 600;
+}
+
+.sub-from {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.sub-step {
+  display: none;
+}
+
+.sub-age,
+.sub-due {
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sub-age {
+  grid-area: age;
+}
+
+.sub-due {
+  grid-area: due;
+}
+
+.sub-due:not(.sub-bad) {
+  color: var(--muted);
+}
+
+.sub-row .avatar,
+.board-card .avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+
+@container (min-width: 700px) {
+  .sub-row {
+    grid-template-areas: "number what where waits age due";
+    grid-template-columns:
+      88px minmax(0, 1.3fr) minmax(110px, 0.9fr) minmax(0, 1.2fr)
+      minmax(72px, auto) 116px;
+    gap: 12px;
+    min-height: 48px;
+    padding-block: 6px;
+  }
+
+  .sub-step {
+    display: block;
+  }
+}
+
+.sub-blank i {
+  height: 14px;
+  background: var(--line);
+  border-radius: 3px;
+}
+
+.sub-below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sub-below > .empty {
+  flex: 1;
+}
+
+.sub-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  padding-left: 12px;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: var(--radius);
+}
+
+/* The route: one small sheet for each step, the open one standing up. */
+.route {
+  display: inline-flex;
+  flex: none;
+  align-items: end;
+  gap: 2px;
+  height: 20px;
+}
+
+.route i {
+  flex: 0 1 9px;
+  width: 9px;
+  min-width: 3px;
+  height: 13px;
+  background: var(--ply);
+  border: 1px solid var(--edge);
+  border-radius: 1px;
+}
+
+.route i[data-state="current"] {
+  flex-basis: 13px;
+  width: 13px;
+  height: 20px;
+  border: 2px solid var(--ink);
+}
+
+.route i[data-state="not-reached"] {
+  background: none;
+  border-color: var(--line-strong);
+  border-style: dotted;
+}
+
+.route i[data-state="skipped"] {
+  height: 3px;
+}
+
+.board-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+
+.board-totals b {
+  font-variant-numeric: tabular-nums;
+}
+
+.board-held {
+  font-weight: 600;
+}
+
+.board {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.board > .empty {
+  flex: 1;
+}
+
+.board-column {
+  display: flex;
+  flex: 1 0 min(300px, 84vw);
+  flex-direction: column;
+  max-width: 400px;
+  scroll-snap-align: start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.board-top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 8px;
+  min-height: 74px;
+  padding: 9px 12px;
+  background: var(--ply, var(--panel));
+  border-bottom: 1px solid var(--edge, var(--line-strong));
+  border-radius: 5px 5px 0 0;
+}
+
+.board-number {
+  font-size: var(--title);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.board-facts {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 12px;
+  font-size: var(--small);
+}
+
+.board-facts .sub-bad {
+  font-weight: 650;
+}
+
+.board-cards {
+  max-height: max(260px, calc(100dvh - 330px));
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.board-cards > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.board-none {
+  padding: 14px 12px;
+  color: var(--muted);
+}
+
+.board-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.board-card:hover {
+  background: var(--panel);
+}
+
+.board-card:focus-visible,
+.sub-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.board-age,
+.board-due,
+.board-waits {
+  font-size: var(--small);
+}
+
+.board-age {
+  text-align: right;
+}
+
+.board-from {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+
+.board-waits {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.board-due {
+  align-self: center;
+  text-align: right;
+}
+
+.board-foot {
+  padding: 0 12px;
+}
+
+.board-foot a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (min-width: 900px) {
+  form.sub-tools {
+    grid-template-columns: minmax(200px, 340px) minmax(140px, 220px) minmax(120px, 180px);
+  }
+
+  .sub-tools > input {
+    grid-column: auto;
+  }
+
+  .sub-chip {
+    min-height: 34px;
+  }
+}
