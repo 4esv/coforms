@@ -49,6 +49,15 @@ type TeamChangePayload = {
 }
 
 /**
+ * Whether a team name could be read as another principal: a directory id (a
+ * UUID) or a prefixed one (`user:`, `group:`). A grant names a team by its bare
+ * name, so such a name would carry that principal's grants to the team (ID-4).
+ */
+export function namesAnIdentity(name: string): boolean {
+  return name.includes(':') || /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(name)
+}
+
+/**
  * Create a team with no members (AS-6, I14). One `config.team.changed@1`
  * operation records the creation, attributed to the actor. The engine refuses
  * the change unless the actor holds the scope `org.teams` on the resource
@@ -61,6 +70,9 @@ export function createTeam(
   grants: readonly Grant[]
 ): TeamChange {
   assertTeamsAllowed(actor, grants)
+  if (namesAnIdentity(name)) {
+    throw new Error(`teams: the team name ${name} reads as a user or group id (ID-4)`)
+  }
   const operation = configOperation(
     { kind: 'team', actor, payload: { team: name, change: 'created' } },
     deps

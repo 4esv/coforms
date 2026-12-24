@@ -176,3 +176,41 @@ test('#256 AS-6 a team is created and maintained through the write path by org.t
   expect(teamsOf(state.log)).toEqual([{ name: 'registrar-office', members: [] }])
   expect(state.log.every((event) => event.actor === DANA)).toBe(true)
 })
+
+test('AS-6 AC-1 a team name never stands for a person or a group', async () => {
+  const { grantsFor } = (await import('../server/intents.js')) as unknown as {
+    grantsFor: (
+      log: State['log'],
+      principal: { id: string; groups: readonly string[] }
+    ) => readonly Grant[]
+  }
+  const { createTeam } = await import('../engine/teams.js')
+  const person = '1b4e28ba-2fa1-4d3b-9f0a-7c1d5b6e8a90'
+  const granted = apply(
+    addGrant({ principal: person, scopes: ['org.grants'], resource: 'org' }, DANA, deps('g-1')),
+    emptyState
+  )
+  for (const name of [person, person.toUpperCase(), DANA, 'group:registrars']) {
+    expect(() => createTeam(name, DANA, deps('t-1'), dana), name).toThrow(/team name/)
+  }
+
+  // A team of that name already on the log gives its members nothing.
+  const state = [
+    { team: person, change: 'created' },
+    { team: person, change: 'member-added', member: PRIYA },
+  ].reduce(
+    (held, payload, index) =>
+      apply(
+        {
+          id: `t-${index}`,
+          type: 'config.team.changed@1',
+          at: 1,
+          actor: DANA,
+          payload,
+        },
+        held
+      ),
+    granted
+  )
+  expect(grantsFor(state.log, { id: PRIYA, groups: [] })).toEqual([])
+})

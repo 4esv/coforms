@@ -41,6 +41,7 @@ import { STEP_TAKEN_OVER, takeover } from '../engine/takeover.js'
 import {
   addTeamMember,
   createTeam,
+  namesAnIdentity,
   removeTeamMember,
   TEAM_CHANGE_TYPE,
   teamsOf,
@@ -953,7 +954,7 @@ export function grantsFor(log: Log, principal: ActingPrincipal): readonly Grant[
   }
   for (const team of teamsOf(log)) {
     if (!teamHolds(team.members, principal)) continue
-    held.add(team.name)
+    if (!namesAnIdentity(team.name)) held.add(team.name)
     held.add(`team:${team.name}`)
   }
   return grantsOf(log).filter((grant) => held.has(grant.principal))

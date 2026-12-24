@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A team cannot take a name that reads as a user or group id, and a team already so named grants its members nothing (AS-6, AC-1, ID-4).
 - A deprovision signs the person out: their open browser sessions are revoked (ID-5).
 - The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).
 - A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).
