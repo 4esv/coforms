@@ -136,3 +136,11 @@
     padding: var(--spacing-4);
   }
 }
+
+/* One quiet line: that a server has no mail is no alarm. */
+.off {
+  flex: none;
+  margin: 0;
+  padding: var(--spacing-1-5) var(--gutter, var(--spacing-6));
+  color: var(--color-text-secondary);
+}

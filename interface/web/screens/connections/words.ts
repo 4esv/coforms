@@ -43,8 +43,15 @@ export interface Health {
 
 const state = (key: string, label: string, tone: Tone): State => ({ key, label, tone })
 
-/** How a connection is, from its secret and its last calls. */
-export function healthOf(connection: Connection): Health {
+/** How a connection is, from its secret and its last calls; on a server that calls nothing it is off. */
+export function healthOf(connection: Connection, off = false): Health {
+  if (off) {
+    return {
+      state: state('demo', 'Switched off', 'neutral'),
+      since: undefined,
+      reason: 'This server calls no other system.',
+    }
+  }
   const calls = [...(connection.calls ?? [])].sort((a, b) => b.at - a.at)
   const [last] = calls
   if (connection.secretReady === false) {

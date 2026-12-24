@@ -30,11 +30,11 @@ import {
 import { periodOptions } from '../audit/words.js'
 import { type Mail, type MailFilter, type MailPage, readMail, resend } from './api.js'
 import css from './email.module.css'
-import { failedFirst, MAIL_STATUS, templateWords } from './words.js'
+import { failedFirst, MAIL_KEYS, statusOfMail, templateWords } from './words.js'
 
 const personOf = (mail: Mail): string => mail.to?.displayName ?? mail.to?.email ?? 'Unknown person'
 
-const COLUMNS: readonly DataColumn<Mail>[] = [
+const columnsOf = (off: boolean): readonly DataColumn<Mail>[] => [
   {
     key: 'created',
     label: 'Time',
@@ -46,7 +46,7 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
     key: 'status',
     label: 'Status',
     width: pixel(132),
-    cell: (mail) => <StatusText status={MAIL_STATUS[mail.status]} />,
+    cell: (mail) => <StatusText status={statusOfMail(mail.status, off)} />,
   },
   {
     key: 'to',
@@ -114,7 +114,9 @@ export function Delivery(): ReactNode {
   const { session } = useSession()
   const forms = useForms()
   const templates = useQuery(['email', 'templates'], listMailTemplates, { staleMs: 600_000 })
-  const settings = useTableSettings('email', COLUMNS)
+  const off = session.features?.mail === false
+  const columns = useMemo(() => columnsOf(off), [off])
+  const settings = useTableSettings('email', columns)
   const filter = useMemo<MailFilter>(
     () => ({
       status: search.get('status') ?? '',
@@ -191,16 +193,13 @@ export function Delivery(): ReactNode {
   const clear = (): void =>
     change({ status: null, template: null, form: null, q: null, period: null })
   const counts = list.data?.counts
-  const off = session.features?.mail === false
 
   return (
     <>
       {off ? (
-        <Banner
-          status="warning"
-          container="section"
-          title="Email is not set up. No messages are sent."
-        />
+        <p className={css.off} data-mail-off="">
+          This server sends no email. The list shows what each request would send.
+        </p>
       ) : null}
       {chosen.length > 0 ? (
         <SelectionBar count={chosen.length} onClear={() => setSelected(new Set())}>
@@ -228,10 +227,11 @@ export function Delivery(): ReactNode {
               key: 'status',
               label: 'Status',
               value: filter.status,
-              options: Object.values(MAIL_STATUS).map((status) => {
-                const held = counts?.[status.key as keyof typeof counts]
+              options: MAIL_KEYS.map((key) => {
+                const held = counts?.[key]
+                const status = statusOfMail(key, off)
                 return {
-                  value: status.key,
+                  value: key,
                   label:
                     held === undefined
                       ? status.label
@@ -267,7 +267,7 @@ export function Delivery(): ReactNode {
           ]}
           onFilter={(key, value) => change({ [key]: value })}
           onClear={clear}
-          end={<TableOptions settings={settings} columns={COLUMNS} />}
+          end={<TableOptions settings={settings} columns={columns} />}
         />
       )}
       {problem === undefined ? null : (
@@ -280,7 +280,7 @@ export function Delivery(): ReactNode {
         rows={rows}
         rowKey={(mail) => mail.id}
         rowLabel={(mail) => `${templateWords(mail.template).name} to ${personOf(mail)}`}
-        columns={COLUMNS}
+        columns={columns}
         settings={settings}
         href={(mail) => (mail.request === undefined ? to.email() : to.request(mail.request.number))}
         fetching={list.fetching && rows !== undefined}
@@ -325,7 +325,7 @@ export function Delivery(): ReactNode {
         }
         phone={(mail) => ({
           title: personOf(mail),
-          fact: <StatusText status={MAIL_STATUS[mail.status]} />,
+          fact: <StatusText status={statusOfMail(mail.status, off)} />,
           detail: (
             <>
               <span>{templateWords(mail.template).name}</span>

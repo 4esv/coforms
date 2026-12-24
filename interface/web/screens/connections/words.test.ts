@@ -71,3 +71,12 @@ test('SE-7 a form uses a connection by a call, a list or a default', () => {
   expect(usesConnection(field, 'er')).toBe(false)
   expect(usesConnection({ steps: [{ calls: [{ operation: 'erp.post' }] }] }, 'erp')).toBe(true)
 })
+
+test('SE-6 a server that calls nothing says so of every connection, whatever the old calls did', () => {
+  for (const calls of [[], [call(1, 'sent')], [call(1, 'http 500')]]) {
+    expect(healthOf(connection({ calls }), true).state).toMatchObject({
+      label: 'Switched off',
+      tone: 'neutral',
+    })
+  }
+})

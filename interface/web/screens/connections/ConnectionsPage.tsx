@@ -144,7 +144,7 @@ export default function ConnectionsPage(): ReactNode {
       connections.data
         ?.map((connection) => ({
           connection,
-          health: healthOf(connection),
+          health: healthOf(connection, demo),
           type: typeOf(connection),
           host: hostOf(connection.definition),
           uses: uses?.get(connection.name),
@@ -156,7 +156,7 @@ export default function ConnectionsPage(): ReactNode {
             URGENCY.indexOf(a.health.state.key) - URGENCY.indexOf(b.health.state.key) ||
             a.connection.name.localeCompare(b.connection.name)
         ),
-    [connections.data, uses]
+    [connections.data, uses, demo]
   )
   const q = search.get('q') ?? ''
   const status = search.get('status') ?? ''
@@ -201,7 +201,7 @@ export default function ConnectionsPage(): ReactNode {
         <Banner
           status="info"
           container="section"
-          title="Connections are switched off on this server. No other system is called, and they cannot be changed."
+          title="Connections are switched off on this server. Calls are recorded and not sent."
         />
       ) : null}
       <FilterBar

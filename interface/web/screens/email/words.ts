@@ -9,8 +9,14 @@ export const MAIL_STATUS: Readonly<Record<MailStatus, State>> = {
   failed: { key: 'failed', label: 'Failed', tone: 'error' },
   queued: { key: 'queued', label: 'Queued', tone: 'accent' },
   sent: { key: 'sent', label: 'Sent', tone: 'success' },
-  suppressed: { key: 'suppressed', label: 'Sending is off', tone: 'neutral' },
+  suppressed: { key: 'suppressed', label: 'Not sent', tone: 'neutral' },
 }
+
+export const MAIL_KEYS = Object.keys(MAIL_STATUS) as readonly MailStatus[]
+
+/** What became of an email. Without a mail server nothing waits to go out, whatever the queue says. */
+export const statusOfMail = (status: MailStatus, off: boolean): State =>
+  off && status === 'queued' ? { ...MAIL_STATUS.suppressed, key: 'queued' } : MAIL_STATUS[status]
 
 /** The ones that did not arrive first, then the newest. */
 export const failedFirst = (mails: readonly Mail[]): readonly Mail[] =>
