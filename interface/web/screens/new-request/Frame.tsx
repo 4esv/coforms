@@ -24,7 +24,6 @@ import {
 } from '../../ui/form/index.js'
 import { usePageTitle } from '../../ui/page.js'
 import { StatusBadge, useNow } from '../../ui/status.js'
-import { usePhone } from '../../ui/table.js'
 import css from './fill.module.css'
 import type { SaveState } from './session.js'
 import { discardDraft, type Fill } from './useFill.js'
@@ -69,7 +68,6 @@ export function Frame(props: {
   const { fill, number, review = false } = props
   const { session, now, title, returned } = fill
   const { me } = useSession()
-  const phone = usePhone()
   const online = useOnline()
   const toast = useToast()
   const [asking, setAsking] = useState(false)
@@ -78,21 +76,19 @@ export function Frame(props: {
   return (
     <div className={css.page}>
       <header className={css.header}>
-        {phone ? null : (
-          <Breadcrumbs variant="supporting">
-            {number === undefined ? (
-              <BreadcrumbItem href={to.newRequest()}>New request</BreadcrumbItem>
-            ) : (
-              <BreadcrumbItem href={to.drafts()}>Drafts</BreadcrumbItem>
-            )}
-            {review ? (
-              <BreadcrumbItem href={to.draft(session.instanceId)}>{number ?? title}</BreadcrumbItem>
-            ) : (
-              <BreadcrumbItem isCurrent>{number ?? title}</BreadcrumbItem>
-            )}
-            {review ? <BreadcrumbItem isCurrent>Review</BreadcrumbItem> : null}
-          </Breadcrumbs>
-        )}
+        <Breadcrumbs variant="supporting">
+          {number === undefined ? (
+            <BreadcrumbItem href={to.newRequest()}>New request</BreadcrumbItem>
+          ) : (
+            <BreadcrumbItem href={to.drafts()}>Drafts</BreadcrumbItem>
+          )}
+          {review ? (
+            <BreadcrumbItem href={to.draft(session.instanceId)}>{number ?? title}</BreadcrumbItem>
+          ) : (
+            <BreadcrumbItem isCurrent>{number ?? title}</BreadcrumbItem>
+          )}
+          {review ? <BreadcrumbItem isCurrent>Review</BreadcrumbItem> : null}
+        </Breadcrumbs>
         <div className={css.titleLine}>
           <Heading level={1}>{title}</Heading>
           {returned ? <StatusBadge status={STATUS.returned} /> : null}
