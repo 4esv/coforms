@@ -108,7 +108,8 @@
   cursor: pointer;
 }
 
-.account:hover {
+.account:hover,
+.account[aria-current="page"] {
   background: var(--color-overlay-hover);
 }
 
@@ -310,6 +311,11 @@
 .bottom > [aria-current="page"] {
   color: var(--color-text-accent);
   font-weight: var(--font-weight-medium);
+}
+
+/* A bar of the page itself, as the actions on chosen rows, takes the place of the navigation. */
+.main:has([data-phone-bar]) .bottom {
+  display: none;
 }
 
 .bottomCount {
