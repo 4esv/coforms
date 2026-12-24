@@ -92,9 +92,10 @@ test('WCAG 2.1.2 a menu, a dialog and the search keep the focus and give it back
   await at('light', async (seat) => {
     const { page } = seat
     const screen = requestScreen(page, house?.origin ?? '')
-    await screen.open(open)
     const found: Record<string, readonly string[]> = {}
     const layer = async (name: string, show: () => Promise<unknown>) => {
+      // Each starts from a fresh page, so one that does not close hides no other.
+      await screen.open(open)
       const faults = await faultsOfLayer(page, async () => {
         await show()
         const inside = await faultsOfNames(page)
@@ -103,10 +104,10 @@ test('WCAG 2.1.2 a menu, a dialog and the search keep the focus and give it back
       if (faults.length > 0) found[name] = faults
     }
     await layer('the menu', () => openMenu(page, 'More actions'))
-    if (await screen.mayReturn()) await layer('the return', () => screen.openReturn())
+    await layer('the return', () => screen.openReturn())
     await layer('the search', () => page.locator('[data-search]').click())
     await layer('the shortcuts', async () => {
-      await page.locator('h1').click()
+      await page.locator('[data-print-pdf]').focus()
       await page.keyboard.press('?')
       await page.getByRole('dialog').waitFor()
     })

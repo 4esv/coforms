@@ -300,38 +300,50 @@ export async function walk(
 }
 
 /**
- * A layer holds the focus while it is open, and Escape gives it back to what
- * opened it (WCAG 2.1.2, 2.4.3).
+ * A layer takes the focus, a dialog keeps it while Tab goes round, and Escape
+ * closes the layer and gives the focus back to what opened it (WCAG 2.1.2,
+ * 2.4.3). A menu lets Tab go, as the pattern of a menu says.
  */
 export async function faultsOfLayer(
   page: Page,
-  open: () => Promise<void>
+  open: () => Promise<unknown>
 ): Promise<readonly string[]> {
   const faults: string[] = []
   const at = () =>
     page.evaluate(() => {
       const element = document.activeElement
+      const layer = element?.closest('dialog[open], [role="dialog"], [role="menu"]')
+      const words = element?.getAttribute('aria-label') ?? element?.textContent ?? ''
       return {
-        inside: element?.closest('dialog, [role="dialog"], [role="menu"]') !== null,
-        what: `${element?.tagName.toLowerCase()} ${element?.getAttribute('aria-label') ?? element?.textContent?.trim().slice(0, 40)}`,
+        layer:
+          layer === null || layer === undefined ? 'none' : (layer.getAttribute('role') ?? 'dialog'),
+        lost: element === null || element === document.body,
+        what: `${element?.tagName.toLowerCase()} ${words.replace(/\s+/g, ' ').trim().slice(0, 40)}`,
       }
     })
   await open()
   await page.waitForTimeout(400)
-  if (!(await at()).inside) faults.push(`the focus stays outside the layer: ${(await at()).what}`)
-  for (let press = 0; press < 12; press += 1) {
+  const first = await at()
+  if (first.layer === 'none') faults.push(`the focus stays outside the layer: ${first.what}`)
+  for (let press = 0; press < 12 && first.layer === 'dialog'; press += 1) {
     await page.keyboard.press('Tab')
     const stop = await at()
     // A modal dialog may pass the focus to the browser's own controls.
-    if (!stop.inside && !stop.what.startsWith('body')) {
-      faults.push(`the focus leaves the open layer: ${stop.what}`)
+    if (stop.layer === 'none' && !stop.lost) {
+      faults.push(`the focus leaves the open dialog: ${stop.what}`)
       break
     }
   }
+  const before = await at()
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
   const back = await at()
-  if (back.inside) faults.push('Escape does not close the layer')
-  else if (back.what.startsWith('body')) faults.push('the focus is lost after the layer closed')
+  if (back.layer !== 'none' || (await page.locator('dialog[open]').count()) > 0) {
+    faults.push(`Escape does not close the layer, with the focus on: ${before.what}`)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(400)
+    const stays = (await page.locator('dialog[open]').count()) > 0
+    faults.push(stays ? 'a second Escape does not either' : 'a second Escape does')
+  } else if (back.lost) faults.push('the focus is lost after the layer closed')
   return faults
 }
