@@ -8,9 +8,10 @@
 coforms.example.org {
 	encode zstd gzip
 
-	# A form or a definition is at most 1 MiB. Refuse more before it is read.
+	# A file is at most 20 MB (COFORMS_FILES_MAX_MEGABYTES) and any other body
+	# 1 MiB, which CoForms checks itself. Refuse more before it is read.
 	request_body {
-		max_size 1MiB
+		max_size 21MiB
 	}
 
 	# Caddy on the machine itself:
@@ -24,13 +25,18 @@ coforms.example.org {
 		-Server
 	}
 
-	# The key is in the address of a first visit, so keep it out of the log.
+	# The key is in the address of a first visit, and what somebody searched for
+	# in the address of a read. Keep both out of the log, also where the browser
+	# repeats an address in Referer.
 	log {
 		format filter {
 			request>uri query {
 				replace key hidden
 				replace returnTo hidden
+				replace q hidden
 			}
+			request>headers>Referer delete
+			request>headers>X-Csrf-Token delete
 		}
 	}
 }
