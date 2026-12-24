@@ -1,0 +1,229 @@
+$ docker build -f deploy/Dockerfile -t coforms:local .
+-> 0 in 15.4s
+es/node 26.6.4
+#11 2.712 + @types/pdfkit 0.17.7
+#11 2.712 + @types/pg 8.23.1
+#11 2.712 + @types/ws 8.18.2
+#11 2.712 + ajv 8.20.0
+#11 2.712 + marked 18.1.3
+#11 2.712 + pdfjs-dist 6.4.299
+#11 2.712 + playwright 1.64.0
+#11 2.712 + typescript 7.0.2
+#11 2.712 + vite 8.3.7
+#11 2.712 + vitest 5.0.3
+#11 2.712 + yaml 2.9.1
+#11 2.712 
+#11 2.734 Done in 2.5s using pnpm v10.7.1
+#11 DONE 3.8s
+
+#15 [build  6/12] COPY tsconfig.json tsconfig.build.json ./
+#15 DONE 0.1s
+
+#16 [build  7/12] COPY engine ./engine
+#16 DONE 0.0s
+
+#17 [build  8/12] COPY sdk ./sdk
+#17 DONE 0.0s
+
+#18 [build  9/12] COPY server ./server
+#18 DONE 0.0s
+
+#19 [build 10/12] COPY cli ./cli
+#19 DONE 0.0s
+
+#20 [build 11/12] COPY interface ./interface
+#20 DONE 0.0s
+
+#21 [build 12/12] RUN pnpm build
+#21 0.305 
+#21 0.305 > coforms@0.1.0 build /app
+#21 0.305 > tsc -p tsconfig.build.json
+#21 0.305 
+#21 DONE 0.6s
+
+#22 [runtime  7/10] COPY --from=build /app/dist ./dist
+#22 DONE 0.1s
+
+#23 [runtime  8/10] COPY schemas ./schemas
+#23 DONE 0.0s
+
+#24 [runtime  9/10] COPY server/migrations ./server/migrations
+#24 DONE 0.0s
+
+#25 [runtime 10/10] COPY interface ./interface
+#25 DONE 0.0s
+
+#26 exporting to image
+#26 exporting layers
+#26 exporting layers 1.0s done
+#26 exporting manifest sha256:54da98731a582bf61611e3c58e0a8e9e32cff976596a6b3a7be6bdb1946a2e18 done
+#26 exporting config sha256:9d9958ae38d555bedf3f937964ce8aa4a388d31fbee5289560992846f17dcb50 done
+#26 exporting attestation manifest sha256:be2a57caea931f977258001a9263090ca30eb03b2cae1098b2a96917f37f5b02 done
+#26 exporting manifest list sha256:3bc16f80b02f2e23b9929f79bc377e07a51d49cdeb49927320282014fc7e8de9 done
+#26 naming to docker.io/library/coforms:local done
+#26 unpacking to docker.io/library/coforms:local
+#26 unpacking to docker.io/library/coforms:local 0.9s done
+#26 DONE 1.9s
+
+
+$ docker compose -f deploy/compose.demo.yaml up -d --wait
+-> 0 in 13.4s
+ Network coforms-demo_demo Creating 
+ Network coforms-demo_demo Created 
+ Volume coforms-demo_demo-data Creating 
+ Volume coforms-demo_demo-data Created 
+ Container coforms-demo-postgres-1 Creating 
+ Container coforms-demo-postgres-1 Created 
+ Container coforms-demo-setup-1 Creating 
+ Container coforms-demo-setup-1 Created 
+ Container coforms-demo-worker-1 Creating 
+ Container coforms-demo-server-1 Creating 
+ Container coforms-demo-server-1 Created 
+ Container coforms-demo-worker-1 Created 
+ Container coforms-demo-postgres-1 Starting 
+ Container coforms-demo-postgres-1 Started 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-setup-1 Starting 
+ Container coforms-demo-setup-1 Started 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-worker-1 Starting 
+ Container coforms-demo-server-1 Starting 
+ Container coforms-demo-server-1 Started 
+ Container coforms-demo-worker-1 Started 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-server-1 Waiting 
+ Container coforms-demo-worker-1 Waiting 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-worker-1 Healthy 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-server-1 Healthy 
+
+
+$ docker compose -f deploy/compose.demo.yaml logs setup | tail -20; docker compose -f deploy/compose.demo.yaml ps -a
+-> 0 in 0.1s
+setup-1  |   owen.trask@example.org (Owen Trask, Visitor Services Supervisor)
+setup-1  |   yusuf.karaca@example.org (Yusuf Karaca, Exhibit Designer)
+setup-1  |   hana.watabe@example.org (Hana Watabe, Curator of Earth Sciences)
+setup-1  |   leilani.kahale@example.org (Leilani Kahale, Schools Programme Officer)
+setup-1  |   beatriz.navarro@example.org (Beatriz Navarro, Finance Officer)
+setup-1  |   kofi.mensah@example.org (Kofi Mensah, Workshop Technician)
+setup-1  |   arjun.pillai@example.org (Arjun Pillai, Front of House Assistant)
+setup-1  | flows:
+setup-1  |   Travel request http://localhost:8080/?flow=travel-request
+setup-1  |   Leave request http://localhost:8080/?flow=leave-request
+setup-1  |   Equipment loan http://localhost:8080/?flow=equipment-loan
+setup-1  |   Exhibit proposal http://localhost:8080/?flow=exhibit-proposal
+setup-1  |   Purchase over 250 http://localhost:8080/?flow=purchase-over-250
+setup-1  |   Incident report http://localhost:8080/?flow=incident-report
+setup-1  |   Room booking http://localhost:8080/?flow=room-booking
+setup-1  | submissions: 50 (19 open, 26 done, 2 draft, 1 withdrawn, 2 cancelled)
+NAME                      IMAGE           COMMAND                  SERVICE    CREATED          STATUS                     PORTS
+coforms-demo-postgres-1   postgres:17     "docker-entrypoint.s…"   postgres   14 seconds ago   Up 12 seconds (healthy)    5432/tcp
+coforms-demo-server-1     coforms:local   "node /app/dist/cli/…"   server     13 seconds ago   Up 5 seconds (healthy)     127.0.0.1:8080->8080/tcp
+coforms-demo-setup-1      coforms:local   "sh -c 'node dist/cl…"   setup      13 seconds ago   Exited (0) 5 seconds ago   
+coforms-demo-worker-1     coforms:local   "node /app/dist/cli/…"   worker     13 seconds ago   Up 5 seconds               8080/tcp
+
+
+$ curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/
+-> 0 in 0.0s
+200
+
+$ docker run --rm -v $PWD/examples:/flows -w /flows coforms:local flow test
+-> 0 in 0.6s
+event-proposal.flow.json
+  ok    two of the committee are enough
+  ok    one of the committee is not enough
+  ok    a large event goes to safety, who counts the stewards
+  ok    nobody outside the committee decides for it
+  ok    a lead who is not in the directory leaves nobody to act
+
+time-off.flow.ts
+  ok    two days need no approval
+  ok    a week goes to the manager first
+
+travel-request.flow.ts
+  ok    a trip up to the limit needs the manager only
+  ok    a trip above the limit goes to finance too
+  ok    a trip above the limit needs a quote
+  ok    a trip abroad needs insurance
+  ok    finance cannot approve without a budget code
+  ok    the manager sends it back and gets it again
+  ok    a manager who does not answer is reminded, then the office hears of it
+  ok    the director has no manager, so nobody can approve
+
+15 cases hold
+
+
+$ node tools/pictures.mjs http://localhost:8080 /tmp/shots
+-> 0 in 22.8s
+/tmp/shots/people-light.webp 74 kB
+/tmp/shots/people-dark.webp 71 kB
+/tmp/shots/request-light.webp 60 kB
+/tmp/shots/request-dark.webp 57 kB
+/tmp/shots/committee-light.webp 97 kB
+/tmp/shots/committee-dark.webp 93 kB
+/tmp/shots/board-light.webp 80 kB
+/tmp/shots/board-dark.webp 77 kB
+/tmp/shots/task-light.webp 63 kB
+/tmp/shots/task-dark.webp 61 kB
+/tmp/shots/builder-light.webp 69 kB
+/tmp/shots/builder-dark.webp 66 kB
+
+
+$ COFORMS_SMTP_URL=smtp://mailpit:1025 docker compose -f deploy/compose.demo.yaml --profile mail up -d --wait 2>&1 | tail -3; curl -s -o /dev/null -w "%{http_code}" http://localhost:8025/
+-> 0 in 19.0s
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-worker-1 Healthy 
+ Container coforms-demo-server-1 Healthy 
+200
+
+$ COFORMS_CREDENTIALS=/tmp/cr node cli/main.ts login --server http://localhost:8080 --as "Dilys Morgan"
+-> 0 in 0.3s
+signed in to http://localhost:8080 as Dilys Morgan (e93d2870-883a-459e-81f9-ef4138060022)
+
+
+$ docker compose -f deploy/compose.demo.yaml --profile mail down --volumes
+-> 0 in 10.5s
+ Container coforms-demo-mailpit-1 Stopping 
+ Container coforms-demo-server-1 Stopping 
+ Container coforms-demo-worker-1 Stopping 
+ Container coforms-demo-mailpit-1 Stopped 
+ Container coforms-demo-mailpit-1 Removing 
+ Container coforms-demo-mailpit-1 Removed 
+ Container coforms-demo-worker-1 Stopped 
+ Container coforms-demo-worker-1 Removing 
+ Container coforms-demo-worker-1 Removed 
+ Container coforms-demo-server-1 Stopped 
+ Container coforms-demo-server-1 Removing 
+ Container coforms-demo-server-1 Removed 
+ Container coforms-demo-setup-1 Stopping 
+ Container coforms-demo-setup-1 Stopped 
+ Container coforms-demo-setup-1 Removing 
+ Container coforms-demo-setup-1 Removed 
+ Container coforms-demo-postgres-1 Stopping 
+ Container coforms-demo-postgres-1 Stopped 
+ Container coforms-demo-postgres-1 Removing 
+ Container coforms-demo-postgres-1 Removed 
+ Volume coforms-demo_demo-data Removing 
+ Network coforms-demo_demo Removing 
+ Network coforms-demo_demo Removed 
+ Volume coforms-demo_demo-data Removed 
+
+
+$ cp /tmp/shots/*.webp docs/assets/; node tools/site.mjs /tmp/site
+-> 0 in 0.2s
+wrote 43 pages to /tmp/site for https://4esv.github.io/coforms/
+
+
+$ node -e "
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const http=require('http'),fs=require('fs');
+http.createServer((q,r)=>{let p='/tmp/site'+q.url.replace('/coforms','').split('?')[0];if(p.endsWith('/'))p+='index.html';if(!fs.existsSync(p)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':p.endsWith('css')?'text/css':p.endsWith('svg')?'image/svg+xml':p.endsWith('webp')?'image/webp':'text/html'});r.end(fs.readFileSync(p))}).listen(8099);
+for(const [l,o] of [['phone',{viewport:{width:390,height:844},deviceScaleFactor:1.5}],['desk',{viewport:{width:1280,height:900}}],['dark',{viewport:{width:1280,height:900},colorScheme:'dark'}]]){const c=await b.newContext(o);const g=await c.newPage();await g.route('https://4esv.github.io/**',r=>r.continue({url:r.request().url().replace('https://4esv.github.io','http://localhost:8099')}).catch(()=>r.abort()));
+for(const u of (process.env.PAGES||'').split(',')){await g.goto('http://localhost:8099/coforms/'+u);await g.waitForTimeout(300);await g.screenshot({path:'/tmp/shots/site-'+l+'-'+(u.replaceAll('/','')||'home')+'.jpg',type:'jpeg',quality:70,fullPage:true});const w=await g.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);if(w[0]>w[1])console.log('OVERFLOW',l,u,w)}}
+await b.close();process.exit(0)})()"
+-> 0 in 8.2s
