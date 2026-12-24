@@ -6,6 +6,8 @@ No work is lost, also on a bad network. The interface keeps working when the con
 
 ## Connection modes
 
+The interface follows the inbox of the person who is signed in: a task that arrives shows on Home, in the navigation and in the title of the tab. The message says only that the inbox changed, and nobody can follow the inbox of another person.
+
 The interface follows the instance or the flow it shows over a realtime channel, and falls back in this order:
 
 | Mode | Transport | What you see |

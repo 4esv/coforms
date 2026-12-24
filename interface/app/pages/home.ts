@@ -246,6 +246,31 @@ function caughtUp(ctx: PageContext, facts: Facts, open: readonly InboxItem[]): H
   })
 }
 
+/** The items that wait for the reader, each one once; their own drafts are not among them (VT-1). */
+function tasksOf(items: readonly InboxItem[], drafts: ReadonlySet<string>): readonly InboxItem[] {
+  const byId = new Map<string, InboxItem>()
+  for (const item of items) {
+    if (!drafts.has(item.instanceId) && !byId.has(item.instanceId)) byId.set(item.instanceId, item)
+  }
+  return [...byId.values()]
+}
+
+const draftsOf = (items: readonly InboxItem[]): ReadonlySet<string> =>
+  new Set(items.filter((item) => item.state === 'draft').map((item) => item.instanceId))
+
+/** How many things "Needs you" lists: the tasks, and the drafts that came back. */
+export async function countNeedsYou(): Promise<number> {
+  const [held, claimable, started] = await Promise.all([
+    readInbox('my'),
+    readInbox('available'),
+    readInbox('started'),
+  ])
+  const drafts = draftsOf(started)
+  const rows = drafts.size === 0 ? [] : await readRows({ state: 'draft', limit: 200 })
+  const back = (rows ?? []).filter((row) => drafts.has(row.id) && (row.revisions ?? 0) > 0)
+  return tasksOf([...held, ...claimable], drafts).length + back.length
+}
+
 export async function render(ctx: PageContext): Promise<void> {
   if (ctx.url.searchParams.get('inbox') === '1') {
     await renderTab(ctx, tabOf(ctx.url.searchParams.get('tab')))
@@ -263,21 +288,11 @@ export async function render(ctx: PageContext): Promise<void> {
   const drafts = started.filter((item) => item.state === 'draft' && !back.includes(item))
   const open = started.filter((item) => item.state !== 'draft')
   // The inbox lists the draft of a starter as a task of theirs too (VT-1).
-  const draftIds = new Set(
-    started.filter((item) => item.state === 'draft').map((item) => item.instanceId)
+  const tasks = [...tasksOf([...held, ...claimable], draftsOf(started))].sort(
+    (a, b) =>
+      (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) ||
+      (a.lastActivityAt ?? 0) - (b.lastActivityAt ?? 0)
   )
-  const seen = new Set<string>()
-  const tasks = [...held, ...claimable]
-    .filter((item) => {
-      if (draftIds.has(item.instanceId) || seen.has(item.instanceId)) return false
-      seen.add(item.instanceId)
-      return true
-    })
-    .sort(
-      (a, b) =>
-        (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) ||
-        (a.lastActivityAt ?? 0) - (b.lastActivityAt ?? 0)
-    )
   const finished = (ended ?? []).filter(
     (row) => row.state === 'done' || row.state === 'withdrawn' || row.state === 'cancelled'
   )
@@ -312,7 +327,8 @@ export async function render(ctx: PageContext): Promise<void> {
     parts.push(section('Drafts', list(drafts.map((item) => itemRow(ctx, facts, item, 'started')))))
   }
   ctx.host.append(...(parts as Node[]))
-  // Nothing pushes to Home, so it reads again when the reader comes back to it.
+  // The shell follows the inbox and reads Home again (VT-1). A phone that slept
+  // may have missed it, so Home also reads when the reader comes back.
   document.addEventListener(
     'visibilitychange',
     () => {

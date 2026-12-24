@@ -138,6 +138,7 @@ import {
   listPrincipals,
   type Principal,
   principalById,
+  readConcerned,
   readDisplayNames,
   readEventByOperation,
   readFlowProjection,
@@ -291,6 +292,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return auth?.principal
     },
     authorize: async (principal, scope) => {
+      if ('inbox' in scope) return scope.inbox === principal.id ? 'ok' : 'refused'
       const log = await readLog(pool)
       const grants = grantsFor(log, principal)
       if ('flow' in scope) return mayReadFlow(grants, scope.flow) ? 'ok' : 'refused'
@@ -311,6 +313,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       const grants = grantsFor(log, principal)
       return withoutRestricted([event], principal.id, log, grants).length > 0
     },
+    concerns: (event) => readConcerned(pool, event),
     head: () => readHead(pool),
   })
 
@@ -322,14 +325,15 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (auth === undefined) return unauthorized(c)
     const instance = nonEmpty(c.req.query('instance'))
     const flow = nonEmpty(c.req.query('flow'))
-    const scope: Scope | undefined =
-      instance !== undefined && flow === undefined
-        ? { instance }
-        : flow !== undefined && instance === undefined
-          ? { flow }
-          : undefined
-    if (scope === undefined) {
-      return c.json({ error: 'the stream names one instance or one flow' }, 400)
+    const inbox = nonEmpty(c.req.query('inbox'))
+    const named: readonly Scope[] = [
+      ...(instance === undefined ? [] : [{ instance }]),
+      ...(flow === undefined ? [] : [{ flow }]),
+      ...(inbox === undefined ? [] : [{ inbox }]),
+    ]
+    const [scope] = named
+    if (scope === undefined || named.length > 1) {
+      return c.json({ error: 'the stream names one instance, one flow or the own inbox' }, 400)
     }
     const decision = await hub.deps().authorize(auth.principal, scope)
     if (decision === 'missing') return c.json({ error: 'not found' }, 404)

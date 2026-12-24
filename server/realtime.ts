@@ -21,8 +21,17 @@ import { LOG_CHANNEL, readEventsAfter } from './db.js'
 /** The protocol versions this server speaks (MVP.md 9.3): the current one and the previous one. */
 export const SUPPORTED_PROTOCOLS: readonly number[] = [1]
 
-/** What a subscription or a presence names: one instance or one flow. */
-export type Scope = { readonly instance: string } | { readonly flow: string }
+/** What a subscription names: one instance, one flow, or the inbox of the person who subscribes (VT-1). */
+export type Scope =
+  | { readonly instance: string }
+  | { readonly flow: string }
+  | { readonly inbox: string }
+
+/** The one thing that a message about an inbox says (I8): read it again. */
+const INBOX_CHANGED = 'inbox.changed'
+
+/** The events that change no inbox: a value somebody types, and a record of a call. */
+const NOT_IN_INBOX = new Set(['draft.edited@1', 'connector.called@1'])
 
 /** One person on the channel (ID-4): the id and the name the messages show, and the groups the reads authorize with. */
 export type Person = {
@@ -43,6 +52,8 @@ export type HubDeps = {
   readonly authorize: (person: Person, scope: Scope) => Promise<'ok' | 'missing' | 'refused'>
   /** Whether the person may know of one restricted event of a scope they read (VT-8, I8). */
   readonly receives?: (person: Person, event: Event) => Promise<boolean>
+  /** Whose inbox an event may have changed (VT-1); read only while somebody follows one. */
+  readonly concerns?: (event: ChangedEvent) => Promise<readonly string[]>
   /** The current log position (I4). */
   readonly head: () => Promise<number>
 }
@@ -113,15 +124,18 @@ function pointerOf(
 
 /** The key of a scope in the registries. */
 function keyOf(scope: Scope): string {
+  if ('inbox' in scope) return `inbox:${scope.inbox}`
   return 'instance' in scope ? `instance:${scope.instance}` : `flow:${scope.flow}`
 }
 
 /** The scope object of a message that names one, or undefined (DX-2). */
 function scopeOf(message: Record<string, unknown>): Scope | undefined {
   const instance = message.instance
-  const flow = message.flow
-  if (typeof instance === 'string' && instance !== '' && flow === undefined) return { instance }
-  if (typeof flow === 'string' && flow !== '' && instance === undefined) return { flow }
+  const { flow, inbox } = message
+  if ([instance, flow, inbox].filter((name) => name !== undefined).length !== 1) return undefined
+  if (typeof instance === 'string' && instance !== '') return { instance }
+  if (typeof flow === 'string' && flow !== '') return { flow }
+  if (typeof inbox === 'string' && inbox !== '') return { inbox }
   return undefined
 }
 
@@ -240,7 +254,19 @@ export function createHub(): Hub {
     }
   }
 
+  /** Tell the people whose tasks an event moved, and only those who follow their inbox. */
+  const tellInboxes = async (event: ChangedEvent): Promise<void> => {
+    if (NOT_IN_INBOX.has(event.type) || isRestricted(event)) return
+    if (typeof event.payload.instanceId !== 'string') return
+    if (![...listeners.keys()].some((key) => key.startsWith('inbox:'))) return
+    for (const inbox of new Set(await deps?.concerns?.(event))) {
+      broadcast({ inbox }, { type: 'changed', seq: event.seq, eventType: INBOX_CHANGED, inbox })
+    }
+  }
+
   const publish = (event: ChangedEvent): void => {
+    // A lost message costs no task: the page reads its inbox again when it is opened.
+    void tellInboxes(event).catch(() => undefined)
     for (const scope of scopesOfEvent(event)) {
       if (isRestricted(event)) void inform(scope, event)
       else broadcast(scope, changedMessage(event, scope))
@@ -359,7 +385,7 @@ export function createHub(): Hub {
         if (message.type === 'subscribe' || message.type === 'unsubscribe') {
           const scope = scopeOf(message)
           if (scope === undefined) {
-            refuse('a subscription names one instance or one flow')
+            refuse('a subscription names one instance, one flow or the own inbox')
             return
           }
           const key = keyOf(scope)
@@ -389,7 +415,7 @@ export function createHub(): Hub {
         }
         if (message.type === 'presence') {
           const scope = scopeOf(message)
-          if (scope === undefined) {
+          if (scope === undefined || 'inbox' in scope) {
             refuse('a presence names one instance or one flow')
             return
           }
@@ -404,7 +430,7 @@ export function createHub(): Hub {
         }
         if (message.type === 'pointer') {
           const scope = scopeOf(message)
-          if (scope === undefined) {
+          if (scope === undefined || 'inbox' in scope) {
             refuse('a pointer names one instance or one flow')
             return
           }

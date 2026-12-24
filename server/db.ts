@@ -951,6 +951,25 @@ export async function readTeamMembers(pool: Pool): Promise<ReadonlyMap<string, r
   return members
 }
 
+/** The people whose inbox an event of a submission may change (VT-1): its starter, and who it goes or went to. */
+export async function readConcerned(
+  pool: Pool,
+  event: { readonly payload: Readonly<Record<string, unknown>> }
+): Promise<readonly string[]> {
+  const { instanceId } = event.payload
+  if (typeof instanceId !== 'string') return []
+  const { rows } = await pool.query<{ person: string | null }>(
+    `select starter as person from instances where id = $1
+     union select holder from tasks where instance_id = $1
+     union select member from tasks t,
+       jsonb_array_elements(t.assignees) a,
+       jsonb_array_elements_text(a->'members') member
+     where t.instance_id = $1`,
+    [instanceId]
+  )
+  return rows.flatMap((row) => (row.person === null ? [] : [row.person]))
+}
+
 /**
  * Read the candidate rows of one inbox tab (VT-1, VT-2, S14, AS-2, AC-5). The
  * filter is the authorization of the tab: `my` reads the tasks the principal

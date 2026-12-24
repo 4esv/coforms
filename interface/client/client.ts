@@ -1984,10 +1984,11 @@ export async function resendInstanceMail(instanceId: string, mailId: string): Pr
   return (await response.json()) as MailRow
 }
 
-export function streamEventsUrl(instance?: string, flow?: string): string {
+export function streamEventsUrl(instance?: string, flow?: string, inbox?: string): string {
   const query = new URLSearchParams()
   if (instance !== undefined) query.set('instance', String(instance))
   if (flow !== undefined) query.set('flow', String(flow))
+  if (inbox !== undefined) query.set('inbox', String(inbox))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/realtime/events${search}`
 }

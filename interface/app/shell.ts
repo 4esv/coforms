@@ -380,7 +380,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
   const watchFor =
     (signal: AbortSignal): PageContext['watch'] =>
     (scope, changed, presence, more) => {
-      const key = 'instance' in scope ? `instance:${scope.instance}` : `flow:${scope.flow}`
+      const key = JSON.stringify(scope)
       const heard = { changed, presence, more, signal }
       // A reader who left is not present any more, unless the same scope renders again (A4).
       signal.addEventListener('abort', () => {
@@ -428,6 +428,47 @@ export async function mountApp(options: AppOptions): Promise<void> {
 
   let leaving: AbortController | undefined
   let shown = ''
+
+  // The inbox of the person who is signed in (VT-1, RT-1, I8): the server says
+  // only that something changed. The count stands in the navigation and in the
+  // title of the tab, and Home reads itself again.
+  let waiting = 0
+  let titled = 'CoForms'
+  const showTitle = (): void => {
+    document.title = waiting === 0 ? titled : `(${waiting}) ${titled}`
+  }
+  const badge = h('span', { class: 'count', dataset: { navCount: '' } })
+  const countAgain = async (): Promise<void> => {
+    const next = await home.countNeedsYou().catch(() => undefined)
+    if (next === undefined) return
+    waiting = next
+    badge.textContent = String(next)
+    const link = links.get('home')
+    if (next === 0) badge.remove()
+    else link?.append(badge)
+    link?.setAttribute('aria-label', next === 0 ? 'Home' : `Home, ${next} waiting for you`)
+    showTitle()
+  }
+  const followInbox = (): void => {
+    void countAgain()
+    let soon: ReturnType<typeof setTimeout> | undefined
+    openRealtime({
+      scope: { inbox: actor },
+      seq: 0,
+      // Without a channel the inbox is read twice a minute; the log is not.
+      pollMs: 30_000,
+      readLog: async (_scope, after) => [{ seq: after + 1, type: 'inbox.changed' }],
+      onMode: () => undefined,
+      onChanged: () => {
+        // One action writes several events; the page reads once for all of them.
+        clearTimeout(soon)
+        soon = setTimeout(() => {
+          void countAgain()
+          if (routeOf(currentUrl()).page === home) reload()
+        }, 250)
+      },
+    })
+  }
   const render = async (url: URL): Promise<void> => {
     leaving?.abort()
     const controller = new AbortController()
@@ -463,7 +504,9 @@ export async function mountApp(options: AppOptions): Promise<void> {
       people: readPeople,
       watch: watchFor(signal),
       title: (text) => {
-        if (!signal.aborted) document.title = `${text} - CoForms`
+        if (signal.aborted) return
+        titled = `${text} - CoForms`
+        showTitle()
       },
     }
     const place = (): void => {
@@ -509,6 +552,8 @@ export async function mountApp(options: AppOptions): Promise<void> {
   }
   onNavigate((url) => void render(url))
   await render(currentUrl())
+  // The harness names a principal in the URL and has no session to follow.
+  if (session !== undefined) followInbox()
 }
 
 /** The mark: three sheets of one set. */
