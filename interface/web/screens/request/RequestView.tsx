@@ -373,6 +373,9 @@ function Loaded(
       />
     </TabList>
   )
+  const state = statusOfView(view)
+  // In the inbox the line below says "Assigned to you", so "Waiting" adds nothing.
+  const said = !page && state.key === 'waiting' && turnOf(view, row).ids.includes(me.id)
   const undoable =
     view.undoable !== undefined && view.undoable.actor === me.id && view.undoable.until > now
 
@@ -408,7 +411,7 @@ function Loaded(
                       </Link>
                     ),
                   })}
-              badge={<StatusBadge status={statusOfView(view)} />}
+              badge={said ? null : <StatusBadge status={state} />}
               controls={
                 <>
                   {others.length === 0 ? null : (
