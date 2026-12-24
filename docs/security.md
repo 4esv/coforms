@@ -10,7 +10,7 @@ People and groups are identified by immutable directory IDs, never by names or e
 
 ## Sessions
 
-Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that `coforms init` writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device's sealed drafts and their key.
+Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that `coforms init` writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device's sealed drafts and their key, and the reads that the device kept for a time without a connection. When a session ends and another person signs in in the same tab, the copies of the first go before the page opens. An open realtime connection proves its session and its rights again every 30 seconds.
 
 ## The demo directory
 
@@ -33,7 +33,9 @@ A draft submission is private to its author until it is submitted. Others see ac
 
 ## The server does not trust the client
 
-Every rule and every validation runs again on the server at each submission. The fields a step does not show are not sent to its holder. A step completion records only the values of the fields the step made editable.
+Every rule and every validation runs again on the server at each submission. The read of a submission leaves out the fields that its open step does not show. That is a matter of layout and not of secrecy yet: whoever may read a submission can print the form of any of its steps and read its events, with their values and comments. A step completion records only the values of the fields the step made editable.
+
+The interface page has a content security policy: it runs the scripts of its own server, talks to no other host and is shown in no frame. A return path after a sign-in never leaves the server, and a body holds at most 1 MiB.
 
 ## The log
 
@@ -56,7 +58,7 @@ A TypeScript rule comes from a person with `flow.build`, and the server still tr
 - **Nothing stays.** The memory is put back to the same bytes before each evaluation, so a rule cannot leave anything for the next one, of its own flow or of another.
 - **No guess.** A rule that gives no answer refuses the submission and is named.
 
-A rule sees every value of the instance and the acting person's id, also values that the step does not show to that person. Its only output is `true` or `false`, but the author chooses what follows from it. A rule at its limit occupies the server for about a tenth of a second, so give `flow.build` to people you trust with the availability of the service.
+A rule sees every value of the instance and the acting person's id, also values that the step does not show to that person. Its only output is `true` or `false`, but the author chooses what follows from it. A rule at its limit occupies the server for about a tenth of a second, and a definition may hold 40 of them, so give `flow.build` to people you trust with the availability of the service.
 
 ## Connectors
 

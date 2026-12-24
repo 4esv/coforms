@@ -56,6 +56,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A start on the id of an existing submission is refused. It used to take the other person's place in every list, with their values gone (#293, I4, I8).
+- Two writes of one draft at the same moment no longer lose one of them, and an operation is refused when a grant it needed is revoked before it lands (#264, #293, S03, I5, I8).
+- The next person in the same tab, or offline on the same device, no longer sees the drafts and the reads of the one before, and does not send their waiting operations (#262, #291, I8, I11, I15).
+- A realtime connection ends with its session and its grants, and no longer misses a change that was committed late; a restart of PostgreSQL no longer ends the server (#260, RT-1, ID-5, I8).
+- A restore of a backup never makes old messages due again (#295, DE-5, I3).
+- A return path after a sign-in cannot lead to another host, a body and a definition have a limit, and the page has a content security policy (#224, #291, ID-2, I8).
+- A visitor of a demo cannot have it mail a real address or fill the disk of its host (#291, ID-7).
+- A submit no longer fails when a group is deleted at the same moment (#252, I10).
+- The server reads only the new events of the log for a request, in place of the whole log: at 5,000 submissions a page of one submission takes about a quarter of the time (#226, I4).
 - The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
 - A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
