@@ -1,0 +1,4 @@
+$ node tools/ui/smoke-u.mjs --only zzzz-none -> 0 in 167869 ms
+coforms: serving http://127.0.0.1:35897 on 127.0.0.1:35897
+coforms: this is a demo; anyone who can reach it can act as anyone (set COFORMS_DEMO_KEY to ask for a key)
+0 pages, 0 faults
