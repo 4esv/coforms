@@ -1505,6 +1505,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const entries = timelineFor(await readLog(pool), {
       ...(flow === undefined ? {} : { flow }),
       ...(type === undefined ? {} : { type }),
+      reader: auth.principal.id,
       ...page,
     })
     // A flow owner reads no directory, so the feed names its people itself (ID-4).

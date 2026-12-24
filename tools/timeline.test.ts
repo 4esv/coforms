@@ -127,3 +127,16 @@ test('#290 VT-6 the feed pages from the newest entry and keeps one kind', () => 
     person: 'okafor',
   })
 })
+
+test('#290 VT-4 the feed tells nobody but the starter of a draft', () => {
+  const log = [
+    event(1, 'instance.started@1', { instanceId: 'draft', flow: SLUG }),
+    event(2, 'draft.edited@1', { instanceId: 'draft', values: {} }),
+    event(3, 'instance.started@1', { instanceId: 'sent', flow: SLUG }),
+    event(4, 'instance.submitted@1', { instanceId: 'sent', step: 'request' }),
+  ]
+  const seqs = (reader: string) =>
+    timelineFor(log, { flow: SLUG, reader }).map((entry) => entry.seq)
+  expect(seqs('user:owner')).toEqual([3, 4])
+  expect(seqs(SAM)).toEqual([1, 2, 3, 4])
+})
