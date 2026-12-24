@@ -140,8 +140,10 @@ export function FormAnswers(props: {
           return (
             <PageSection
               key={group.step ?? 'form'}
-              isTitleHidden={props.narrow && group.step === view.tracker[0]?.key}
-              title={group.step === undefined ? 'Form' : stepName(view, group.step)}
+              isTitleHidden={
+                props.narrow && (group.step === undefined || group.step === view.tracker[0]?.key)
+              }
+              title={group.step === undefined ? 'Request' : stepName(view, group.step)}
               note={
                 act === undefined
                   ? undefined

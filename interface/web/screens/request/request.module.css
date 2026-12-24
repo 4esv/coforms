@@ -846,6 +846,11 @@
   }
 }
 
+/* On paper the approvals follow the answers; on a screen they stand beside them. */
+.onPaper {
+  display: none;
+}
+
 /* A printed request is the request: no navigation, no tabs, nothing to press. */
 @media print {
   .view {
@@ -858,6 +863,13 @@
     display: none;
   }
 
+  .onPaper {
+    margin-block-start: var(--spacing-6);
+    padding-block-start: var(--spacing-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .onPaper,
   body:has(.view),
   body:has(.view) *:has(.view) {
     display: block;

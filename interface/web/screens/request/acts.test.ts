@@ -8,6 +8,7 @@ describe('whose turn it is', () => {
     expect(turnWords(['a'], 'me', name)).toBe('Ann Lee')
     expect(turnWords(['a', 'me'], 'me', name)).toBe('you and Ann Lee')
     expect(turnWords(['a', 'b', 'c'], 'me', name, 2)).toBe('Ann Lee, Bo Marsh +3')
+    expect(turnWords(['a', 'b', 'me'], 'me', name, 2)).toBe('you and 4 others')
     expect(turnWords([], 'me', name)).toBe('')
   })
 
