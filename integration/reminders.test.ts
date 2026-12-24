@@ -626,12 +626,11 @@ test('#248 SE-3 SE-4 the worker sends the reminder and the escalation once', asy
   const okaforToken = await passwordToken(config, okafor.email, okafor.password)
   const worker = startWorker()
   try {
-    const reminder = await waitForMail('the reminder email', (message) =>
-      message.Subject.startsWith('Reminder: ')
-    )
-    const escalation = await waitForMail('the escalation email', (message) =>
-      message.Subject.startsWith('Overdue: ')
-    )
+    // Other tests send to the same mailbox server, so the search names the assignee.
+    const mine = (start: string) => (message: MailpitMessage) =>
+      message.Subject.startsWith(start) && message.To.some((to) => to.Address === ADMIN_EMAIL)
+    const reminder = await waitForMail('the reminder email', mine('Reminder: '))
+    const escalation = await waitForMail('the escalation email', mine('Overdue: '))
 
     // The reminder and the escalation name the assignee, the step and the
     // link, and the escalation carries the targets it adds (SE-2, SE-3, SE-4).

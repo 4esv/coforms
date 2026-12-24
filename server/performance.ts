@@ -5,7 +5,7 @@
 
 import type { Pool } from 'pg'
 import { authorize, type Grant } from '../engine/authorize.js'
-import { type BoardRow, matchesFilter, sortRows } from '../engine/board.js'
+import { type BoardRow, isReturned, matchesFilter, sortRows } from '../engine/board.js'
 import { fieldsOf, type JsonValue } from '../engine/definition.js'
 import { type Cell, csvLine, exportedValues, valueCell } from '../engine/export.js'
 import { flowPerformance } from '../engine/performance.js'
@@ -100,7 +100,9 @@ export async function readFlowPerformance(
   const submissions = read.instances.flatMap((instance) => {
     const version = versionOf(instance, read.versions)
     const [row] = rowOf(instance, read, events, reader.now)
-    if (version === undefined || row === undefined || row.state === 'draft') return []
+    // A draft that nobody sent counts nowhere; one that came back does.
+    if (version === undefined || row === undefined) return []
+    if (row.state === 'draft' && !isReturned(row)) return []
     versions.set(version.version, (versions.get(version.version) ?? 0) + 1)
     if (query.version !== undefined && query.version !== version.version) return []
     const { definition } = version

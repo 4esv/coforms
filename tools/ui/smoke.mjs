@@ -247,7 +247,9 @@ try {
           .slice(0, 3)
           .map((element) => (element.textContent ?? '').trim().slice(0, 40))
         // A reader sees words: no id, no promise and no way to an older interface.
-        const text = document.body.innerText
+        // A text for a machine, such as a definition, has its ids (interface/web/ui/code.tsx).
+        const code = [...document.querySelectorAll('[data-code]')].map((one) => one.innerText)
+        const text = code.reduce((all, one) => all.replace(one, ''), document.body.innerText)
         const id = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/.exec(text)
         return {
           id: id?.[0],

@@ -564,7 +564,7 @@ test('#242 S10 Lee takes over Ana’s registrar task after the idle period, is r
   await worker.stop()
   expect(detail.Text).toContain(REASON)
   expect(detail.Text).toContain('took over this request from you at Registrar.')
-  expect(detail.Text).toMatch(/\/requests\/REQ-\d{4}\n/)
+  expect(detail.Text).toMatch(/\/requests\/REQ-\d{4}\r?\n/)
   const notification = outboxRows().find(
     (row) => row.effect === 'send-takeover' && row.instanceId === takenId
   )
