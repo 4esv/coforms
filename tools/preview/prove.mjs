@@ -62,6 +62,11 @@ async function serve(held, boot = {}) {
   worker.on('message', (message) => {
     heard.push(message)
     if (message.type === 'mail') mails.push(message.message)
+    if (message.type === 'fonts') {
+      worker.postMessage({
+        message: { type: 'part', name: 'fonts', bytes: file('printed-fonts.wasm') },
+      })
+    }
   })
   worker.postMessage({
     message: { type: 'boot', build: 'proof', control: 'proof', at, ...boot },
@@ -275,6 +280,7 @@ async function prove() {
   const pdf = await builder.call('GET', `/api/v1/instances/${instanceId}/pdf`)
   assert.equal(pdf.status, 200)
   assert.ok(pdf.body.startsWith('%PDF-'))
+  assert.match(pdf.body, /Figtree/, 'the fonts of the PDF came when it was asked for')
   await until('no mail', () => mails.some((mail) => mail.text.includes('/requests/REQ-')))
   say(`the PDF renders, and ${mails.length} messages are in the outbox`)
 

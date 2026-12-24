@@ -33,6 +33,8 @@ task (`tools/preview/tasks.ts`), and `/demo/#/requests?view=overdue` opens that 
 the product. The address of the page itself does not change. Its history does: Back
 and Forward go through the pages of the product.
 
+The first PDF brings its fonts, 42 KB for Latin letters; the start does not wait for them.
+
 What a visitor does is saved in IndexedDB (`tools/preview/saved.ts`): the snapshot
 once, then the 8 KB pages of the database that changed, each save in one
 transaction. A newer build opens a saved workspace and runs its migrations on it. It

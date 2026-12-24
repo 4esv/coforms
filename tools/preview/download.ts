@@ -12,7 +12,7 @@ export type SiteFile = {
   readonly key: string
 }
 
-export type SiteName = 'server' | 'postgres' | 'data' | 'snapshot'
+export type SiteName = 'server' | 'postgres' | 'data' | 'snapshot' | 'fonts'
 
 /** What this visit read, until the storage has it. */
 const held = new Map<string, ArrayBuffer>()

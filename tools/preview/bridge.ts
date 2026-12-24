@@ -3,7 +3,6 @@
 // Hono app, and a WebSocket becomes a connection of the realtime hub. What a
 // message holds is the type below; frame.ts is the other end.
 
-import type { Hono } from 'hono'
 import type { WebSocket } from 'ws'
 import type { Hub } from '../../server/realtime.js'
 
@@ -49,7 +48,7 @@ export type Jar = Map<string, string>
 export function serveDevice(
   port: MessagePort,
   jar: Jar,
-  app: Hono,
+  app: { readonly fetch: (request: Request) => Promise<Response> },
   hub: Hub,
   origin: string
 ): () => void {

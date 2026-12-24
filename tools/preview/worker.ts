@@ -37,6 +37,7 @@ import {
   unusable,
 } from './saved.js'
 import { createHash } from './shims/crypto.js'
+import { keepFonts } from './shims/fonts.js'
 import { type Message, onMessage } from './shims/nodemailer.js'
 import { atRest, type Engine, onWrite, setEngine } from './shims/pg.js'
 
@@ -50,8 +51,12 @@ export type DemoPerson = {
   readonly does?: string
 }
 
-/** The files that the worker starts from. `snapshot` is not read when a saved database opens. */
-export type Part = 'postgres' | 'data' | 'snapshot'
+/**
+ * The files that the worker starts from. `snapshot` is not read when a saved
+ * database opens, and the worker asks for `fonts` with the first PDF; an empty
+ * answer says that they did not come.
+ */
+export type Part = 'postgres' | 'data' | 'snapshot' | 'fonts'
 
 /** Where the changes of the visitor are. */
 export type Keeping =
@@ -103,6 +108,8 @@ export type FromWorker =
   | { readonly type: 'keeping'; readonly state: Keeping }
   /** The saved database does not open in this build; the page starts again without it. */
   | { readonly type: 'unusable'; readonly reason: string }
+  /** The first PDF is asked for: the page sends the part `fonts`. */
+  | { readonly type: 'fonts' }
   | { readonly type: 'mail'; readonly at: number; readonly message: Message }
   | {
       readonly type: 'dumped'
@@ -165,6 +172,20 @@ const arrive = new Map<Part, (bytes: ArrayBuffer) => void>()
 const part = (name: Part): Promise<ArrayBuffer> =>
   new Promise((resolve) => arrive.set(name, resolve))
 const parts = { postgres: part('postgres'), data: part('data'), snapshot: part('snapshot') }
+
+/** Ask for the fonts of a PDF once; one that has to go without them asks again next time. */
+let fonts: Promise<boolean> | undefined
+async function bringFonts(): Promise<void> {
+  fonts ??= (async () => {
+    const coming = part('fonts')
+    scope.postMessage({ type: 'fonts' })
+    const bytes = await coming
+    if (bytes.byteLength === 0) return false
+    keepFonts(await inflate(bytes).json())
+    return true
+  })().catch(() => false)
+  if (!(await fonts)) fonts = undefined
+}
 
 type Serve = (port: MessagePort, jar: Jar) => () => void
 let ready: (serve: Serve) => void
@@ -279,7 +300,13 @@ async function boot(message: Boot): Promise<void> {
   await followLog(hub, pool)
   onMessage((mail) => scope.postMessage({ type: 'mail', at: Date.now(), message: mail }))
   startWorker(config)
-  ready((port, jar) => serveDevice(port, jar, app, hub, ORIGIN))
+  const pages = {
+    fetch: async (request: Request): Promise<Response> => {
+      if (new URL(request.url).pathname.endsWith('/pdf')) await bringFonts()
+      return app.fetch(request)
+    },
+  }
+  ready((port, jar) => serveDevice(port, jar, pages, hub, ORIGIN))
   const people = (await listDirectoryUsers(config)).map(({ id, displayName, email, title }) => {
     const does = DOES.get(email)
     return { id, displayName, email, title, ...(does === undefined ? {} : { does }) }

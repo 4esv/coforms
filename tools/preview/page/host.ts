@@ -5,7 +5,7 @@
 // keep beside it, so a reload shows the same people on the same pages.
 
 // @ts-expect-error: the build answers the names and sizes of the files it wrote
-import files, { at, build, control, organization, version } from 'virtual:site'
+import files, { at, build, control, fonts, organization, version } from 'virtual:site'
 import { useSyncExternalStore } from 'react'
 import { type Read, readAs } from '../client.js'
 import { download, type SiteFile, type SiteName, settle } from '../download.js'
@@ -15,7 +15,8 @@ import { TASKS, type TaskName } from '../tasks.js'
 import type { DemoPerson, FromWorker, Keeping, ToWorker } from '../worker.js'
 import { loading } from './loading.js'
 
-const site = files as Record<SiteName, SiteFile>
+/** What the page loads at the start; the fonts of a PDF come when one is asked for. */
+const site = files as Record<Exclude<SiteName, 'fonts'>, SiteFile>
 export const ABOUT = { at, version, organization } as {
   readonly at: number
   readonly version: string
@@ -235,12 +236,27 @@ function fromWorker(message: FromWorker, note?: string): void {
       fresh: true,
       note: 'The workspace that this browser kept does not open in this version. It starts again with the original data.',
     })
-  } else if (message.type === 'keeping') set({ keeping: message.state })
+  } else if (message.type === 'fonts') void sendFonts()
+  else if (message.type === 'keeping') set({ keeping: message.state })
   else if (message.type === 'mail') {
     const mail = { ...message, id: crypto.randomUUID(), unread: true }
     set({ mails: [mail, ...state.mails].slice(0, 300) })
     keep()
   } else if (message.type === 'ready') begin(message, note)
+}
+
+/** The first PDF waits for its fonts. Without them it has the plain ones, so a failure is no news. */
+async function sendFonts(): Promise<void> {
+  let bytes = new ArrayBuffer(0)
+  await download(
+    storage,
+    { fonts: fonts as SiteFile },
+    (_, come) => {
+      bytes = come
+    },
+    () => {}
+  ).catch(() => {})
+  post({ type: 'part', name: 'fonts', bytes })
 }
 
 /** The server runs: show who the visitor was, or the first person. */
@@ -278,7 +294,7 @@ function begin(message: FromWorker & { type: 'ready' }, note: string | undefined
   else if (message.saved !== undefined && message.saved.build !== build) {
     notify('CoForms was updated since your last visit. Your work is still here.')
   }
-  setTimeout(() => void settle(storage, site), 3_000)
+  setTimeout(() => void settle(storage, { ...site, fonts }), 3_000)
   const named = TASKS.find(({ name }) => `#${name}` === document.location.hash)
   if (named !== undefined) void openTask(named.name)
   else if (document.location.hash.startsWith('#/')) open('main', document.location.hash.slice(1))

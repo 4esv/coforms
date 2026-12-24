@@ -26,11 +26,6 @@ export function readFileSync(path: string): string {
   if (text === undefined) throw new Error(`preview: no such file: ${path}`)
   return text
 }
-// node:zlib: the page brings no packed font, so nothing calls it (server/fonts.ts)
-export function brotliDecompressSync(): never {
-  throw new Error('preview: nothing is packed with Brotli here')
-}
-
 export function readdirSync(path: string): string[] {
   const root = path.endsWith('/') ? path : `${path}/`
   return Object.keys(files)

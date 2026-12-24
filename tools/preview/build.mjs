@@ -28,7 +28,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Worker } from 'node:worker_threads'
-import { gzipSync } from 'node:zlib'
+import { brotliDecompressSync, gzipSync } from 'node:zlib'
 import { build } from 'vite'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -60,9 +60,7 @@ const REPLACED = {
   'node:crypto': shim('crypto.ts'),
   'node:buffer': shim('buffer.ts'),
 }
-for (const name of [
-  ...['fs', 'fs/promises', 'path', 'url', 'timers/promises', 'module', 'util', 'zlib'],
-]) {
+for (const name of [...['fs', 'fs/promises', 'path', 'url', 'timers/promises', 'module', 'util']]) {
   REPLACED[name] = shim('node.ts')
   REPLACED[`node:${name}`] = shim('node.ts')
 }
@@ -121,6 +119,9 @@ const page = {
     if (/\/fs\/(nodefs|opfs-ahp)\.js$/.test(id)) return '\0virtual:none'
     if (/^\.\/(static|sql|egress)\.js$/.test(id) && importer?.startsWith(join(root, 'server'))) {
       return shim('node.ts')
+    }
+    if (id === './fonts.js' && importer?.startsWith(join(root, 'server'))) {
+      return shim('fonts.ts')
     }
     if (id === './egress.js' && importer?.startsWith(join(root, 'server'))) {
       return shim('egress.ts')
@@ -221,10 +222,12 @@ const site = {
   data: binary('postgres-files', small(runtimeFiles())),
   snapshot: binary('database', small(demo.snapshot)),
 }
+const fonts = binary('printed-fonts', small(printedFonts()))
 virtual.site = `export const at = ${demo.at}, control = ${JSON.stringify(demo.control)}
 export const organization = ${JSON.stringify(demo.organization)}
 export const build = ${JSON.stringify(hash.digest('hex').slice(0, 12))}
 export const version = ${JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)}
+export const fonts = ${JSON.stringify(fonts)}
 export default ${JSON.stringify(site)}`
 await bundle('pdf.ts', 'pdf.js')
 await pages()
@@ -270,6 +273,18 @@ async function pages() {
       },
     },
   })
+}
+
+/** The fonts of a PDF for Latin letters (server/fonts), which the page downloads with its first PDF. */
+function printedFonts() {
+  return JSON.stringify(
+    Object.fromEntries(
+      ['Figtree-Regular', 'Figtree-SemiBold'].map((name) => {
+        const packed = readFileSync(join(root, 'server/fonts', `${name}.ttf.br`))
+        return [name, brotliDecompressSync(packed).toString('base64')]
+      })
+    )
+  )
 }
 
 /**
