@@ -54,7 +54,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A submission that has ended keeps its answers on its page and in its PDF (#290, FM-7, FM-3, OU-1).
 - A form can ask for a signature (FM-8): the `signature` control, signed by typing a name or drawing with a finger. The server records who signed, when, the statement they signed and a SHA-256 hash over the form version and the values they saw. Every read checks it again and says valid, or changed after signing with the fields that changed; a changed one must be signed again, and nobody signs for somebody else. The instance read, the submission page, the PDF and `coforms task show` show it, `coforms task complete --set approval="signed:Name"` makes one, the builder offers the field, and the demo organization signs purchases, equipment returns and safety checks. It is evidence with an audit trail and claims no compliance with a law (ADR 0020).
 - `coforms task complete --set <field>=<value>` fills in one field of the form without a file (DX-3).
-
 - `GET /api/v1/timeline` reads in pages from the newest entry (`order`, `before`, `limit`), keeps one `kind` (`submissions`, `forms` or `people`), filters the submissions of a form with it, and names the submission, the team and the people of an entry. `GET /api/v1/admin/users` says how many open tasks each person holds and may take (#290, VT-6, ID-6, AS-2).
 - A person saves a view of the submissions list under a name, and moves through the list with `j`, `k`, Enter and `/` (#292, VT-7).
 - A person joins a team by name from a picker, and a removal offers Undo (#290, AS-6).
@@ -77,9 +76,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The answers of a step are a list in the builder, each with where it leads and whether it needs a comment (#294, WF-2).
 - The builder warns when a skip condition reads an answer that a person may leave empty, and requires it in one press; such a form refused to be sent (#294, WF-1, FM-4).
 - The question before a form is published also asks who can start it, when nobody can yet (#294, DF-2, AC-2).
-
-### Changed
-
 - The interface says "form" where it said "flow"; the API, the CLI and the files keep `flow`. The link of a new form follows its title and stays behind **Change** (#294, DF-1).
 - On a phone the builder keeps undo and publish in one row with a menu for the rest, and the first screen shows the steps and the start of the form (#294).
 - The dry run opens beside the form, starts from examples for the answers it needs, and names people and steps (#294, DR-1, DR-3, DR-4).
@@ -96,6 +92,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A read-only field of the request form keeps the value the server set on it through a submit, and a start or a draft edit cannot write it (FM-3, FM-6).
+- A `field:` target reads the values the submit or the completion records: a person named at a completion receives the next step, and a draft value of a later step picks nobody (AS-1, FM-3, FM-7).
+- The task page keeps what an action did, such as Claimed with its Undo, when the change also reaches the page over the channel (RT-1, WF-5).
+- A submit records and checks only what the request form may write: a field of a later step that a start or a draft edit carried is dropped, and a value the draft holds is validated like a submitted one (FM-3, FM-4, I8).
+- A dry run opened right after a publish offers the version just published (DR-1, DF-2).
+- A team cannot take a name that reads as a user or group id, and a team already so named grants its members nothing (AS-6, AC-1, ID-4).
+- A deprovision signs the person out: their open browser sessions are revoked (ID-5).
+- The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).
+- A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).
+- Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
+- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - A start on the id of an existing submission is refused. It used to take the other person's place in every list, with their values gone (#293, I4, I8).
 - Two writes of one draft at the same moment no longer lose one of them, and an operation is refused when a grant it needed is revoked before it lands (#264, #293, S03, I5, I8).
 - The next person in the same tab, or offline on the same device, no longer sees the drafts and the reads of the one before, and does not send their waiting operations (#262, #291, I8, I11, I15).
@@ -112,13 +119,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The office manager of the demo organization can make a new form; nobody in it could (#294, DE-4).
 - `coforms flow dry-run` names the people instead of their ids and says in words when a step is skipped, and `--as` takes a full name or an address (DX-3, DR-1).
 - The container image starts from any working directory, so `docker run -v "$PWD:/flows" -w /flows coforms:local flow test` works (DE-3).
-
-### Fixed
-
 - `deploy/compose.demo.yaml` loads the demo organization that it promises, and no longer the small demo of the test suites (#291, #295, DE-4).
 - `coforms flow push` of a new flow names the scope that is missing, and no longer says that the draft cannot be read (DF-4, AC-1).
-- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
-- Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
 - A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
 - The flow list, the session and the administrator reads count the grants of a person's directory groups and teams, as the writes already did, so a flow that a group may start stands in the list of each member (#295, AC-1, I8).
 - Two actions on one instance at the same moment no longer both land on the same state: the server appends an operation only if the instance has no newer event than the one the engine decided on, and otherwise decides again. Two people who claimed a task at once could both be told that they hold it (#293, I5, AS-2).
