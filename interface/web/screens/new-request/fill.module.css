@@ -228,6 +228,14 @@
   gap: var(--spacing-1);
 }
 
+.links li {
+  font-size: var(--text-body-size, inherit);
+}
+
+.barNote > button {
+  margin-inline-start: calc(-1 * var(--spacing-3));
+}
+
 .problems:focus {
   outline: none;
 }

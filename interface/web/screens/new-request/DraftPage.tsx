@@ -8,6 +8,7 @@ import {
   type OpenForm,
   useDrafts,
   useDraftView,
+  useHeldSlug,
   useOpenForm,
   useWaiting,
 } from '../../data/drafts.js'
@@ -42,7 +43,11 @@ export function WithDraft(props: {
   const begun = waiting.data?.begun.find((draft) => draft.id === id)
   const held = heldSession(id)
   const view = useDraftView(id)
-  const slug = row?.flowSlug ?? begun?.slug ?? held?.slug
+  const local = useHeldSlug(
+    id,
+    forms.data?.map((entry) => entry.slug)
+  ).data
+  const slug = row?.flowSlug ?? begun?.slug ?? held?.slug ?? local ?? undefined
   const form = useOpenForm(slug, row?.version)
   const state = view.data?.status.state
   // What was submitted meanwhile, or never was a draft, is a request now.
@@ -56,7 +61,11 @@ export function WithDraft(props: {
     row?.flowTitle ??
     forms.data?.find((entry) => entry.slug === slug)?.title ??
     (slug === undefined ? undefined : humanize(slug))
-  const known = view.data !== undefined || begun !== undefined || held !== undefined
+  const known =
+    view.data !== undefined ||
+    begun !== undefined ||
+    held !== undefined ||
+    typeof local === 'string'
   const waits = waiting.data === undefined || (drafts.data === undefined && !drafts.problem)
   const problem: Problem | undefined = known
     ? slug === undefined && !waits

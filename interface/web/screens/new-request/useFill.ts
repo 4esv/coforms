@@ -17,6 +17,7 @@ import {
   defaultsOf,
   type FormState,
   formState,
+  type SectionState,
 } from '../../ui/form/index.js'
 import { type DraftSession, HANDLERS, type Snapshot, sessionOf } from './session.js'
 
@@ -115,10 +116,16 @@ export function useFill(props: {
   }
 }
 
+/** A section that asks for nothing but a signature stands in the review with all its words. */
+export const isSigning = (section: SectionState): boolean =>
+  section.fields.some((field) => field.control === 'signature') &&
+  section.fields.every((field) => field.control === 'signature' || field.control === 'static')
+
 function withoutSignatures(state: FormState): FormState {
   const plain = (key: string): boolean =>
     state.fields.find((field) => field.key === key)?.control !== 'signature'
   const sections = state.sections
+    .filter((section) => !isSigning(section))
     .map((section) => ({
       ...section,
       fields: section.fields.filter((field) => field.control !== 'signature'),
@@ -128,7 +135,7 @@ function withoutSignatures(state: FormState): FormState {
   return {
     ...state,
     sections,
-    fields: state.fields.filter((field) => field.control !== 'signature'),
+    fields: sections.flatMap((section) => section.fields),
     missing: state.missing.filter(plain),
   }
 }
