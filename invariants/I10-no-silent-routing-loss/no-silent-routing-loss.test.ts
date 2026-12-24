@@ -9,6 +9,7 @@
 import { expect, test } from 'vitest'
 import type { FlowStep } from '../../engine/definition.js'
 import type { ActorId } from '../../engine/operation.js'
+import { outboxOf } from '../../engine/outbox.js'
 import {
   ALERT_CONNECTOR,
   type RouteResult,
@@ -17,6 +18,7 @@ import {
   UNROUTABLE_ALERT,
   UNROUTABLE_QUEUE,
 } from '../../engine/routing.js'
+import { OWNER as GROUP_OWNER, instanceIn, submitted } from '../group-step.js'
 
 /** The flow owner: a principal with `task.reassign` on the flow (MVP.md 3, I10). */
 const OWNER = 'user:priya'
@@ -100,4 +102,17 @@ function dropUnroutable(step: FlowStep, _resolve: TargetResolver, _owner: ActorI
 
 test.fails('#16 the oracle fails when a router drops an unroutable task (I10)', () => {
   assertNoSilentRoutingLoss(STEP, resolveNobody, OWNER, dropUnroutable)
+})
+
+test('#293 a group step that its people cannot complete is Unroutable and alerts the owner (I10, AS-7)', () => {
+  const people = ['a', 'b', 'c']
+  for (const completion of ['all', { count: 1 }, { count: 2 }, { count: 4 }] as const) {
+    for (let size = 0; size <= people.length; size += 1) {
+      const state = submitted(completion, people.slice(0, size))
+      const needed = completion === 'all' ? 1 : completion.count
+      const alerts = outboxOf(state.log).filter((entry) => entry.operation === UNROUTABLE_ALERT)
+      expect(instanceIn(state).queue).toBe(size < needed ? UNROUTABLE_QUEUE : undefined)
+      expect(alerts.map((entry) => entry.payload.to)).toEqual(size < needed ? [GROUP_OWNER] : [])
+    }
+  }
 })
