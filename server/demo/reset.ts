@@ -25,6 +25,7 @@ import {
 } from '../directory.js'
 import { syncDirectory } from '../sync.js'
 import { seedOrganization } from './organization.js'
+import { FIRST_PERSON } from './people.js'
 
 /** Where the next store is built. */
 const NEXT = 'demo_next'
@@ -41,7 +42,9 @@ export async function resetDemo(config: Config, pool: Pool): Promise<{ events: n
   await loadSandbox()
   return replaceDemo(config, pool, async (next, nextPool) => {
     const people = await listDirectoryUsers(config)
-    const admin = people.find((person) => person.title === 'Administrator')
+    // The seed gives the first account the name and the title of a person.
+    const titles: readonly string[] = ['Administrator', FIRST_PERSON.title]
+    const admin = people.find((person) => titles.includes(person.title ?? ''))
     const email = admin?.email ?? DEMO_ADMIN
     const id = await ensureAdministrator(next, { email, password: '' })
     await appendAdministratorGrants(nextPool, id)

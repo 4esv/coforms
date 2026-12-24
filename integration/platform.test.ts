@@ -144,7 +144,7 @@ test('VT-10 I8 a search finds what the reader may read and says nothing of the r
   const forms = await sarah.get<Found>('/search?q=travel&kinds=forms')
   expect(forms).toMatchObject({ requests: [], people: [] })
   expect(forms.forms).toEqual([
-    { slug: 'travel-authorization', title: 'Travel authorization', mayStart: true },
+    { slug: 'travel-authorization', title: 'Travel request', mayStart: true },
   ])
   // Only a reader of the directory finds people (ID-6).
   expect((await sarah.get<Found>('/search?q=christopher')).people).toEqual([])
@@ -658,7 +658,7 @@ test('AC-6 I4 I14 the audit log says who did what on what, and what it was befor
   const forms = await audit('kind=forms&target=travel-authorization&limit=200')
   expect(forms.items.some((entry) => (entry.changes?.length ?? 0) > 0)).toBe(true)
   expect(new Set(forms.items.map((entry) => entry.target.label))).toEqual(
-    new Set(['Travel authorization'])
+    new Set(['Travel request'])
   )
 
   const { number } = await christopher.get<View>(`/instances/${await travel(christopher)}`)
