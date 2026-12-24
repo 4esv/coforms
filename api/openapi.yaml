@@ -210,7 +210,7 @@ paths:
         upgrade on this path, authenticated like a request (the session
         cookie or a bearer token). The messages are `schemas/realtime/v1.json`:
         `hello` and `welcome` agree the protocol version, a subscription names
-        one instance or one flow and is authorized when it opens (I8), a
+        one instance, one flow or the own inbox and is authorized when it opens (I8), a
         change carries the seq and the type of a new event and no payload,
         and presence travels both ways (RT-2). The client builds the URL from
         this operation and opens the socket itself.
@@ -223,10 +223,10 @@ paths:
     get:
       operationId: streamEvents
       x-url-only: true
-      summary: Stream the changes of one instance or one flow (Server-Sent Events)
+      summary: Stream the changes of one instance, one flow or the own inbox (Server-Sent Events)
       description: >-
         The Server-Sent Events fallback of the realtime channel (RT-1, DX-2,
-        ADR 0006). The stream names one instance or one flow, is authorized
+        ADR 0006). The stream names one instance, one flow or the inbox of the signed-in person, is authorized
         when it opens (I8), and sends `welcome`, then every `changed` and
         `presence` message of the scope as `schemas/realtime/v1.json`
         describes them, with a `ping` every 25 seconds. A change carries no
@@ -244,6 +244,12 @@ paths:
           required: false
           schema:
             type: string
+        - name: inbox
+          in: query
+          required: false
+          description: The id of the signed-in person, to hear that their inbox changed (VT-1).
+          schema:
+            type: string
       responses:
         '200':
           description: The event stream.
@@ -252,7 +258,7 @@ paths:
               schema:
                 type: string
         '400':
-          description: The stream names no scope, or two.
+          description: The stream names no scope, or more than one.
         '401':
           description: There is no session.
         '403':

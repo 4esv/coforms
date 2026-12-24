@@ -15,8 +15,11 @@ export type Mode = 'live' | 'degraded' | 'polling' | 'offline'
 /** The protocol version this interface speaks (DX-2). */
 export const PROTOCOL = 1
 
-/** What a subscription names: one instance or one flow. */
-export type Scope = { readonly instance: string } | { readonly flow: string }
+/** What a subscription names: one instance, one flow, or the inbox of the reader (VT-1). */
+export type Scope =
+  | { readonly instance: string }
+  | { readonly flow: string }
+  | { readonly inbox: string }
 
 /** A change notification (schemas/realtime/v1.json). */
 export type Changed = {
@@ -208,7 +211,8 @@ export function openRealtime(options: RealtimeOptions): Realtime {
     let opened = false
     const url = streamEventsUrl(
       'instance' in options.scope ? options.scope.instance : undefined,
-      'flow' in options.scope ? options.scope.flow : undefined
+      'flow' in options.scope ? options.scope.flow : undefined,
+      'inbox' in options.scope ? options.scope.inbox : undefined
     )
     let stream: SourceLike
     try {

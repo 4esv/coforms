@@ -54,7 +54,7 @@ function sessionPool(grants: readonly Record<string, unknown>[] = []): Pool {
     payload: grant,
   }))
   return {
-    query: (text: string) => {
+    query: (text: string, values?: readonly unknown[]) => {
       if (text.includes('from events')) return Promise.resolve({ rows: events })
       if (text.includes('from sessions')) {
         return Promise.resolve({
@@ -75,6 +75,12 @@ function sessionPool(grants: readonly Record<string, unknown>[] = []): Pool {
       if (text.includes('from principals')) {
         return Promise.resolve({
           rows: [{ id: 'user-1', display_name: 'Ana', email: null, groups: [] }],
+        })
+      }
+      // Whose inbox an event concerns: inst-7 is Ana's, any other is somebody else's.
+      if (text.includes('starter as person')) {
+        return Promise.resolve({
+          rows: [{ person: values?.[0] === 'inst-7' ? 'user-1' : 'user-2' }],
         })
       }
       if (text.includes('from grants')) return Promise.resolve({ rows: grants })
@@ -258,6 +264,35 @@ test('#260 I8 a subscription is authorized when it is opened, a change arrives w
   send(ping.ws, { type: 'cursor' })
   expect(await ping.next()).toMatchObject({ type: 'refused' })
   ping.ws.close()
+})
+
+test('VT-1 I8 a person follows their own inbox only, and it says no more than that it changed', async () => {
+  const hub = requireHub()
+  const ana = await connect()
+  send(ana.ws, { type: 'hello', protocol: 1 })
+  await ana.next()
+  send(ana.ws, { type: 'subscribe', inbox: 'user-2' })
+  expect(await ana.next()).toEqual({ type: 'refused', inbox: 'user-2', reason: 'not readable' })
+  send(ana.ws, { type: 'subscribe', inbox: 'user-1' })
+  expect(await ana.next()).toEqual({ type: 'subscribed', inbox: 'user-1', seq: 1 })
+  // An inbox has one reader, so nobody is present on it.
+  send(ana.ws, { type: 'presence', inbox: 'user-1' })
+  expect(await ana.next()).toMatchObject({ type: 'refused' })
+  // Somebody else's task and a value that a person types say nothing.
+  hub.publish({ seq: 20, type: 'step.completed@1', payload: { instanceId: 'inst-8' } })
+  hub.publish({ seq: 21, type: 'draft.edited@1', payload: { instanceId: 'inst-7' } })
+  hub.publish({
+    seq: 22,
+    type: 'step.completed@1',
+    payload: { instanceId: 'inst-7', step: 'lead', values: { salary: 1 } },
+  })
+  expect(await ana.next()).toEqual({
+    type: 'changed',
+    seq: 22,
+    eventType: 'inbox.changed',
+    inbox: 'user-1',
+  })
+  ana.ws.close()
 })
 
 test('#260 RT-1 the Server-Sent Events fallback sends welcome and the changes of one scope', async () => {

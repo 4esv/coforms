@@ -808,6 +808,7 @@ form > label {
 }
 
 .app-nav a {
+  position: relative;
   display: grid;
   flex: 1 1 0;
   justify-items: center;
@@ -819,6 +820,16 @@ form > label {
   font-weight: 550;
   color: var(--muted);
   text-decoration: none;
+}
+
+.app-nav .count {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 8px);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--paper);
+  background: var(--action);
 }
 
 .app-nav a[aria-current="page"] {
@@ -902,6 +913,11 @@ main:focus {
     padding: 0 12px;
     font-size: var(--body);
     border-radius: var(--radius);
+  }
+
+  .app-nav .count {
+    position: static;
+    margin-left: auto;
   }
 
   .app-nav a:hover {

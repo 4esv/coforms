@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/realtime/v1.json",
   "title": "coforms realtime protocol, version 1",
-  "description": "The messages of the realtime channel (MVP.md DX-2, RT-1, RT-2, ADR 0006). A client opens the channel and sends `hello` with the protocol version it speaks; the server answers `welcome`, or `reload` when it no longer supports that version. The server notifies and the client reads (I8): a `changed` message names the seq and the instance or the flow of a new event, and the client re-reads it through the authorized HTTP API. A subscription to an instance or a flow is authorized when it is opened. Presence names who is on an instance or a draft definition, and where. A `pointer` shows where a person points inside a named element; it is ephemeral, never on the log, and an addition to version 1 that an older side ignores. Over Server-Sent Events the server sends `welcome`, `changed` and `presence` only; polling reads `GET /api/v1/log?after=<seq>` instead.",
+  "description": "The messages of the realtime channel (MVP.md DX-2, RT-1, RT-2, ADR 0006). A client opens the channel and sends `hello` with the protocol version it speaks; the server answers `welcome`, or `reload` when it no longer supports that version. The server notifies and the client reads (I8): a `changed` message names the seq and the instance or the flow of a new event, and the client re-reads it through the authorized HTTP API. A subscription to an instance or a flow is authorized when it is opened. Presence names who is on an instance or a draft definition, and where. A person may follow the own `inbox`: the message then says only that something changed. A `pointer` shows where a person points inside a named element; it is ephemeral, never on the log, and an addition to version 1 that an older side ignores. Over Server-Sent Events the server sends `welcome`, `changed` and `presence` only; polling reads `GET /api/v1/log?after=<seq>` instead.",
   "$defs": {
     "protocolVersion": {
       "type": "integer",
@@ -16,7 +16,7 @@
     },
     "scope": {
       "type": "object",
-      "description": "What a subscription or a presence names: exactly one instance or one flow.",
+      "description": "What a presence names: exactly one instance or one flow.",
       "properties": {
         "instance": { "type": "string", "minLength": 1 },
         "flow": { "type": "string", "minLength": 1 }
@@ -51,9 +51,14 @@
       "properties": {
         "type": { "enum": ["subscribe", "unsubscribe"] },
         "instance": { "type": "string", "minLength": 1 },
-        "flow": { "type": "string", "minLength": 1 }
+        "flow": { "type": "string", "minLength": 1 },
+        "inbox": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the signed-in person, whose tasks and submissions it follows."
+        }
       },
-      "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }],
+      "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }, { "required": ["inbox"] }],
       "additionalProperties": false
     },
     "presenceUpdate": {
@@ -141,9 +146,14 @@
         "type": { "const": "subscribed" },
         "instance": { "type": "string", "minLength": 1 },
         "flow": { "type": "string", "minLength": 1 },
+        "inbox": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the signed-in person, whose tasks and submissions it follows."
+        },
         "seq": { "$ref": "#/$defs/seq" }
       },
-      "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }],
+      "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }, { "required": ["inbox"] }],
       "additionalProperties": false
     },
     "refused": {
@@ -154,20 +164,30 @@
         "type": { "const": "refused" },
         "instance": { "type": "string", "minLength": 1 },
         "flow": { "type": "string", "minLength": 1 },
+        "inbox": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the signed-in person, whose tasks and submissions it follows."
+        },
         "reason": { "type": "string" }
       },
       "additionalProperties": false
     },
     "changed": {
       "type": "object",
-      "description": "A new event on the log that touches a subscribed instance or flow. It carries no payload: the client reads the instance, the flow or the log through the authorized API (I8).",
+      "description": "A new event on the log that touches a subscribed instance, flow or inbox. For an inbox `eventType` is always `inbox.changed`. It carries no payload: the client reads the instance, the flow or the log through the authorized API (I8).",
       "required": ["type", "seq", "eventType"],
       "properties": {
         "type": { "const": "changed" },
         "seq": { "$ref": "#/$defs/seq" },
         "eventType": { "type": "string" },
         "instance": { "type": "string", "minLength": 1 },
-        "flow": { "type": "string", "minLength": 1 }
+        "flow": { "type": "string", "minLength": 1 },
+        "inbox": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the signed-in person, whose tasks and submissions it follows."
+        }
       },
       "additionalProperties": false
     },
