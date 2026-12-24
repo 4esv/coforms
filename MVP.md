@@ -336,18 +336,18 @@ All criteria must be true for 14 consecutive days, in production, on the pilot f
 
 ### 8.1 After `0.1.0`
 
-These requirements are on `main` or on the branch that goes there, and in no release yet. Their unit and story suites pass on 2026-12-24. The last column says where an integration suite does not. The evidence table of `STORIES.md` names the tests, except where this table does.
+These requirements are on `main` or on the branch that goes there, and in no release yet. Their unit, story and integration suites pass on 2026-12-24. The last column says what is not there or not tested. The evidence table of `STORIES.md` names the tests, except where this table does.
 
 | ID | What is there | What is not |
 |---|---|---|
 | ID-7 | The demo directory, its sign-in page and its key. | |
 | FM-5 | The TypeScript rule in its sandbox (tools/sandbox.test.ts, tools/ts-rules.test.ts). Work, memory and stack have a counted limit in place of a time limit. | |
-| FM-6, SE-6, SE-7, DR-2 | HTTP and SQL connectors, options and defaults from a read, calls when a step completes, and both in a dry run. | A page to configure them. A test against a real SQL Server. One test of integration/connector-reads.test.ts fails. |
-| FM-8 | The signature control. | Two tests of integration/signature.test.ts fail. A value edited in the database shows as changed only after the server starts again. |
+| FM-6, SE-6, SE-7, DR-2 | HTTP and SQL connectors, options and defaults from a read, calls when a step completes, both in a dry run, and a page for connections (integration/connections.test.ts). | A SQL connector on that page. A test against a real SQL Server. |
+| FM-8 | The signature control. | |
 | WF-2 | An outcome leads to the next step, a named step or an end (S18). | A `gui` suite. |
 | AS-7 | Every assignee or a stated number of them decides (S17). | A `gui` suite. |
 | VT-7, VT-8 | The board, comments and mentions. | |
-| VT-9 | A form over time and its CSV file. | One test of integration/performance.test.ts fails: a field that a finished step added is empty in the file. |
+| VT-9 | A form over time and its CSV file. | |
 | DX-5, DX-6 | A flow in TypeScript, the types of its values, and its test cases. | A published package. |
 
 ## 9. Versioning
