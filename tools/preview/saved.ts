@@ -101,19 +101,23 @@ export async function forget(storage: IDBDatabase): Promise<void> {
 }
 
 /** One downloaded file of the site by its name and content, so a reload needs no network. */
-export async function readFile(storage: IDBDatabase, key: string): Promise<ArrayBuffer | undefined> {
+export async function readFile(
+  storage: IDBDatabase,
+  key: string
+): Promise<ArrayBuffer | undefined> {
   return settled(storage.transaction('files').objectStore('files').get(key))
 }
 
-/** Keep the files of this build in place of those of an earlier one. */
+/** Keep some files of this build. Those that no name in `current` holds are of an earlier one. */
 export async function keepFiles(
   storage: IDBDatabase,
-  files: ReadonlyMap<string, ArrayBuffer>
+  files: ReadonlyMap<string, ArrayBuffer>,
+  current: ReadonlySet<string>
 ): Promise<void> {
   const transaction = storage.transaction('files', 'readwrite')
   const store = transaction.objectStore('files')
   for (const key of await settled(store.getAllKeys())) {
-    if (!files.has(String(key))) store.delete(key)
+    if (!current.has(String(key))) store.delete(key)
   }
   for (const [key, bytes] of files) store.put(bytes, key)
   await finished(transaction)
@@ -240,7 +244,9 @@ export function changesOf(
     }
     next.set(path, names)
   }
-  const files = [...tree].map(([path, bytes]) => [path, bytes === null ? -1 : bytes.length] as const)
+  const files = [...tree].map(
+    ([path, bytes]) => [path, bytes === null ? -1 : bytes.length] as const
+  )
   return { pages, gone, held: next, replaced: fresh, files }
 }
 

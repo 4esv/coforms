@@ -128,7 +128,10 @@ export type FileSystem = {
 }
 
 /** The files under a folder as they are, not a copy, and when each one was last written. */
-export function readTree(fs: FileSystem, root: string): { tree: Tree; written: Map<string, number> } {
+export function readTree(
+  fs: FileSystem,
+  root: string
+): { tree: Tree; written: Map<string, number> } {
   const tree: Tree = new Map()
   const written = new Map<string, number>()
   const walk = (folder: string): void => {
@@ -141,7 +144,10 @@ export function readTree(fs: FileSystem, root: string): { tree: Tree; written: M
         walk(path)
         continue
       }
-      tree.set(path, node.usedBytes === 0 ? new Uint8Array() : node.contents.subarray(0, node.usedBytes))
+      tree.set(
+        path,
+        node.usedBytes === 0 ? new Uint8Array() : node.contents.subarray(0, node.usedBytes)
+      )
       written.set(path, Number(node.mtime))
     }
   }
