@@ -19,7 +19,7 @@
 // actor must be allowed to read the instance at all (I8). Every function is
 // pure and deterministic (I6): it reads no clock, no random source and no I/O.
 
-import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from './action.js'
+import { nextStep, STEP_CLAIMED, STEP_COMPLETED, withCaptured } from './action.js'
 import { authorize } from './authorize.js'
 import { DECIDER_REMOVED, STEP_DECIDED } from './decide.js'
 import {
@@ -745,6 +745,7 @@ function fold(
           event.payload.signatures
         ),
         ...(captured === undefined ? {} : { values: { ...instance.values, ...captured } }),
+        ...withCaptured(instance, captured),
         holder: undefined,
         currentStep: next,
         done: next === undefined,

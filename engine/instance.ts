@@ -76,6 +76,13 @@ export type Instance = {
    */
   readonly values?: Readonly<Record<string, JsonValue>>
   /**
+   * The part of `values` that completed steps after the request form captured
+   * (FM-7). The log vouches for it, so it survives a send back to the request
+   * form, where a draft value of a later step does not (FM-3). Absent when no
+   * step captured anything.
+   */
+  readonly captured?: Readonly<Record<string, JsonValue>>
+  /**
    * The newest signature of each signature field (FM-8, ADR 0020), by field
    * key. It is never part of `values`. Absent when nobody signed.
    */

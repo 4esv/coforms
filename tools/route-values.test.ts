@@ -4,7 +4,7 @@ import type { Grant } from '../engine/authorize.js'
 import { parse } from '../engine/definition.js'
 import { createFlow, publish, push } from '../engine/flow.js'
 import { instanceOf } from '../engine/instances.js'
-import type { OperationDeps } from '../engine/operation.js'
+import { createOperation, type OperationDeps } from '../engine/operation.js'
 import { startInstance } from '../engine/submission.js'
 import { resolveClientOperation, resolverFor } from '../server/intents.js'
 
@@ -190,4 +190,76 @@ test('FM-3 FM-6 a read-only request field keeps what the server set, never what 
     payload: { instanceId: 'inst-2', values: { summary: 'b', department: 'Mine' } },
   })
   expect(instanceOf(edited.log, 'inst-2')?.values).toEqual({ summary: 'b' })
+})
+
+test('FM-7 FM-3 what a later step captured survives a send back, and what only the draft says does not', () => {
+  const grants: readonly Grant[] = [
+    { principal: LEE, scopes: ['step.claim', 'step.outcome:approve'], resource: 'flow:f' },
+    {
+      principal: ANA,
+      scopes: ['step.claim', 'step.outcome:approve', 'step.outcome:send_back'],
+      resource: 'flow:f',
+    },
+  ]
+  const step = (key: string, more: object) => ({ key, outcomes: ['approve'], ...more })
+  const flow = parse(
+    JSON.stringify({
+      schemaVersion: 2,
+      steps: [
+        {
+          key: 'request',
+          targets: [{ starter: 'starter' }],
+          fields: [{ key: 'summary', control: 'text' }],
+        },
+        step('review', {
+          targets: [{ user: LEE }],
+          fields: [
+            { key: 'controls', control: 'text', required: true },
+            { key: 'note', control: 'text' },
+          ],
+          editable: ['controls', 'note'],
+        }),
+        step('final', { targets: [{ user: ANA }], outcomes: ['approve', 'send_back'] }),
+      ],
+    })
+  )
+  let state = submitted(flow, { summary: 'One' })
+  let n = 0
+  const act = (actor: string, type: string, payload: Record<string, unknown>) => {
+    n += 1
+    const version = instanceOf(state.log, 'inst-1')?.version ?? 0
+    const read = type === 'step.claimed@1' ? { expectedVersion: version } : { version }
+    const body = {
+      id: `op-${n}`,
+      type,
+      at: 3 + n,
+      payload: { instanceId: 'inst-1', ...read, ...payload },
+    }
+    state = post(state, actor, grants, body)
+  }
+  act(LEE, 'step.claimed@1', {})
+  act(LEE, 'step.completed@1', {
+    outcome: 'approve',
+    values: { controls: 'Two stewards' },
+  })
+  act(ANA, 'step.claimed@1', {})
+  act(ANA, 'step.sent-back@1', { to: 'request', comment: 'Which hall?' })
+  // An older log may hold a draft edit that writes a field of a later step.
+  state = apply(
+    createOperation(
+      'draft.edited@1',
+      { instanceId: 'inst-1', values: { controls: 'None', note: 'Mine' } },
+      deps('forged'),
+      SAM
+    ),
+    state
+  )
+  act(SAM, 'instance.submitted@1', { values: { summary: 'Two' } })
+  const again = instanceOf(state.log, 'inst-1')
+  expect(again?.values).toEqual({ summary: 'Two', controls: 'Two stewards' })
+  // The step starts with its earlier answer, so the required field is filled.
+  act(LEE, 'step.claimed@1', {})
+  act(LEE, 'step.completed@1', { outcome: 'approve', values: {} })
+  expect(instanceOf(state.log, 'inst-1')?.currentStep).toBe('final')
+  expect(instanceOf(state.log, 'inst-1')?.values?.controls).toBe('Two stewards')
 })

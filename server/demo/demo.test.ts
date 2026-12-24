@@ -248,7 +248,7 @@ test('FM-8 the history has signatures that hold, and one that something changed 
   const changed = signed.filter((entry) => entry.state === 'open changed')
   expect(changed).toHaveLength(1)
   expect(changed[0]).toMatchObject({ flow: 'exhibit-proposal', step: 'safety', signer: users.kofi })
-  // What Kofi wrote there himself is still what he signed (FM-7, WF-3).
+  // What Kofi wrote on the safety step is still there: only the request changed (FM-7).
   expect(changed[0]?.changed.map((field) => field.key)).toEqual(['floor_area', 'hazards', 'sketch'])
 })
 

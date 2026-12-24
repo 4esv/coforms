@@ -660,24 +660,26 @@ function writable<Value>(
 /**
  * What a submit keeps of a draft (FM-3): the values of the request form's
  * fields, and data that no step declares as a field, for the conditions that
- * read it. A field of a later step is in neither, unless a step sent the
- * submission back: then a person at that step filled it in (WF-3, FM-7).
+ * read it. After a send back `data` also has what the later steps captured
+ * (FM-7, WF-3), so nobody types an answer again. A value of a later step that
+ * only the draft carries is in neither.
  */
 export function draftValues(
   definition: FlowDefinition,
-  draft: Pick<Instance, 'values' | 'revisions'> | undefined
+  draft: Pick<Instance, 'values' | 'captured'> | undefined
 ): {
   readonly drafted: Readonly<Record<string, JsonValue>>
   readonly data: Readonly<Record<string, JsonValue>>
 } {
-  const request = requestStep(definition)
-  const form = new Set(fieldsOf(request).map((field) => field.key))
-  const returned = draft?.revisions?.[request.key] !== undefined
-  const later = returned ? new Set<string>() : laterKeys(definition)
+  const form = new Set(fieldsOf(requestStep(definition)).map((field) => field.key))
+  const later = laterKeys(definition)
   const entries = Object.entries(draft?.values ?? {})
   return {
     drafted: Object.fromEntries(entries.filter(([key]) => form.has(key))),
-    data: Object.fromEntries(entries.filter(([key]) => !form.has(key) && !later.has(key))),
+    data: Object.fromEntries([
+      ...entries.filter(([key]) => !form.has(key) && !later.has(key)),
+      ...Object.entries(draft?.captured ?? {}).filter(([key]) => later.has(key)),
+    ]),
   }
 }
 
