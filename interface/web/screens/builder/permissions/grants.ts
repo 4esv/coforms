@@ -150,7 +150,9 @@ export function accessRows(
   >()
   for (const grant of grants) {
     const step = placeOf(grant.resource).step
-    if (!reaches(grant.resource, slug, step)) continue
+    // Whoever manages the access of the organization does so for each form.
+    const manages = ['org', '*'].includes(grant.resource) && grant.scopes.includes('org.grants')
+    if (!manages && !reaches(grant.resource, slug, step)) continue
     const principal = principalOf(grant.principal, directory)
     const row = rows.get(principal.key) ?? {
       principal,
@@ -162,6 +164,8 @@ export function accessRows(
     rows.set(principal.key, row)
     const here = placeOf(grant.resource).slug === slug
     if (here) row.stored.add(grant.principal)
+    if (manages) row.wide.add('flow.grant')
+    if (grant.resource === 'org') continue
     for (const scope of grant.scopes) {
       const outcome = outcomeOf(scope)
       if (outcome !== undefined) {

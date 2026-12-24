@@ -177,7 +177,7 @@
   margin-block-end: var(--spacing-3);
 }
 
-.tools > :first-child {
+.find {
   inline-size: 280px;
 }
 
@@ -213,6 +213,7 @@
 
 .list {
   margin: 0;
+  list-style: disc;
   padding-inline-start: var(--spacing-5);
   display: flex;
   flex-direction: column;
@@ -275,8 +276,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .tools > :first-child {
+  .find {
     flex: 1;
     inline-size: auto;
+  }
+
+  .headLine nav {
+    white-space: nowrap;
   }
 }

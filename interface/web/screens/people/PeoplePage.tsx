@@ -199,7 +199,7 @@ export default function PeoplePage(): ReactNode {
         ({ through }) => through?.kind !== 'group' || !everybody.has(through.id)
       ),
       manager: user.managerId === undefined ? undefined : names.get(user.managerId),
-      open: openOf(user),
+      open: user.status === 'disabled' ? 0 : openOf(user),
     }))
   }, [users.data, directory, roles.data, roles.problem])
 

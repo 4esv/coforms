@@ -38,8 +38,8 @@ export function Numbers(props: {
     <>
       {rows.slice(0, LINKS).map((row, index) => (
         <span key={row.id}>
-          {index === 0 ? '' : ', '}
           <Link href={to.request(row.number)}>{row.number}</Link>
+          {index < Math.min(rows.length, LINKS) - 1 ? ', ' : ''}
         </span>
       ))}
       {rows.length > LINKS ? ` and ${rows.length - LINKS} more` : ''}
@@ -125,7 +125,7 @@ export function DeactivateDialog(props: {
             </li>
           )}
           {leaving.shared.length === 0 ? null : (
-            <li>{`${count(leaving.shared.length, 'request')} that also ${leaving.shared.length === 1 ? 'waits' : 'wait'} for others ${leaving.shared.length === 1 ? 'stays' : 'stay'} with them.`}</li>
+            <li>{`${count(leaving.shared.length, 'request')} ${leaving.shared.length === 1 ? 'waits' : 'wait'} for them and for others. The others can still take ${leaving.shared.length === 1 ? 'it' : 'them'}.`}</li>
           )}
           {mine.length + leaving.shared.length === 0 ? <li>They have no open requests.</li> : null}
           {uses.length === 0 ? null : (

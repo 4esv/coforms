@@ -48,6 +48,7 @@ import { openOf, statusOfPerson } from './PeoplePage.js'
 import { BigAvatar, Dot, PeopleField, RecordPage, RecordTable } from './parts.js'
 import css from './people.module.css'
 import { ReassignDialog, type Refused, RefusedList } from './Reassign.js'
+import { leavingOf } from './work.js'
 
 type Asking = 'role' | 'team' | 'reassign' | 'deactivate' | undefined
 
@@ -113,9 +114,10 @@ function PersonRecord(props: {
   const own = rolesOfPerson(user.id, held, directory)
   const principal = principalOf(`user:${user.id}`, directory)
   const uses = usesOf(principal, forms.data ?? [])
-  const rows = work.data?.items
-  const open = work.data?.total ?? openOf(user)
   const active = user.status !== 'disabled'
+  // A person who left keeps nothing that somebody else can take.
+  const rows = active ? work.data?.items : work.data && leavingOf(user.id, work.data.items).alone
+  const open = active ? (work.data?.total ?? openOf(user)) : rows?.length
   const status = statusOfPerson(user)
   const last = administrators(held)
   const movable = (rows ?? []).filter((row) => can('task.reassign', row.flowSlug))
@@ -283,7 +285,9 @@ function PersonRecord(props: {
               compact
               title="No open work"
               description={
-                active ? 'Requests that wait for this person are listed here.' : undefined
+                active
+                  ? 'Requests that wait for this person are listed here.'
+                  : 'Others can take every request that waited for this person.'
               }
             />
           ) : (
@@ -295,7 +299,7 @@ function PersonRecord(props: {
               onChoose={setChosen}
             />
           )}
-          {rows !== undefined && open > rows.length ? (
+          {active && rows !== undefined && open !== undefined && open > rows.length ? (
             <p className={css.quiet}>{`The first ${rows.length} of ${open} by due date.`}</p>
           ) : null}
         </>
@@ -456,7 +460,7 @@ function WorkTable(props: {
       width: proportional(1, { minWidth: 140 }),
       cell: holds,
     },
-    { key: 'due', label: 'Due', width: pixel(148), cell: (row) => <Due at={row.dueAt} /> },
+    { key: 'due', label: 'Due', width: pixel(168), cell: (row) => <Due at={row.dueAt} /> },
   ]
   return (
     <RecordTable
