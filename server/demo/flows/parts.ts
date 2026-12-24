@@ -104,7 +104,13 @@ const field = (
   key: string,
   label: string,
   more: Omit<Field, 'key' | 'control' | 'label'> = {}
-): Field => ({ key, control, label, ...more })
+): Field => ({
+  key,
+  control,
+  label,
+  ...(control === 'money' ? { currency: 'USD' } : {}),
+  ...more,
+})
 
 /** The field that every request has: the department it is for. */
 export const department: Field = field('select', 'department', 'Department', {
