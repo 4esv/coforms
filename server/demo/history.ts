@@ -331,6 +331,133 @@ const travel: readonly Story[] = [
     ],
   },
   {
+    name: 'glass colours at the kiln',
+    flow: 'travel',
+    by: 'yusuf',
+    at: [28, '09:36'],
+    values: (x) => ({
+      destination: 'Orrin Bay glassworks',
+      purpose: 'Supplier or site visit',
+      leaves: x.date(-17),
+      returns: x.date(-16),
+      benefit:
+        'The colour samples they post fade under our lamps. I will bring one of the lamps and choose there.',
+      transport: 74,
+      lodging: 131,
+      total: 288,
+      paid_by: 'Museum card',
+      quote: 'orrin-bay-train-and-room.pdf',
+    }),
+    acts: [
+      submit([28, '09:52']),
+      ...decide('marcus', [28, '15:11'], 'approve', () => ({
+        absence_cover: 'Hana answers the phone in the workshop',
+      })),
+      ...decide('beatriz', [25, '11:40'], 'approve', () => ({
+        budget_code: '1100 Exhibits',
+        approved_amount: 288,
+        finance_note: 'Fine. Ask the glassworks for an invoice in the name of the museum.',
+      })),
+    ],
+  },
+  {
+    name: 'the regional schools day',
+    flow: 'travel',
+    by: 'leilani',
+    at: [19, '11:02'],
+    values: (x) => ({
+      destination: 'Stowe Hill conference hall',
+      purpose: 'Conference',
+      leaves: x.date(-8),
+      returns: x.date(-7),
+      benefit:
+        'Forty teachers choose their spring visits that day. Last year eleven bookings came from it.',
+      transport: 61,
+      lodging: 142,
+      total: 355,
+      paid_by: 'Museum card',
+      quote: 'schools-day-fee-and-room.pdf',
+    }),
+    acts: [
+      submit([19, '11:20']),
+      ...decide('priyanka', [18, '09:26'], 'approve', () => ({
+        absence_cover: 'Owen takes the Thursday class',
+      })),
+      ...decide(
+        'rosalind',
+        [14, '14:55'],
+        'approve',
+        () => ({
+          budget_code: '2100 Schools and learning',
+          approved_amount: 355,
+          finance_note: 'Approved late, sorry. It sat with us while we closed the month.',
+        }),
+        11
+      ),
+    ],
+  },
+  {
+    name: 'a week with the bird skins',
+    flow: 'travel',
+    by: 'hana',
+    at: [12, '08:47'],
+    values: (x) => ({
+      destination: 'Kestrel Fell field museum',
+      purpose: 'Training course',
+      leaves: x.date(2),
+      returns: x.date(5),
+      benefit:
+        'They teach how to clean old bird skins without losing the labels. We have 300 of them in drawers.',
+      transport: 96,
+      lodging: 348,
+      total: 905,
+      paid_by: 'Museum card',
+      quote: 'bird-skins-course-and-lodging.pdf',
+    }),
+    acts: [
+      submit([12, '09:05']),
+      ...decide('marcus', [11, '13:32'], 'approve', () => ({
+        absence_cover: 'Yusuf has the key to the store',
+      })),
+      ...decide('beatriz', [8, '10:17'], 'approve', () => ({
+        budget_code: '1200 Collections care',
+        approved_amount: 905,
+        finance_note:
+          'The course fee is on the training line. Lunch is in the fee, so no day rate.',
+      })),
+    ],
+  },
+  {
+    name: 'two days with the lift inspector',
+    flow: 'travel',
+    by: 'kofi',
+    at: [9, '13:41'],
+    values: (x) => ({
+      destination: 'Aldermere city museum',
+      purpose: 'Supplier or site visit',
+      leaves: x.date(3),
+      returns: x.date(4),
+      benefit:
+        'Their goods lift is the same model as ours and it has just been rebuilt. I can watch the inspection.',
+      transport: 164,
+      lodging: 178,
+      total: 468,
+      paid_by: 'I pay and claim it back',
+      quote: 'aldermere-train-and-inn.pdf',
+    }),
+    acts: [
+      submit([9, '13:58']),
+      ...decide('tomasz', [8, '08:39'], 'approve', () => ({
+        absence_cover: 'I open the workshop myself',
+      })),
+      ...decide('beatriz', [4, '16:04'], 'approve', () => ({
+        budget_code: '3100 Building and safety',
+        approved_amount: 468,
+        finance_note: 'Send me the receipts together, not one by one.',
+      })),
+    ],
+  },
+  {
     name: 'half a draft about a library day',
     flow: 'travel',
     by: 'leilani',
@@ -1227,6 +1354,33 @@ const purchases: readonly Story[] = [
       only_supplier: 'no',
     }),
     acts: [submit([1, '10:55'])],
+  },
+  {
+    name: 'badge paper and lanyards',
+    flow: 'purchase',
+    by: 'owen',
+    at: [18, '09:27'],
+    values: (x) => ({
+      supplier: 'Second Desk',
+      supplier_email: 'shop@second-desk.example.org',
+      lines: [
+        { item: 'Visitor badge roll, 500', quantity: 8, unit_price: 27 },
+        { item: 'Lanyard, box of 100', quantity: 2, unit_price: 46 },
+      ],
+      total: 322,
+      needed_by: x.date(-6),
+      why: 'School groups take 120 badges a day in spring and we are on the last roll.',
+      only_supplier: 'no',
+    }),
+    acts: [
+      submit([18, '09:38']),
+      ...decide('priyanka', [17, '12:22'], 'approve'),
+      ...decide('rosalind', [15, '10:48'], 'approve', () => ({
+        budget_code: '2200 Visitor services',
+        po_number: 'MSM-2231',
+        finance_note: 'Ordered with the office paper, so there is no delivery fee.',
+      })),
+    ],
   },
 ]
 
