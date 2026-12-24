@@ -32,7 +32,9 @@ function coforms(
   args: readonly string[],
   cwd: string
 ): { status: number | null; stdout: string; stderr: string } {
-  const result = spawnSync(process.execPath, [entry, ...args], { cwd, encoding: 'utf8' })
+  // A sign-in on this machine would send the commands to its server.
+  const env = { ...process.env, COFORMS_CREDENTIALS: join(cwd, 'none.json'), COFORMS_SERVER: '' }
+  const result = spawnSync(process.execPath, [entry, ...args], { cwd, encoding: 'utf8', env })
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
