@@ -191,8 +191,7 @@ export function Delivery(): ReactNode {
   const clear = (): void =>
     change({ status: null, template: null, form: null, q: null, period: null })
   const counts = list.data?.counts
-  const off =
-    (session as { readonly features?: { readonly mail?: boolean } }).features?.mail === false
+  const off = session.features?.mail === false
 
   return (
     <>

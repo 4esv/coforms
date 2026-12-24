@@ -331,7 +331,6 @@ function PersonRecord(props: {
       {asking === 'deactivate' ? (
         <DeactivateDialog
           person={user}
-          rows={rows}
           uses={uses}
           directory={directory}
           onClose={() => setAsking(undefined)}

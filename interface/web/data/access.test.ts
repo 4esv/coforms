@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Role } from '../../client/client.js'
 import {
   administrators,
-  answersFor,
+  answersOf,
   byArea,
   type Directory,
-  grantsOf,
   heldRoles,
   joined,
   peopleOfTeam,
@@ -149,30 +148,77 @@ describe('the roles of a person', () => {
 })
 
 describe('what a person can do on a form', () => {
-  const steps = [{ key: 'legal', outcomes: ['approve', 'send_back'] }]
-  const ask = (person: string) =>
-    new Map(
-      answersFor(person, 'travel', steps, grantsOf(roles), directory).map((entry) => [
-        entry.key,
-        entry,
-      ])
-    )
+  const by = (via: string, id: string, resource: string) => ({
+    via,
+    principal: { id, displayName: id },
+    resource,
+  })
+  const asked = new Map(
+    answersOf(
+      {
+        person: { id: 'p2', displayName: 'P2' },
+        flow: { slug: 'travel', title: 'Travel' },
+        abilities: [
+          {
+            scope: 'instance.start',
+            label: 'Start a request',
+            allowed: true,
+            sources: [by('group', 'g1', 'flow:travel'), by('person', 'p2', 'flow:*')],
+          },
+          { scope: 'flow.edit', label: 'Edit the words of the form', allowed: false, sources: [] },
+        ],
+        steps: [
+          {
+            key: 'legal',
+            label: 'Legal review',
+            assigned: 'yes',
+            outcomes: [
+              {
+                outcome: 'approve',
+                label: 'Approve',
+                allowed: true,
+                sources: [by('team', 'legal-affairs', 'flow:travel/step:legal')],
+              },
+              { outcome: 'reject', label: 'Reject', allowed: false, sources: [] },
+            ],
+          },
+          {
+            key: 'finance',
+            label: 'Finance',
+            assigned: 'no',
+            outcomes: [
+              {
+                outcome: 'approve',
+                label: 'Approve',
+                allowed: true,
+                sources: [by('person', 'p2', 'flow:travel')],
+              },
+            ],
+          },
+        ],
+      },
+      directory
+    ).map((entry) => [entry.key, entry])
+  )
 
   it('says yes with the reason', () => {
-    expect(ask('p2').get('submit')).toMatchObject({
+    expect(asked.get('instance.start')).toMatchObject({
       allowed: true,
-      reasons: ['Through the group Finance committee, on this form'],
+      reasons: ['Through the group Finance committee, on this form', 'Directly, on every form'],
     })
-    expect(ask('p2').get('legal:approve')?.reasons).toEqual([
-      'Through the team Legal affairs, on this step',
-    ])
-    expect(ask('p1').get('edit')?.reasons).toEqual(['Directly, on every form'])
-    expect(ask('p1').get('access')?.allowed).toBe(true)
+    expect(asked.get('legal:approve')).toMatchObject({
+      label: 'Approve at Legal review',
+      reasons: ['Through the team Legal affairs, on this step'],
+    })
   })
 
-  it('says no with no reason', () => {
-    expect(ask('p3').get('submit')).toMatchObject({ allowed: false, reasons: [] })
-    expect(ask('p1').get('legal:send_back')?.allowed).toBe(false)
+  it('says no, also to a decision at a step of somebody else', () => {
+    expect(asked.get('flow.edit')).toMatchObject({ allowed: false, reasons: [] })
+    expect(asked.get('legal:reject')?.allowed).toBe(false)
+    expect(asked.get('finance:approve')).toMatchObject({
+      allowed: false,
+      reasons: ['The step is not assigned to them'],
+    })
   })
 })
 

@@ -2,7 +2,15 @@
 // resource. Everything here only reads them back for a person; the engine
 // decides (AC-1, A9). Pure, so the tests need no page.
 
-import type { DirectoryGroup, DirectoryUser, Grant, Role, Team } from '../../client/client.js'
+import type {
+  AccessCheck,
+  AccessSource,
+  DirectoryGroup,
+  DirectoryUser,
+  Grant,
+  Role,
+  Team,
+} from '../../client/client.js'
 import { count, humanize, outcomeVerb } from '../lib/words.js'
 
 export type PrincipalKind = 'person' | 'group' | 'team'
@@ -301,98 +309,59 @@ export interface Answer {
   readonly reasons: readonly string[]
 }
 
-interface Need {
-  readonly scope: string
-  readonly on: 'form' | 'organization'
-}
-const onForm = (...scopes: readonly string[]): readonly Need[] =>
-  scopes.map((scope) => ({ scope, on: 'form' }))
-
-const ABILITIES: readonly {
-  readonly key: string
-  readonly label: string
-  readonly area: Area
-  readonly needs: readonly Need[]
-}[] = [
-  { key: 'submit', label: 'Submit a request', area: 'Requests', needs: onForm('instance.start') },
-  { key: 'read', label: 'See every request', area: 'Requests', needs: onForm('instance.read') },
-  {
-    key: 'reassign',
-    label: 'Reassign work and send reminders',
-    area: 'Requests',
-    needs: onForm('task.reassign'),
-  },
-  { key: 'cancel', label: 'Cancel a request', area: 'Requests', needs: onForm('instance.cancel') },
-  {
-    key: 'edit',
-    label: 'Change text and options',
-    area: 'Forms',
-    needs: onForm('flow.edit', 'flow.build'),
-  },
-  { key: 'build', label: 'Change steps and rules', area: 'Forms', needs: onForm('flow.build') },
-  {
-    key: 'access',
-    label: 'Decide who has access',
-    area: 'Forms',
-    needs: [...onForm('flow.grant'), { scope: 'org.grants', on: 'organization' }],
-  },
-]
-
 /** The steps of a form with the outcomes that somebody can choose there. */
 export interface StepOutcomes {
   readonly key: string
   readonly outcomes: readonly string[]
 }
 
-/** Each action of a form with yes or no and the grants that say so. */
-export function answersFor(
-  person: string,
-  slug: string,
-  steps: readonly StepOutcomes[],
-  grants: readonly Grant[],
-  directory: Directory
-): readonly Answer[] {
-  const as = heldBy(person, directory)
-  const own = grants.flatMap((grant) => {
-    const principal = as.get(principalOf(grant.principal, directory).key)
-    return principal === undefined ? [] : [{ ...grant, principal }]
-  })
-  const reasonsFor = (needs: readonly Need[], step?: string): readonly string[] => [
+const FORM_RIGHTS: ReadonlySet<string> = new Set([
+  'flow.read',
+  'flow.dryrun',
+  'flow.edit',
+  'flow.build',
+])
+
+/** What the server says that a person can do on a form, one row for each action, with why. */
+export function answersOf(check: AccessCheck, directory: Directory): readonly Answer[] {
+  const reasonsOf = (sources: readonly AccessSource[]): readonly string[] => [
     ...new Set(
-      own.flatMap((grant) =>
-        needs.some(
-          (need) =>
-            grant.scopes.includes(need.scope) &&
-            (need.on === 'organization'
-              ? ['org', '*'].includes(grant.resource)
-              : reaches(grant.resource, slug, step))
-        )
-          ? [`${throughWords(grant.principal)}, ${reachWords(grant.resource)}`]
-          : []
-      )
+      sources.map(({ via, principal, resource }) => {
+        const known = principalOf(`${via === 'person' ? 'user' : via}:${principal.id}`, directory)
+        const name = known.name.startsWith('Unknown ') ? principal.displayName : known.name
+        return `${throughWords({ ...known, name })}, ${reachWords(resource)}`
+      })
     ),
   ]
-  const answer = (
-    key: string,
-    label: string,
-    area: Area,
-    needs: readonly Need[],
-    step?: string
-  ): Answer => {
-    const reasons = reasonsFor(needs, step)
-    return { key, label, area, allowed: reasons.length > 0, reasons }
-  }
   return [
-    ...ABILITIES.map(({ key, label, area, needs }) => answer(key, label, area, needs)),
-    ...steps.flatMap((step) =>
-      step.outcomes.map((outcome) =>
-        answer(
-          `${step.key}:${outcome}`,
-          `${outcomeVerb(outcome)} at ${humanize(step.key)}`,
-          'Requests',
-          onForm(outcomeScope(outcome)),
-          step.key
-        )
+    ...check.abilities.map(
+      ({ scope, label, allowed, sources }): Answer => ({
+        key: scope,
+        label,
+        area: FORM_RIGHTS.has(scope) ? 'Forms' : 'Requests',
+        allowed,
+        reasons: reasonsOf(sources),
+      })
+    ),
+    ...check.steps.flatMap((step) =>
+      step.outcomes.map(
+        ({ outcome, label, allowed, sources }): Answer => ({
+          key: `${step.key}:${outcome}`,
+          label: `${label} at ${step.label}`,
+          area: 'Requests',
+          // A decision needs the permission and the step.
+          allowed: allowed && step.assigned !== 'no',
+          reasons: !allowed
+            ? []
+            : step.assigned === 'no'
+              ? ['The step is not assigned to them']
+              : [
+                  ...reasonsOf(sources),
+                  ...(step.assigned === 'depends'
+                    ? ['when a request assigns the step to them']
+                    : []),
+                ],
+        })
       )
     ),
   ]

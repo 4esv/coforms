@@ -20,6 +20,7 @@ import {
 import { type Problem, problemOf } from '../lib/errors.js'
 import { invalidate, type Query, readOnce, useQuery } from '../lib/query.js'
 import { useSession } from '../lib/session.js'
+import { operationId, operationTime } from '../lib/sources.js'
 import { humanize } from '../lib/words.js'
 import type { Directory, FormSteps, StepOutcomes } from './access.js'
 
@@ -146,9 +147,9 @@ export function useChange(): (
     attempt(async () => {
       for (const payload of payloads) {
         await appendOperation({
-          id: crypto.randomUUID(),
+          id: operationId(),
           type,
-          at: Date.now(),
+          at: operationTime(),
           actor: me.id,
           payload,
         })

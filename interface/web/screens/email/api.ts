@@ -1,34 +1,18 @@
-// The email of the whole server. The templates are served today; the delivery
-// across requests is a read of a newer server (`listMail`, `resendMailById`), and
-// without it the page has no Delivery tab. Only this file knows the difference.
+// The email of the whole server: what became of every message, and the way to
+// send one again.
 
-import * as client from '../../../client/client.js'
+import { listMail, type MailDelivery, resendMail } from '../../../client/client.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
 
 export type MailStatus = 'queued' | 'sent' | 'failed' | 'suppressed'
 
-export interface Mail {
-  readonly id: string
+export interface Mail extends MailDelivery {
   readonly status: MailStatus
-  readonly template: string
-  readonly to?: { readonly id?: string; readonly displayName?: string; readonly email?: string }
-  readonly request?: {
-    readonly id: string
-    readonly number: string
-    readonly flowSlug: string
-    readonly flowTitle: string
-  }
-  readonly step?: string
-  readonly createdAt: number
-  readonly sentAt?: number
-  readonly attempts: number
-  readonly lastError?: string
-  readonly canResend: boolean
 }
 export interface MailPage {
   readonly items: readonly Mail[]
   readonly counts: Readonly<Record<MailStatus, number>>
-  readonly nextBefore?: number
+  readonly nextBefore?: string
 }
 export interface MailFilter {
   readonly status: string
@@ -39,34 +23,14 @@ export interface MailFilter {
   readonly period: string
 }
 
-interface MailClient {
-  readonly listMail: (
-    status?: string,
-    template?: string,
-    flow?: string,
-    request?: string,
-    q?: string,
-    from?: string,
-    to?: string,
-    before?: number,
-    limit?: number
-  ) => Promise<MailPage>
-  readonly resendMailById: (mailId: string) => Promise<unknown>
-}
-const served = client as unknown as Partial<MailClient>
-
-/** Whether the server lists the email of every request. */
-export const hasDelivery = typeof served.listMail === 'function'
-
 const some = (text: string): string | undefined => (text === '' ? undefined : text)
 
 export async function readMail(
   filter: MailFilter,
-  before?: number,
+  before?: string,
   limit = 100
 ): Promise<MailPage> {
-  if (served.listMail === undefined) throw new Error('this server lists no email')
-  return served.listMail(
+  return (await listMail(
     some(filter.status),
     some(filter.template),
     some(filter.form),
@@ -76,13 +40,13 @@ export async function readMail(
     some(filter.period.split('..')[1] ?? ''),
     before,
     limit
-  )
+  )) as MailPage
 }
 
 /** Send one again; answers why it was refused. */
 export async function resend(id: string): Promise<Problem | undefined> {
   try {
-    await served.resendMailById?.(id)
+    await resendMail(id)
     return undefined
   } catch (error: unknown) {
     return problemOf(error)

@@ -6,7 +6,6 @@ import type { ScreenProps } from '../../lib/router.js'
 import { usePath, useSearch } from '../../lib/router.js'
 import { ViewTabs } from '../../ui/filters.js'
 import { Page, PageHeader } from '../../ui/page.js'
-import { hasDelivery } from './api.js'
 import { Delivery } from './Delivery.js'
 import { Templates } from './Templates.js'
 
@@ -14,40 +13,36 @@ export default function EmailPage(_: ScreenProps): ReactNode {
   const [search, change] = useSearch()
   const path = usePath()
   const asked = path.endsWith('/delivery') ? 'delivery' : search.get('tab')
-  const tab = hasDelivery && asked !== 'templates' ? 'delivery' : 'templates'
+  const tab = asked === 'templates' ? 'templates' : 'delivery'
   return (
     <Page
       body="fill"
       header={
         <PageHeader
           title="Email"
-          {...(hasDelivery
-            ? {
-                tabs: (
-                  <ViewTabs
-                    label="Parts"
-                    value={tab}
-                    onChange={(next) =>
-                      change(
-                        {
-                          tab: next === 'delivery' ? null : next,
-                          template: null,
-                          status: null,
-                          form: null,
-                          q: null,
-                          period: null,
-                        },
-                        { push: true }
-                      )
-                    }
-                    views={[
-                      { key: 'delivery', label: 'Delivery' },
-                      { key: 'templates', label: 'Templates' },
-                    ]}
-                  />
-                ),
+          tabs={
+            <ViewTabs
+              label="Parts"
+              value={tab}
+              onChange={(next) =>
+                change(
+                  {
+                    tab: next === 'delivery' ? null : next,
+                    template: null,
+                    status: null,
+                    form: null,
+                    q: null,
+                    period: null,
+                  },
+                  { push: true }
+                )
               }
-            : { description: 'The messages that people get, with a sample request in each.' })}
+              views={[
+                { key: 'delivery', label: 'Delivery' },
+                { key: 'templates', label: 'Templates' },
+              ]}
+            />
+          }
         />
       }
     >

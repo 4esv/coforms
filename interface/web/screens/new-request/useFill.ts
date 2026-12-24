@@ -11,6 +11,7 @@ import { useLive } from '../../lib/live.js'
 import { invalidate } from '../../lib/query.js'
 import { navigate } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
+import { operationId, operationTime } from '../../lib/sources.js'
 import {
   checkField,
   checkForm,
@@ -191,9 +192,9 @@ export async function discardDraft(
 ): Promise<Problem | undefined> {
   try {
     await appendOperation({
-      id: crypto.randomUUID(),
+      id: operationId(),
       type: INTENT.withdrawn,
-      at: Date.now(),
+      at: operationTime(),
       actor,
       payload: { instanceId: draft.id, version: draft.version, reason: draft.reason },
     })

@@ -169,7 +169,7 @@ export default function AccessPage(): ReactNode {
           ) : directory === undefined || roles.data === undefined || held === undefined ? (
             <TextSkeleton lines={6} />
           ) : view === 'check' ? (
-            <CheckAccess roles={roles.data} directory={directory} />
+            <CheckAccess directory={directory} />
           ) : (
             <>
               <p className={css.lead}>

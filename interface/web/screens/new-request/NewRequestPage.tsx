@@ -9,6 +9,7 @@ import { type OpenForm, useDrafts, useOpenForm } from '../../data/drafts.js'
 import { useForms } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import type { ScreenProps } from '../../lib/router.js'
+import { instanceId as newInstanceId } from '../../lib/sources.js'
 import { humanize, shortDate } from '../../lib/words.js'
 import { EmptyState, ErrorState } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
@@ -42,7 +43,7 @@ export default function NewRequestPage({ params }: ScreenProps): ReactNode {
 
 function Begin(props: { readonly form: OpenForm; readonly title: string }): ReactNode {
   const [form] = useState(props.form)
-  const [instanceId] = useState(() => crypto.randomUUID())
+  const [instanceId] = useState(newInstanceId)
   const fill = useFill({ instanceId, form, title: props.title, returned: false })
   const { session, now } = fill
   useState(() => session.prefill(firstAnswers(form)))

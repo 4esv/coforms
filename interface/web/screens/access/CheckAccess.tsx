@@ -1,22 +1,18 @@
-// What can this person do on this form, and why. It reads the grants that the
-// server holds and names the one behind each yes. The server decides again at
-// every act, so this explains and never permits (A9, I8).
+// What can this person do on this form, and why. The server answers it from the
+// grants and the published steps (GET /admin/access) and names the grant behind
+// each yes. It explains and never permits (A9, I8).
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useMemo } from 'react'
-import type { Role } from '../../../client/client.js'
-import {
-  type Answer,
-  answersFor,
-  type Directory,
-  grantsOf,
-  principalOf,
-} from '../../data/access.js'
-import { useFormSteps, useUsers } from '../../data/people.js'
+import { checkAccess } from '../../../client/client.js'
+import { type Answer, answersOf, type Directory, principalOf } from '../../data/access.js'
+import { useForms, useUsers } from '../../data/people.js'
+import { useQuery } from '../../lib/query.js'
 import { useSearch } from '../../lib/router.js'
-import { EmptyState, TextSkeleton } from '../../ui/page.js'
+import { humanize } from '../../lib/words.js'
+import { EmptyState, ErrorState, TextSkeleton } from '../../ui/page.js'
 import { type DataColumn, pixel, proportional } from '../../ui/table.js'
 import { PrincipalField, RecordTable } from '../people/parts.js'
 import css from '../people/people.module.css'
@@ -45,31 +41,32 @@ const COLUMNS: readonly DataColumn<Answer>[] = [
     width: proportional(1.8, { minWidth: 260 }),
     cell: (row) => (
       <span className={css.quiet} title={row.reasons.join('; ')}>
-        {row.allowed ? row.reasons.join('; ') : null}
+        {row.reasons.join('; ')}
       </span>
     ),
   },
 ]
 
 export function CheckAccess(props: {
-  readonly roles: readonly Role[]
   readonly directory: Directory
   /** The form is given in the builder; else the person who asks chooses it. */
   readonly form?: string
 }): ReactNode {
-  const { roles, directory } = props
+  const { directory } = props
   const [search, change] = useSearch()
-  const forms = useFormSteps()
+  const forms = useForms()
   const users = useUsers()
   const person = search.get('person') ?? undefined
   const slug = props.form ?? search.get('form') ?? undefined
-  const form = forms.data?.find((entry) => entry.slug === slug)
-  const grants = useMemo(() => grantsOf(roles), [roles])
+  const check = useQuery(
+    person === undefined || slug === undefined ? null : ['grants', 'check', person, slug],
+    () => checkAccess(person ?? '', slug ?? '')
+  )
   const gone = users.data?.find((user) => user.id === person)?.status === 'disabled'
-  const answers =
-    person === undefined || slug === undefined
-      ? undefined
-      : answersFor(person, slug, form?.outcomes ?? [], grants, directory)
+  const answers = useMemo(
+    () => (check.data === undefined ? undefined : answersOf(check.data, directory)),
+    [check.data, directory]
+  )
   const name = person === undefined ? '' : principalOf(`user:${person}`, directory).name
   return (
     <>
@@ -88,18 +85,22 @@ export function CheckAccess(props: {
             hasSearch
             value={slug}
             onChange={(next: string) => change({ form: next })}
-            options={(forms.data ?? []).map((entry) => ({ value: entry.slug, label: entry.title }))}
+            options={(forms.data ?? [])
+              .filter((entry) => entry.publishedVersion !== undefined)
+              .map((entry) => ({ value: entry.slug, label: entry.title ?? humanize(entry.slug) }))}
             data-check-form=""
           />
         ) : null}
       </div>
-      {answers === undefined ? (
+      {person === undefined || slug === undefined ? (
         <EmptyState
           compact
           title={props.form === undefined ? 'Choose a person and a form' : 'Choose a person'}
           description="You see each action with yes or no, and the role, group or team behind it."
         />
-      ) : forms.data === undefined ? (
+      ) : check.problem !== undefined ? (
+        <ErrorState problem={check.problem} what="The access" onRetry={() => void check.reload()} />
+      ) : answers === undefined ? (
         <TextSkeleton lines={6} />
       ) : (
         <>
@@ -110,7 +111,7 @@ export function CheckAccess(props: {
             />
           ) : (
             <p className={own.summary}>
-              {`${name} can do ${answers.filter((answer) => answer.allowed).length} of ${answers.length} actions on ${form?.title ?? 'this form'}. A decision also needs the step to be assigned to them.`}
+              {`${name} can do ${answers.filter((answer) => answer.allowed).length} of ${answers.length} actions on ${check.data?.flow.title ?? 'this form'}.`}
             </p>
           )}
           <RecordTable
@@ -120,7 +121,7 @@ export function CheckAccess(props: {
             columns={COLUMNS}
             phone={(row) => ({
               title: row.label,
-              ...(row.allowed ? { detail: row.reasons.join('; ') } : {}),
+              ...(row.reasons.length > 0 ? { detail: row.reasons.join('; ') } : {}),
               fact: <Allowed answer={row} />,
             })}
           />

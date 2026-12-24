@@ -1,10 +1,20 @@
 // The connections of the server (ADR 0023), in the shapes of docs/connectors.md.
-// The generated client names each function by its operation; a server without
-// connections has none of them, and then the page says so. This is the only
-// file of the screen that knows which functions those are.
+// The shapes that the definition of a connection has, and the calls about one.
 
-import * as client from '../../../client/client.js'
+import {
+  appendOperation,
+  type ConnectorCall as Call,
+  type ConnectorTryAnswer,
+  type Connection as Listed,
+  listConnectors,
+  readInstanceCalls,
+  retryInstanceCall,
+  tryConnector,
+} from '../../../client/client.js'
 import { Problem, problemOf } from '../../lib/errors.js'
+import { operationId, operationTime } from '../../lib/sources.js'
+
+export type { Call }
 
 export interface HttpOperation {
   readonly name: string
@@ -40,63 +50,22 @@ export interface OperationChoice {
   readonly access: 'read' | 'write'
   readonly parameters: readonly string[]
 }
-export interface Call {
-  readonly operation: string
-  readonly at: number
-  readonly outcome: string
-  readonly instanceId?: string
-  readonly flow?: string
-}
-export interface Connection {
-  readonly name: string
-  readonly kind: string
-  readonly purpose?: string
+export interface Connection extends Omit<Listed, 'operations' | 'definition'> {
   readonly operations: readonly OperationChoice[]
   readonly definition?: Definition
-  readonly secretReady?: boolean
-  /** The last ten, the newest first. */
-  readonly calls?: readonly Call[]
 }
-export interface RequestCall {
-  readonly id: string
-  readonly operation: string
-  readonly step?: string
-  readonly status: string
-  readonly attempts: number
-  readonly lastError?: string
-  readonly createdAt: number
-  readonly sentAt?: number
-}
-export interface TryAnswer {
-  readonly outcome: string
+export interface TryAnswer extends Omit<ConnectorTryAnswer, 'answer'> {
   readonly answer?: unknown
 }
 
-interface ConnectorsClient {
-  readonly listConnectors: () => Promise<readonly Connection[]>
-  readonly tryConnector: (
-    body: { readonly params?: Readonly<Record<string, unknown>> },
-    connector: string,
-    operation: string
-  ) => Promise<TryAnswer>
-  readonly readInstanceCalls: (instanceId: string) => Promise<readonly RequestCall[]>
-  readonly retryInstanceCall: (instanceId: string, callId: string) => Promise<RequestCall>
-}
-const served = client as unknown as Partial<ConnectorsClient>
+export const listConnections = async (): Promise<readonly Connection[]> =>
+  (await listConnectors()) as unknown as readonly Connection[]
 
-function need<K extends keyof ConnectorsClient>(name: K): ConnectorsClient[K] {
-  const found = served[name]
-  if (found === undefined) throw new Problem('server', 'This server does not offer connections.')
-  return found as ConnectorsClient[K]
-}
-
-export const listConnections = async (): Promise<readonly Connection[]> => need('listConnectors')()
-
-export const testRead = async (
+export const testRead = (
   connection: string,
   operation: string,
   params: Readonly<Record<string, unknown>>
-): Promise<TryAnswer> => need('tryConnector')({ params }, connection, operation)
+): Promise<TryAnswer> => tryConnector({ params }, connection, operation)
 
 /**
  * Send a failed call again. The list of a connection says which request made
@@ -107,13 +76,13 @@ export async function sendAgain(connection: string, call: Call): Promise<Problem
     if (call.instanceId === undefined) {
       return new Problem('refused', 'No request made this call, so it cannot be sent again.')
     }
-    const failed = (await need('readInstanceCalls')(call.instanceId)).filter(
+    const failed = (await readInstanceCalls(call.instanceId)).filter(
       (held) => held.status === 'failed' && held.operation === `${connection}.${call.operation}`
     )
     if (failed.length === 0) {
       return new Problem('refused', 'This call was sent again already, or it arrived.')
     }
-    for (const held of failed) await need('retryInstanceCall')(call.instanceId, held.id)
+    for (const held of failed) await retryInstanceCall(call.instanceId, held.id)
     return undefined
   } catch (error: unknown) {
     return problemOf(error)
@@ -127,10 +96,10 @@ export async function changeConnection(
   definition: HttpDefinition | undefined
 ): Promise<Problem | undefined> {
   try {
-    await client.appendOperation({
-      id: crypto.randomUUID(),
+    await appendOperation({
+      id: operationId(),
       type: 'config.connector.changed@1',
-      at: Date.now(),
+      at: operationTime(),
       actor,
       payload:
         definition === undefined

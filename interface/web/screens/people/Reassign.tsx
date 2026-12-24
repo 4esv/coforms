@@ -8,6 +8,7 @@ import { applyBulk, type Submission } from '../../../client/client.js'
 import type { Directory, Principal } from '../../data/access.js'
 import { Problem, problemOf, sentence } from '../../lib/errors.js'
 import { changedRequest } from '../../lib/intents.js'
+import { operationId } from '../../lib/sources.js'
 import { count } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PrincipalField, useDone } from './parts.js'
@@ -21,7 +22,7 @@ export interface Refused {
 
 /** Reassign requests; answers what the server refused, or why nothing happened. */
 export async function reassignAll(
-  rows: readonly Submission[],
+  rows: readonly Pick<Submission, 'id' | 'number'>[],
   person: string,
   reason: string
 ): Promise<readonly Refused[] | Problem> {
@@ -29,7 +30,7 @@ export async function reassignAll(
   try {
     for (const part of parts(rows)) {
       const answer = await applyBulk({
-        id: crypto.randomUUID(),
+        id: operationId(),
         requests: part.map((row) => row.id),
         intent: { type: 'reassign', to: person, reason },
       })

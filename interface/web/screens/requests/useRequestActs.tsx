@@ -22,6 +22,7 @@ import { type Problem, problemOf, sentence } from '../../lib/errors.js'
 import { changedRequest, INTENT } from '../../lib/intents.js'
 import { readOnce, useQuery } from '../../lib/query.js'
 import { useSession } from '../../lib/session.js'
+import { operationId, operationTime } from '../../lib/sources.js'
 import { count } from '../../lib/words.js'
 import { ActionDialog, SideSheet } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
@@ -135,7 +136,7 @@ export function useRequestActs(options: {
   ): Promise<Problem | undefined> => {
     try {
       const answer = await applyBulk({
-        id: crypto.randomUUID(),
+        id: operationId(),
         requests: over.can.map((row) => row.id),
         intent,
         ...(seq === undefined ? {} : { seq }),
@@ -159,9 +160,9 @@ export function useRequestActs(options: {
       try {
         const { version } = await readInstance(row.id)
         await appendOperation({
-          id: crypto.randomUUID(),
+          id: operationId(),
           type: INTENT.cancelled,
-          at: Date.now(),
+          at: operationTime(),
           actor: me.id,
           payload: { instanceId: row.id, version, reason: words.trim() },
         })

@@ -6,6 +6,7 @@ const mail = (id: string, status: Mail['status'], createdAt: number): Mail => ({
   id,
   status,
   template: 'send-reminder',
+  label: 'Email',
   createdAt,
   attempts: 1,
   canResend: status === 'failed',

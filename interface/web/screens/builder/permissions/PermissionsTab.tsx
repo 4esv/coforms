@@ -51,7 +51,7 @@ export default function PermissionsTab(): ReactNode {
           {roles.data === undefined || directory === undefined ? (
             <TextSkeleton lines={6} />
           ) : (
-            <CheckAccess roles={roles.data} directory={directory} form={builder.slug} />
+            <CheckAccess directory={directory} form={builder.slug} />
           )}
         </div>
       </div>
