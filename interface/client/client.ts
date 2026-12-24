@@ -1790,6 +1790,99 @@ export interface InboxRequest {
   readonly needsAnswers: boolean
 }
 
+export interface Report {
+  readonly from: number
+  readonly to: number
+  readonly previous: ReportPeriod
+  readonly totals: ReportTotals
+  readonly before: ReportFigures
+  readonly forms: readonly ReportForm[]
+  readonly weeks: readonly ReportWeek[]
+  readonly steps: readonly ReportStep[]
+  readonly people: readonly ReportPerson[]
+}
+
+export interface ReportPeriod {
+  readonly from: number
+  readonly to: number
+}
+
+/**
+ * The passes through a step with a deadline that finished in the period.
+ */
+export interface ReportDeadlines {
+  readonly passes: number
+  readonly late: number
+}
+
+/**
+ * What happened in a period (VT-9). `time` runs from the first submit to the end.
+ */
+export interface ReportFigures {
+  readonly submitted: number
+  readonly completed: number
+  readonly rejected: number
+  readonly closed: number
+  readonly returned: number
+  readonly time: PerformanceTimes
+  readonly deadlines: ReportDeadlines
+}
+
+/**
+ * What happened in the period, and what is open now.
+ */
+export interface ReportTotals {
+  readonly submitted: number
+  readonly completed: number
+  readonly rejected: number
+  readonly closed: number
+  readonly returned: number
+  readonly time: PerformanceTimes
+  readonly deadlines: ReportDeadlines
+  readonly open: number
+  readonly overdue: number
+}
+
+export interface ReportForm {
+  readonly slug: string
+  readonly title: string
+  readonly partial: boolean
+  readonly submitted: number
+  readonly completed: number
+  readonly rejected: number
+  readonly closed: number
+  readonly returned: number
+  readonly time: PerformanceTimes
+  readonly deadlines: ReportDeadlines
+  readonly open: number
+  readonly overdue: number
+}
+
+export interface ReportWeek {
+  readonly from: number
+  readonly submitted: number
+  readonly completed: number
+}
+
+export interface ReportStep {
+  readonly flowSlug: string
+  readonly flowTitle: string
+  readonly step: string
+  readonly label?: string
+  readonly passes: number
+  readonly time: PerformanceTimes
+  readonly open: number
+  readonly overdue: number
+}
+
+export interface ReportPerson {
+  readonly principal: PersonRef
+  readonly open: number
+  readonly overdue: number
+  readonly mayTake: number
+  readonly decided: number
+}
+
 export interface Role {
   readonly key: string
   readonly name: string
@@ -2093,6 +2186,15 @@ export function exportInstancesUrl(
   if (q !== undefined) query.set('q', String(q))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/instances/export.csv${search}`
+}
+
+export function exportReportUrl(from?: string, to?: string, flow?: string): string {
+  const query = new URLSearchParams()
+  if (from !== undefined) query.set('from', String(from))
+  if (to !== undefined) query.set('to', String(to))
+  if (flow !== undefined) query.set('flow', String(flow))
+  const search = query.size === 0 ? '' : `?${query}`
+  return `${configured().baseUrl}/api/v1/reports/overview.csv${search}`
 }
 
 export function instancePdfUrl(instanceId: string, step?: string): string {
@@ -2612,6 +2714,21 @@ export async function readPreferences(): Promise<Preferences> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as Preferences
+}
+
+export async function readReport(from?: string, to?: string, flow?: string): Promise<Report> {
+  const query = new URLSearchParams()
+  if (from !== undefined) query.set('from', String(from))
+  if (to !== undefined) query.set('to', String(to))
+  if (flow !== undefined) query.set('flow', String(flow))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/reports/overview${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Report
 }
 
 export async function readSession(): Promise<Session> {

@@ -207,6 +207,7 @@ import {
   RECHECK_MS,
   type Scope,
 } from './realtime.js'
+import { mountReports } from './reports.js'
 import { mountRequestNumbers, readNumbers, readRequests, requestId } from './requests.js'
 import { mountSearch } from './search.js'
 import { sessionExtras } from './session.js'
@@ -1965,6 +1966,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountAdmin(app, door)
   mountFiles(app, door)
   mountInbox(app, door)
+  mountReports(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 

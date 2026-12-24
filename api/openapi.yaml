@@ -3124,6 +3124,102 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/reports/overview:
+    get:
+      operationId: readReport
+      summary: How the work of all forms goes
+      description: >-
+        The numbers of a period and of the period of the same length before it,
+        over the requests that the caller may read (VT-9, I8). A typical time
+        comes from every request or pass itself, never from the typical times
+        of the forms, and there is none under five values.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: >-
+            The first day in UTC, as YYYY-MM-DD; absent means 90 days.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: >-
+            The last day in UTC; absent means today.
+          schema:
+            type: string
+        - name: flow
+          in: query
+          required: false
+          description: >-
+            Only these forms, by slug, with commas between them.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          description: The period is not one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/reports/overview.csv:
+    get:
+      operationId: exportReport
+      summary: The report as CSV
+      description: One line for each form of `readReport`, and one for all of them.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: >-
+            The first day in UTC, as YYYY-MM-DD; absent means 90 days.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: >-
+            The last day in UTC; absent means today.
+          schema:
+            type: string
+        - name: flow
+          in: query
+          required: false
+          description: >-
+            Only these forms, by slug, with commas between them.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The forms, one line each
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: The period is not one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       operationId: listRoles
@@ -7679,6 +7775,197 @@ components:
           description: >-
             Whether the step requires an answer or a signature that is not there
             yet, so that the decision needs the form (FM-2, FM-4).
+    Report:
+      type: object
+      required: [from, to, previous, totals, before, forms, weeks, steps, people]
+      properties:
+        from:
+          type: integer
+        to:
+          type: integer
+          description: The end of the period, which it does not hold.
+        previous:
+          $ref: '#/components/schemas/ReportPeriod'
+        totals:
+          $ref: '#/components/schemas/ReportTotals'
+        before:
+          $ref: '#/components/schemas/ReportFigures'
+        forms:
+          type: array
+          description: The forms with a request that the caller reads, by title.
+          items:
+            $ref: '#/components/schemas/ReportForm'
+        weeks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportWeek'
+        steps:
+          type: array
+          description: At most twenty steps, the longest typical time first.
+          items:
+            $ref: '#/components/schemas/ReportStep'
+        people:
+          type: array
+          description: Who has work now or decided in the period, by name. It says no speed of anybody.
+          items:
+            $ref: '#/components/schemas/ReportPerson'
+    ReportPeriod:
+      type: object
+      required: [from, to]
+      properties:
+        from:
+          type: integer
+        to:
+          type: integer
+    ReportDeadlines:
+      type: object
+      description: The passes through a step with a deadline that finished in the period.
+      required: [passes, late]
+      properties:
+        passes:
+          type: integer
+        late:
+          type: integer
+          description: Those that finished after the deadline.
+    ReportFigures:
+      type: object
+      description: What happened in a period (VT-9). `time` runs from the first submit to the end.
+      required: [submitted, completed, rejected, closed, returned, time, deadlines]
+      properties:
+        submitted:
+          type: integer
+          description: First sent in the period.
+        completed:
+          type: integer
+          description: Finished in the period and not rejected.
+        rejected:
+          type: integer
+        closed:
+          type: integer
+          description: Withdrawn or cancelled in the period.
+        returned:
+          type: integer
+          description: The requests that a step sent back in the period.
+        time:
+          $ref: '#/components/schemas/PerformanceTimes'
+        deadlines:
+          $ref: '#/components/schemas/ReportDeadlines'
+    ReportTotals:
+      type: object
+      description: What happened in the period, and what is open now.
+      required: [submitted, completed, rejected, closed, returned, time, deadlines, open, overdue]
+      properties:
+        submitted:
+          type: integer
+          description: First sent in the period.
+        completed:
+          type: integer
+          description: Finished in the period and not rejected.
+        rejected:
+          type: integer
+        closed:
+          type: integer
+          description: Withdrawn or cancelled in the period.
+        returned:
+          type: integer
+          description: The requests that a step sent back in the period.
+        time:
+          $ref: '#/components/schemas/PerformanceTimes'
+        deadlines:
+          $ref: '#/components/schemas/ReportDeadlines'
+        open:
+          type: integer
+          description: Open now, whatever the period.
+        overdue:
+          type: integer
+          description: Past the due time of the open step now.
+    ReportForm:
+      type: object
+      required: [slug, title, partial, submitted, completed, rejected, closed, returned, time, deadlines, open, overdue]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        partial:
+          type: boolean
+          description: The caller reads only a part of the requests of the form, and the numbers are of that part.
+        submitted:
+          type: integer
+          description: First sent in the period.
+        completed:
+          type: integer
+          description: Finished in the period and not rejected.
+        rejected:
+          type: integer
+        closed:
+          type: integer
+          description: Withdrawn or cancelled in the period.
+        returned:
+          type: integer
+          description: The requests that a step sent back in the period.
+        time:
+          $ref: '#/components/schemas/PerformanceTimes'
+        deadlines:
+          $ref: '#/components/schemas/ReportDeadlines'
+        open:
+          type: integer
+          description: Open now, whatever the period.
+        overdue:
+          type: integer
+          description: Past the due time of the open step now.
+    ReportWeek:
+      type: object
+      required: [from, submitted, completed]
+      properties:
+        from:
+          type: integer
+          description: Monday 00:00 UTC. The first and the last week hold only their days inside the period.
+        submitted:
+          type: integer
+        completed:
+          type: integer
+    ReportStep:
+      type: object
+      required: [flowSlug, flowTitle, step, passes, time, open, overdue]
+      properties:
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
+        step:
+          type: string
+        label:
+          type: string
+          description: What a person reads for the step (ADR 0032).
+        passes:
+          type: integer
+        time:
+          $ref: '#/components/schemas/PerformanceTimes'
+        open:
+          type: integer
+          description: Open now, whatever the period.
+        overdue:
+          type: integer
+          description: Past the due time of the open step now.
+    ReportPerson:
+      type: object
+      required: [principal, open, overdue, mayTake, decided]
+      properties:
+        principal:
+          $ref: '#/components/schemas/PersonRef'
+        open:
+          type: integer
+          description: Open now, whatever the period.
+        overdue:
+          type: integer
+          description: Past the due time of the open step now.
+        mayTake:
+          type: integer
+          description: The tasks that the person, or somebody else, may claim now.
+        decided:
+          type: integer
+          description: The decisions and returns of the person in the period.
     Role:
       type: object
       required: [key, name, description, level, scopes, holders]

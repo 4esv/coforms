@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type {
+  FlowPerformance,
   InboxPage,
   InstanceView,
+  Report,
   Session,
   SubmissionList,
 } from '../interface/client/client.js'
@@ -110,4 +112,43 @@ test('ADR 0032 a list names the steps as the form does', async () => {
   const { items } = await monica.get<SubmissionList>('/instances?limit=5')
   expect(items.length).toBeGreaterThan(0)
   for (const row of items) for (const step of row.steps) expect(step.label).toBeDefined()
+})
+
+test('VT-9 I8 the report over all forms agrees with the report of each', async () => {
+  const eric = await demo.person('Eric Halvorsen')
+  const [from, to] = ['2020-01-01', new Date().toISOString().slice(0, 10)]
+  const recent = await eric.get<Report>('/reports/overview')
+  expect(recent.to - recent.from).toBe(90 * 24 * 3_600_000)
+  expect(recent.previous.to).toBe(recent.from)
+  expect(recent.before.submitted).toBeGreaterThan(0)
+  await eric.get(`/reports/overview?from=${from}&to=${to}`, 400)
+  const start = new Date(Date.now() - 300 * 24 * 3_600_000).toISOString().slice(0, 10)
+  const report = await eric.get<Report>(`/reports/overview?from=${start}&to=${to}`)
+  expect(report.forms).toHaveLength(10)
+  for (const form of report.forms) {
+    expect(form.partial).toBe(false)
+    const { totals } = await eric.get<FlowPerformance>(
+      `/flows/${form.slug}/performance?from=${start}&to=${to}`
+    )
+    expect(form.submitted, form.slug).toBe(totals.started)
+    expect(form.completed + form.rejected, form.slug).toBe(totals.finished)
+    expect(form.open, form.slug).toBe(totals.open)
+    expect(form.time, form.slug).toEqual(totals.endToEnd)
+  }
+  for (const key of ['submitted', 'completed', 'open', 'overdue'] as const) {
+    const sum = report.forms.reduce((total, form) => total + form[key], 0)
+    expect(report.totals[key], key).toBe(sum)
+  }
+  expect(report.steps.length).toBeLessThanOrEqual(20)
+  expect(report.steps[0]?.label).toBeDefined()
+  expect(report.people.some((person) => person.decided > 0)).toBe(true)
+
+  const one = await eric.get<Report>('/reports/overview?flow=purchase-requisition')
+  expect(one.forms.map((form) => form.slug)).toEqual(['purchase-requisition'])
+
+  // A person counts what they may read, and the numbers say that this is a part.
+  const monica = await demo.person('Monica Alvarez')
+  const own = await monica.get<Report>(`/reports/overview?from=${start}&to=${to}`)
+  expect(own.totals.submitted).toBeLessThan(report.totals.submitted)
+  expect(own.forms.every((form) => form.partial)).toBe(true)
 })
