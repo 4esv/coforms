@@ -1,0 +1,31 @@
+seed demo --profile organization --config /tmp/c.toml -> 0 se-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 51 (20 open, 26 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+server: (node:3500) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+console Ingrid Solheim http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+scroll moved 0; paths 3
+console Tomasz Zielinski http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+other sees 1
+after undo 2
+after clear 0
+console Ingrid Solheim http://localhost:8090/?flow=purchase-over-250&instance=f5645a53-b22e-421a-8a41-35f6fe7faa67 Failed to load resource: the server responded with a status of 409 (Conflict)
+[{"field":"director_signature","label":"Signature of the director","at":1798122034282,"step":"director","method":"drawn","signer":"68cfd1d3-25dc-45c9-9ea6-a76e2e150fcd","strokes":[[60,40,70,90,62,150],[150,40,90,95,160,155],[180,120,200,155,207,163,212,162,215,152,219,101,222,87,228,81,236,82,246,91,257,106,282,151,286,156,288,154,292,116,297,102,304,91,313,87,323,90,334,98,344,111,361,149,366,127,372,115,380,104,390,96,400,94,411,97,420,105,426,115,430,126,433,135,433,141,437,139,456,114,477,10
+points 49
+reload 200
+ok phone draws
+console Kofi Mensah http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Kofi Mensah http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Kofi Mensah http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+ok changed
+console Tomasz Zielinski http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+mouse paths 1
+ok desk types
+console Rosalind Pike http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Rosalind Pike http://localhost:8090/?flow=purchase-over-250&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Rosalind Pike http://localhost:8090/?flow=purchase-over-250&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+ok builder
+done
