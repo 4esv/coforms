@@ -3,7 +3,8 @@
 // FM-5 fixes one expression format for all rules: a JSON expression tree in
 // JSON Logic syntax (ADR 0008). This module evaluates the subset that the
 // stories use: a path read (`var`), comparison (`==`, `===`, `!=`, `!==`,
-// `<`, `<=`, `>`, `>=`), logic (`and`, `or`, `not`, `if`, `!!`) and arithmetic
+// `<`, `<=`, `>`, `>=`), membership (`in`), logic (`and`, `or`, `not`, `!`,
+// `if`, `!!`) and arithmetic
 // (`+`, `-`, `*`, `/`, `%`). It is a pure function of the expression and the
 // data (I6): it reads no clock, no random source and no I/O. An unknown
 // operator, an expression that is not one operator node, or a `var` path that
@@ -45,6 +46,7 @@ function resolve(expr: JsonValue, data: ConditionData): JsonValue {
  */
 function evaluateOperator(operator: string, raw: JsonValue, data: ConditionData): JsonValue {
   if (operator === 'var') return readVar(raw, data)
+  if (operator === 'in') return isIn(raw, data)
   const args = argsOf(raw, data)
   switch (operator) {
     case 'and':
@@ -54,6 +56,7 @@ function evaluateOperator(operator: string, raw: JsonValue, data: ConditionData)
       requireAtLeast(operator, args, 1)
       return args.reduce((accumulator, value) => (isTruthy(accumulator) ? accumulator : value))
     case 'not':
+    case '!':
       requireArgs(operator, args, 1)
       return !isTruthy(args[0])
     case '!!':
@@ -99,6 +102,16 @@ function evaluateOperator(operator: string, raw: JsonValue, data: ConditionData)
 function argsOf(raw: JsonValue, data: ConditionData): readonly JsonValue[] {
   const operands = Array.isArray(raw) ? raw : [raw]
   return operands.map((operand) => resolve(operand, data))
+}
+
+/** Whether a value is one entry of a literal list, or a part of a text (JSON Logic `in`). */
+function isIn(raw: JsonValue, data: ConditionData): boolean {
+  if (!Array.isArray(raw) || raw.length !== 2) throw new Error('condition: in takes 2 operands')
+  const value = resolve(raw[0], data)
+  const within: JsonValue = Array.isArray(raw[1]) ? raw[1] : resolve(raw[1], data)
+  if (Array.isArray(within)) return within.includes(value)
+  if (typeof within === 'string' && typeof value === 'string') return within.includes(value)
+  throw new Error('condition: in takes a list, or two texts')
 }
 
 /**
