@@ -47,7 +47,7 @@ export const coformsTheme = defineTheme({
     '--color-icon-secondary': ['#5f6670', '#a3aab4'],
     '--color-border': ['#e3e5e9', '#2a2e33'],
     '--color-border-emphasized': ['#cfd3d9', '#3b4047'],
-    '--color-border-control': ['#8a919b', '#69707a'],
+    '--color-border-control': ['#878e98', '#69707a'],
 
     // The surfaces of a status: enough to see, never louder than the text on them.
     '--color-info-muted': ['#e8eefa', '#1f2c47'],
