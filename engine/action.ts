@@ -230,6 +230,8 @@ export function complete(
   const entered = routed?.assignees
   const advanced: Instance = {
     ...instance,
+    // The captured values stay with the instance, as the log's fold keeps them (FM-7).
+    values: merged,
     holder: undefined,
     currentStep: next?.key,
     done: next === undefined,

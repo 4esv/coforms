@@ -599,8 +599,12 @@ function fold(
         ? optionalString(event.payload.currentStep)
         : nextStep(definition, stringField(event.payload, 'step'))?.key
       const entered = optionalAssignees(event.payload.assignees)
+      // What the step captured joins the values the instance holds (FM-7), so
+      // a later step and the PDF read it and a skip condition sees it (WF-1).
+      const captured = readValues(event.payload.values)
       const moved: ProjectedInstance = advanced({
         ...instance,
+        ...(captured === undefined ? {} : { values: { ...instance.values, ...captured } }),
         holder: undefined,
         currentStep: next,
         done: next === undefined,
