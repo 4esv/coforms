@@ -258,8 +258,12 @@ test('#238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log k
   const samPage = await samContext.newPage()
   await signIn(samPage, publicUrl, sam.email, sam.password)
   await samPage.goto(taskUrl(request.id))
-  await samPage.locator('[data-withdraw]').waitFor({ timeout: 30_000 })
-  expect(await samPage.locator('[data-cancel]').count(), 'Sam holds no instance.cancel').toBe(0)
+  await samPage.locator('[data-more]').click({ timeout: 30_000 })
+  expect(
+    await samPage.locator('[data-open="cancel"]').count(),
+    'Sam holds no instance.cancel'
+  ).toBe(0)
+  await samPage.click('[data-open="withdraw"]')
   await samPage.fill('[data-withdraw-reason]', WITHDRAW_REASON)
   await samPage.click('[data-withdraw]')
   await samPage.locator('[data-close][data-withdrawal="withdrawn"]').waitFor({ timeout: 30_000 })
@@ -306,8 +310,12 @@ test('#238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log k
   const priyaPage = await priyaContext.newPage()
   await signIn(priyaPage, publicUrl, priya.email, priya.password)
   await priyaPage.goto(taskUrl(registrar.id))
-  await priyaPage.locator('[data-cancel]').waitFor({ timeout: 30_000 })
-  expect(await priyaPage.locator('[data-withdraw]').count(), 'Priya is not the starter').toBe(0)
+  await priyaPage.locator('[data-more]').click({ timeout: 30_000 })
+  expect(
+    await priyaPage.locator('[data-open="withdraw"]').count(),
+    'Priya is not the starter'
+  ).toBe(0)
+  await priyaPage.click('[data-open="cancel"]')
   await priyaPage.fill('[data-cancel-reason]', CANCEL_REASON)
   await priyaPage.click('[data-cancel]')
   await priyaPage.locator('[data-close][data-withdrawal="cancelled"]').waitFor({ timeout: 30_000 })

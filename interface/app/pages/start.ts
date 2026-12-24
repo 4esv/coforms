@@ -67,6 +67,7 @@ export async function render(ctx: PageContext): Promise<void> {
     view.set(held.values)
     view.mark(undefined, held.state)
     status.textContent = held.state === 'saved' ? 'Saved on this device' : 'Synced'
+    status.dataset.calm = ''
   }
   const href = instanceHref(ctx.url, slug, instanceId)
   const local = localFirst({
@@ -103,22 +104,26 @@ export async function render(ctx: PageContext): Promise<void> {
     // (S06, DX-1).
     if (view.form.querySelector('.instance-link') !== null) return
     view.form.appendChild(
-      h('p', { class: 'instance-link' }, 'Draft kept: ', h('a', { href }, 'open its page'))
+      h('p', { class: 'instance-link' }, 'Draft kept. ', h('a', { href }, 'Open its page'))
     )
   }
   view.form.append(
     h(
       'div',
       { class: 'action-bar' },
-      button({
-        label: submitLabel(route),
-        kind: 'primary',
-        icon: 'send',
-        dataset: { submit: '' },
-        onClick: () => local.submit(),
-      }),
-      button({ label: 'Save draft', dataset: { start: '' }, onClick: () => void save() }),
-      status
+      status,
+      h(
+        'div',
+        { class: 'bar-buttons' },
+        button({
+          label: submitLabel(route),
+          kind: 'primary',
+          icon: 'send',
+          dataset: { submit: '' },
+          onClick: () => local.submit(),
+        }),
+        button({ label: 'Save', dataset: { start: '' }, onClick: () => void save() })
+      )
     )
   )
   host.append(
@@ -140,6 +145,9 @@ export async function render(ctx: PageContext): Promise<void> {
       h('summary', null, `Goes through ${route.length} ${route.length === 1 ? 'step' : 'steps'}`),
       routeStrip(route, true)
     ),
+    view.form.querySelector('.required') === null
+      ? ''
+      : h('p', { class: 'small muted' }, 'A star marks what needs an answer.'),
     view.form
   )
   if (store !== undefined && (await store.pending()).length > 0) void sync.flush()
