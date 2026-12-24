@@ -53,6 +53,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Changed
 
 - `coforms worker` waits for the migrations of the store before it starts (#291, DE-3).
+### Added
+
+- `coforms seed demo --profile organization`, which `make seed` runs, loads a demo organization to explore: a made-up museum with 13 people and their managers, four teams, two directory groups, seven flows that use all sixteen controls, and about fifty submissions with six weeks of history through the engine: finished, waiting, late, sent back, taken over, undone, withdrawn, cancelled, refused and unroutable. `coforms seed demo` alone still loads the small demo of the golden paths (#295, DE-4, ID-6).
+- A message can have the delivery status `suppressed`: a seeded history records its emails that way, and the worker never sends them (#295, DE-4, SE-1, I3).
+
+### Fixed
+
+- The values that a step captures stay with the submission: a later step, its PDF and a skip condition read what an earlier step wrote (#295, FM-7, WF-1, OU-1).
+- The flow list, the session and the administrator reads count the grants of a person's directory groups and teams, as the writes already did, so a flow that a group may start stands in the list of each member (#295, AC-1, I8).
 
 ## [0.1.0] - 2026-12-23
 
