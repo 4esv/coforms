@@ -65,6 +65,7 @@ test('DX-6 a case that does not hold exits 1 and says what differs and why', () 
   expect(json).toMatchObject({ ok: false, failed: 3 })
   expect(json.files.map((file: { flow: string }) => file.flow)).toEqual([
     'event-proposal.flow.json',
+    'time-off.flow.ts',
     'travel-request.flow.ts',
   ])
 })
@@ -114,4 +115,18 @@ test('DX-5 flow types writes the values, the steps and the outcomes of a flow', 
   expect(stdout).toContain("  budget_code?: '1100 Exhibits' | '2100 Schools' | '4000 Office'\n")
   expect(stdout).toContain("export type TravelRequestStep = 'request' | 'manager' | 'finance'")
   expect(stdout).toContain("  finance: 'approve' | 'send_back'\n")
+})
+
+test('DE-1 the flow and the outputs that the README and the guide show are the real ones', () => {
+  const repo = join(examples, '..')
+  const source = readFileSync(join(examples, 'time-off.flow.ts'), 'utf8').trim()
+  const cases = readFileSync(join(examples, 'time-off.cases.json'), 'utf8').trim()
+  const read = (path: string) => readFileSync(join(repo, path), 'utf8')
+  const cwd = copied()
+  change(cwd, 'time-off.flow.ts', "{ var: 'days' }, 2]", "{ var: 'days' }, 5]")
+  const failed = coforms(cwd, 'flow', 'test', 'time-off.flow.ts').stdout.trim()
+  expect(failed).toContain('1 of 2 cases failed')
+  for (const page of ['README.md', 'docs/flow-files.md']) expect(read(page)).toContain(source)
+  expect(read('docs/test-a-flow.md')).toContain(cases)
+  for (const page of ['README.md', 'docs/test-a-flow.md']) expect(read(page)).toContain(failed)
 })
