@@ -156,14 +156,14 @@ export const exactTime = (at: number): string =>
     timeStyle: 'short',
   })
 
-/** At most two units: "3 d 2 h". */
+/** As exact as it matters: "40 min", "23 h", "2 d 4 h", "6 d". */
 export function duration(milliseconds: number): string {
   const minutes = Math.max(1, Math.round(milliseconds / 60_000))
   if (minutes < 60) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`
+  if (hours < 24) return `${hours} h`
   const days = Math.floor(hours / 24)
-  return hours % 24 === 0 || days > 13 ? `${days} d` : `${days} d ${hours % 24} h`
+  return hours % 24 === 0 || days > 2 ? `${days} d` : `${days} d ${hours % 24} h`
 }
 
 export interface DueWords {
@@ -181,13 +181,13 @@ export function dueWords(dueAt: number, now: number): DueWords {
         ? `${days} ${days === 1 ? 'day' : 'days'} overdue`
         : hours > 0
           ? `${hours} h overdue`
-          : 'Overdue'
+          : `${Math.max(1, Math.floor((now - dueAt) / 60_000))} min overdue`
     return { text, tone: 'error' }
   }
   const days = Math.round((dayOf(dueAt) - dayOf(now)) / DAY)
   const text =
     days === 0 ? `Today, ${clock(dueAt)}` : days === 1 ? 'Tomorrow' : shortDate(dueAt, now)
-  return { text, tone: dueAt - now < DAY ? 'warning' : 'neutral' }
+  return { text, tone: days === 0 ? 'warning' : 'neutral' }
 }
 
 /** An amount: "$4,345" or "$84.50" when the form names a currency, else two decimals alone. */
