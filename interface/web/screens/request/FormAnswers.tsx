@@ -145,7 +145,9 @@ export function FormAnswers(props: {
   const coming =
     current === -1
       ? []
-      : view.tracker.slice(current + 1).filter((entry) => entry.state === 'not-reached')
+      : view.tracker
+          .slice(current + 1)
+          .filter((entry) => entry.state === 'not-reached' && entry.notNeeded !== true)
   // A step that nobody reached, or that ended without answers, has nothing to read.
   const read = groups.filter(
     (group) =>

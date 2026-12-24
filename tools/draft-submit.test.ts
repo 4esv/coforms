@@ -254,7 +254,8 @@ test('#256 a submit validates the request form, routes and notifies the assignee
   expect(projected.version).toBe(1)
   expect(status(projected, definition, state.log)).toMatchObject({
     state: 'waiting',
-    step: 3,
+    step: 2,
+    totalSteps: 3,
     skipped: [{ step: 'triage' }],
   })
   expect(trackerOf(projected, definition, state.log).map((step) => step.state)).toEqual([

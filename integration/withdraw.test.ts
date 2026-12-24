@@ -358,7 +358,7 @@ test('#238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log k
   // Priya undoes the cancellation; the task returns at the registrar step.
   await priyaPage.click('[data-undo]')
   await priyaPage.waitForFunction(
-    () => document.querySelector('.instance-status')?.textContent?.includes('Step 4 of 4'),
+    () => document.querySelector('.instance-status')?.textContent?.includes('Step 3 of 3'),
     undefined,
     { timeout: 30_000 }
   )

@@ -742,6 +742,7 @@ export interface TrackerStep {
   readonly state: string
   readonly holder?: ActorId
   readonly condition?: Record<string, unknown>
+  readonly notNeeded?: boolean
   readonly outcome?: string
   readonly comment?: string
   readonly startAt?: number
@@ -1345,6 +1346,7 @@ export interface SubmissionStep {
   readonly key: string
   readonly label?: string
   readonly state: string
+  readonly notNeeded?: boolean
 }
 
 /**

@@ -146,7 +146,7 @@ test('#290 VT-3 the status reads like a person wrote it', () => {
   expect(standingOf(at({ queue: 'unroutable' }), reader).key).toBe('stuck')
   expect(standingOf(at({ state: 'done' }), reader)).toMatchObject({ stamp: 'Done', tone: 'good' })
   expect(standingOf(at({ state: 'done' }, { state: 'skipped' }), reader).sentence).toBe(
-    'Done: 3 steps completed, 1 skipped.'
+    'Done: 4 steps completed, 1 skipped.'
   )
   const ended = { result: 'rejected', step: 'manager', by: 'owen', comment: 'Too late' }
   expect(standingOf(at({ state: 'done' }, {}, { ended }), reader)).toEqual({

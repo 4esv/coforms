@@ -21,6 +21,7 @@ import { currentRound } from './group.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { STEP_SENT_BACK } from './sendBack.js'
+import { pathOf, type TrackerStep, trackerOf } from './tracker.js'
 import { standingEvents } from './undo.js'
 import { readSkipped, type SkippedStep } from './workflow.js'
 
@@ -29,9 +30,12 @@ export type StatusState = 'draft' | 'waiting' | 'in-progress' | 'done' | 'withdr
 
 /** The status line of an instance (VT-1, VT-2, S14). */
 export type Status = {
-  /** The 1-based position of the active step in the definition (VT-1). */
+  /** The 1-based position of the active step among the steps that the instance takes (VT-1). */
   readonly step: number
-  /** The number of steps in the definition (VT-1). */
+  /**
+   * How many steps the instance takes, as it stands (VT-1, WF-1): the steps of
+   * the definition without the skipped ones and the coming ones that are not needed.
+   */
   readonly totalSteps: number
   /**
    * The key of the active step (WF-1). It is absent when the instance is done
@@ -110,14 +114,20 @@ export type StatusContext = {
 /**
  * The status of an instance (VT-1, VT-2, S14). It is a pure function of the
  * instance, the definition and the log (I6): the position and the total come
- * from the definition, the state from the instance's markers, and the skipped
+ * from the tracker, the state from the instance's markers, and the skipped
  * steps from the instance's own events, so no other instance's skip appears
  * (S05, #192). It reads no clock, no random source and no I/O.
  */
-export function status(instance: Instance, definition: FlowDefinition, log: Log): Status {
-  const totalSteps = definition.steps.length
+export function status(
+  instance: Instance,
+  definition: FlowDefinition,
+  log: Log,
+  tracker: readonly TrackerStep[] = trackerOf(instance, definition, log)
+): Status {
+  const path = pathOf(tracker)
+  const totalSteps = path.length
   return {
-    step: activePosition(instance, definition, log) ?? totalSteps,
+    step: activePosition(instance, path, log) ?? totalSteps,
     totalSteps,
     currentStep: instance.currentStep,
     holder: instance.holder,
@@ -264,19 +274,19 @@ function statusState(instance: Instance): StatusState {
 }
 
 /**
- * The 1-based position of the active step in the definition (VT-1). The active
+ * The 1-based position of the active step on the path (VT-1). The active
  * step is the current step, or the step that a withdraw or a cancel closed
  * (WF-5), or the step whose outcome ended the instance (ADR 0018). A done
  * instance has no other active step, so the caller uses the last position.
  */
 function activePosition(
   instance: Instance,
-  definition: FlowDefinition,
+  path: readonly TrackerStep[],
   log: Log
 ): number | undefined {
   const key = instance.currentStep ?? instance.previousStep ?? endedAt(instance, log)
   if (key === undefined) return undefined
-  const index = definition.steps.findIndex((step) => step.key === key)
+  const index = path.findIndex((step) => step.key === key)
   return index === -1 ? undefined : index + 1
 }
 

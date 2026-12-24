@@ -34,7 +34,7 @@ import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
 import { STEP_TAKEN_OVER } from './takeover.js'
 import { standingEvents, TASK_REASSIGNED, TASK_RELEASED } from './undo.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from './withdraw.js'
-import { readSkipped, STEP_SKIPPED } from './workflow.js'
+import { comingSkips, readSkipped, STEP_SKIPPED } from './workflow.js'
 
 /** The state of one step of the tracker (VT-2, S14). */
 export type TrackerState =
@@ -62,8 +62,14 @@ export type TrackerStep = {
   readonly state: TrackerState
   /** The principal that holds the current open step (S09, AS-2). */
   readonly holder?: ActorId
-  /** The condition that skipped the step (S05, WF-1); the VT-2 reason. */
+  /** The condition that skipped the step, or that leaves a coming one out (S05, WF-1); the VT-2 reason. */
   readonly condition?: JsonValue
+  /**
+   * The answers of now leave this coming step out (WF-1): its state is
+   * `not-reached`, and a later answer can bring it back. Present only when the
+   * reader may see every answer that the condition reads (I8).
+   */
+  readonly notNeeded?: true
   /** The outcome that passed over the step on the way to a later one (WF-2, ADR 0018). */
   readonly outcome?: string
   /** The comment that sent the current step back (WF-3, S11). */
@@ -117,16 +123,37 @@ export type TrackerStep = {
  * instance shows the history up to the close, with the step that the close
  * named as the step it was at the close and no new state. The function is pure
  * and deterministic (I6).
+ *
+ * `known` holds the answers that the reader may see. With them the tracker of
+ * an open instance says which coming steps are not needed as it stands
+ * (`comingSkips`); without them it says what the log says.
  */
 export function trackerOf(
   instance: Instance,
   definition: FlowDefinition,
-  log: Log
+  log: Log,
+  known?: Readonly<Record<string, JsonValue>>
 ): readonly TrackerStep[] {
   const folded = fold(instance, definition, log)
-  return definition.steps.map((step) =>
-    entry(step, folded, instance.rounds?.[step.key], instance.queue)
-  )
+  const out = known === undefined ? undefined : comingSkips(definition, instance.currentStep, known)
+  return definition.steps.map((step) => {
+    const tracked = entry(step, folded, instance.rounds?.[step.key], instance.queue)
+    const skips = out?.get(step.key)
+    if (tracked.state === 'not-reached' && skips === true) {
+      return { ...tracked, condition: step.skipWhen, notNeeded: true }
+    }
+    // A send back went before a step that was skipped, and the answers bring it in now (WF-3).
+    if (tracked.state === 'skipped' && skips === false) {
+      const { condition: _, outcome: __, ...rest } = tracked
+      return { ...rest, state: 'not-reached' }
+    }
+    return tracked
+  })
+}
+
+/** The steps that the instance takes, as it stands: without the skipped ones and those not needed (VT-1). */
+export function pathOf(tracker: readonly TrackerStep[]): readonly TrackerStep[] {
+  return tracker.filter((step) => step.state !== 'skipped' && step.notNeeded !== true)
 }
 
 /** The state of every step as the instance's own events record it. */

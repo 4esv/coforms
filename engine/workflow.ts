@@ -138,6 +138,58 @@ export function routeOrRefusal(
 }
 
 /**
+ * Whether the answers of now leave out each step after the open one that has a
+ * skip condition (WF-1, VT-2): `isStepSkipped`, the decision of the route, over
+ * `known`, the answers that one reader may see. A condition that reads an
+ * answer which the reader may not see (I8), or which nobody gave yet, has no
+ * entry, and so does a TypeScript rule, because nothing tells which answers it
+ * reads. A later answer can change the route.
+ */
+export function comingSkips(
+  definition: FlowDefinition,
+  currentStep: string | undefined,
+  known: ConditionData
+): ReadonlyMap<string, boolean> {
+  const at = definition.steps.findIndex((step) => step.key === currentStep)
+  const skips = new Map<string, boolean>()
+  if (at === -1) return skips
+  for (const step of definition.steps.slice(at + 1)) {
+    if (step.skipWhen === undefined) continue
+    const reads = answersOf(step.skipWhen)
+    if (reads === undefined || !reads.every((path) => isAnswered(known, path))) continue
+    try {
+      skips.set(step.key, isStepSkipped(step, known))
+    } catch (error) {
+      if (!(error instanceof RuleFailed)) throw error
+    }
+  }
+  return skips
+}
+
+/** The paths of the answers that a condition reads (FM-5); undefined when nothing tells them. */
+function answersOf(condition: JsonValue): readonly string[] | undefined {
+  if (typeof condition !== 'object' || condition === null) return []
+  if (!Array.isArray(condition)) {
+    if ('ts' in condition) return undefined
+    if ('var' in condition) {
+      return typeof condition.var === 'string' ? [condition.var] : undefined
+    }
+  }
+  const parts = Object.values(condition).map(answersOf)
+  return parts.includes(undefined) ? undefined : parts.flatMap((paths) => paths ?? [])
+}
+
+/** Whether somebody gave the answer at a path. */
+function isAnswered(known: ConditionData, path: string): boolean {
+  let value: unknown = known
+  for (const part of path.split('.')) {
+    if (typeof value !== 'object' || value === null || !(part in value)) return false
+    value = (value as Record<string, unknown>)[part]
+  }
+  return value !== null && value !== undefined && value !== ''
+}
+
+/**
  * The steps that one `skipped` array of an event records (S05, WF-2, #192). A
  * malformed or absent value records none, so a read never trusts the log.
  */

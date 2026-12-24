@@ -502,18 +502,15 @@ function viewForStep(
   }
   // Whatever a value holds at the key of a signature field, it is no signature.
   const signs = signatureKeys(context.definition)
-  const signatures = signatureViews(
-    actor,
-    current,
-    context.definition,
-    fieldReader(actor, current, context)
-  )
+  const reads = fieldReader(actor, current, context)
+  const signatures = signatureViews(actor, current, context.definition, reads)
   const takeover = takeoverView(current, actor, currentStep, context.log)
+  const tracker = readableTracker(actor, current, context, reads)
   return {
     instanceId: current.instanceId,
-    status: status(current, context.definition, context.log),
+    status: status(current, context.definition, context.log, tracker),
     ...endedView(current, context.log),
-    tracker: readableTracker(actor, current, context),
+    tracker,
     visible,
     editable,
     required,
@@ -595,12 +592,14 @@ function canDecide(actor: ActorId, instance: ProjectedInstance): boolean {
  * decision and the comment that sent a step back are notes on their step, so
  * they follow the rule of the notes: the starter reads the state of a step
  * that went back between the others, and not what they wrote to each other
- * (S14).
+ * (S14). A coming step that the answers leave out says so only to a person who
+ * may read those answers, so the path tells nobody more than the form does.
  */
 function readableTracker(
   actor: ActorId,
   instance: ProjectedInstance,
-  context: StatusContext
+  context: StatusContext,
+  reads: (field: string) => boolean
 ): readonly TrackerStep[] {
   const { starter } = instance
   const notes = visibleNotes(
@@ -609,7 +608,10 @@ function readableTracker(
     context,
     starter
   )
-  return trackerOf(instance, context.definition, context.log).map((tracked) => {
+  const known = Object.fromEntries(
+    Object.entries(instance.values ?? {}).filter(([key]) => reads(key))
+  )
+  return trackerOf(instance, context.definition, context.log, known).map((tracked) => {
     const { comment: reason, ...bare } = tracked
     const readable =
       reason === undefined ||

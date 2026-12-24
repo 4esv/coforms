@@ -332,7 +332,8 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
     ]
       .filter((part) => part !== '')
       .join(', ')
-    lines.push(`  ${step.key}: ${step.state}${detail === '' ? '' : ` (${detail})`}`)
+    const state = step.notNeeded === true ? 'not needed as it stands' : step.state
+    lines.push(`  ${step.key}: ${state}${detail === '' ? '' : ` (${detail})`}`)
   }
   for (const signature of view.signatures ?? []) {
     const changed = signature.changed.map((field) => field.key).join(', ')

@@ -163,6 +163,16 @@ test('#OU-1 the page names the request, shows the visible answers and who decide
   )
 })
 
+test('VT-2 WF-1 a coming step that the answers leave out stands under Not needed', async () => {
+  const seen = view()
+  const tracker = seen.tracker.map((step) =>
+    step.key === 'registrar' ? { ...step, notNeeded: true as const } : step
+  )
+  const text = await textOf(renderInstancePdf({ ...input, view: { ...seen, tracker } }))
+  expect(text).toContain('Not needed: Chair, Registrar.')
+  expect(text).not.toContain('Still to come')
+})
+
 test('#OU-1 AS-1 a step that nobody claimed names the people who can take it, as the page does', async () => {
   const seen = view()
   const open = {

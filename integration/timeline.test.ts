@@ -323,7 +323,13 @@ test('#246 S15 VT-5 the timeline is the instance own events in log order', async
   })
   // The chair step follows the advisor and is skipped by the advisor's
   // completion (S05): the registrar instance reports it with its condition.
-  expect(trackerStep(view, 'chair')).toEqual({ key: 'chair', state: 'not-reached' })
+  // Sam reads his two credits, so his path says already that they leave it out.
+  expect(trackerStep(view, 'chair')).toEqual({
+    key: 'chair',
+    state: 'not-reached',
+    condition: { '<=': [{ var: 'credits' }, 2] },
+    notNeeded: true,
+  })
   const registrar = demoInstance((instance) => instance.step === 'registrar')
   const routed = await readAs(token, registrar.id)
   expect(trackerStep(routed, 'chair')).toEqual({

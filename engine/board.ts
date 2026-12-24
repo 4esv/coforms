@@ -9,7 +9,7 @@
 // agree. Every function is pure (I6): the caller passes the time.
 
 import type { Grant } from './authorize.js'
-import type { FlowDefinition } from './definition.js'
+import type { FlowDefinition, JsonValue } from './definition.js'
 import type { Assignee, Instance } from './instance.js'
 import { refreshLive } from './instances.js'
 import type { ActorId, Log } from './operation.js'
@@ -84,6 +84,8 @@ export type BoardRow = {
     readonly key: string
     readonly label?: string
     readonly state: TrackerState
+    /** The answers of now leave this coming step out (`TrackerStep`). */
+    readonly notNeeded?: true
   }[]
   readonly holder?: ActorId
   /** Who may act on the open step; empty when no step is open. */
@@ -184,11 +186,13 @@ export function boardRow(
     readonly log: Log
     readonly now: number
     readonly resolve?: TargetResolver
+    /** The answers that the reader may see, for the steps that are not needed (`trackerOf`). */
+    readonly known?: Readonly<Record<string, JsonValue>>
   }
 ): BoardRow {
   const { definition, log, now } = context
-  const line = status(instance, definition, log)
-  const tracker = trackerOf(instance, definition, log)
+  const tracker = trackerOf(instance, definition, log, context.known)
+  const line = status(instance, definition, log, tracker)
   const open = isOpen(instance)
   const step = instance.currentStep ?? instance.previousStep
   const current = tracker.find((entry) => entry.key === step)
@@ -208,6 +212,7 @@ export function boardRow(
       key: entry.key,
       ...(entry.label === undefined ? {} : { label: entry.label }),
       state: entry.state,
+      ...(entry.notNeeded === undefined ? {} : { notNeeded: entry.notNeeded }),
     })),
     ...(open && instance.holder !== undefined ? { holder: instance.holder } : {}),
     assignees: open ? actingOn(instance, context.resolve) : [],

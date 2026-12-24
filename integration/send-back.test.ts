@@ -305,8 +305,9 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
 
   // Sam submits again, so the instance returns to the advisor.
   await samPage.click('[data-submit]')
+  // Sam reads his credits, so his path is without the chair already (VT-1).
   await samPage.waitForFunction(() =>
-    document.querySelector('.instance-status')?.textContent?.includes('Step 2 of 4')
+    document.querySelector('.instance-status')?.textContent?.includes('Step 2 of 3')
   )
 
   // Okafor claims the returned advisor task and approves it; the instance
@@ -323,7 +324,7 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
   expect(await returnedNotes.first().getAttribute('data-note-actor')).toBe(okafor.id)
   await okaforPage.click('[data-outcome="approve"]')
   await okaforPage.waitForFunction(() =>
-    document.querySelector('.instance-status')?.textContent?.includes('Step 4 of 4')
+    document.querySelector('.instance-status')?.textContent?.includes('Step 3 of 3')
   )
   const finalNotes = okaforPage.locator('[data-note]')
   await finalNotes.first().waitFor({ timeout: 30_000 })

@@ -57,6 +57,7 @@ export function standingOf(view: InstanceView, reader: Reader): Standing {
     }
   }
   if (status.state === 'done') {
+    // `total` does not count the skipped steps (VT-1).
     const skipped = view.tracker.filter((step) => step.state === 'skipped').length
     return {
       key: 'done',
@@ -65,7 +66,7 @@ export function standingOf(view: InstanceView, reader: Reader): Standing {
       sentence:
         skipped === 0
           ? `Done: all ${total} steps completed.`
-          : `Done: ${total - skipped} steps completed, ${skipped} skipped.`,
+          : `Done: ${total} steps completed, ${skipped} skipped.`,
       stamp: 'Done',
     }
   }

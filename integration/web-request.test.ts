@@ -241,7 +241,7 @@ test('S10 AS-3 WF-5 a colleague takes over after the idle time, not before, and 
 
     // Before the idle time the menu says from when, and the engine refuses (AS-3, A9).
     await lee.screen.open(early)
-    expect(await lee.screen.facts()).toContain('Step 4 of 4: Registrar')
+    expect(await lee.screen.facts()).toContain('Step 3 of 3: Registrar')
     const menu = await openMenu(lee.page, 'More actions')
     const later = menu.getByRole('menuitem', { name: /^Take over from / })
     expect(await later.getAttribute('aria-disabled')).toBe('true')

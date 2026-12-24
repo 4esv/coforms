@@ -290,7 +290,7 @@ export async function listSubmissions(
     return (row) => columnOf(row, sort as ColumnSort, names.of, requests, me)
   }
   const page = pageRows(matching, { ...query, order: orderOf(query), sort: await cellOf() })
-  const shown = await withHistory(pool, read, page.items, reader.now)
+  const shown = await asShown(pool, read, requests, page.items, reader.now)
   await names.load(shown.flatMap(peopleOf))
   const unseen = await unseenByInstance(
     pool,
@@ -571,7 +571,8 @@ export function rowOf(
   instance: BoardInstance,
   read: Readable,
   events: Awaited<ReturnType<typeof readInstanceEvents>>,
-  now: number
+  now: number,
+  known?: Readonly<Record<string, JsonValue>>
 ): readonly BoardRow[] {
   const version = versionOf(instance, read.versions)
   if (version === undefined) return []
@@ -581,6 +582,7 @@ export function rowOf(
       log: events.get(instance.instanceId) ?? [],
       now,
       resolve: read.teams,
+      ...(known === undefined ? {} : { known }),
     }),
   ]
 }
@@ -612,20 +614,27 @@ function countedOf(
   )
 }
 
-/** The rows of a page with the step states of the finished ones, whose events the list left out. */
-async function withHistory(
+/**
+ * The rows of a page as the reader has them: with the step states of the
+ * finished ones, whose events the list left out, and with the coming steps that
+ * the answers which the reader may see leave out (VT-2, I8).
+ */
+async function asShown(
   pool: Pool,
   read: Readable,
+  requests: RequestIndex,
   rows: readonly BoardRow[],
   now: number
 ): Promise<readonly BoardRow[]> {
   const byId = new Map(read.instances.map((instance) => [instance.instanceId, instance]))
-  const late = rows.filter((row) => !matchesFilter(row, 'waiting')).map((row) => row.id)
-  const events = await readInstanceEvents(pool, late)
+  const events = await readInstanceEvents(
+    pool,
+    rows.map((row) => row.id)
+  )
   return rows.map((row) => {
     const instance = byId.get(row.id)
     if (instance === undefined || !events.has(row.id)) return row
-    return rowOf(instance, read, events, now)[0] ?? row
+    return rowOf(instance, read, events, now, requests.valuesFor(read.reader, row.id))[0] ?? row
   })
 }
 

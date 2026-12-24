@@ -894,10 +894,11 @@ function viewTabs(slug: string, current: Filters['view']): HTMLElement {
 
 /** The route as a row of small sheets, in the colours of the steps. */
 function route(
-  steps: readonly SubmissionStep[],
+  all: readonly SubmissionStep[],
   current: string | undefined,
   open: boolean
 ): HTMLElement {
+  const steps = all.filter((step) => step.state !== 'skipped' && step.notNeeded !== true)
   const at = steps.findIndex((step) => step.key === current)
   const label = open
     ? `Step ${at + 1} of ${steps.length}: ${stepName(current ?? '')}`

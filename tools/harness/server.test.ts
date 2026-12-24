@@ -355,14 +355,19 @@ test('#76 the api-mode server reads one instance and refuses the rest (I8)', asy
         version: 0,
         status: {
           step: 1,
-          totalSteps: 4,
+          totalSteps: 3,
           currentStep: 'request',
           state: 'draft',
           skipped: [],
         },
         tracker: [
           { key: 'request', state: 'unopened', startAt: 10 },
-          { key: 'triage', state: 'not-reached' },
+          {
+            key: 'triage',
+            state: 'not-reached',
+            condition: { '==': [{ var: 'urgent' }, false] },
+            notNeeded: true,
+          },
           { key: 'advisor', state: 'not-reached' },
           { key: 'registrar', state: 'not-reached' },
         ],

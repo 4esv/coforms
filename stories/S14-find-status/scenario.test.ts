@@ -84,7 +84,13 @@ test('#51 the S14 golden path runs in api, cli and dry mode, and the status tell
   // credits, and the status names the condition that skipped it.
   const routed = golden.steps.slice(0, STEP.okaforApprove + 1)
   const atRegistrar = status(instanceAfter(routed), definitionV1, stateAfter(routed).log)
-  expect(atRegistrar).toMatchObject({ step: 4, currentStep: REGISTRAR_STEP, state: 'waiting' })
+  // The skipped chair does not count, so this is the last of three steps (VT-1).
+  expect(atRegistrar).toMatchObject({
+    step: 3,
+    totalSteps: 3,
+    currentStep: REGISTRAR_STEP,
+    state: 'waiting',
+  })
   expect(atRegistrar.skipped).toEqual([{ step: CHAIR_STEP, condition: chairSkipWhen }])
   expect(trackerAfter(STEP.okaforApprove + 1)).toEqual({
     [REQUEST_STEP]: 'completed',

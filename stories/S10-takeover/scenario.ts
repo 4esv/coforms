@@ -356,7 +356,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'user:lee is working on it. Step 4 of 4: Registrar.',
+            text: 'user:lee is working on it. Step 3 of 3: Registrar.',
           },
         },
         { type: { selector: '[data-takeover-reason]', text: REASON } },
@@ -364,7 +364,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'You are working on it. Step 4 of 4: Registrar.',
+            text: 'You are working on it. Step 3 of 3: Registrar.',
           },
         },
       ],
@@ -379,7 +379,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'You are working on it. Step 4 of 4: Registrar.',
+            text: 'You are working on it. Step 3 of 3: Registrar.',
           },
         },
         { expectSelector: '[data-timeline-type="step.taken-over@1"][data-timeline-undone]' },

@@ -159,13 +159,15 @@ const said = (outcome: string): string => sentence({ outcome } as unknown as Tim
 /** A step that nobody works on: not reached, skipped, or left when it was closed. */
 function blank(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTMLElement {
   const { route, fields, view } = facts
-  const skipped = step.state === 'skipped'
+  const skipped = step.state === 'skipped' || step.notNeeded === true
   // An outcome may lead past a step (WF-2).
   const { outcome: passed } = step as { readonly outcome?: string }
   const who = route[index]?.targets.join(', ')
   // After an end that is not the last step, a blank sheet has nobody to wait for.
   const text = skipped
-    ? 'Skipped'
+    ? step.notNeeded === true
+      ? 'Not needed'
+      : 'Skipped'
     : step.state === 'not-reached' && view.status.currentStep !== undefined && who !== undefined
       ? who
       : capital(trackerLabel(step.state))

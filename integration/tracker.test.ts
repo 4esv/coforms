@@ -92,6 +92,14 @@ type Setup = {
 let setup: Setup | undefined
 let setupError: unknown
 /** The advisor instance's tracker after the send back, so a rebuild can reproduce it. */
+/** The chair to come, as Sam reads it: his two credits leave the step out (WF-1). */
+const CHAIR_LEFT_OUT = {
+  key: 'chair',
+  state: 'not-reached',
+  condition: { '<=': [{ var: 'credits' }, 2] },
+  notNeeded: true,
+}
+
 let sentBackTracker: readonly TrackerStep[] | undefined
 
 beforeAll(async () => {
@@ -263,7 +271,7 @@ test('#244 VT-2 the request draft shows the unopened request form and the regist
   expect(view.tracker).toEqual([
     { key: 'request', state: 'unopened', startAt: startedAt },
     { key: 'advisor', state: 'not-reached' },
-    { key: 'chair', state: 'not-reached' },
+    CHAIR_LEFT_OUT,
     { key: 'registrar', state: 'not-reached' },
   ])
 
@@ -354,7 +362,7 @@ test('#244 VT-2 the advisor instance shows the request completed and the advisor
   expect(view.tracker).toEqual([
     { key: 'request', state: 'completed', startAt: startedAt, lastActivityAt: submittedAt },
     { key: 'advisor', state: 'unopened', startAt: submittedAt },
-    { key: 'chair', state: 'not-reached' },
+    CHAIR_LEFT_OUT,
     { key: 'registrar', state: 'not-reached' },
   ])
 }, 180_000)
@@ -448,7 +456,7 @@ test('#244 VT-2 a send back moves the tracker to the target step with the commen
       lastActivityAt: sentBackAt,
     },
     { key: 'advisor', state: 'opened', startAt: submittedAt, lastActivityAt: sentBackAt },
-    { key: 'chair', state: 'not-reached' },
+    CHAIR_LEFT_OUT,
     { key: 'registrar', state: 'not-reached' },
   ])
   sentBackTracker = moved.tracker

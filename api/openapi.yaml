@@ -5396,12 +5396,14 @@ components:
         step:
           type: integer
           description: >-
-            The 1-based position of the active step in the definition (VT-1),
+            The 1-based position of the active step among `totalSteps` (VT-1),
             or of the step whose outcome ended the instance (ADR 0018).
         totalSteps:
           type: integer
           description: >-
-            The number of steps in the definition (VT-1).
+            How many steps the instance takes, as it stands (VT-1): the steps
+            of the definition without the skipped ones and without the coming
+            ones that are `notNeeded`. A later answer can change it.
         currentStep:
           type: string
           description: >-
@@ -5866,8 +5868,17 @@ components:
           $ref: '#/components/schemas/ActorId'
         condition:
           description: >-
-            The JSON Logic condition that skipped the step (S05, WF-1); the
-            VT-2 reason. It is absent for a step that was not skipped.
+            The JSON Logic condition that skipped the step, or that leaves a
+            coming step out (S05, WF-1); the VT-2 reason. It is absent for any
+            other step.
+        notNeeded:
+          type: boolean
+          enum: [true]
+          description: >-
+            The answers of now leave this coming step out (WF-1): its state is
+            `not-reached`, and a later answer can bring it back. It is there
+            only for a caller who may read every answer that the condition
+            reads (I8), so its absence says nothing.
         outcome:
           type: string
           description: >-
@@ -7194,6 +7205,10 @@ components:
         state:
           type: string
           enum: [not-reached, unopened, opened, completed, skipped, sent-back]
+        notNeeded:
+          type: boolean
+          enum: [true]
+          description: The answers of now leave this coming step out, as in `TrackerStep`.
     Submission:
       type: object
       description: Where one submission stands (VT-7).
@@ -7250,10 +7265,12 @@ components:
         stepIndex:
           type: integer
           description: >-
-            The position of that step in the definition, from 1. When done, the
-            step whose outcome ended it, or the last one.
+            The position of that step among the `stepCount` steps, from 1. When
+            done, the step whose outcome ended it, or the last one.
         stepCount:
           type: integer
+          description: >-
+            How many steps it takes, as it stands (`totalSteps` of `Status`).
         steps:
           type: array
           items:
@@ -8212,10 +8229,12 @@ components:
         stepIndex:
           type: integer
           description: >-
-            The position of that step in the definition, from 1. When done, the
-            step whose outcome ended it, or the last one.
+            The position of that step among the `stepCount` steps, from 1. When
+            done, the step whose outcome ended it, or the last one.
         stepCount:
           type: integer
+          description: >-
+            How many steps it takes, as it stands (`totalSteps` of `Status`).
         steps:
           type: array
           items:

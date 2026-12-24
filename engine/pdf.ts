@@ -18,7 +18,7 @@ import type { InstanceView } from './instances.js'
 import { type RowTable, tableOf } from './rows.js'
 import { SIGNATURE_BOX, type SignatureView } from './signature.js'
 import type { TimelineEntry } from './timeline.js'
-import type { TrackerStep } from './tracker.js'
+import { pathOf, type TrackerStep } from './tracker.js'
 import { type FontSource, INK, Paper, SOFT, type TableRow, type TextStyle } from './typeset.js'
 import {
   type AnswerField,
@@ -385,10 +385,11 @@ function writeApprovals(paper: Paper, input: InstancePdfInput, nameOf: NameOf): 
       rows
     )
   }
-  const named = (state: string): readonly string[] =>
-    view.tracker.filter((step) => step.state === state).map(({ key }) => stepName(definition, key))
-  const skipped = named('skipped')
-  const later = open === undefined ? [] : named('not-reached')
+  const named = (steps: readonly TrackerStep[]): readonly string[] =>
+    steps.map(({ key }) => stepName(definition, key))
+  const path = pathOf(view.tracker)
+  const skipped = named(view.tracker.filter((step) => !path.includes(step)))
+  const later = open === undefined ? [] : named(path.filter(({ state }) => state === 'not-reached'))
   if (skipped.length + later.length > 0) paper.y += 7
   if (skipped.length > 0) paper.text(`Not needed: ${skipped.join(', ')}.`, SMALL)
   if (later.length > 0) paper.text(`Still to come: ${later.join(', ')}.`, SMALL)

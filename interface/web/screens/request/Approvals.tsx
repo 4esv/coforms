@@ -16,10 +16,13 @@ import { actsOf } from './acts.js'
 import { stepName } from './names.js'
 import css from './request.module.css'
 
+/** A step that was skipped, or one to come that the answers of now leave out. */
+const leftOut = (step: TrackerStep): boolean => step.state === 'skipped' || step.notNeeded === true
+
 type Look = 'done' | 'refused' | 'returned' | 'current' | 'skipped' | 'later'
 
 function lookOf(step: TrackerStep, view: InstanceView): Look {
-  if (step.state === 'skipped') return 'skipped'
+  if (leftOut(step)) return 'skipped'
   if (step.key === view.status.currentStep) return 'current'
   if (step.state === 'completed') {
     if (step.outcome !== undefined && refuses(step.outcome)) return 'refused'
@@ -63,11 +66,11 @@ export function Approvals(props: {
   const acts = actsOf(props.timeline)
   const most = compact ? 2 : 4
   const [unfolded, setUnfolded] = useState(false)
-  // Steps that were not needed and stand next to each other are one line until somebody asks.
+  // Steps that are not needed and stand next to each other are one line until somebody asks.
   const runs: (readonly TrackerStep[])[] = []
   for (const step of view.tracker) {
     const last = runs.at(-1)
-    if (step.state === 'skipped' && last?.[0]?.state === 'skipped')
+    if (leftOut(step) && last?.[0] !== undefined && leftOut(last[0]))
       runs[runs.length - 1] = [...last, step]
     else runs.push([step])
   }
@@ -87,7 +90,7 @@ export function Approvals(props: {
                 </span>
                 <Button
                   label="Show"
-                  aria-label={`Show the ${run.length} steps that were not needed`}
+                  aria-label={`Show the ${run.length} steps that are not needed`}
                   size="sm"
                   variant="ghost"
                   onClick={() => setUnfolded(true)}

@@ -279,7 +279,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'Waiting for someone to open it. Step 4 of 4: Registrar.',
+            text: 'Waiting for someone to open it. Step 3 of 3: Registrar.',
           },
         },
         { click: '[data-claim]' },
@@ -295,7 +295,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'You are working on it. Step 4 of 4: Registrar.',
+            text: 'You are working on it. Step 3 of 3: Registrar.',
           },
         },
       ],

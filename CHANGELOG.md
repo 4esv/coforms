@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- The path of an open request tells the truth from its answers as they stand: a coming step that they leave out is "Not needed", with the reason, and does not count in "Step 2 of 5", on the page, in the list, in the PDF and in the CLI. `TrackerStep.notNeeded` and `SubmissionStep.notNeeded` say it, and `totalSteps`, `step`, `stepCount` and `stepIndex` count the steps that the request takes. A reader who may not see an answer that the condition reads learns nothing from the path (VT-1, VT-2, WF-1, I8).
 - After a request was submitted, and after a decision was undone, the line at the top of the request says so and where the request is now. Nothing covers the page (S06, S16, VT-2).
 - The PDF of a request names the people who can take the open step, as the page does (OU-1, AS-1).
 - The demo organization speaks as staff do: short comments that never repeat the title of their request, and half of the approvals without one. Most of what is late waits at one step, so the reports have an answer (DE-4, VT-9).
