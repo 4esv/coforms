@@ -12,10 +12,19 @@ import { useQuery } from '../../lib/query.js'
 import { humanize, outcomePast } from '../../lib/words.js'
 import { EmptyState, ErrorState, TextSkeleton } from '../../ui/page.js'
 import { Timeline, type TimelineItem } from '../../ui/timeline.js'
+import { hrefOf } from './parts.js'
 import css from './people.module.css'
 
-function TargetLink({ entry }: { readonly entry: AuditEntry }): ReactNode {
-  const { type, id, label } = entry.target
+function TargetLink(props: {
+  readonly entry: AuditEntry
+  readonly directory: Directory
+}): ReactNode {
+  const { type, id, label } = props.entry.target
+  if (props.entry.type.startsWith('config.grant.')) {
+    const principal = principalOf(id, props.directory)
+    if (principal.name.startsWith('Unknown ')) return label
+    return <Link href={hrefOf(principal)}>{principal.name}</Link>
+  }
   if (type === 'request') return <Link href={to.request(label)}>{label}</Link>
   if (type === 'form') return <Link href={to.form(id)}>{label}</Link>
   if (type === 'person') return <Link href={to.people(id)}>{label}</Link>
@@ -45,7 +54,7 @@ function changeOf(entry: AuditEntry, directory: Directory): string | undefined {
 /** One event as the rest of a sentence that begins with a name. */
 function wordsOf(entry: AuditEntry, directory: Directory): ReactNode {
   const at = entry.step === undefined ? '' : ` at ${humanize(entry.step)}`
-  const target = <TargetLink entry={entry} />
+  const target = <TargetLink entry={entry} directory={directory} />
   const change = changeOf(entry, directory)
   const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
   if (entry.outcome !== undefined) {
