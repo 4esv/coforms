@@ -40,6 +40,7 @@ import {
   runMigrations,
   type StoreBackup,
 } from '../server/db.js'
+import { type SeedOrganizationResult, seedOrganization } from '../server/demo/organization.js'
 import { checkIdentityProvider, claimStore, isDemo, storeRefusal } from '../server/directory.js'
 import { serveHttp } from '../server/http.js'
 import { checkMail } from '../server/mail.js'
@@ -403,7 +404,7 @@ function printHelp(): void {
       '            synchronize the accounts with the directory once (admin sync), or deprovision a user',
       '            through the server (admin deprovision <user-id>; sign in first)',
       '            back up the store to a file (admin backup --out <file>) or restore one into an empty store (admin restore <file>)',
-      '  seed      load a demo seed (seed demo) or remove only its records (seed clear)',
+      '  seed      load a demo (seed demo [--profile story|organization]) or remove only its records (seed clear)',
       '  doctor    check the configuration, the database, the identity provider and email, and report the version',
       '  version   print the version',
       '  help      print this help',
@@ -674,6 +675,13 @@ async function commandSeed(action: string | undefined, args: Args, json: boolean
     }
     await claimStore(pool, config)
     if (action === 'demo') {
+      if (seedProfile(args) === 'organization') {
+        const result = await seedOrganization(config, pool)
+        // Name the demo people before the first page load, not at the next pass (ID-7).
+        if (isDemo(config)) await syncDirectory(pool, config, Date.now())
+        report(json, { ok: true, ...result }, organizationText(result))
+        return 0
+      }
       const result = await seedDemo(config, pool)
       // Name the demo people before the first page load, not at the next pass (ID-7).
       if (isDemo(config)) await syncDirectory(pool, config, Date.now())
@@ -690,6 +698,18 @@ async function commandSeed(action: string | undefined, args: Args, json: boolean
   } finally {
     await pool.end()
   }
+}
+
+/**
+ * The demo that `seed demo` loads (DE-4, #295): `story`, the six people of the
+ * golden paths, or `organization`, a museum with six weeks of work to explore.
+ */
+function seedProfile(args: Args): 'story' | 'organization' {
+  const profile = args.flags.get('--profile')?.[0] ?? 'story'
+  if (profile !== 'story' && profile !== 'organization') {
+    throw new Error(`unknown demo profile: ${profile}; use story or organization`)
+  }
+  return profile
 }
 
 /** Ask before a clear that did not pass `--yes`. A non-interactive run is refused. */
@@ -728,6 +748,32 @@ function demoText(result: Awaited<ReturnType<typeof seedDemo>>): string {
   for (const instance of result.instances ?? []) {
     lines.push(`  ${instance.id} ${instance.done ? 'done' : instance.step}`)
   }
+  return lines.join('\n')
+}
+
+/** The text of `seed demo --profile organization`: who can sign in, and what there is to open. */
+function organizationText(result: SeedOrganizationResult): string {
+  if (result.alreadySeeded) {
+    return `demo seed: a demo is already loaded (${result.records} record(s)); run coforms seed clear first`
+  }
+  const users = result.users ?? []
+  const instances = result.instances ?? []
+  const withPasswords = users.some((user) => user.password !== '')
+  const count = (state: string): number =>
+    instances.filter((instance) => instance.state === state).length
+  const lines = [
+    `demo seed: ${result.organization ?? ''}, run ${result.run ?? ''}`,
+    withPasswords ? 'people (a password is shown once):' : 'people (choose one to sign in):',
+  ]
+  for (const user of users) {
+    const password = user.password === '' ? '' : ` ${user.password}`
+    lines.push(`  ${user.email}${password} (${user.displayName}, ${user.title})`)
+  }
+  lines.push('flows:')
+  for (const flow of result.flows ?? []) lines.push(`  ${flow.title} ${flow.url}`)
+  lines.push(
+    `submissions: ${instances.length} (${count('open')} open, ${count('done')} done, ${count('draft')} draft, ${count('withdrawn')} withdrawn, ${count('cancelled')} cancelled)`
+  )
   return lines.join('\n')
 }
 
