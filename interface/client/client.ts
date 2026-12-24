@@ -1570,6 +1570,67 @@ export interface ReminderIntent {
   readonly comment?: string
 }
 
+export interface Role {
+  readonly key: string
+  readonly name: string
+  readonly description: string
+  readonly level: string
+  readonly scopes: readonly string[]
+  readonly holders: readonly RoleHolder[]
+}
+
+export interface RoleHolder {
+  readonly principal: PrincipalRef
+  readonly resource: string
+  readonly scopes: readonly string[]
+  readonly flowSlug?: string
+  readonly flowTitle?: string
+  readonly step?: string
+}
+
+export interface PrincipalRef {
+  readonly id: string
+  readonly displayName: string
+  readonly type: string
+}
+
+export type AuditKind = string
+
+export interface AuditPage {
+  readonly items: readonly AuditEntry[]
+  readonly nextBefore?: number
+}
+
+export interface AuditEntry {
+  readonly seq: number
+  readonly at: number
+  readonly actor?: PersonRef
+  readonly type: string
+  readonly kind: AuditKind
+  readonly action: string
+  readonly target: AuditTarget
+  readonly step?: string
+  readonly outcome?: string
+  readonly comment?: string
+  readonly reason?: string
+  readonly before?: string | Record<string, unknown> | readonly string[]
+  readonly after?: string | Record<string, unknown> | readonly string[]
+  readonly changes?: readonly AuditChange[]
+}
+
+export interface AuditTarget {
+  readonly type: string
+  readonly id: string
+  readonly label: string
+}
+
+export interface AuditChange {
+  readonly path: string
+  readonly message: string
+  readonly before?: Record<string, unknown>
+  readonly after?: Record<string, unknown>
+}
+
 export interface ClientConfig {
   readonly baseUrl: string
   readonly token: string
@@ -1746,6 +1807,29 @@ export async function dryRunFlow(
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as DryRunResult
+}
+
+export function exportAuditUrl(
+  actor?: string,
+  type?: string,
+  kind?: AuditKind,
+  target?: string,
+  q?: string,
+  from?: string,
+  to?: string,
+  before?: number
+): string {
+  const query = new URLSearchParams()
+  if (actor !== undefined) query.set('actor', String(actor))
+  if (type !== undefined) query.set('type', String(type))
+  if (kind !== undefined) query.set('kind', String(kind))
+  if (target !== undefined) query.set('target', String(target))
+  if (q !== undefined) query.set('q', String(q))
+  if (from !== undefined) query.set('from', String(from))
+  if (to !== undefined) query.set('to', String(to))
+  if (before !== undefined) query.set('before', String(before))
+  const search = query.size === 0 ? '' : `?${query}`
+  return `${configured().baseUrl}/api/v1/admin/audit.csv${search}`
 }
 
 export function exportFlowUrl(
@@ -1930,6 +2014,16 @@ export async function listNotifications(
   return (await response.json()) as NotificationList
 }
 
+export async function listRoles(): Promise<readonly Role[]> {
+  const url = `${configured().baseUrl}/api/v1/admin/roles`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as readonly Role[]
+}
+
 export async function listTeams(): Promise<readonly Team[]> {
   const url = `${configured().baseUrl}/api/v1/teams`
   const response = await fetch(url, {
@@ -2023,6 +2117,37 @@ export async function publishFlow(
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as PublishedFlow
+}
+
+export async function readAudit(
+  actor?: string,
+  type?: string,
+  kind?: AuditKind,
+  target?: string,
+  q?: string,
+  from?: string,
+  to?: string,
+  before?: number,
+  limit?: number
+): Promise<AuditPage> {
+  const query = new URLSearchParams()
+  if (actor !== undefined) query.set('actor', String(actor))
+  if (type !== undefined) query.set('type', String(type))
+  if (kind !== undefined) query.set('kind', String(kind))
+  if (target !== undefined) query.set('target', String(target))
+  if (q !== undefined) query.set('q', String(q))
+  if (from !== undefined) query.set('from', String(from))
+  if (to !== undefined) query.set('to', String(to))
+  if (before !== undefined) query.set('before', String(before))
+  if (limit !== undefined) query.set('limit', String(limit))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/admin/audit${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as AuditPage
 }
 
 export async function readCliAuth(): Promise<CliAuth> {

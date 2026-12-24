@@ -133,6 +133,8 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/teams` | The teams and their members. |
 | `GET`, `POST /api/v1/admin/users`, `GET /api/v1/admin/groups` | The built-in directory. |
 | `POST /api/v1/admin/users/{id}/deprovision` | Disables a directory user and returns their tasks to the pool. |
+| `GET /api/v1/admin/roles` | The roles that the grants amount to, with who holds each one and where. |
+| `GET /api/v1/admin/audit?actor=&type=&kind=&target=&q=&from=&to=&before=&limit=` | The audit log, newest first: who did what, on what, when, and what it was before and after. `GET /api/v1/admin/audit.csv` exports it with the same filters. |
 | `GET /api/v1/admin/templates` | The email templates. |
 
 ## Realtime
