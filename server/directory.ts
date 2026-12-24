@@ -5,7 +5,8 @@
 // The OpenID Connect sign-in stays in server/keycloak.ts, because the demo
 // directory has none.
 
-import { type Config, issuerUrl } from './config.js'
+import type { Pool } from 'pg'
+import { type Config, type IdentityProvider, issuerUrl } from './config.js'
 import * as demo from './demoDirectory.js'
 import * as keycloak from './keycloak.js'
 
@@ -108,4 +109,37 @@ export async function checkIdentityProvider(config: Config): Promise<string> {
   }
   await keycloak.oidcConfiguration(config)
   return issuerUrl(config)
+}
+
+/**
+ * Why this store may not run with the configured provider, or undefined
+ * (ID-7). A store belongs to the first provider that used it: the ids on its
+ * log name people of that directory. An older store has no record of its
+ * provider, so one that already holds a log or a person belongs to Keycloak.
+ */
+export async function storeRefusal(pool: Pool, config: Config): Promise<string | undefined> {
+  const { provider } = config.identity
+  const recorded = await pool.query<{ provider: IdentityProvider }>(
+    'select provider from store_identity'
+  )
+  let owner = recorded.rows[0]?.provider
+  if (owner === undefined && provider === 'demo') {
+    const used = await pool.query<{ used: boolean }>(
+      'select exists (select 1 from events) or exists (select 1 from principals) as used'
+    )
+    if (used.rows[0]?.used === true) owner = 'keycloak'
+  }
+  if (owner === undefined || owner === provider) return undefined
+  return owner === 'demo'
+    ? 'this database belongs to a demo; use another database for Keycloak, or set identity.provider to demo'
+    : 'this database belongs to a Keycloak installation; the demo directory needs its own empty database'
+}
+
+/** Record the provider of a store at its first use, or refuse the store of another one (ID-7). */
+export async function claimStore(pool: Pool, config: Config): Promise<void> {
+  const refusal = await storeRefusal(pool, config)
+  if (refusal !== undefined) throw new Error(refusal)
+  await pool.query('insert into store_identity (provider) values ($1) on conflict do nothing', [
+    config.identity.provider,
+  ])
 }
