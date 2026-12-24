@@ -61,6 +61,7 @@ function view(): InstanceView {
     canCancel: false,
     canRelease: false,
     canReassign: false,
+    canDecide: false,
     canTakeOver: false,
   }
 }

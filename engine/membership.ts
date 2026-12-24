@@ -18,7 +18,9 @@
 // of them to nobody (I10). Every function is pure and deterministic (I6):
 // they read no clock, no random source and no I/O of their own.
 
+import type { CompletionContext } from './action.js'
 import { authorize, type Grant } from './authorize.js'
+import { removeDecider } from './decide.js'
 import type { Instance } from './instance.js'
 import {
   type ActorId,
@@ -45,6 +47,12 @@ export type DeprovisionOptions = {
   readonly actor?: ActorId
   /** The grants that apply to the actor (AC-1, I8). */
   readonly grants?: readonly Grant[]
+  /**
+   * The flow of an instance whose group step the principal decides on (AS-7):
+   * its definition, and the resolver and owner of the step it may enter next.
+   * Absent leaves group steps as they are.
+   */
+  readonly contextOf?: (instance: Instance) => CompletionContext | undefined
 }
 
 /**
@@ -81,6 +89,8 @@ export type DeprovisionResult = {
   readonly operation?: Operation
   /** One `task.released@1` per task the principal held, with the reason (WF-5, I14); empty when refused. */
   readonly releases: readonly Operation[]
+  /** What each group step recorded when the principal left its deciders (AS-7), in order. */
+  readonly removals?: readonly Operation[]
   /** Why the engine refused the deprovision (ID-5); absent when it accepted. */
   readonly reason?: string
 }
@@ -114,7 +124,8 @@ export function syncMembership(directory: Membership, current: Membership): Memb
  * flow owner may undo it like any manual release (WF-5); and one attributed
  * `user.deprovisioned@1` records the principal and the released tasks (I4,
  * I14). The instance keeps the released task's assignees, so the members that
- * the directory holds now can claim it (AS-4). The function is pure and
+ * the directory holds now can claim it (AS-4). A principal who decides on a
+ * group step leaves its set instead (AS-7, ADR 0017). The function is pure and
  * deterministic (I6): the ids come from `deps`, one per operation.
  */
 export function deprovision(
@@ -143,9 +154,20 @@ export function deprovision(
   }
   const next: Instance[] = []
   const releases: Operation[] = []
+  const removals: Operation[] = []
   const released: { readonly instanceId: string; readonly step: string }[] = []
   for (const instance of instances) {
     const step = instance.currentStep
+    const context = options.contextOf?.(instance)
+    const removal =
+      context === undefined
+        ? undefined
+        : removeDecider(instance, principal, deprovisionReason(principal), actor, context, deps)
+    if (removal !== undefined) {
+      next.push(removal.instance)
+      removals.push(...removal.operations)
+      continue
+    }
     if (instance.holder !== principal || step === undefined) {
       next.push(instance)
       continue
@@ -170,5 +192,5 @@ export function deprovision(
     )
   }
   const operation = createOperation(USER_DEPROVISIONED, { principal, released }, deps, actor)
-  return { accepted: true, instances: next, operation, releases }
+  return { accepted: true, instances: next, operation, releases, removals }
 }

@@ -20,6 +20,7 @@
 import { type ActionResult, type CompletionContext, complete } from './action.js'
 import type { Version } from './concurrency.js'
 import { type FlowStep, TARGET_KINDS, type Target, type TargetKind } from './definition.js'
+import { currentRound, pendingOf } from './group.js'
 import type { Assignee, Instance } from './instance.js'
 import type { ActorId, Event, Operation, OperationDeps } from './operation.js'
 import { type OutboxEntry, outboxOfEvent } from './outbox.js'
@@ -289,9 +290,33 @@ export function dueReminders(
   const step = openStep(instance)
   if (step === undefined) return []
   const to = recipient(instance, step)
-  return reminderOccurrences(timers.since, timers.reminderInterval, now).map((occurrence) =>
-    reminder(timers, step, occurrence, to)
+  return reminderOccurrences(timers.since, timers.reminderInterval, now).flatMap((occurrence) =>
+    forPending(reminder(timers, step, occurrence, to), instance)
   )
+}
+
+/**
+ * One timer email for each person that a group step waits for (AS-7, SE-3,
+ * SE-4), or the entry as it is on any other step.
+ */
+function forPending(entry: OutboxEntry, instance: Instance): readonly OutboxEntry[] {
+  const round = currentRound(instance)
+  return round === undefined ? [entry] : timerEntriesFor(entry, pendingOf(round))
+}
+
+/**
+ * One copy of a timer's email for each person (AS-7). The rule of the I3
+ * identity names the person, so each copy is an effect of its own and goes
+ * out once (I3).
+ */
+export function timerEntriesFor(
+  entry: OutboxEntry,
+  people: readonly ActorId[]
+): readonly OutboxEntry[] {
+  return people.map((to) => ({
+    ...entry,
+    payload: { ...entry.payload, to, rule: `${String(entry.payload.rule)}:${to}` },
+  }))
 }
 
 /**
