@@ -28,7 +28,7 @@ import {
 } from './group.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
-import { MINUTE_MS, TIMER_FIRED } from './reminders.js'
+import { escalationAssigneesOfEvent, MINUTE_MS, TIMER_FIRED } from './reminders.js'
 import { STEP_SENT_BACK } from './sendBack.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
 import { STEP_TAKEN_OVER } from './takeover.js'
@@ -306,7 +306,14 @@ function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded 
       const kind = stringField(event.payload, 'kind')
       if (step === undefined) continue
       if (kind === 'reminder') reminders.set(step, event.at)
-      if (kind === 'escalation') escalations.set(step, event.at)
+      if (kind === 'escalation') {
+        escalations.set(step, event.at)
+        // Somebody whom the escalation adds takes the step off the queue (I10, AS-5).
+        const added = escalationAssigneesOfEvent(event) ?? []
+        if (step === currentStep && added.some((entry) => entry.members.length > 0)) {
+          queue = undefined
+        }
+      }
       continue
     }
     if (event.type === STEP_SKIPPED) {

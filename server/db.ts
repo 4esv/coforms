@@ -2399,6 +2399,20 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
            where instance_id = $1 and step = $2`,
           [fired.instanceId, fired.step, JSON.stringify(merged), event.seq]
         )
+        // Somebody whom the escalation adds takes the task off the queue (I10,
+        // AS-5). A group step answers for itself (projectRound).
+        if (added.some((assignee) => assignee.members.length > 0)) {
+          await client.query(
+            'update tasks set queue = null where instance_id = $1 and step = $2 and completion is null',
+            [fired.instanceId, fired.step]
+          )
+          await client.query(
+            `update instances i set queue = null where i.id = $1 and i.current_step = $2
+               and exists (select 1 from tasks t
+                 where t.instance_id = i.id and t.step = $2 and t.queue is null)`,
+            [fired.instanceId, fired.step]
+          )
+        }
       }
     }
     return
