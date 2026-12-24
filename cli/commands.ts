@@ -416,7 +416,7 @@ function printHelp(): void {
       '  login [--server <url>] [--username <name> --password <secret> | --as <demo person>], logout',
       '  grant add|list|revoke',
       '  instance list|start|edit|submit|show|timeline|withdraw|cancel|undo',
-      '  task list|show|claim|complete|takeover|release|reassign',
+      '  task list|show|claim|complete|decide|takeover|release|reassign',
       '  undo <event-seq> --instance <id> --reason <text>',
       '  log [--instance <id>] [--limit <n>]',
       '',

@@ -19,6 +19,7 @@ import { claim, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import { CompletionRefused, resolveCompletion } from '../engine/completions.js'
 import { CONNECTOR_CHANGE_TYPE, ConnectorRefused, changeConnector } from '../engine/connector.js'
+import { decide, STEP_DECIDED } from '../engine/decide.js'
 import { type Target, takeoverIdleMs } from '../engine/definition.js'
 import { publishedByHash } from '../engine/flow.js'
 import { addGrant, flowOwner, GRANT_CHANGE_TYPE, grantsOf, revokeGrant } from '../engine/grants.js'
@@ -111,6 +112,7 @@ export const INTENT_TYPES: readonly string[] = [
   DRAFT_EDITED,
   STEP_COMPLETED,
   STEP_CLAIMED,
+  STEP_DECIDED,
   GRANT_CHANGE_TYPE,
   STEP_SENT_BACK,
   INSTANCE_WITHDRAWN,
@@ -140,7 +142,7 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
   if (type === INSTANCE_STARTED) return !('definitionVersion' in payload)
   if (type === INSTANCE_SUBMITTED) return !('step' in payload) && !('submitted' in payload)
   if (type === DRAFT_EDITED) return true
-  if (type === STEP_COMPLETED) return !('step' in payload)
+  if (type === STEP_COMPLETED || type === STEP_DECIDED) return !('step' in payload)
   if (type === STEP_CLAIMED) return 'expectedVersion' in payload
   if (type === GRANT_CHANGE_TYPE || type === TEAM_CHANGE_TYPE) return true
   if (type === CONNECTOR_CHANGE_TYPE) return true
@@ -254,6 +256,9 @@ export function resolveClientOperation(
       }
       return { operation }
     }
+    if (body.type === STEP_DECIDED) {
+      return decisionOperation(context, body)
+    }
     if (body.type === STEP_CLAIMED) {
       return claimOperation(context, body)
     }
@@ -347,6 +352,69 @@ function claimOperation(context: IntentContext, body: Record<string, unknown>): 
 }
 
 /**
+ * Record a decision on a group step through the engine (S17, AS-7, I5). The
+ * client posts the instance, the version it read, the outcome and a comment;
+ * the engine answers a `step.decided@1`, or the `step.completed@1` that closes
+ * the step.
+ */
+function decisionOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
+  const { log, principal, grants } = context
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const instanceId = stringValue(payload.instanceId)
+  const outcome = stringValue(payload.outcome)
+  const { version, comment } = payload
+  if ('step' in payload) {
+    return { status: 400, error: 'a raw step.decided@1 is refused; post the decision intent' }
+  }
+  if (
+    instanceId === undefined ||
+    outcome === undefined ||
+    outcome === '' ||
+    typeof version !== 'number' ||
+    !Number.isInteger(version) ||
+    version < 0 ||
+    (comment !== undefined && typeof comment !== 'string') ||
+    typeof body.id !== 'string' ||
+    typeof body.at !== 'number'
+  ) {
+    return {
+      status: 400,
+      error: 'a decision needs an id, a time, an instance, a version and an outcome',
+    }
+  }
+  const instance = instanceOf(log, instanceId)
+  if (instance === undefined) {
+    return { status: 400, error: `the log holds no instance ${instanceId} (DX-1)` }
+  }
+  const published = publishedByHash(log, instance.definitionVersion)
+  if (published === undefined) {
+    return { status: 400, error: `the log holds no published definition for ${instanceId}` }
+  }
+  const result = decide(
+    instance,
+    principal.id,
+    outcome,
+    comment,
+    version,
+    {
+      flow: instance.flow,
+      definition: published.definition,
+      grants,
+      resolve: context.resolver(instance.starter, instance.values ?? {}),
+      owner: flowOwner(log, instance.flow) ?? principal.id,
+    },
+    { clock: () => body.at as number, ids: () => body.id as string }
+  )
+  if (!result.accepted || result.operation === undefined) {
+    return {
+      status: refusalStatus(result.reason),
+      error: result.reason ?? 'the decision was refused',
+    }
+  }
+  return { operation: result.operation }
+}
+
+/**
  * Apply a send back through the engine (S11, WF-3, AC-4, I5, #236). The
  * client posts the intent: the instance, the earlier step it names, the
  * required comment and the version it read. The server loads the instance,
@@ -404,6 +472,7 @@ function sendBackOperation(context: IntentContext, body: Record<string, unknown>
       definition: published.definition,
       grants,
       resolve: context.resolver(instance.starter, instance.values ?? {}),
+      owner: flowOwner(log, instance.flow) ?? principal.id,
     },
     { clock: () => body.at as number, ids: () => body.id as string }
   )
@@ -727,6 +796,7 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
   const version = payload?.version
   const reason = typeof payload?.reason === 'string' ? payload.reason : undefined
   const to = stringValue(payload?.to)
+  const from = stringValue(payload?.from)
   const reassigning = body.type === TASK_REASSIGNED
   if (
     instanceId === undefined ||
@@ -757,7 +827,8 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
         reason ?? '',
         version,
         { flow: instance.flow, grants },
-        deps
+        deps,
+        from
       )
     : release(instance, principal.id, reason, version, { flow: instance.flow, grants }, deps)
   if (!result.accepted || result.operation === undefined) {
