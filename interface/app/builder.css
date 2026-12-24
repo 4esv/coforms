@@ -1,0 +1,819 @@
+/* Issue #294, ADR 0009, A4: the builder over the tokens of app.css. One column
+   on a phone, where the settings are a sheet over the lower part of the
+   screen; the form beside its settings from 900 px. Each step has the colour of
+   its sheet (ply). A person has the colour of their avatar (peer). */
+
+.builder {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.builder [hidden] {
+  display: none !important;
+}
+
+.peer-0 {
+  --peer: var(--edge-0);
+  --peer-soft: var(--line);
+}
+.peer-1 {
+  --peer: var(--edge-1);
+  --peer-soft: var(--ply-1);
+}
+.peer-2 {
+  --peer: var(--edge-2);
+  --peer-soft: var(--ply-2);
+}
+.peer-3 {
+  --peer: var(--edge-3);
+  --peer-soft: var(--ply-3);
+}
+.peer-4 {
+  --peer: var(--edge-4);
+  --peer-soft: var(--ply-4);
+}
+.peer-5 {
+  --peer: var(--edge-5);
+  --peer-soft: var(--ply-5);
+}
+
+/* ---- The bar ------------------------------------------------------------ */
+
+.b-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.b-heading {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.b-heading h1 {
+  overflow: hidden;
+  font-size: var(--large);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.b-state {
+  color: var(--muted);
+}
+
+.b-state.is-offline,
+.b-state.is-conflict {
+  color: var(--warn);
+}
+
+.b-state.is-refused {
+  color: var(--error);
+}
+
+.b-commands {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.b-commands .btn {
+  flex: none;
+}
+
+.b-redo .icon {
+  transform: scaleX(-1);
+}
+
+.b-people {
+  display: flex;
+}
+
+.b-person {
+  gap: 0;
+  min-width: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.b-person-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.b-line.muted {
+  max-width: 70ch;
+}
+
+/* ---- The steps ---------------------------------------------------------- */
+
+.b-strip {
+  display: flex;
+  align-items: stretch;
+  margin: 0;
+  padding: 14px 0 12px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+}
+
+.b-insert {
+  display: grid;
+  flex: none;
+  align-items: center;
+}
+
+.b-insert .btn {
+  color: var(--muted);
+  background: none;
+  border-color: transparent;
+}
+
+.b-add {
+  display: grid;
+  flex: none;
+  align-items: center;
+  padding-left: 12px;
+}
+
+.b-sheet {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(230px, 66vw);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--ply);
+  border-radius: var(--radius);
+  scroll-snap-align: start;
+}
+
+.b-sheet::before {
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  content: "";
+  background: var(--edge);
+}
+
+.b-sheet.is-current {
+  border-right-color: var(--ink);
+  border-bottom-color: var(--ink);
+  border-left-color: var(--ink);
+}
+
+.b-sheet-open {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  justify-content: stretch;
+  justify-items: start;
+  align-content: start;
+  min-width: 0;
+  padding: 10px 12px;
+  font-weight: 400;
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+.b-sheet-name {
+  font-weight: 650;
+}
+
+.b-sheet-line {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--small);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.b-sheet-tools {
+  display: flex;
+  border-top: 1px solid var(--line);
+}
+
+.b-grip {
+  min-width: 44px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.is-dragged {
+  opacity: 0.5;
+}
+
+.b-sheet.drop-before {
+  box-shadow: -4px 0 0 var(--action);
+}
+
+.b-sheet.drop-after {
+  box-shadow: 4px 0 0 var(--action);
+}
+
+.b-field.drop-before {
+  box-shadow: 0 -3px 0 var(--action);
+}
+
+.b-field.drop-after {
+  box-shadow: 0 3px 0 var(--action);
+}
+
+/* ---- The form ----------------------------------------------------------- */
+
+.b-work {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.b-canvas {
+  min-width: 0;
+}
+
+.b-page {
+  display: grid;
+  gap: 14px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--ply);
+  border-radius: var(--radius);
+}
+
+.b-page-head .btn {
+  margin-left: -14px;
+}
+
+.b-fields {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0 -8px;
+  padding: 6px 8px 10px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.b-field:hover {
+  border-color: var(--line);
+}
+
+.b-field.is-selected {
+  border-color: var(--action);
+}
+
+.b-field-body {
+  display: grid;
+  grid-column: 2;
+  gap: 6px;
+  min-width: 0;
+}
+
+.b-field-label {
+  display: flex;
+  align-items: center;
+}
+
+.b-star {
+  color: var(--error);
+}
+
+/* The words stand where the form shows them; the box appears on use. */
+.builder input.b-inline {
+  padding: 6px 4px;
+  font-weight: 550;
+  background: none;
+  border-color: transparent;
+  field-sizing: content;
+  min-width: min(180px, 60vw);
+  max-width: 100%;
+  width: auto;
+}
+
+.builder input.b-inline:hover {
+  border-color: var(--line);
+}
+
+.builder input.b-inline:focus {
+  background: var(--paper);
+  border-color: var(--action);
+}
+
+@supports not (field-sizing: content) {
+  .builder input.b-inline {
+    width: 100%;
+  }
+}
+
+.b-blank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 9px 11px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.b-blank-tall {
+  min-height: 80px;
+}
+
+.b-options {
+  display: grid;
+}
+
+.b-field-tools {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  margin: 4px 0 -6px -12px;
+}
+
+.b-field-tools .btn:last-child {
+  margin-left: auto;
+}
+
+.b-section {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.b-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.b-section-head input {
+  flex: 1;
+}
+
+.b-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.b-actions .b-row {
+  flex: 1 1 220px;
+}
+
+.b-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b-palette .btn {
+  width: 100%;
+  height: 100%;
+  font-weight: 450;
+}
+
+.b-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.b-empty {
+  color: var(--muted);
+}
+
+/* ---- The settings ------------------------------------------------------- */
+
+.b-panel {
+  display: none;
+  background: var(--paper);
+}
+
+.b-panel-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.b-panel-head .tab[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.b-panel-head .btn {
+  margin-left: auto;
+}
+
+.b-panel-body {
+  display: grid;
+  gap: 16px;
+  padding: 16px 0;
+}
+
+.b-panel-title {
+  overflow-wrap: anywhere;
+}
+
+.b-row {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.b-row-label,
+.builder legend {
+  font-weight: 550;
+}
+
+.b-row .hint:empty {
+  display: none;
+}
+
+.builder fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.builder legend {
+  padding: 0 0 6px;
+}
+
+.b-code {
+  font-family: var(--mono);
+}
+
+.b-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border-radius: var(--radius);
+}
+
+.b-chip .btn {
+  margin-right: -12px;
+}
+
+.b-group-box {
+  border-top: 1px solid var(--line);
+}
+
+.b-group-box > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.b-group-box > summary::after {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  content: "";
+  border: solid var(--muted);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+
+.b-group-box > summary .muted {
+  text-align: right;
+}
+
+.b-group-box[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.b-group-title {
+  font-weight: 550;
+}
+
+.b-group-body,
+.b-condition,
+.b-group {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.b-group-item {
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+
+.b-rule {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* On a phone the settings are a sheet; the form stays in view above it. */
+@media (max-width: 899px) {
+  .b-panel.is-open {
+    position: fixed;
+    z-index: 45;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    max-height: 62dvh;
+    padding: 0 16px env(safe-area-inset-bottom);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--line-strong);
+    box-shadow: var(--shadow);
+  }
+
+  .builder:has(.b-panel.is-open) .b-canvas {
+    padding-bottom: 62dvh;
+  }
+
+  .b-pointers {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .b-narrow {
+    display: none;
+  }
+
+  .b-work {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+
+  /* Under the frame's header, which is 53 px high. */
+  .b-bar {
+    position: sticky;
+    z-index: 15;
+    top: 53px;
+  }
+
+  .b-panel {
+    position: sticky;
+    top: 130px;
+    display: block;
+    max-height: calc(100dvh - 146px);
+    padding-left: 20px;
+    overflow-y: auto;
+    border-left: 1px solid var(--line);
+  }
+
+  .b-page {
+    padding: 24px 32px;
+  }
+}
+
+/* ---- Two people in one draft -------------------------------------------- */
+
+.b-conflict {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--warn-soft);
+  border-left: 3px solid var(--warn);
+}
+
+.b-conflict-title {
+  font-weight: 550;
+}
+
+.b-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.b-side {
+  display: grid;
+  gap: 4px;
+  align-content: space-between;
+}
+
+.b-side-value {
+  overflow-wrap: anywhere;
+}
+
+.b-flags {
+  position: absolute;
+  z-index: 2;
+  top: -10px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.b-flag,
+.b-pointer-name {
+  padding: 0 6px;
+  font-size: var(--small);
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--peer-soft);
+  border: 1px solid var(--peer);
+  border-radius: 4px;
+}
+
+[data-peer] {
+  outline: 2px solid var(--edge-0);
+  outline-offset: 1px;
+}
+[data-peer="1"] {
+  outline-color: var(--edge-1);
+}
+[data-peer="2"] {
+  outline-color: var(--edge-2);
+}
+[data-peer="3"] {
+  outline-color: var(--edge-3);
+}
+[data-peer="4"] {
+  outline-color: var(--edge-4);
+}
+[data-peer="5"] {
+  outline-color: var(--edge-5);
+}
+
+.b-glow-by {
+  grid-column: 2;
+  padding: 2px 4px;
+  color: var(--action);
+}
+
+.b-field.is-recent,
+.b-sheet.is-recent {
+  background: var(--action-soft);
+}
+
+.b-pointers {
+  position: fixed;
+  z-index: 30;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+
+.b-pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.b-pointer::before {
+  display: block;
+  width: 14px;
+  height: 18px;
+  content: "";
+  background: var(--peer);
+  clip-path: polygon(0 0, 0 82%, 27% 62%, 48% 100%, 66% 92%, 46% 56%, 84% 56%);
+}
+
+.b-pointer-name {
+  position: absolute;
+  top: 14px;
+  left: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .b-pointer {
+    transition: transform 80ms linear;
+  }
+
+  .b-field,
+  .b-sheet {
+    transition: background-color 600ms;
+  }
+}
+
+/* ---- Below the form ------------------------------------------------------ */
+
+.b-starters,
+.b-dry {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.b-dry-result {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.b-changes {
+  max-height: 40dvh;
+  margin: 0;
+  padding-left: 18px;
+  overflow-y: auto;
+}
+
+/* ---- A new form --------------------------------------------------------- */
+
+.create-flow {
+  max-width: 480px;
+  margin-top: 20px;
+}
+
+.b-shapes {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+}
+
+.b-shapes legend {
+  padding: 0 0 6px;
+  font-weight: 550;
+}
+
+.b-shape {
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.b-shape:has(:checked) {
+  border-color: var(--action);
+}
+
+.b-shape-body {
+  display: grid;
+  gap: 6px;
+}
+
+.b-shape-name {
+  font-weight: 550;
+}
+
+.b-shape-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.b-shape-step {
+  padding: 1px 8px;
+  background: var(--ply);
+  border: 1px solid var(--edge);
+}

@@ -5,6 +5,15 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createUser, json, keycloakAdminToken, passwordToken } from './auth.js'
+import {
+  addField,
+  blur,
+  openFlowSettings,
+  openGroup,
+  openStep,
+  publishDraft,
+  setTargets,
+} from './builder-page.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -17,9 +26,8 @@ import { type CoformsProcess, startCoforms } from './server.js'
 // explains the route, the assignees, the preview inbox and the fired timers,
 // runs as another person, and publishes. Priya, who holds flow.edit and not
 // flow.build, opens the builder with the structural controls disabled, edits
-// a label, is refused a run as another person, and Dana's open builder
-// refreshes with Priya's change when it holds no edit and keeps Dana's edit
-// when it does. The server stays the authority: the saved definition is read
+// a label, is refused a run as another person, and Dana's open builder takes
+// Priya's change at once, also while Dana holds an edit of another place. The server stays the authority: the saved definition is read
 // back through the API and holds the exact JSON Logic tree.
 
 const RUN = randomUUID().slice(0, 8)
@@ -156,11 +164,6 @@ async function postIntent(token: string, body: Record<string, unknown>): Promise
   })
 }
 
-/** Blur the focused input so its change event re-renders the builder. */
-async function blur(page: Page): Promise<void> {
-  await page.locator('[data-builder-title]').click()
-}
-
 /** Wait until the builder status starts with a text. */
 async function waitForStatus(page: Page, prefix: string): Promise<void> {
   await page.waitForFunction(
@@ -212,12 +215,14 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   // The flow settings (ID-3, WF-5): anonymous access shows its label at once.
+  await openFlowSettings(page)
   expect(await page.textContent('[data-anonymous-label]')).toContain('Anonymous access: off')
   await page.check('[data-anonymous]')
   expect(await page.textContent('[data-anonymous-label]')).toContain('Anonymous access: on')
   await page.fill('[data-undo-hours]', '48')
 
   // The request step: one section with three fields (FM-1).
+  await openStep(page, 0)
   const request = '[data-step-index="0"]'
   await page.fill(`${request} [data-step-key]`, 'request')
   await page.click(`${request} [data-add-section]`)
@@ -229,18 +234,14 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
     ['overload_credits', 'Overload credits', 'number'],
     ['advisor', 'Advisor', 'user'],
   ]
-  for (const [index, [key, label, control]] of fields.entries()) {
-    await page.click(`${request} [data-add-field="0"]`)
-    const field = `${request} [data-field-index="${index}"]`
-    await page.locator(field).waitFor()
-    await page.fill(`${field} [data-field-key]`, key)
-    await page.fill(`${field} [data-field-label]`, label)
-    await page.selectOption(`${field} [data-field-control]`, control)
+  for (const [key, label, control] of fields) {
+    await addField(page, { key, label, control })
     expect(
-      await page.locator(`${field} [data-field-section]`).inputValue(),
+      await page.locator(`${request} [data-field-section]`).inputValue(),
       'the field belongs to the section'
     ).toBe('course')
   }
+  await openStep(page, 0)
   await page.fill(`${request} [data-outcomes]`, 'submit')
   await blur(page)
 
@@ -249,10 +250,10 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   const advisor = '[data-step-index="1"]'
   await page.locator(advisor).waitFor()
   await page.fill(`${advisor} [data-step-key]`, 'advisor')
-  await page.fill(`${advisor} [data-target="0"]`, 'field:advisor')
-  await blur(page)
+  await setTargets(page, 'field:advisor')
   await page.fill(`${advisor} [data-outcomes]`, 'approve')
   await blur(page)
+  await openGroup(page, 'timing')
   await page.fill(`${advisor} [data-reminder-minutes]`, '1440')
   await page.fill(`${advisor} [data-deadline-minutes]`, '4320')
   await page.fill(`${advisor} [data-escalation-targets]`, `team:${TEAM}`)
@@ -264,8 +265,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   const chair = '[data-step-index="2"]'
   await page.locator(chair).waitFor()
   await page.fill(`${chair} [data-step-key]`, 'chair')
-  await page.fill(`${chair} [data-target="0"]`, `user:${lee.id}`)
-  await blur(page)
+  await setTargets(page, `user:${lee.id}`)
   await page.fill(`${chair} [data-outcomes]`, 'approve')
   await blur(page)
   expect(await page.textContent(`${chair} [data-skip-text]`)).toBe('This step is never skipped.')
@@ -279,19 +279,22 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   )
 
   // A rule on the request form: the advisor is required for a large overload (FM-2).
+  await openStep(page, 0)
+  await openGroup(page, 'rules')
   await page.click(`${request} [data-add-rule]`)
   const rule = `${request} [data-rule-index="0"]`
   await page.locator(rule).waitFor()
   await page.selectOption(`${rule} [data-rule-effect]`, 'require')
-  await page.fill(`${rule} [data-rule-targets]`, 'advisor')
+  await page.check(`${rule} [data-rule-target="advisor"]`)
   await page.selectOption(`${rule} [data-condition-left]`, 'overload_credits')
   await page.selectOption(`${rule} [data-condition-op]`, '>')
   await page.fill(`${rule} [data-condition-right]`, '6')
   expect(await page.textContent(`${rule} [data-rule-text]`)).toBe(
-    'Require advisor when Overload credits > 6'
+    'Require Advisor when Overload credits > 6'
   )
 
   // The final step is chosen once the steps exist (WF-5).
+  await openFlowSettings(page)
   await page.selectOption('[data-final-step]', 'chair')
 
   await page.click('[data-save]')
@@ -406,7 +409,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
       return real(input, init)
     }
   }, `/api/v1/flows/${SLUG}/draft`)
-  await page.click('[data-publish]')
+  await publishDraft(page)
   await page.waitForFunction(() =>
     document.querySelector('[data-published]')?.textContent?.includes('Published version 1')
   )
@@ -461,14 +464,20 @@ test('#264 S03 DF-5 Priya edits a label with the structural controls disabled, a
     ).toBe(true)
     expect(await editor.locator(label).isDisabled(), 'a label is edit-class').toBe(false)
 
-    // Priya's cursor shows on Dana's page with the field it is at (RT-2, S03).
+    // Priya shows on Dana's page: by name, at the control she is in, with a
+    // flag on the field itself (RT-2, S03, #294).
     await editor.focus(label)
     await page.waitForFunction(
       () => (document.querySelector('[data-presence]')?.textContent ?? '').includes('Priya'),
       undefined,
       { timeout: 30_000 }
     )
-    expect(await page.textContent('[data-presence]')).toContain('step:request/field:summary/label')
+    await page
+      .locator(`[data-person="${priya.id}"][data-where="step:request/field:summary/label"]`)
+      .waitFor({ timeout: 30_000 })
+    await page
+      .locator(`[data-field-index="0"] [data-presence-flag="${priya.id}"]`)
+      .waitFor({ timeout: 30_000 })
 
     // Priya's save is an edit-class change, so flow.edit allows it (DF-5).
     await editor.fill(label, 'Course summary')
@@ -479,14 +488,22 @@ test('#264 S03 DF-5 Priya edits a label with the structural controls disabled, a
     await page.locator('[data-flow-changed="refreshed"]').waitFor({ timeout: 30_000 })
     expect(await page.locator(label).inputValue()).toBe('Course summary')
 
-    // Dana types; Priya's next save is announced and Dana's edit stays (A4).
+    // Dana edits another place while Priya goes on: both edits land on both
+    // pages, and nobody saves by hand or waits (A1, #294).
+    await openFlowSettings(page)
     await page.fill('[data-undo-hours]', '72')
     await editor.fill(label, 'Course summary, one line')
-    await editor.click('[data-save]')
-    await waitForStatus(editor, 'Saved')
-    await page.locator('[data-flow-changed="unsaved"]').waitFor({ timeout: 30_000 })
+    await page.waitForFunction(
+      (selector) =>
+        document.querySelector<HTMLInputElement>(selector)?.value === 'Course summary, one line',
+      label,
+      { timeout: 30_000 }
+    )
     expect(await page.locator('[data-undo-hours]').inputValue()).toBe('72')
-    expect(await page.locator(label).inputValue()).toBe('Course summary')
+    await page.locator('[data-save-state="saved"]').waitFor({ timeout: 30_000 })
+    const both = await apiJson<DraftView>(adminToken, `/api/v1/flows/${SLUG}/draft`)
+    expect(both.definition.undoHours).toBe(72)
+    expect(JSON.stringify(both.definition)).toContain('Course summary, one line')
 
     // Priya may dry-run, and a run as another person is refused without
     // org.impersonate, in the server's words (DR-5, I8).
