@@ -36,6 +36,7 @@ import { instanceOf } from './instances.js'
 import {
   type ActorId,
   createOperation,
+  eventsOfInstance,
   type Log,
   type Operation,
   type OperationDeps,
@@ -240,6 +241,11 @@ export function resolveIntent(
 ): Operation | undefined {
   const intent = asStartIntent(value)
   if (intent === undefined) return undefined
+  // A start makes a new instance. A second one on the same id would take the
+  // place of another person's submission in every projection (I4, I8).
+  if (eventsOfInstance(log, intent.payload.instanceId).length > 0) {
+    throw new SubmitRefused(`the instance ${intent.payload.instanceId} already exists (DX-1)`)
+  }
   const version = publishedFlow(log, intent.payload.flow)
   if (version === undefined) {
     throw new Error(
@@ -263,6 +269,9 @@ export function resolveIntent(
   ).operation
 }
 
+/** The ids that a client may mint for an instance (DX-1): they stand in addresses and file names. */
+const INSTANCE_ID = /^[\w.:-]{1,100}$/
+
 /**
  * Read a start intent from an unknown value, or undefined when it is not one
  * (ADR 0010). A resolved start carries `definitionVersion`; an intent names
@@ -282,6 +291,9 @@ function asStartIntent(value: unknown): StartIntent | undefined {
   if (typeof change.flow !== 'string') return undefined
   if (typeof change.instanceId !== 'string') {
     throw new Error('intent: the instanceId must be a string (DX-1)')
+  }
+  if (!INSTANCE_ID.test(change.instanceId)) {
+    throw new Error('intent: an instanceId has 1 to 100 letters, digits, dots, colons and hyphens')
   }
   if (typeof candidate.id !== 'string') throw new Error('intent: the id must be a string (I1)')
   if (typeof candidate.at !== 'number') throw new Error('intent: the at must be a number (I6)')
