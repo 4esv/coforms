@@ -42,6 +42,8 @@ Flow commands work on a definition file and on the draft of a flow on the server
 | `coforms flow publish <slug>` | Publishes the draft as the next version with its content hash. |
 | `coforms flow diff <slug> --from <v\|draft> --to <v\|draft>` | The field-level difference between two versions, or a version and the draft. |
 | `coforms flow dry-run <slug> --data <file> [--version <v\|draft>] [--as <principal>] [--advance <P1D\|PT4H>]` | Runs a version or the draft against the data file: the route with the skipped steps and their conditions, the assignees of each step and the target they resolve through, the preview inbox, and the timers a moved clock fires. `--as` needs `org.impersonate` and is logged. |
+| `coforms flow performance <slug> [--from <day>] [--to <day>] [--version <v>]` | How the form performs over a period (the last twelve weeks): how many were sent and finished, and for each step the typical time and the slowest tenth, sent back, taken over, late, and the outcomes. A day is `YYYY-MM-DD` in UTC. With fewer than five passes it prints their times. |
+| `coforms flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]` | Writes the submissions you may read to a CSV file, a row each. |
 
 ```sh
 coforms flow init course-overload
