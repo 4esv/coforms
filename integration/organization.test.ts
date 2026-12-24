@@ -134,12 +134,16 @@ test('#295 DE-4 the organization loads, its people work in it, and it goes away 
   const flows = await read<readonly { slug: string }[]>('Arjun Pillai', '/api/v1/flows')
   expect(flows.map((flow) => flow.slug).sort()).toEqual(seed.flows?.map((flow) => flow.slug).sort())
 
+  // The committee step needs everyone (AS-7), so nobody claims it: it waits in
+  // My tasks of each member who has not decided yet (VT-1).
+  const waiting = instances.find((instance) => instance.step === 'committee')
+  const mine = await read<readonly { instanceId: string }[]>('Hana Watabe', '/api/v1/inbox?tab=my')
+  expect(mine.map((item) => item.instanceId)).toContain(waiting?.id)
   const available = await read<readonly { instanceId: string }[]>(
     'Hana Watabe',
     '/api/v1/inbox?tab=available'
   )
-  const waiting = instances.find((instance) => instance.step === 'committee' && !instance.holder)
-  expect(available.map((item) => item.instanceId)).toContain(waiting?.id)
+  expect(available.map((item) => item.instanceId)).not.toContain(waiting?.id)
   const proposal = await read<{ values: Record<string, unknown> }>(
     'Hana Watabe',
     `/api/v1/instances/${waiting?.id}`
