@@ -17,7 +17,7 @@ import { parse as parseYaml } from 'yaml'
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPOSITORY_URL = 'https://github.com/4esv/coforms'
 const DEFAULT_BASE_URL = 'https://4esv.github.io/coforms/'
-const SITE_NAME = 'coforms'
+const SITE_NAME = 'CoForms'
 const TITLE_LIMIT = 70
 const DESCRIPTION_LIMIT = 160
 
@@ -108,13 +108,15 @@ function source(file, path, section, nav) {
 
 /** The ADR index page, built from the ADR sources. */
 function adrIndex(adrPages) {
-  const rows = adrPages.map((page) => `- [${page.title}](${relative(REPO, page.file)})`).join('\n')
+  const dir = join(REPO, 'docs', 'adr')
+  const rows = adrPages.map((page) => `- [${page.title}](${relative(dir, page.file)})`).join('\n')
   const markdown = `# Architecture decisions\n\n<!-- description: The accepted architecture decision records of CoForms, each with its context, the decision and its consequences: the store, the identity broker, the event model, realtime, local drafts, the rules sandbox and more. -->\n\nEach decision applies until a later record changes it. The records are numbered in the order they were accepted.\n\n${rows}\n`
   return {
-    file: join(REPO, 'docs', 'adr', 'index.md'),
+    file: join(dir, 'index.md'),
     path: 'adr/',
     section: 'adr',
     nav: 'Architecture decisions',
+    edit: 'tree/main/docs/adr',
     title: 'Architecture decisions',
     markdown,
   }
@@ -144,11 +146,14 @@ function renderPage(src, byFile, root) {
       ? `\n\n## Operations\n\nEvery operation of the document, in its order.\n\n${apiOperationsTable()}\n`
       : ''
   const stripped = `${src.markdown.replace(/<!--\s*description:[\s\S]*?-->\s*/g, '')}${operations}`
-  const body = marked.parse(stripped, { renderer, async: false })
+  // A code block and a table scroll on a narrow screen, so each takes the focus.
+  const body = marked
+    .parse(stripped, { renderer, async: false })
+    .replace(/<(pre|table)>/g, '<$1 tabindex="0">')
   const url = `${root}${src.path}`
   const pageTitle =
     src.path === ''
-      ? 'coforms: the open-source multiplayer form builder'
+      ? 'CoForms: the open-source multiplayer form builder'
       : `${src.title} · ${SITE_NAME}`
   const html = layout({ src, body, description, url, root, pageTitle, byFile })
   return { ...src, description, url, html }
@@ -235,7 +240,7 @@ function rewriteHref(href, sourceDir, byFile, root, src) {
 /** The HTML document around one page's body. */
 function layout({ src, body, description, url, root, pageTitle, byFile }) {
   const nav = navigation(byFile, root, src)
-  const breadcrumbs = [{ name: 'coforms', item: root }]
+  const breadcrumbs = [{ name: SITE_NAME, item: root }]
   if (src.section === 'adr' && src.path !== 'adr/') {
     breadcrumbs.push({ name: 'Architecture decisions', item: `${root}adr/` })
   }
@@ -271,20 +276,20 @@ function layout({ src, body, description, url, root, pageTitle, byFile }) {
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <header class="top">
-<a class="brand" href="${root}">coforms</a>
+<a class="brand" href="${root}">${SITE_NAME}</a>
 <nav aria-label="Primary"><a href="${root}quick-setup/">Quick setup</a><a href="${root}concepts/">Concepts</a><a href="${root}cli/">CLI</a><a href="${root}api/">API</a><a href="${REPOSITORY_URL}" rel="noopener">GitHub</a></nav>
 </header>
 <div class="page">
-<aside class="side" aria-label="Documentation">
-${nav}
-</aside>
 <main id="content" class="content">
 <article>
 ${body}</article>
 <footer class="foot">
-<p>coforms is open source under the MIT license. <a href="${REPOSITORY_URL}/blob/main/${escapeHtml(relative(REPO, src.file))}" rel="noopener">Edit this page on GitHub</a>.</p>
+<p>CoForms is open source under the MIT license. <a href="${REPOSITORY_URL}/${src.edit ?? `blob/main/${escapeHtml(relative(REPO, src.file))}`}" rel="noopener">Edit this page on GitHub</a>.</p>
 </footer>
 </main>
+<aside class="side" aria-label="Documentation">
+${nav}
+</aside>
 </div>
 </body>
 </html>
@@ -352,7 +357,7 @@ function articleJsonLd(src, url, description, breadcrumbs) {
         description,
         url,
         isPartOf: { '@type': 'WebSite', name: SITE_NAME },
-        author: { '@type': 'Organization', name: 'coforms contributors', url: REPOSITORY_URL },
+        author: { '@type': 'Organization', name: 'CoForms contributors', url: REPOSITORY_URL },
       },
       {
         '@type': 'BreadcrumbList',
@@ -381,7 +386,7 @@ function notFound(root, pages) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found · coforms</title>
+<title>Page not found · ${SITE_NAME}</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="${root}assets/site.css">
 </head>

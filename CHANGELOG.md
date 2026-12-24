@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
+
 ### Added
 
 - Connectors: a holder of `org.connectors` configures an HTTP connector through one `config.connector.changed@1` operation, and each operation is `read` or `write`, `write` when it declares neither. The worker delivers a connector side effect with a timeout and an idempotency key, retries it with the same key, and records `connector.called@1` for each attempt. A secret lives in the installation configuration (`connectorSecrets`, `COFORMS_CONNECTOR_SECRETS`) with the one origin that may receive it, never on the log. The first administrator of a new installation holds `org.connectors` (#84, SE-6, I3, I7, I13, D4, ADR 0015).
