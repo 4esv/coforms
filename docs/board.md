@@ -22,7 +22,7 @@ The third tab, Over time (`/?submissions=1&flow=<slug>&view=time`), shows how th
 
 The page measures the form, not the staff. It shows a person only with the tasks that are open with them now, in the order of the names, so that you can see who carries how much. It has no speed for a person, and it ranks nobody. A step can be slow because it asks for too much, or because one person is its only target, and both are for the form to fix.
 
-**Export CSV** saves the submissions behind the numbers, a row each and the newest first. The list exports with its own filters in the same way.
+**Export CSV**, beside the title, saves the submissions behind the numbers, a row each and the newest first. On the list it saves what the filters show, and on the board every submission of the form.
 
 | Columns | Hold |
 |---|---|

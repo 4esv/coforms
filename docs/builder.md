@@ -52,7 +52,7 @@ The server merges edits to different places. When two people change the same pla
 
 ## Sharing
 
-The **Permissions** panel lists who may do what with the form, in the words of the presets; the scopes that the engine stores show when you point at a line. It adds a grant for a user, a group or a team, on the flow or on one step, either as explicit scopes or through a preset:
+The **Permissions** panel lists who may do what with the form, in words; the scopes that the engine stores show when you point at a line. It adds a grant for a user, a group or a team, on the flow or on one step, through a preset or as exact scopes:
 
 | Preset | Scopes |
 |---|---|
@@ -63,7 +63,7 @@ The **Permissions** panel lists who may do what with the form, in the words of t
 | Editor | `flow.edit`, `flow.dryrun`, `instance.read`, `instance.timeline`, `task.reassign` on the flow |
 | Builder | Editor plus `flow.build` |
 
-A preset expands to scopes when the grant is made. The engine stores only scopes, and the API lists only scopes. Filtering the panel by a step answers "Who can approve at the registrar step?" without reading any code. Each grant change shows in the change feed with its author and time.
+A preset expands to scopes when the grant is made. The engine stores only scopes, and the API lists only scopes. "Who can answer?" in the panel says, for example, who can approve at the registrar step, without reading any code. Each grant change shows in the change feed with its author and time.
 
 ## Dry run
 

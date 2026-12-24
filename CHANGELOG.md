@@ -46,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `coforms flow types <slug>` writes the TypeScript types of the values, the steps and the outcomes of a flow (DX-5).
 - `examples/` holds three flows with their test cases, and a test runs them (DX-6).
 - The guide has pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
+- The builder edits a TypeScript condition as its source, and offers one beside comparisons and JSON Logic (#296, FM-5).
 
 ### Changed
 
@@ -72,6 +73,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A finished step is one line that opens, and says of its due time only that it was late. Each comment stands once, on the sheet of its step. Release, reassign, withdraw, cancel and send back are dialogs behind a menu or a button (#290, VT-2, VT-3, WF-3, WF-4, WF-5).
 - The status of a submission reads as a sentence, "Waiting for Owen Trask or you.", dates are short and in the reader's own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).
 - A refusal names a field by its label and takes the person to it (#290, FM-4).
+- Export CSV stands beside the title on the list, the board and Over time, and a saved view stands under the filters with its own label (#290, #292, VT-7, VT-9).
+- The Permissions panel says in words what each person, group and team can do, and Publish is the only primary button of the builder (#264, #294, AC-3).
 
 ### Fixed
 
@@ -111,6 +114,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).
 - A condition that the builder writes with "One of" or "not" now runs: the engine knows the operators `in` and `!` (#296, FM-5).
 - A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).
+- The builder shows the first button as the form writes it, "Send to Manager", in place of "Approve", names an unanswered field once, and keeps long titles, long questions and section heads inside a phone (#294, DF-1).
+- A person who may not read the directory is led from People to the teams, in place of a bare refusal (#290, A4).
 
 ## [0.1.0] - 2026-12-23
 
