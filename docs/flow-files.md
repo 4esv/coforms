@@ -87,7 +87,7 @@ A step, an outcome, a section and a field have a key, which never changes, and a
 { "schemaVersion": 2, "emailFields": ["total", "department"], "steps": [] }
 ```
 
-A person who has to act gets them in the email when their steps show these fields. Without `emailFields`, an email holds the subject and no other answer. An email stays in a mailbox, so name only what decides ([ADR 0034](adr/0034-what-an-email-holds.md)).
+A person who has to act gets them in the email when their steps show these fields. Without `emailFields`, an email holds the subject and no other answer. In the builder, **Include in emails** under Settings chooses them. An email stays in a mailbox, so name only what decides ([ADR 0034](adr/0034-what-an-email-holds.md)).
 
 ## Dry run
 
