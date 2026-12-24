@@ -869,7 +869,7 @@ function task(desk: Desk, facts: Facts): HTMLElement {
     form.form.append(field({ label: commentLabel(view), control: comment }))
     for (const outcome of view.allowedOutcomes) {
       bar.push(
-        outcomeButton(outcome, () => {
+        outcomeButton(view, outcome, () => {
           const words = comment.value.trim()
           if (words === '' && needsComment(view, outcome)) {
             askComment(comment, status, outcome)
@@ -908,7 +908,7 @@ function task(desk: Desk, facts: Facts): HTMLElement {
     }
     for (const outcome of view.allowedOutcomes) {
       bar.push(
-        outcomeButton(outcome, () => {
+        outcomeButton(view, outcome, () => {
           // A send back needs a step and a comment, so its button leads there (WF-3).
           const back = form.form.parentElement?.querySelector<HTMLDetailsElement>(
             '[data-send-back-section]'
@@ -1006,11 +1006,19 @@ function mayClaim(ctx: PageContext, row: Row | undefined): boolean {
   return row.assignees.some((person) => person.id === ctx.actor)
 }
 
-function outcomeButton(outcome: string, onClick: () => void): HTMLButtonElement {
-  const refuses = outcome === 'reject' || outcome === 'decline' || outcome === 'deny'
+function outcomeButton(
+  view: InstanceView,
+  outcome: string,
+  onClick: () => void
+): HTMLButtonElement {
+  const leads = view.transitions?.[outcome]
+  // The button that says yes stands out; one that hands the work to another step does not.
+  const aside = outcome === 'send_back' || leads?.to !== undefined
+  const refuses =
+    leads?.end === 'rejected' || outcome === 'reject' || outcome === 'decline' || outcome === 'deny'
   return button({
     label: humanize(outcome),
-    ...(refuses ? { kind: 'danger' } : outcome === 'send_back' ? {} : { kind: 'primary' }),
+    ...(refuses ? { kind: 'danger' } : aside ? {} : { kind: 'primary' }),
     dataset: { outcome },
     onClick,
   })
