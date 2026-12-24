@@ -8,6 +8,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { type DragEvent, type KeyboardEvent, type ReactNode, type RefObject, useState } from 'react'
 import { stepName } from '../../../../app/builder/edits.js'
 import type { BuilderModel } from '../../../../app/builder/model.js'
+import { list } from '../../../lib/conditions.js'
 import { count } from '../../../lib/words.js'
 import { AccessIcon, ConnectionIcon, PersonIcon, PlusIcon } from '../../../ui/icons.js'
 import css from './diagram.module.css'
@@ -18,7 +19,6 @@ import {
   escalationWords,
   isMany,
   type LabelledFields,
-  listed,
   resultWords,
   skipWords,
   type TargetWords,
@@ -84,7 +84,7 @@ export function factsOf(
       : [
           {
             icon: icon(ConnectionIcon),
-            words: `Then calls ${listed(calls.map((call) => call.operation))}`,
+            words: `Then calls ${list(calls.map((call) => call.operation))}`,
           },
         ]),
     ...(worst === undefined || empty
@@ -271,7 +271,7 @@ export function Diagram(props: DiagramProps & { readonly graph: Graph }): ReactN
                     insetBlockStart: node.y + node.height + LABEL,
                   }}
                 >
-                  {listed(
+                  {list(
                     node.onward.map((entry) => entry.label),
                     'or'
                   )}

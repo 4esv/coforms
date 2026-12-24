@@ -94,8 +94,8 @@ export function setAccess(model: BuilderModel, stepKey: string, key: string, acc
 
 function setEditable(step: BuilderStep, key: string, on: boolean): void {
   const all = step.fields.map((field) => field.key)
-  const listed = splitList(step.editable)
-  const held = step.editable.trim() === '' ? all : listed
+  const list = splitList(step.editable)
+  const held = step.editable.trim() === '' ? all : list
   const next = all.filter((entry) => (entry === key ? on : held.includes(entry)))
   step.editable = next.length === 0 ? NOTHING : next.join(', ')
 }

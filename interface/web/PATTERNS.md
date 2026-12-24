@@ -76,7 +76,8 @@ Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <top
 | State, person, time | `StatusText` in a row, `StatusBadge` in a header, `Person`, `When`, `Due`, `None` | `ui/status` |
 | History | `Timeline` | `ui/timeline` |
 | A whole request in a page or a pane | `RequestView` | `screens/request/RequestView` |
-| A condition in words | `skipSentence`, `conditionSentence` | `lib/conditions` |
+| A condition in words | `skipSentence`, `conditionSentence`, `list` for "A, B and C" | `lib/conditions` |
+| What a step or an outcome is called | the `stepLabel` and `outcomeLabel` of the read, else `humanize`; `stepName(view, key)` on a request | `lib/words`, `screens/request/names` |
 | "3 of 21 in Assigned to me" on the request | `writeTrail` when a row opens | `lib/trail` |
 | The room that a part has | `useWidth` | `ui/detail` |
 | An amount | `amount(value, currency)` | `lib/words` |

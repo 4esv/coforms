@@ -12,6 +12,7 @@ import {
   type Transition,
   treeOf,
 } from '../../../../app/builder/model.js'
+import { list } from '../../../lib/conditions.js'
 import {
   conditionWords,
   count,
@@ -25,12 +26,6 @@ export type LabelledFields = ReturnType<typeof fieldWords>
 
 /** The outcome with which the person who decides names the earlier step (WF-3). */
 export const SEND_BACK = 'send_back'
-
-/** A list in a sentence: "A", "A and B", "A, B and C". */
-export function listed(words: readonly string[], join = 'and'): string {
-  if (words.length < 2) return words[0] ?? ''
-  return `${words.slice(0, -1).join(', ')} ${join} ${words.at(-1)}`
-}
 
 export type TimeUnit = 'minutes' | 'hours' | 'days'
 const UNITS: Readonly<Record<TimeUnit, number>> = { minutes: 1, hours: 60, days: 1440 }
@@ -70,7 +65,7 @@ export const targetsOf = (step: BuilderStep): readonly string[] =>
 export function whoWords(step: BuilderStep, index: number, words: TargetWords): string {
   if (index === 0) return 'Filled in by the requester'
   const targets = targetsOf(step)
-  return targets.length === 0 ? 'No assignee' : listed(targets.map(words), 'or')
+  return targets.length === 0 ? 'No assignee' : list(targets.map(words), 'or')
 }
 
 /** Whether a target can stand for more than one person. */
@@ -105,7 +100,7 @@ export function timeWords(step: BuilderStep): string | undefined {
 export function escalationWords(step: BuilderStep, words: TargetWords): string | undefined {
   const targets = splitList(step.escalationTargets)
   if (targets.length === 0) return undefined
-  return `When late, adds ${listed(targets.map((target) => inside(words(target))))}`
+  return `When late, adds ${list(targets.map((target) => inside(words(target))))}`
 }
 
 /** Where one outcome leads (WF-2, ADR 0018). */

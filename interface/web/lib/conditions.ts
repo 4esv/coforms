@@ -62,7 +62,7 @@ const SIGN: Readonly<Record<string, string>> = {
 }
 
 /** "a", "a and b", "a, b and c". */
-export function list(items: readonly string[], word: 'and' | 'or'): string {
+export function list(items: readonly string[], word: 'and' | 'or' = 'and'): string {
   if (items.length < 2) return items[0] ?? ''
   return `${items.slice(0, -1).join(', ')} ${word} ${items.at(-1)}`
 }

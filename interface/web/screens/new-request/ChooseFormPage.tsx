@@ -12,13 +12,12 @@ import { to } from '../../lib/addresses.js'
 import { useQuery } from '../../lib/query.js'
 import { navigate, useSearch } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
-import { humanize } from '../../lib/words.js'
 import { EmptyState, ErrorState, Page, PageHeader, useSlow } from '../../ui/page.js'
 import { When } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
+import { titleOf } from '../forms/data.js'
 import css from './fill.module.css'
 
-const titleOf = (form: FlowSummary): string => form.title ?? humanize(form.slug)
 const RECENT = 5
 
 export default function ChooseFormPage(): ReactNode {

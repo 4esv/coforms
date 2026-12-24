@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { stepName, wordsOf } from '../../../../app/builder/edits.js'
 import type { BuilderModel, BuilderStep } from '../../../../app/builder/model.js'
 import type { DryRunCall, DryRunResult } from '../../../../client/client.js'
+import { list } from '../../../lib/conditions.js'
 import { conditionWords, count, exactTime, outcomePast, outcomeVerb } from '../../../lib/words.js'
 import { type StepItem, Steps } from '../../../ui/form/index.js'
 import { PageSection } from '../../../ui/page.js'
@@ -18,7 +19,6 @@ import {
   inside,
   type LabelledFields,
   labelOfOutcome,
-  listed,
   resultWords,
   skipWords,
   timeWords,
@@ -116,7 +116,7 @@ export function Result(props: {
     const completion = result.completions?.find((entry) => entry.step === key)
     const decision = walk.decided.get(key)
     const names =
-      listed(
+      list(
         members.slice(0, 4).map((id) => inside(nameOf(id))),
         'or'
       ) + (members.length > 4 ? ` or ${members.length - 4} more` : '')
@@ -200,12 +200,12 @@ export function Result(props: {
       {change === undefined ? null : (
         <p className={css.change} data-test-change="">
           Compared with the test before:{' '}
-          {listed([
+          {list([
             ...(change.added.length > 0
-              ? [`also goes through ${listed(change.added.map(nameOfStep))}`]
+              ? [`also goes through ${list(change.added.map(nameOfStep))}`]
               : []),
             ...(change.gone.length > 0
-              ? [`no longer goes through ${listed(change.gone.map(nameOfStep))}`]
+              ? [`no longer goes through ${list(change.gone.map(nameOfStep))}`]
               : []),
           ])}
           .
@@ -341,7 +341,7 @@ export function Result(props: {
                   key={`${call.step} ${call.operation}`}
                   call={call}
                   step={nameOfStep(call.step)}
-                  said={`Not sent${call.outcomes === undefined ? '' : `, would be sent on ${listed(call.outcomes.map(outcomeVerb), 'or')}`}`}
+                  said={`Not sent${call.outcomes === undefined ? '' : `, would be sent on ${list(call.outcomes.map(outcomeVerb), 'or')}`}`}
                 />
               ))}
             </tbody>

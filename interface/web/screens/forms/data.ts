@@ -17,12 +17,8 @@ import { invalidate, type Query, useQuery } from '../../lib/query.js'
 import { humanize } from '../../lib/words.js'
 import type { Definition } from './starters.js'
 
-/** The words about a form that a newer server adds to the list (schema: `description`, `category`). */
-export type FormRow = FlowSummary & {
-  readonly description?: string
-  readonly category?: string
-}
-export const titleOf = (form: Pick<FormRow, 'slug' | 'title'>): string =>
+export type FormRow = FlowSummary
+export const titleOf = (form: Pick<FlowSummary, 'slug' | 'title'>): string =>
   form.title ?? humanize(form.slug)
 
 const MINUTES = 60_000

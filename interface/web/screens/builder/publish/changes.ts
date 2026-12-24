@@ -12,6 +12,7 @@ import {
   splitList,
 } from '../../../../app/builder/model.js'
 import type { AttributedChange } from '../../../../client/client.js'
+import { list } from '../../../lib/conditions.js'
 import { conditionWords, fieldWords } from '../../../lib/words.js'
 import { CONTROL_NAMES } from '../state/controls.js'
 import {
@@ -19,7 +20,6 @@ import {
   everyOf,
   labelOfOutcome,
   lengthOf,
-  listed,
   type TargetWords,
   targetsOf,
   wayOf,
@@ -290,9 +290,9 @@ function ofStep(
     ...(step === undefined ? {} : { step: key }),
   }
   const who = (side: typeof step): string =>
-    listed(side === undefined ? [] : targetsOf(side).map(words), 'or')
+    list(side === undefined ? [] : targetsOf(side).map(words), 'or')
   const late = (text: string): string =>
-    text === '' ? 'Nobody' : listed(text.split(',').map((target) => words(target.trim())))
+    text === '' ? 'Nobody' : list(text.split(',').map((target) => words(target.trim())))
   if (part === undefined) {
     if (step === undefined) {
       return {
@@ -420,8 +420,8 @@ function ofStep(
       return {
         ...base,
         words: `Outcomes of ${name} have other names`,
-        before: listed(splitList(held.outcomes).map((outcome) => labelOfOutcome(held, outcome))),
-        after: listed(splitList(step.outcomes).map((outcome) => labelOfOutcome(step, outcome))),
+        before: list(splitList(held.outcomes).map((outcome) => labelOfOutcome(held, outcome))),
+        after: list(splitList(step.outcomes).map((outcome) => labelOfOutcome(step, outcome))),
       }
     case 'calls':
       return { ...base, words: `The connection calls of ${name} changed` }

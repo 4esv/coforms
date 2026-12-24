@@ -40,6 +40,7 @@ import {
   positiveMinutes,
   splitList,
 } from '../../../../app/builder/model.js'
+import { list } from '../../../lib/conditions.js'
 import { count, refuses } from '../../../lib/words.js'
 import { PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
@@ -53,7 +54,6 @@ import {
   inUnit,
   type LabelledFields,
   labelOfOutcome,
-  listed,
   minutesFrom,
   outcomesOf,
   resultWords,
@@ -130,7 +130,7 @@ export function StepInspector(props: InspectorProps): ReactNode {
               <Banner
                 status="warning"
                 title="The assignees cannot decide yet"
-                description={`They need permission for ${listed(props.missing)}.`}
+                description={`They need permission for ${list(props.missing)}.`}
                 {...(builder.may.grant ? { endContent: <Give onGive={props.onGive} /> } : {})}
               />
             )}
@@ -454,7 +454,7 @@ function Now({
         return [
           {
             key: target,
-            words: `${count(members.length, 'person', 'people')} now: ${listed(more > 0 ? [...names, `${more} more`] : names)}`,
+            words: `${count(members.length, 'person', 'people')} now: ${list(more > 0 ? [...names, `${more} more`] : names)}`,
           },
         ]
       }
@@ -530,7 +530,7 @@ function DecisionField(props: PartProps): ReactNode {
         </p>
       ) : asks.length > 0 && !decidesTogether(step) ? (
         <p className={css.quiet}>
-          Asks for {listed(asks.slice(0, 3).map((field) => `“${fieldName(field)}”`))}
+          Asks for {list(asks.slice(0, 3).map((field) => `“${fieldName(field)}”`))}
           {asks.length > 3 ? ` and ${asks.length - 3} more` : ''}. That needs one person.
         </p>
       ) : null}
@@ -869,7 +869,7 @@ function Calls({ step }: { readonly step: BuilderStep }): ReactNode {
             Calls {call.operation}
             {call.outcomes.length === 0
               ? ''
-              : ` on ${listed(
+              : ` on ${list(
                   call.outcomes.map((outcome) => labelOfOutcome(step, outcome)),
                   'or'
                 )}`}

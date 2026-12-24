@@ -12,6 +12,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { stepName } from '../../../../app/builder/edits.js'
 import { readModel, splitList } from '../../../../app/builder/model.js'
 import { type DryRunResult, dryRunFlow, readFlow } from '../../../../client/client.js'
+import { list } from '../../../lib/conditions.js'
 import { problemOf } from '../../../lib/errors.js'
 import { useQuery } from '../../../lib/query.js'
 import { useSession } from '../../../lib/session.js'
@@ -29,7 +30,7 @@ import { EmptyState, TextSkeleton } from '../../../ui/page.js'
 import { usePhone } from '../../../ui/table.js'
 import { Split } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
-import { labelOfOutcome, listed, whoWords } from '../workflow/facts.js'
+import { labelOfOutcome, whoWords } from '../workflow/facts.js'
 import { useWorkflowPeople } from '../workflow/people.js'
 import { Result } from './Result.js'
 import { dataOf, routeFields, withExamples } from './run.js'
@@ -342,7 +343,7 @@ function Preview(props: {
           <span className={css.quiet}>
             {index === 0 ? 'The requester can' : 'The assignee can choose'}
           </span>{' '}
-          {listed(outcomes, 'or')}
+          {list(outcomes, 'or')}
         </p>
       </section>
     </div>

@@ -6,12 +6,12 @@ import { useMemo } from 'react'
 import { grantOutcome, grantStart, type OutcomeGrant } from '../../../../app/builder/grants.js'
 import { principalOfStarter, splitList, startersOf } from '../../../../app/builder/model.js'
 import { type Grant, listGroups, readFlowGrants } from '../../../../client/client.js'
+import { list } from '../../../lib/conditions.js'
 import { invalidate, useQuery } from '../../../lib/query.js'
 import { useSession } from '../../../lib/session.js'
 import { outcomeVerb } from '../../../lib/words.js'
 import type { Builder } from '../state/builder.js'
 import { missingAccess, withTeams } from './access.js'
-import { listed } from './facts.js'
 import type { People } from './problems.js'
 
 export interface WorkflowPeople extends People {
@@ -66,7 +66,7 @@ export function useWorkflowPeople(builder: Builder): WorkflowPeople {
             ? 'nobody yet'
             : names.length > 3
               ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
-              : listed(names),
+              : list(names),
       grants: grants.data,
       missing: held === undefined ? [] : missingAccess(model, held, slug, starterIds, me.id),
       give: async (wanted) => {
@@ -105,5 +105,5 @@ export function missingWords(
     if (!held.includes(verb)) held.push(verb)
     byTarget.set(grant.target, held)
   }
-  return [...byTarget].map(([target, verbs]) => `${words(target)}: ${listed(verbs)}`)
+  return [...byTarget].map(([target, verbs]) => `${words(target)}: ${list(verbs)}`)
 }

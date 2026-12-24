@@ -9,6 +9,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { moveStep, removeStep, stepName } from '../../../../app/builder/edits.js'
+import { list } from '../../../lib/conditions.js'
 import { problemOf } from '../../../lib/errors.js'
 import { useSearch } from '../../../lib/router.js'
 import { useShortcut } from '../../../lib/shortcuts.js'
@@ -21,7 +22,7 @@ import { useBuilder } from '../state/builder.js'
 import { partsOf } from '../state/places.js'
 import { addStepAt, orderAfter } from './acts.js'
 import { Diagram, graphOf } from './Diagram.js'
-import { labelOfOutcome, listed } from './facts.js'
+import { labelOfOutcome } from './facts.js'
 import { useWorkflowPeople } from './people.js'
 import { type Problem, workflowProblems } from './problems.js'
 import { StepInspector } from './StepInspector.js'
@@ -69,7 +70,7 @@ export default function WorkflowTab(): ReactNode {
     const turned = orderAfter(model, key, to)
     builder.edit('steps/order', (next) => moveStep(next, key, to))
     if (turned.length > 0) {
-      builder.say(`An outcome of ${listed([...new Set(turned)])} now leads the other way`, {
+      builder.say(`An outcome of ${list([...new Set(turned)])} now leads the other way`, {
         undo: true,
       })
     }
