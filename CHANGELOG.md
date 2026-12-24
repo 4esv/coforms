@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The person who started a submission gets an email when its last step is done, with who finished it, the answer and the comment. A case file may expect it as `completed` (SE-2, DX-6).
 - A holder of `flow.edit` renames a form: the pencil beside the title in the builder, `coforms flow rename <slug> "<title>"`, or `PUT /api/v1/flows/{slug}/title`. The log names who did it (#220, I14).
 - A task shows on Home when it arrives, with a count in the navigation and in the title of the tab. A person may follow their own inbox over the realtime channel (VT-1, RT-1, I8).
+- An event keeps when the server received it beside the time the client gave it (`receivedAt`), and the timeline says "made offline" when the two are more than five minutes apart, so a decision cannot be dated back unseen (#246, I14, VT-5).
 
 ### Changed
 
@@ -93,6 +94,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The status of a submission reads as a sentence, "Waiting for Owen Trask or you.", dates are short and in the reader's own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).
 - A refusal names a field by its label and takes the person to it (#290, FM-4).
 - The demo has a request that moves on after the office manager approves it, and more finished exhibit proposals and purchases (DE-4).
+- The saves of the builder wait beside the log, and the log and the activity page get one change for each stretch of work: when a person pauses for a minute, when somebody else changes the form, and before a dry run, a publication or a backup. Co-editors still see each save at once, and a write of the CLI or the API is one change as before (#294, DF-3, I14, ADR 0022).
+- The TypeScript rules of a step share one limit of 40 million steps, and so do the skip conditions of a route. Before, 40 rules at their own limit held the server for seconds at each read (#296, FM-5).
+- A value has a longest size: 2,000 characters on one line, 50,000 for a long text and 200,000 for the rows of a repeating section (#74, FM-4).
 
 ### Fixed
 
@@ -144,6 +148,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A completion with an outcome that the step does not list is refused, also when the person holds `step.outcome:*` (WF-2).
 - Whoever may read a submission no longer reads the fields of steps that were never theirs: not in the log, the timeline, the change feed, the state, the PDF of another step, a signature, the CSV file or a comment about such a field. The starter keeps reading their request while a later step is open. An administrator without `instance.read` sees that things happened, and not the answers (ADR 0021, VT-3, VT-4, I8).
 - The timeline and the log show the comment of a send back or a decision only to the people who read it on the submission (VT-3, I8).
+- An action or a page read asks Keycloak only for the groups that the form names, not for every group of the realm. When the directory does not answer, a claim says so instead of reading an empty group (#267, AS-4, I10).
 
 ## [0.1.0] - 2026-12-23
 
