@@ -19,7 +19,7 @@
   display: grid;
   grid-template-columns: minmax(0, 520px) minmax(0, 520px);
   gap: var(--spacing-10);
-  padding: var(--spacing-2) var(--gutter) var(--spacing-10);
+  padding: var(--spacing-5) var(--gutter) var(--spacing-10);
 }
 
 .choices {

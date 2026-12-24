@@ -312,7 +312,7 @@ export function AccessTable(props: {
       ) : null}
       <Confirm
         open={losing !== undefined}
-        title="Give up your right to give access?"
+        title="Give up your right to give access"
         description="You cannot take it back yourself. Another owner of the form or an administrator can return it."
         actionLabel="Give up access"
         onAction={() => losing?.()}

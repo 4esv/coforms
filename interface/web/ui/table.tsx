@@ -705,7 +705,7 @@ function TableFooter(props: {
         {`${from.toLocaleString()}–${last.toLocaleString()} of ${total.toLocaleString()}`}
       </span>
       {props.note === undefined ? null : <span>{props.note}</span>}
-      {props.onSize === undefined || props.phone ? null : (
+      {props.onSize === undefined || props.phone || total <= Math.min(size, 25) ? null : (
         <DropdownMenu
           button={{ label: `${size} rows`, size: 'sm', variant: 'ghost' }}
           placement="above"

@@ -85,6 +85,7 @@ const COLUMNS: readonly DataColumn<PersonRow>[] = [
     key: 'name',
     label: 'Name',
     width: proportional(1.3, { minWidth: 190 }),
+    wants: 240,
     locked: true,
     sort: 'name',
     cell: ({ user }) => (
@@ -97,6 +98,7 @@ const COLUMNS: readonly DataColumn<PersonRow>[] = [
     key: 'title',
     label: 'Title',
     width: proportional(1.7, { minWidth: 180 }),
+    wants: 360,
     sort: 'title',
     cell: ({ user }) =>
       user.title === undefined ? <None /> : <span title={user.title}>{user.title}</span>,
@@ -113,6 +115,8 @@ const COLUMNS: readonly DataColumn<PersonRow>[] = [
     key: 'manager',
     label: 'Manager',
     width: proportional(1, { minWidth: 140 }),
+    wants: 180,
+    leaves: 1,
     sort: 'manager',
     cell: ({ manager }) => manager ?? <None />,
   },
@@ -120,6 +124,7 @@ const COLUMNS: readonly DataColumn<PersonRow>[] = [
     key: 'belongs',
     label: 'Teams and groups',
     width: proportional(1.2, { minWidth: 170 }),
+    wants: 240,
     cell: ({ belongs }) => <Several names={belongs} />,
   },
   {

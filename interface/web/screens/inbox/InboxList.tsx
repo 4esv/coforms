@@ -111,7 +111,7 @@ function Row(props: {
         ) : null}
       </span>
       <span className={css.line}>
-        <span className={`truncate ${css.subject}`} title={row.subject}>
+        <span className={css.subject} title={row.subject}>
           {row.subject}
         </span>
         <span className={css.end}>

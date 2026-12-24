@@ -270,7 +270,13 @@ export function Decide(props: {
         )}
         {inMenu.length === 0 ? null : (
           <DropdownMenu
-            button={{ label: tight ? 'More' : 'More decisions', variant: 'secondary' }}
+            button={{
+              label: tight ? 'More' : 'More decisions',
+              variant: 'secondary',
+              ...(phone
+                ? { isIconOnly: true, icon: <Icon icon="moreHorizontal" size="sm" /> }
+                : {}),
+            }}
             placement="above"
             items={inMenu}
             data-more-decisions=""
