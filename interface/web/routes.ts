@@ -27,8 +27,8 @@ export const ROUTES: readonly Route[] = [
     stays: ['tab'],
   },
   { path: '/forms/:form/versions', load: () => import('./screens/builder/frame/BuilderPage.js') },
-  { path: '/reports', load: later },
-  { path: '/reports/:form', load: later },
+  { path: '/reports', load: () => import('./screens/reports/OverviewPage.js') },
+  { path: '/reports/:form', load: () => import('./screens/reports/FormReportPage.js') },
   { path: '/notifications', load: () => import('./screens/notifications/NotificationsPage.js') },
   { path: '/search', load: later },
   { path: '/people', load: () => import('./screens/people/PeoplePage.js') },
@@ -43,7 +43,8 @@ export const ROUTES: readonly Route[] = [
   { path: '/audit', load: () => import('./screens/audit/AuditPage.js') },
   { path: '/access/check', load: () => import('./screens/access/AccessPage.js') },
   { path: '/access/roles/:role', load: () => import('./screens/access/RolePage.js') },
-  { path: '/preferences', load: later },
+  { path: '/preferences', load: () => import('./screens/preferences/PreferencesPage.js') },
+  { path: '/preferences/:part', load: () => import('./screens/preferences/PreferencesPage.js') },
   ...(__DEV_PAGES__
     ? [{ path: '/dev/patterns', load: () => import('./dev/PatternsPage.js') }]
     : []),
