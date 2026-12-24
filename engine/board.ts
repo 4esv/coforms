@@ -271,9 +271,10 @@ export function matchesText(row: BoardRow, text: string, starterName: string): b
   if (wanted === '') return true
   if (starterName.toLowerCase().includes(wanted)) return true
   if (row.id.toLowerCase().startsWith(wanted)) return true
-  // "No. 2C86EB" and "2c86eb" name the same submission.
+  // "No. 2C86EB" is the start of an id, as an email from before the numbers has it (ADR 0026).
   const number = wanted.replace(/^no\.\s*/, '')
-  return number !== '' && row.number.toLowerCase().includes(number)
+  if (number === '') return false
+  return row.number.toLowerCase().includes(number) || row.id.toLowerCase().startsWith(number)
 }
 
 /** Rows in one order, with the id as the last word, so two reads agree (I6). */

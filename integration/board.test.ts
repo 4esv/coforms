@@ -205,7 +205,7 @@ test('#292 I8 each person reads the submissions they may open, and no count of a
   }
 })
 
-test('#292 VT-4 a draft exists for its starter alone, and no row holds a form value', async () => {
+test('#292 VT-4 a draft exists for its starter alone, and a row holds no answer but its subject', async () => {
   const [sam, priya, admin] = [await tokenOf('sam'), await tokenOf('priya'), requireSetup().admin]
   expect(idsOf(await listOf(sam, '?state=draft'))).toEqual([at.draft])
   expect((await listOf(sam)).counts.draft).toBe(1)
@@ -215,7 +215,10 @@ test('#292 VT-4 a draft exists for its starter alone, and no row holds a form va
     expect(drafts.counts.draft).toBe(0)
     expect((await listOf(reader, `?q=${at.draft}`)).total).toBe(0)
   }
-  expect(JSON.stringify(await listOf(sam))).not.toContain('private')
+  // The subject is the one place for an answer (ADR 0026).
+  const rows = (await listOf(sam)).items.map(({ subject, ...row }) => ({ subject, row }))
+  expect(rows.every(({ subject }) => subject !== '')).toBe(true)
+  expect(JSON.stringify(rows.map(({ row }) => row))).not.toContain('private')
 })
 
 test('#292 VT-7 a row says the step, who it waits on and since when, and the filters agree', async () => {

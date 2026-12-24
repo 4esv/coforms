@@ -31,4 +31,4 @@ People said the first six characters of an id. Two requests could share them, th
 ## Consequences
 
 - The server keeps the answers of the requests in memory and reads only the rows that changed (`server/requests.ts`), so a list of subjects does not read every form.
-- A store that is upgraded numbers its history in the order of the log. A number that was printed from an id before the upgrade leads nowhere; the id still does.
+- A store that is upgraded numbers its history in the order of the log. A number that was printed from an id before the upgrade is no address any more, and the list still finds it by its text.
