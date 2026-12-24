@@ -32,7 +32,7 @@
       const params = new URLSearchParams(location.search)
       mountApp({
         root: document.getElementById('app'),
-        baseUrl: params.get('baseUrl') ?? location.origin,
+        baseUrl: location.origin,
         actor: params.get('actor') ?? '',
         ...(sources
           ? {
