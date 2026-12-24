@@ -36,7 +36,7 @@ import {
   revokeSessionsOfPrincipal,
   upsertPrincipal,
 } from './db.js'
-import { directoryUser, listDirectoryGroups } from './directory.js'
+import { directoryUser, isDemo, listDirectoryGroups, listDirectoryUsers } from './directory.js'
 import { newOperationId } from './ids.js'
 import type { ResolverDirectory } from './intents.js'
 
@@ -138,7 +138,17 @@ export async function syncDirectory(pool: Pool, config: Config, now: number): Pr
       else held.push(group.id)
     }
   }
-  const principals = await listPrincipals(pool)
+  const principals = [...(await listPrincipals(pool))]
+  // Nobody signs in to a demo before a visitor acts as them, so the pass
+  // records every demo person. Pages then name them and email reaches them (ID-7).
+  if (isDemo(config)) {
+    const known = new Set(principals.map((principal) => principal.id))
+    for (const user of await listDirectoryUsers(config)) {
+      if (!known.has(user.id) && user.status !== 'disabled') {
+        principals.push({ id: user.id, displayName: user.displayName, groups: [] })
+      }
+    }
+  }
   const gone = deprovisionedOf(await readLog(pool))
   const deprovisioned: ActorId[] = []
   const provisioned: ActorId[] = []
