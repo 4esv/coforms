@@ -322,6 +322,8 @@ export interface DataTableProps<T extends object> {
   readonly onSize?: (size: number) => void
   /** In the place of the range and the pages, for a list that grows at its end. */
   readonly footer?: ReactNode
+  /** After the range: how old the rows are when they cannot be read again. */
+  readonly note?: ReactNode
   /** Two lines for a phone: what it is and the fact that decides, then the rest. */
   readonly phone: (row: T) => {
     readonly title: ReactNode
@@ -334,7 +336,6 @@ export interface DataTableProps<T extends object> {
 const CONTROLS =
   'a, button, input, label, select, textarea, [role=menu], [role=menuitem], [role=separator], dialog'
 const SELECT_WIDTH = 40
-const MENU_WIDTH = 44
 const LEAST_WIDTH = 64
 
 /** How wide an element is, as it changes. */
@@ -371,11 +372,13 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
     () => shown.flatMap((key) => props.columns.find((column) => column.key === key) ?? []),
     [props.columns, shown]
   )
-  const room =
-    width -
-    (onSelect === undefined ? 0 : SELECT_WIDTH) -
-    (props.menu === undefined ? 0 : MENU_WIDTH)
-  const gone = columnsThatLeave(wanted, room, widths, kept).join(' ')
+  const room = width - (onSelect === undefined ? 0 : SELECT_WIDTH)
+  // The column that orders the rows stays: without it nobody can read the order.
+  const stays = useMemo(() => {
+    const sorted = wanted.find((column) => column.sort !== undefined && column.sort === sort?.key)
+    return sorted === undefined ? kept : new Set([...kept, sorted.key])
+  }, [wanted, sort?.key, kept])
+  const gone = columnsThatLeave(wanted, room, widths, stays).join(' ')
   useEffect(() => {
     if (tight.join(' ') !== gone) setTight(gone === '' ? [] : gone.split(' '))
   }, [gone, tight, setTight])
@@ -397,18 +400,19 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
           renderCell: (row: T) => column.cell(row),
         }
       })
-    if (!hasMenu) return shownColumns
+    const last = shownColumns.at(-1)
+    if (!hasMenu || last === undefined) return shownColumns
+    // The menu of a row lies over the end of its last cell, so it takes no column.
     return [
-      ...shownColumns,
+      ...shownColumns.slice(0, -1),
       {
-        key: 'menu',
-        header: <span className="sr-only">Actions</span>,
-        width: pixel(MENU_WIDTH),
-        align: 'end' as const,
-        resizable: false,
+        ...last,
         renderCell: (row: T) => (
-          <span className={css.menu} data-row-menu="">
-            {latestMenu.current?.(row)}
+          <span className={css.last}>
+            {last.renderCell(row)}
+            <span className={css.menu} data-row-menu="">
+              {latestMenu.current?.(row)}
+            </span>
           </span>
         ),
       },
@@ -695,6 +699,7 @@ function TableFooter(props: {
   readonly sizes?: readonly number[]
   readonly onPage: (page: number) => void
   readonly onSize?: (size: number) => void
+  readonly note?: ReactNode
   readonly phone: boolean
 }): ReactNode {
   const { page, size, total } = props
@@ -705,6 +710,7 @@ function TableFooter(props: {
       <span className="tnum" data-count={total}>
         {`${from.toLocaleString()}–${last.toLocaleString()} of ${total.toLocaleString()}`}
       </span>
+      {props.note === undefined ? null : <span>{props.note}</span>}
       {props.onSize === undefined || props.phone ? null : (
         <DropdownMenu
           button={{ label: `${size} rows`, size: 'sm', variant: 'ghost' }}
