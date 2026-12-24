@@ -82,6 +82,17 @@ export type MailFacts = {
   readonly undone?: string
 }
 
+/**
+ * The message for a person who may not read the request any more, such as one
+ * that somebody sends again months later (I8): it names the request and the
+ * form, and nothing that anybody wrote about it.
+ */
+export function withoutWords(entry: MailEntry): MailEntry {
+  const { comment: _comment, reason: _reason, ...payload } = entry.payload
+  const { reason: _why, ...facts } = entry.facts ?? {}
+  return { ...entry, payload, facts }
+}
+
 /** What every message of an installation shares. */
 export type MailSite = {
   readonly publicUrl: string

@@ -10,6 +10,7 @@ import { UNDO_NOTIFICATION } from '../engine/undo.js'
 import { WITHDRAW_CANCEL_NOTIFICATION } from '../engine/withdraw.js'
 import { defaultConfig, loadConfig } from './config.js'
 import { checkMail, type MailEntry, type MailFacts, type MailSite, renderMail } from './mail.js'
+import { withoutWords } from './message.js'
 
 // Issue #240, SE-2, I6, I8: a message is a pure function of its outbox row, the
 // facts that the worker read for its reader and the installation. It says what
@@ -196,4 +197,20 @@ test('#240 SE-1 doctor reports a missing SMTP configuration as optional', async 
   const check = await checkMail(defaultConfig)
   expect(check.ok).toBe(true)
   expect(check.detail).toContain('not configured')
+})
+
+test('SE-2 I8 a person who may not read the request any more gets no word that somebody wrote', () => {
+  for (const effect of [MENTION_EMAIL, SENT_BACK_NOTIFICATION, UNDO_NOTIFICATION]) {
+    const entry: MailEntry = {
+      id: 'op-1:0',
+      effect,
+      recipient: 'rebecca@example.test',
+      payload: { to: 'rebecca', comment: 'His leave is medical.', reason: 'He is ill.' },
+      instanceId: 'instance-1',
+      facts: { number: 'REQ-1323', form: 'Position request', reason: 'He is ill.' },
+    }
+    const { text, html } = renderMail(withoutWords(entry), SITE)
+    expect(text).toContain('REQ-1323')
+    expect(`${text}${html}`).not.toMatch(/medical|ill\./)
+  }
 })

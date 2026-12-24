@@ -48,6 +48,7 @@ import { isDemo, listDirectoryGroups } from './directory.js'
 import { DEMO_CALLS_NOTHING } from './egress.js'
 import { sweepFiles } from './files.js'
 import { createMailer, type MailEntry, type Mailer, type MailFacts } from './mail.js'
+import { withoutWords } from './message.js'
 import { unwantedMessages } from './notifications.js'
 import { readerOf } from './reader.js'
 import { readRequests } from './requests.js'
@@ -409,13 +410,13 @@ function stepFacts(
  * The engine decides them at the time of the send, so a person who may not read
  * the request any more gets its number and its form only.
  */
-async function readerFacts(pool: Pool, row: OutboxRow): Promise<MailFacts> {
+async function forReader(pool: Pool, row: OutboxRow): Promise<MailEntry> {
   const { instanceId, payload } = row
   const person = typeof payload.to === 'string' ? await principalById(pool, payload.to) : undefined
-  if (instanceId === undefined || person === undefined) return {}
+  if (instanceId === undefined || person === undefined) return row
   const [log, requests] = await Promise.all([readLog(pool), readRequests(pool)])
   const reader = readerOf(person, log)
-  if (!requests.mayRead(reader, instanceId)) return {}
+  if (!requests.mayRead(reader, instanceId)) return withoutWords(row)
   const undone =
     row.effect === UNDO_NOTIFICATION
       ? undoneWords(
@@ -423,11 +424,13 @@ async function readerFacts(pool: Pool, row: OutboxRow): Promise<MailFacts> {
           (step, outcome) => requests.labelsOf(instanceId, step, outcome)
         )
       : undefined
-  return {
+  const facts: MailFacts = {
+    ...row.facts,
     subject: requests.subjectFor(reader, instanceId),
     answers: requests.emailAnswersFor(reader, instanceId),
     ...(undone === undefined ? {} : { undone }),
   }
+  return { ...row, facts }
 }
 
 /** The undone action as history says it: "Approved at Finance approval". */
@@ -464,7 +467,7 @@ async function deliver(pool: Pool, mailer: Mailer, row: OutboxRow): Promise<void
     return
   }
   try {
-    await mailer.send({ ...row, facts: { ...row.facts, ...(await readerFacts(pool, row)) } })
+    await mailer.send(await forReader(pool, row))
     await markSent(pool, row.id, Date.now())
     process.stderr.write(`coforms worker: sent ${row.effect} ${row.id}\n`)
   } catch (error) {
