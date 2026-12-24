@@ -163,6 +163,18 @@ test('#OU-1 the page names the request, shows the visible answers and who decide
   )
 })
 
+test('#OU-1 AS-1 a step that nobody claimed names the people who can take it, as the page does', async () => {
+  const seen = view()
+  const open = {
+    ...seen,
+    status: { ...seen.status, holder: undefined },
+    tracker: seen.tracker.map((step) => ({ ...step, holder: undefined })),
+  }
+  const one = await textOf(renderInstancePdf({ ...input, view: open, assignees: ['user-1'] }))
+  expect(one).not.toContain('Not claimed')
+  expect(one).toContain('Dean approval Wei Zhang Waiting Due Nov 19')
+})
+
 test('#OU-1 I6 the same input and clock give the same PDF bytes', () => {
   expect(renderInstancePdf(input).equals(renderInstancePdf(input))).toBe(true)
 })
