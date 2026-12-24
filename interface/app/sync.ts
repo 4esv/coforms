@@ -37,11 +37,17 @@ export interface Sync {
   readonly destroy: () => Promise<void>
 }
 
-/** Forget the reads that the service worker kept and the unsent edits of the builder (I11). */
+/** What the interface keeps for a tab: the list that a request was opened from, and answers to test a form with. */
+const OF_THE_TAB = /^coforms\.(trail$|test\.)/
+
+/** Forget the reads that the service worker kept, the unsent edits of the builder and what the tab holds (I11). */
 async function forgetReads(): Promise<void> {
   try {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith('coforms.builder.')) localStorage.removeItem(key)
+    }
+    for (const key of Object.keys(sessionStorage)) {
+      if (OF_THE_TAB.test(key)) sessionStorage.removeItem(key)
     }
     for (const name of await caches.keys()) {
       const cache = await caches.open(name)
