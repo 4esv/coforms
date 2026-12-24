@@ -2,12 +2,18 @@
 // folder of files that runs in a page with nothing hosted.
 //
 //   node tools/preview/build.mjs [--out <folder>] [--pglite <folder>] [--binary-type wasm|text]
+//     [--base <path>]
 //
 // PGlite is a tool of this build and not a dependency of CoForms: install
 // `@electric-sql/pglite` in a folder of its own and name it with `--pglite` or
 // COFORMS_PGLITE. `--binary-type text` ships the binary files as base64 text,
 // for a host that serves no binary file.
+//
+// The files name each other by relative path, so the folder works under any path
+// of a static host. `--base /demo/` also writes that path into the pages, for a
+// host that serves `/demo` without the last slash.
 
+import { createHash } from 'node:crypto'
 import {
   copyFileSync,
   existsSync,
@@ -33,9 +39,13 @@ const { values } = parseArgs({
     out: { type: 'string', default: join(root, 'preview-site') },
     pglite: { type: 'string', default: process.env.COFORMS_PGLITE ?? join(here, 'node_modules') },
     'binary-type': { type: 'string', default: 'wasm' },
+    base: { type: 'string' },
     'no-minify': { type: 'boolean', default: false },
   },
 })
+if (values.base !== undefined && !/^\/([\w.~-]+\/)*$/.test(values.base)) {
+  throw new Error('preview: --base is a path that starts and ends with a slash, such as /demo/')
+}
 const out = resolve(values.out)
 const shim = (name) => join(here, 'shims', name)
 const pglite = dirname(
@@ -190,24 +200,51 @@ await bundle('device.ts', 'device.js', {
 })
 
 const packed = values['binary-type'] === 'text'
-/** Write one binary file in the form that the host can serve, and answer how the page reads it. */
+const hash = createHash('sha256')
+/** Write one binary file, compressed, in the form that the host can serve, and answer how the page reads it. */
 function binary(name, bytes) {
   const file = packed ? `${name}.txt` : `${name}.wasm`
   const content = packed ? Buffer.from(bytes).toString('base64') : bytes
   writeFileSync(join(out, file), content)
-  return { name: file, bytes: content.length, packed }
+  const digest = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+  hash.update(digest)
+  return { name: file, bytes: content.length, packed, key: `${name}-${digest}` }
 }
-const wasm = gzipSync(readFileSync(join(pglite, 'pglite.wasm')), { level: 9 })
-const data = gzipSync(readFileSync(join(pglite, 'pglite.data')), { level: 9 })
+const small = (bytes) => gzipSync(bytes, { level: 9 })
+const wasm = small(readFileSync(join(pglite, 'pglite.wasm')))
 const demo = await demoDatabase()
-virtual.site = `export const at = ${demo.at}\nexport default ${JSON.stringify({
-  server: { name: 'server.js', bytes: statSync(join(out, 'server.js')).size, packed: false },
+const site = {
+  server: binary('server', small(readFileSync(join(out, 'server.js')))),
   postgres: binary('postgres', wasm),
-  data: binary('postgres-files', data),
-  snapshot: binary('database', demo.snapshot),
-})}`
+  data: binary('postgres-files', small(runtimeFiles())),
+  snapshot: binary('database', small(demo.snapshot)),
+}
+virtual.site = `export const at = ${demo.at}, control = ${JSON.stringify(demo.control)}
+export const build = ${JSON.stringify(hash.digest('hex').slice(0, 12))}
+export const version = ${JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)}
+export default ${JSON.stringify(site)}`
 await bundle('index.ts', 'index.js')
 await bundle('pdf.ts', 'pdf.js')
+
+/**
+ * PostgreSQL's own files without what only `initdb`, a text search, an ICU
+ * collation or another encoding reads: about two thirds of them. PGlite finds a
+ * file by its place in one array, so a file that is left out becomes zeros.
+ */
+function runtimeFiles() {
+  const bytes = Buffer.from(readFileSync(join(pglite, 'pglite.data')))
+  const unused =
+    /\/(pgxs|tsearch_data|coll)\/|\/(utf8_and_\w+|dict_snowball|libpqwalreceiver)\.so$|\/postgresql\/[\w.]+\.(bki|sql|txt|sample)$/
+  let list
+  for (const name of readdirSync(pglite).filter((each) => each.endsWith('.js'))) {
+    list ??= /\bfiles:\[(\{filename:.+?\})\]/.exec(readFileSync(join(pglite, name), 'utf8'))?.[1]
+  }
+  if (list === undefined) throw new Error('preview: PGlite no longer lists its files')
+  for (const [, name, start, end] of list.matchAll(/filename:"([^"]+)",start:(\d+),end:(\d+)/g)) {
+    if (unused.test(name)) bytes.fill(0, Number(start), Number(end))
+  }
+  return bytes
+}
 
 /**
  * Start the worker once without a snapshot. It makes the database, loads the
@@ -219,9 +256,14 @@ async function demoDatabase() {
   })
   const buffer = (bytes) =>
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  const send = (message) => worker.postMessage({ message })
   const initdb = buffer(readFileSync(join(pglite, 'initdb.wasm')))
-  worker.postMessage({
-    message: { type: 'boot', wasm: buffer(wasm), data: buffer(data), initdb, ahead: 0 },
+  send({ type: 'boot', build: '', control: '', at: Date.now(), initdb })
+  send({ type: 'part', name: 'postgres', bytes: buffer(wasm) })
+  send({
+    type: 'part',
+    name: 'data',
+    bytes: buffer(small(readFileSync(join(pglite, 'pglite.data')))),
   })
   return new Promise((resolve, reject) => {
     worker.on('error', reject)
@@ -229,29 +271,36 @@ async function demoDatabase() {
       if (message.type === 'failed') reject(new Error(message.error))
       if (message.type !== 'dumped') return
       void worker.terminate()
-      const snapshot = gzipSync(new Uint8Array(message.snapshot), { level: 9 })
-      resolve({ at: message.at, snapshot })
+      resolve({ ...message, snapshot: new Uint8Array(message.snapshot) })
     })
   })
 }
 
 const appHtml = readFileSync(join(root, 'interface/app/index.html'), 'utf8')
-  .replace(/<script type="module">[\s\S]*?<\/script>/, '<script src="device.js"></script>')
-  .replaceAll('"/app/', '"')
-  .replace('</head>', '  <link rel="stylesheet" href="frame.css" />\n  </head>')
-writeFileSync(join(out, 'app.html'), appHtml)
-for (const file of readdirSync(join(root, 'interface/app')).filter((each) =>
-  /\.(css|svg)$/.test(each)
-)) {
+const base = values.base === undefined ? '' : `<head>\n    <base href="${values.base}" />`
+const write = (name, html) =>
+  writeFileSync(join(out, name), base === '' ? html : html.replace('<head>', base))
+write(
+  'app.html',
+  appHtml
+    .replace(/<script type="module">[\s\S]*?<\/script>/, '<script src="device.js"></script>')
+    .replaceAll('"/app/', '"')
+    .replace('</head>', '  <link rel="stylesheet" href="frame.css" />\n  </head>')
+)
+// Every file that the interface's page names, such as its stylesheets, keeps its name.
+for (const [, file] of appHtml.matchAll(/(?:href|src)="\/app\/([^"]+)"/g)) {
+  mkdirSync(dirname(join(out, file)), { recursive: true })
   copyFileSync(join(root, 'interface/app', file), join(out, file))
 }
-for (const file of ['index.html', 'page.css', 'frame.css'])
-  copyFileSync(join(here, file), join(out, file))
+write('index.html', readFileSync(join(here, 'index.html'), 'utf8'))
+for (const file of ['page.css', 'frame.css']) copyFileSync(join(here, file), join(out, file))
 
 let total = 0
-for (const name of readdirSync(out)) {
+for (const name of readdirSync(out, { recursive: true })) {
   const { size } = statSync(join(out, name))
   total += size
   console.log(`${String(size).padStart(9)}  ${name}`)
 }
 console.log(`${String(total).padStart(9)}  ${out}`)
+const first = Object.values(site).reduce((sum, file) => sum + file.bytes, 0)
+console.log(`${String(first).padStart(9)}  to download before the first page`)
