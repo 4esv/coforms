@@ -117,12 +117,12 @@ test('VT-7 a person chooses columns and keeps a set of filters as a view', async
   await people([ADMIN], async ({ page, api }) => {
     const list = requestsScreen(page, stage().origin)
     await list.open('?status=overdue')
-    expect(await list.columns()).toContain('Assigned to')
-    await list.toggleColumn('Assigned to')
-    await expect.poll(() => list.columns(), { timeout: SHOWS }).not.toContain('Assigned to')
+    expect(await list.columns()).toContain('Assignee')
+    await list.toggleColumn('Assignee')
+    await expect.poll(() => list.columns(), { timeout: SHOWS }).not.toContain('Assignee')
     await page.reload()
     await list.rows.first().waitFor()
-    expect(await list.columns(), 'the device keeps the choice').not.toContain('Assigned to')
+    expect(await list.columns(), 'the device keeps the choice').not.toContain('Assignee')
 
     await list.saveView('Late this week')
     await list.viewNamed('Late this week').waitFor()

@@ -14,7 +14,7 @@ export default function PeoplePage(): ReactNode {
   const settings = useTableSettings('people', COLUMNS)
   const [search, change] = useSearch()
   return (
-    <Page body="fill" header={<PageHeader title="People" actions={<Button label="Add person" variant="primary" />} />}>
+    <Page body="fill" header={<PageHeader title="People" acts={[{ label: 'Add person', primary: true, onClick: add }]} />}>
       <DataTable
         label="People"
         rows={people.data}
@@ -62,18 +62,19 @@ Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <top
 | Need | Use | From |
 |---|---|---|
 | A page | `Page` (`body="fill"` when a table scrolls, `width="text"` or `"form"` for a column) | `ui/page` |
-| Title, status, actions, tabs | `PageHeader` | `ui/page` |
+| The head of a page: `parent`, title, `badge`, `acts`, `more`, `facts`, `tabs` | `PageHeader` | `ui/page` |
 | A titled part | `PageSection` | `ui/page` |
-| Records | `DataTable`, `useTableSettings`, `TableOptions` | `ui/table` |
+| Records, one page of them at a time | `DataTable`, `useTableSettings`, `TableOptions` | `ui/table` |
+| A table inside a page | `InsetTable`; `InsetFrame` around a plain `table` that has a shape of its own | `ui/inset` |
 | Actions on several rows | `SelectionBar` in the place of the `FilterBar` | `ui/table` |
-| Views and filters | `ViewTabs`, `FilterBar` over `useSearch`; `screens/requests/SavedViews.tsx` shows how a view is saved | `ui/filters` |
+| Parts of a page, views and filters | `ViewTabs`, `FilterBar` over `useSearch`; `screens/requests/SavedViews.tsx` shows how a view is saved | `ui/filters` |
 | A record with a side panel and a decision | `DetailLayout`, `DecisionBar` | `ui/detail` |
 | Fields to fill in | `Fields`, `Field` (all seventeen controls), `PersonField` | `ui/fields` |
 | Answers to read | `Answers`, `AnswerValue`, `answerWords` | `ui/answers` |
 | One act with words | `ActionDialog` | `ui/dialogs` |
 | Are you sure | `Confirm`, only for what others see at once or what cannot be undone | `ui/dialogs` |
 | A panel over the page | `SideSheet` | `ui/dialogs` |
-| State, person, time | `StatusText` in a row, `StatusBadge` in a header, `Person`, `When`, `Due`, `None` | `ui/status` |
+| State, person, time | `StatusText` in a row (`at` names the step),  `StatusBadge` in a header, `Person`, `When`, `Due`, `None` | `ui/status` |
 | History | `Timeline` | `ui/timeline` |
 | A whole request in a page or a pane | `RequestView` | `screens/request/RequestView` |
 | A condition in words | `notNeeded`, `skipSentence`, `conditionSentence`, `list` for "A, B and C" | `lib/conditions` |
@@ -85,16 +86,24 @@ Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <top
 | Loading | `DataTable` has its own; `TextSkeleton` elsewhere | `ui/page` |
 | A key | `useShortcut({ keys: 'a', label: 'Approve' }, …)`; it lists itself under `?` | `lib/shortcuts` |
 
-A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog` and `SideSheet` become sheets, `ViewTabs` a selector and `FilterBar` one button, all by themselves.
+A phone is `usePhone()`, below 768 px. `DataTable` and `InsetTable` become lists, `ActionDialog` and `SideSheet` become sheets, `ViewTabs` with `many` a selector, `FilterBar` one button, and `PageHeader` keeps the primary action and puts the others in "More", all by themselves. One bar stands at the bottom: the navigation, or that of the page in its place (`data-phone-bar`).
+
+### A head that reads well
+
+- `acts` are data, not buttons: at most one is `primary`, and it stands last. What seldom happens goes to `more`. `controls` is for what is no button, as a layout to choose.
+- A page that belongs to another names it in `parent`; nothing else leads back.
+- `facts` is one line of who, when and how many. `description` only says what the title does not.
 
 ### A list that reads well
 
-- One column is `proportional` and takes the rest; the others are `pixel`, as wide as their longest ordinary value. A width that a person drags is kept.
+- A table measures its values and headings (`ui/fit.ts`), so a column is as wide as the longest of them, up to `most` (264), and a heading is never cut. `pixel(n)` is only the width before the values are there. One column is `proportional` and takes the rest: the name or the subject. A width that a person drags is kept.
+- Numbers, amounts and durations have `align: 'end'`. What a cell cuts shows whole at the pointer.
 - Give `leaves: 3` (first to go) to `1` (last) to each column that a narrow window can do without. A column without `leaves` never leaves, nor does the one that orders the rows. `locked` columns stay at the start.
 - A view does not show a column that says the same in every row: pass other `hidden` flags for that view (`columnsOf` in `screens/requests/columns.tsx`).
 - `menu={(row) => <MoreMenu … />}` is the menu of a row; `note` is a word after the range.
+- The text field of a list says "Filter requests", with what it looks at in `by`. "Search" is the one in the top bar, which finds everything.
 - A filter is a `ChoiceFilter`: `many` for several values, `more` to stand behind "More filters", `days` for a period with days to pick. A chip says its value: "Due: Overdue".
-- On a phone, `lead` puts the views in the place of the search field, and `selecting` turns the rows into choices.
+- On a phone a row is two lines: `title` and the `fact` that decides, then the state and the number. `lead` puts the views in the place of the text field, and `selecting` turns the rows into choices.
 
 ## Reading and writing
 
@@ -113,6 +122,8 @@ A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog
 
 - Colour means status. The five tones are in `lib/words.ts`; the accent is for the primary button, the selection and links. No other colour.
 - Every size and colour is a token (`pnpm exec astryx docs tokens`). Styles stand in a `*.module.css` beside the component. There is no StyleX compiler here, so `stylex.create` and `xstyle` do not work.
+- A button has an edge, a filter is a grey chip, and one that is set is blue. Red fills a button only in the question before it happens.
+- A refusal at a field is its red border and a line of small words with a mark; a `Banner` is for a region that failed.
 - Rows, not cards. Regions are divided by one line, not by boxes.
 - Icons: `<Icon icon="search" />` for a name that Astryx knows, else one from `ui/icons.tsx`.
 

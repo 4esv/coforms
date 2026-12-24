@@ -266,11 +266,6 @@
   margin-block-end: var(--spacing-1);
 }
 
-.formRow {
-  display: flex;
-  flex-direction: column;
-}
-
 @media (width < 768px) {
   .page {
     --gutter: var(--spacing-4);
