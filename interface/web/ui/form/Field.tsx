@@ -146,7 +146,13 @@ function ControlOf(props: FieldProps): ReactNode {
             </span>
           ) : null}
         </span>
-        <AnswerValue control={field.control} value={value} names={props.names} />
+        <AnswerValue
+          control={field.control}
+          value={value}
+          label={field.label}
+          currency={field.currency}
+          names={props.names}
+        />
       </div>
     )
   }

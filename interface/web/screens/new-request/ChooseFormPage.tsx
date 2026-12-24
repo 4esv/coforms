@@ -15,6 +15,7 @@ import { useSession } from '../../lib/session.js'
 import { humanize } from '../../lib/words.js'
 import { EmptyState, ErrorState, Page, PageHeader, useSlow } from '../../ui/page.js'
 import { When } from '../../ui/status.js'
+import { usePhone } from '../../ui/table.js'
 import css from './fill.module.css'
 
 const titleOf = (form: FlowSummary): string => form.title ?? humanize(form.slug)
@@ -24,6 +25,7 @@ export default function ChooseFormPage(): ReactNode {
   const { can } = useSession()
   const forms = useForms()
   const [search, change] = useSearch()
+  const phone = usePhone()
   const [q, setQ] = useState(search.get('q') ?? '')
   const slow = useSlow(forms.data === undefined && forms.problem === undefined)
   // The forms of the reader's own last requests, the newest first.
@@ -71,7 +73,7 @@ export default function ChooseFormPage(): ReactNode {
       {...(form.description === undefined
         ? {}
         : { description: <span className={css.formAbout}>{form.description}</span> })}
-      {...(last === undefined || last === 0
+      {...(last === undefined || last === 0 || phone
         ? {}
         : {
             endContent: (
