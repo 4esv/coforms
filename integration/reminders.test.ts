@@ -640,7 +640,7 @@ test('#248 SE-3 SE-4 the worker sends the reminder and the escalation once', asy
         'the assignee receives it'
       ).toContain(ADMIN_EMAIL)
       const detail = await mailpitMessage(message.ID)
-      expect(detail.Text).toContain(' at Wait.')
+      expect(detail.Text).toContain(' (Wait).')
       expect(detail.Text).toContain(linkOf(reminderId))
     }
 

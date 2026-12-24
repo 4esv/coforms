@@ -30,38 +30,43 @@ export const NOTIFICATION_KINDS: readonly { readonly value: string; readonly lab
 /** Lower case for the first word, unless it is an abbreviation or a name: "Overdue at" in a sentence. */
 const small = (words: string): string => `${words.slice(0, 1).toLowerCase()}${words.slice(1)}`
 
-/** What happened, with the person first: "Diane Kaplan approved Budget check". */
+/** What happened, with the person first: "Diane Kaplan approved this (Manager approval)". */
 export function notificationWords(note: Notification): string {
   const step = note.stepLabel ?? (note.step === undefined ? '' : humanize(note.step))
-  const at = step === '' ? '' : ` at ${step}`
+  const about = step === '' ? '' : ` (${step})`
+  const forStep = step === '' ? '' : ` for ${step}`
   const who = note.actor?.displayName
   switch (note.kind) {
     case 'assigned':
-      return `Assigned to you${at}`
+      return `Assigned to you${forStep}`
     case 'reassigned':
-      return `${who === undefined ? 'Reassigned' : `${who} reassigned it`}${at}`
+      return `${who === undefined ? 'Reassigned' : `${who} reassigned it`}${about}`
     case 'returned':
       return who === undefined ? 'Returned for changes' : `${who} returned it for changes`
     case 'mentioned':
       return who === undefined ? 'You were mentioned' : `${who} mentioned you`
     case 'decided': {
       const past = outcomePast(note.outcome ?? 'complete', note.outcomeLabel)
-      if (who === undefined) return `${past}${at}`
-      if (step === '' || past.startsWith('Chose')) return `${who} ${small(past)}${at}`
-      // "approved Budget check with conditions"
+      if (who === undefined) return `${past}${about}`
+      if (past.startsWith('Chose')) return `${who} ${small(past)}${about}`
+      // "approved this with conditions (Manager approval)"
       const [act = '', ...how] = past.split(' ')
-      return [who, small(act), step, ...how].join(' ')
+      return `${[who, small(act), 'this', ...how].join(' ')}${about}`
     }
     case 'completed':
-      return note.result === undefined ? 'Completed' : humanize(note.result)
+      return note.result === undefined
+        ? 'The request is completed'
+        : note.result === 'rejected'
+          ? 'The request is rejected'
+          : `The request ended: ${small(humanize(note.result))}`
     case 'overdue':
-      return `Overdue${at}`
+      return `Overdue${about}`
     case 'reminder':
-      return `Reminder: due soon${at}`
+      return `Reminder: due soon${about}`
     case 'closed':
       return who === undefined ? 'Closed while it was with you' : `${who} closed it`
     case 'unroutable':
-      return `No assignee${at}`
+      return `No assignee${forStep}`
     default:
       return humanize(note.kind)
   }

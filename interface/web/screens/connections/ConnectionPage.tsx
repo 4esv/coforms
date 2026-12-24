@@ -136,7 +136,7 @@ function Record({ connection }: { readonly connection: Connection }): ReactNode 
   const uses = useUses([connection])?.get(name)
   const [removing, setRemoving] = useState(false)
   const [problem, setProblem] = useState<Problem | undefined>(undefined)
-  const health = healthOf(connection)
+  const health = healthOf(connection, demoPeople !== undefined)
   const failed = calls.filter(failedCall).length
   const tab = ['operations', 'calls'].find((one) => one === search.get('tab')) ?? 'overview'
   const changeable = demoPeople === undefined

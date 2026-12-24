@@ -294,7 +294,7 @@ test('ADR 0018: an end closes the instance at once with its result, who and why 
     SITE
   )
   expect(mail.subject).toBe('Rejected: Purchase')
-  expect(mail.text).toContain('Lee Okafor rejected your request at Finance.')
+  expect(mail.text).toContain('Lee Okafor rejected your request (Finance).')
   expect(mail.text).toContain('Over budget')
 })
 

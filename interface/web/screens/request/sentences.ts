@@ -1,5 +1,6 @@
 // An event of a request as the rest of a sentence that begins with a person:
-// "approved Budget check", "returned the request at Budget check". Pure.
+// "approved this (Manager approval)", "claimed Manager approval". A step is what is
+// done, so it is never the thing approved or a place. Pure.
 
 import { timelineLabel } from '../../../app/format.js'
 import { humanize, outcomePast, returns } from '../../lib/words.js'
@@ -11,7 +12,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'step.claimed@1': 'claimed',
   'step.completed@1': 'completed',
   'step.decided@1': 'answered',
-  'step.sent-back@1': 'returned the request at',
+  'step.sent-back@1': 'returned the request for changes',
   'step.skipped@1': 'skipped',
   'step.taken-over@1': 'took over',
   'task.released@1': 'released',
@@ -21,7 +22,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'instance.withdrawn@1': 'withdrew the request',
   'instance.cancelled@1': 'cancelled the request',
   'instance.undone@1': 'reopened the request',
-  'event.undone@1': 'undid an action at',
+  'event.undone@1': 'undid an action',
   'comment.added@1': 'commented',
 }
 
@@ -36,18 +37,22 @@ export function eventWords(
   first: string | undefined,
   nameOf: (step: string) => string = humanize
 ): string {
-  const step = entry.step === undefined ? '' : ` ${nameOf(entry.step)}`
+  const step = entry.step === undefined ? '' : nameOf(entry.step)
+  const about = step === '' ? '' : ` (${step})`
   if (entry.type === 'instance.submitted@1' || entry.type.startsWith('comment.')) {
     return WORDS[entry.type] ?? ''
   }
   if (entry.outcome !== undefined && entry.outcome !== 'submit') {
     const past = outcomePast(entry.outcome, entry.outcomeLabel)
-    if (returns(entry.outcome)) return `returned the request at${step}`
-    if (past.startsWith('Chose')) return `${past.replace('Chose', 'chose')} at${step}`
-    // "approved Budget check", "approved Budget check with conditions"
+    if (returns(entry.outcome)) return `returned the request for changes${about}`
+    if (past.startsWith('Chose')) return `${past.replace('Chose', 'chose')}${about}`
+    // "approved this (Manager approval)", "approved this with conditions (Manager approval)"
     const [act = '', ...how] = past.split(' ')
-    return [act.toLowerCase(), step.trim(), ...how].filter(Boolean).join(' ')
+    return `${[act.toLowerCase(), 'this', ...how].join(' ')}${about}`
   }
   if (entry.type === 'step.completed@1' && entry.step === first) return 'submitted the request'
-  return `${WORDS[entry.type] ?? timelineLabel(entry.type)}${step}`
+  const words = WORDS[entry.type] ?? timelineLabel(entry.type)
+  if (entry.type === 'step.sent-back@1' || entry.type === 'event.undone@1')
+    return `${words}${about}`
+  return step === '' ? words : `${words} ${step}`
 }

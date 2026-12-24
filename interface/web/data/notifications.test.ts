@@ -22,10 +22,10 @@ const note = (more: Partial<Notification>): Notification => ({
 const actor = { id: 'o', displayName: 'Omar Reyes' }
 
 test('VT-11 a notification says who did what, and never a raw kind', () => {
-  expect(notificationWords(note({ step: 'budget_check' }))).toBe('Assigned to you at Budget check')
+  expect(notificationWords(note({ step: 'budget_check' }))).toBe('Assigned to you for Budget check')
   expect(
     notificationWords(note({ kind: 'decided', outcome: 'approve', step: 'legal', actor }))
-  ).toBe('Omar Reyes approved Legal')
+  ).toBe('Omar Reyes approved this (Legal)')
   expect(
     notificationWords(
       note({
@@ -36,7 +36,7 @@ test('VT-11 a notification says who did what, and never a raw kind', () => {
         actor,
       })
     )
-  ).toBe('Omar Reyes approved Legal with conditions')
+  ).toBe('Omar Reyes approved this with conditions (Legal)')
   expect(notificationWords(note({ kind: 'returned', actor }))).toBe(
     'Omar Reyes returned it for changes'
   )

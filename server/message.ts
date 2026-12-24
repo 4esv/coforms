@@ -156,7 +156,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
   const { facts = {}, payload } = entry
   const { dueAt, starter, own = false } = facts
   const step = facts.step ?? (nonEmpty(payload.step) && humanize(String(payload.step)))
-  const at = step === undefined ? '' : ` at ${step}`
+  const forStep = step === undefined ? '' : ` (${step})`
   const actor = facts.actor ?? 'Somebody'
   const what = own ? 'your request' : 'this request'
   const form = formOf(entry)
@@ -198,7 +198,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
       if (entry.eventType === TASK_REASSIGNED) {
         return {
           subject: `Assigned to you: ${name}${due}`,
-          lead: `${actor} assigned ${what} to you${at}.`,
+          lead: `${actor} assigned ${what} to you${forStep}.`,
           ...said('reason'),
           rows: task,
           why,
@@ -208,9 +208,9 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
         subject: `${approval ? 'Approval needed' : 'Action needed'}: ${name}${due}`,
         lead: approval
           ? starter === undefined || own
-            ? `${own ? 'Your request' : 'This request'} needs your approval${at}.`
-            : `${starter} asks for your approval${at}.`
-          : `${own ? 'Your request' : starter === undefined ? 'This request' : `A request from ${starter}`} needs your action${at}.`,
+            ? `${own ? 'Your request' : 'This request'} needs your approval${forStep}.`
+            : `${starter} asks for your approval${forStep}.`
+          : `${own ? 'Your request' : starter === undefined ? 'This request' : `A request from ${starter}`} needs your action${forStep}.`,
         rows: task,
         why,
       }
@@ -219,8 +219,8 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
       return {
         subject: `Returned for changes: ${name}${due}`,
         lead: own
-          ? `${actor} returned your request for changes${facts.from === undefined ? '' : ` at ${facts.from}`}. Change it and submit it again.`
-          : `${actor} returned this request to you for changes${at}.`,
+          ? `${actor} returned your request for changes${facts.from === undefined ? '' : ` (${facts.from})`}. Change it and submit it again.`
+          : `${actor} returned this request to you for changes${forStep}.`,
         ...said('comment'),
         rows: [...basics, ...dueRow],
         why: own
@@ -236,8 +236,8 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
         subject: `${humanize(result)}: ${name}`,
         lead:
           result === REJECTED
-            ? `${actor} rejected your request${at}.`
-            : `${actor} ended your request${at} with the result “${humanize(result)}”.`,
+            ? `${actor} rejected your request${forStep}.`
+            : `${actor} ended your request${forStep} with the result “${humanize(result)}”.`,
         ...said('comment'),
         rows: [
           ...basics,
@@ -271,7 +271,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
     case TAKEOVER_NOTIFICATION:
       return {
         subject: `Taken over: ${name}`,
-        lead: `${actor} took over ${what} from you${at}. You have nothing more to do on it.`,
+        lead: `${actor} took over ${what} from you${forStep}. You have nothing more to do on it.`,
         ...said('reason'),
         rows: basics,
         why: 'the request was yours to act on',
@@ -317,8 +317,8 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
         subject: `Reminder: ${name}${due}`,
         lead:
           facts.actor === undefined
-            ? `${own ? 'Your request' : 'This request'} still waits for your ${wait}${at}.`
-            : `${facts.actor} reminds you that ${what} waits for your ${wait}${at}.`,
+            ? `${own ? 'Your request' : 'This request'} still waits for your ${wait}${forStep}.`
+            : `${facts.actor} reminds you that ${what} waits for your ${wait}${forStep}.`,
         ...said('comment'),
         rows: task,
         why: 'the request waits for you',
@@ -327,7 +327,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
     case ESCALATION_EMAIL:
       return {
         subject: `Overdue: ${name}${due}`,
-        lead: `${own ? 'Your request' : 'This request'} is past its due time${at}.`,
+        lead: `${own ? 'Your request' : 'This request'} is past its due time${forStep}.`,
         rows: task,
         why:
           step === undefined
@@ -337,14 +337,14 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
     case UNROUTABLE_ALERT:
       return {
         subject: `No assignee: ${name}`,
-        lead: `Nobody can act on ${what}${at}, or fewer people than the step needs. Open it and choose who acts on it.`,
+        lead: `Nobody can act on ${what}${forStep}, or fewer people than the step needs. Open it and choose who acts on it.`,
         rows: basics,
         why: form === undefined ? 'you own the form' : `you own the form ${form}`,
       }
     default:
       return {
         subject: `Update: ${name}`,
-        lead: `There is news on ${what}${at}.`,
+        lead: `There is news on ${what}${forStep}.`,
         rows: basics,
         why: 'the request concerns you',
       }

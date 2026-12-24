@@ -39,7 +39,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
     number: /REQ-13(23|07)/,
     subject: /Records Specialist|Confocal microscope service contract/,
     starter: /Steven Cho|Monica Alvarez|your request/i,
-    step: /(at|Open step:) (Position control|Procurement|Finance|Classification)|Purchase order/,
+    step: /(\(|Open step: )(Position control|Procurement|Finance|Classification)|Purchase order/,
     actor: /Whitfield|Caldwell|Lindqvist|Rahman|Cho|Stein/,
     comment: /wrote:\n> /,
     reason: /wrote:\n> /,

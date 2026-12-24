@@ -60,7 +60,7 @@ test('#240 SE-2 the email of a task says who asks for what, by when, and why it 
     [
       'REQ-1323: Records Specialist',
       '',
-      'Steven Cho asks for your approval at Position control.',
+      'Steven Cho asks for your approval (Position control).',
       '',
       'Requester:             Steven Cho',
       'Form:                  Position request',
@@ -94,7 +94,7 @@ test('SE-2 both bodies hold the same facts', () => {
   })
   for (const said of [
     'Records Specialist',
-    'Rebecca Stein returned your request for changes at Position control.',
+    'Rebecca Stein returned your request for changes (Position control).',
     'Rebecca Stein wrote:',
     'Add the grade',
     'Open REQ-1323',
@@ -185,7 +185,7 @@ test('#290 SE-2 a message without facts still names the form and the step, and l
     facts: {},
   })
   expect(mail.subject).toBe('Action needed: Course overload')
-  expect(mail.text).toContain('This request needs your action at Dept chair.')
+  expect(mail.text).toContain('This request needs your action (Dept chair).')
   expect(mail.text).toContain('https://forms.example.test/requests/instance-1')
   expect(`${mail.text}${mail.html}`).not.toContain('undefined')
 })

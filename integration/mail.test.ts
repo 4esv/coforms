@@ -420,7 +420,7 @@ test('#240 SE-1 SE-2 the worker sends the assignment email through Mailpit', asy
       return undefined
     })
     expect(detail.To.map((to) => to.Address)).toContain(advisor.email)
-    expect(detail.Text).toContain('needs your approval at Advisor.')
+    expect(detail.Text).toContain('needs your approval (Advisor).')
     // The step shows the advisor no field, so not even the subject holds an answer (I8, ADR 0034).
     expect(detail.Text).not.toContain('Three extra credits')
     expect(detail.HTML).toContain(link)
