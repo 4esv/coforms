@@ -1,6 +1,7 @@
 // Issue #295, DE-4, FM-1, FM-3: the small pieces that the demo flows share.
 
 import type { Field, FlowDefinition, Section } from '../../../engine/definition.js'
+import type { Transitions } from '../../../engine/transitions.js'
 import type { Cast, PersonKey } from '../people.js'
 
 /** One flow of the demo organization. */
@@ -13,6 +14,9 @@ export type DemoFlow = {
   /** An earlier version, so the change feed and the diff have something to show. */
   readonly earlier?: (cast: Cast) => FlowDefinition
 }
+
+/** A rejection ends the submission and says why (WF-2, ADR 0018). */
+export const REJECTION: Transitions = { reject: { end: 'rejected', comment: 'required' } }
 
 /** One day in minutes, the unit of a reminder and a deadline. */
 export const DAY = 24 * 60

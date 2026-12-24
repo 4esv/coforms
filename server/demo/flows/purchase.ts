@@ -2,7 +2,7 @@
 // and to the director above a second limit.
 
 import type { Rule, Section } from '../../../engine/definition.js'
-import { BUDGET_CODES, DAY, type DemoFlow, keysOf, shownSection } from './parts.js'
+import { BUDGET_CODES, DAY, type DemoFlow, keysOf, REJECTION, shownSection } from './parts.js'
 
 /** Up to this total, finance has the last word. */
 const DIRECTOR_LIMIT = 5000
@@ -78,7 +78,8 @@ export const purchase: DemoFlow = {
         key: 'manager',
         targets: [{ 'manager-of': 'starter' }],
         sections: read,
-        outcomes: ['approve', 'send_back'],
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         rules: [hideReason],
         reminderMinutes: 2 * DAY,
         deadlineMinutes: 5 * DAY,
@@ -103,7 +104,9 @@ export const purchase: DemoFlow = {
           },
         ],
         editable: ['budget_code', 'po_number', 'finance_note'],
-        outcomes: ['approve', 'send_back'],
+        outcomes: ['approve', 'reject', 'ask_director', 'send_back'],
+        // Finance can ask the director about a small purchase too.
+        transitions: { ...REJECTION, ask_director: { to: 'director', comment: 'required' } },
         rules: [hideReason],
         takeover: 'after-idle',
         idleMinutes: 240,
@@ -130,6 +133,7 @@ export const purchase: DemoFlow = {
         ],
         editable: ['director_note'],
         outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         skipWhen: { '<=': [{ var: 'total' }, DIRECTOR_LIMIT] },
         reminderMinutes: 2 * DAY,
         deadlineMinutes: 7 * DAY,
