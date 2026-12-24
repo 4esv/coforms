@@ -30,10 +30,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
-import type { Config } from './config.js'
+import { type Config, demoResetTime } from './config.js'
 import { type ConnectorConfig, callConnector, egressOf, readConnectors } from './connectors.js'
 import { appendOperation, createPool, fireDueTimers } from './db.js'
-import { listDirectoryGroups } from './directory.js'
+import { resetDemo } from './demo/reset.js'
+import { isDemo, listDirectoryGroups } from './directory.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
 import { syncDirectory } from './sync.js'
 
@@ -103,9 +104,21 @@ export function startWorker(config: Config): Worker {
  */
 async function scheduledSync(pool: Pool, config: Config, stopped: () => boolean): Promise<void> {
   const interval = config.directory.syncSeconds * 1000
-  if (interval <= 0) return
-  let due = Date.now()
+  const resetAt = isDemo(config) ? demoResetTime(config.demo.reset) : undefined
+  if (interval <= 0 && resetAt === undefined) return
+  let due = interval <= 0 ? Number.POSITIVE_INFINITY : Date.now()
+  let reset = resetAt === undefined ? Number.POSITIVE_INFINITY : nextTime(resetAt, Date.now())
   while (!stopped()) {
+    // In one loop with the synchronization, so no pass reads two directories.
+    if (Date.now() >= reset && resetAt !== undefined) {
+      try {
+        const { events } = await resetDemo(config, pool)
+        process.stderr.write(`coforms worker: the demo started again with ${events} event(s)\n`)
+      } catch (error) {
+        process.stderr.write(`coforms worker: the demo reset failed: ${messageOf(error)}\n`)
+      }
+      reset = nextTime(resetAt, Date.now())
+    }
     if (Date.now() < due) {
       await delay(Math.min(POLL_INTERVAL_MS, due - Date.now()))
       continue
@@ -122,6 +135,13 @@ async function scheduledSync(pool: Pool, config: Config, stopped: () => boolean)
     }
     due = Date.now() + interval
   }
+}
+
+/** The next time that the UTC clock shows a minute of the day, after `now`. */
+export function nextTime(minute: number, now: number): number {
+  const day = 24 * 3_600_000
+  const today = Math.floor(now / day) * day + minute * 60_000
+  return today > now ? today : today + day
 }
 
 /** Claim and deliver the due outbox rows until `stopped` (SE-1, I3). */

@@ -37,4 +37,4 @@ Three rules keep the demo away from real data:
 - Easier: a third directory needs one module with the same functions.
 - Harder: each change to the directory interface now has two implementations. The type of the interface fails the build when one lacks a function.
 - Constraint: the demo directory is not a small identity provider. It gets no passwords, no invitations and no sign-up.
-- Constraint: `coforms admin backup` refuses a demo store, because the file does not hold the demo people.
+- Constraint: the backup of a demo holds its directory too, and only a demo takes it back.

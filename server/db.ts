@@ -3235,6 +3235,22 @@ export type StoreBackup = {
   readonly events: readonly Event[]
   readonly seedRecords: readonly SeedRecordRow[]
   readonly outboxDelivery: readonly OutboxDelivery[]
+  /** Only in the backup of a demo; Keycloak keeps the people of an installation (ID-7). */
+  readonly demoDirectory?: DemoDirectoryBackup
+}
+
+/** The demo directory, as the backup of a demo carries it (ID-7). */
+export type DemoDirectoryBackup = {
+  readonly people: readonly {
+    readonly id: string
+    readonly email: string
+    readonly display_name: string
+    readonly title: string | null
+    readonly manager_id: string | null
+    readonly disabled: boolean
+  }[]
+  readonly groups: readonly { readonly id: string; readonly name: string }[]
+  readonly memberships: readonly { readonly group_id: string; readonly person_id: string }[]
 }
 
 /** One row of `seed_records`, as a backup carries it (DE-4). */
@@ -3250,7 +3266,8 @@ export type SeedRecordRow = {
 export async function exportStore(
   pool: Pool,
   version: string,
-  takenAt: number
+  takenAt: number,
+  options: { readonly demo?: boolean } = {}
 ): Promise<StoreBackup> {
   const client = await pool.connect()
   try {
@@ -3264,6 +3281,7 @@ export async function exportStore(
       cleared_at: string | null
     }>('select profile, kind, id, created_at, cleared_at from seed_records order by 1, 2, 3')
     const outboxDelivery = await readOutboxDelivery(client)
+    const demoDirectory = options.demo === true ? await readDemoDirectory(client) : undefined
     await client.query('commit')
     return {
       format: 1,
@@ -3278,6 +3296,7 @@ export async function exportStore(
         clearedAt: row.cleared_at === null ? null : Number(row.cleared_at),
       })),
       outboxDelivery,
+      ...(demoDirectory === undefined ? {} : { demoDirectory }),
     }
   } catch (error) {
     await client.query('rollback').catch(() => undefined)
@@ -3323,6 +3342,7 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
         [record.profile, record.kind, record.id, record.createdAt, record.clearedAt]
       )
     }
+    if (backup.demoDirectory !== undefined) await writeDemoDirectory(client, backup.demoDirectory)
     // One transaction with the events: a worker never sees the messages of the
     // past without the record of what was sent or suppressed (I3, SE-1).
     const events = await rebuildIn(client, backup.outboxDelivery)
@@ -3333,6 +3353,100 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
     throw error
   } finally {
     client.release()
+  }
+}
+
+/** The people, groups and memberships of a demo store, in the order of the sign-in page (ID-7). */
+async function readDemoDirectory(client: PoolClient): Promise<DemoDirectoryBackup> {
+  const people = await client.query<DemoDirectoryBackup['people'][number]>(
+    'select id, email, display_name, title, manager_id, disabled from demo_people order by position'
+  )
+  const groups = await client.query<DemoDirectoryBackup['groups'][number]>(
+    'select id, name from demo_groups order by position'
+  )
+  const memberships = await client.query<DemoDirectoryBackup['memberships'][number]>(
+    'select group_id, person_id from demo_memberships order by 1, 2'
+  )
+  return { people: people.rows, groups: groups.rows, memberships: memberships.rows }
+}
+
+/** Put the demo directory of a backup in a store and record that the store is a demo (ID-7). */
+async function writeDemoDirectory(
+  client: PoolClient,
+  directory: DemoDirectoryBackup
+): Promise<void> {
+  await client.query("insert into store_identity (provider) values ('demo') on conflict do nothing")
+  for (const person of directory.people) {
+    await client.query(
+      `insert into demo_people (id, email, display_name, title, manager_id, disabled)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [
+        person.id,
+        person.email,
+        person.display_name,
+        person.title,
+        person.manager_id,
+        person.disabled,
+      ]
+    )
+  }
+  for (const group of directory.groups) {
+    await client.query('insert into demo_groups (id, name) values ($1, $2)', [group.id, group.name])
+  }
+  for (const { group_id, person_id } of directory.memberships) {
+    await client.query('insert into demo_memberships (group_id, person_id) values ($1, $2)', [
+      group_id,
+      person_id,
+    ])
+  }
+}
+
+/** How often a replacement waits again for the requests that still read the old tables. */
+const REPLACE_ATTEMPTS = 20
+
+/**
+ * Put the tables of another schema of this database in the place of the
+ * store's own, in one short transaction (ID-7). A reader sees the old store or
+ * the new one. Only a demo is ever replaced: the log of an installation is
+ * append-only (I4).
+ */
+export async function replaceStore(pool: Pool, schema: string): Promise<void> {
+  const next = escapeIdentifier(schema)
+  for (let attempt = 1; ; attempt += 1) {
+    const client = await pool.connect()
+    try {
+      await client.query('begin')
+      await client.query("set local lock_timeout = '500ms'")
+      const own = await client.query<{ provider: string; schema: string }>(
+        'select provider, current_schema() as schema from store_identity'
+      )
+      if (own.rows[0]?.provider !== 'demo') throw new Error('only the store of a demo is replaced')
+      await takeLogTurn(client)
+      const tables = await client.query<{ name: string }>(
+        'select tablename as name from pg_tables where schemaname = $1 order by 1',
+        [schema]
+      )
+      const names = tables.rows.map((row) => escapeIdentifier(row.name))
+      const live = escapeIdentifier(own.rows[0].schema)
+      await client.query(
+        `drop table if exists ${names.map((name) => `${live}.${name}`).join(', ')} cascade`
+      )
+      for (const name of names) {
+        await client.query(`alter table ${next}.${name} set schema ${live}`)
+      }
+      await client.query(`drop schema ${next} cascade`)
+      await client.query('select pg_notify($1, $2)', [LOG_CHANNEL, '0'])
+      await client.query('commit')
+      return
+    } catch (error) {
+      await client.query('rollback')
+      // Deadlock, lock timeout: a request held a table. The next round finds a gap.
+      const busy = ['40P01', '55P03'].includes((error as { code?: string }).code ?? '')
+      if (!busy || attempt >= REPLACE_ATTEMPTS) throw error
+    } finally {
+      client.release()
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
   }
 }
 

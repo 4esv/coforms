@@ -503,6 +503,9 @@ export async function followLog(hub: Hub, pool: Pool): Promise<() => Promise<voi
   const drain = (): Promise<void> => {
     draining = draining
       .then(async () => {
+        // A demo that started again or came from a backup has another log, which
+        // can be shorter. Its past is not news (ID-7).
+        last = Math.min(last, await hub.deps().head())
         for (const event of await readEventsAfter(pool, last)) {
           last = Math.max(last, event.seq)
           hub.publish(event)

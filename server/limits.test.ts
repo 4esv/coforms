@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { type Config, defaultConfig, loadConfig } from './config.js'
 import { createApp } from './http.js'
 import { clientAddress, createLimiter } from './limits.js'
+import { nextTime } from './worker.js'
 
 // ID-7, ADR 0024: a demo on a public address limits the writes and the tries
 // of its key, for each client and for all of them.
@@ -112,4 +113,10 @@ test('ID-7 a normal installation has no limit; the environment sets one', () => 
   expect(config.limits).toMatchObject({ writes: 60, trustedProxies: ['private', '192.0.2.1'] })
   expect(config.demo.reset).toBe('daily 04:00 UTC')
   expect(() => loadConfig(new Map(), { ...env, COFORMS_DEMO_RESET: 'at night' })).toThrow('daily')
+})
+
+test('ID-7 the daily reset runs at the next time the UTC clock shows', () => {
+  const at = (text: string) => Date.parse(text)
+  expect(nextTime(240, at('2026-12-24T03:59:59Z'))).toBe(at('2026-12-24T04:00:00Z'))
+  expect(nextTime(240, at('2026-12-24T04:00:00Z'))).toBe(at('2026-12-25T04:00:00Z'))
 })
