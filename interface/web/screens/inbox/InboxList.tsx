@@ -88,7 +88,7 @@ function Row(props: {
   const step = humanize(row.currentStep ?? '')
   const others = row.tab === 'others'
   const holder = row.holder ?? row.assignees[0]
-  const person = others ? holder : row.starter
+  const person = others ? holder : row.tab === 'returned' ? undefined : row.starter
   const more = others && row.holder === undefined ? row.assigneeCount - 1 : 0
   const comments = row.newComments ?? 0
   return (
@@ -126,10 +126,12 @@ function Row(props: {
             </span>
           )}
           <span className="truncate">
-            {others
-              ? `With ${person?.displayName ?? 'nobody'}${more > 0 ? ` +${more}` : ''}`
-              : (person?.displayName ?? '')}
-            {` · ${form} · ${step}`}
+            {row.tab === 'returned'
+              ? `${form} · Change and submit again`
+              : others
+                ? `With ${person?.displayName ?? 'nobody'}${more > 0 ? ` +${more}` : ''}`
+                : (person?.displayName ?? '')}
+            {row.tab === 'returned' ? null : ` · ${form} · ${step}`}
           </span>
         </span>
         <span className={css.end}>

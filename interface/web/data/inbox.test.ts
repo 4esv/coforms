@@ -43,7 +43,8 @@ test('VT-1 a request stands under one tab, by what the reader does with it', () 
     ],
     [row('back'), row('with-finance')],
     new Set(['taken']),
-    new Set(['only-me', 'pool', 'back'])
+    new Set(['only-me', 'pool', 'back']),
+    [row('draft', { state: 'draft' }), row('draft-back', { state: 'draft', revisions: 1 })]
   )
   const ids = Object.fromEntries(
     Object.entries(rows).map(([tab, list]) => [tab, list.map((one) => one.id)])
@@ -51,7 +52,7 @@ test('VT-1 a request stands under one tab, by what the reader does with it', () 
   expect(ids).toEqual({
     assigned: ['only-me', 'taken'],
     available: ['pool'],
-    returned: ['back'],
+    returned: ['back', 'draft-back'],
     others: ['with-finance'],
   })
 })

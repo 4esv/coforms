@@ -32,7 +32,8 @@ export function sortInbox(
   waiting: readonly Submission[],
   started: readonly Submission[],
   my: ReadonlySet<string>,
-  free: ReadonlySet<string>
+  free: ReadonlySet<string>,
+  drafts: readonly Submission[] = []
 ): InboxRows {
   const rows: Record<InboxTab, InboxRow[]> = {
     assigned: [],
@@ -53,6 +54,8 @@ export function sortInbox(
           : 'available'
     rows[tab].push({ ...row, tab })
   }
+  // One that came back to its first step is a draft again, and only this reader can go on.
+  for (const row of drafts) if (row.revisions > 0) rows.returned.push({ ...row, tab: 'returned' })
   for (const row of started) if (!mine.has(row.id)) rows.others.push({ ...row, tab: 'others' })
   return rows
 }
@@ -71,11 +74,11 @@ export function useInbox(): Query<Inbox> {
   return useQuery(
     ['inbox', 'rows'],
     async () => {
-      const list = (who: 'assignee' | 'starter') =>
+      const list = (who: 'assignee' | 'starter', state = 'waiting') =>
         listInstances(
           undefined,
           undefined,
-          'waiting',
+          state,
           undefined,
           who === 'starter' ? 'me' : undefined,
           undefined,
@@ -85,16 +88,17 @@ export function useInbox(): Query<Inbox> {
           'asc',
           who === 'assignee' ? 'me' : undefined
         )
-      const [my, free, waiting, started] = await Promise.all([
+      const [my, free, waiting, started, drafts] = await Promise.all([
         readInbox('my'),
         readInbox('available'),
         list('assignee'),
         list('starter'),
+        list('starter', 'draft'),
       ])
       const ids = (items: readonly { readonly instanceId: string }[]) =>
         new Set(items.map((item) => item.instanceId))
       return {
-        rows: sortInbox(me.id, waiting.items, started.items, ids(my), ids(free)),
+        rows: sortInbox(me.id, waiting.items, started.items, ids(my), ids(free), drafts.items),
         more: waiting.nextCursor !== undefined || started.nextCursor !== undefined,
       }
     },
