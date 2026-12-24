@@ -671,6 +671,7 @@ export interface InstanceView {
   readonly outcomes: readonly string[]
   readonly allowedOutcomes: readonly string[]
   readonly transitions?: Transitions
+  readonly commentReaders?: string
   readonly previousSteps: readonly string[]
   readonly notes: readonly Note[]
   readonly withdrawal?: string
@@ -707,10 +708,12 @@ export interface UndoableAction {
 /**
  * One note on the timeline (VT-3, WF-3): the comment that an attributed event records on a
  * step. A send back records one on the step it addresses, and a completion that carries a
- * comment records one on the completed step.
+ * comment records one on the completed step. Every reader of the instance reads it, unless the
+ * step that was decided has `commentReaders: deciders` (ADR 0021).
  */
 export interface Note {
   readonly step: string
+  readonly from?: string
   readonly actor: ActorId
   readonly comment: string
 }

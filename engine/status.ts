@@ -58,6 +58,8 @@ export type Status = {
 export type Note = {
   /** The step that the note sits on (WF-3). */
   readonly step: string
+  /** The step whose decision the note belongs to, when that is another one: a send back (WF-3). */
+  readonly from?: string
   /** Who recorded the note (I14). */
   readonly actor: ActorId
   /** The comment itself (WF-3). */
@@ -143,12 +145,16 @@ export function notesOf(log: Log): readonly Note[] {
 }
 
 /**
- * The notes that one actor may read (VT-3, I8). An actor reads a note when it
- * wrote the note, or when it holds one of the outcome scopes of the note's
- * step (AC-4): a note is the discussion of the people who act on the step, so
- * an actor without the step's outcome scope does not read it. The starter
- * reads a note on the request form, the first step (ADR 0014, S11): a send
- * back to the form addresses the starter, who holds no outcome scope on it.
+ * The notes that one actor may read (VT-3, I8, ADR 0021), of an instance that
+ * they may read. The comment of a decision is part of the decision: "approved
+ * with conditions" says nothing without the conditions, so every reader of the
+ * instance reads it.
+ *
+ * A step with `commentReaders: "deciders"` keeps the comments of its decisions.
+ * Then an actor reads a note when it wrote the note, or when it holds one of
+ * the outcome scopes of the note's step (AC-4). The starter reads a note on the
+ * request form, the first step (ADR 0014, S11): a send back to the form
+ * addresses the starter, who holds no outcome scope on it.
  */
 export function visibleNotes(
   actor: ActorId,
@@ -157,11 +163,20 @@ export function visibleNotes(
   starter?: ActorId
 ): readonly Note[] {
   const requestForm = context.definition.steps[0]?.key
+  const kept = keepsComments(context.definition)
   return notes.filter(
     (note) =>
+      !kept.has(note.from ?? note.step) ||
       note.actor === actor ||
       holdsOutcomeScope(context, note.step) ||
       (starter !== undefined && actor === starter && note.step === requestForm)
+  )
+}
+
+/** The steps that keep the comments of their decisions with the people who decide (VT-3, ADR 0021). */
+export function keepsComments(definition: FlowDefinition): ReadonlySet<string> {
+  return new Set(
+    definition.steps.filter((step) => step.commentReaders === 'deciders').map((step) => step.key)
   )
 }
 
@@ -296,9 +311,11 @@ function readNote(event: Event): Note | undefined {
   if (event.actor === undefined) return undefined
   const comment = event.payload.comment
   if (typeof comment !== 'string') return undefined
-  const step = event.type === STEP_SENT_BACK ? event.payload.to : event.payload.step
+  const back = event.type === STEP_SENT_BACK
+  const step = back ? event.payload.to : event.payload.step
   if (typeof step !== 'string') return undefined
-  return { step, actor: event.actor, comment }
+  const from = back ? event.payload.from : undefined
+  return { step, ...(typeof from === 'string' ? { from } : {}), actor: event.actor, comment }
 }
 
 /** Whether an actor holds one of the outcome scopes of a step (AC-4, I8). */

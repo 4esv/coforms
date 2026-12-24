@@ -650,7 +650,7 @@ test('#48 the read carries the previous steps and the visible send-back note (S1
   const samView = readInstance(SAM, projected(state), context(state, samGrants))
   expect(samView?.previousSteps).toEqual([])
   expect(samView?.notes).toEqual([
-    { step: 'request', actor: OKAFOR, comment: 'Attach your degree audit' },
+    { step: 'request', from: 'review', actor: OKAFOR, comment: 'Attach your degree audit' },
   ])
 
   // The send back to the request form made the instance a draft again (ADR
@@ -660,8 +660,8 @@ test('#48 the read carries the previous steps and the visible send-back note (S1
   expect(readInstance(PRISCILLA, projected(state), context(state, readerGrants))).toBeUndefined()
 
   // Sam submits the revision; Okafor wrote the note, so he reads it too
-  // (VT-3), while Priscilla holds no outcome scope on `request` and reads no
-  // note (I8).
+  // (VT-3), and so does Priscilla, who may read the instance: the step keeps
+  // no comments (ADR 0021).
   const revision = submitInstance(
     projected(state),
     SAM,
@@ -674,11 +674,12 @@ test('#48 the read carries the previous steps and the visible send-back note (S1
   state = apply(revision.operation, state)
   const okaforView = readInstance(OKAFOR, projected(state), context(state, okaforGrants))
   expect(okaforView?.notes).toEqual(samView?.notes)
-  expect(readInstance(PRISCILLA, projected(state), context(state, readerGrants))?.notes).toEqual([])
+  const reader = readInstance(PRISCILLA, projected(state), context(state, readerGrants))
+  expect(reader?.notes).toEqual(samView?.notes)
 
   // The note of the other instance never reaches this instance's read (I4).
   const otherView = readInstance(SAM, projected(state, OTHER_ID), context(state, samGrants))
   expect(otherView?.notes).toEqual([
-    { step: 'request', actor: OKAFOR, comment: 'Another instance note' },
+    { step: 'request', from: 'review', actor: OKAFOR, comment: 'Another instance note' },
   ])
 })

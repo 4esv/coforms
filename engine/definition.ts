@@ -88,6 +88,12 @@ export const RULE_EFFECTS = ['show', 'hide', 'collapse', 'require', 'lock', 'ski
 /** The three takeover settings of a step (AS-3, S10): always, after an idle period, or never. */
 export const TAKEOVER_SETTINGS = ['always', 'after-idle', 'never'] as const
 
+/** The one setting for who reads the comment of a decision (VT-3, ADR 0021): the people who decide on the step. */
+export const COMMENT_READERS = ['deciders'] as const
+
+/** Who reads the comment of a decision, when that is not everybody who reads the submission. */
+export type CommentReaders = (typeof COMMENT_READERS)[number]
+
 /** One takeover setting of a step (AS-3, S10). */
 export type TakeoverSetting = (typeof TAKEOVER_SETTINGS)[number]
 
@@ -185,7 +191,8 @@ export type StepCall = {
  * `takeover` and `idleMinutes` set when an assignee may take over a claimed
  * task (AS-3, S10). `reminderMinutes` and `deadlineMinutes` set the task's
  * reminders and its deadline (SE-3, SE-4, S12), and `escalationTargets` are
- * the targets that the escalation adds (SE-4).
+ * the targets that the escalation adds (SE-4). `commentReaders` keeps the
+ * comments of the step's decisions with the people who decide (VT-3).
  */
 export type FlowStep = {
   /** The named connector queries that the step's completion calls (SE-7). */
@@ -239,6 +246,11 @@ export type FlowStep = {
    * the step names these, records the extra targets for the deadline.
    */
   readonly escalationTargets?: readonly Target[]
+  /**
+   * Who reads the comment of a decision on this step (VT-3, ADR 0021). An
+   * absent setting means everybody who may read the submission.
+   */
+  readonly commentReaders?: CommentReaders
   readonly skipWhen?: JsonValue
   readonly rules?: readonly Rule[]
 }
@@ -632,6 +644,7 @@ function readV2Step(body: unknown): FlowStep {
     reminderMinutes?: number
     deadlineMinutes?: number
     escalationTargets?: readonly Target[]
+    commentReaders?: CommentReaders
     skipWhen?: JsonValue
     rules?: readonly Rule[]
     calls?: readonly StepCall[]
@@ -671,6 +684,8 @@ function readV2Step(body: unknown): FlowStep {
   if (deadlineMinutes !== undefined) step.deadlineMinutes = deadlineMinutes
   const escalationTargets = readEscalationTargets(body.escalationTargets)
   if (escalationTargets !== undefined) step.escalationTargets = escalationTargets
+  const commentReaders = readCommentReaders(body.commentReaders)
+  if (commentReaders !== undefined) step.commentReaders = commentReaders
   if (body.skipWhen !== undefined) step.skipWhen = body.skipWhen as JsonValue
   const rules = readRules(body.rules, fieldKeys, sectionKeys)
   if (rules !== undefined) step.rules = rules
@@ -1005,6 +1020,17 @@ function readTakeover(body: unknown): TakeoverSetting | undefined {
   return body as TakeoverSetting
 }
 
+/** Read who may read the comment of a decision on a step (VT-3, ADR 0021). Absent means every reader. */
+function readCommentReaders(body: unknown): CommentReaders | undefined {
+  if (body === undefined) return undefined
+  if (!COMMENT_READERS.includes(body as CommentReaders)) {
+    throw new Error(
+      `flow definition: ${String(body)} is not a commentReaders setting (VT-3), expected deciders or none`
+    )
+  }
+  return body as CommentReaders
+}
+
 /**
  * Read the optional idle period of an `after-idle` takeover (AS-3, S10). An
  * absent setting means 60 minutes; a present one is a positive number of
@@ -1096,8 +1122,9 @@ function canonicalDefinition(definition: FlowDefinition): JsonValue {
 /**
  * The canonical value of one step: key, targets, then the optional flat
  * fields, sections, visible and editable keys, outcomes, completion policy,
- * transitions in the order of the outcomes, takeover setting, idle period, reminder interval, deadline, escalation targets, skip
- * condition and rules.
+ * transitions in the order of the outcomes, takeover setting, idle period,
+ * reminder interval, deadline, escalation targets, readers of the comments,
+ * skip condition and rules.
  */
 function canonicalStep(step: FlowStep): JsonValue {
   const canonical: Record<string, JsonValue> = {
@@ -1123,6 +1150,7 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.escalationTargets !== undefined) {
     canonical.escalationTargets = step.escalationTargets.map((target) => ({ ...target }))
   }
+  if (step.commentReaders !== undefined) canonical.commentReaders = step.commentReaders
   if (step.skipWhen !== undefined) canonical.skipWhen = canonicalJson(step.skipWhen)
   if (step.rules !== undefined) canonical.rules = step.rules.map(canonicalRule)
   if (step.calls !== undefined) canonical.calls = step.calls.map(canonicalCall)

@@ -29,8 +29,8 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
-import type { Event } from '../engine/operation.js'
-import { SENT_OUTCOME, UNDO_NOTIFICATION } from '../engine/undo.js'
+import type { Event, Log } from '../engine/operation.js'
+import { SENT_OUTCOME, standingEvents, UNDO_NOTIFICATION } from '../engine/undo.js'
 import { humanize, outcomePast } from '../engine/wording.js'
 import { type Config, demoResetTime } from './config.js'
 import { callConnector, egressOf, readConnectors } from './connectors.js'
@@ -50,7 +50,7 @@ import { sweepFiles } from './files.js'
 import { createMailer, type MailEntry, type Mailer, type MailFacts } from './mail.js'
 import { withoutWords } from './message.js'
 import { unwantedMessages } from './notifications.js'
-import { readerOf } from './reader.js'
+import { eventsFor, type Reader, readerOf } from './reader.js'
 import { readRequests } from './requests.js'
 import { syncDirectory } from './sync.js'
 
@@ -429,8 +429,36 @@ async function forReader(pool: Pool, row: OutboxRow): Promise<MailEntry> {
     subject: requests.subjectFor(reader, instanceId),
     answers: requests.emailAnswersFor(reader, instanceId),
     ...(undone === undefined ? {} : { undone }),
+    conditions: conditionsFor(reader, log, instanceId, requests.nameOf),
   }
   return { ...row, facts }
+}
+
+/**
+ * The conditions under which people approved a request, as this reader may read
+ * them (VT-3, I8, ADR 0021): the next person decides on them, and the requester
+ * has to keep them.
+ */
+function conditionsFor(
+  reader: Reader,
+  log: Log,
+  instanceId: string,
+  nameOf: (id: string) => string | undefined
+): readonly string[] {
+  const own = standingEvents(log.filter((event) => event.payload.instanceId === instanceId))
+  const last = new Map(own.map((event) => [String(event.payload.step), event] as const))
+  const set = [...last.values()].filter(
+    ({ payload }) =>
+      typeof payload.comment === 'string' && /condition/.test(String(payload.outcome))
+  )
+  const read = eventsFor(reader, log)
+  return set.flatMap((event) => {
+    const comment = read(event)?.payload.comment
+    const { actor } = event
+    return typeof comment === 'string'
+      ? [`${comment}${actor === undefined ? '' : ` (${nameOf(actor) ?? 'Somebody'})`}`]
+      : []
+  })
 }
 
 /** The undone action as history says it: "Approved at Finance approval". */

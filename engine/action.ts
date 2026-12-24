@@ -388,7 +388,17 @@ export function closeStep(
   // the completion of the last step.
   const outbox = [
     ...(next === undefined
-      ? endMails(instance.starter, entry.result, step, outcome, actor, extra.comment)
+      ? endMails(
+          instance.starter,
+          entry.result,
+          step,
+          outcome,
+          actor,
+          // The comment that ended the instance is for every reader; the others follow the step (VT-3).
+          entry.result === undefined && definitionStep?.commentReaders === 'deciders'
+            ? undefined
+            : extra.comment
+        )
       : []),
     ...(entered === undefined ? [] : assignmentEmails(entered)),
     ...(routed?.alert === undefined ? [] : [routed.alert]),

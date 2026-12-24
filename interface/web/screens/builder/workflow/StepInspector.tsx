@@ -136,6 +136,20 @@ export function StepInspector(props: InspectorProps): ReactNode {
               />
             )}
             <Outcomes {...shared} />
+            <Selector
+              label="Who reads the comment of a decision"
+              isDisabled={shared.locked}
+              value={step.commentReaders === '' ? 'everyone' : step.commentReaders}
+              options={[
+                { value: 'everyone', label: 'Everybody on the request' },
+                { value: 'deciders', label: 'Only the people who decide' },
+              ]}
+              onChange={(value: string | null) =>
+                shared.edit('comment readers', (held) => {
+                  held.commentReaders = value === 'deciders' ? 'deciders' : ''
+                })
+              }
+            />
           </InspectorGroup>
           <InspectorGroup title="Time">
             <Times {...shared} people={props.people} />

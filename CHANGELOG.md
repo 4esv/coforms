@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- The comment of a decision is for everybody who may read the request: the requester and the next people read the conditions of an approval in the page, the timeline, the PDF and the email. A step keeps its comments with the people who decide with `commentReaders: "deciders"`, and the dialog of a decision says who will read the words. Comments of old decisions show too (VT-3, VT-8, SE-2, I8, ADR 0021).
 - `files.dailyMegabytes` (`COFORMS_FILES_DAILY_MEGABYTES`): the most that one person may upload in 24 hours, 1,000 MB unless it is set. A download checks the digest of the file, and an Office document that hides macros behind another ending is refused (FM-1, FM-8, ADR 0031).
 - `GET /api/v1/admin/access?person=&flow=` says what one person may do on one form, each right and each outcome with the grant that gives it, and whether each step goes to them. `GET /api/v1/admin/users/{id}/deactivation` shows what happens to the work of a person who leaves before it happens: the tasks, the ones that nobody else could take, their drafts, forms, teams and reports (AC-1, AC-4, ID-5, I8, I10).
 - `GET /api/v1/admin/mail` lists what became of every email across the requests, with filters for the status, the template, the form, the request, the days and a text, and the count of each status. An administrator reads all of it and the owner of a form the email of that form. `POST /api/v1/admin/mail/{mailId}/resend` sends one again (SE-1, SE-2, I8, I14).

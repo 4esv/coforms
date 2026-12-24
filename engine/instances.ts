@@ -23,6 +23,7 @@ import { nextStep, STEP_CLAIMED, STEP_COMPLETED, withCaptured } from './action.j
 import { authorize } from './authorize.js'
 import { DECIDER_REMOVED, STEP_DECIDED } from './decide.js'
 import {
+  type CommentReaders,
   type ControlType,
   type FlowDefinition,
   type FlowStep,
@@ -182,6 +183,12 @@ export type InstanceView = {
    * it and ask for a comment. Absent when every outcome goes to the next step.
    */
   readonly transitions?: Transitions
+  /**
+   * `deciders` when the step keeps the comments of its decisions with the
+   * people who decide (VT-3, ADR 0021), so the page can say who will read one.
+   * Absent when everybody who may read the instance reads them.
+   */
+  readonly commentReaders?: CommentReaders
   /**
    * The version of the instance that this read reflects (I5, #222). A client
    * sends it back with a completion or a claim, so a stale view is refused at
@@ -521,6 +528,7 @@ function viewForStep(
     allowedOutcomes,
     ...labelsOf(asked, formStep, visible),
     ...(asked?.transitions === undefined ? {} : { transitions: asked.transitions }),
+    ...(asked?.commentReaders === undefined ? {} : { commentReaders: asked.commentReaders }),
     version: current.version ?? 0,
     previousSteps: stepsBefore(context.definition, current.currentStep),
     notes: visibleNotes(

@@ -184,6 +184,10 @@
             "$ref": "#/$defs/target"
           }
         },
+        "commentReaders": {
+          "description": "Who reads the comment of a decision on this step (VT-3, ADR 0021): deciders keeps it with the people who decide on the step. Absent means everybody who may read the submission.",
+          "enum": ["deciders"]
+        },
         "skipWhen": {
           "$ref": "#/$defs/jsonLogic"
         },

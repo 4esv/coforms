@@ -202,6 +202,7 @@ const PARTS: Readonly<Record<string, string>> = {
   escalationTargets: 'Who is told at the deadline',
   takeover: 'Takeover',
   idleMinutes: 'Idle period',
+  commentReaders: 'Who reads the comments',
   undoHours: 'Undo period',
   finalStep: 'Final step',
   anonymous: 'Open without signing in',

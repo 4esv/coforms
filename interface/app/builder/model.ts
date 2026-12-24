@@ -129,6 +129,8 @@ export type BuilderStep = {
   takeover: Takeover
   /** The idle period before an after-idle takeover, in minutes, as typed (AS-3). */
   idleMinutes: string
+  /** Whether only the people who decide read the comments of the decisions (VT-3, ADR 0021). */
+  commentReaders: '' | 'deciders'
   /** Who must decide before the step completes (AS-7): empty for the first, `all`, or a number. */
   completion: string
   /** The comma-separated targets the escalation adds at the deadline (SE-4, S12). */
@@ -278,6 +280,7 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
     'idleMinutes',
     step.takeover === 'after-idle' ? positiveMinutes(step.idleMinutes) : undefined
   )
+  setOrDelete(body, 'commentReaders', nonEmpty(step.commentReaders))
   setOrDelete(body, 'completion', completionOf(step))
   setOrDelete(body, 'escalationTargets', listOrUndefined(step.escalationTargets)?.map(targetOf))
   setOrDelete(body, 'skipWhen', step.skipWhen === undefined ? undefined : treeOf(step.skipWhen))
@@ -409,6 +412,7 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
     deadlineMinutes: minutesOf(step.deadlineMinutes),
     takeover: isTakeover(step.takeover) ? step.takeover : '',
     idleMinutes: minutesOf(step.idleMinutes),
+    commentReaders: step.commentReaders === 'deciders' ? 'deciders' : '',
     completion: readCompletion(step.completion),
     escalationTargets: readTargets(step.escalationTargets, []).join(', '),
     visible: Array.isArray(step.visible) ? step.visible.map(String).join(', ') : '',
@@ -441,6 +445,7 @@ export function defaultStep(index: number): BuilderStep {
     deadlineMinutes: '',
     takeover: '',
     idleMinutes: '',
+    commentReaders: '',
     completion: '',
     escalationTargets: '',
     visible: '',

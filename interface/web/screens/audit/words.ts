@@ -242,6 +242,11 @@ const SETTINGS: Readonly<
     words: (value, names) => targetWords(names)(value),
     none: 'Nobody',
   },
+  commentReaders: {
+    title: (step) => `Who reads the comments of ${step}`,
+    words: () => ['Only the people who decide'],
+    none: 'Everybody on the request',
+  },
   rules: { title: (step) => `Rules of ${step}`, words: ruleWords, none: 'No rules' },
   deadlineMinutes: {
     title: (step) => `Due time of ${step}`,

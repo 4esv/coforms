@@ -99,7 +99,8 @@ export const definitionV1: FlowDefinition = parse(`{
       "targets": [{ "team": "${REGISTRAR_TEAM}" }],
       "outcomes": ["approve", "reject"],
       "takeover": "after-idle",
-      "idleMinutes": 240
+      "idleMinutes": 240,
+      "commentReaders": "deciders"
     }
   ]
 }
@@ -136,7 +137,8 @@ export const definitionV2: FlowDefinition = parse(`{
       "targets": [{ "team": "${REGISTRAR_TEAM}" }],
       "outcomes": ["approve", "reject"],
       "takeover": "after-idle",
-      "idleMinutes": 240
+      "idleMinutes": 240,
+      "commentReaders": "deciders"
     }
   ]
 }

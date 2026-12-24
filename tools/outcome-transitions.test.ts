@@ -416,7 +416,7 @@ test('ADR 0018: an earlier step makes the outcome a send back with its rules (WF
   })
   expect(run.instance).toMatchObject({ currentStep: 'request', submitted: false })
   expect(run.read(SAM)?.notes).toEqual([
-    { step: 'request', actor: LEE, comment: 'Split the order' },
+    { step: 'request', from: 'finance', actor: LEE, comment: 'Split the order' },
   ])
   run.submit()
   expect(run.instance.currentStep).toBe('lead')

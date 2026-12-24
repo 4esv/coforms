@@ -429,6 +429,14 @@ function ofStep(
         key: `${key} takeover`,
         words: `${name}: ${TAKEOVER[step.takeover] ?? 'take over changed'}`,
       }
+    case 'commentReaders':
+      return {
+        ...base,
+        words:
+          step.commentReaders === ''
+            ? `Everybody on the request reads the comments of ${name}`
+            : `Only the people who decide read the comments of ${name}`,
+      }
     case 'label':
       return { ...base, words: `${quoted(stepName(held))} is now called ${quoted(name)}` }
     case 'outcomeLabels':

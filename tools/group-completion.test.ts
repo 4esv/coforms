@@ -337,15 +337,23 @@ test('#293 the deciders are fixed when the instance enters the step (I13, ADR 00
 })
 
 test('#293 a decision comment follows the rule of the notes (VT-3, I8)', () => {
-  const run = new Run(flowOf('all'))
-  run.try(ANA, 'approve', 'the budget is thin')
-  const comment = (actor: string, grants: readonly Grant[]) => {
-    const context = { flow: SLUG, definition: run.definition, log: run.state.log, grants }
-    return readInstance(actor, run.instance, context)?.tracker[1]?.decisions?.[0]?.comment
+  const read = (extra: Record<string, unknown>) => {
+    const run = new Run(flowOf('all', extra))
+    run.try(ANA, 'approve', 'the budget is thin')
+    return (actor: string, grants: readonly Grant[]) => {
+      const context = { flow: SLUG, definition: run.definition, log: run.state.log, grants }
+      const view = readInstance(actor, run.instance, context)
+      return [view?.commentReaders, view?.tracker[1]?.decisions?.[0]?.comment]
+    }
   }
-  expect(comment(SAM, [])).toBeUndefined()
-  expect(comment(LEE, DECIDER)).toBe('the budget is thin')
-  expect(comment(ANA, [])).toBe('the budget is thin')
+  // The comment of a decision is part of it, so everybody on the request reads it (ADR 0021).
+  const open = read({})
+  expect(open(SAM, [])).toEqual([undefined, 'the budget is thin'])
+  expect(open(LEE, DECIDER)).toEqual([undefined, 'the budget is thin'])
+  const kept = read({ commentReaders: 'deciders' })
+  expect(kept(SAM, [])).toEqual(['deciders', undefined])
+  expect(kept(LEE, DECIDER)).toEqual(['deciders', 'the budget is thin'])
+  expect(kept(ANA, [])).toEqual(['deciders', 'the budget is thin'])
 })
 
 test('#293 a person undoes their own decision while the step is open, under later ones too (WF-5)', () => {

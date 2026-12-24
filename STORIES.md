@@ -559,7 +559,7 @@ coforms instance show <id>
 
 - The status line shows the difference between "Waiting to be opened" and "Opened, in progress".
 - Skipped steps show the reason.
-- Sam sees the status. He does not see the notes of other people or restricted fields.
+- Sam sees the status. He does not see restricted fields, nor the notes of a step that keeps them with the people who decide.
 
 **Measures.** In the pilot, "Where is it?" support requests decrease by 80% from the baseline.
 

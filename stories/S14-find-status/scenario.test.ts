@@ -148,7 +148,7 @@ test('#51 the S14 golden path runs in api, cli and dry mode, and the status tell
   expect(samView.values).toEqual([])
   const okaforView = visibleTo(OKAFOR, end, contextFor(OKAFOR, log), [guarded])
   expect(okaforView.notes).toEqual([
-    { step: ADVISOR_STEP, actor: JORDAN, comment: SEND_BACK_COMMENT },
+    { step: ADVISOR_STEP, from: REGISTRAR_STEP, actor: JORDAN, comment: SEND_BACK_COMMENT },
   ])
   expect(okaforView.values).toEqual([])
   const priyaView = visibleTo(PRIYA, end, contextFor(PRIYA, log), [guarded])

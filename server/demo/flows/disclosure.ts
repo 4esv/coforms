@@ -147,6 +147,8 @@ export const disclosure_: DemoFlow = {
         outcomes: ['approve', 'reject', 'send_back'],
         transitions: NOT_PERMITTED,
         completion: { count: 3 },
+        // What the members write to each other about a colleague stays with them (VT-3).
+        commentReaders: 'deciders',
         reminderMinutes: 3 * DAY,
         deadlineMinutes: 14 * DAY,
       },

@@ -78,6 +78,8 @@ export type MailFacts = {
   readonly outcomeLabels?: Readonly<Record<string, string>>
   /** The answers that the form sends along, already in words (`emailFields`). */
   readonly answers?: readonly (readonly [label: string, value: string])[]
+  /** The conditions that a decision set, for the people who have to keep them (VT-3, ADR 0021). */
+  readonly conditions?: readonly string[]
   /** What the undone action was, when the reader may know it (S16). */
   readonly undone?: string
 }
@@ -169,7 +171,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
     dueAt === undefined
       ? []
       : [[dueAt < site.now ? 'Was due' : 'Due', fullTime(dueAt, site.timeZone)]]
-  const basics: Rows = [
+  const basics: (readonly [string, string])[] = [
     ...(starter === undefined || own ? [] : ([['Requester', starter]] as const)),
     // Without a subject of its own the request has the title of the form already.
     ...(form === undefined || facts.subject === undefined || facts.subject === form
@@ -178,6 +180,9 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
   ]
   const answers = facts.answers ?? []
   const choices: Rows = verbs.length < 2 ? [] : [['You can', listed(verbs)]]
+  if (facts.conditions !== undefined && facts.conditions.length > 0) {
+    basics.push(['Conditions', facts.conditions.join('; ')])
+  }
   /** For the one who has to act: everything that helps to decide. */
   const task: Rows = [...basics, ...answers, ...dueRow, ...choices]
 

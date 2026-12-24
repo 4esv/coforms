@@ -78,6 +78,15 @@ test('#240 SE-2 the email of a task says who asks for what, by when, and why it 
   )
 })
 
+test('SE-2 VT-3 the requester and the next person read the conditions of an approval', () => {
+  const conditions = ['Order the ones with a back rest. (William Achterberg)']
+  for (const effect of [ASSIGNMENT_EMAIL, COMPLETED_NOTIFICATION]) {
+    const { html, text } = mailOf(effect, { facts: { ...FACTS, conditions } })
+    expect(text).toMatch(/Conditions: +Order the ones with a back rest\. \(William Achterberg\)/)
+    expect(html).toContain('Order the ones with a back rest.')
+  }
+})
+
 test('SE-2 both bodies hold the same facts', () => {
   const { html, text } = mailOf(SENT_BACK_NOTIFICATION, {
     payload: { to: 'steven', step: 'request', comment: 'Add the grade' },

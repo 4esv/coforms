@@ -78,6 +78,7 @@ beforeAll(async () => {
         fields: [field('text', 'summary'), ...review],
         editable: ['verdict', 'price', 'evidence'],
         outcomes: ['approve', 'reject', 'send_back'],
+        commentReaders: 'deciders',
       }),
       step('panel', {
         targets: [{ user: james.id }, { user: priya.id }],
@@ -246,8 +247,19 @@ async function found(who: DemoPerson, words: readonly string[]): Promise<readonl
   return leaks
 }
 
-test('I8 ADR 0021 the starter reads nothing of a step that is not theirs, by any way', async () => {
-  expect(await found(people.monica, [...REVIEW, INSIDE, PANEL])).toEqual([])
+test('I8 ADR 0021 the starter reads no answer of a step that is not theirs, and no comment that a step keeps', async () => {
+  expect(await found(people.monica, [...REVIEW, INSIDE])).toEqual([])
+})
+
+test('VT-3 ADR 0021 everybody on the request reads the comment of a decision', async () => {
+  for (const who of [people.monica, people.priya, people.james]) {
+    const places = await found(who, [PANEL])
+    for (const way of [`/instances/${id}`, `/instances/${id}/pdf`, `/instances/${id}/timeline`]) {
+      expect(places, way).toContain(`${way}: ${PANEL}`)
+    }
+  }
+  const { commentReaders } = await people.priya.get<InstanceView>(`/instances/${id}`)
+  expect(commentReaders).toBeUndefined()
 })
 
 test('I8 ADR 0021 a later approver reads no answer, file or note of the step before', async () => {
