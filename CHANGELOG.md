@@ -121,6 +121,7 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 
 ### Changed
 
+- One truth on every page: a request says first whose turn it is and until when, a step that was left out says for whom it is, and what changed after a return stands above the form. A report says one figure for a step in its sentence, its chart and its table, and each number opens exactly the requests that it counts. The bell counts requests with news and leaves work to the Inbox, and there is one place to choose a form (VT-1, VT-9, VT-11, WF-1, WF-3, ADR 0025).
 - The interface is designed for a phone first: Home, Forms, Submissions, People and Activity in a bar at the bottom, or at the side on a wide screen, and a move between pages does not load the document again. Users, groups and teams are tabs of People; the change feed, the Unroutable queue and the email templates are tabs of Activity, shown to those whose grants open them (#290, RT-1, I8, A9).
 - A submission shows its number and its route as a set of sheets, one colour for each step: who acted, when, what they chose, who the open step waits for, and the form of the open step on its sheet (#290, VT-2, VT-3, VT-5, S14).
 - The status of a submission reads as a sentence, "Waiting for Owen Trask or you.", dates are short and in the reader's own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).
