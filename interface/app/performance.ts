@@ -57,7 +57,7 @@ function parts(ms: number): readonly [number, string] {
   if (ms < 90 * MINUTE) return [Math.round(ms / MINUTE), 'minute']
   if (ms < 2 * DAY) return [Math.round(ms / HOUR), 'hour']
   const days = ms / DAY
-  return [days < 10 ? Math.round(days * 10) / 10 : Math.round(days), 'day']
+  return [days < 30 ? Math.round(days * 10) / 10 : Math.round(days), 'day']
 }
 
 /** Several lengths of time as one phrase: "5 hours, 2 and 2.3 days". */
@@ -196,7 +196,7 @@ function middleOf(times: PerformanceTimes): number {
 
 const STEPS = [HOUR, 2 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 5 * DAY, 10 * DAY, 20 * DAY]
 
-/** Round marks on a scale of time from zero, at most five of them. */
+/** Round marks on a scale of time from zero, about five of them. The last one leaves room for its label. */
 export function timeTicks(
   total: number
 ): readonly { readonly at: number; readonly label: string }[] {
@@ -205,7 +205,7 @@ export function timeTicks(
     [...small, ...STEPS].find((step) => total / step <= 5) ??
     Math.ceil(total / (5 * 50 * DAY)) * 50 * DAY
   const ticks = [{ at: 0, label: '0' }]
-  for (let at = every; at <= total; at += every) {
+  for (let at = every; at <= total * 0.88; at += every) {
     // Whole days say more than 48 hours on a scale that counts in days.
     const label =
       every % DAY === 0

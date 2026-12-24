@@ -4702,7 +4702,7 @@ components:
           description: The submissions of the whole flow that run on it, in any period.
     FlowPerformance:
       type: object
-      required: [slug, version, versions, from, to, totals, weeks, steps, people]
+      required: [slug, version, versions, partial, from, to, totals, weeks, steps, people]
       properties:
         slug:
           type: string
@@ -4716,6 +4716,9 @@ components:
           description: The versions that submissions run on, the newest first.
           items:
             $ref: '#/components/schemas/PerformanceVersion'
+        partial:
+          type: boolean
+          description: Whether the principal does not hold `instance.read` on the flow, so the numbers cover only the submissions they started or act on.
         from:
           type: integer
           description: The start of the period.

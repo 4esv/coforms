@@ -1144,6 +1144,7 @@ export interface FlowPerformance {
   readonly title?: string
   readonly version: number
   readonly versions: readonly PerformanceVersion[]
+  readonly partial: boolean
   readonly from: number
   readonly to: number
   readonly totals: PerformanceTotals

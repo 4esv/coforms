@@ -4,7 +4,7 @@
 // (engine/performance.ts); this module adds the names people know (A9).
 
 import type { Pool } from 'pg'
-import type { Grant } from '../engine/authorize.js'
+import { authorize, type Grant } from '../engine/authorize.js'
 import { type BoardRow, matchesFilter, sortRows } from '../engine/board.js'
 import { fieldsOf, type JsonValue } from '../engine/definition.js'
 import { type Cell, csvLine, exportedValues, valueCell } from '../engine/export.js'
@@ -122,6 +122,7 @@ export async function readFlowPerformance(
       versions: [...versions]
         .map(([version, count]) => ({ version, submissions: count }))
         .sort((a, b) => b.version - a.version),
+      partial: !authorize(read.grants, 'instance.read', `flow:${slug}`),
       ...numbers,
       // By name, so the order says nothing about who carries most.
       people: people
