@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- A person can remind the people that a request waits for: a `task.reminded@1` intent sends each of them the reminder email with an optional comment. The requester and the owner of the form may, once in four hours for each step (VT-13, SE-2, ADR 0029).
+- `POST /api/v1/bulk` applies one action, `claim`, `release`, `approve`, `reassign` or `remind`, to up to 100 requests. Each is authorized, decided and answered on its own, and an approval of a free task claims and answers it in one write or does neither (VT-13, I1, I2, I5, I8, ADR 0029).
 - Saved views of the request list on the server: `GET`, `POST`, `PUT` and `DELETE /api/v1/views` keep a name, filters, columns and an order, private or shared with a team. Each change is attributed on the log, and a view shows each person only what they may read (VT-12, I8, I14, ADR 0028).
 - Notifications in the product: `GET /api/v1/notifications` lists what a person was told, with the unread count, and the realtime channel says when it changed, to that person only. They are read from the events and the outbox, so the list and the email name the same people. `PUT /api/v1/me/preferences` turns the product or the email off for a kind, as an attributed change, and the worker sends no email that its reader turned off. An upgrade marks the history as read (VT-11, SE-1, RT-1, I8, I10, I14, ADR 0027).
 - `GET /api/v1/search` finds requests by number, subject and requester, forms by title, and people for a reader of the directory, at most eight of each. It searches only what the caller may read and never says that something else exists (VT-10, I8, ID-6).

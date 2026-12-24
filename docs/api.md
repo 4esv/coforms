@@ -77,12 +77,23 @@ Every change is one operation that the server appends to the log. `type` names w
 | `step.completed@1` | `instanceId`, `version`, `outcome`, `values` |
 | `step.decided@1` | `instanceId`, `version`, `outcome`, `comment` |
 | `step.sent-back@1` | `instanceId`, `version`, `to`, `comment` |
+| `task.reminded@1` | `instanceId`, `comment` |
 
 You choose the `id` of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. `version` is the version of the submission you read, so nobody acts on an old view.
 
 The answer is the event. A refusal has an `error` with the reason: `400` when the operation cannot be read, `403` when a scope is missing, and `409` when the view is stale or the form is not valid, for example `step request: total must be a number (FM-4)`.
 
 A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000 fields. The time of an operation is never ahead of the server: a later one is recorded as now.
+
+### Many requests at once
+
+`POST /api/v1/bulk` applies one intent to up to 100 requests:
+
+```json
+{ "id": "0199-a1", "requests": ["REQ-1042", "REQ-1043"], "intent": { "type": "approve" }, "seq": 812 }
+```
+
+The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason`) and `remind`. The answer is `200` with a result for each request, because each one is decided alone. With `seq`, the position that the list answered, a request that somebody changed after you read it answers `409`. Send the same `id` again after a lost answer.
 
 ## Reads
 

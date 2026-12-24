@@ -28,6 +28,17 @@ export type Door = {
     person: string,
     change: { readonly seq: number; readonly eventType: string }
   ) => void
+  /**
+   * Decide and append one intent on the path of `POST /api/v1/operations`, for a
+   * caller who came in through `enter`. An intent `before` it on the same
+   * request lands with it, or neither does (I2).
+   */
+  readonly apply: (
+    c: Context,
+    principal: Principal,
+    intent: Record<string, unknown>,
+    before?: Record<string, unknown>
+  ) => Promise<Response>
   /** The JSON object of a body, or undefined. */
   readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
 }

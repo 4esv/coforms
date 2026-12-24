@@ -78,6 +78,7 @@ import {
   type OperationDeps,
 } from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
+import { TASK_REMINDED } from '../engine/remind.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
@@ -103,6 +104,7 @@ import {
   readFlowBoard,
   readOpenWork,
 } from './board.js'
+import { mountBulk } from './bulk.js'
 import {
   type CountedInstance,
   markSeen,
@@ -118,6 +120,7 @@ import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
   type AppendBasis,
   appendOperation,
+  appendOperations,
   basisOf,
   clearedSeedIds,
   createBrowserSession,
@@ -230,6 +233,8 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
   // A comment routes nothing, but who reads it follows the live teams and groups (VT-8, AS-4).
   COMMENT_ADDED,
   COMMENT_CORRECTED,
+  // A reminder routes nothing either, and it goes to the people of now (VT-13, AS-4).
+  TASK_REMINDED,
 ])
 
 /**
@@ -1770,11 +1775,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     },
     mayReadFlow,
     tell: hub.tell,
+    apply: (c, principal, intent, before) =>
+      serveOperation(c, pool, config, { principal }, intent, before),
     body: readJsonObject,
   }
   mountSearch(app, door)
   mountNotifications(app, door)
   mountViews(app, door)
+  mountBulk(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 
@@ -1824,8 +1832,9 @@ async function serveOperation(
   c: Context,
   pool: Pool,
   config: Config,
-  auth: Auth,
-  body: Record<string, unknown>
+  auth: Pick<Auth, 'principal'>,
+  body: Record<string, unknown>,
+  before?: Record<string, unknown>
 ) {
   // A retry of an applied intent is the same change (I1, #256): the server
   // answers the event the log holds and resolves nothing again, so a client
@@ -1887,36 +1896,51 @@ async function serveOperation(
       const landed = log.find((event) => event.operationId === body.id)
       if (landed !== undefined) return retried(c, landed, auth)
     }
-    const resolved = resolveClientOperation(
-      {
-        sources,
-        log,
-        principal: auth.principal,
-        grants: grantsFor(log, auth.principal),
-        resolver: (starter, data) =>
-          resolverFor(starter, data, teamMembers, groupMembers, directory),
-        now: () => Date.now(),
-        ...(person === undefined ? {} : { person }),
-      },
-      intent
-    )
-    if ('error' in resolved) {
-      return c.json(
-        { error: resolved.error, ...('errors' in resolved ? { errors: resolved.errors } : {}) },
-        resolved.status
+    // An intent that goes `before` this one, as the claim before an approval,
+    // is decided first and this one on what it leaves. Both land or neither (I2).
+    const operations: Operation[] = []
+    let decided = log
+    for (const one of before === undefined ? [intent] : [before, intent]) {
+      const resolved = resolveClientOperation(
+        {
+          sources,
+          log: decided,
+          principal: auth.principal,
+          grants: grantsFor(decided, auth.principal),
+          resolver: (starter, data) =>
+            resolverFor(starter, data, teamMembers, groupMembers, directory),
+          now: () => Date.now(),
+          ...(person === undefined ? {} : { person }),
+        },
+        one
       )
+      if ('error' in resolved) {
+        return c.json(
+          { error: resolved.error, ...('errors' in resolved ? { errors: resolved.errors } : {}) },
+          resolved.status
+        )
+      }
+      operations.push(resolved.operation)
+      if (one !== intent) decided = withOperation(decided, resolved.operation)
     }
     try {
-      await appendOperation(pool, resolved.operation, basisOf(log, acted))
+      await appendOperations(pool, operations, basisOf(log, acted))
     } catch (error) {
       if (error instanceof StaleBasis) continue
       throw error
     }
-    const event = await readEventByOperation(pool, resolved.operation.id)
+    const event = await readEventByOperation(pool, body.id)
     if (event === undefined) throw new Error('the appended event is missing from the log (I4)')
     return c.json(event, 201)
   }
   return c.json({ error: 'the instance keeps changing, refresh and retry' }, 409)
+}
+
+/** The log as it would be with one more operation, for the decision that follows it. */
+function withOperation(log: Log, operation: Operation): Log {
+  const { id, type, at, actor, payload } = operation
+  const seq = (log.at(-1)?.seq ?? 0) + 1
+  return [...log, { seq, operationId: id, type, at, actor, payload }]
 }
 
 /** The intent with the id of the request that it names by number (ADR 0026). A start names a new id. */
@@ -1959,7 +1983,7 @@ function formOf(
 }
 
 /** The event a retry finds. The id of another person's operation is refused: their event is not for this one (I8). */
-function retried(c: Context, event: Event, auth: Auth) {
+function retried(c: Context, event: Event, auth: Pick<Auth, 'principal'>) {
   return event.actor === auth.principal.id
     ? c.json(event, 201)
     : c.json({ error: 'the operation id is taken; make a new one (I1)' }, 409)
@@ -2036,7 +2060,8 @@ function routingStarters(
   body: Record<string, unknown>,
   actor: string
 ): readonly (string | undefined)[] {
-  if (body.type === STEP_CLAIMED || COMMENT_TYPES.has(String(body.type))) return []
+  if (body.type === STEP_CLAIMED || body.type === TASK_REMINDED) return []
+  if (COMMENT_TYPES.has(String(body.type))) return []
   if (body.type === INSTANCE_STARTED) return [actor]
   const payload = isRecord(body.payload) ? body.payload : {}
   const instanceId = payload.instanceId

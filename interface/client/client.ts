@@ -1526,6 +1526,45 @@ export interface SavedView {
   readonly updatedAt: number
 }
 
+export interface BulkAction {
+  readonly id: string
+  readonly requests: readonly string[]
+  readonly intent: BulkIntent
+  readonly seq?: number
+}
+
+export interface BulkIntent {
+  readonly type: string
+  readonly to?: ActorId
+  readonly reason?: string
+  readonly comment?: string
+}
+
+export interface BulkResult {
+  readonly results: readonly BulkOutcome[]
+  readonly applied: number
+  readonly refused: number
+}
+
+export interface BulkOutcome {
+  readonly request: string
+  readonly instanceId?: string
+  readonly number?: string
+  readonly ok: boolean
+  readonly status: number
+  readonly error?: string
+  readonly errors?: readonly FieldError[]
+}
+
+/**
+ * The payload of a `task.reminded@1` intent (VT-13): ask the people that the open step waits
+ * for to look at the request.
+ */
+export interface ReminderIntent {
+  readonly instanceId: string
+  readonly comment?: string
+}
+
 export interface ClientConfig {
   readonly baseUrl: string
   readonly token: string
@@ -1596,6 +1635,17 @@ export async function appendOperation(operation: Operation): Promise<Event> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as Event
+}
+
+export async function applyBulk(bulkAction: BulkAction): Promise<BulkResult> {
+  const url = `${configured().baseUrl}/api/v1/bulk`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(bulkAction),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as BulkResult
 }
 
 export function authCallbackUrl(code: string, state: string): string {

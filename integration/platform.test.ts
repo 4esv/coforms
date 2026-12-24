@@ -382,3 +382,100 @@ test('VT-12 I8 I14 a view is private until its owner shares it with a team', asy
   )
   expect(changes).toEqual(['saved', 'saved', 'deleted'].map((what) => `${beatriz.id}\t${what}`))
 })
+
+type Bulk = {
+  results: { request: string; number?: string; ok: boolean; status: number; error?: string }[]
+  applied: number
+  refused: number
+}
+
+test('VT-13 I1 I2 I8 each request of a bulk action is decided on its own', async () => {
+  // The first one costs so much that it goes on to finance.
+  const dear = { transport: 500, lodging: 300, total: 800, quote: 'quote.pdf' }
+  const [one, two, sent] = [await travel(arjun, dear), await travel(arjun), await travel(arjun)]
+  const his = await travel(kofi)
+  const { number } = await arjun.get<View>(`/instances/${two}`)
+  const events = (id: string) =>
+    museum.sql(`select type from events where payload->>'instanceId' = '${id}' order by seq`)
+  const bulk = async (by: Visitor, requests: string[], intent: object, more: object = {}) => {
+    const body = { id: randomUUID(), requests, intent, ...more }
+    const answer = await by.call<Bulk>('POST', '/bulk', body)
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200)
+    return { body, ...answer.body }
+  }
+  const back = await owen.act('step.claimed@1', { instanceId: sent, expectedVersion: 1 })
+  expect(back.status).toBe(201)
+  const { seq } = back.body
+  const approve = await bulk(owen, [one, number, his, 'REQ-999999', sent], { type: 'approve' })
+  expect(approve.results.map(({ ok, status }) => [ok, status])).toEqual([
+    [true, 201],
+    [true, 201],
+    [false, 404],
+    [false, 404],
+    [true, 201],
+  ])
+  expect(approve).toMatchObject({ applied: 3, refused: 2 })
+  expect(approve.results[1]).toMatchObject({ request: number, number })
+  // What Owen may not read and what nobody made give the same answer (I8).
+  expect(approve.results[2]?.error).toBe(approve.results[3]?.error)
+  for (const id of [one, two, sent]) {
+    expect(events(id).slice(-2)).toEqual(['step.claimed@1', 'step.completed@1'])
+  }
+
+  // The same action again changes nothing (I1).
+  const before = [one, two, sent].map(events)
+  const again = await owen.call<Bulk>('POST', '/bulk', approve.body)
+  expect(again.body).toMatchObject({ applied: 3, refused: 2 })
+  expect([one, two, sent].map(events)).toEqual(before)
+
+  // Finance must fill in a budget code. The approval is refused, and no claim is left behind (I2).
+  const beatriz = await museum.as('Beatriz Navarro')
+  const refused = await bulk(beatriz, [one], { type: 'approve' })
+  expect(refused.results[0], JSON.stringify(refused.results)).toMatchObject({
+    ok: false,
+    status: 409,
+  })
+  expect(events(one)).toEqual(before[0])
+
+  // Somebody acted on it after the list was read (I5).
+  const stale = await bulk(beatriz, [one], { type: 'claim' }, { seq: seq - 1 })
+  expect(stale.results[0]).toMatchObject({ ok: false, status: 409 })
+  expect((await bulk(beatriz, [one], { type: 'claim' })).applied).toBe(1)
+  const reassign = { type: 'reassign', to: kofi.id, reason: 'On leave' }
+  expect((await bulk(arjun, [one], reassign)).results[0]).toMatchObject({ status: 403 })
+  expect((await bulk(await museum.as('admin@demo.local'), [one], reassign)).applied).toBe(1)
+  // Kofi holds it now, so he gives it back and Beatriz cannot.
+  expect((await bulk(beatriz, [one], { type: 'release' })).results[0]).toMatchObject({
+    status: 403,
+  })
+  expect((await bulk(kofi, [one], { type: 'release' })).applied).toBe(1)
+
+  for (const wrong of [
+    { requests: [], intent: { type: 'claim' } },
+    { requests: Array(101).fill(one), intent: { type: 'claim' } },
+    { requests: [one], intent: { type: 'delete' } },
+    { requests: [one], intent: { type: 'reassign' } },
+  ]) {
+    expect((await owen.call('POST', '/bulk', { id: 'x', ...wrong })).status).toBe(400)
+  }
+})
+
+test('VT-13 the requester reminds the people that a request waits for, once in a while', async () => {
+  const id = await travel(arjun, { destination: 'Oslo' })
+  const remind = (by: Visitor) =>
+    by.act('task.reminded@1', { instanceId: id, comment: 'The fare goes up on Friday' })
+  expect((await remind(owen)).status).toBe(403)
+  expect((await remind(arjun)).status).toBe(201)
+  expect((await remind(arjun)).status).toBe(409)
+  expect((await notices(owen)).items[0]).toMatchObject({
+    kind: 'reminder',
+    comment: 'The fare goes up on Friday',
+    request: { id },
+    actor: { displayName: 'Arjun Pillai' },
+  })
+  expect(
+    museum.sql(
+      `select count(*) from outbox where instance_id = '${id}' and effect = 'send-reminder'`
+    )
+  ).toEqual(['1'])
+})
