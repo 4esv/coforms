@@ -360,10 +360,14 @@ test('#264 S02 a preset grants scopes only, the panel answers who can approve, a
     await jordanPage.locator('[data-outcome="send_back"]').waitFor({ timeout: 30_000 })
     expect(await jordanPage.locator('[data-outcome]').count(), 'Send back alone').toBe(1)
     expect(await jordanPage.locator('[data-outcome="approve"]').count()).toBe(0)
-    const held = await apiJson<{ version: number; allowedOutcomes: string[] }>(
-      jordan.token,
-      `/api/v1/instances/${instanceId}`
-    )
+    // The buttons stand before the claim too, so the read waits until it landed.
+    const read = () =>
+      apiJson<{ version: number; allowedOutcomes: string[]; status: { holder?: string } }>(
+        jordan.token,
+        `/api/v1/instances/${instanceId}`
+      )
+    await expect.poll(async () => (await read()).status.holder, { timeout: 30_000 }).toBe(jordan.id)
+    const held = await read()
     expect(held.allowedOutcomes).toEqual(['send_back'])
     const approve = await post(jordan, 'step.completed@1', {
       instanceId,
