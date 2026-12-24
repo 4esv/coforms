@@ -129,6 +129,14 @@ export type Purchase = {
   readonly paper?: Paper
 }
 
+/** What the purchase calls its steps, by their keys. The one place that names them. */
+export const STEP = {
+  department: 'Manager',
+  procurement: 'Procurement',
+  finance: 'Finance',
+  executive: 'Vice President',
+} as const
+
 /** A small purchase: the department and procurement decide on it, finance does not. */
 export const chairs = (title: string): Purchase => ({
   title,

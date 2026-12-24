@@ -14,6 +14,7 @@ import {
   openCampus,
   type Person,
   quotation,
+  STEP,
 } from './journey.js'
 
 // S06, S09, S11, S14, S15, S18, FM-8, VT-8, VT-9, ADR 0025: one purchase from
@@ -70,7 +71,9 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
     // Four lines make a total of their own beside the one that the person writes.
     expect(await words(form.rowsTotal)).toContain('117,850')
     // Above the limits finance and the vice president stand in the route.
-    expect(await words(form.route)).toMatch(/Finance approval.*Executive approval/)
+    expect(await words(form.route)).toMatch(
+      new RegExp(`${STEP.department}.*${STEP.procurement}.*${STEP.finance}.*${STEP.executive}`)
+    )
     await form.missing().then((left) => expect(left, 'the quotation is required now').toBe(1))
     await act(
       monica,
@@ -372,7 +375,7 @@ test('S18 WF-2 a refusal says why to the person who asked', async () => {
       async () => undefined,
       () => own.becomes('rejected')
     )
-    await own.banner(/^Rejected by Diane Kaplan at Department approval/).waitFor()
+    await own.banner(new RegExp(`^Rejected by Diane Kaplan at ${STEP.department}`)).waitFor()
     await own.banner(reason).waitFor()
     const notes = bell(monica.page)
     await act(

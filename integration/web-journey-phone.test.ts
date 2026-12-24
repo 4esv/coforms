@@ -1,7 +1,7 @@
 import type { Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { inboxScreen } from '../tools/ui/inbox.js'
-import { SHOWS, words } from '../tools/ui/parts.js'
+import { SHOWS } from '../tools/ui/parts.js'
 import { type Campus, chairs, filePurchase, openCampus, PHONE } from './journey.js'
 
 // S07, S09, RT-4, I2, I15, ADR 0025: an approver on a phone, on a connection
@@ -126,6 +126,7 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       expect(said.filter((line) => line.includes('Diane Kaplan'))).toHaveLength(1)
     }
     // Her words are with the decision, for the people who decide at the step (ADR 0021).
+    await page.getByRole('button', { name: 'Inbox', exact: true }).tap()
     await page.getByRole('link', { name: 'Requests' }).first().tap()
     await page.getByRole('link', { name: first.title }).first().tap()
     await request.show('activity')

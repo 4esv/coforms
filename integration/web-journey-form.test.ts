@@ -4,7 +4,7 @@ import { inboxScreen } from '../tools/ui/inbox.js'
 import { newRequestScreen } from '../tools/ui/new-request.js'
 import { words } from '../tools/ui/parts.js'
 import { requestScreen } from '../tools/ui/request.js'
-import { type Campus, chairs, filePurchase, fillPurchase, openCampus } from './journey.js'
+import { type Campus, chairs, filePurchase, fillPurchase, openCampus, STEP } from './journey.js'
 
 // S01, S03, S04, FM-5, RT-2, ADR 0025: two people edit one form at the same
 // time and publish it. A new request takes the new route, an open one keeps its own.
@@ -49,7 +49,7 @@ test('S04 FM-5 two people change a form together, and an open request keeps its 
       act(
         eric,
         'adds a step',
-        () => workflow.addStepAfter('Department approval', 'Budget check'),
+        () => workflow.addStepAfter(STEP.department, 'Budget check'),
         () => workflow.step('budget_check').waitFor()
       ),
       act(
@@ -91,7 +91,9 @@ test('S04 FM-5 two people change a form together, and an open request keeps its 
     const form = newRequestScreen(monica.page, origin)
     await form.begin('Purchase requisition')
     await form.row('delivery_location').getByText('Building and room').first().waitFor()
-    expect(await words(form.route)).toMatch(/Department approval.*Budget check.*Procurement review/)
+    expect(await words(form.route)).toMatch(
+      new RegExp(`${STEP.department}.*Budget check.*${STEP.procurement}`)
+    )
     await fillPurchase(form, after)
     await form.toReview()
     await form.submit()
@@ -99,7 +101,7 @@ test('S04 FM-5 two people change a form together, and an open request keeps its 
     const diane = await enter('Diane Kaplan')
     const inbox = inboxScreen(diane.page, origin)
     for (const [what, next] of [
-      [before, 'Procurement review'],
+      [before, STEP.procurement],
       [after, 'Budget check'],
     ] as const) {
       await inbox.about(what.title).click()
@@ -118,7 +120,7 @@ test('S04 FM-5 two people change a form together, and an open request keeps its 
       linda,
       'approves at the new step',
       () => desk.request.decide('approve'),
-      () => desk.result.getByText(/Next step: Procurement review/).waitFor()
+      () => desk.result.getByText(new RegExp(`Next step: ${STEP.procurement}`)).waitFor()
     )
     expect(await desk.about(before.title).count(), 'the older request never came to her').toBe(0)
     // The page of the newer request shows the step between the two others.
