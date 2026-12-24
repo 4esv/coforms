@@ -4,6 +4,8 @@ import { type Config, defaultConfig } from './config.js'
 import {
   demoKeyProof,
   demoPersonNamed,
+  nameByPeople,
+  organizationName,
   sameOrigin,
   sameSecret,
   signInPeople,
@@ -143,4 +145,14 @@ test('ID-2 another installation says that it signs in with its provider', async 
   const back = await app.request('/api/v1/auth/callback', { headers: { accept: 'text/html' } })
   expect(back.headers.get('location')).toBe('/sign-in?problem=failed')
   expect((await app.request('/api/v1/auth/callback')).status).toBe(400)
+})
+
+test('ID-7 only the demo that holds the university has its name', async () => {
+  expect(await organizationName(defaultConfig)).toBe('')
+  expect(await organizationName({ ...demo, organization: 'Example Works' })).toBe('Example Works')
+  const monica = user('monica', 'Monica Alvarez', {
+    title: 'Department Administrator, Civil Engineering',
+  })
+  expect(nameByPeople(signInPeople([monica]))).toBe('Harrowfield State University')
+  expect(nameByPeople(signInPeople([user('ada', 'Ada Byron')]))).toBe('')
 })
