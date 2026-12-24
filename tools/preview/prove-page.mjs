@@ -419,7 +419,7 @@ async function submit(options, at) {
     await total.press('Tab')
   }
   await main.getByRole('radio', { name: 'Department operating budget' }).click()
-  await text(main, 'cost_center', 'CC-20417')
+  await text(main, 'cost_center', '20-4110')
   await text(main, 'business_purpose', 'The present frame no longer holds its calibration.')
   await main.getByRole('radio', { name: 'Sole source' }).click()
   await text(main, 'sole_source_reason', 'The controller must work with the actuators we own.')
