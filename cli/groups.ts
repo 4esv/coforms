@@ -6,12 +6,15 @@ import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine
 import { classifyChange } from '../engine/edit.js'
 import { versionDiff } from '../engine/version.js'
 import {
+  type Conversation,
   createFlow,
   deprovisionUser,
   dryRunFlow,
+  listInstanceReaders,
   listInstances,
   publishFlow,
   RequestRefused,
+  readComments,
   readDraft,
   readFlow,
   readFlowGrants,
@@ -53,6 +56,9 @@ const USAGE = {
   instanceSubmit: 'instance submit <id> [--data <file>]',
   instanceList: 'instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]',
   instanceShow: 'instance show <id>',
+  instanceComment:
+    'instance comment <id> "<text>" [--about field:<key>|step:<key>] [--reply-to <comment>] [--private]',
+  instanceComments: 'instance comments <id>',
   instanceTimeline: 'instance timeline <id> [--with-changes]',
   instanceWithdraw: 'instance withdraw <id> --reason <text>',
   instanceCancel: 'instance cancel <id> --reason <text>',
@@ -330,6 +336,39 @@ function submissionText(item: Submission, now: number): string {
   return `${start}  ${item.currentStep ?? ''} (${item.stepIndex}/${item.stepCount})  ${waits}${hours}${item.overdue ? '  overdue' : ''}`
 }
 
+/** `--about field:<key>` or `--about step:<key>` (VT-8). */
+function aboutOf(args: Args): { readonly [kind: string]: string } | undefined {
+  const about = optionalFlag(args, '--about')
+  if (about === undefined) return undefined
+  const [, kind, key] = /^(field|step):(.+)$/.exec(about) ?? []
+  if (kind === undefined || key === undefined) {
+    throw new Error('--about names field:<key> or step:<key>')
+  }
+  return { [kind]: key }
+}
+
+/** The conversation as text (VT-8): an answer stands under the comment it answers. */
+function conversationText({ comments, names }: Conversation): string {
+  const lineOf = (comment: Conversation['comments'][number]): string => {
+    const about = comment.about?.field ?? comment.about?.step
+    return [
+      `${comment.replyTo === undefined ? '' : '  '}${names[comment.actor] ?? comment.actor}`,
+      `${new Date(comment.at).toISOString()}  ${comment.id}`,
+      ...(about === undefined ? [] : [`about ${about}`]),
+      ...(comment.audience === 'deciders' ? ['only the people who decide'] : []),
+      ...(comment.correctedAt === undefined ? [] : ['corrected']),
+      `"${comment.text}"`,
+    ].join('  ')
+  }
+  return (
+    comments
+      .filter((comment) => comment.replyTo === undefined)
+      .flatMap((first) => [first, ...comments.filter((answer) => answer.replyTo === first.id)])
+      .map(lineOf)
+      .join('\n') || 'no comments'
+  )
+}
+
 /** The `instance` group (S06, S13, S14, S15): the starter's and the owner's commands. */
 export async function runInstanceGroup(
   action: string | undefined,
@@ -405,7 +444,37 @@ export async function runInstanceGroup(
     )
     return 0
   }
+  if (action === 'comments') {
+    await session(args, env)
+    const conversation = await readComments(instanceId)
+    report(json, { ok: true, instanceId, ...conversation }, conversationText(conversation))
+    return 0
+  }
   const current = await session(args, env)
+  if (action === 'comment') {
+    const text = required(args.positionals[3], USAGE.instanceComment)
+    // `@Priya Raman` names a person by the name the server knows them by.
+    const named = (text.includes('@') ? await listInstanceReaders(instanceId) : []).filter(
+      (person) => text.includes(`@${person.displayName}`)
+    )
+    const about = aboutOf(args)
+    const replyTo = optionalFlag(args, '--reply-to')
+    const event = await postIntent(current, 'comment.added@1', {
+      instanceId,
+      text,
+      ...(has(args, '--private') ? { audience: 'deciders' } : {}),
+      ...(about === undefined ? {} : { about }),
+      ...(replyTo === undefined ? {} : { replyTo }),
+      ...(named.length === 0 ? {} : { mentions: named.map((person) => person.id) }),
+    })
+    const told = named.map((person) => person.displayName).join(', ')
+    report(
+      json,
+      { ok: true, event },
+      `commented on ${instanceId}${told === '' ? '' : `; ${told} gets an email`}`
+    )
+    return 0
+  }
   if (action === 'edit') {
     const values = readValues(cwd, flag(args, '--data', USAGE.instanceEdit))
     const event = await postIntent(current, 'draft.edited@1', { instanceId, values })
