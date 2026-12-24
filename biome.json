@@ -8,6 +8,12 @@
   "linter": {
     "rules": { "preset": "recommended", "style": { "noDescendingSpecificity": "off" } }
   },
+  "overrides": [
+    {
+      "includes": ["**", "!interface/web/**"],
+      "linter": { "rules": { "correctness": { "useHookAtTopLevel": "off" } } }
+    }
+  ],
   "javascript": {
     "formatter": { "quoteStyle": "single", "semicolons": "asNeeded", "trailingCommas": "es5" }
   }
