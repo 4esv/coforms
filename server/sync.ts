@@ -17,7 +17,12 @@
 // person comes from the directory's `manager` attribute (AS-1).
 
 import type { Pool } from 'pg'
+import type { CompletionContext } from '../engine/action.js'
 import type { Grant } from '../engine/authorize.js'
+import { publishedByHash } from '../engine/flow.js'
+import { flowOwner } from '../engine/grants.js'
+import { currentRound } from '../engine/group.js'
+import type { Instance } from '../engine/instance.js'
 import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
 import {
   DIRECTORY_ACTOR,
@@ -26,19 +31,23 @@ import {
   USER_PROVISIONED,
 } from '../engine/membership.js'
 import { type ActorId, createOperation, type Log, type OperationDeps } from '../engine/operation.js'
+import { teamsOf } from '../engine/teams.js'
 import type { Config } from './config.js'
 import {
   appendOperation,
   appendOperations,
+  basisOf,
   instancesHeldBy,
   listPrincipals,
   readLog,
+  readTeamMembers,
   revokeSessionsOfPrincipal,
+  StaleBasis,
   upsertPrincipal,
 } from './db.js'
 import { directoryUser, isDemo, listDirectoryGroups, listDirectoryUsers } from './directory.js'
 import { newOperationId } from './ids.js'
-import type { ResolverDirectory } from './intents.js'
+import { type ResolverDirectory, resolverFor } from './intents.js'
 
 /** What a deprovision released (ID-5, A1). */
 export type DeprovisionOutcome = {
@@ -62,20 +71,42 @@ export class DeprovisionRefused extends Error {
   }
 }
 
+/** How often a deprovision decides again after an action on one of the instances landed first (I5). */
+const MAX_ATTEMPTS = 25
+
 /**
  * Deprovision one account on the log (ID-5, I4, I14, WF-5): the engine
  * releases each task the person holds through `task.released@1` with the
- * reason and records `user.deprovisioned@1`; the operations land in one
- * transaction. The caller has already made the directory stop holding the
- * account (the API disables it; the sync found it disabled or gone). An
- * account the log already names deprovisioned appends nothing (I1). Without
- * an actor the directory itself deprovisions.
+ * reason, takes them out of each group step they decide on (AS-7), and records
+ * `user.deprovisioned@1`; the operations land in one transaction. The caller
+ * has already made the directory stop holding the account (the API disables
+ * it; the sync found it disabled or gone). An account the log already names
+ * deprovisioned appends nothing (I1). Without an actor the directory itself
+ * deprovisions.
  */
 export async function deprovisionPrincipal(
   pool: Pool,
+  config: Config,
   principal: ActorId,
   now: number,
   by?: DeprovisionActor
+): Promise<DeprovisionOutcome> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await deprovisionOnce(pool, config, principal, now, by)
+    } catch (error) {
+      if (!(error instanceof StaleBasis) || attempt >= MAX_ATTEMPTS) throw error
+    }
+  }
+}
+
+/** One attempt of a deprovision, on one reading of the log. */
+async function deprovisionOnce(
+  pool: Pool,
+  config: Config,
+  principal: ActorId,
+  now: number,
+  by: DeprovisionActor | undefined
 ): Promise<DeprovisionOutcome> {
   const log = await readLog(pool)
   if (deprovisionedOf(log).has(principal)) {
@@ -85,20 +116,28 @@ export async function deprovisionPrincipal(
   const held: ProjectedInstance[] = []
   for (const instanceId of await instancesHeldBy(pool, principal)) {
     const instance = instanceOf(log, instanceId)
-    if (instance !== undefined && instance.holder === principal) held.push(instance)
+    if (instance === undefined) continue
+    const decides = currentRound(instance)?.deciders.includes(principal) === true
+    if (instance.holder === principal || decides) held.push(instance)
   }
   const deps: OperationDeps = { clock: () => now, ids: () => newOperationId(now) }
-  const result = deprovision(
-    principal,
-    () => [],
-    held,
-    deps,
-    by === undefined ? {} : { actor: by.actor, grants: by.grants }
-  )
+  const contexts = await groupContexts(pool, config, log, held, principal)
+  const contextOf = (instance: Instance) => contexts.get(instance.instanceId ?? '')
+  const result = deprovision(principal, () => [], held, deps, {
+    contextOf,
+    ...(by === undefined ? {} : { actor: by.actor, grants: by.grants }),
+  })
   if (!result.accepted || result.operation === undefined) {
     throw new DeprovisionRefused(result.reason ?? 'the deprovision was refused')
   }
-  await appendOperations(pool, [...result.releases, result.operation])
+  await appendOperations(
+    pool,
+    [...result.releases, ...(result.removals ?? []), result.operation],
+    basisOf(
+      log,
+      held.map((instance) => instance.instanceId)
+    )
+  )
   // A browser session outlives the directory account unless it is revoked.
   await revokeSessionsOfPrincipal(pool, principal, now)
   const released = result.operation.payload.released
@@ -108,6 +147,56 @@ export async function deprovisionPrincipal(
       ? (released as readonly { readonly instanceId: string; readonly step: string }[])
       : [],
   }
+}
+
+/**
+ * What the engine needs to take a person out of the group steps they decide on
+ * (AS-7): the definition, the owner, and the resolver of the step that a met
+ * policy enters next, which no longer resolves to that person. The directory
+ * is read only when there is such a step.
+ */
+async function groupContexts(
+  pool: Pool,
+  config: Config,
+  log: Log,
+  held: readonly ProjectedInstance[],
+  leaving: ActorId
+): Promise<ReadonlyMap<string, CompletionContext>> {
+  const contexts = new Map<string, CompletionContext>()
+  const grouped = held.filter((instance) => currentRound(instance) !== undefined)
+  if (grouped.length === 0) return contexts
+  const teams = new Map(teamsOf(log).map((team) => [team.name, team.members]))
+  for (const [team, members] of await readTeamMembers(pool)) {
+    teams.set(team, [...new Set([...(teams.get(team) ?? []), ...members])])
+  }
+  const groups = new Map(
+    (await listDirectoryGroups(config)).map((group) => [
+      group.id,
+      group.members.map((member) => member.id),
+    ])
+  )
+  const directory = await directoryFor(
+    config,
+    log,
+    grouped.map((instance) => instance.starter)
+  )
+  const provisioned = (person: string) =>
+    person !== leaving && directory.provisioned?.(person) !== false
+  for (const instance of grouped) {
+    const published = publishedByHash(log, instance.definitionVersion)
+    if (published === undefined) continue
+    const owner = flowOwner(log, instance.flow)
+    contexts.set(instance.instanceId, {
+      flow: instance.flow,
+      definition: published.definition,
+      resolve: resolverFor(instance.starter, instance.values ?? {}, teams, groups, {
+        ...directory,
+        provisioned,
+      }),
+      ...(owner === undefined ? {} : { owner }),
+    })
+  }
+  return contexts
 }
 
 /** What one scheduled pass changed (ID-5). */
@@ -156,7 +245,7 @@ export async function syncDirectory(pool: Pool, config: Config, now: number): Pr
     const user = await directoryUser(config, principal.id)
     if (user === undefined || user.status === 'disabled') {
       if (gone.has(principal.id)) continue
-      await deprovisionPrincipal(pool, principal.id, now)
+      await deprovisionPrincipal(pool, config, principal.id, now)
       deprovisioned.push(principal.id)
       continue
     }

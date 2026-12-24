@@ -61,9 +61,10 @@ const USAGE = {
   taskClaim: 'task claim <id>',
   taskComplete:
     'task complete <id> --outcome <outcome> [--data <file>] [--comment <text>] [--to <step>]',
+  taskDecide: 'task decide <id> --outcome <outcome> [--comment <text>]',
   taskTakeover: 'task takeover <id> --reason <text>',
   taskRelease: 'task release <id> [--reason <text>]',
-  taskReassign: 'task reassign <id> --to <principal> --reason <text>',
+  taskReassign: 'task reassign <id> --to <principal> --reason <text> [--from <principal>]',
   undo: 'undo <event-seq> --instance <id> --reason <text>',
   log: 'log [--instance <id>] [--limit <n>]',
   adminDeprovision: 'admin deprovision <user-id>',
@@ -266,6 +267,10 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
     const detail = [
       step.holder === undefined ? '' : `holder ${step.holder}`,
       step.comment === undefined ? '' : `"${step.comment}"`,
+      step.required === undefined || step.decisions === undefined
+        ? ''
+        : `${step.decisions.filter((one) => one.outcome === step.approves).length} of ${step.required} approve`,
+      (step.pending ?? []).length === 0 ? '' : `waits for ${(step.pending ?? []).join(', ')}`,
       step.condition === undefined ? '' : JSON.stringify(step.condition),
     ]
       .filter((part) => part !== '')
@@ -386,6 +391,7 @@ export async function runInstanceGroup(
           (entry) =>
             `${entry.seq}  ${new Date(entry.at).toISOString()}  ${entry.actor ?? 'system'}  ${entry.type}` +
             (entry.step === undefined ? '' : `  ${entry.step}`) +
+            (entry.outcome === undefined ? '' : `  ${entry.outcome}`) +
             (entry.comment === undefined ? '' : `  "${entry.comment}"`)
         )
         .join('\n') || 'no events'
@@ -470,7 +476,8 @@ export async function runTaskGroup(
         .map(
           (item) =>
             `${item.instanceId}  ${item.flowSlug}  ${item.step}  ${item.state}` +
-            (item.holder === undefined ? '' : `  ${item.holder}`)
+            (item.holder === undefined ? '' : `  ${item.holder}`) +
+            (item.required === undefined ? '' : `  ${item.approvals ?? 0} of ${item.required}`)
         )
         .join('\n') || 'no tasks'
     )
@@ -521,6 +528,20 @@ export async function runTaskGroup(
     report(json, { ok: true, event }, `completed ${instanceId} with ${outcome}`)
     return 0
   }
+  if (action === 'decide') {
+    // One person's decision on a group step (S17, AS-7); nobody claims it first.
+    const outcome = flag(args, '--outcome', USAGE.taskDecide)
+    const comment = optionalFlag(args, '--comment')
+    const event = await postIntent(current, 'step.decided@1', {
+      instanceId,
+      version: view.version,
+      outcome,
+      ...(comment === undefined ? {} : { comment }),
+    })
+    const closed = event.type === 'step.completed@1' ? ', which completes the step' : ''
+    report(json, { ok: true, event }, `decided ${outcome} on ${instanceId}${closed}`)
+    return 0
+  }
   if (action === 'takeover') {
     const reason = flag(args, '--reason', USAGE.taskTakeover)
     const event = await postIntent(current, 'step.taken-over@1', {
@@ -544,11 +565,13 @@ export async function runTaskGroup(
   if (action === 'reassign') {
     const to = flag(args, '--to', USAGE.taskReassign)
     const reason = flag(args, '--reason', USAGE.taskReassign)
+    const from = optionalFlag(args, '--from')
     const event = await postIntent(current, 'task.reassigned@1', {
       instanceId,
       version: view.version,
       to,
       reason,
+      ...(from === undefined ? {} : { from }),
     })
     report(json, { ok: true, event }, `reassigned ${instanceId} to ${to}`)
     return 0
