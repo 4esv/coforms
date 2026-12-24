@@ -1,0 +1,1429 @@
+$ node cli/main.ts seed demo --profile organization --config /tmp/c.toml -> 0
+r)
+  yusuf.karaca@example.org (Yusuf Karaca, Exhibit Designer)
+  hana.watabe@example.org (Hana Watabe, Curator of Earth Sciences)
+  leilani.kahale@example.org (Leilani Kahale, Schools Programme Officer)
+  beatriz.navarro@example.org (Beatriz Navarro, Finance Officer)
+  kofi.mensah@example.org (Kofi Mensah, Workshop Technician)
+  arjun.pillai@example.org (Arjun Pillai, Front of House Assistant)
+flows:
+  Travel request http://localhost:8080/?flow=travel-request
+  Leave request http://localhost:8080/?flow=leave-request
+  Equipment loan http://localhost:8080/?flow=equipment-loan
+  Exhibit proposal http://localhost:8080/?flow=exhibit-proposal
+  Purchase over 250 http://localhost:8080/?flow=purchase-over-250
+  Incident report http://localhost:8080/?flow=incident-report
+  Room booking http://localhost:8080/?flow=room-booking
+submissions: 58 (20 open, 33 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+console http://localhost:8080/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+--- 01-choose.jpg http://localhost:8080/api/v1/auth/login?returnTo=%2F
+CoForms demo
+
+Choose who to act as
+
+These people are invented. Switch between them at any time to see each side of a form.
+
+CoForms Administrator
+Administrator
+All Staff
+Ingrid Solheim
+Director
+Marcus Adeyemi
+Head of Exhibits and Collections
+Rosalind Pike
+Head of Finance
+Tomasz Zielinski
+Head of Facilities and Safety
+Priyanka Deshmukh
+Head of Learning and Visitors
+Dilys Morgan
+Office Manager
+Owen Trask
+Visitor Services Supervisor
+Yusuf Karaca
+Exhibit Designer
+Hana Watabe
+Curator of Earth Sciences
+Leilani Kahale
+Schools Programme Officer
+Beatriz Navarro
+Finance Officer
+Kofi Mensah
+Workshop Technician
+Arjun Pillai
+Front of House Assistant
+STEP choose OK
+STEP dilys OK
+Change|Create form
+console http://localhost:8080/?flow=key-request&builder=1 Failed to load resource: the server responded with a status of 404 (Not Found)
+console http://localhost:8080/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+--- 02-admin-forms.jpg http://localhost:8080/?forms=1
+CoForms
+Demo
+Online
+CA
+CoForms Administrator
+Home
+Forms
+Submissions
+People
+Activity
+Forms
+New form
+Equipment loan
+equipment-loan
+Request
+Issue
+Return
+Fill in
+Edit the form
+Exhibit proposal
+exhibit-proposal
+Proposal
+Curator
+Safety
+Costing
+Committee
+Fill in
+Edit the form
+Incident report
+incident-report
+Report
+Investigation
+Director
+Fill in
+Edit the form
+Key request
+key-request
+Not published
+Request
+Approval
+Edit the form
+Leave request
+leave-request
+Request
+Cover
+Manager
+Fill in
+Edit the form
+Purchase over 250
+purchase-over-250
+Request
+Manager
+Finance
+Director
+Fill in
+Edit the form
+Room booking
+room-booking
+Booking
+Fill in
+Edit the form
+Travel request
+travel-request
+Request
+Manager
+Finance
+Fill in
+Edit the form
+console http://localhost:8080/?flow=key-request&builder=1 Failed to load resource: the server responded with a status of 404 (Not Found)
+--- 03-admin-opens.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+CA
+CoForms Administrator
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+not published
+
+DM
+Dilys Morgan
+Dilys Morgan is at “Request”
+Publish
+1. Request
+The person who starts it
+Submit
+Dilys Morgan
+2. Approval
+The person who starts it
+Approve, Reject, Send back
+Add step
+Request
+
+The person who starts it
+
+Step settings
+*
+Add field
+Add section
+Submit
+Goes on to Approval
+Who can start it
+
+They open /?flow=key-request.
+
+Nobody yet, except the people who may build it.
+Add someone
+Choose a team, a group or a person
+Managers
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+Permissions
+Changes between versions
+--- 04-dilys-sees-admin.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+not published
+
+CA
+CoForms Administrator
+CoForms Administrator is at “Request”
+Publish
+1. Request
+The person who starts it
+Submit
+CoForms Administrator
+2. Approval
+The person who starts it
+Approve, Reject, Send back
+Add step
+Request
+
+The person who starts it
+
+Step settings
+*
+Add field
+Add section
+Submit
+Goes on to Approval
+Who can start it
+
+They open /?flow=key-request.
+
+Nobody yet, except the people who may build it.
+Add someone
+Choose a team, a group or a person
+Managers
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+Permissions
+Changes between versions
+--- 05-admin-added.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+CA
+CoForms Administrator
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+not published
+
+DM
+Dilys Morgan
+Dilys Morgan is at “Request”
+Publish
+1. Request
+The person who starts it
+Submit
+Dilys Morgan
+2. Approval
+The person who starts it
+Approve, Reject, Send back
+Add step
+Request
+
+The person who starts it
+
+Step settings
+*
+Day, month, year
+Required
+Add field
+Add section
+Submit
+Goes on to Approval
+Who can start it
+
+They open /?flow=key-request.
+
+Nobody yet, except the people who may build it.
+Add someone
+Choose a team, a group or a person
+Managers
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+Permissions
+Changes between versions
+--- 06-dilys-sees.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+not published
+
+CA
+CoForms Administrator
+CoForms Administrator is at “When do you need it?”
+Publish
+
+CoForms Administrator changed “When do you need it?”, “Request”.
+
+1. Request
+The person who starts it
+Submit
+CoForms Administrator
+CoForms Administrator changed this
+2. Approval
+The person who starts it
+Approve, Reject, Send back
+Add step
+Request
+
+The person who starts it
+
+Step settings
+*
+Day, month, year
+CoForms Administrator
+CoForms Administrator changed this
+Add field
+Add section
+Submit
+Goes on to Approval
+Who can start it
+
+They open /?flow=key-request.
+
+Nobody yet, except the people who may build it.
+Add someone
+Choose a team, a group or a person
+Managers
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+Permissions
+Changes between versions
+--- 07-step-settings.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+not published
+
+CA
+CoForms Administrator
+CoForms Administrator is at “When do you need it?”
+Publish
+
+CoForms Administrator changed “When do you need it?”, “Request”.
+
+1. Request
+The person who starts it
+Submit
+CoForms Administrator
+CoForms Administrator changed this
+2. Approval
+The person who starts it
+Approve, Reject, Send back
+Add step
+Approval
+
+The person who starts it
+
+Step settings
+Add field
+Add section
+Approve
+Finishes it
+Reject
+Ends here: Rejected
+Send back
+Goes back to an earlier step, with a comment
+Field
+Step
+Form
+Approval
+Name
+One or two words, such as “Chair review”.
+Who acts
+The person who starts it
+Add someone
+The starter’s manager
+Managers
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+What they can answer
+Then it is finished
+Then it ends
+Then back to Request
+Needs a comment
+Then it is finished
+Then it ends as “Rejected”
+Then back to Request
+Needs a comment
+Goes back to an earlier step, with a comment
+Another
+Skip
+
+This step is never skipped.
+
+Add skip condition
+Time and takeover
+None
+Rules on this form
+None
+Permission to answer
+As text, for developers
+Remove this step
+Who can start it
+
+They open /?flow=key-request.
+
+Nobody yet, except the people who may build
+Add someone
+The starter’s manager
+Managers
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+--- 08-step-manager.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+not published
+
+CA
+CoForms Administrator
+CoForms Administrator is at “When do you need it?”
+Publish
+
+CoForms Administrator changed “When do you need it?”, “Request”.
+
+1. Request
+The person who starts it
+Submit
+CoForms Administrator
+CoForms Administrator changed this
+2. Approval
+Managers (team)
+Approve, Reject, Send back
+Add step
+Approval
+
+Managers (team)
+
+Step settings
+Add field
+Add section
+Approve
+Finishes it
+Reject
+Ends here: Rejected
+Send back
+Goes back to an earlier step, with a comment
+Field
+Step
+Form
+Approval
+Name
+One or two words, such as “Chair review”.
+Who acts
+Managers (team)
+Add someone
+The person who starts it
+The starter’s manager
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+Who must decide
+The first one who picks it up
+Everyone
+A number of them
+What they can answer
+Then it is finished
+Then it ends
+Then back to Request
+Needs a comment
+Then it is finished
+Then it ends as “Rejected”
+Then back to Request
+Needs a comment
+Goes back to an earlier step, with a comment
+Another
+Skip
+
+This step is never skipped.
+
+Add skip condition
+Time and takeover
+None
+Rules on this form
+None
+Permission to answer
+As text, for developers
+Remove this step
+Who can start it
+
+They open /?f
+--- 09-publish-pick.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+not published
+
+CA
+CoForms Administrator
+CoForms Administrator is at “When do you need it?”
+Publish
+
+CoForms Administrator changed “When do you need it?”, “Request”.
+
+1. Request
+The person who starts it
+Submit
+CoForms Administrator
+2. Approval
+Managers (team)
+Approve, Reject, Send back
+Add step
+Approval
+
+Managers (team)
+
+Step settings
+Add field
+Add section
+Approve
+Finishes it
+Reject
+Ends here: Rejected
+Send back
+Goes back to an earlier step, with a comment
+Who can start it
+
+They open /?flow=key-request.
+
+Nobody yet, except the people who may build it.
+Add someone
+Choose a team, a group or a person
+Managers
+Finance
+Facilities
+Exhibits
+All Staff
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+Permissions
+Changes between versions
+Publish this form?
+The first version, with 2 steps and 4 fields
+Who can start it
+Only people who may build it
+All Staff (group)
+Exhibits Committee (group)
+Managers (team)
+Finance (team)
+Facilities (team)
+Exhibits (team)
+Let you, Managers (team) answer the steps that name them
+Not now
+Publish
+--- 10-published.jpg http://localhost:8080/?flow=key-request&builder=1
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Key request
+
+Saved
+version 1 is open
+
+CA
+CoForms Administrator
+CoForms Administrator is at “When do you need it?”
+Publish
+
+Published
+
+Published version 1, content cd311d3f
+
+CoForms Administrator changed “When do you need it?”, “Request”.
+
+1. Request
+The person who starts it
+Submit
+CoForms Administrator
+2. Approval
+Managers (team)
+Approve, Reject, Send back
+Add step
+Approval
+
+Managers (team)
+
+Step settings
+Add field
+Add section
+Approve
+Finishes it
+Reject
+Ends here: Rejected
+Send back
+Goes back to an earlier step, with a comment
+Who can start it
+
+They open /?flow=key-request.
+
+All Staff
+Add someone
+Choose a team, a group or a person
+Managers
+Finance
+Facilities
+Exhibits
+Exhibits Committee
+CoForms Administrator
+Ingrid Solheim
+Marcus Adeyemi
+Rosalind Pike
+Tomasz Zielinski
+Priyanka Deshmukh
+Dilys Morgan
+Owen Trask
+Yusuf Karaca
+Hana Watabe
+Leilani Kahale
+Beatriz Navarro
+Kofi Mensah
+Arjun Pillai
+Permissions
+Changes between versions
+Version 1 is open, and the people it names can answer.
+console http://localhost:8080/?flow=key-request&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8080/?flow=key-request&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+--- 11-arjun-forms.jpg http://localhost:8080/?forms=1
+CoForms
+Demo
+Online
+AP
+Arjun Pillai
+Home
+Forms
+Submissions
+People
+Forms
+Equipment loan
+Request
+Issue
+Return
+Fill in
+Exhibit proposal
+Proposal
+Curator
+Safety
+Costing
+Committee
+Fill in
+Incident report
+Report
+Investigation
+Director
+Fill in
+Key request
+Request
+Approval
+Fill in
+Leave request
+Request
+Cover
+Manager
+Fill in
+Purchase over 250
+Request
+Manager
+Finance
+Director
+Fill in
+Room booking
+Booking
+Fill in
+Travel request
+Request
+Manager
+Finance
+Fill in
+--- 12-arjun-key.jpg http://localhost:8080/?flow=key-request
+CoForms
+Demo
+Live
+AP
+Arjun Pillai
+Home
+Forms
+Submissions
+People
+Key request
+Goes through 2 steps
+
+A star marks what needs an answer.
+
+What do you need? *
+(required)
+Why do you need it?
+When do you need it?
+Send to Approval
+Save
+--- 13-arjun-key-sent.jpg http://localhost:8080/?flow=key-request&instance=85584139-24e2-4805-b267-8142a6a32ec8
+CoForms
+Demo
+Live
+AP
+Arjun Pillai
+Home
+Forms
+Submissions
+People
+No. 855841
+In progress
+Print / PDF
+Key request
+
+Waiting for Ingrid Solheim or 5 others. Step 2 of 2: Approval.
+
+AP
+You
+sent this just now
+
+Request
+Arjun Pillai sent it
+Dec 24
+2
+Approval
+
+Arrived just now
+
+Left blank: Note
+
+Conversation
+Nobody has said anything yet.
+Comment
+History
+Messages
+--- 14-owen-gets-key.jpg http://localhost:8080/
+CoForms
+Demo
+Online
+OT
+Owen Trask
+Home
+Forms
+Submissions
+People
+Home
+Start a form
+Needs you
+Travel request
+No. BF7207
+From Arjun Pillai
+Overdue by 5 days
+2 new comments
+Manager
+Leave request
+No. 143437
+From Arjun Pillai
+Overdue by 3 days
+Manager
+Key request
+No. 855841
+From Arjun Pillai
+Here for 2 seconds
+Approval
+Started by you
+Leave request
+No. 34E26A
+With Arjun Pillai
+Due in 1 day
+Cover
+Purchase over 250
+No. 94E449
+With Rosalind Pike
+Overdue by 9 days
+1 new comment
+Finance
+Equipment loan
+No. 4F6C09
+With Kofi Mensah or Tomasz Zielinski
+Due in 1 day
+Issue
+Purchase over 250
+No. 985B26
+Done Dec 3
+Purchase over 250
+No. E8F208
+Done Nov 27
+Incident report
+No. 22BAF5
+Done Nov 26
+Equipment loan
+No. D8A024
+Done Nov 24
+--- 15-owen-approves-key.jpg http://localhost:8080/?flow=key-request&instance=85584139-24e2-4805-b267-8142a6a32ec8
+CoForms
+Demo
+Live
+OT
+Owen Trask
+Home
+Forms
+Submissions
+People
+
+Approved
+
+Approved.
+Undo
+.
+
+Next of 2: Travel request from Arjun Pillai
+No. 855841
+
+DONE
+
+Print / PDF
+Key request
+
+Done: all 2 steps completed.
+
+AP
+Arjun Pillai
+sent this just now
+
+Request
+Arjun Pillai sent it
+Dec 24
+Approval
+Owen Trask approved
+Dec 24
+Answers
+
+Left blank: Note
+
+Conversation
+Nobody has said anything yet.
+Who reads it
+Everyone on this
+Only the people who decide
+Comment
+History
+Messages
+STEP 7 build OK
+--- 16-final-list.jpg http://localhost:8080/?submissions=1
+CoForms
+Demo
+Online
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Submissions
+Waiting
+20
+Overdue
+10
+Not opened
+15
+Reaches nobody
+1
+Done
+29
+Rejected
+5
+Withdrawn
+1
+Cancelled
+2
+All
+57
+All forms
+Equipment loan
+Exhibit proposal
+Incident report
+Key request
+Leave request
+Purchase over 250
+Room booking
+Travel request
+Everyone
+Open with me
+Sent by me
+No. 70FB06
+Equipment loan
+Priyanka Deshmukh
+KM
+TZ
+For Kofi Mensah or Tomasz Zielinski
+23 days
+Overdue 9 days
+No. 94E449
+Purchase over 250
+Owen Trask, sent back once
+RP
+Open with Rosalind Pike
+14 days
+Overdue 9 days
+No. 4BE1DA
+Exhibit proposal
+Yusuf Karaca
+HW
+PD
++2
+For Hana Watabe or 3 others
+14 days
+Overdue 4 days
+No. 827EC5
+Purchase over 250
+Tomasz Zielinski
+IS
+For Ingrid Solheim
+13 days
+Overdue 6 days
+No. 437B42
+Exhibit proposal
+Kofi Mensah
+TZ
+Open with Tomasz Zielinski
+13 days
+Overdue 8 days
+No. BF7207
+Travel request
+Arjun Pillai
+OT
+DM
+For you or Owen Trask
+10 days
+Overdue 5 days
+No. 309A92
+Equipment loan
+Leilani Kahale
+KM
+TZ
+For Kofi Mensah or Tomasz Zielinski
+9 days
+Due in 5 days
+No. C524DB
+Exhibit proposal
+Leilani Kahale, sent back 2 times
+HW
+PD
++2
+For Hana Watabe or 3 others
+8 days
+Due in 2 days
+No. 8E8EB3
+Incident report
+Arjun Pillai
+KM
+TZ
+IS
+For Kofi Mensah or 2 others
+8 days
+Overdue 5 days
+No. 143437
+Leave request
+Arjun Pillai
+OT
+For Owen Trask
+8 days
+Overdue 4 days
+No. 088C41
+Purchase over 250
+Dilys Morgan
+BN
+Open with Beatriz Navarro
+7 days
+Overdue 2 days
+No. B9DFF7
+Exhibit proposal
+Leilani Kahale, sent back once
+KM
+T
+--- 17-form-filter.jpg http://localhost:8080/?submissions=1&flow=travel-request&view=list
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Travel request
+Board
+List
+Over time
+Waiting
+3
+Overdue
+1
+Not opened
+3
+Reaches nobody
+1
+Done
+8
+Rejected
+1
+All
+12
+All forms
+Equipment loan
+Exhibit proposal
+Incident report
+Key request
+Leave request
+Purchase over 250
+Room booking
+Travel request
+Everyone
+Open with me
+Sent by me
+No. BF7207
+Arjun Pillai
+OT
+DM
+For you or Owen Trask
+10 days
+Overdue 5 days
+No. 7B3B95
+Yusuf Karaca
+BN
+RP
+For Beatriz Navarro or Rosalind Pike
+2 days
+Due in 3 days
+No. 67FEF9
+Ingrid Solheim
+Reaches nobody: choose someone
+1 day
+Due in 4 days
+
+3 submissions
+
+Save this view
+Export CSV
+--- 18-over-time.jpg http://localhost:8080/?submissions=1&flow=travel-request&view=time
+CoForms
+Demo
+Live
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Travel request
+Board
+List
+Over time
+Last 4 weeks
+Last 12 weeks
+Last year
+All time
+Every version
+Version 2
+Version 1
+
+Submissions wait longest for Finance: 2.6 days of the typical 3.1.
+
+12 sent
+9 finished
+3.1 days from sent to done, typically
+7.2 days for the slowest
+
+Where the time goes
+2
+Manager
+3
+Finance
+0
+1 day
+2 days
+
+waiting for someone
+being worked on
+
+1
+Back with the sender
+
+So far 3 hours
+
+1 sent again
+
+2
+Manager
+
+Typically 19 hours, 2.8 days or more for one in ten
+
+Waits 19 hours, worked on for 6 minutes
+
+11 went through, 2 there now
+
+Approve
+11
+3
+Finance
+
+Typically 2.6 days, 4.9 days for the slowest
+
+Waits 2.6 days, worked on for 7 minutes
+
+8 went through, 1 sent back, 1 there now
+
+Approve
+6
+Reject
+1
+Send back
+1
+Week by week
+
+sent
+finished
+
+0
+1
+2
+3
+Nov 9
+Nov 23
+Dec 7
+Dec 21
+Open tasks now
+BN
+Beatriz Navarro
+1 waiting
+DM
+Dilys Morgan
+1 waiting
+OT
+Owen Trask
+1 waiting
+RP
+Rosalind Pike
+1 waiting
+Show the numbers
+Export CSV
+--- 19-last-activity.jpg http://localhost:8080/?changes=1
+CoForms
+Demo
+Online
+DM
+Dilys Morgan
+Home
+Forms
+Submissions
+People
+Activity
+Activity
+Changes
+Reaches nobody
+Emails
+Everything
+Submissions
+Forms
+People and access
+All forms
+Equipment loan
+Exhibit proposal
+Incident report
+Key request
+Leave request
+Purchase over 250
+Room booking
+Travel request
+Event types
+Today
+OT
+
+Owen Trask approved Key request No. 855841 at Approval
+
+03:25 PM
+OT
+
+Owen Trask opened Key request No. 855841 at Approval
+
+03:25 PM
+AP
+
+Arjun Pillai sent Key request No. 855841
+
+03:25 PM
+AP
+
+Arjun Pillai started a draft of Key request No. 855841
+
+03:25 PM
+DM
+Dilys Morgan set what 3 people and teams may do on the Key request form
+03:25 PM
+DM
+
+Dilys Morgan published the Key request form
+
+03:25 PM
+DM
+
+Dilys Morgan changed the Key request form
+
+03:25 PM
+CA
+
+CoForms Administrator changed the Key request form
+
+03:25 PM
+DM
+
+Dilys Morgan changed the Key request form
+
+03:25 PM
+DM
+
+Dilys Morgan named the Key request form
+
+03:25 PM
+DM
+
+Dilys Morgan changed the Key request form
+
+03:25 PM
+
+CoForms Administrator's profile was read from the directory
+
+03:25 PM
+2 reminders went out
+02:39 PM
+Yesterday
+RP
+
+Rosalind Pike commented: Purchase over 250 No. 94E449
+
+First thing tomorrow. The auditors leave tonight.
+
+09:50 PM
+BN
+
+Beatriz Navarro commented: Travel request No. 7B3B95
+
+@Rosalind Pike the travel code has 900 left and this takes 720 of it. Do we keep something back for the spring?
+
+05:02 PM
+YK
+
+Yusuf Karaca commented: Travel request No. 7B3B95
+
+I stay two. They only sell the meetin
+STEP 8 see OK
