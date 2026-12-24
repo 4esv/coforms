@@ -1,8 +1,9 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { groupsNamedIn } from '../engine/resolve.js'
 import { defaultConfig } from './config.js'
-import { listDirectoryGroups, oidcConfiguration } from './keycloak.js'
+import { directoryGroupMembers, listDirectoryGroups, oidcConfiguration } from './keycloak.js'
 
 // A container calls Keycloak at one address and a browser at another. The
 // server reads the discovery document at the first and still holds it to the
@@ -10,6 +11,8 @@ import { listDirectoryGroups, oidcConfiguration } from './keycloak.js'
 
 const PUBLIC = 'http://public.invalid'
 let internal = ''
+/** The groups whose members were read. */
+const asked: string[] = []
 
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? ''
@@ -27,6 +30,12 @@ const server = createServer((request, response) => {
     return
   }
   if (path.endsWith('/members')) {
+    asked.push(path.split('/').at(-2) ?? '')
+    if (path.includes('down')) {
+      response.statusCode = 503
+      response.end('{}')
+      return
+    }
     response.statusCode = path.includes('gone') ? 404 : 200
     response.end(path.includes('gone') ? '{"error":"Could not find group"}' : '[{"id":"ana"}]')
     return
@@ -68,4 +77,25 @@ test('I10 a group that is deleted while the groups are read holds nobody, and th
     ['gone', 0],
     ['here', 1],
   ])
+})
+
+test('AS-4 I10 an action reads the groups its form names, and an outage is not an empty group', async () => {
+  const definition = {
+    steps: [
+      { key: 'request', targets: [{ starter: 'starter' }] },
+      {
+        key: 'review',
+        targets: [{ group: 'here' }, { group: 'gone' }],
+        escalation: { add: [{ group: 'here' }] },
+      },
+    ],
+  }
+  asked.length = 0
+  const members = await directoryGroupMembers(config('coforms-local'), groupsNamedIn(definition))
+  expect([...members]).toEqual([
+    ['here', ['ana']],
+    ['gone', []],
+  ])
+  expect(asked.toSorted()).toEqual(['gone', 'here'])
+  await expect(directoryGroupMembers(config('coforms-local'), ['down'])).rejects.toThrow('503')
 })

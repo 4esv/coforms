@@ -45,6 +45,7 @@ import { classifyChange, type DefinitionChange } from '../engine/edit.js'
 import {
   changeTitle,
   createFlow,
+  DEFINITION_PUBLISHED,
   type Flow,
   MAX_TITLE,
   mayRename,
@@ -78,6 +79,7 @@ import {
 } from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
 import { readableEvents } from '../engine/readable.js'
+import { groupsNamedIn } from '../engine/resolve.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
@@ -994,7 +996,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // from the membership the profile cache recorded at the last sign-in or
     // sync (ID-5), with nobody deprovisioned and no manager known, so a
     // rehearsal never depends on the directory being up.
-    const groupMembers = await groupMembersFor(config).catch(() => groupMembersFromPrincipals(pool))
+    const groupMembers = await groupMembersFor(config, definition).catch(() =>
+      groupMembersFromPrincipals(pool)
+    )
     const directory = await directoryFor(config, log, [actor]).catch(() => ({}))
     const now = Date.now()
     const { reads, ...result } = dryRun({
@@ -1221,7 +1225,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: 'after must be a non-negative integer' }, 400)
     }
     const teamMembers = await teamMembersFor(pool, log)
-    const groupMembers = await groupMembersFor(config)
+    const versions = log.filter((event) => event.type === DEFINITION_PUBLISHED)
+    const groupMembers = await groupMembersFor(
+      config,
+      versions.map((event) => event.payload.definition)
+    )
     const resolve = resolverFor(undefined, {}, teamMembers, groupMembers)
     // The read is authorized over the whole log (I8): an instance's events
     // are readable through the instance the log holds, so the position
@@ -1360,13 +1368,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     }
     // The session identifies the actor. The optional `actor` query parameter is
     // the harness compatibility seam and is ignored here (#222).
-    const resolver = await resolverForRequest(
-      config,
-      pool,
-      log,
-      instance.starter,
-      instance.values ?? {}
-    )
+    const resolver = await resolverForRequest(config, pool, log, published.definition, instance)
     const readAs = (definition: FlowDefinition, shown: ProjectedInstance) =>
       readInstance(
         auth.principal.id,
@@ -1437,13 +1439,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       log,
       grants: grantsFor(log, auth.principal),
     }
-    const resolver = await resolverForRequest(
-      config,
-      pool,
-      log,
-      instance.starter,
-      instance.values ?? {}
-    )
+    const resolver = await resolverForRequest(config, pool, log, published.definition, instance)
     const view =
       requested === undefined
         ? readInstance(auth.principal.id, instance, context, resolver)
@@ -1572,7 +1568,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const { definition } = published
     const instance = refreshLive(
       recorded,
-      await resolverForRequest(config, pool, log, recorded.starter, recorded.values ?? {}),
+      await resolverForRequest(config, pool, log, definition, recorded),
       definition
     )
     const grants = grantsFor(log, auth.principal)
@@ -1871,12 +1867,12 @@ async function serveOperation(
   const routes = ROUTING_INTENTS.has(String(body.type))
   const claims = body.type === STEP_CLAIMED
   const teamMembers = routes ? await teamMembersFor(pool, log) : new Map()
-  // A claim refreshes only the groups the task names (AS-4, #267), never the
-  // whole realm; a routing intent may reach any group of the definition.
+  // A claim refreshes only the groups the task names (AS-4, #267), and a routing
+  // intent may reach any group of its form; neither reads the whole realm.
   const groupMembers = claims
     ? await directoryGroupMembers(config, claimedGroups(log, body))
     : routes
-      ? await groupMembersFor(config)
+      ? await groupMembersFor(config, formsOf(log, body))
       : new Map()
   // The deprovisioned accounts come from the log and the manager of the
   // starter from the directory (ID-5, AS-1, #267); a claim resolves no
@@ -2000,14 +1996,29 @@ async function teamMembersFor(
 }
 
 /**
- * The group directory of one request (AS-1, I10, #252): the Keycloak groups
- * that the Admin API lists, mapped from the group id that a target names to
- * the ids of the members it holds now. The map is built once per request, like
+ * The group directory of one request (AS-1, I10, #252): the groups that the
+ * forms at hand name, mapped from the id that a target names to the ids of the
+ * members it holds now. The map is built once per request, like
  * `teamMembersFor`, so a re-resolution in the same request reads one snapshot.
+ * The other groups are not read: with 100 groups that was 101 requests to the
+ * directory for each action.
  */
-async function groupMembersFor(config: Config): Promise<ReadonlyMap<string, readonly string[]>> {
-  const groups = await listDirectoryGroups(config)
-  return new Map(groups.map((group) => [group.id, group.members.map((member) => member.id)]))
+const groupMembersFor = (
+  config: Config,
+  named: unknown
+): Promise<ReadonlyMap<string, readonly string[]>> =>
+  directoryGroupMembers(config, groupsNamedIn(named))
+
+/** What may name a group for an intent on an instance: its version, the newest one and its tasks. */
+function formsOf(log: Log, body: Record<string, unknown>): unknown {
+  const instanceId = isRecord(body.payload) ? body.payload.instanceId : undefined
+  const instance = typeof instanceId === 'string' ? instanceOf(log, instanceId) : undefined
+  if (instance === undefined) return undefined
+  return [
+    publishedByHash(log, instance.definitionVersion)?.definition,
+    publishedFlow(log, instance.flow)?.definition,
+    instance.assignees,
+  ]
 }
 
 /**
@@ -2021,12 +2032,13 @@ async function resolverForRequest(
   config: Config,
   pool: Pool,
   log: Log,
-  starter: string | undefined,
-  data: Readonly<Record<string, unknown>>
+  definition: FlowDefinition,
+  instance: ProjectedInstance
 ): Promise<TargetResolver> {
   const teamMembers = await teamMembersFor(pool, log)
-  const groupMembers = await groupMembersFor(config)
-  return resolverFor(starter, data, teamMembers, groupMembers, await directoryFor(config, log, []))
+  const groupMembers = await groupMembersFor(config, [definition, instance.assignees])
+  const directory = await directoryFor(config, log, [])
+  return resolverFor(instance.starter, instance.values ?? {}, teamMembers, groupMembers, directory)
 }
 
 /** The group ids the claimed task's current step names (AS-4, #267), so the claim refreshes those alone. */

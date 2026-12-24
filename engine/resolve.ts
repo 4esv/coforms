@@ -160,3 +160,22 @@ function describeTarget(target: Target): string {
   if ('starter' in target) return `starter:${target.starter}`
   return `manager-of:${target['manager-of']}`
 }
+
+/**
+ * The groups that a definition, or anything that holds targets, names (AS-1,
+ * AS-4), so a request reads those from the directory and not every group. It
+ * takes each `group` text at any depth: one too many costs a read, and one
+ * missing would make its task unroutable.
+ */
+export function groupsNamedIn(value: unknown): ReadonlySet<string> {
+  const found = new Set<string>()
+  const walk = (held: unknown): void => {
+    if (typeof held !== 'object' || held === null) return
+    for (const [key, entry] of Object.entries(held)) {
+      if (key === 'group' && typeof entry === 'string') found.add(entry)
+      else walk(entry)
+    }
+  }
+  walk(value)
+  return found
+}

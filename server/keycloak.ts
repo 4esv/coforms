@@ -500,23 +500,34 @@ export async function listDirectoryGroups(config: Config): Promise<readonly Dire
   if (!response.ok)
     throw new Error(`keycloak: listing the groups failed: ${response.status} ${body}`)
   const represented = flattenGroups(JSON.parse(body) as KeycloakGroup[])
-  const groups: DirectoryGroup[] = []
-  for (const group of represented) {
-    const members = await groupMembers(config, token, group.id)
-    groups.push({
-      id: group.id,
-      name: group.name,
-      ...(group.path === undefined ? {} : { path: group.path }),
-      members,
-    })
+  return readMembers(represented, async (group) => ({
+    id: group.id,
+    name: group.name,
+    ...(group.path === undefined ? {} : { path: group.path }),
+    members: await groupMembers(config, token, group.id),
+  }))
+}
+
+/** How many groups are read at a time. */
+const MEMBER_READS = 8
+
+/** Read the members of some groups, a few at a time, and answer in the same order. */
+async function readMembers<G, T>(
+  groups: readonly G[],
+  read: (group: G) => Promise<T>
+): Promise<T[]> {
+  const answers: T[] = []
+  for (let at = 0; at < groups.length; at += MEMBER_READS) {
+    answers.push(...(await Promise.all(groups.slice(at, at + MEMBER_READS).map(read))))
   }
-  return groups
+  return answers
 }
 
 /**
- * The members of the named groups only (AS-4, #267), keyed by group id: what
- * a claim refreshes, so a claim reads the groups the task names and never
- * the whole realm. A group the directory no longer holds maps to nobody.
+ * The members of the named groups only (AS-4, #267), keyed by group id, so an
+ * action reads the groups its form names and never the whole realm. A group
+ * the directory no longer holds maps to nobody. A directory that does not
+ * answer throws: an outage must not make a task unroutable (I10).
  */
 export async function directoryGroupMembers(
   config: Config,
@@ -525,18 +536,12 @@ export async function directoryGroupMembers(
   const ids = [...new Set(groupIds)]
   if (ids.length === 0) return new Map()
   const token = await adminToken(config)
-  const members = new Map<string, readonly string[]>()
-  for (const id of ids) {
-    try {
-      members.set(
-        id,
-        (await groupMembers(config, token, id)).map((member) => member.id)
-      )
-    } catch {
-      members.set(id, [])
-    }
-  }
-  return members
+  return new Map(
+    await readMembers(ids, async (id) => {
+      const members = await groupMembers(config, token, id)
+      return [id, members.map((member) => member.id)] as const
+    })
+  )
 }
 
 /**
