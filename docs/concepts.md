@@ -64,10 +64,11 @@ The engine runs **live** and **dry** on one code path. Live, side effects (email
 
 | Page | Shows |
 |---|---|
-| Flows (`/`) | The flows you may start, edit or read. |
+| Home (`/`) | What needs you now, what you started, your drafts. |
+| Forms (`/?forms=1`) | The flows you may start, edit or read, each with its steps. |
 | Inbox (`/?inbox=1`) | My tasks, Available, Started by me. |
 | A flow (`/?flow=<slug>`) | The request form of its published version. |
-| An instance (`/?flow=<slug>&instance=<id>`) | The task page: the form of the current step, the tracker, the timeline, the outcomes. |
+| An instance (`/?flow=<slug>&instance=<id>`) | The task page: the route as one sheet per step, the form and the outcomes on the open one, the timeline. |
 | The builder (`/?flow=<slug>&builder=1`) | The draft, its sharing, its dry run, its versions. |
 | Changes (`/?changes=1`) | The global change feed, filtered by flow and by type. |
 | Unroutable (`/?queue=1`) | The tasks nobody can receive. |
