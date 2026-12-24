@@ -410,6 +410,10 @@ function notification(desk: Desk, view: InstanceView, flash: string): HTMLElemen
 /** The notes the reader may read (VT-3, WF-3), and always their count (S14, I8). */
 function notes(facts: Facts): HTMLElement {
   const { view, names } = facts
+  // The stamp says why the submission ended, so the note does not say it again.
+  const shown = view.notes.filter(
+    (note) => note.step !== view.ended?.step || note.comment !== view.ended.comment
+  )
   return h(
     'div',
     { class: 'notes-part' },
@@ -418,12 +422,12 @@ function notes(facts: Facts): HTMLElement {
       { class: 'notes-count', hidden: true, dataset: { notesCount: '' } },
       view.notes.length
     ),
-    view.notes.length === 0
+    shown.length === 0
       ? null
       : h(
           'ul',
           { class: 'notes', dataset: { notes: '' } },
-          view.notes.map((note) =>
+          shown.map((note) =>
             h(
               'li',
               { class: 'note', dataset: { note: '', noteStep: note.step, noteActor: note.actor } },
