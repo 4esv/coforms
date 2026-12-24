@@ -14,6 +14,7 @@ import { apply, emptyState, type State } from '../../engine/apply.js'
 import { type CompletionResult, completeStep, version } from '../../engine/concurrency.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Operation } from '../../engine/operation.js'
+import { LEE, OKAFOR, said, tripIn, waiting } from '../conversation.js'
 import { approve, instanceIn, submitted } from '../group-step.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
@@ -125,4 +126,11 @@ test('#293 decisions from one view all land in any order, and exactly one comple
       expect(instanceIn(state).done).toBe(true)
     }
   }
+})
+
+test('VT-8 a comment between a read and a decision does not make the decision stale (I5)', () => {
+  const read = tripIn(waiting())
+  const now = tripIn(said(said(waiting(), OKAFOR, 'Which bus?'), LEE, 'The red one.'))
+  expect(now.version).toBe(read.version)
+  expect(now).toEqual(read)
 })

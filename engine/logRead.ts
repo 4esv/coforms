@@ -11,6 +11,7 @@
 // <id> --limit <n>` (S16, DX-3). The function is pure and deterministic (I6).
 
 import { authorize, type Grant } from './authorize.js'
+import { withoutRestricted } from './comments.js'
 import { publishedByHash } from './flow.js'
 import { instanceOf, type ProjectedInstance } from './instances.js'
 import type { ActorId, Event, Log } from './operation.js'
@@ -71,7 +72,7 @@ export function readableLog(log: Log, actor: ActorId, options: LogReadOptions): 
     const instanceId = event.payload.instanceId
     return typeof instanceId === 'string' ? instanceOf(log, instanceId)?.flow : undefined
   }
-  const events = log.filter((event) => {
+  const readableEvents = log.filter((event) => {
     if (!flowMatches(event)) return false
     const instanceId = event.payload.instanceId
     if (typeof instanceId === 'string') {
@@ -84,6 +85,10 @@ export function readableLog(log: Log, actor: ActorId, options: LogReadOptions): 
     const flow = flowOf(event)
     return flow !== undefined && authorize(options.grants, 'instance.timeline', `flow:${flow}`)
   })
+  // A comment for the people who decide needs more than the instance (VT-8, ADR 0019).
+  const events = withoutRestricted(readableEvents, actor, log, options.grants, (instance) =>
+    refreshLive(instance, options.resolve)
+  )
   if (options.limit === undefined || options.limit < 0 || options.limit >= events.length)
     return events
   return events.slice(events.length - options.limit)

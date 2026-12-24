@@ -15,6 +15,7 @@
 import { createTransport, type Transporter } from 'nodemailer'
 import { ENDED_NOTIFICATION } from '../engine/action.js'
 import { submissionNumber } from '../engine/board.js'
+import { MENTION_EMAIL } from '../engine/comments.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
@@ -252,6 +253,13 @@ function messageOf(entry: MailEntry): Message {
         ...quoted('reason'),
         facts: from,
       }
+    case MENTION_EMAIL:
+      return {
+        subject: `${actor} named you: ${about}`,
+        lead: `${actor} named you in a comment on ${which}.`,
+        ...quoted('comment'),
+        facts: from,
+      }
     case REMINDER_EMAIL:
       return {
         subject: `Reminder: ${place}`,
@@ -387,6 +395,11 @@ const TEMPLATE_CATALOG: readonly {
   { effect: REMINDER_EMAIL, label: 'Reminder', variables: [...COMMON, 'due', 'answers'] },
   { effect: ESCALATION_EMAIL, label: 'Escalation', variables: [...COMMON, 'due', 'answers'] },
   { effect: UNROUTABLE_ALERT, label: 'Unroutable', variables: COMMON },
+  {
+    effect: MENTION_EMAIL,
+    label: 'Named in a comment',
+    variables: [...COMMON, 'actor', 'comment'],
+  },
 ]
 
 /** A due time for the previews: a fixed one, so two reads agree (I6). */

@@ -632,7 +632,7 @@ function takeoverView(
  * refresh over a raw membership. The deciders of a group step stay as they
  * resolved at its entry (AS-7, ADR 0017).
  */
-function refreshLive(
+export function refreshLive(
   instance: ProjectedInstance,
   resolve: TargetResolver,
   definition: FlowDefinition

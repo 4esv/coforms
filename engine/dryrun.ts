@@ -125,11 +125,6 @@ function callsOf(
   )
 }
 
-/** The value of a field as a condition reads it. */
-function dataOf(values: ConditionData): Record<string, JsonValue> {
-  return values as Record<string, JsonValue>
-}
-
 export function dryRun(options: DryRunOptions): DryRunResult {
   const { resolve, sources = {}, isRead = () => false } = options
   const definition = withSources(options.definition, sources)
