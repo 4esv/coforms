@@ -63,6 +63,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `coforms flow types <slug>` writes the TypeScript types of the values, the steps and the outcomes of a flow (DX-5).
 - `examples/` holds three flows with their test cases, and a test runs them (DX-6).
 - The guide has pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
+- The person who started a submission gets an email when its last step is done, with who finished it, the answer and the comment. A case file may expect it as `completed` (SE-2, DX-6).
+- A holder of `flow.edit` renames a form: the pencil beside the title in the builder, `coforms flow rename <slug> "<title>"`, or `PUT /api/v1/flows/{slug}/title`. The log names who did it (#220, I14).
+- A task shows on Home when it arrives, with a count in the navigation and in the title of the tab. A person may follow their own inbox over the realtime channel (VT-1, RT-1, I8).
 
 ### Changed
 
@@ -89,6 +92,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A finished step is one line that opens, and says of its due time only that it was late. Each comment stands once, on the sheet of its step. Release, reassign, withdraw, cancel and send back are dialogs behind a menu or a button (#290, VT-2, VT-3, WF-3, WF-4, WF-5).
 - The status of a submission reads as a sentence, "Waiting for Owen Trask or you.", dates are short and in the reader's own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).
 - A refusal names a field by its label and takes the person to it (#290, FM-4).
+- The demo has a request that moves on after the office manager approves it, and more finished exhibit proposals and purchases (DE-4).
 
 ### Fixed
 
@@ -136,6 +140,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The numbers over time and the CSV file count an outcome that leads back by its own name, not as `send_back` (VT-9, WF-2).
 - A formula inside a text of the CSV file, after a semicolon, a tab or a line break, gets an apostrophe too (VT-9, I8).
 - `coforms flow test` reads the fields of a step as the person at that step, so a rule on `context.user` answers as on a server (DX-6, FM-2).
+- The answers of the later steps are still there after a send back to the request form and a new submit (FM-7, WF-3).
+- A completion with an outcome that the step does not list is refused, also when the person holds `step.outcome:*` (WF-2).
 
 ## [0.1.0] - 2026-12-23
 
