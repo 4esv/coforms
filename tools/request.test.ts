@@ -6,7 +6,13 @@ import type { Grant } from '../engine/authorize.js'
 import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
 import type { Event } from '../engine/operation.js'
-import { requestNumber, requestNumbers, requestOrdinal, subjectOf } from '../engine/request.js'
+import {
+  emailAnswers,
+  requestNumber,
+  requestNumbers,
+  requestOrdinal,
+  subjectOf,
+} from '../engine/request.js'
 import { resolveIntent } from '../engine/submission.js'
 
 // VT-7, DF-1, DF-4, FM-3, I4, I8, ADR 0026: the number and the subject of a request.
@@ -164,5 +170,60 @@ test('DF-1 DF-4 DF-5 the title is a compatible addition with a canonical place',
       path: '/title',
       after: '{destination}',
     },
+  ])
+})
+
+test('SE-2 I8 ADR 0034 an email holds the answers that the form names and the reader sees', () => {
+  const definition = parse(
+    JSON.stringify({
+      ...JSON.parse(document()),
+      emailFields: ['days', 'cover', 'medical', 'verdict'],
+    })
+  )
+  const answersFor = (reader: string, grants: readonly Grant[]) =>
+    emailAnswers(reader, {
+      instance: {
+        instanceId: 'i',
+        definitionVersion: 'v',
+        starter: 'sam',
+        submitted: true,
+        values: { ...values, verdict: 'Fine' },
+        assignees: [{ step: 'review', target: { user: 'okafor' }, members: ['okafor'] }],
+        connectorCalls: [],
+      },
+      context: { flow: 'travel', definition, log: [], grants },
+      reached: ['request'],
+      nameOf: () => 'Ana Lima',
+    })
+  // The medical answer is hidden from everybody but Sam, and the verdict is not reached.
+  expect(answersFor('sam', [])).toEqual([
+    ['Days', '3'],
+    ['Cover', 'Ana Lima'],
+    ['Medical', 'surgery'],
+  ])
+  expect(answersFor('okafor', whole)).toEqual([
+    ['Days', '3'],
+    ['Cover', 'Ana Lima'],
+  ])
+  // An assignee whose step shows none of them gets none.
+  expect(answersFor('okafor', [])).toEqual([])
+})
+
+test('SE-2 DF-4 the answers of an email are a part of the definition that a push checks', () => {
+  const withFields = (emailFields: unknown): string =>
+    JSON.stringify({ ...JSON.parse(document()), emailFields })
+  const definition = parse(withFields(['days']))
+  expect(definition.emailFields).toEqual(['days'])
+  expect(parse(serialize(definition))).toEqual(definition)
+  for (const [refused, reason] of [
+    [[], /1 to 6 fields/],
+    [['dayz'], /dayz, which no step has/],
+    [['days', 'days'], /twice/],
+  ] as const) {
+    expect(() => parse(withFields(refused))).toThrow(reason)
+  }
+  // It lets an answer leave the product, so it needs the right to build the form.
+  expect(classifyChange(parse(document()), definition)).toMatchObject([
+    { class: 'structural', path: '/emailFields', after: ['days'] },
   ])
 })

@@ -176,9 +176,9 @@ test('FM-8 the server records the signer and its own time, and refuses a made-up
 
   const pdf = await catherine.get(`/instances/${instanceId}/pdf?step=executive_approval`)
   const text = await textOf(new Uint8Array(await pdf.arrayBuffer()))
-  expect(text).toContain('Signed by Catherine Brandt')
-  expect(text).toContain('Check: valid')
-  expect(text).toContain(`Hash: ${signature?.hash?.slice(0, 16)}`)
+  expect(text).toContain('Catherine Brandt, Executive approval')
+  expect(text).toContain('Valid: nothing changed after the signature')
+  expect(text).toContain(`Fingerprint ${signature?.hash?.slice(0, 16)}`)
 })
 
 test('FM-8 a budget that changed after the dean signed says so and needs a new signature', async () => {

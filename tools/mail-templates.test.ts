@@ -47,6 +47,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
     result: /Rejected|rejected/,
     undone: /Undone: +Approved at Finance approval/,
     due: /due: +(Mon|Thu), (Jan 4, 2027, 5:00|Dec 24, 2026, 7:12) (AM|PM) EST/i,
+    fields: /Total including tax and freight: +\$48,600\.00/,
     answers: /You can: +Approve, Reject or Return for changes/,
     link: /https:\/\/forms\.example\.test\/requests\/REQ-/,
   }

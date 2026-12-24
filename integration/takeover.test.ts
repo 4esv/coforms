@@ -421,7 +421,6 @@ async function instanceAtRegistrar(tokens: {
 
 test('#242 S10 Lee takes over Ana’s registrar task after the idle period, is refused before it, and Ana is notified', async () => {
   const { browser, config, publicUrl, seed, databaseUrl, configPath } = requireSetup()
-  const slug = seed.flow?.slug ?? ''
   const ana = castMember('registrar')
   const lee = seed.users?.find((user) => user.role === 'registrar' && user.id !== ana.id)
   const sam = castMember('starter')
@@ -557,16 +556,15 @@ test('#242 S10 Lee takes over Ana’s registrar task after the idle period, is r
     const messages = await mailpitMessages()
     return messages.find(
       (candidate) =>
-        /^Taken over: .*\(Registrar\)$/.test(candidate.Subject) &&
+        candidate.Subject.startsWith('Taken over: ') &&
         candidate.To.some((to) => to.Address === ana.email)
     )
   })
   const detail = await mailpitMessage(message.ID)
   await worker.stop()
   expect(detail.Text).toContain(REASON)
-  expect(detail.Text).toContain(
-    `${publicUrl}/app/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(takenId)}`
-  )
+  expect(detail.Text).toContain('took over this request from you at Registrar.')
+  expect(detail.Text).toMatch(/\/requests\/REQ-\d{4}\n/)
   const notification = outboxRows().find(
     (row) => row.effect === 'send-takeover' && row.instanceId === takenId
   )
