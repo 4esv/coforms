@@ -1,6 +1,7 @@
 // One device: the product as one person sees it. Two of them stand side by side
 // on a wide window, each with a line that says who it is.
 
+import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import type { ReactNode } from 'react'
 import { closeSecond, mounted, type Pane, useHost } from './host.js'
@@ -25,7 +26,7 @@ export function PaneView({
           {pane.id === 'second' ? (
             <IconButton
               label="Close the second person"
-              icon="close"
+              icon={<Icon icon="close" size="sm" />}
               variant="ghost"
               size="sm"
               onClick={closeSecond}

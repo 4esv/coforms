@@ -56,6 +56,11 @@
   color: var(--color-text-warning);
 }
 
+.menuHost {
+  display: flex;
+  min-inline-size: 0;
+}
+
 .quiet {
   color: var(--color-text-secondary);
 }
@@ -95,12 +100,17 @@
 
 .personTitle {
   overflow: hidden;
-  max-inline-size: 240px;
+  max-inline-size: 150px;
   text-overflow: ellipsis;
 }
 
 .menuSearch {
   padding: var(--spacing-2);
+}
+
+/* The search and the list are one menu, with one edge. */
+.menuHost :global(.astryx-popover) :global(.astryx-dropdown-menu) {
+  box-shadow: none;
 }
 
 .menuAbout {
@@ -315,6 +325,12 @@
 .aboutEnd {
   display: flex;
   justify-content: flex-end;
+}
+
+@media (width >= 1600px) {
+  .personTitle {
+    max-inline-size: 320px;
+  }
 }
 
 @media (width < 1360px) {

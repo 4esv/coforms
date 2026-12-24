@@ -337,7 +337,10 @@ function change(id: PaneId, next: (pane: Pane) => Pane): void {
 
 /** Start the interface of a device again at an address, perhaps as another person. */
 function load(id: PaneId, url: string, person?: string): void {
-  const frame = frameOf(url, person)
+  const before = state.panes.find((pane) => pane.id === id)
+  // A frame that never showed may not have signed its person in.
+  const waiting = before?.shown === true ? undefined : before?.frames.at(-1)?.principal
+  const frame = frameOf(url, person ?? waiting)
   change(id, (pane) => ({
     ...pane,
     url,
@@ -377,18 +380,62 @@ export function open(id: PaneId, url: string): void {
   keep()
 }
 
-/** A second person beside the first, on the same page. */
-export function openSecond(person?: string, url?: string): void {
+/** A second person beside the first: on the same page when somebody else works on it too. */
+export async function openSecond(): Promise<void> {
   if (!wide.matches || state.panes.length === 2) return
   const [main] = state.panes
-  const other =
-    person ??
-    state.people.find((each) => each.does !== undefined && each.id !== main.person)?.id ??
-    state.people[0]?.id
-  set({ panes: [main, paneOf('second', url ?? main.url, other)], view: 'product' })
+  const other = await besides(main).catch(() => undefined)
+  if (state.panes.length === 2) return
+  const person = state.people.find((each) => each.does !== undefined && each.id !== main.person)
+  const [url, id] = other === undefined ? ['/', person?.id] : [main.url, other]
+  set({ panes: [state.panes[0], paneOf('second', url, id)], view: 'product' })
   record('replace')
   keep()
 }
+
+/** Somebody else who can open the request or the form that a device shows, and most likely works on it. */
+async function besides(pane: Pane): Promise<string | undefined> {
+  const { pathname } = new URL(pane.url, 'https://coforms.preview')
+  const [, part, name] = pathname.split('/')
+  if (pane.person === undefined || name === undefined || name === 'new') return undefined
+  const main = state.people.filter((each) => each.does !== undefined).map((each) => each.id)
+  const mine = await readerOf(pane.person)
+  let likely: readonly string[]
+  let address: string
+  if (part === 'requests') {
+    address = `/api/v1/instances/${name}`
+    const { items } = (await mine('/api/v1/instances?limit=200')) as { items: readonly Row[] }
+    const row = items.find((each) => each.id === name || each.number === name)
+    likely = [
+      ...(row?.starter === undefined ? [] : [row.starter.id]),
+      ...(row?.assignees ?? []).map((each) => each.id),
+      ...main,
+    ]
+  } else if (part === 'forms') {
+    address = `/api/v1/flows/${name}/draft`
+    const grants = (await mine(`/api/v1/flows/${name}/grants`)) as readonly Grant[]
+    likely = grants
+      .filter((each) => each.scopes.includes('flow.edit'))
+      .map((each) => each.principal)
+  } else return undefined
+  const known = new Set(state.people.map((each) => each.id))
+  for (const id of new Set(likely)) {
+    if (id === pane.person || !known.has(id)) continue
+    const may = await readerOf(id)
+      .then((read) => read(address))
+      .then(() => true)
+      .catch(() => false)
+    if (may) return id
+  }
+  return undefined
+}
+type Row = {
+  readonly id: string
+  readonly number?: string
+  readonly starter?: { readonly id: string }
+  readonly assignees: readonly { readonly id: string }[]
+}
+type Grant = { readonly principal: string; readonly scopes: readonly string[] }
 
 export function closeSecond(): void {
   if (state.panes.length < 2) return

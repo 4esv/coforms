@@ -57,60 +57,62 @@ export function PersonMenu({
       </DropdownMenuGroup>
     )
   return (
-    <DropdownMenu
-      placement="below"
-      alignment="start"
-      menuWidth={340}
-      menuMaxHeight={520}
-      isMenuOpen={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (next) setQuery('')
-      }}
-      header={
-        <div className={css.menuSearch}>
-          <TextInput
-            type="search"
-            label="Find a person"
-            isLabelHidden
-            placeholder="Find by name or title"
-            startIcon="search"
-            size="sm"
-            width="100%"
-            value={query}
-            onChange={setQuery}
-          />
-        </div>
-      }
-      renderTrigger={(trigger) => (
-        <button
-          {...(trigger as object)}
-          type="button"
-          className={css.person}
-          aria-label={`View as: ${now?.displayName ?? 'nobody'}`}
-          data-person-menu=""
-        >
-          {compact ? null : <span className={css.quiet}>View as</span>}
-          <Avatar name={now?.displayName ?? ''} size={20} tooltip={false} alt="" />
-          <span className={css.personName}>{now?.displayName}</span>
-          {compact || now?.title === undefined ? null : (
-            <span className={`${css.quiet} ${css.personTitle}`}>{now.title}</span>
-          )}
-          <Icon icon="chevronDown" size="xsm" color="secondary" />
-        </button>
-      )}
-    >
-      {group(
-        'Main roles',
-        found.filter((person) => person.does !== undefined),
-        (person) => person.does
-      )}
-      {group(
-        'Everyone else',
-        found.filter((person) => person.does === undefined),
-        (person) => person.title
-      )}
-      {found.length === 0 ? <DropdownMenuItem label="No match" isDisabled /> : null}
-    </DropdownMenu>
+    <div className={css.menuHost}>
+      <DropdownMenu
+        placement="below"
+        alignment="start"
+        menuWidth={340}
+        menuMaxHeight={520}
+        isMenuOpen={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (next) setQuery('')
+        }}
+        header={
+          <div className={css.menuSearch}>
+            <TextInput
+              type="search"
+              label="Find a person"
+              isLabelHidden
+              placeholder="Find by name or title"
+              startIcon="search"
+              size="sm"
+              width="100%"
+              value={query}
+              onChange={setQuery}
+            />
+          </div>
+        }
+        renderTrigger={(trigger) => (
+          <button
+            {...(trigger as object)}
+            type="button"
+            className={css.person}
+            aria-label={`View as: ${now?.displayName ?? 'nobody'}`}
+            data-person-menu=""
+          >
+            {compact ? null : <span className={css.quiet}>View as</span>}
+            <Avatar name={now?.displayName ?? ''} size={20} tooltip={false} alt="" />
+            <span className={css.personName}>{now?.displayName}</span>
+            {compact || now?.title === undefined ? null : (
+              <span className={`${css.quiet} ${css.personTitle}`}>{now.title}</span>
+            )}
+            <Icon icon="chevronDown" size="xsm" color="secondary" />
+          </button>
+        )}
+      >
+        {group(
+          'Main roles',
+          found.filter((person) => person.does !== undefined),
+          (person) => person.does
+        )}
+        {group(
+          'Everyone else',
+          found.filter((person) => person.does === undefined),
+          (person) => person.title
+        )}
+        {found.length === 0 ? <DropdownMenuItem label="No match" isDisabled /> : null}
+      </DropdownMenu>
+    </div>
   )
 }

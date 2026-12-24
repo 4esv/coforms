@@ -281,6 +281,10 @@ async function boot(message: Boot): Promise<void> {
     const does = DOES.get(email)
     return { id, displayName, email, title, ...(does === undefined ? {} : { does }) }
   })
+  // The main people stand first, in the order of a request through the university.
+  const order = [...DOES.keys()]
+  const place = (email: string): number => (DOES.has(email) ? order.indexOf(email) : order.length)
+  people.sort((a, b) => place(a.email) - place(b.email))
   const record = opened?.record
   scope.postMessage({
     type: 'ready',

@@ -1,24 +1,22 @@
 // Prove the browser edition without a browser: the built worker runs under
-// worker_threads, and the built interface runs in two jsdom windows, one for
-// each person, joined by the message protocol that the page uses.
+// worker_threads, and people act through the message protocol that the page uses.
+// tools/preview/prove-page.mjs proves the page and the interface in Chromium.
 //
-//   node tools/preview/prove.mjs <built folder> <folder with jsdom and fake-indexeddb installed>
+//   node tools/preview/prove.mjs <built folder> <folder with fake-indexeddb installed>
 //
-// It signs in two people, builds and publishes a flow, starts it, approves it
-// as the other person and reads the tracker, and it checks that a change of one
-// side reaches the other side's open page over the realtime channel. A second
-// request goes back to its starter. Then a new worker opens what the first one
-// saved, as a reload does, and one of a build with another schema refuses it.
+// Two people build and publish a flow, start a request, attach a file and read
+// it back, and approve. A change of one person reaches the other one over the
+// realtime channel. A second request goes back to its starter. Then a new worker
+// opens what the first one saved, as a reload does, and one of a build with
+// another schema refuses it.
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 
-const [site, jsdomRoot] = process.argv.slice(2).map((each) => resolve(each))
-const { JSDOM, VirtualConsole } = createRequire(join(jsdomRoot, 'package.json'))('jsdom')
+const [site, tools] = process.argv.slice(2).map((each) => resolve(each))
 const here = dirname(fileURLToPath(import.meta.url))
 const file = (name) => {
   const bytes = readFileSync(join(site, name))
@@ -48,7 +46,7 @@ async function serve(held, boot = {}) {
   worker = new Worker(join(here, 'node-worker.mjs'), {
     workerData: {
       script: join(site, 'server.js'),
-      storage: { from: join(jsdomRoot, 'package.json'), held },
+      storage: { from: join(tools, 'package.json'), held },
     },
     stdout: true,
     stderr: true,
@@ -84,85 +82,28 @@ const { people } = await serve()
 const say = (text) => console.log(`${String(Date.now() - began).padStart(6)} ms  ${text}`)
 say(`the server is ready with ${people.length} people`)
 
-/** Open one device as the page does: an iframe, a port and a start message. */
-async function open(id, principal, url = '/') {
-  const console_ = new VirtualConsole()
-  console_.on('jsdomError', (error) => {
-    if (!/not implemented/i.test(error.message)) console.error(`${id}:`, error.message, error.cause)
-  })
-  for (const kind of ['error', 'warn']) console_.on(kind, (...parts) => console.error(id, ...parts))
-  const dom = new JSDOM(
-    readFileSync(join(site, 'app.html'), 'utf8').replace(/<script.*<\/script>/, ''),
-    {
-      url: 'https://page.example/app.html',
-      runScripts: 'outside-only',
-      pretendToBeVisual: true,
-      virtualConsole: console_,
-    }
-  )
-  const { window } = dom
-  for (const name of [
-    'Request',
-    'Response',
-    'Headers',
-    'TextEncoder',
-    'TextDecoder',
-    'matchMedia',
-    'structuredClone',
-  ]) {
-    if (window[name] === undefined) window[name] = globalThis[name]
-  }
-  window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
-  Object.defineProperty(window.crypto, 'subtle', {
-    value: globalThis.crypto.subtle,
-    configurable: true,
-  })
-  const device = { window, url, person: undefined }
-  window.postMessage = (message) => {
-    if (message.type === 'url') device.url = message.url
-    if (message.type === 'person') device.person = message.id
-    if (message.type === 'signed-out') device.signedOut = message.returnTo
-    if (message.type === 'file') device.file = message
-    if (message.type !== 'hello') return
-    const { port1, port2 } = new MessageChannel()
-    worker.postMessage({ message: { type: 'device', id }, port: port1 }, [port1])
-    const event = new window.MessageEvent('message', {
-      data: { type: 'start', url, ahead: 0, principal },
-      source: window,
-    })
-    Object.defineProperty(event, 'ports', { value: [port2] })
-    setTimeout(() => window.dispatchEvent(event))
-  }
-  window.eval(readFileSync(join(site, 'device.js'), 'utf8'))
-  return device
-}
-
-/** Wait until something holds, or fail with what the page shows. */
-async function until(device, what, check) {
-  for (const end = Date.now() + 10_000; Date.now() < end; ) {
-    const found = await check(device.window.document)
-    if (found) return found
-    await new Promise((again) => setTimeout(again, 25))
-  }
-  throw new Error(`${what}\n${device.url}\n${device.window.document.body.textContent.slice(-1500)}`)
-}
-
 /** One signed-in person on the plain API, through the same port protocol as the interface. */
 async function client(id, principal) {
   const { port1, port2 } = new MessageChannel()
   worker.postMessage({ message: { type: 'device', id }, port: port1 }, [port1])
   const waiting = new Map()
   let next = 0
-  port2.onmessage = ({ data }) => waiting.get(data.id)?.(data)
+  const said = []
+  port2.onmessage = ({ data }) => {
+    if (data.type === 'message') said.push(JSON.parse(data.data))
+    waiting.get(data.id)?.(data)
+  }
   let csrf
   const call = (method, url, body) =>
     new Promise((resolve, reject) => {
+      const raw = body instanceof ArrayBuffer
       next += 1
       waiting.set(next, (answer) => {
         if (answer.type === 'failed') return reject(new Error(answer.error))
         const text = new TextDecoder().decode(answer.body)
         const json = answer.headers.some(([, value]) => value.includes('json'))
-        resolve({ status: answer.status, body: json ? JSON.parse(text) : text })
+        const bytes = answer.body
+        resolve({ status: answer.status, body: json ? JSON.parse(text) : text, bytes })
       })
       port2.postMessage({
         type: 'fetch',
@@ -170,12 +111,12 @@ async function client(id, principal) {
         method,
         url,
         headers: [
-          ['content-type', 'application/json'],
+          ['content-type', raw ? 'application/octet-stream' : 'application/json'],
           ...(csrf === undefined ? [] : [['x-csrf-token', csrf]]),
         ],
         ...(body === undefined
           ? {}
-          : { body: new TextEncoder().encode(JSON.stringify(body)).buffer }),
+          : { body: raw ? body.slice(0) : new TextEncoder().encode(JSON.stringify(body)).buffer }),
       })
     })
   const session = await call('POST', '/api/v1/auth/demo', { principal })
@@ -197,15 +138,33 @@ async function client(id, principal) {
       actor: principal,
       payload,
     })
-  return { call, ok, act, session: session.body }
+  /** Follow a request or a flow on the realtime channel; answers what it says. */
+  const follow = (scope) => {
+    next += 1
+    const id = next
+    waiting.set(id, ({ type }) => {
+      if (type !== 'opened') return
+      for (const data of [
+        { type: 'hello', protocol: 1 },
+        { type: 'subscribe', ...scope },
+      ]) {
+        port2.postMessage({ type: 'send', id, data: JSON.stringify(data) })
+      }
+    })
+    port2.postMessage({ type: 'open', id })
+    return said
+  }
+  return { call, ok, act, follow, session: session.body }
 }
 
-/** Press the button that carries a text, once the page shows it. */
-async function press(device, label) {
-  const button = await until(device, `there is no button ${label}`, (page) =>
-    [...page.querySelectorAll('button')].find((each) => label.test(each.textContent.trim()))
-  )
-  button.click()
+/** Wait until something holds. */
+async function until(what, check) {
+  for (const end = Date.now() + 10_000; Date.now() < end; ) {
+    const found = await check()
+    if (found) return found
+    await new Promise((again) => setTimeout(again, 25))
+  }
+  throw new Error(what)
 }
 
 async function prove() {
@@ -233,26 +192,34 @@ async function prove() {
       {
         key: 'request',
         targets: [{ starter: 'starter' }],
-        fields: [{ key: 'reason', control: 'text', label: 'Reason', required: true }],
-        editable: ['reason'],
+        fields: [
+          { key: 'reason', control: 'text', label: 'Reason', required: true },
+          { key: 'paper', control: 'file', label: 'Paper' },
+        ],
+        editable: ['reason', 'paper'],
       },
-      { key: 'approval', targets: [{ user: approver.id }], outcomes: ['approve', 'send_back'] },
+      {
+        key: 'approval',
+        targets: [{ user: approver.id }],
+        visible: ['reason', 'paper'],
+        outcomes: ['approve', 'send_back'],
+      },
     ],
   }
-  // The builder of the owner is open while the draft changes.
-  const editor = await open('left', owner.id, `/?flow=${slug}&builder=1`)
-  await until(editor, 'the builder did not open', (page) => page.body.textContent.length > 200)
-  const mentions = (page) =>
-    /approval/.test(page.body.textContent) ||
-    [...page.querySelectorAll('input, textarea')].some((each) => /approval/.test(each.value))
-  assert.ok(!mentions(editor.window.document), 'the new step is there before it is added')
+  // The owner follows the flow on another device while the draft changes.
+  const editor = await client('editor', owner.id)
+  const drafts = editor.follow({ flow: slug })
+  await until('the channel did not open', () => drafts.length > 0)
+  const heardBefore = drafts.length
   const written = await builder.ok('PUT', `/api/v1/flows/${slug}/draft`, {
     version: draft.version,
     baseHash: draft.draftHash,
     definition,
   })
-  await until(editor, 'the builder did not show the change of another device', mentions)
-  say('an edit of the draft crossed live to the open builder')
+  await until('the change did not reach the other device', () =>
+    drafts.slice(heardBefore).some((message) => message.type === 'changed')
+  )
+  say('an edit of the draft crossed live to another device')
   await builder.ok('POST', `/api/v1/flows/${slug}/publish`, { version: written.version })
   // Whoever holds org.grants lets the approver read the flow and decide the step.
   const granters = [builder]
@@ -274,32 +241,43 @@ async function prove() {
   }
   const instanceId = crypto.randomUUID()
   await builder.act('instance.started@1', { flow: slug, instanceId, values: { reason: 'Because' } })
-  await builder.act('instance.submitted@1', { instanceId, version: 0, values: {} })
-  say('the flow is published, started and submitted')
+  // More than the limit of a JSON body (server/guard.ts), and the same bytes come back.
+  const paper = new Uint8Array(2_500_000).fill(32)
+  paper.set(new TextEncoder().encode('%PDF-1.4\n'))
+  const files = `/api/v1/instances/${instanceId}/files/paper`
+  const value = await builder.ok('POST', `${files}?name=quotation.pdf`, paper.buffer)
+  const { version } = await builder.ok('GET', `/api/v1/instances/${instanceId}`)
+  await builder.act('instance.submitted@1', { instanceId, version, values: { paper: value } })
+  say('the flow is published, and a request with a file is submitted')
 
-  // The owner watches the tracker while the approver acts on another device.
-  const watcher = await open('left', owner.id, `/?flow=${slug}&instance=${instanceId}`)
-  await until(watcher, 'the tracker did not open', (page) =>
-    /approval/i.test(page.body.textContent)
-  )
-  const before = watcher.window.document.body.textContent
-  const right = await open('right', approver.id, `/?flow=${slug}&instance=${instanceId}`)
-  await until(watcher, 'the page does not show the other person', (page) =>
-    page.body.textContent.includes(approver.displayName)
-  )
-  say('both people have the submission open and see each other')
-  await press(right, /^(claim|take)/i)
-  await press(right, /^approve/i)
-  await until(watcher, 'the approval did not cross live to the tracker', (page) => {
-    const now = page.body.textContent
-    return now !== before && /approve|done|finished/i.test(now)
+  const watcher = builder.follow({ instance: instanceId })
+  await until('the tracker does not follow', () => watcher.length > 0)
+  const decider = await client('decider', approver.id)
+  const content = await decider.call('GET', files)
+  assert.equal(content.status, 200)
+  assert.deepEqual(Buffer.from(content.bytes), Buffer.from(paper))
+  say('the approver opens the same bytes')
+  const claimed = async (id) => {
+    const view = await decider.ok('GET', `/api/v1/instances/${id}`)
+    await decider.act('step.claimed@1', { instanceId: id, expectedVersion: view.version })
+    return (await decider.ok('GET', `/api/v1/instances/${id}`)).version
+  }
+  const before = watcher.length
+  await decider.act('step.completed@1', {
+    instanceId,
+    outcome: 'approve',
+    values: {},
+    version: await claimed(instanceId),
   })
-  say('the approval crossed live to the tracker of the other person')
+  await until('the approval did not reach the tracker', () =>
+    watcher.slice(before).some((message) => message.type === 'changed')
+  )
+  say('the approval crossed live to the other person')
   const pdf = await builder.call('GET', `/api/v1/instances/${instanceId}/pdf`)
   assert.equal(pdf.status, 200)
   assert.ok(pdf.body.startsWith('%PDF-'))
-  await until(watcher, 'no mail', () => mails.some((mail) => mail.text.includes(instanceId)))
-  say(`the PDF renders, and ${mails.length} messages are in the Mail tab`)
+  await until('no mail', () => mails.some((mail) => mail.text.includes(instanceId)))
+  say(`the PDF renders, and ${mails.length} messages are in the outbox`)
 
   // A second request goes back to its starter, with the reason.
   const returned = crypto.randomUUID()
@@ -309,14 +287,12 @@ async function prove() {
     values: { reason: 'Later' },
   })
   await builder.act('instance.submitted@1', { instanceId: returned, version: 0, values: {} })
-  const refuser = await open('right', approver.id, `/?flow=${slug}&instance=${returned}`)
-  // Sending back also claims, so it takes one press.
-  await press(refuser, /^send back/i)
-  const reason = await until(refuser, 'nothing asks for the reason', (page) =>
-    page.querySelector('[data-send-back-comment]')
-  )
-  reason.value = 'Name the week, please.'
-  refuser.window.document.querySelector('[data-send-back]').click()
+  await decider.act('step.sent-back@1', {
+    instanceId: returned,
+    to: 'request',
+    comment: 'Name the week.',
+    version: await claimed(returned),
+  })
   const stands = async (reader, id) => {
     const { status } = await reader.ok('GET', `/api/v1/instances/${id}`)
     return `${status.state} at ${status.currentStep ?? 'the end'}`
@@ -333,7 +309,7 @@ async function prove() {
 /** Close the page and open it again: the work is there, and its clock did not move. */
 async function proveSaved(builder, owner, instances, stands) {
   const states = await Promise.all(instances.map((id) => stands(builder, id)))
-  const page = { screens: [{ person: owner.id, url: '/?forms=1' }] }
+  const page = { screens: [{ person: owner.id, url: '/forms' }] }
   heard = []
   worker.postMessage({ message: { type: 'clock', ahead: 86_400_000 } })
   worker.postMessage({ message: { type: 'keep', page, now: true } })
@@ -376,7 +352,7 @@ async function proveSaved(builder, owner, instances, stands) {
 /** Send the worker a message, as the page does. */
 const tell = (message) => worker.postMessage({ message })
 
-export { client, hear, mails, open, people, say, serve, tell, until }
+export { client, hear, mails, people, say, serve, tell, until }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await prove()

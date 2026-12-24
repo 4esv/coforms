@@ -26,7 +26,7 @@ export function TaskPanel(): ReactNode {
         </div>
         <IconButton
           label="Close the tasks"
-          icon="close"
+          icon={<Icon icon="close" size="sm" />}
           variant="ghost"
           size="sm"
           onClick={() => showTasks(false)}
