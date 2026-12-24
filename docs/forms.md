@@ -30,6 +30,8 @@ A value has a longest size: 2,000 characters on one line, 50,000 for `long-text`
 
 Each field has a key, a label, optional help text, and whether it is required. Choice controls have an option list. A person with `flow.edit` can change labels, help text and options; adding or removing a field needs `flow.build`.
 
+The options and the default of a field can also come from another system, such as the budget codes of the finance system. See [Connectors](connectors.md#fill-a-field).
+
 ## Signatures
 
 A person signs a `signature` field by typing their name or drawing with a finger, a pen or a mouse. The `statement` of the field says what they sign; without one the label does.
@@ -56,14 +58,14 @@ A section groups fields under a heading, and can be collapsed by default. A rule
 
 ## Visible and editable per step
 
-Each step lists which fields it shows and which fields its holder may edit. A registrar step can show the student's request read-only and add its own fields. A field that a step does not show is not sent to that step's holder at all; the server enforces this, not the page.
+Each step lists which fields it shows and which fields its holder may edit. A finance step can show the request read-only and add a budget code. The server does not send a field that a step does not show to that step's holder at all.
 
 ## Rules
 
 A rule is one condition with one effect on the fields and sections it targets:
 
 ```json
-{ "when": { ">": [{ "var": "overload_credits" }, 2] }, "effect": "require", "targets": ["justification"] }
+{ "when": { ">": [{ "var": "total" }, 400] }, "effect": "require", "targets": ["quote"] }
 ```
 
 | Effect | Does |
@@ -76,18 +78,18 @@ A rule is one condition with one effect on the fields and sections it targets:
 
 Rules apply in document order and a later rule wins per target. A condition reads the instance's values at the root, plus the reserved `context` root: `context.step` is the current step and `context.user` the acting principal, so a rule can depend on data, on the step and on the person.
 
-A step's **skip when** condition uses the same expression format and skips the whole step. The timeline then records the step as skipped with the condition, for example "chair skipped: overload_credits ≤ 2".
+A step's **skip when** condition uses the same expression format and skips the whole step. The timeline then records the step as skipped with the condition, for example "Not needed: Estimated total is at most 400.00".
 
 ## One expression format
 
-Every condition is a JSON expression tree in the JSON Logic form. The visual condition builder writes it ("Skip this step when [Overload credits] [≤] [2]"), and a developer writes it in the file. The two are the same tree, so a condition written in the builder round-trips through `coforms flow pull` and back. The engine evaluates a path read (`var`), the comparisons (`==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=`), membership (`in`), the logic operators (`and`, `or`, `not` or `!`, `if`, `!!`) and arithmetic (`+`, `-`, `*`, `/`, `%`). An unknown operator or a path the data does not have is an error, never a silent false. The condition builder draws comparisons, all-of, any-of and not; a tree it cannot draw is shown as JSON and kept intact.
+Every condition is a JSON expression tree in the JSON Logic form. The builder writes it as a sentence ("Skipped when Estimated total ≤ 400"), and a developer writes it in the file. The two are the same tree, so a condition written in the builder round-trips through `coforms flow pull` and back. The engine evaluates a path read (`var`), the comparisons (`==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=`), membership (`in`), the logic operators (`and`, `or`, `not` or `!`, `if`, `!!`) and arithmetic (`+`, `-`, `*`, `/`, `%`). An unknown operator or a path the data does not have is an error, never a silent false. The condition builder draws comparisons, all-of, any-of and not; a tree it cannot draw is shown as JSON and kept intact.
 
 When a condition does not fit in comparisons, write it as a [rule in TypeScript](rules.md).
 
 ## Validation
 
-The server validates each submission against the published version the instance runs on: required fields, control types, option lists, and every rule. A refusal names the field and the reason, and the interface shows it on the field. The values a step captured are recorded with the step's completion and read back through the public API only.
+The server validates each submission against the published version the instance runs on: required fields, control types, option lists, and every rule. A refusal names the field and the reason, and the page shows it on the field.
 
 ## Printing
 
-Each instance renders as a PDF for the current step (`/api/v1/instances/<id>/pdf`), with the same visibility rules as the page. The task page links to it. It shows each signature with the person, the time, the statement, the start of the hash and the result of the check.
+**Print / PDF** on a submission (`/api/v1/instances/<id>/pdf`) shows it as the current step does, with the same visibility rules as the page. It shows each signature with the person, the time, the statement, the start of the hash and the result of the check.

@@ -86,6 +86,7 @@ Only the seeded records go. The append-only log keeps their events as the audit 
 
 ## Next
 
-- Build your own flow in the browser: [The builder](builder.md).
+- Follow [the tour](tour.md) as these people.
+- Build your own form in the browser: [Build a form](builder.md).
 - Or write it as a file: [A flow as a file](flow-files.md).
 - Put it on a server: [Deployment](deployment.md).

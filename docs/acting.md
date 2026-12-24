@@ -70,7 +70,7 @@ The first two are in the menu **More actions** at the top of the submission.
 
 ## Withdraw or cancel
 
-The person who sent a submission can **withdraw** it. A person who holds `instance.cancel` on the form can **cancel** it. Both need a reason, end the submission and stop its reminders. If somebody held the task, that person gets an email.
+The person who sent a submission can **withdraw** it. A person who holds `instance.cancel` on the form can **cancel** it. A cancellation needs a reason, and a withdrawal can have one. Both end the submission and stop its reminders. If somebody held the task, that person gets an email.
 
 ## Undo
 

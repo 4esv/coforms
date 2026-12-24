@@ -2,7 +2,7 @@
 
 <!-- description: What the CoForms interface does on a good, a bad and no connection: the WebSocket, Server-Sent Events, polling and offline modes, presence, local-first drafts sealed on the device, the offline submit queue and idempotent retries. -->
 
-No work is lost, also on a bad network. The interface keeps working when the connection degrades and says what it is doing in the header.
+The interface keeps working when the connection gets worse, and keeps what you type on the device until the server has it. The header says how it is connected: a word on a wide screen, a dot on a phone.
 
 ## Connection modes
 
@@ -13,17 +13,17 @@ The interface follows the instance or the flow it shows over a realtime channel,
 | Mode | Transport | What you see |
 |---|---|---|
 | Live | WebSocket at `/api/v1/realtime` | Changes made elsewhere appear at once. Presence shows who else is here, and in the builder where they point. |
-| Degraded | Server-Sent Events at `/api/v1/realtime/events` | Changes still arrive; presence may lag. |
+| Degraded | Server-Sent Events at `/api/v1/realtime/events` | Changes still arrive; presence does not. |
 | Polling | `GET /api/v1/log?after=<seq>` | Changes arrive within seconds. |
 | Offline | None | The page shows the last state it saw, marked as such, and keeps your edits on the device. |
 
-The header always shows the mode. A change made elsewhere is applied once no control of the page has the focus, so typing is never clobbered, and the page announces it when you are in the middle of an edit.
+A page that follows nothing, such as Home, says Online. A change made elsewhere is applied once no control of the page has the focus, so typing is never clobbered, and the page announces it when you are in the middle of an edit.
 
 The realtime protocol has a published schema and a version the client and the server agree on in the handshake. When the server tells a client to reload, the page loads the newer interface.
 
 ## Presence
 
-On an instance and in the builder, the header shows who else is looking and, in the builder, at which field. Presence rides on the same channel and needs nothing to be configured.
+A submission and the builder show who else is there and, in the builder, at which field. Presence rides on the same channel and needs nothing to be configured.
 
 ## Local-first drafts
 
