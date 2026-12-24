@@ -4,3 +4,13 @@
 .demo-strip {
   display: none;
 }
+
+/* A phone zooms into a control with smaller text, and a frame cannot zoom back. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea,
+  [contenteditable] {
+    font-size: 16px !important;
+  }
+}

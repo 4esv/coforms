@@ -4,10 +4,25 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>CoForms</title>
+    <meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171a1f" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="page.css" />
   </head>
   <body>
+    <div class="loading">
+      <div class="loading-sheets" aria-hidden="true">
+        <i class="ply-3"></i><i class="ply-2"></i><i class="ply-1"></i><i class="ply-0"></i>
+      </div>
+      <h1>CoForms</h1>
+      <p>Forms that go from person to person, and a place to see where each one is.</p>
+      <p class="loading-line muted small" role="status">Downloading</p>
+      <progress max="1" value="0" aria-label="Starting CoForms"></progress>
+      <p class="muted small">
+        The whole server runs inside this page, with an invented museum in it. Nothing you type
+        leaves your device.
+      </p>
+    </div>
     <script src="index.js"></script>
   </body>
 </html>
