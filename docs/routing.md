@@ -55,7 +55,7 @@ In a dry run the clock is simulated: "advance one day" fires the reminder and "a
 
 ## The Unroutable queue
 
-A task nobody can receive, because a field names a deprovisioned user, a team is empty, or the starter has no manager, goes to the Unroutable queue (`/?queue=1`) instead of waiting in silence. The flow owners get an email, the timeline gives the reason, and a flow owner reassigns the task from the queue. The step tracker shows the task as unroutable until then.
+A task nobody can receive, because a field names a deprovisioned user, a team is empty, or the starter has no manager, goes to the Unroutable queue (`/?queue=1`) instead of waiting in silence. The flow owners get an email, the timeline gives the reason, and a flow owner reassigns the task from the queue. The step tracker shows the task as unroutable until then. An escalation that adds somebody to the step takes it off the queue too.
 
 ## Explaining a route
 

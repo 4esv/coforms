@@ -62,10 +62,10 @@ test('#290 VT-6 a day holds its entries, and what nobody did by hand is one line
     NOON
   )
   expect(days.map((day) => [day.label, day.lines.map((line) => line.entries.length)])).toEqual([
-    ['Today', [2, 1]],
-    ['Yesterday', [2, 1]],
+    ['Today', [1, 2]],
+    ['Yesterday', [1, 2]],
   ])
-  const reminders = days[1]?.lines[0]
+  const reminders = days[1]?.lines[1]
   if (reminders === undefined) throw new Error('no reminders')
   expect(foldedSentence(reminders, names).parts).toEqual(['2 reminders went out'])
   expect(dayHeading(NOON - 2 * DAY, NOON)).toBe('Monday 21 December')

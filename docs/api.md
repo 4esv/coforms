@@ -44,7 +44,7 @@ The client chooses the operation ID. A retry with the same ID answers the event 
 | `GET /api/v1/instances/{id}/pdf` | The instance as a PDF for the current step. |
 | `GET /api/v1/inbox?tab=` | My tasks, Available, Started by me. |
 | `GET /api/v1/unroutable` | The Unroutable queue. |
-| `GET /api/v1/timeline?flow=&type=` | The global change feed. |
+| `GET /api/v1/timeline?flow=&type=&kind=&order=&before=&limit=` | The global change feed. `order=desc&limit=50` reads the newest entries; `before` is the last `seq` of a page. |
 | `GET /api/v1/teams` | The teams and their members. |
 | `GET`, `POST /api/v1/admin/users`, `GET /api/v1/admin/groups` | The built-in directory. |
 

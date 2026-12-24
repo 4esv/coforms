@@ -25,8 +25,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A timeline entry names the outcome of a completion or a decision (#293, VT-5).
 - A condition can be written in TypeScript (#296, FM-5): a `{ "ts": "data.credits > 2" }` node stands wherever a condition does, in a step's skip condition or a rule and inside `and`, `or` and `not`, with an optional `label` for people. It runs in a sandbox without a clock, a network or any part of the server, with counted limits on work, memory and stack. A push refuses a syntax error with the rule, line and column, and so does `coforms flow validate`; a rule that gives no answer refuses the submission and is named.
 
+- `GET /api/v1/timeline` reads in pages from the newest entry (`order`, `before`, `limit`), keeps one `kind` (`submissions`, `forms` or `people`), filters the submissions of a form with it, and names the submission, the team and the people of an entry. `GET /api/v1/admin/users` says how many open tasks each person holds and may take (#290, VT-6, ID-6, AS-2).
+- A person saves a view of the submissions list under a name, and moves through the list with `j`, `k`, Enter and `/` (#292, VT-7).
+- A person joins a team by name from a picker, and a removal offers Undo (#290, AS-6).
+
 ### Changed
 
+- The activity page tells what happened in sentences, newest first and by day, filtered by form and by kind; profile reads, reminders and a form's access set in one go fold into one line, and the event types show on request (#290, S15, VT-6).
+- People show their title, their teams and what they have open; teams and groups are cards, and an id is behind a copy menu (#290, ID-4, ID-6).
+- An email names the form, who started the submission and what is asked, with the due time, the answers the step takes and one link, and no form value (#290, SE-2).
+- The submissions list gives each title its own line on a phone, and the first card of a board stands high. A step that reaches nobody says what to do about it (#292, VT-7, A4).
 - The interface is designed for a phone first: Home, Forms, Submissions, People and Activity in a bar at the bottom, or at the side on a wide screen, and a move between pages does not load the document again. Users, groups and teams are tabs of People; the change feed, the Unroutable queue and the email templates are tabs of Activity, shown to those whose grants open them (#290, RT-1, I8, A9).
 - A submission shows its number and its route as a set of sheets, one colour for each step: who acted, when, what they chose, who the open step waits for, and the form of the open step on its sheet (#290, VT-2, VT-3, VT-5, S14).
 - The page of a form starts a new submission after the last one went out, instead of showing the one already sent (#290, RT-4, S06).
@@ -37,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A step that reached nobody leaves the Unroutable queue when its escalation adds somebody, instead of saying that nobody can act beside the person who can (#292, I10, AS-5, SE-4).
 - The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
 - A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).

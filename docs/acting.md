@@ -18,7 +18,7 @@ A task shows the flow, the step, the holder or "unclaimed", the time it started,
 
 ## Where every submission stands
 
-The submissions page (`/?submissions=1`) lists the submissions you may read: the ones you started, the ones that wait or waited for you, and every one of a flow on which you hold `instance.read`. A row shows the number, the flow, who sent it, its route, who it waits on, how long it has been there and its due time. The chips filter by state and count each one, and the address holds the filters, so you can send someone the view you see.
+The submissions page (`/?submissions=1`) lists the submissions you may read: the ones you started, the ones that wait or waited for you, and every one of a flow on which you hold `instance.read`. A row shows the number, the flow, who sent it, its route, who it waits on, how long it has been there and its due time. The chips filter by state and count each one, and the address holds the filters, so you can send someone the view you see. The address holds the filters; **Save this view** keeps them under a name above the list, for you and in this browser. On a keyboard, `j` and `k` move between the rows, Enter opens one and `/` goes to the search.
 
 With a flow (`/?submissions=1&flow=<slug>`) the page is a board: a column for each step with how many wait, the median time in the step, the oldest and how many are overdue, and a column for what is done. A sentence names the step that holds the flow up: the one with the most overdue, else the slowest. The board follows the flow live.
 
@@ -64,11 +64,24 @@ Who may undo: the actor of the event, a flow owner, and for a takeover also the 
 
 ## Messages
 
-Below the timeline, the task page lists each email the engine recorded for the submission with the status the worker gave it: queued, sent, or failed with the last error. A flow owner sends one again with **Send again**; the log records who did. An administrator reads what each kind of message says, with its variables and a preview, on the templates page.
+Below the timeline, the task page lists each email the engine recorded for the submission with the status the worker gave it: queued, sent, or failed with the last error. A flow owner sends one again with **Send again**; the log records who did. An administrator reads what each kind of message says, with its variables and a preview, on the Emails page.
+
+A message names the form, who started the submission and what is asked, gives the few facts that help to decide, and holds one link. It never holds an answer from the form. Its templates read these variables:
+
+| Variable | Is |
+|---|---|
+| `form`, `number` | The title of the form and the number of the submission. |
+| `starter` | Who started it. |
+| `step` | The step that the message is about. |
+| `actor` | Who sent it back, took it over, closed it or undid it. |
+| `comment`, `reason` | What that person wrote. |
+| `due` | When the step is due, in UTC. |
+| `answers` | What the step may answer, such as Approve or Send back. |
+| `link` | The page of the submission. |
 
 ## The timeline and the change feed
 
-Each instance has a timeline: every event in order, with the actor and the time, and a toggle that adds the changes to the flow's definition and configuration in the same order. The global change feed (`/?changes=1`) shows every attributed change across flows, filtered by flow and by type. Both read the one log, so they never disagree with the status line or the tracker.
+Each instance has a timeline: every event in order, with the actor and the time, and a toggle that adds the changes to the flow's definition and configuration in the same order. The global change feed (`/?changes=1`) shows every attributed change across flows as sentences, newest first, by form and by kind. Profile reads and reminders fold into one line a day. **Event types** shows the versioned type and the position of each entry, for a developer, and finds one type. Both read the one log, so they never disagree with the status line or the tracker.
 
 ## From the terminal
 
