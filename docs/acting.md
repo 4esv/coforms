@@ -1,6 +1,6 @@
 # Acting on work
 
-<!-- description: The inbox with its three tabs, claiming and completing a task, sending back with a comment, takeover, release and reassign, withdrawing or cancelling a submission, and undoing any manual action within the flow's undo window. -->
+<!-- description: The inbox with its three tabs, the board of submissions, claiming and completing a task, sending back with a comment, takeover, release and reassign, withdrawing or cancelling a submission, and undoing any manual action within the flow's undo window. -->
 
 Everything a person does to a submission is an attributed, versioned operation. Each one is visible in the timeline, and each manual one can be undone within the flow's undo window.
 
@@ -15,6 +15,14 @@ The inbox (`/?inbox=1`) has three tabs:
 | Started by me | The submissions you started, with their status. |
 
 A task shows the flow, the step, the holder or "unclaimed", the time it started, and its due time. The header shows the connection mode; see [Realtime and offline](realtime-offline.md).
+
+## Where every submission stands
+
+The submissions page (`/?submissions=1`) lists the submissions you may read: the ones you started, the ones that wait or waited for you, and every one of a flow on which you hold `instance.read`. A row shows the number, the flow, who sent it, its route, who it waits on, how long it has been there and its due time. The chips filter by state and count each one, and the address holds the filters, so you can send someone the view you see.
+
+With a flow (`/?submissions=1&flow=<slug>`) the page is a board: a column for each step with how many wait, the median time in the step, the oldest and how many are overdue, and a column for what is done. A sentence names the step that holds the flow up: the one with the most overdue, else the slowest. The board follows the flow live.
+
+Every count covers only what you may read, so two people can see different numbers. A draft belongs to its starter alone: nobody else sees it here, and that includes a submission that a step sent back to the request form.
 
 ## Start and submit
 

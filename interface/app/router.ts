@@ -79,6 +79,14 @@ export function navigate(href: string, options: { readonly replace?: boolean } =
   announce()
 }
 
+/**
+ * Write the URL of what the page already shows, such as a filter, without a
+ * render, so the page keeps its scroll position and its focus (#292).
+ */
+export function rewrite(href: string): void {
+  navigation.replace(resolvePage(href, currentUrl()))
+}
+
 /** Load a document outside the interface, such as the sign-in page. */
 export function leave(href: string): void {
   navigation.leave(href)
