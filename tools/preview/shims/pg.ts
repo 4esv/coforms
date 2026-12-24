@@ -39,6 +39,24 @@ export function setEngine(next: Engine): void {
   })
 }
 
+let wrote: () => void = () => {}
+
+/** Say when a statement changed the database. */
+export function onWrite(next: () => void): void {
+  wrote = next
+}
+
+/** Run something that needs the database at rest: no transaction is open and no statement runs. */
+export async function atRest<T>(run: (engine: Engine) => Promise<T>): Promise<T> {
+  const release = await hold()
+  try {
+    if (engine === undefined) throw new Error('preview: the database is not open')
+    return await run(engine)
+  } finally {
+    release()
+  }
+}
+
 /** `pg` answers bigint and numeric as text, and the server converts them itself. */
 const options: QueryOptions = { parsers: { 20: (value) => value, 1700: (value) => value } }
 
@@ -71,6 +89,7 @@ async function run(text: string, values?: readonly unknown[]): Promise<QueryResu
     values === undefined || values.length === 0
       ? (await engine.exec(text, options)).at(-1)
       : await engine.query(text, values.map(prepared), options)
+  if ((result?.affectedRows ?? 0) > 0 || /^\s*(create|alter|drop)\b/i.test(text)) wrote()
   const rows = result?.rows ?? []
   // PGlite counts the rows a write touched and `pg` also counts the rows a read answered.
   const rowCount = rows.length > 0 ? rows.length : (result?.affectedRows ?? 0)
