@@ -45,7 +45,7 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       chairs('Lamps for the reading room', 'Reading lamp, brass'),
     ]
     await filePurchase(journey, monica, first)
-    const number = await filePurchase(journey, monica, second)
+    await filePurchase(journey, monica, second)
 
     const diane = await enter('Diane Kaplan', PHONE)
     const { page } = diane
