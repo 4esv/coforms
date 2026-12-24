@@ -33,6 +33,8 @@
 .thread {
   padding: 12px 0 4px;
   border-top: 1px solid var(--line);
+  /* Clear of the bar at the top and the navigation at the bottom. */
+  scroll-margin: 70px 0 90px;
 }
 
 /* What only some of the readers see is set apart by its edge and its words. */
@@ -204,8 +206,8 @@
 .talk-people {
   position: absolute;
   z-index: 5;
-  inset: 100% 0 auto;
-  margin: 4px 0 0;
+  inset: auto 0 100%;
+  margin: 0 0 4px;
   padding: 4px;
   list-style: none;
   background: var(--paper);
@@ -237,6 +239,13 @@
 .talk-nobody {
   padding: 8px;
   color: var(--muted);
+}
+
+@media (min-width: 1000px) {
+  .talk-people {
+    inset: 100% 0 auto;
+    margin: 4px 0 0;
+  }
 }
 
 /* The way in from an answer. It waits for a pointer or the focus where there

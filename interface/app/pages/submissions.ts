@@ -334,6 +334,7 @@ function listRow(
       'span',
       { class: 'sub-what' },
       h('span', { class: 'sub-title' }, oneFlow ? item.starter.displayName : titleOf(item)),
+      newCommentsChip(item.newComments, true),
       oneFlow ? null : h('span', { class: 'sub-from' }, item.starter.displayName),
       item.revisions === 0
         ? null
@@ -341,8 +342,7 @@ function listRow(
             'span',
             { class: 'sub-from' },
             item.revisions === 1 ? 'sent back once' : `sent back ${item.revisions} times`
-          ),
-      newCommentsChip(item.newComments)
+          )
     ),
     h(
       'span',

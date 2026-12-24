@@ -91,14 +91,15 @@ export function newOnes(
   return new Set(others.slice(others.length - unseen).map((comment) => comment.id))
 }
 
-/** "2 new comments", for a row of a list; nothing when there are none. */
-export function newCommentsChip(count: number | undefined): HTMLElement | null {
+/** "2 new comments", for a row of a list; nothing when there are none. A narrow column shows the number. */
+export function newCommentsChip(count: number | undefined, short = false): HTMLElement | null {
   if (count === undefined || count === 0) return null
+  const words = `${count} new comment${count === 1 ? '' : 's'}`
   return h(
     'span',
-    { class: 'new-comments', dataset: { newComments: String(count) } },
+    { class: 'new-comments', title: words, dataset: { newComments: String(count) } },
     bubble(),
-    `${count} new comment${count === 1 ? '' : 's'}`
+    short ? [String(count), h('span', { class: 'sr-only' }, ' new comments')] : words
   )
 }
 
@@ -538,7 +539,7 @@ export function talkOn(ctx: PageContext, id: string): Talk {
                   text.focus()
                 },
               },
-              'Stop'
+              'Cancel'
             ),
           ])
     )
@@ -579,7 +580,7 @@ export function talkOn(ctx: PageContext, id: string): Talk {
   }
 
   const open = (): void => {
-    composer.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    composer.scrollIntoView({ block: 'center' })
     text.focus({ preventScroll: true })
     grow()
   }
@@ -665,7 +666,7 @@ export function talkOn(ctx: PageContext, id: string): Talk {
     grow()
     announce(false)
     await load()
-    list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    list.lastElementChild?.scrollIntoView({ block: 'nearest' })
   }
 
   // ---- The picker after an @
