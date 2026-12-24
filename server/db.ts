@@ -1536,7 +1536,7 @@ export function boardVersionKey(slug: string, hash: string): string {
 
 /** The events of some types, in log order (#292): the grants and the teams without the rest of the log. */
 export async function readEventsOfTypes(
-  pool: Pool,
+  pool: Pick<Pool, 'query'>,
   types: readonly string[]
 ): Promise<readonly Event[]> {
   const result = await pool.query<EventRow>(

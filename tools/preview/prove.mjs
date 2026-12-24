@@ -144,9 +144,7 @@ async function until(device, what, check) {
     if (found) return found
     await new Promise((again) => setTimeout(again, 25))
   }
-  throw new Error(
-    `${what}\n${device.url}\n${device.window.document.body.textContent.slice(0, 1500)}`
-  )
+  throw new Error(`${what}\n${device.url}\n${device.window.document.body.textContent.slice(-1500)}`)
 }
 
 /** One signed-in person on the plain API, through the same port protocol as the interface. */

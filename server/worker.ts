@@ -308,7 +308,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
     // A person who turned the email of a kind off gets none (VT-11). The row says
     // so, and the notification in the product stays.
     const unwanted = await unwantedMessages(
-      pool,
+      client,
       selected.rows.map((row) => ({
         id: row.id,
         effect: row.effect,

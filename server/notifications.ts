@@ -334,13 +334,16 @@ export type PendingMessage = {
   readonly to: unknown
 }
 
-/** The messages whose reader turned the email of that kind off (SE-1, I14). */
+/**
+ * The messages whose reader turned the email of that kind off (SE-1, I14). `store`
+ * is the client of the open transaction, because a second connection may never come.
+ */
 export async function unwantedMessages(
-  pool: Pool,
+  store: Pick<Pool, 'query'>,
   messages: readonly PendingMessage[]
 ): Promise<ReadonlySet<string>> {
   if (messages.length === 0) return new Set()
-  const settings = await readEventsOfTypes(pool, [SETTING_CHANGE_TYPE])
+  const settings = await readEventsOfTypes(store, [SETTING_CHANGE_TYPE])
   const choices = new Map<string, NotificationChoices>()
   return new Set(
     messages.flatMap(({ id, effect, eventType, to }) => {
