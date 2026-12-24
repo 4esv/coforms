@@ -2,10 +2,13 @@
 // of the list for the assignees, the published form for the labels and the
 // route, the history, the messages and the comments. Each part fails alone.
 
+import { useMemo } from 'react'
 import type { Control, JsonValue } from '../../app/form.js'
 import { fieldWords, type RouteStep, routeOf } from '../../app/format.js'
 import {
   type Conversation,
+  type Event,
+  type InboxItem,
   type InstanceField,
   type InstanceReader,
   type InstanceView,
@@ -18,11 +21,12 @@ import {
   readInstance,
   readInstanceMail,
   readInstanceTimeline,
+  readLog,
   type Submission,
   type TimelineEntry,
 } from '../../client/client.js'
 import { type Query, useQuery } from '../lib/query.js'
-import type { RequestRow } from './requests.js'
+import { type RequestRow, useInboxItems } from './requests.js'
 
 /** One field of the published form, with the step that shows it first. */
 export interface FormFieldWords {
@@ -163,4 +167,32 @@ export function answersOf(view: InstanceView, form: PublishedForm | undefined): 
         value: values[field.key],
       }
     })
+}
+
+/**
+ * Every event of a request with what it holds, for the audit log and for what
+ * changed after a return. The server leaves out what the reader may not read.
+ */
+export const useEvents = (id: string, when: boolean): Query<readonly Event[]> =>
+  useQuery(when ? ['request', id, 'log'] : null, () => readLog(id), { staleMs: 30_000 })
+
+/** What waits for the reader, each request once, the one due first in front. */
+export function useQueue(): readonly InboxItem[] | undefined {
+  const items = useInboxItems()
+  return useMemo(
+    () =>
+      items
+        ?.filter((item, at) => items.findIndex((e) => e.instanceId === item.instanceId) === at)
+        .filter((item) => item.state !== 'draft')
+        .sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity)),
+    [items]
+  )
+}
+
+/** The request that waits for the reader next, and how many wait in all. */
+export function useNextTask(
+  except: string
+): { readonly item: InboxItem | undefined; readonly left: number } | undefined {
+  const queue = useQueue()?.filter((item) => item.instanceId !== except)
+  return queue === undefined ? undefined : { item: queue[0], left: queue.length }
 }

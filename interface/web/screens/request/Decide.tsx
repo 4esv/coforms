@@ -1,59 +1,87 @@
 // The decision of the reader: the bar at the end of the request with the
 // outcomes that the read allows, and the dialogs of the ones that need words.
+// The bar asks its own width what fits, so no button is ever cut.
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { type ReactNode, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
-import type { InstanceView } from '../../../client/client.js'
+import type { InstanceView, TimelineEntry } from '../../../client/client.js'
+import type { RequestRow } from '../../data/requests.js'
 import type { Problem } from '../../lib/errors.js'
 import { useOnline } from '../../lib/live.js'
-import { usePeople } from '../../lib/session.js'
+import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
-import { humanize, outcomeVerb, refuses } from '../../lib/words.js'
-import { DecisionBar } from '../../ui/detail.js'
+import { count, humanize, outcomeVerb, refuses } from '../../lib/words.js'
+import { DecisionBar, useWidth } from '../../ui/detail.js'
 import { ActionDialog } from '../../ui/dialogs.js'
-import { usePhone } from '../../ui/table.js'
-import css from './request.module.css'
+import { CommentIcon } from '../../ui/icons.js'
+import css from './decide.module.css'
+import { focusField } from './FormAnswers.js'
 import type { Decision } from './useDecision.js'
 
 const POSITIVE = ['approve', 'accept', 'submit', 'complete', 'done']
-/** The positive outcome comes last, as the one primary button. */
-function ordered(outcomes: readonly string[]): readonly string[] {
-  const positive =
+/** The way out first, then the others; the positive outcome is the one primary button. */
+function ordered(outcomes: readonly string[]): {
+  readonly refusals: readonly string[]
+  readonly others: readonly string[]
+  readonly primary: string | undefined
+} {
+  const primary =
     outcomes.find((outcome) => POSITIVE.includes(outcome)) ??
     outcomes.find((outcome) => !refuses(outcome))
-  return positive === undefined
-    ? outcomes
-    : [...outcomes.filter((outcome) => outcome !== positive), positive]
+  return {
+    refusals: outcomes.filter((outcome) => refuses(outcome) && outcome !== primary),
+    others: outcomes.filter((outcome) => !refuses(outcome) && outcome !== primary),
+    primary,
+  }
 }
+
+/** Under this width the outcomes that are not a plain yes, no or return go into a menu. */
+const ALL_FIT = 840
+const PHONE = 560
 
 export function Decide(props: {
   readonly view: InstanceView
+  readonly row: RequestRow | undefined
   readonly decision: Decision
   readonly number: string
   readonly acting: boolean
   readonly problem: Problem | undefined
-  /** After a decision stood: what to say, and where the request went. */
-  readonly onDone: (outcome: string) => void
+  /** Who finished each step last. */
+  readonly acts: ReadonlyMap<string, TimelineEntry>
+  /** The fields stand in another tab of a narrow view. */
+  readonly onShowForm: () => void
+  /** After a decision stood: the outcome, and the step that the request went back to. */
+  readonly onDone: (outcome: string, target?: string) => void
 }): ReactNode {
-  const { view, decision, number, acting, problem } = props
+  const { view, row, decision, number, acting, problem } = props
+  const { me } = useSession()
   const { nameOf } = usePeople()
   const online = useOnline()
-  const phone = usePhone()
+  const [box, width = 1200] = useWidth()
   const [asking, setAsking] = useState<'return' | string | undefined>(undefined)
   const [commenting, setCommenting] = useState(false)
   const [to, setTo] = useState<string | undefined>(undefined)
   const [words, setWords] = useState('')
   const step = humanize(view.status.currentStep ?? '')
-  const outcomes = ordered(decision.outcomes)
-  const primary = outcomes.at(-1)
+  const { refusals, others, primary } = ordered(decision.outcomes)
   const group = groupOf(view.tracker.find((entry) => entry.key === view.status.currentStep))
 
+  const toFirst = (key: string | undefined): void => {
+    props.onShowForm()
+    if (key !== undefined) requestAnimationFrame(() => focusField(key))
+  }
   const choose = (outcome: string): void => {
+    if (decision.stops(outcome)) {
+      toFirst(decision.open[0]?.key)
+      return
+    }
     // A refusal and an outcome that needs words ask for them first.
     if (refuses(outcome) || (decision.needsComment(outcome) && decision.comment.trim() === '')) {
       setWords(decision.comment)
@@ -62,18 +90,21 @@ export function Decide(props: {
     }
     void decision.decide(outcome).then((refused) => refused === undefined && props.onDone(outcome))
   }
+  const askReturn = (): void => {
+    setWords(decision.comment)
+    setTo(undefined)
+    setAsking('return')
+  }
   const when = decision.acts && !acting && online
   useShortcut(
     { keys: 'a', label: primary === undefined ? 'Approve' : outcomeVerb(primary) },
-    () => {
-      if (primary !== undefined) choose(primary)
-    },
+    () => primary !== undefined && choose(primary),
     { when: when && primary !== undefined }
   )
-  useShortcut({ keys: 'r', label: 'Return for changes' }, () => setAsking('return'), {
+  useShortcut({ keys: 'r', label: 'Return for changes' }, askReturn, {
     when: when && decision.mayReturn,
   })
-  const refusal = outcomes.find(refuses)
+  const [refusal] = refusals
   useShortcut({ keys: 'x', label: 'Reject' }, () => refusal !== undefined && choose(refusal), {
     when: when && refusal !== undefined,
   })
@@ -81,7 +112,7 @@ export function Decide(props: {
   if (!decision.acts) {
     if (!decision.mayClaim) return null
     return (
-      <DecisionBar note={`${step} is not claimed.`}>
+      <DecisionBar note={<strong>{`${step} is not assigned yet`}</strong>}>
         <Button
           label="Claim"
           variant="primary"
@@ -92,75 +123,105 @@ export function Decide(props: {
       </DecisionBar>
     )
   }
-  const others = outcomes.slice(0, -1)
-  const beside = others.length + (decision.mayReturn ? 1 : 0)
-  // A phone has room for the primary button and one beside it; the rest is a menu.
-  const inBar = phone
-    ? others.slice(0, decision.mayReturn ? 0 : 1)
-    : beside > 3
-      ? others.slice(0, 1)
-      : others
+
+  const phone = width < PHONE
+  const folds = width < ALL_FIT
+  const blocked = online ? {} : { isDisabled: true, tooltip: 'You are offline' }
+  // A phone has room for the primary button and the one beside it.
+  const refusalsInBar = phone && decision.mayReturn ? [] : refusals
+  const othersInBar = folds
+    ? decision.mayReturn || refusals.length > 0
+      ? []
+      : others.slice(0, 1)
+    : others.slice(0, 2)
+  const hidden = [
+    ...others.filter((outcome) => !othersInBar.includes(outcome)),
+    ...refusals.filter((outcome) => !refusalsInBar.includes(outcome)),
+  ]
+  const writes = commenting || decision.comment !== ''
   const inMenu = [
-    ...others
-      .filter((outcome) => !inBar.includes(outcome))
-      .map((outcome) => ({
-        label: outcomeVerb(outcome),
-        isDisabled: !online,
-        onClick: () => choose(outcome),
-      })),
-    ...(phone && !commenting && decision.comment === ''
-      ? [{ label: 'Add comment', onClick: () => setCommenting(true) }]
-      : []),
+    ...hidden.map((outcome) => ({
+      label: `${outcomeVerb(outcome)}${decision.needsComment(outcome) || refuses(outcome) ? '…' : ''}`,
+      isDisabled: !online,
+      ...(refuses(outcome) ? { variant: 'destructive' as const } : {}),
+      onClick: () => choose(outcome),
+    })),
+    ...(phone && !writes ? [{ label: 'Add comment', onClick: () => setCommenting(true) }] : []),
     ...(phone && !decision.holds && decision.mayClaim
       ? [{ label: 'Claim', onClick: () => void decision.claim() }]
       : []),
   ]
-  const blocked = online ? {} : { isDisabled: true, tooltip: 'You are offline' }
-  const steps = view.previousSteps
-  const target = to ?? steps[0]
-  const missing = Object.keys(problem?.fields ?? {}).length
+  const target = to ?? decision.returnSteps[0]
+  const refused = Object.keys(problem?.fields ?? {})
+  const wrong = refused.length > 0 ? refused : Object.keys(decision.missing)
+  const wanted = wrong.length > 0 ? wrong : decision.open.map((field) => field.key)
+  const personAt = (key: string): string | undefined => {
+    const id =
+      key === view.tracker[0]?.key && row !== undefined
+        ? row.starter.id
+        : (props.acts.get(key)?.actor ?? view.tracker.find((entry) => entry.key === key)?.holder)
+    return id === undefined ? undefined : id === me.id ? 'You' : nameOf(id, view.names)
+  }
+  const outcomeButton = (outcome: string): ReactNode => (
+    <Button
+      key={outcome}
+      label={outcomeVerb(outcome)}
+      variant="secondary"
+      {...(refuses(outcome) ? { className: css.refuse } : {})}
+      data-outcome={outcome}
+      {...blocked}
+      onClick={() => choose(outcome)}
+    />
+  )
   return (
-    <>
+    <div ref={box}>
       <DecisionBar
         note={
           <>
-            <strong className={`truncate ${css.turn}`}>{step}</strong>
-            <span className="truncate">
-              {group === undefined
-                ? 'Your decision'
-                : `${group.approvals} of ${group.required} approvals`}
-            </span>
+            <strong className="truncate" title={`Your decision on ${step}`}>
+              {`Your decision on ${step}`}
+            </strong>
+            {wanted.length > 0 ? (
+              <button
+                type="button"
+                className={css.wanted}
+                data-wrong={wrong.length > 0 ? '' : undefined}
+                data-answers-wanted={wanted.length}
+                onClick={() => toFirst(wanted[0])}
+              >
+                {wrong.length > 0
+                  ? `${count(wrong.length, 'answer')} ${wrong.length === 1 ? 'needs' : 'need'} attention`
+                  : `${count(wanted.length, 'answer')} required`}
+              </button>
+            ) : group === undefined ? null : (
+              <span>{`${group.approvals} of ${group.required} approved`}</span>
+            )}
           </>
         }
         above={
-          <>
-            {problem === undefined ? null : (
+          problem === undefined || refused.length > 0 ? (
+            writes ? (
+              <DecisionComment decision={decision} focus={commenting} />
+            ) : null
+          ) : (
+            <>
               <div role="alert">
-                <Banner
-                  status="error"
-                  title={
-                    missing > 0
-                      ? `${missing} ${missing === 1 ? 'field needs' : 'fields need'} an answer`
-                      : problem.message
-                  }
-                />
+                <Banner status="error" title={problem.message} />
               </div>
-            )}
-            {commenting || decision.comment !== '' ? (
-              <TextArea
-                label="Comment with your decision"
-                rows={2}
-                value={decision.comment}
-                onChange={decision.setComment}
-                hasAutoFocus={commenting}
-                data-outcome-comment=""
-              />
-            ) : null}
-          </>
+              {writes ? <DecisionComment decision={decision} focus={commenting} /> : null}
+            </>
+          )
         }
       >
-        {phone || commenting || decision.comment !== '' ? null : (
-          <Button label="Add comment" variant="ghost" onClick={() => setCommenting(true)} />
+        {phone || writes ? null : (
+          <IconButton
+            label="Add a comment to your decision"
+            tooltip="Add a comment to your decision"
+            variant="ghost"
+            icon={<Icon icon={CommentIcon} size="sm" />}
+            data-add-comment=""
+            onClick={() => setCommenting(true)}
+          />
         )}
         {phone || decision.holds || !decision.mayClaim ? null : (
           <Button
@@ -171,37 +232,39 @@ export function Decide(props: {
             onClick={() => void decision.claim()}
           />
         )}
-        {inMenu.length === 0 ? null : <MoreMenu label="More decisions" items={inMenu} />}
+        {inMenu.length === 0 ? null : (
+          <DropdownMenu
+            button={
+              phone
+                ? { label: 'More', variant: 'secondary' }
+                : { label: 'More decisions', variant: 'secondary' }
+            }
+            placement="above"
+            items={inMenu}
+            data-more-decisions=""
+          />
+        )}
+        {refusalsInBar.map(outcomeButton)}
         {decision.mayReturn ? (
           <Button
             label="Return for changes"
             data-open="send-back"
             {...blocked}
-            onClick={() => {
-              setWords(decision.comment)
-              setAsking('return')
-            }}
+            onClick={askReturn}
           />
         ) : null}
-        {inBar.map((outcome) => (
-          <Button
-            key={outcome}
-            label={outcomeVerb(outcome)}
-            variant={refuses(outcome) ? 'destructive' : 'secondary'}
-            data-outcome={outcome}
-            {...blocked}
-            onClick={() => choose(outcome)}
-          />
-        ))}
+        {othersInBar.map(outcomeButton)}
         {primary === undefined ? null : (
-          <Button
-            label={outcomeVerb(primary)}
-            variant="primary"
-            isLoading={acting}
-            data-outcome={primary}
-            {...blocked}
-            onClick={() => choose(primary)}
-          />
+          <span className={css.primary}>
+            <Button
+              label={outcomeVerb(primary)}
+              variant="primary"
+              isLoading={acting && asking === undefined}
+              data-outcome={primary}
+              {...blocked}
+              onClick={() => choose(primary)}
+            />
+          </span>
         )}
       </DecisionBar>
       <ActionDialog
@@ -212,9 +275,9 @@ export function Decide(props: {
           label: 'Return for changes',
           disabled: words.trim() === '' || target === undefined,
           onAction: async () => {
-            const refused = await decision.returnTo(target ?? '', words.trim())
-            if (refused === undefined) props.onDone('send_back')
-            return refused
+            const no = await decision.returnTo(target ?? '', words.trim())
+            if (no === undefined) props.onDone('send_back', target)
+            return no
           },
         }}
       >
@@ -223,18 +286,27 @@ export function Decide(props: {
           value={target ?? ''}
           onChange={(value: string) => setTo(value)}
         >
-          {steps.map((key) => {
-            const holder = view.tracker.find((entry) => entry.key === key)?.holder
+          {decision.returnSteps.map((key) => {
+            const person = personAt(key)
             return (
               <RadioListItem
                 key={key}
                 value={key}
                 label={humanize(key)}
-                {...(holder === undefined ? {} : { description: nameOf(holder, view.names) })}
+                {...(person === undefined ? {} : { description: person })}
               />
             )
           })}
         </RadioList>
+        {target === undefined ? null : (
+          <p className={css.follows} data-follows="">
+            {whatFollows(
+              personAt(target),
+              target === view.tracker[0]?.key,
+              decision.returnSteps.indexOf(target) === decision.returnSteps.length - 1
+            )}
+          </p>
+        )}
         <TextArea
           label="What must change"
           isRequired
@@ -250,22 +322,27 @@ export function Decide(props: {
           title={`${outcomeVerb(asking)} ${number}`}
           {...(view.transitions?.[asking]?.end === undefined && !refuses(asking)
             ? {}
-            : { description: 'This ends the request.' })}
+            : {
+                description: `This ends the request. ${personAt(view.tracker[0]?.key ?? '') ?? 'The requester'} is told by email with your reason.`,
+              })}
           onClose={() => setAsking(undefined)}
           action={{
-            label: `${outcomeVerb(asking)} request`,
+            label: `${outcomeVerb(asking)}${refuses(asking) ? ' request' : ''}`,
             destructive: refuses(asking),
             disabled: decision.needsComment(asking) && words.trim() === '',
             onAction: async () => {
-              const refused = await decision.decide(asking, words)
-              if (refused === undefined) props.onDone(asking)
-              return refused
+              const no = await decision.decide(asking, words)
+              if (no === undefined) props.onDone(asking)
+              return no
             },
           }}
         >
           <TextArea
-            label="Reason"
+            label={
+              refuses(asking) ? 'Reason' : asking.includes('condition') ? 'Conditions' : 'Comment'
+            }
             isRequired={decision.needsComment(asking)}
+            isOptional={!decision.needsComment(asking)}
             rows={4}
             value={words}
             onChange={setWords}
@@ -273,6 +350,31 @@ export function Decide(props: {
           />
         </ActionDialog>
       )}
-    </>
+    </div>
+  )
+}
+
+/** What happens after a return, for the person who chooses where it goes. */
+function whatFollows(person: string | undefined, first: boolean, last: boolean): string {
+  const who = person ?? 'The person of that step'
+  const verb = person === 'You' ? 'are' : 'is'
+  return first
+    ? `${who} ${verb} asked to change the request. After that it goes through ${last ? 'your step' : 'all approvals'} again.`
+    : `${who} ${verb} asked to decide again. After that it goes through the next steps again.`
+}
+
+function DecisionComment(props: {
+  readonly decision: Decision
+  readonly focus: boolean
+}): ReactNode {
+  return (
+    <TextArea
+      label="Comment with your decision"
+      rows={2}
+      value={props.decision.comment}
+      onChange={props.decision.setComment}
+      hasAutoFocus={props.focus}
+      data-outcome-comment=""
+    />
   )
 }

@@ -1,0 +1,102 @@
+/* The result stands where the decision stood, so its height does not jump. */
+.decided {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--gutter);
+  padding-block-end: max(var(--spacing-3), env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--color-border-emphasized);
+  background: var(--color-background-surface);
+}
+
+.decided:focus {
+  outline: none;
+}
+
+.decidedMark {
+  display: inline-flex;
+  color: var(--color-icon-success);
+}
+
+.decidedWords {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.decidedWords strong {
+  font-weight: var(--font-weight-medium);
+}
+
+.decidedWords span {
+  color: var(--color-text-secondary);
+}
+
+.decidedActions {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-3);
+}
+
+@container (width < 560px) {
+  .decidedActions {
+    flex: 1 0 100%;
+  }
+
+  .decidedActions > * {
+    flex: 1;
+  }
+}
+
+.refuse {
+  color: var(--color-text-error);
+}
+
+/* The furthest from the primary act is the refusal; a gap keeps the act apart. */
+.primary {
+  display: inline-flex;
+  margin-inline-start: var(--spacing-2);
+}
+
+.wanted {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wanted:hover {
+  text-decoration: underline;
+}
+
+.wanted[data-wrong] {
+  color: var(--color-text-error);
+}
+
+.follows {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+@container (width < 560px) {
+  .primary {
+    flex: 1;
+    margin: 0;
+  }
+
+  .primary > * {
+    flex: 1;
+  }
+}

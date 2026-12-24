@@ -7,13 +7,17 @@ import type { InstanceView, Submission } from '../../client/client.js'
 export {
   conditionWords,
   fieldWords,
-  humanize,
   mailLabel,
   moneyValue,
   routeOf,
 } from '../../app/format.js'
 
-import { humanize } from '../../app/format.js'
+import { humanize as spoken } from '../../app/format.js'
+
+const INITIALS = /\b(?:ceo|cfo|cio|ciso|hr|irb|pdf|url|vp)\b/gi
+/** A key as a person reads it: "ciso_approval" is "CISO approval". */
+export const humanize = (key: string): string =>
+  spoken(key).replace(INITIALS, (word) => word.toUpperCase())
 
 /** Colour means status and nothing else, so these five are all there are. */
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'error'
@@ -96,11 +100,29 @@ const VERBS: Readonly<Record<string, readonly [string, string]>> = {
   done: ['Submit', 'Completed'],
 }
 
+/** The first word of an outcome of a form, in history: "Approve with conditions" becomes "Approved with conditions". */
+const PAST: Readonly<Record<string, string>> = {
+  accept: 'Accepted',
+  approve: 'Approved',
+  confirm: 'Confirmed',
+  escalate: 'Escalated',
+  forward: 'Forwarded',
+  issue: 'Issued',
+  reopen: 'Reopened',
+  sign: 'Signed',
+  verify: 'Verified',
+}
+
 /** An outcome for the person who acts: "Approve". */
 export const outcomeVerb = (outcome: string): string => VERBS[outcome]?.[0] ?? humanize(outcome)
 /** An outcome in history: "Approved". */
-export const outcomePast = (outcome: string): string =>
-  VERBS[outcome]?.[1] ?? `Chose “${humanize(outcome)}”`
+export const outcomePast = (outcome: string): string => {
+  const known = VERBS[outcome]?.[1]
+  if (known !== undefined) return known
+  const [first = '', ...rest] = humanize(outcome).split(' ')
+  const past = PAST[first.toLowerCase()]
+  return past === undefined ? `Chose “${humanize(outcome)}”` : [past, ...rest].join(' ')
+}
 /** Whether an outcome refuses, so its button and its history show it. */
 export const refuses = (outcome: string): boolean =>
   outcome === 'reject' || outcome === 'decline' || outcome === 'deny'

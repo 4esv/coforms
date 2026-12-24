@@ -1,0 +1,201 @@
+// The form of a request: the answers by the step that gave them, what the
+// reader must fill in, and the steps that are still to come (FM-3, WF-3).
+
+import { Button } from '@astryxdesign/core/Button'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { type ReactNode, useEffect } from 'react'
+import type { InstanceComment, InstanceView, TimelineEntry } from '../../../client/client.js'
+import type { Answer } from '../../data/request.js'
+import { to } from '../../lib/addresses.js'
+import type { Act } from '../../lib/intents.js'
+import { usePeople, useSession } from '../../lib/session.js'
+import { count, exactTime, humanize } from '../../lib/words.js'
+import { Answers, answerWords } from '../../ui/answers.js'
+import { Field, Fields } from '../../ui/fields.js'
+import { CommentIcon } from '../../ui/icons.js'
+import { PageSection } from '../../ui/page.js'
+import type { Change } from './history.js'
+import css from './request.module.css'
+import type { Decision } from './useDecision.js'
+
+const answered = (value: Answer['value']): boolean =>
+  value !== undefined &&
+  value !== null &&
+  value !== '' &&
+  !(Array.isArray(value) && value.length === 0)
+
+export function FormAnswers(props: {
+  readonly view: InstanceView
+  readonly answers: readonly Answer[]
+  readonly acts: ReadonlyMap<string, TimelineEntry>
+  readonly decision: Decision
+  readonly act: Act
+  /** What an answer was before the request was returned. */
+  readonly earlier: ReadonlyMap<string, Change>
+  readonly comments: readonly InstanceComment[]
+  readonly onAbout: (field: string) => void
+}): ReactNode {
+  const { view, answers, decision, act, earlier } = props
+  const { me } = useSession()
+  const { nameOf } = usePeople()
+  const editable = new Set(decision.fields.map((field) => field.key))
+  const errors = { ...decision.missing, ...(act.problem?.fields ?? {}) }
+  const about = new Map<string, number>()
+  for (const { about: at } of props.comments) {
+    if (at?.field !== undefined) about.set(at.field, (about.get(at.field) ?? 0) + 1)
+  }
+  const groups: { readonly step: string | undefined; readonly answers: Answer[] }[] = []
+  for (const answer of answers) {
+    // The title of the page is this answer already.
+    if (editable.has(answer.key) || answer.value === view.subject) continue
+    const group = groups.find((entry) => entry.step === answer.step)
+    if (group === undefined) groups.push({ step: answer.step, answers: [answer] })
+    else group.answers.push(answer)
+  }
+  const failing = Object.keys(errors).join(' ')
+  useEffect(() => {
+    const [first] = failing.split(' ')
+    if (first !== undefined && first !== '') focusField(first)
+  }, [failing])
+
+  const end = (answer: Answer): ReactNode => {
+    const change = earlier.get(answer.key)
+    const said = about.get(answer.key) ?? 0
+    return (
+      <span className={css.answerEnd}>
+        {change === undefined ? null : <Was change={change} control={answer.control} />}
+        {said > 0 ? (
+          <Button
+            label={String(said)}
+            aria-label={`${count(said, 'comment')} on ${answer.label}`}
+            size="sm"
+            variant="ghost"
+            icon={<Icon icon={CommentIcon} size="xsm" />}
+            data-comments-on={answer.key}
+            onClick={() => props.onAbout(answer.key)}
+          />
+        ) : (
+          <span className={css.onHover}>
+            <IconButton
+              label={`Comment on ${answer.label}`}
+              tooltip="Comment on this answer"
+              size="sm"
+              variant="ghost"
+              icon={<Icon icon={CommentIcon} size="xsm" color="secondary" />}
+              data-comments-on={answer.key}
+              onClick={() => props.onAbout(answer.key)}
+            />
+          </span>
+        )}
+      </span>
+    )
+  }
+  const entries = (list: readonly Answer[]) =>
+    list.map((answer) => ({ ...answer, end: answer.control === 'static' ? null : end(answer) }))
+
+  if (view.status.state === 'draft') {
+    return (
+      <PageSection
+        title="Draft"
+        note="Only the requester can see it until it is submitted."
+        actions={<Button label="Continue" size="sm" href={to.draft(view.instanceId)} />}
+      >
+        <Answers answers={answers} names={view.names} />
+      </PageSection>
+    )
+  }
+  const current = view.tracker.findIndex((entry) => entry.key === view.status.currentStep)
+  const coming =
+    current === -1
+      ? []
+      : view.tracker.slice(current + 1).filter((entry) => entry.state === 'not-reached')
+  return (
+    <>
+      {groups
+        // A step that nobody reached, or that ended without answers, has nothing to read.
+        .filter(
+          (group) =>
+            group.step === undefined ||
+            group.step === view.tracker[0]?.key ||
+            group.answers.some((answer) => answered(answer.value))
+        )
+        .map((group) => {
+          const act = group.step === undefined ? undefined : props.acts.get(group.step)
+          return (
+            <PageSection
+              key={group.step ?? 'form'}
+              title={group.step === undefined ? 'Form' : humanize(group.step)}
+              note={
+                act === undefined
+                  ? undefined
+                  : [
+                      act.actor === undefined
+                        ? ''
+                        : act.actor === me.id
+                          ? 'You'
+                          : nameOf(act.actor, view.names),
+                      exactTime(act.at),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')
+              }
+            >
+              <Answers answers={entries(group.answers)} names={view.names} />
+            </PageSection>
+          )
+        })}
+      {decision.fields.length === 0 ? null : (
+        <PageSection
+          title={`Your step: ${humanize(view.status.currentStep ?? '')}`}
+          note="Saved with your decision"
+          id="your-step"
+        >
+          <div className={css.form}>
+            <Fields>
+              {decision.fields.map((field) => (
+                <Field
+                  key={field.key}
+                  field={field}
+                  value={decision.values[field.key]}
+                  onChange={(value) => decision.set(field.key, value)}
+                  error={errors[field.key]}
+                />
+              ))}
+            </Fields>
+          </div>
+        </PageSection>
+      )}
+      {coming.length === 0 ? null : (
+        <p className={css.coming}>
+          {`Next: ${coming.map((entry) => humanize(entry.key)).join(', ')}`}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Bring a field into view and put the focus on its control. */
+export function focusField(key: string): void {
+  const row = document.querySelector<HTMLElement>(`[data-field-row="${CSS.escape(key)}"]`)
+  const control = row?.querySelector<HTMLElement>('input, textarea, button, [tabindex="0"]')
+  control?.scrollIntoView({ block: 'center' })
+  control?.focus({ preventScroll: true })
+}
+
+/** "Changed", with what it was: beside a short answer, in the history for a long one. */
+function Was({
+  change,
+  control,
+}: {
+  readonly change: Change
+  readonly control: Answer['control']
+}): ReactNode {
+  const before = answerWords(change.before, control)
+  const long = before.length > 40 || control === 'repeating' || control === 'signature'
+  return (
+    <span className={css.was} data-changed={change.key} {...(long ? { title: before } : {})}>
+      {before === '' ? 'Added' : long ? 'Changed' : `Changed from ${before}`}
+    </span>
+  )
+}
