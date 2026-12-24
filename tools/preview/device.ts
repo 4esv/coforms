@@ -54,8 +54,8 @@ function watch(): void {
   new MutationObserver(() => {
     if (!shown && document.querySelector('h1') !== null) {
       shown = true
-      // After the frame that draws it.
-      requestAnimationFrame(() => setTimeout(() => tell({ type: 'shown' })))
+      // A moment for the first drawing. WebKit asks a covered frame for no animation frame.
+      setTimeout(() => tell({ type: 'shown' }), 30)
     }
     if (document.title === title) return
     title = document.title
