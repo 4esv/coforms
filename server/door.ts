@@ -8,6 +8,7 @@ import type { FlowDefinition } from '../engine/definition.js'
 import type { ProjectedInstance } from '../engine/instances.js'
 import type { Log } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
+import type { BoardReader } from './board.js'
 import type { Config } from './config.js'
 import type { Principal } from './db.js'
 
@@ -51,6 +52,8 @@ export type Door = {
     definition: FlowDefinition,
     instance: ProjectedInstance
   ) => Promise<TargetResolver>
+  /** Who reads the list of requests, with the time and the directory for a name that the cache lacks. */
+  readonly reader: (principal: Principal) => BoardReader
   /** The JSON object of a body, or undefined. */
   readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
 }

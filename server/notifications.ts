@@ -171,6 +171,11 @@ async function readMarks(pool: Pool, person: string) {
   }
 }
 
+/** How many notifications one person has not read (VT-11). */
+export async function countUnread(pool: Pool, reader: Principal): Promise<number> {
+  return unreadOf(await readFor(pool, reader))
+}
+
 function unreadOf(read: Read): number {
   return read.items.reduce((count, one) => count + (read.isRead(one) ? 0 : 1), 0)
 }

@@ -151,6 +151,8 @@ export type ConnectorSecret =
 
 /** The configuration that `serve`, `migrate`, `worker`, `admin` and `doctor` read. */
 export type Config = {
+  /** The name of the organization, as the interface shows it; empty shows none. */
+  readonly organization: string
   readonly publicUrl: string
   readonly httpAddr: string
   readonly databaseUrl: string
@@ -173,6 +175,7 @@ export const DEFAULT_CONFIG_PATH = '/etc/coforms/coforms.toml'
 
 /** The configuration before any file, environment or flag. */
 export const defaultConfig: Config = {
+  organization: '',
   publicUrl: 'http://localhost:8080',
   httpAddr: '0.0.0.0:8080',
   databaseUrl: 'postgres://coforms:coforms@localhost:5432/coforms',
@@ -224,6 +227,7 @@ export const defaultConfig: Config = {
 
 /** The flags that name a configuration value, and the key it sets. */
 const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  '--organization': ['organization'],
   '--public-url': ['publicUrl'],
   '--http-addr': ['httpAddr'],
   '--database-url': ['databaseUrl'],
@@ -249,6 +253,7 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 /** The environment variables that name a configuration value, and the key they set. */
 const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  COFORMS_ORGANIZATION: ['organization'],
   COFORMS_PUBLIC_URL: ['publicUrl'],
   COFORMS_HTTP_ADDR: ['httpAddr'],
   COFORMS_DATABASE_URL: ['databaseUrl'],
@@ -288,6 +293,7 @@ const OIDC_ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 /** A mutable copy of the configuration keyed by the flat names above. */
 type Draft = {
+  organization: string
   publicUrl: string
   httpAddr: string
   databaseUrl: string
@@ -498,6 +504,7 @@ function sectionOf(value: unknown): Record<string, unknown> | undefined {
 
 /** Apply a nested value map to a draft. */
 function applyValues(draft: Draft, values: Record<string, unknown>): void {
+  draft.organization = text(values.organization, draft.organization)
   draft.publicUrl = text(values.publicUrl, draft.publicUrl)
   draft.httpAddr = text(values.httpAddr, draft.httpAddr)
   draft.databaseUrl = text(values.databaseUrl, draft.databaseUrl)
@@ -599,6 +606,7 @@ function section(value: unknown): Record<string, unknown> | undefined {
 /** A mutable copy of a configuration. */
 function draftOf(config: Config): Draft {
   return {
+    organization: config.organization,
     publicUrl: config.publicUrl,
     httpAddr: config.httpAddr,
     databaseUrl: config.databaseUrl,
@@ -619,6 +627,7 @@ function draftOf(config: Config): Draft {
 /** The configuration as a plain object, with the numeric fields coerced. */
 function finalize(draft: Draft): Config {
   return {
+    organization: String(draft.organization).trim(),
     publicUrl: String(draft.publicUrl).replace(/\/+$/, ''),
     httpAddr: String(draft.httpAddr),
     databaseUrl: String(draft.databaseUrl),
@@ -733,6 +742,7 @@ function positiveNumber(value: unknown, field: string): number {
 /** The TOML shape, with the numeric fields as numbers. */
 function tomlOf(config: Config): Record<string, unknown> {
   return {
+    organization: config.organization,
     publicUrl: config.publicUrl,
     httpAddr: config.httpAddr,
     databaseUrl: config.databaseUrl,

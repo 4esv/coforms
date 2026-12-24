@@ -213,12 +213,29 @@ function within(at: number | undefined, range: Range): boolean {
   return at !== undefined && at >= (range.from ?? -Infinity) && at <= (range.to ?? Infinity)
 }
 
+/** Another view of the list: which rows it holds, what it counts and what each row says beside. */
+export type ListLens = {
+  readonly keep: (row: BoardRow) => boolean
+  readonly counts: (rows: readonly BoardRow[]) => Readonly<Record<string, number>>
+  readonly more: (row: BoardRow) => object
+}
+
 /** One page of the submissions that the principal may read (VT-7, I8). */
-export async function listSubmissions(pool: Pool, reader: BoardReader, query: BoardQuery) {
+export async function listSubmissions(
+  pool: Pool,
+  reader: BoardReader,
+  query: BoardQuery,
+  lensOf?: (read: Readable, requests: RequestIndex) => ListLens
+) {
   // The position comes first: what lands during the read counts as unseen (I5).
   const seq = await readHead(pool)
   const { read, rows, names, requests } = await filteredRows(pool, reader, query)
-  const matching = rows.filter((row) => matchesFilters(row, query.states))
+  const lens = lensOf?.(read, requests)
+  const matching = rows.filter((row) =>
+    lens === undefined || query.states !== undefined
+      ? matchesFilters(row, query.states) && (lens?.keep(row) ?? true)
+      : lens.keep(row)
+  )
   const me = read.reader
   const controls = controlsOf(read)
   const cellOf = async (): Promise<BoardSort | SortCell> => {
@@ -250,6 +267,7 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
       const item = {
         ...submissionOf(row, read.versions, names.of),
         subject: requests.subjectFor(me, row.id),
+        ...lens?.more(row),
         ...(query.fields.length === 0
           ? {}
           : {
@@ -259,7 +277,7 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
       return newComments === undefined ? item : { ...item, newComments }
     }),
     total: matching.length,
-    counts: countRows(rows),
+    counts: lens?.counts(rows) ?? countRows(rows),
     seq,
     ...(page.next === undefined ? {} : { nextCursor: encodeCursor(page.next) }),
   }

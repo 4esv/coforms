@@ -2963,6 +2963,167 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/inbox/requests:
+    get:
+      operationId: listInboxRequests
+      summary: The inbox as rows of the request list
+      description: >-
+        One page of one tab, each row a `Submission` with what the caller may
+        do with it, and the count of every tab (VT-1, AS-2, AC-4). The filters,
+        the order and the pages are those of `listInstances`; the nearest due
+        time comes first. The counts are of the rows that match the filters.
+      parameters:
+        - name: tab
+          in: query
+          required: false
+          description: >-
+            `assigned`: a task the caller holds, a group step that waits for
+            their decision, or a request of theirs that came back. `returned`:
+            the last kind alone. `available`: a task they may claim. `started`:
+            their own open requests and drafts.
+          schema:
+            type: string
+            enum: [assigned, available, returned, started]
+            default: assigned
+        - name: flow
+          in: query
+          required: false
+          description: Only the submissions of this flow, by slug.
+          schema:
+            type: string
+        - name: step
+          in: query
+          required: false
+          description: Only the submissions that wait at this step, by its key.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: >-
+            One kind, or several with commas between them: `waiting` (a step is open, claimed or not),
+            `unclaimed` (a step is open and nobody holds it), `overdue` (the
+            open step is past its due time), `unroutable` (the open step
+            resolved to nobody, I10), `done`, `withdrawn`, `cancelled`, or
+            `draft` (the caller's own drafts). Absent means every submission
+            that is not a draft.
+          schema:
+            type: string
+        - name: holder
+          in: query
+          required: false
+          description: Only the submissions whose open step this principal holds; `me` is the caller.
+          schema:
+            type: string
+        - name: starter
+          in: query
+          required: false
+          description: Only the submissions that this principal started; `me` is the caller.
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: Text to find in the subject, the starter's name, the number or the id.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: false
+          description: >-
+            `age` puts the submission that waited longest at its open step
+            first, then the finished ones, newest first. `submitted` puts the
+            newest submission first. `due` puts the nearest due time first. The
+            other columns are `number`, `subject`, `form`, `requester`, `state`,
+            `step`, `assignee` and `updated`, and `field:<key>` sorts by an
+            answer and needs `flow`. A row without a value comes last.
+          schema:
+            type: string
+            default: due
+        - name: limit
+          in: query
+          required: false
+          description: The rows of one page, 1 to 200.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the page before this one, with the same sort and order.
+          schema:
+            type: string
+        - name: order
+          in: query
+          required: false
+          description: >-
+            `asc` or `desc`. Absent means the longest wait first for `age`, the newest first for `number`, `submitted` and `updated`, and `asc` for the rest.
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: assignee
+          in: query
+          required: false
+          description: >-
+            Only the submissions whose open step waits for this principal, because they hold it or may take it; `me` is the caller, and `unassigned` keeps the ones that nobody holds.
+          schema:
+            type: string
+        - name: dueFrom
+          in: query
+          required: false
+          description: >-
+            The first due time, as a day in UTC (YYYY-MM-DD) or in milliseconds.
+          schema:
+            type: string
+        - name: dueTo
+          in: query
+          required: false
+          description: >-
+            The last due time; a day counts to its end.
+          schema:
+            type: string
+        - name: updatedFrom
+          in: query
+          required: false
+          description: >-
+            The first time of the newest event of a submission.
+          schema:
+            type: string
+        - name: updatedTo
+          in: query
+          required: false
+          description: >-
+            The last time of the newest event of a submission.
+          schema:
+            type: string
+        - name: fields
+          in: query
+          required: false
+          description: >-
+            The keys of at most 20 form fields, with commas between them, that each row shows in `fields`; they need `flow`.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One page of the tab
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxPage'
+        '400':
+          description: The tab or a filter is not one that the inbox knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       operationId: listRoles
@@ -5556,6 +5717,28 @@ components:
           description: >-
             The token that a state-changing request carries, so a page from
             another origin cannot act as the principal (ADR 0012).
+        organization:
+          type: string
+          description: The name of the organization, from the configuration; empty when it has none.
+        role:
+          type: string
+          enum: [Administrator, Form owner, Approver, Auditor, Member]
+          description: >-
+            One word for what the person does here, from the widest right that
+            they hold. It is for the eye and is no permission (I8).
+        inbox:
+          type: integer
+          description: How many requests wait for the person, as a task of theirs or one that they may claim (VT-1).
+        unread:
+          type: integer
+          description: How many notifications the person has not read (VT-11).
+        features:
+          $ref: '#/components/schemas/Features'
+        limits:
+          $ref: '#/components/schemas/Limits'
+        version:
+          type: string
+          description: The version of the server (DE-2).
         demo:
           type: boolean
           description: >-
@@ -7300,6 +7483,202 @@ components:
           type: array
           items:
             type: string
+    Features:
+      type: object
+      description: The parts of the product that this installation uses.
+      required: [mail, connectors, demo]
+      properties:
+        mail:
+          type: boolean
+          description: Whether email goes out (SE-1).
+        connectors:
+          type: boolean
+          description: Whether a connector is configured (SE-6).
+        demo:
+          type: boolean
+    Limits:
+      type: object
+      description: What a file field takes here (ADR 0031).
+      required: [fileBytes, fileTypes, fileExtensions]
+      properties:
+        fileBytes:
+          type: integer
+          description: The size of the largest file.
+        fileTypes:
+          type: array
+          items:
+            type: string
+        fileExtensions:
+          type: array
+          description: The endings that a name may have, for the `accept` of an input.
+          items:
+            type: string
+    InboxCounts:
+      type: object
+      description: The rows of each tab of the inbox (VT-1).
+      required: [assigned, available, returned, started]
+      properties:
+        assigned:
+          type: integer
+        available:
+          type: integer
+        returned:
+          type: integer
+        started:
+          type: integer
+    InboxPage:
+      type: object
+      required: [items, total, counts, seq]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboxRequest'
+        total:
+          type: integer
+          description: The rows of this tab, over all pages.
+        counts:
+          $ref: '#/components/schemas/InboxCounts'
+        seq:
+          type: integer
+          description: The position on the log that the read reflects; `applyBulk` takes it (I5).
+        nextCursor:
+          type: string
+    InboxRequest:
+      type: object
+      description: >-
+        A `Submission` with what the caller may do with it from the list (VT-1,
+        AS-2, AC-4).
+      required:
+        - id
+        - number
+        - subject
+        - flowSlug
+        - version
+        - starter
+        - state
+        - stepIndex
+        - stepCount
+        - steps
+        - assignees
+        - assigneeCount
+        - unroutable
+        - overdue
+        - revisions
+        - allowedOutcomes
+        - canClaim
+        - needsAnswers
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+          description: >-
+            The number that people say, such as `REQ-1042` (ADR 0026): one
+            sequence for the installation, given when the request is started and
+            never given again.
+        subject:
+          type: string
+          description: >-
+            What the request is about, for this reader (ADR 0026): the `title`
+            template of the form, else the title of the form and the first text
+            answer. An answer that the reader may not see is left out (I8).
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
+        version:
+          type: integer
+          description: The published version that the submission runs on (DF-2).
+        starter:
+          $ref: '#/components/schemas/PersonRef'
+        state:
+          type: string
+          enum: [draft, waiting, in-progress, done, withdrawn, cancelled]
+          description: The state of the status line (VT-2); `waiting` means nobody has opened the step.
+        result:
+          type: string
+          description: The result of the outcome that ended it (ADR 0018), for example `rejected`; absent otherwise.
+        currentStep:
+          type: string
+          description: The key of the open step, or of the step that a close ended. Absent when done.
+        stepIndex:
+          type: integer
+          description: >-
+            The position of that step in the definition, from 1. When done, the
+            step whose outcome ended it, or the last one.
+        stepCount:
+          type: integer
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionStep'
+        holder:
+          $ref: '#/components/schemas/PersonRef'
+        assignees:
+          type: array
+          description: The people who may act on the open step, at most eight.
+          items:
+            $ref: '#/components/schemas/PersonRef'
+        assigneeCount:
+          type: integer
+          description: How many people may act on the open step.
+        unroutable:
+          type: boolean
+          description: Whether the open step resolved to nobody (I10, AS-5).
+        submittedAt:
+          type: integer
+          description: When the starter first submitted it.
+        stepSince:
+          type: integer
+          description: When it entered the open step.
+        dueAt:
+          type: integer
+          description: The due time of the open step (SE-4); absent when the step sets no deadline.
+        overdue:
+          type: boolean
+        doneAt:
+          type: integer
+          description: When it finished, or was withdrawn or cancelled.
+        updatedAt:
+          type: integer
+          description: The time of its newest event.
+        fields:
+          type: object
+          description: >-
+            The answers that the `fields` parameter names, by key. An answer
+            that the reader may not see is absent (FM-3, I8). A person is a
+            `PersonRef`.
+        revisions:
+          type: integer
+          description: How many times a step sent it back (WF-3).
+        newComments:
+          type: integer
+          description: >-
+            How many comments of others the reader has not seen (VT-8, ADR
+            0019), when the reader takes part in the submission. Absent when
+            there are none.
+        stepLabel:
+          type: string
+          description: What a person reads for the open step (ADR 0032).
+        outcomeLabels:
+          type: object
+          description: What a person reads for its outcomes, by outcome (ADR 0032).
+          additionalProperties:
+            type: string
+        allowedOutcomes:
+          type: array
+          description: The outcomes of the open step that the caller may choose (AC-4).
+          items:
+            type: string
+        canClaim:
+          type: boolean
+          description: Whether a claim comes first, and the caller may make it (AS-2).
+        needsAnswers:
+          type: boolean
+          description: >-
+            Whether the step requires an answer or a signature that is not there
+            yet, so that the decision needs the form (FM-2, FM-4).
     Role:
       type: object
       required: [key, name, description, level, scopes, holders]

@@ -880,6 +880,13 @@ export interface Session {
   readonly grants: readonly Grant[]
   readonly expiresAt: number
   readonly csrfToken: string
+  readonly organization?: string
+  readonly role?: string
+  readonly inbox?: number
+  readonly unread?: number
+  readonly features?: Features
+  readonly limits?: Limits
+  readonly version?: string
   readonly demo?: boolean
   readonly people?: readonly DemoPerson[]
 }
@@ -1710,6 +1717,79 @@ export interface InstanceSection {
   readonly fields: readonly string[]
 }
 
+/**
+ * The parts of the product that this installation uses.
+ */
+export interface Features {
+  readonly mail: boolean
+  readonly connectors: boolean
+  readonly demo: boolean
+}
+
+/**
+ * What a file field takes here (ADR 0031).
+ */
+export interface Limits {
+  readonly fileBytes: number
+  readonly fileTypes: readonly string[]
+  readonly fileExtensions: readonly string[]
+}
+
+/**
+ * The rows of each tab of the inbox (VT-1).
+ */
+export interface InboxCounts {
+  readonly assigned: number
+  readonly available: number
+  readonly returned: number
+  readonly started: number
+}
+
+export interface InboxPage {
+  readonly items: readonly InboxRequest[]
+  readonly total: number
+  readonly counts: InboxCounts
+  readonly seq: number
+  readonly nextCursor?: string
+}
+
+/**
+ * A `Submission` with what the caller may do with it from the list (VT-1, AS-2, AC-4).
+ */
+export interface InboxRequest {
+  readonly id: string
+  readonly number: string
+  readonly subject: string
+  readonly flowSlug: string
+  readonly flowTitle?: string
+  readonly version: number
+  readonly starter: PersonRef
+  readonly state: string
+  readonly result?: string
+  readonly currentStep?: string
+  readonly stepIndex: number
+  readonly stepCount: number
+  readonly steps: readonly SubmissionStep[]
+  readonly holder?: PersonRef
+  readonly assignees: readonly PersonRef[]
+  readonly assigneeCount: number
+  readonly unroutable: boolean
+  readonly submittedAt?: number
+  readonly stepSince?: number
+  readonly dueAt?: number
+  readonly overdue: boolean
+  readonly doneAt?: number
+  readonly updatedAt?: number
+  readonly fields?: Record<string, unknown>
+  readonly revisions: number
+  readonly newComments?: number
+  readonly stepLabel?: string
+  readonly outcomeLabels?: Readonly<Record<string, string>>
+  readonly allowedOutcomes: readonly string[]
+  readonly canClaim: boolean
+  readonly needsAnswers: boolean
+}
+
 export interface Role {
   readonly key: string
   readonly name: string
@@ -2060,6 +2140,53 @@ export async function listGroups(): Promise<readonly DirectoryGroup[]> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as readonly DirectoryGroup[]
+}
+
+export async function listInboxRequests(
+  tab?: string,
+  flow?: string,
+  step?: string,
+  state?: string,
+  holder?: string,
+  starter?: string,
+  q?: string,
+  sort?: string,
+  limit?: number,
+  cursor?: string,
+  order?: string,
+  assignee?: string,
+  dueFrom?: string,
+  dueTo?: string,
+  updatedFrom?: string,
+  updatedTo?: string,
+  fields?: string
+): Promise<InboxPage> {
+  const query = new URLSearchParams()
+  if (tab !== undefined) query.set('tab', String(tab))
+  if (flow !== undefined) query.set('flow', String(flow))
+  if (step !== undefined) query.set('step', String(step))
+  if (state !== undefined) query.set('state', String(state))
+  if (holder !== undefined) query.set('holder', String(holder))
+  if (starter !== undefined) query.set('starter', String(starter))
+  if (q !== undefined) query.set('q', String(q))
+  if (sort !== undefined) query.set('sort', String(sort))
+  if (limit !== undefined) query.set('limit', String(limit))
+  if (cursor !== undefined) query.set('cursor', String(cursor))
+  if (order !== undefined) query.set('order', String(order))
+  if (assignee !== undefined) query.set('assignee', String(assignee))
+  if (dueFrom !== undefined) query.set('dueFrom', String(dueFrom))
+  if (dueTo !== undefined) query.set('dueTo', String(dueTo))
+  if (updatedFrom !== undefined) query.set('updatedFrom', String(updatedFrom))
+  if (updatedTo !== undefined) query.set('updatedTo', String(updatedTo))
+  if (fields !== undefined) query.set('fields', String(fields))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/inbox/requests${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as InboxPage
 }
 
 export async function listInstanceReaders(instanceId: string): Promise<readonly InstanceReader[]> {

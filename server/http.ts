@@ -191,6 +191,7 @@ import type { Door } from './door.js'
 import { maxFileBytes, mountFiles, readStoredFiles } from './files.js'
 import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
+import { mountInbox } from './inbox.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { mountWriteLimit } from './limits.js'
@@ -208,6 +209,7 @@ import {
 } from './realtime.js'
 import { mountRequestNumbers, readNumbers, readRequests, requestId } from './requests.js'
 import { mountSearch } from './search.js'
+import { sessionExtras } from './session.js'
 import { isRead, readSources, runRead } from './sources.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
@@ -439,15 +441,19 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountInterface(app)
 
   /** One session as `GET /api/v1/session` and the demo switch answer it. */
-  const sessionBody = async (principal: Principal, session: SessionRow) => ({
-    principal,
+  const sessionBody = async (principal: Principal, session: SessionRow) => {
     // The grants that apply to the principal (AC-1, DF-5, #264), so the
     // builder knows which controls the server would refuse (I8).
-    grants: await grantsOfPrincipal(pool, principal.id),
-    expiresAt: session.expiresAt,
-    csrfToken: session.csrfToken,
-    ...(isDemo(config) ? { demo: true, people: await demoPeople(config) } : {}),
-  })
+    const grants = await grantsOfPrincipal(pool, principal.id)
+    return {
+      principal,
+      grants,
+      ...(await sessionExtras(pool, config, principal, grants)),
+      expiresAt: session.expiresAt,
+      csrfToken: session.csrfToken,
+      ...(isDemo(config) ? { demo: true, people: await demoPeople(config) } : {}),
+    }
+  }
 
   app.get('/api/v1/session', async (c) => {
     const auth = await authenticate(c, pool, config)
@@ -1949,6 +1955,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     csv: csvFile,
     resolver: (log, definition, instance) =>
       resolverForRequest(config, pool, log, definition, instance),
+    reader: (principal) => boardReader(config, { principal }),
     body: readJsonObject,
   }
   mountSearch(app, door)
@@ -1957,6 +1964,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountBulk(app, door)
   mountAdmin(app, door)
   mountFiles(app, door)
+  mountInbox(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 
@@ -2603,7 +2611,7 @@ function csvFile(c: Context, name: string, lines: AsyncIterable<string>): Respon
 }
 
 /** Who reads the board (#292): the session's principal, now, with the directory for a missing name. */
-function boardReader(config: Config, auth: Auth): BoardReader {
+function boardReader(config: Config, auth: Pick<Auth, 'principal'>): BoardReader {
   return {
     principal: auth.principal,
     now: Date.now(),

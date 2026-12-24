@@ -1,0 +1,123 @@
+// VT-1, VT-2, AS-2, AS-4, AS-7, AC-4, FM-2, I6, I8: what an open request wants of
+// one person. The inbox lists the requests by it, and offers only what the
+// engine would accept. Every function is pure (I6); the caller authorizes the
+// read of the request first.
+
+import { authorize, type Grant } from './authorize.js'
+import type { BoardInstance } from './board.js'
+import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import { groupCompletionOf } from './group.js'
+import type { ActorId } from './operation.js'
+import { evaluateRules } from './rules.js'
+
+export const INBOX_TABS = ['assigned', 'available', 'returned', 'started'] as const
+export type InboxPlace = (typeof INBOX_TABS)[number]
+
+/** What one person may do with the open step of a request, from the list alone. */
+export type InboxOffer = {
+  /** The outcomes that the person may choose here (AC-4). */
+  readonly allowedOutcomes: readonly string[]
+  /** Whether a claim comes first and the person may make it (AS-2). */
+  readonly canClaim: boolean
+  /** Whether a required answer is missing, so that a decision needs the form (FM-2, FM-4). */
+  readonly needsAnswers: boolean
+}
+
+/** The request as the inbox sees it, with the live targets already read (AS-4). */
+export type InboxRequest = {
+  readonly instance: BoardInstance
+  readonly definition: FlowDefinition
+  /** Whether a group step still waits for the decision of the person (AS-7). */
+  readonly pending: boolean
+}
+
+function openStep({ instance, definition }: InboxRequest): FlowStep | undefined {
+  if (instance.done === true || instance.withdrawal !== undefined) return undefined
+  return definition.steps.find((step) => step.key === instance.currentStep)
+}
+
+function isAssignee(actor: ActorId, instance: BoardInstance): boolean {
+  return instance.assignees.some(
+    ({ step, members }) => step === instance.currentStep && members.includes(actor)
+  )
+}
+
+/**
+ * The tabs that hold a request for one person. `assigned` is what the person has
+ * to do: a task they hold, their decision on a group step, or their own request
+ * that came back. `returned` is the last kind alone. `available` is what they
+ * may claim, and `started` is every open request of theirs with its drafts.
+ */
+export function inboxPlaces(actor: ActorId, request: InboxRequest): ReadonlySet<InboxPlace> {
+  const places = new Set<InboxPlace>()
+  const { instance, definition, pending } = request
+  const step = openStep(request)
+  if (step === undefined) return places
+  if (instance.starter === actor) places.add('started')
+  // A request that came back is a draft again (ADR 0014); its revision tells it from a new one.
+  const returned = (instance.revisions?.[step.key] ?? 1) > 1 && step === definition.steps[0]
+  if (returned && instance.starter === actor) places.add('returned')
+  if (instance.submitted === false && !places.has('returned')) return places
+  const group = groupCompletionOf(step) !== undefined
+  if (places.has('returned') || instance.holder === actor || (group && pending)) {
+    places.add('assigned')
+  } else if (!group && instance.holder === undefined && isAssignee(actor, instance)) {
+    places.add('available')
+  }
+  return places
+}
+
+/** What the person may do with the request without opening it. */
+export function inboxOffer(
+  actor: ActorId,
+  request: InboxRequest,
+  context: {
+    readonly grants: readonly Grant[]
+    readonly values: Readonly<Record<string, JsonValue>>
+  }
+): InboxOffer {
+  const step = openStep(request)
+  const places = inboxPlaces(actor, request)
+  const mine = places.has('assigned') || places.has('available')
+  if (step === undefined || !mine) {
+    return { allowedOutcomes: [], canClaim: false, needsAnswers: false }
+  }
+  const resource = `flow:${request.instance.flow}/step:${step.key}`
+  return {
+    allowedOutcomes: (step.outcomes ?? []).filter((outcome) =>
+      authorize(context.grants, `step.outcome:${outcome}`, resource)
+    ),
+    canClaim: places.has('available'),
+    needsAnswers: lacksAnswers(actor, step, context.values, request),
+  }
+}
+
+/** Whether the step requires an answer that the request does not hold yet. A signature is always one. */
+function lacksAnswers(
+  actor: ActorId,
+  step: FlowStep,
+  values: Readonly<Record<string, JsonValue>>,
+  { definition }: InboxRequest
+): boolean {
+  // The request form asks for its own answers; another step asks for what it makes editable.
+  const editable = step.editable ?? (step === definition.steps[0] ? undefined : [])
+  let fields: ReturnType<typeof evaluateRules>['fields']
+  try {
+    fields = evaluateRules(step, values, actor).fields
+  } catch {
+    // A rule that gives no answer refuses the decision, so the person has to look.
+    return true
+  }
+  return Object.entries(fields).some(([key, field]) => {
+    if (!field.required || field.skipped || (editable !== undefined && !editable.includes(key))) {
+      return false
+    }
+    const value = values[key]
+    return (
+      value === undefined ||
+      value === null ||
+      value === '' ||
+      (Array.isArray(value) && value.length === 0)
+    )
+  })
+}

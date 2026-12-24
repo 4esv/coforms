@@ -1,0 +1,113 @@
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import type {
+  InboxPage,
+  InstanceView,
+  Session,
+  SubmissionList,
+} from '../interface/client/client.js'
+import { type Demo, startDemo } from './demo.js'
+
+// VT-1, VT-9, SE-1, AC-1, AS-2, I8, DE-4: what the screens read about the work
+// of a whole organization, through the real server and PostgreSQL.
+
+let demo: Demo
+
+beforeAll(async () => {
+  demo = await startDemo('workreads', ['--organization', 'Test University'])
+}, 120_000)
+
+afterAll(() => demo?.stop())
+
+test('VT-1 AC-4 the inbox answers rows with what the person may do, and counts every tab', async () => {
+  const james = await demo.person('James Caldwell')
+  const assigned = await james.get<InboxPage>('/inbox/requests')
+  const available = await james.get<InboxPage>('/inbox/requests?tab=available&limit=3')
+  expect(assigned.counts).toEqual(available.counts)
+  expect(assigned.items).toHaveLength(assigned.counts.assigned)
+  expect(available.total).toBe(available.counts.available)
+  expect(available.items).toHaveLength(3)
+  expect(available.items.every((row) => row.canClaim && row.holder === undefined)).toBe(true)
+  // The order is by due time, and the next page goes on behind this one.
+  const next = await james.get<InboxPage>(
+    `/inbox/requests?tab=available&limit=3&cursor=${available.nextCursor}`
+  )
+  const due = [...available.items, ...next.items].map((row) => row.dueAt ?? Infinity)
+  expect(due).toEqual([...due].sort((a, b) => a - b))
+  // The row says what the request itself says.
+  for (const row of [...assigned.items, ...available.items]) {
+    const view = await james.get<InstanceView>(`/instances/${row.id}`)
+    expect(row.allowedOutcomes, row.number).toEqual(view.allowedOutcomes)
+    expect(row.stepLabel).toBe(view.stepLabel)
+    expect(row.outcomeLabels).toEqual(view.outcomeLabels)
+  }
+  // The old tabs count the same work.
+  const mine = await james.get<readonly unknown[]>('/inbox?tab=my')
+  const free = await james.get<readonly unknown[]>('/inbox?tab=available')
+  const { assigned: held, available: open, returned } = assigned.counts
+  expect(mine.length + free.length).toBe(held - returned + open)
+  // A filter narrows the counts too.
+  const one = await james.get<InboxPage>('/inbox/requests?flow=purchase-requisition')
+  expect(one.items.every((row) => row.flowSlug === 'purchase-requisition')).toBe(true)
+  expect(one.counts.available).toBeLessThanOrEqual(assigned.counts.available)
+  await james.get('/inbox/requests?tab=nobody', 400)
+  await james.get('/inbox/requests?limit=0', 400)
+})
+
+test('WF-3 VT-1 a request that comes back is in the tab for it', async () => {
+  const james = await demo.person('James Caldwell')
+  const { items } = await james.get<InboxPage>(
+    '/inbox/requests?tab=available&flow=purchase-requisition'
+  )
+  const row = items.find((each) => each.allowedOutcomes.includes('send_back'))
+  if (row === undefined) throw new Error('nothing to return')
+  const view = async () => james.get<InstanceView>(`/instances/${row.id}`)
+  const claimed = await james.post('step.claimed@1', {
+    instanceId: row.id,
+    expectedVersion: (await view()).version,
+  })
+  expect(claimed.status).toBe(201)
+  const back = await james.post('step.sent-back@1', {
+    instanceId: row.id,
+    to: 'request',
+    comment: 'Please name the building.',
+    version: (await view()).version,
+  })
+  expect(back.status, await back.clone().text()).toBe(201)
+  const starter = await demo.person(row.starter.displayName)
+  const returned = await starter.get<InboxPage>('/inbox/requests?tab=returned')
+  expect(returned.items.map((each) => each.id)).toContain(row.id)
+  const assigned = await starter.get<InboxPage>('/inbox/requests')
+  expect(assigned.items.map((each) => each.id)).toContain(row.id)
+})
+
+test('DE-2 VT-11 the session says whose product this is and what waits', async () => {
+  const roles = {
+    'Eric Halvorsen': 'Administrator',
+    'Angela Whitfield': 'Form owner',
+    'Diane Kaplan': 'Approver',
+    'Monica Alvarez': 'Member',
+  }
+  for (const [name, role] of Object.entries(roles)) {
+    const someone = await demo.person(name)
+    const session = await someone.get<Session>('/session')
+    expect(session).toMatchObject({
+      organization: 'Test University',
+      role,
+      features: { mail: false, demo: true },
+      version: expect.stringMatching(/^\d/),
+    })
+    expect(session.limits?.fileBytes).toBe(20 * 1024 * 1024)
+    expect(session.limits?.fileExtensions).toContain('.pdf')
+    const { counts } = await someone.get<InboxPage>('/inbox/requests')
+    expect(session.inbox, name).toBe(counts.assigned + counts.available)
+    const { unread } = await someone.get<{ unread: number }>('/notifications/count')
+    expect(session.unread, name).toBe(unread)
+  }
+})
+
+test('ADR 0032 a list names the steps as the form does', async () => {
+  const monica = await demo.person('Monica Alvarez')
+  const { items } = await monica.get<SubmissionList>('/instances?limit=5')
+  expect(items.length).toBeGreaterThan(0)
+  for (const row of items) for (const step of row.steps) expect(step.label).toBeDefined()
+})

@@ -147,6 +147,7 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/instances/{id}/mail` | The emails recorded for the instance, with their status. |
 | `POST /api/v1/instances/{id}/mail/{mailId}/resend` | Queues one email again. |
 | `GET /api/v1/inbox?tab=` | My tasks, Available, Started by me. |
+| `GET /api/v1/inbox/requests?tab=` | The same work as rows of the request list, with the filters, the order and the pages of `GET /api/v1/instances`, the outcomes that the caller may choose, whether a claim comes first and whether the form still needs an answer. `counts` has every tab: `assigned`, `available`, `returned` and `started`. |
 | `GET /api/v1/notifications?unread=&kind=&before=&limit=` | What the caller was told, newest first, and the unread count. `GET /api/v1/notifications/count` answers the count alone. |
 | `POST /api/v1/notifications/read` | Marks some as read with `ids`, or all up to a position of the log with `through`. |
 | `GET`, `PUT /api/v1/me/preferences` | How the caller hears of each kind: in the product, by email, or both. |

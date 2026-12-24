@@ -245,7 +245,10 @@ function messageOf(entry: MailEntry): Message {
     case COMPLETED_NOTIFICATION: {
       const last = stepName === undefined ? 'the last step' : `the last step, ${stepName}`
       const outcome = textOf(payload.outcome)
-      const said = outcome === undefined || outcome === 'submit' ? undefined : words(outcome)
+      const said =
+        outcome === undefined || outcome === 'submit'
+          ? undefined
+          : outcomeName({ key: '', outcomeLabels: facts.outcomeLabels ?? {} }, outcome)
       return {
         subject: `Your request is complete: ${what}`,
         lead:
