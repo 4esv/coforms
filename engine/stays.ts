@@ -132,7 +132,8 @@ export function staysOf(definition: FlowDefinition, log: Log): readonly Stay[] {
         enter(next, at)
         continue
       case STEP_SENT_BACK: {
-        choose(open, SEND_BACK_OUTCOME)
+        // The event names the outcome when it is another one that leads back (ADR 0018).
+        choose(open, payload.outcome ?? SEND_BACK_OUTCOME)
         leave(at, 'sent-back')
         const to = textOf(payload.to)
         enter(to, at, to === form)

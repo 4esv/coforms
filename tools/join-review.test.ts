@@ -7,6 +7,7 @@ import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
 import type { Operation, OperationDeps } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { sendBack } from '../engine/sendBack.js'
+import { staysOf } from '../engine/stays.js'
 import { editDraft, startInstance, submitInstance } from '../engine/submission.js'
 
 // Where two features of one release meet: outcomes that lead back (ADR 0018),
@@ -115,4 +116,15 @@ test('FM-6 FM-8 a read-only answer of the form counts, and an unchanged form kee
   expect(at.submit({})).toBeUndefined()
   at.back('request')
   expect(at.submit({ total: 2 })).toMatch(/signed needs a new signature/)
+})
+
+test('VT-9 WF-2 an outcome that leads back is counted by its own name', () => {
+  const at = run(form(), step('finance', { transitions: { revise: { to: 'request' } } }))
+  at.start({ total: 1 })
+  at.submit({})
+  at.choose('revise', {}, 'Which project?')
+  expect(staysOf(at.definition, at.log())).toMatchObject([
+    { step: 'finance', end: 'sent-back', choices: ['revise'] },
+    { step: 'request' },
+  ])
 })
