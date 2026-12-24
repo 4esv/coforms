@@ -10,7 +10,7 @@ test.fails('#296 WF-1 FM-2 a rule stands wherever a condition does', () => {
   expect(evaluate({ and: [small, { '>': [{ var: 'credits' }, 0] }] }, { credits: 0 })).toBe(false)
 })
 
-test.fails('#296 FM-5 the operators that the condition builder writes all run', () => {
+test('#296 FM-5 the operators that the condition builder writes all run', () => {
   const data = { advisor: 'lin' }
   expect(evaluate({ in: [{ var: 'advisor' }, ['okafor', 'lin']] }, data)).toBe(true)
   expect(evaluate({ '!': [{ '==': [{ var: 'advisor' }, 'lin'] }] }, data)).toBe(false)
