@@ -59,7 +59,7 @@ for (const name of ['fs', 'fs/promises', 'path', 'url', 'timers/promises', 'modu
 /** Packages that only a hosted server uses: a call of one says so. */
 const ABSENT = {
   'openid-client':
-    'allowInsecureRequests authorizationCodeGrant buildAuthorizationUrl calculatePKCECodeChallenge ClientSecretPost discovery fetchUserInfo randomPKCECodeVerifier randomState skipSubjectCheck',
+    'allowInsecureRequests authorizationCodeGrant buildAuthorizationUrl calculatePKCECodeChallenge ClientSecretPost customFetch discovery fetchUserInfo randomPKCECodeVerifier randomState skipSubjectCheck',
   '@hono/node-server': 'serve',
   ws: 'WebSocketServer',
 }
