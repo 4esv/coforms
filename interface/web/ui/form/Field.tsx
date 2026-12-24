@@ -186,7 +186,7 @@ function ControlOf(props: FieldProps): ReactNode {
           type="tel"
           htmlName={field.key}
           inputMode="tel"
-          width={phone ? '100%' : 260}
+          controlStyle={{ maxInlineSize: phone ? '100%' : 260 }}
           value={text(value)}
           onChange={(next) => onChange(orNone(next))}
         />
@@ -206,7 +206,7 @@ function ControlOf(props: FieldProps): ReactNode {
         <NumberInput
           {...shared}
           htmlName={field.key}
-          width={phone ? '100%' : 160}
+          controlStyle={{ maxInlineSize: phone ? '100%' : 160 }}
           isWheelEnabled={false}
           value={typeof value === 'number' ? value : null}
           onChange={(next: number | null) => onChange(next ?? undefined)}
@@ -218,7 +218,7 @@ function ControlOf(props: FieldProps): ReactNode {
         <NumberInput
           {...shared}
           htmlName={field.key}
-          width={phone ? '100%' : 200}
+          controlStyle={{ maxInlineSize: phone ? '100%' : 200 }}
           step={0.01}
           isWheelEnabled={false}
           placeholder="0.00"
@@ -233,7 +233,7 @@ function ControlOf(props: FieldProps): ReactNode {
       return (
         <DateInput
           {...shared}
-          width={phone ? '100%' : 200}
+          controlStyle={{ maxInlineSize: phone ? '100%' : 200 }}
           hasClear={!field.required}
           {...(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
             ? { value: value as NonNullable<Parameters<typeof DateInput>[0]['value']> }
