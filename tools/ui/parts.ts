@@ -11,14 +11,14 @@ export const SHOWS = 30_000
 export const dialog = (page: Page): Locator => page.locator('dialog[open], [role="dialog"]').last()
 
 /** Fill the dialog, press its action and wait until it is gone: the act stood. */
-export async function act(page: Page, action: string): Promise<void> {
+export async function act(page: Page, action: string | RegExp): Promise<void> {
   const open = dialog(page)
   await open.getByRole('button', { name: action, exact: true }).click()
   await open.waitFor({ state: 'detached', timeout: SHOWS })
 }
 
-/** The line that tells the result of an action. */
-export const toast = (page: Page): Locator => page.locator('[data-toast-id]').last()
+/** What tells the result of an action: a toast, or the bar in the place of the decision. */
+export const toast = (page: Page): Locator => page.locator('[data-toast-id], [data-decided]').last()
 
 /** Open a menu by the name of its button, and wait for its entries. */
 export async function openMenu(page: Page, name: string): Promise<Locator> {
@@ -49,7 +49,7 @@ export function account(page: Page) {
       await line.waitFor({ timeout: SHOWS })
       const mode = await line.getAttribute('data-mode')
       await page.keyboard.press('Escape')
-      await line.waitFor({ state: 'detached', timeout: SHOWS }).catch(() => undefined)
+      await line.waitFor({ state: 'hidden', timeout: SHOWS })
       return mode
     },
     signOut: async () => {
