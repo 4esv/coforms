@@ -440,7 +440,7 @@ export function usesOf(
 }
 
 /** "Purchase requisition +2": the forms of a list of uses. */
-export function useWords(uses: readonly Use[]): string {
+export function formsWords(uses: readonly Use[]): string {
   const titles = [...new Set(uses.map((use) => use.title))]
   return titles.length === 0
     ? ''
