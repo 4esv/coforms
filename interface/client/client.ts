@@ -764,6 +764,19 @@ export interface DryRunResult {
   readonly next?: string
   readonly intents: readonly DryRunIntent[]
   readonly timers: readonly DryRunTimer[]
+  readonly reads: readonly DryRunCall[]
+  readonly writes: readonly DryRunCall[]
+}
+
+/**
+ * One connector call that a dry run reaches (DR-2).
+ */
+export interface DryRunCall {
+  readonly operation: string
+  readonly step: string
+  readonly params: Record<string, unknown>
+  readonly outcomes?: readonly string[]
+  readonly outcome?: string
 }
 
 /**

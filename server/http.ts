@@ -66,13 +66,14 @@ import {
 import { renderInstancePdf } from '../engine/pdf.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
-import { formSources, withSources } from '../engine/sources.js'
+import { formSources, sourcedDefaults, withSources } from '../engine/sources.js'
 import { mayRead } from '../engine/status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
 import { flowOf, isConfigChange, timeline, timelineFor } from '../engine/timeline.js'
 import { rebindDraft } from '../engine/version.js'
 import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config.js'
+import { readConnectors } from './connectors.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
   appendOperation,
@@ -123,7 +124,7 @@ import {
 } from './keycloak.js'
 import { templateCatalog } from './mail.js'
 import { attachRealtime, createHub, followLog, type Hub, type Scope } from './realtime.js'
-import { readSources } from './sources.js'
+import { isRead, readSources, runRead } from './sources.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
 import { versionLine } from './version.js'
@@ -774,8 +775,13 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       definition = published.definition
     }
     const actor = as ?? auth.principal.id
-    const data = body.data as Record<string, JsonValue>
     const log = await readLog(pool)
+    // Reads run as they would for the person (DR-2); writes are only captured.
+    const connectors = await readConnectors(pool)
+    const sources = await readSources(pool, config.connectorSecrets, definition.steps[0], {
+      user: actor,
+    })
+    const data = body.data as Record<string, JsonValue>
     const teamMembers = await teamMembersFor(pool, log)
     // A dry run resolves the live targets through the directory, like a live
     // run (AS-4); when the identity provider cannot be reached it answers
@@ -785,11 +791,20 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const groupMembers = await groupMembersFor(config).catch(() => groupMembersFromPrincipals(pool))
     const directory = await directoryFor(config, log, [actor]).catch(() => ({}))
     const now = Date.now()
-    const result = dryRun({
+    const { reads, ...result } = dryRun({
+      sources,
+      isRead: (name) => isRead(connectors, name),
       definition,
       data,
       actor,
-      resolve: resolverFor(actor, data, teamMembers, groupMembers, directory),
+      // A target that names a field sees the read default, as at a start.
+      resolve: resolverFor(
+        actor,
+        { ...sourcedDefaults(definition.steps[0], sources), ...data },
+        teamMembers,
+        groupMembers,
+        directory
+      ),
       now,
       advanceMs: advance * 60_000,
     })
@@ -806,7 +821,20 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         )
       )
     }
-    return c.json({ flow: slug, version: String(versionValue), actor, now, ...result })
+    const ran = await Promise.all(
+      reads.map(async (read) => ({
+        ...read,
+        outcome: await runRead(pool, config.connectorSecrets, connectors, read),
+      }))
+    )
+    return c.json({
+      flow: slug,
+      version: String(versionValue),
+      actor,
+      now,
+      reads: ran,
+      ...result,
+    })
   })
 
   app.post('/api/v1/flows/:slug/publish', async (c) => {

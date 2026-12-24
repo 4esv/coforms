@@ -171,7 +171,7 @@ const calling = parse(`{
 }
 `)
 
-test.fails('#88 DR-2 a dry run uses what the reads answered, names the reads to run and captures the writes', async () => {
+test('#88 DR-2 a dry run uses what the reads answered, names the reads to run and captures the writes', async () => {
   const { dryRun } = await dryrun()
   const result = dryRun({
     definition: calling,

@@ -3413,7 +3413,7 @@ components:
         route with the skipped steps and their conditions, who each active
         step resolves to and why, the step a submit routes to, the preview
         inbox, and the timers of that step.
-      required: [flow, version, actor, now, route, assignees, intents, timers]
+      required: [flow, version, actor, now, route, assignees, intents, timers, reads, writes]
       properties:
         flow:
           type: string
@@ -3443,6 +3443,40 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DryRunTimer'
+        reads:
+          type: array
+          description: >-
+            The connector calls of the active steps that read. The run made
+            each one (DR-2); `outcome` says how it went.
+          items:
+            $ref: '#/components/schemas/DryRunCall'
+        writes:
+          type: array
+          description: >-
+            The connector calls that write. The run made none of them: each
+            is what would have been sent (DR-2, I7).
+          items:
+            $ref: '#/components/schemas/DryRunCall'
+    DryRunCall:
+      type: object
+      description: One connector call that a dry run reaches (DR-2).
+      required: [operation, step, params]
+      properties:
+        operation:
+          type: string
+        step:
+          type: string
+        params:
+          type: object
+          additionalProperties: true
+        outcomes:
+          type: array
+          items:
+            type: string
+          description: The step outcomes that make the call.
+        outcome:
+          type: string
+          description: How the call went, for a read that ran.
     DryRunRoute:
       type: object
       description: >-

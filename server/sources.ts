@@ -1,11 +1,12 @@
-// Issue #79, FM-6, I7, I13, D4: run the connector reads that a form names. Only
+// Issue #79, FM-6, I7, I13, D4: run the connector reads that a form names, and
+// those that a dry run reaches (#88, DR-2). Only
 // an operation that is declared `read` runs; a failed or refused read supplies
 // nothing, so the form shows what the definition holds. Each call is recorded
 // with its operation, time and outcome, never with what it answered.
 
 import { randomUUID } from 'node:crypto'
 import type { Pool } from 'pg'
-import { callRecord, parseCallName } from '../engine/connector.js'
+import { type Connector, callRecord, parseCallName } from '../engine/connector.js'
 import type { FlowStep, JsonValue } from '../engine/definition.js'
 import type { ActorId } from '../engine/operation.js'
 import { type Sources, sourceNames } from '../engine/sources.js'
@@ -24,37 +25,67 @@ export async function readSources(
   const connectors = await readConnectors(pool)
   const answers = await Promise.all(
     names.map(async (name) => {
-      const named = parseCallName(`connector:${name}`)
-      const operation = connectors
-        .get(named?.connector ?? '')
-        ?.operations.find((candidate) => candidate.name === named?.operation)
       // A form never causes a write (I7).
-      if (operation?.access !== 'read') return []
+      if (!isRead(connectors, `connector:${name}`)) return []
       let data: JsonValue | undefined
-      const outcome = await callConnector(
-        connectors,
+      await runRead(
+        pool,
         secrets,
+        connectors,
         {
-          name: `connector:${name}`,
+          operation: `connector:${name}`,
+          step: step.key,
           params: { user: context.user },
-          idempotencyKey: randomUUID(),
+          instanceId: context.instanceId,
         },
         (answer) => {
           data = answer
         }
       )
-      await appendOperation(
-        pool,
-        callRecord(`read:${randomUUID()}`, {
-          instanceId: context.instanceId,
-          step: step.key,
-          operation: `connector:${name}`,
-          time: Date.now(),
-          outcome,
-        })
-      )
       return data === undefined ? [] : [[name, data] as const]
     })
   )
   return Object.fromEntries(answers.flat())
+}
+
+/** Make one call that reads and record it (I13). Returns the outcome. */
+export async function runRead(
+  pool: Pool,
+  secrets: ConnectorSecrets,
+  connectors: ReadonlyMap<string, Connector>,
+  call: {
+    readonly operation: string
+    readonly step: string
+    readonly params: Readonly<Record<string, JsonValue>>
+    readonly instanceId?: string | undefined
+  },
+  answer?: (data: JsonValue) => void
+): Promise<string> {
+  const { operation, step, params, instanceId } = call
+  const outcome = await callConnector(
+    connectors,
+    secrets,
+    { name: operation, params, idempotencyKey: randomUUID() },
+    answer
+  )
+  await appendOperation(
+    pool,
+    callRecord(`read:${randomUUID()}`, {
+      ...(instanceId === undefined ? {} : { instanceId }),
+      step,
+      operation,
+      time: Date.now(),
+      outcome,
+    })
+  )
+  return outcome
+}
+
+/** Whether a call name names a `read` operation of a configured connector. */
+export function isRead(connectors: ReadonlyMap<string, Connector>, name: string): boolean {
+  const named = parseCallName(name)
+  const operation = connectors
+    .get(named?.connector ?? '')
+    ?.operations.find((candidate) => candidate.name === named?.operation)
+  return operation?.access === 'read'
 }

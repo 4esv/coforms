@@ -139,3 +139,43 @@ test('#79 FM-6 a connector read supplies the options and the default of a form',
   )
   expect(called).toEqual(['connector:records.advisors sent', 'connector:records.term sent'])
 }, 60_000)
+
+test('#88 DR-2 a dry run executes the reads and shows each write as what would have been sent', async () => {
+  const slug = `rehearsal-${RUN}`
+  await ok('/api/v1/flows', 'POST', { slug })
+  const definition = {
+    schemaVersion: 2,
+    steps: [
+      {
+        key: 'request',
+        targets: [{ starter: 'starter' }],
+        fields: [{ key: 'term', control: 'text', valueFrom: 'records.term' }],
+        calls: [
+          { operation: 'records.advisors' },
+          { operation: 'records.purge', params: { term: { var: 'term' } } },
+        ],
+      },
+    ],
+  }
+  await ok(`/api/v1/flows/${slug}/draft`, 'PUT', { version: 1, definition })
+  const before = queryDatabase(databaseUrl, 'select count(*) from outbox')
+
+  const run = await ok<{ reads: unknown; writes: unknown }>(
+    `/api/v1/flows/${slug}/dry-run`,
+    'POST',
+    { data: {} }
+  )
+  expect(run.reads).toEqual([
+    { operation: 'connector:records.advisors', step: 'request', params: {}, outcome: 'sent' },
+  ])
+  expect(run.writes).toEqual([
+    { operation: 'connector:records.purge', step: 'request', params: { term: '2027 spring' } },
+  ])
+
+  expect(queryDatabase(databaseUrl, 'select count(*) from outbox')).toEqual(before)
+  const purged = queryDatabase(
+    databaseUrl,
+    "select count(*) from events where type = 'connector.called@1' and payload->>'operation' = 'connector:records.purge'"
+  )
+  expect(purged).toEqual(['0'])
+}, 60_000)

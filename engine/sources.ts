@@ -58,9 +58,10 @@ export function withSources(definition: FlowDefinition, sources: Sources = {}): 
 
 /** The default of each field whose read answered one: the first item. */
 export function sourcedDefaults(
-  step: FlowStep,
+  step: FlowStep | undefined,
   sources: Sources = {}
 ): Readonly<Record<string, JsonValue>> {
+  if (step === undefined) return {}
   return Object.fromEntries(
     fieldsOf(step).flatMap((field) => {
       const answer = field.valueFrom === undefined ? undefined : sources[field.valueFrom]

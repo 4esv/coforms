@@ -685,6 +685,21 @@ function renderDryRunResult(state: BuilderState, result: DryRunResult): HTMLElem
   }
   box.appendChild(inbox)
 
+  if (result.reads.length + result.writes.length > 0) {
+    const callsHeading = document.createElement('h3')
+    callsHeading.textContent = 'Connector calls'
+    box.appendChild(callsHeading)
+    const calls = document.createElement('ul')
+    calls.dataset.dryCalls = ''
+    for (const call of [...result.reads, ...result.writes]) {
+      const item = document.createElement('li')
+      item.dataset.dryCall = call.operation
+      item.textContent = callText(call, result.writes.includes(call))
+      calls.appendChild(item)
+    }
+    box.appendChild(calls)
+  }
+
   const timersHeading = document.createElement('h3')
   timersHeading.textContent = 'Timers'
   box.appendChild(timersHeading)
@@ -721,6 +736,16 @@ function orderedSteps(state: BuilderState, result: DryRunResult): string[] {
 function targetText(target: Record<string, unknown>): string {
   const [entry] = Object.entries(target)
   return entry === undefined ? 'target' : `${entry[0]}:${String(entry[1])}`
+}
+
+/** One connector call in words (DR-2): what ran, or what would have been sent. */
+function callText(call: DryRunResult['writes'][number], captured: boolean): string {
+  const name = call.operation.replace(/^connector:/, '')
+  const params = JSON.stringify(call.params)
+  const when = call.outcomes === undefined ? '' : ` on ${call.outcomes.join(' or ')}`
+  return captured
+    ? `Would have sent ${name} with ${params} at ${call.step}${when}`
+    : `Read ${name} with ${params} at ${call.step}${when}: ${call.outcome ?? 'not run'}`
 }
 
 /** One preview email in words (DR-3): what it is, to whom, and for which step. */

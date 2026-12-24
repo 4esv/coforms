@@ -7,14 +7,19 @@
 // forward, the reminders and the escalation that the first step fires by
 // then (DR-4). It is pure and deterministic (I6): it reads the injected
 // directory and the given time, writes no event and sends nothing (A6).
+// Issue #88, DR-2, I7: what the reads answered fills the form, the calls that
+// read are named so the server can run them, and every other call is captured
+// as what would have been sent.
 
 import type { ConditionData } from './condition.js'
+import { callEntries } from './connector.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import type { Assignee } from './instance.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
 import { type ScheduledTimer, timersOfStep } from './reminders.js'
 import { resolveAssignees, type TargetResolver } from './routing.js'
+import { type Sources, sourcedDefaults, withSources } from './sources.js'
 import { assignmentEmails } from './submission.js'
 import { isStepSkipped, type SkippedStep } from './workflow.js'
 
@@ -31,6 +36,19 @@ export type DryRunOptions = {
   readonly advanceMs?: number
   /** The instance id the timers are keyed by (I3); the default names the dry run. */
   readonly instanceId?: string
+  /** What the reads of the request form answered (FM-6). */
+  readonly sources?: Sources
+  /** Whether a call name names a `read` operation. Absent, every call is a write (I7). */
+  readonly isRead?: (operation: string) => boolean
+}
+
+/** One connector call that the run reaches, with what it would send (DR-2). */
+export type DryRunCall = {
+  readonly operation: string
+  readonly step: string
+  readonly params: Readonly<Record<string, JsonValue>>
+  /** The outcomes that make the call; absent, every completion of the step makes it. */
+  readonly outcomes?: readonly string[]
 }
 
 /** One timer of the first step, and whether the moved clock fired it (DR-4). */
@@ -53,6 +71,42 @@ export type DryRunResult = {
   /** The preview inbox (DR-3): the assignment emails of the next step, then the timer emails the clock fired. */
   readonly intents: readonly OutboxEntry[]
   readonly timers: readonly DryRunTimer[]
+  /** The calls that read: the server runs them (DR-2). */
+  readonly reads: readonly DryRunCall[]
+  /** The calls that write: captured, never made (DR-2, I7). */
+  readonly writes: readonly DryRunCall[]
+}
+
+/**
+ * The calls of the active steps. The request form completes by its submit,
+ * which has no outcome. A later step's calls are all named, each with the
+ * outcomes that make it, and its person is the first one it resolves to.
+ */
+function callsOf(
+  active: readonly FlowStep[],
+  values: ConditionData,
+  assignees: readonly Assignee[],
+  actor: ActorId
+): readonly DryRunCall[] {
+  return active.flatMap((step, index) =>
+    (step.calls ?? []).flatMap(({ outcomes, ...call }) => {
+      if (index === 0 && outcomes !== undefined) return []
+      const person = assignees.find((entry) => entry.step === step.key)?.members[0]
+      const [entry] = callEntries(
+        { ...step, calls: [call] },
+        { instanceId: undefined, values, user: index === 0 ? actor : (person ?? actor) }
+      )
+      if (entry === undefined) return []
+      return [
+        {
+          operation: entry.operation,
+          step: step.key,
+          params: entry.payload.params as Readonly<Record<string, JsonValue>>,
+          ...(outcomes === undefined ? {} : { outcomes }),
+        },
+      ]
+    })
+  )
 }
 
 /** The value of a field as a condition reads it. */
@@ -61,7 +115,14 @@ function dataOf(values: ConditionData): Record<string, JsonValue> {
 }
 
 export function dryRun(options: DryRunOptions): DryRunResult {
-  const { definition, data, resolve } = options
+  const { resolve, sources = {}, isRead = () => false } = options
+  const definition = withSources(options.definition, sources)
+  const [request] = definition.steps
+  // A read default stands where the run's data names no value, as at a start.
+  const data: ConditionData = {
+    ...sourcedDefaults(request, sources),
+    ...options.data,
+  }
   const active: FlowStep[] = []
   const skipped: SkippedStep[] = []
   for (const step of definition.steps) {
@@ -91,7 +152,10 @@ export function dryRun(options: DryRunOptions): DryRunResult {
       if (fired) intents.push(timer.entry)
     }
   }
+  const calls = callsOf(active, data, assignees, options.actor)
   return {
+    reads: calls.filter((call) => isRead(call.operation)),
+    writes: calls.filter((call) => !isRead(call.operation)),
     route: { active: active.map((step) => step.key), skipped },
     assignees,
     ...(next === undefined ? {} : { next: next.key }),

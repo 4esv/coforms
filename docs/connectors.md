@@ -121,3 +121,7 @@ The server runs the read when a person opens the form, and again when they start
 A default applies when the instance starts, to a field of the request form that the start does not set. An HTTP read answers JSON of at most 1 MB.
 
 An operation that writes never runs for a form. A read that fails supplies nothing, so the field keeps what the definition holds. Each read appends `connector.called@1` with the operation, the time and the outcome, never the answer.
+
+## In a dry run
+
+A dry run makes the reads and none of the writes. The reads of the request form run as the person the dry run acts as, and their defaults take part in the route. A step call that reads runs too, and the result shows its outcome. Every other call shows as "Would have sent" with the operation, the step, the values it would send and the outcomes that make it. A later step has no submitted data in a dry run, so a value that only that step supplies is left out.
