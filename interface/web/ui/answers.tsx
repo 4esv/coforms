@@ -10,6 +10,7 @@ import type { Control, JsonValue } from '../../app/form.js'
 import { usePeople } from '../lib/session.js'
 import { humanize, moneyValue } from '../lib/words.js'
 import css from './answers.module.css'
+import { columnsOf, filledRows, labelledColumns, rowsOf, totalsOf } from './form/rows.js'
 import { FileIcon } from './icons.js'
 import { SignatureView } from './signature.js'
 import { Person } from './status.js'
@@ -114,15 +115,13 @@ function LongText({ text }: { readonly text: string }): ReactNode {
   )
 }
 
-/** The rows of a repeating section, with a total under a column of amounts. */
+/** The rows of a repeating section, with the amount of each and a total under a column of amounts. */
 function Rows({ value }: { readonly value: JsonValue | undefined }): ReactNode {
-  const rows = (Array.isArray(value) ? value : []).filter(
-    (row): row is Readonly<Record<string, JsonValue>> =>
-      typeof row === 'object' && row !== null && !Array.isArray(row)
-  )
-  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))]
-  if (rows.length === 0) return <span>{answerWords(value)}</span>
-  const numeric = (column: string): boolean => rows.every((row) => typeof row[column] === 'number')
+  const rows = filledRows(rowsOf(value))
+  const columns = columnsOf({ key: '', label: '' }, rows)
+  const totals = totalsOf(columns, rows)
+  if (rows.length === 0) return <span className={css.blank}>Not answered</span>
+  const last = columns.length + (totals?.amounts === undefined ? 0 : 1)
   return (
     <div className={css.rows}>
       <table>
@@ -130,10 +129,19 @@ function Rows({ value }: { readonly value: JsonValue | undefined }): ReactNode {
           <thead>
             <tr>
               {columns.map((column) => (
-                <th key={column} scope="col" data-number={numeric(column) ? '' : undefined}>
-                  {humanize(column)}
+                <th
+                  key={column.key}
+                  scope="col"
+                  data-number={column.kind === 'text' ? undefined : ''}
+                >
+                  {column.label}
                 </th>
               ))}
+              {totals?.amounts === undefined ? null : (
+                <th scope="col" data-number="">
+                  Amount
+                </th>
+              )}
             </tr>
           </thead>
         )}
@@ -142,13 +150,26 @@ function Rows({ value }: { readonly value: JsonValue | undefined }): ReactNode {
             // biome-ignore lint/suspicious/noArrayIndexKey: a row has no identity but its place
             <tr key={index}>
               {columns.map((column) => (
-                <td key={column} data-number={numeric(column) ? '' : undefined}>
-                  {answerWords(row[column])}
+                <td key={column.key} data-number={column.kind === 'text' ? undefined : ''}>
+                  {answerWords(row[column.key], column.kind === 'money' ? 'money' : undefined)}
                 </td>
               ))}
+              {totals?.amounts === undefined ? null : (
+                <td data-number="">{moneyValue(totals.amounts[index] ?? 0)}</td>
+              )}
             </tr>
           ))}
         </tbody>
+        {totals === undefined || rows.length < 2 ? null : (
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={last - 1}>
+                Total of the rows
+              </th>
+              <td data-number="">{moneyValue(totals.total)}</td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   )
@@ -185,7 +206,9 @@ export function Answers(props: {
               data-wide={wide && !blank(answer.value) ? '' : undefined}
               data-field-row={answer.key}
             >
-              <dt>{answer.label}</dt>
+              <dt>
+                {answer.control === 'repeating' ? labelledColumns(answer).title : answer.label}
+              </dt>
               <dd>
                 <AnswerValue control={answer.control} value={answer.value} names={props.names} />
                 {answer.end}
