@@ -238,7 +238,12 @@ function Matrix(props: {
           const access = accessOf(step, row.key)
           const cell = `${step.key} ${row.key}`
           return (
-            <span className={css.cell} data-access={access}>
+            <span
+              className={css.cell}
+              data-access={access}
+              data-cell={cell}
+              data-live={live === cell ? '' : undefined}
+            >
               {!mayChange ? (
                 labelOf(access)
               ) : live === cell ? (
@@ -247,7 +252,16 @@ function Matrix(props: {
                   step={step}
                   mayChange
                   open
-                  onChange={(next) => props.onSet(step.key, [row.key], next)}
+                  onChange={(next) => {
+                    props.onSet(step.key, [row.key], next)
+                    props.onLive(undefined)
+                    // The button of the cell comes back, and the focus with it.
+                    requestAnimationFrame(() =>
+                      document
+                        .querySelector<HTMLElement>(`[data-cell="${CSS.escape(cell)}"] button`)
+                        ?.focus()
+                    )
+                  }}
                 />
               ) : (
                 <Button

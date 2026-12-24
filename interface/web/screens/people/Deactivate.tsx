@@ -37,7 +37,7 @@ export function Numbers(props: {
   return (
     <>
       {rows.slice(0, LINKS).map((row, index) => (
-        <span key={row.id}>
+        <span key={row.id} className={css.whole}>
           <Link href={to.request(row.number)}>{row.number}</Link>
           {index < Math.min(rows.length, LINKS) - 1 ? ', ' : ''}
         </span>
