@@ -145,3 +145,14 @@ test('#262 I11 destroy removes the key and every ciphertext, so nothing is recov
   expect(await after.readDraft('inst-1')).toBeUndefined()
   expect(await after.pending()).toEqual([])
 })
+
+test('RT-4: a browser that refuses IndexedDB keeps the drafts in memory', async () => {
+  // Node has no IndexedDB, as a sandboxed frame has none.
+  const { indexedDbStore } = await import('./local.js')
+  const store = indexedDbStore()
+  await store.set('draft:1', 'sealed')
+  expect(await store.get('draft:1')).toBe('sealed')
+  expect(await store.keys()).toEqual(['draft:1'])
+  await store.clear()
+  expect(await store.get('draft:1')).toBeUndefined()
+})
