@@ -22,6 +22,7 @@ import {
   settleKey,
   stepName,
   stepOf,
+  unsureReads,
 } from './edits.js'
 import { missingGrants } from './grants.js'
 import type { Definition } from './merge.js'
@@ -315,4 +316,17 @@ test('#294 WF-2 an outcome keeps its destination through a new name, and says wh
     outcomes: ['approve', 'turn_down'],
     transitions: { turn_down: { end: 'rejected' }, approve: { to: 'director' } },
   })
+})
+
+test('#294 WF-1 a skip condition names the fields a person may leave empty', () => {
+  const model = readModel(definition)
+  const field = model.steps[0]?.fields.find((entry) => entry.key === 'credits')
+  const reads = (): readonly string[] =>
+    unsureReads(model, {
+      kind: 'not',
+      item: { kind: 'compare', op: '<=', left: 'credits', right: 2 },
+    }).map((entry) => entry.key)
+  expect(reads()).toEqual(['credits'])
+  if (field !== undefined) field.required = true
+  expect(reads()).toEqual([])
 })
