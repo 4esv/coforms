@@ -77,7 +77,7 @@ test('ID-7 a write too many answers 429 with the time to wait; a read goes on', 
   expect((await server.request('/healthz', { headers }, env)).status).toBe(200)
 })
 
-test('ID-7 a guesser of the key is stopped on both ways in, also with the right key', async () => {
+test('ID-7 a guesser of the key is stopped on every way in, also with the right key', async () => {
   const server = app({ keyTries: 2 })
   const [headers, env] = from('198.51.100.1')
   const open = (key: string) => server.request(`/api/v1/auth/login?key=${key}`, { headers }, env)
@@ -92,9 +92,20 @@ test('ID-7 a guesser of the key is stopped on both ways in, also with the right 
       env
     )
   expect((await open('sesame')).status).toBe(303)
-  expect((await open('one')).status).toBe(401)
+  // A wrong key leads to the sign-in page, which says so.
+  expect((await open('one')).headers.get('location')).toContain('problem=key')
   expect((await post('two')).status).toBe(403)
   expect((await post('three')).status).toBe(429)
+  const alone = await server.request(
+    '/api/v1/auth/demo/key',
+    {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ key: 'sesame' }),
+    },
+    env
+  )
+  expect(alone.status).toBe(429)
   expect((await open('sesame')).status).toBe(429)
   const [others] = from('198.51.100.2')
   const other = await server.request('/api/v1/auth/login?key=sesame', { headers: others }, env)

@@ -172,7 +172,7 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
 
   app.get('/api/v1/auth/options', async (c) => {
     c.header('cache-control', 'no-store')
-    const organization = ''
+    const { organization } = config
     if (!isDemo(config)) {
       return c.json({ provider: 'sso', organization } satisfies SignInOptions)
     }
@@ -184,7 +184,7 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
     const seeded = people.some((person) => person.does !== undefined)
     return c.json({
       provider: 'demo',
-      organization: seeded ? ORGANIZATION : organization,
+      organization: organization || (seeded ? ORGANIZATION : ''),
       people,
     } satisfies SignInOptions)
   })
@@ -221,6 +221,8 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
       return c.json({ error: 'the request comes from another origin' }, 403)
     }
     const { key } = await readBody(c, false)
+    const refused = mayTry(c, key)
+    if (refused !== undefined) return refused
     if (key === undefined || !keyOk(c, key)) {
       return c.json({ error: 'the demo key is missing or wrong', code: 'demo-key' }, 403)
     }
