@@ -189,6 +189,8 @@ const PARTS: Readonly<Record<string, string>> = {
   targets: 'Who acts',
   outcomes: 'Answers',
   skipWhen: 'Skip condition',
+  calls: 'What it sends',
+  optionsFrom: 'Where the options come from',
   completion: 'Who must decide',
   rules: 'Rules',
   transitions: 'Where the answers lead',

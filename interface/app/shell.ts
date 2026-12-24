@@ -26,6 +26,7 @@ import { chooseDemoPerson, type DemoPerson, demoOf } from './demo.js'
 import { reasonOf } from './format.js'
 import * as activity from './pages/activity.js'
 import * as builder from './pages/builder.js'
+import * as connections from './pages/connections.js'
 import * as flows from './pages/flows.js'
 import * as home from './pages/home.js'
 import * as instance from './pages/instance.js'
@@ -118,7 +119,7 @@ export interface PageContext {
 
 type Page = { readonly render: (ctx: PageContext) => Promise<void> }
 
-type Section = 'home' | 'forms' | 'submissions' | 'people' | 'activity'
+type Section = 'home' | 'forms' | 'submissions' | 'people' | 'activity' | 'connections'
 
 /** The page and the navigation entry that a URL names. */
 export function routeOf(url: URL): { readonly page: Page; readonly section: Section } {
@@ -126,6 +127,7 @@ export function routeOf(url: URL): { readonly page: Page; readonly section: Sect
   if (on('users') || on('groups') || on('teams')) return { page: people, section: 'people' }
   if (on('templates') || on('queue') || on('changes'))
     return { page: activity, section: 'activity' }
+  if (on('connections')) return { page: connections, section: 'connections' }
   if (on('submissions')) return { page: submissions, section: 'submissions' }
   if (on('inbox')) return { page: home, section: 'home' }
   if (on('forms')) return { page: flows, section: 'forms' }
@@ -272,6 +274,14 @@ export async function mountApp(options: AppOptions): Promise<void> {
       href: '/?changes=1',
       icon: 'activity',
       show: activity.visible(can),
+    },
+    {
+      key: 'connections',
+      label: 'Connections',
+      href: '/?connections=1',
+      icon: 'swap',
+      // The harness has no session, and so no grants to show it by.
+      show: session !== undefined && can('org.connectors'),
     },
   ]
   const links = new Map<Section, HTMLAnchorElement>()

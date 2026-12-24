@@ -15,6 +15,7 @@ import {
   RequestRefused,
   readFlow,
   readInstance,
+  readInstanceCalls,
   readInstanceMail,
   readInstanceTimeline,
   type TimelineEntry,
@@ -29,6 +30,7 @@ import { type PageContext, slugOf } from '../shell.js'
 import { standingOf } from '../standing.js'
 import { headActions } from '../submission/actions.js'
 import { after } from '../submission/after.js'
+import { sentCalls } from '../submission/calls.js'
 import type { Desk, Facts, Work } from '../submission/desk.js'
 import { log, messages } from '../submission/history.js'
 import { endingOf } from '../submission/outcomes.js'
@@ -103,7 +105,7 @@ export async function render(ctx: PageContext): Promise<void> {
     }
     const draft = view.status.state === 'draft'
     let entriesRefused: string | undefined
-    const [entries, mail, rows, people, title, published] = await Promise.all([
+    const [entries, mail, rows, people, title, published, calls] = await Promise.all([
       readInstanceTimeline(id, undefined, actor).catch((error: unknown) => {
         entriesRefused = reasonOf(error)
         return [] as readonly TimelineEntry[]
@@ -113,6 +115,7 @@ export async function render(ctx: PageContext): Promise<void> {
       ctx.people(),
       titles?.then((all) => all.get(slug)?.title),
       form,
+      readInstanceCalls(id).catch(() => []),
     ])
     const row = rows?.find((entry) => entry.id === id)
     const named: Record<string, string> = {}
@@ -131,6 +134,7 @@ export async function render(ctx: PageContext): Promise<void> {
       entries,
       entriesRefused,
       mail,
+      calls,
       row,
       people,
       route: published.route,
@@ -268,7 +272,13 @@ function page(
         // What people say about the submission stands under the sheets (VT-8).
         h('div', { class: 'desk-slot', dataset: { slot: 'under-sheets' } })
       ),
-      h('aside', { class: 'desk-more' }, log(desk, facts), messages(desk, facts))
+      h(
+        'aside',
+        { class: 'desk-more' },
+        log(desk, facts),
+        sentCalls(desk, facts),
+        messages(desk, facts)
+      )
     ),
   ]
   return parts.filter((part) => part !== null)

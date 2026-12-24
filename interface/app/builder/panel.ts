@@ -4,6 +4,7 @@
 // on a phone. The common settings are open; each other group names its value.
 
 import { type Child, ply } from '../ui.js'
+import { renderCalls, renderOptionsFrom } from './calls.js'
 import { CONTROL_WORDS } from './canvas.js'
 import { renderCondition } from './conditions.js'
 import { el, press } from './dom.js'
@@ -165,7 +166,7 @@ function renderFieldTab(builder: Builder, step: BuilderStep, field: BuilderField
       },
       typing
     )
-  const filled = field.raw?.valueFrom ?? field.raw?.optionsFrom
+  const filled = field.raw?.valueFrom
   return el(
     'div',
     { class: 'b-panel-body', key: `field ${builder.identity.get(place) ?? place}` },
@@ -187,6 +188,7 @@ function renderFieldTab(builder: Builder, step: BuilderStep, field: BuilderField
           }),
       })
     ),
+    CHOICE_CONTROLS.has(field.control) ? renderOptionsFrom(builder, step, field) : null,
     CHOICE_CONTROLS.has(field.control)
       ? row(
           'Options, one on each line',
@@ -333,6 +335,7 @@ function renderStepTab(builder: Builder, step: BuilderStep, index: number): HTML
     renderOutcomes(builder, step, index, disabled),
     renderSkip(builder, step, labels),
     renderTiming(builder, step, disabled),
+    renderCalls(builder, step, index),
     renderRules(builder, step, labels),
     renderGrants(builder, step, index),
     group(
