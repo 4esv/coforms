@@ -1,5 +1,5 @@
 import type { Page } from 'playwright'
-import { SHOWS, toast } from './parts.js'
+import { SHOWS } from './parts.js'
 import { requestScreen } from './request.js'
 
 // SCREENS.md, VT-1, ADR 0025: the inbox, a list of what waits with the request
@@ -36,6 +36,7 @@ export function inboxScreen(page: Page, origin: string) {
     /** Take the last decision back from what the inbox says about it (S16). */
     undoLast: () => page.locator('[data-undo-decision]').click(),
     fresh: page.locator('[data-fresh]'),
-    toast: toast(page),
+    /** The line that says what became of the last decision. */
+    result: page.locator('[data-result]'),
   }
 }
