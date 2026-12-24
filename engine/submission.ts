@@ -139,8 +139,7 @@ export function startInstance(
   const resource = `flow:${flow.slug}`
   assertStartable(actor, grants, resource)
   const definition = startableDefinition(flow)
-  const signed = signedKey(definition, data)
-  if (signed !== undefined) throw new Error(`instance: ${signed} ${DRAFT_SIGNATURE}`)
+  assertUnsigned(definition, data)
   const request = requestStep(definition)
   // ADR 0014: the draft sits on the request form, the first step, and routes
   // nothing yet; the starter is its only assignee, so the starter alone edits
@@ -260,6 +259,8 @@ export function resolveIntent(
     )
   }
   const flow: Flow = { slug: intent.payload.flow, versions: [version] }
+  // Before the fields that a start may not write are left out: this one is refused.
+  assertUnsigned(startableDefinition(flow), intent.payload.values)
   return startInstance(
     flow,
     intent.payload.instanceId,
@@ -354,7 +355,7 @@ export function submitInstance(
   // A draft is client state: what the form may not write is dropped, and the
   // rest is checked like the submitted values (FM-3, FM-4).
   const editable = requestEditable(request)
-  const { drafted, data } = draftValues(context.definition, instance.values)
+  const { drafted, data } = draftValues(context.definition, instance)
   // A read-only field of the form keeps what the server set on it (FM-6); no
   // client writes one.
   const fixed = Object.fromEntries(
@@ -364,7 +365,9 @@ export function submitInstance(
     Object.entries(drafted).filter(([key]) => editable.includes(key))
   )
   const held = mergeValues(written, values)
-  const checked = validateStep(request, actor, { ...instance, values: data }, held, editable)
+  // The rules, the required fields and a signature read the fixed values too.
+  const base = { ...data, ...fixed }
+  const checked = validateStep(request, actor, { ...instance, values: base }, held, editable)
   if (checked.errors !== undefined) {
     return {
       accepted: false,
@@ -378,7 +381,7 @@ export function submitInstance(
   }
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
   const kept = Object.fromEntries(checked.captured.map((key) => [key, held[key]]))
-  const merged = mergeValues({ ...data, ...fixed }, kept)
+  const merged = mergeValues(base, kept)
   // The engine makes the signatures over the values the submit leaves (FM-8).
   const signatures = signMarks(
     { ...instance, values: merged },
@@ -561,6 +564,15 @@ export function resolveDraftEditIntent(log: Log, value: unknown): Operation | un
 /** Why a draft takes no signature (FM-8, ADR 0020). */
 const DRAFT_SIGNATURE = 'is signed when the form is sent, so a draft cannot hold its signature'
 
+/** Refuse a start that carries a signature (FM-8). */
+function assertUnsigned(
+  definition: FlowDefinition,
+  values: Readonly<Record<string, unknown>>
+): void {
+  const signed = signedKey(definition, values)
+  if (signed !== undefined) throw new Error(`instance: ${signed} ${DRAFT_SIGNATURE}`)
+}
+
 /** The first signature field that the values name; a draft may not carry one. */
 function signedKey(
   definition: FlowDefinition,
@@ -627,8 +639,8 @@ function requestStep(definition: FlowDefinition): FlowStep {
 }
 
 /**
- * A client's values without the request form's read-only fields (FM-3): a
- * start and a draft edit write none of them.
+ * A client's values without the request form's read-only fields and the
+ * fields of the later steps (FM-3): a start and a draft edit write none of them.
  */
 function writable<Value>(
   definition: FlowDefinition,
@@ -636,35 +648,44 @@ function writable<Value>(
 ): Readonly<Record<string, Value>> {
   const request = requestStep(definition)
   const editable = requestEditable(request)
-  const locked = new Set(
-    fieldsOf(request)
+  const locked = new Set([
+    ...laterKeys(definition),
+    ...fieldsOf(request)
       .map((field) => field.key)
-      .filter((key) => !editable.includes(key))
-  )
+      .filter((key) => !editable.includes(key)),
+  ])
   return Object.fromEntries(Object.entries(values).filter(([key]) => !locked.has(key)))
 }
 
 /**
  * What a submit keeps of a draft (FM-3): the values of the request form's
  * fields, and data that no step declares as a field, for the conditions that
- * read it. A field of a later step is in neither.
+ * read it. A field of a later step is in neither, unless a step sent the
+ * submission back: then a person at that step filled it in (WF-3, FM-7).
  */
 export function draftValues(
   definition: FlowDefinition,
-  held: Readonly<Record<string, JsonValue>> | undefined
+  draft: Pick<Instance, 'values' | 'revisions'> | undefined
 ): {
   readonly drafted: Readonly<Record<string, JsonValue>>
   readonly data: Readonly<Record<string, JsonValue>>
 } {
-  const form = new Set(fieldsOf(requestStep(definition)).map((field) => field.key))
-  const declared = new Set(
-    definition.steps.flatMap((step) => fieldsOf(step).map((field) => field.key))
-  )
-  const entries = Object.entries(held ?? {})
+  const request = requestStep(definition)
+  const form = new Set(fieldsOf(request).map((field) => field.key))
+  const returned = draft?.revisions?.[request.key] !== undefined
+  const later = returned ? new Set<string>() : laterKeys(definition)
+  const entries = Object.entries(draft?.values ?? {})
   return {
     drafted: Object.fromEntries(entries.filter(([key]) => form.has(key))),
-    data: Object.fromEntries(entries.filter(([key]) => !declared.has(key))),
+    data: Object.fromEntries(entries.filter(([key]) => !form.has(key) && !later.has(key))),
   }
+}
+
+/** The fields that only a step after the request form declares. */
+function laterKeys(definition: FlowDefinition): ReadonlySet<string> {
+  const form = new Set(fieldsOf(requestStep(definition)).map((field) => field.key))
+  const keys = definition.steps.slice(1).flatMap((step) => fieldsOf(step).map(({ key }) => key))
+  return new Set(keys.filter((key) => !form.has(key)))
 }
 
 /**

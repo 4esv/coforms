@@ -217,8 +217,7 @@ export function resolveClientOperation(
       // A target reads what the submit records, never a draft value it drops.
       const published =
         instance === undefined ? undefined : publishedByHash(log, instance.definitionVersion)
-      const held =
-        published === undefined ? undefined : draftValues(published.definition, instance?.values)
+      const held = published === undefined ? undefined : draftValues(published.definition, instance)
       const values = {
         ...held?.data,
         ...held?.drafted,

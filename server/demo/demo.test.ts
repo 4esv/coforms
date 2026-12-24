@@ -248,13 +248,8 @@ test('FM-8 the history has signatures that hold, and one that something changed 
   const changed = signed.filter((entry) => entry.state === 'open changed')
   expect(changed).toHaveLength(1)
   expect(changed[0]).toMatchObject({ flow: 'exhibit-proposal', step: 'safety', signer: users.kofi })
-  // The new submit starts the later steps over, so what Kofi wrote there is gone as well (FM-3).
-  expect(changed[0]?.changed.map((field) => field.key)).toEqual([
-    'floor_area',
-    'hazards',
-    'sketch',
-    'safety_controls',
-  ])
+  // What Kofi wrote there himself is still what he signed (FM-7, WF-3).
+  expect(changed[0]?.changed.map((field) => field.key)).toEqual(['floor_area', 'hazards', 'sketch'])
 })
 
 test('#294 DF-1 the office manager may build a form that does not exist yet', () => {
