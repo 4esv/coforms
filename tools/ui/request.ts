@@ -57,7 +57,11 @@ export function requestScreen(page: Page, origin: string) {
     becomes: (status: string) =>
       page.locator(`header [data-status="${status}"]`).first().waitFor({ timeout: SHOWS }),
     /** The line under the title: who asks, the step and the due time. */
-    facts: () => words(facts),
+    facts: async () => {
+      // The person comes with the row, a moment after the step.
+      await facts.locator('.truncate').first().waitFor({ timeout: SHOWS })
+      return words(facts)
+    },
     /** Every banner over the form: returned, closed, ended, nobody. */
     banner: (text: string | RegExp) => page.getByText(text).first(),
     answer: (field: string) => page.locator(`[data-field-row="${field}"]`),

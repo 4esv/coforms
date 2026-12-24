@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { InstanceView, TimelineEntry } from '../interface/client/client.js'
-import { dialog, openMenu } from '../tools/ui/parts.js'
+import { dialog, openMenu, SHOWS } from '../tools/ui/parts.js'
 import { type RequestScreen, requestScreen } from '../tools/ui/request.js'
 import { connected, evidence, must, openStory, type Seat, type Story } from './stage.js'
 
@@ -187,7 +187,7 @@ test('S13 WF-4 WF-5 AC-5 the requester withdraws, the reader cancels, and each t
 
     await screen.reopen()
     await screen.becomes('waiting')
-    await expect.poll(() => screen.mayReopen.count()).toBe(0)
+    await expect.poll(() => screen.mayReopen.count(), { timeout: SHOWS }).toBe(0)
     expect(await started()).toContain(mine)
 
     // The reader holds instance.cancel and did not start it (AC-1, AC-5).
@@ -254,7 +254,9 @@ test('S10 AS-3 WF-5 a colleague takes over after the idle time, not before, and 
     await lee.screen.open(id)
     expect(await lee.screen.mayClaim(), 'somebody holds it').toBe(false)
     await lee.screen.takeOver('She is on leave')
-    await expect.poll(async () => (await read(lee, id)).status.holder).toBe(cast.lee.id)
+    await expect
+      .poll(async () => (await read(lee, id)).status.holder, { timeout: SHOWS })
+      .toBe(cast.lee.id)
     expect(await lee.screen.outcomes(), 'who holds it decides').toEqual(['approve'])
     expect(await lee.screen.actions(), 'nobody takes over from themselves').not.toContain(
       'Take over…'

@@ -5,6 +5,7 @@ import type {
   Submission,
   SubmissionList,
 } from '../interface/client/client.js'
+import { SHOWS } from '../tools/ui/parts.js'
 import { requestScreen } from '../tools/ui/request.js'
 import { requestsScreen } from '../tools/ui/requests.js'
 import { evidence, openUniversity, type Seat, type Stage } from './stage.js'
@@ -92,15 +93,21 @@ test('VT-7 A9 the list shows what the API answers, in its order, and a filter is
 
     // The server sorts, the heading says how, and a reload keeps it.
     await list.sortBy('Number')
-    await expect.poll(() => list.order('Number')).toBe('ascending')
+    await expect.poll(() => list.order('Number'), { timeout: SHOWS }).toBe('ascending')
     const oldest = await api.get<SubmissionList>('/instances?sort=number&order=asc&limit=50')
-    await expect.poll(() => list.ids()).toEqual(oldest.items.map((item) => item.id))
+    await expect
+      .poll(() => list.ids(), { timeout: SHOWS })
+      .toEqual(oldest.items.map((item) => item.id))
     await list.sortBy('Number')
-    await expect.poll(() => list.order('Number')).toBe('descending')
+    await expect.poll(() => list.order('Number'), { timeout: SHOWS }).toBe('descending')
     const byNumber = await api.get<SubmissionList>('/instances?sort=number&order=desc&limit=50')
-    await expect.poll(() => list.ids()).toEqual(byNumber.items.map((item) => item.id))
+    await expect
+      .poll(() => list.ids(), { timeout: SHOWS })
+      .toEqual(byNumber.items.map((item) => item.id))
     await page.reload()
-    await expect.poll(() => list.ids()).toEqual(byNumber.items.map((item) => item.id))
+    await expect
+      .poll(() => list.ids(), { timeout: SHOWS })
+      .toEqual(byNumber.items.map((item) => item.id))
 
     expect(await list.exportAddress()).toContain('/api/v1/instances/export.csv')
   })
@@ -112,7 +119,7 @@ test('VT-7 a person chooses columns and keeps a set of filters as a view', async
     await list.open('?status=overdue')
     expect(await list.columns()).toContain('Requester')
     await list.toggleColumn('Requester')
-    await expect.poll(() => list.columns()).not.toContain('Requester')
+    await expect.poll(() => list.columns(), { timeout: SHOWS }).not.toContain('Requester')
     await page.reload()
     await list.rows.first().waitFor()
     expect(await list.columns(), 'the device keeps the choice').not.toContain('Requester')
@@ -124,7 +131,7 @@ test('VT-7 a person chooses columns and keeps a set of filters as a view', async
     expect(saved?.query).toMatchObject({ state: 'overdue' })
     const matched = await list.total()
     await list.view('all')
-    await expect.poll(() => list.total()).not.toBe(matched)
+    await expect.poll(() => list.total(), { timeout: SHOWS }).not.toBe(matched)
     await list.view(saved?.id ?? '')
     await list.counts(matched)
   })
@@ -244,7 +251,7 @@ test('AS-7 WF-1 a committee decides together: the bar counts, and a second vote 
       .poll(async () => votes(await api.get<InstanceView>(`/instances/${id}`)))
       .toBe(votes(before) + 1)
     await screen.step(step).getByText('The indemnity clause is right.').waitFor()
-    await expect.poll(() => screen.outcomes()).toEqual([])
+    await expect.poll(() => screen.outcomes(), { timeout: SHOWS }).toEqual([])
   })
 }, 120_000)
 
