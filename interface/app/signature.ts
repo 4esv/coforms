@@ -34,13 +34,20 @@ const MAX_POINTS = 1200
 
 const SVG = 'http://www.w3.org/2000/svg'
 
+/** A place to sign: the element, the mark it holds now, and a way to put a mark back. */
+export interface SignaturePad {
+  readonly element: HTMLElement
+  readonly mark: () => JsonValue | undefined
+  readonly set: (mark: unknown) => void
+}
+
 /** A field that a person signs: draw or type, clear and do it again. */
 export function signaturePad(options: {
   readonly field: string
   readonly statement?: string
   readonly held?: SignatureView
   readonly names?: Readonly<Record<string, string>>
-}): { readonly element: HTMLElement; readonly mark: () => JsonValue | undefined } {
+}): SignaturePad {
   const { field, statement } = options
   let mode: 'drawn' | 'typed' = globalThis.matchMedia?.('(pointer: coarse)').matches
     ? 'drawn'
@@ -190,12 +197,33 @@ export function signaturePad(options: {
     })
   }
   const mark = (): JsonValue | undefined => {
-    if (mode === 'drawn') return strokes.length === 0 ? undefined : { drawn: strokes }
+    if (mode === 'drawn')
+      return strokes.length === 0 ? undefined : { drawn: strokes.map((stroke) => [...stroke]) }
     const name = input.value.trim()
     return name === '' ? undefined : { typed: name }
   }
+  // A mark that the page carries over to its next paint.
+  const set = (value: unknown): void => {
+    const carried = (value ?? {}) as { readonly typed?: string; readonly drawn?: Strokes }
+    if (carried.typed !== undefined) {
+      mode = 'typed'
+      input.value = carried.typed
+    } else if (carried.drawn !== undefined) {
+      mode = 'drawn'
+      strokes.length = 0
+      for (const path of paths.splice(0)) path.remove()
+      for (const stroke of carried.drawn) {
+        const path = document.createElementNS(SVG, 'path')
+        path.setAttribute('d', pathOf(stroke))
+        surface.appendChild(path)
+        paths.push(path)
+        strokes.push([...stroke])
+      }
+    }
+    refresh()
+  }
   refresh()
-  if (held === undefined) return { element, mark }
+  if (held === undefined) return { element, mark, set }
 
   // An earlier signature stays in view. One that still holds is enough.
   const holds = held.state === 'valid'
@@ -210,6 +238,11 @@ export function signaturePad(options: {
   })
   again.hidden = !holds
   return {
+    set: (value) => {
+      set(value)
+      element.hidden = holds && mark() === undefined
+      again.hidden = !element.hidden
+    },
     element: h('div', null, signature(held, options.names), again, element),
     mark,
   }
