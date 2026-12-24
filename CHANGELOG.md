@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- A change of access takes an optional `reason`, which stays on the event and in the audit log. A revoke or a deactivation that would leave nobody with `org.grants` on the organization answers 409 (AC-2, I8, I14).
 - For an administrator: `GET /api/v1/admin/roles` names the roles that the grants amount to, who holds each one and where, and `GET /api/v1/admin/audit` reads who did what, on what and when, with the state before and after a change of configuration, in pages, with filters and as CSV (AC-3, AC-6, I8, I14, ADR 0030).
 - The request list sorts by every column in both directions, and by an answer of one form. It takes several states at once, an assignee (`me`, a person or `unassigned`), and ranges of the due time and of the last change. `fields` adds answers of one form to each row, less the ones that the reader may not see (VT-7, FM-3, I8).
 - A person can remind the people that a request waits for: a `task.reminded@1` intent sends each of them the reminder email with an optional comment. The requester and the owner of the form may, once in four hours for each step (VT-13, SE-2, ADR 0029).
