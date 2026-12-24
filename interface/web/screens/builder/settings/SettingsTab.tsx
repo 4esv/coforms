@@ -1,6 +1,7 @@
 // The settings of the whole form. Each one saves by itself, like a field.
 
 import { Button } from '@astryxdesign/core/Button'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { MultiSelector } from '@astryxdesign/core/MultiSelector'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
@@ -84,6 +85,7 @@ export default function SettingsTab(): ReactNode {
   const { model, may, edit, slug } = builder
   const address = window.location.origin + to.newRequest(slug)
   const settingsMay = may.build
+  const [open, setOpen] = useState(false)
   return (
     <div className={css.scroll} data-settings="">
       <div className={css.column}>
@@ -187,7 +189,11 @@ export default function SettingsTab(): ReactNode {
           title="Advanced"
           note="The definition of the form as one document, for the command line, a repository or another server."
         >
-          <Code code={JSON.stringify(builder.definition, null, 2)} title={`${slug}.json`} />
+          <Collapsible trigger="Definition" isOpen={open} onOpenChange={setOpen}>
+            {open ? (
+              <Code code={JSON.stringify(builder.definition, null, 2)} title={`${slug}.json`} />
+            ) : null}
+          </Collapsible>
         </Group>
       </div>
     </div>
