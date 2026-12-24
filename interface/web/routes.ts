@@ -17,8 +17,8 @@ export const ROUTES: readonly Route[] = [
   { path: '/drafts', load: () => import('./screens/drafts/DraftsPage.js') },
   { path: '/drafts/:id', load: () => import('./screens/new-request/DraftPage.js') },
   { path: '/drafts/:id/review', load: () => import('./screens/new-request/ReviewPage.js') },
-  { path: '/forms', load: later },
-  { path: '/forms/new', load: later },
+  { path: '/forms', load: () => import('./screens/forms/FormsPage.js') },
+  { path: '/forms/new', load: () => import('./screens/forms/NewFormPage.js') },
   { path: '/forms/:form', load: later },
   {
     path: '/forms/:form/edit/:tab',
@@ -35,11 +35,11 @@ export const ROUTES: readonly Route[] = [
   { path: '/groups', load: later },
   { path: '/groups/:id', load: later },
   { path: '/access', load: later },
-  { path: '/connections', load: later },
-  { path: '/connections/:name', load: later },
-  { path: '/email', load: later },
-  { path: '/email/delivery', load: later },
-  { path: '/audit', load: later },
+  { path: '/connections', load: () => import('./screens/connections/ConnectionsPage.js') },
+  { path: '/connections/:name', load: () => import('./screens/connections/ConnectionPage.js') },
+  { path: '/email', load: () => import('./screens/email/EmailPage.js') },
+  { path: '/email/delivery', load: () => import('./screens/email/EmailPage.js') },
+  { path: '/audit', load: () => import('./screens/audit/AuditPage.js') },
   { path: '/preferences', load: later },
   ...(__DEV_PAGES__
     ? [{ path: '/dev/patterns', load: () => import('./dev/PatternsPage.js') }]
