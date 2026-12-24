@@ -1,0 +1,380 @@
+.field {
+  min-inline-size: 0;
+  scroll-margin-block: 96px;
+}
+
+.field[data-short] {
+  max-inline-size: 100%;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  font-weight: var(--text-label-weight);
+  padding: 0;
+}
+
+.quiet {
+  color: var(--color-text-secondary);
+}
+
+.lock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-secondary);
+  white-space: pre-line;
+  padding-inline-start: var(--spacing-3);
+  border-inline-start: 2px solid var(--color-border-emphasized);
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-block-size: var(--size-element-md);
+  padding-inline: var(--spacing-3) var(--spacing-1);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-element);
+}
+
+.fileRow[data-failed] {
+  border-color: var(--color-border-error, var(--color-text-error));
+}
+
+.fileName {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.fileMeta {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  white-space: nowrap;
+}
+
+/* The sections of a form */
+.sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.section {
+  scroll-margin-block-start: var(--spacing-4);
+  padding-block: var(--spacing-6);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.section:first-child {
+  padding-block-start: var(--spacing-2);
+}
+
+.section:last-child {
+  border-block-end: 0;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  margin-block-end: var(--spacing-4);
+}
+
+.fold {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-3);
+}
+
+.count {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  font-weight: var(--font-weight-normal);
+}
+
+/* A field that a rule shows comes in at its place. */
+.arrive {
+  animation: arrive var(--duration-medium, 180ms) ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrive {
+    animation: none;
+  }
+}
+
+/* Repeating rows */
+.rows {
+  inline-size: 100%;
+  overflow-x: auto;
+}
+
+.rows td,
+.rows th {
+  vertical-align: top;
+}
+
+.rows [data-number] {
+  text-align: end;
+}
+
+.rows [data-number] input {
+  text-align: end;
+}
+
+.amount {
+  display: block;
+  line-height: var(--size-element-sm);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.place {
+  display: block;
+  line-height: var(--size-element-sm);
+  color: var(--color-text-secondary);
+}
+
+.rowActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rowsFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  margin-block-start: var(--spacing-1);
+}
+
+.total {
+  display: flex;
+  gap: var(--spacing-4);
+  font-weight: var(--font-weight-medium);
+}
+
+.total > span:first-child {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-normal);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--spacing-3);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-element);
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3) var(--spacing-3);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-container);
+}
+
+.blockHead {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  font-weight: var(--font-weight-medium);
+}
+
+.blockHead > :first-child {
+  flex: 1;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--spacing-3);
+}
+
+/* Answers to read */
+.answerSection {
+  padding-block: var(--spacing-5);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.answerSection:first-child {
+  padding-block-start: 0;
+}
+
+.answerSection:last-child {
+  border-block-end: 0;
+}
+
+.answerHead {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  margin-block-end: var(--spacing-3);
+}
+
+.answerHead > :first-child {
+  flex: 1;
+}
+
+/* Steps */
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: var(--spacing-3);
+  padding-block-end: var(--spacing-4);
+}
+
+.step:last-child {
+  padding-block-end: 0;
+}
+
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-block: 22px 2px;
+  inset-inline-start: 9px;
+  inline-size: 1px;
+  background: var(--color-border-emphasized);
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 1px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-control);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.step[data-state="done"] .mark {
+  border-color: transparent;
+  background: var(--color-success-muted);
+  color: var(--color-on-success-muted);
+}
+
+.step[data-state="current"] .mark {
+  border: 2px solid var(--color-accent);
+  color: var(--color-text-accent);
+}
+
+.step[data-state="returned"] .mark {
+  border-color: transparent;
+  background: var(--color-warning-muted);
+  color: var(--color-on-warning-muted);
+}
+
+.step[data-state="rejected"] .mark {
+  border-color: transparent;
+  background: var(--color-error-muted);
+  color: var(--color-on-error-muted);
+}
+
+.step[data-state="skipped"] .mark {
+  border-style: dashed;
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-0-5, 2px);
+  min-inline-size: 0;
+}
+
+.stepHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.stepHead strong {
+  font-weight: var(--font-weight-medium);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.step[data-state="skipped"] strong {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-normal);
+}
+
+.stepFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.stepPeople {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin: var(--spacing-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepPeople li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.tone[data-tone="success"] {
+  color: var(--color-text-success, var(--color-on-success-muted));
+}
+
+.tone[data-tone="error"] {
+  color: var(--color-text-error);
+}
+
+.tone[data-tone="warning"] {
+  color: var(--color-on-warning-muted);
+}
+
+.tone[data-tone="neutral"] {
+  color: var(--color-text-secondary);
+}
