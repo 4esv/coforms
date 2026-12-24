@@ -25,6 +25,7 @@ import {
   SETTING_CHANGE_TYPE,
 } from '../engine/notifications.js'
 import type { Event, Log } from '../engine/operation.js'
+import { mayBeAbsent } from '../engine/readable.js'
 import { INSTANCE_STARTED } from '../engine/submission.js'
 import { appendOperation, type Principal, readEventsOfTypes, readHead, readLog } from './db.js'
 import type { Door } from './door.js'
@@ -108,6 +109,8 @@ type Read = {
   /** What the person may read and wants to see, the newest first. */
   readonly items: readonly Notification[]
   readonly isRead: (one: Notification) => boolean
+  /** One of the items with the words that the person may read (ADR 0021). */
+  readonly readAs: (one: Notification) => Notification
   /** What a request is about for the person; the title of the form when they may not read it (I8). */
   readonly subjectOf: (id: string) => string
   readonly requests: RequestIndex
@@ -142,9 +145,11 @@ async function readFor(pool: Pool, reader: Principal): Promise<Read> {
   // What an event says to this person needs more than the request (ADR 0021): a
   // comment may be for the people who decide, or about a field they do not see.
   const shownEvent = eventsFor(self, log)
-  const items = wanted.flatMap((one) => readableNotification(one, shownEvent) ?? [])
+  // Only a comment can be absent, so the others need no look until a page shows them.
+  const items = wanted.filter(({ event }) => !mayBeAbsent(event) || shownEvent(event))
   return {
     items: items.reverse(),
+    readAs: (one) => readableNotification(one, shownEvent) ?? one,
     isRead: (one) => one.event.seq <= marks.through || marks.ids.has(one.id),
     subjectOf: (id) =>
       mayRead(id) ? requests.subjectFor(self, id) : requests.titleOf(requests.get(id)?.flow ?? ''),
@@ -264,7 +269,7 @@ export function mountNotifications(app: Hono, door: Door): void {
     const last = matching[limit - 1]?.event.seq
     const page = matching.filter((one, index) => index < limit || one.event.seq === last)
     return c.json({
-      items: page.map((one) => shown(one, read)),
+      items: page.map((one) => shown(read.readAs(one), read)),
       unread: unreadOf(read),
       ...(page.length < matching.length && last !== undefined ? { nextBefore: last } : {}),
     })

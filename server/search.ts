@@ -76,8 +76,8 @@ async function search(door: Door, reader: Principal, asked: Asked) {
   }
 }
 
-/** How many requests a search looks at closely, the newest first, before it orders them. */
-const MAX_FOUND = 200
+/** How many matches a search reads, the newest first, before it orders them. */
+const MAX_FOUND = 100
 
 /** The requests that hold every word in their number, their subject or the name of who made them. */
 function findRequests(
@@ -102,13 +102,17 @@ function findRequests(
     readonly subject: string
     readonly rank: number
   }[] = []
+  // The candidates get older, so nothing comes before enough that start with the words.
+  let good = 0
   for (const entry of candidates) {
-    if (matching.length === MAX_FOUND) break
+    if (good === limit || matching.length === MAX_FOUND) break
     if (!requests.mayRead(reader, entry.id)) continue
     const subject = requests.subjectFor(reader, entry.id)
     const words = fold(`${entry.number}\n${nameOf(entry)}\n${subject}`)
     if (!foldedHolds(terms, words)) continue
-    matching.push({ entry, subject, rank: foldedRank(terms, words) })
+    const rank = foldedRank(terms, words)
+    matching.push({ entry, subject, rank })
+    if (rank <= 1) good += 1
   }
   const found = matching
     .sort((a, b) => a.rank - b.rank || b.entry.ordinal - a.entry.ordinal)

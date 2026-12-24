@@ -131,15 +131,18 @@ function rightsOf(
   }
 }
 
+/** Whether there can be a person who reads the instance and does not learn that the event exists. */
+export function mayBeAbsent(event: Event): boolean {
+  return isRestricted(event) || event.type === COMMENT_ADDED || event.type === COMMENT_CORRECTED
+}
+
 /** Whether the person does not even learn that the event exists. */
 function isAbsent(event: Event, actor: ActorId, rights: Rights): boolean {
+  if (!mayBeAbsent(event)) return false
   if (isRestricted(event) && event.actor !== actor && !rights.decides) return true
   if (!rights.may) return false
   if (event.type === COMMENT_ADDED) return !rights.comments.has(event.operationId)
-  if (event.type === COMMENT_CORRECTED) {
-    return !rights.comments.has(String(event.payload.corrects))
-  }
-  return false
+  return event.type === COMMENT_CORRECTED && !rights.comments.has(String(event.payload.corrects))
 }
 
 /** The payload without what the person may not read; the same object when they may read all of it. */
