@@ -1,0 +1,482 @@
+// The audit log in words: what an entry did, what it was about, and the state
+// before and after it. Pure, so the tests read it without a page. The raw event
+// stays one press away for whoever wants the record itself.
+
+import { describeTarget } from '../../../app/format.js'
+import type { AuditChange, AuditEntry } from '../../../client/client.js'
+import { conditionWords, duration, humanize, outcomePast, outcomeVerb } from '../../lib/words.js'
+
+type Data = Readonly<Record<string, unknown>>
+const isData = (value: unknown): value is Data =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const NO_FIELDS = new Map<string, { readonly label: string }>()
+
+/** The names that the entries do not carry: people, groups and forms by id. */
+export type Names = Readonly<Record<string, string>>
+
+/** The kinds of entry, as the filter names them. */
+export const AREAS = [
+  { value: 'requests', label: 'Requests' },
+  { value: 'forms', label: 'Forms' },
+  { value: 'people', label: 'People and access' },
+  { value: 'configuration', label: 'Configuration' },
+] as const
+
+/** The events that the filter offers, under the area that each belongs to. */
+export const EVENTS: readonly {
+  readonly value: string
+  readonly label: string
+  readonly area: string
+}[] = [
+  { value: 'config.definition.published@1', label: 'Form published', area: 'forms' },
+  { value: 'config.definition.changed@1', label: 'Form changed', area: 'forms' },
+  { value: 'config.flow.title@1', label: 'Form renamed', area: 'forms' },
+  { value: 'dryrun.ran@1', label: 'Form tested', area: 'forms' },
+  { value: 'config.grant.changed@1', label: 'Access changed', area: 'people' },
+  { value: 'config.team.changed@1', label: 'Team changed', area: 'people' },
+  { value: 'user.deprovisioned@1', label: 'Person deactivated', area: 'people' },
+  { value: 'user.provisioned@1', label: 'Person reactivated', area: 'people' },
+  { value: 'identity.principal.updated@1', label: 'Profile updated', area: 'people' },
+  { value: 'config.connector.changed@1', label: 'Connection changed', area: 'configuration' },
+  { value: 'config.view.changed@1', label: 'View changed', area: 'configuration' },
+  { value: 'instance.submitted@1', label: 'Request submitted', area: 'requests' },
+  { value: 'step.completed@1', label: 'Step completed', area: 'requests' },
+  { value: 'step.decided@1', label: 'Decision recorded', area: 'requests' },
+  { value: 'step.sent-back@1', label: 'Request returned', area: 'requests' },
+  { value: 'step.claimed@1', label: 'Task claimed', area: 'requests' },
+  { value: 'step.taken-over@1', label: 'Task taken over', area: 'requests' },
+  { value: 'task.reassigned@1', label: 'Task reassigned', area: 'requests' },
+  { value: 'instance.withdrawn@1', label: 'Request withdrawn', area: 'requests' },
+  { value: 'instance.cancelled@1', label: 'Request cancelled', area: 'requests' },
+  { value: 'comment.added@1', label: 'Comment added', area: 'requests' },
+  { value: 'connector.called@1', label: 'Connection called', area: 'requests' },
+  { value: 'timer.fired@1', label: 'Reminder or escalation sent', area: 'requests' },
+  { value: 'event.undone@1', label: 'Action undone', area: 'requests' },
+]
+
+const ID = /^(?:(?:user|group|team):)?[0-9a-f]{8}-[0-9a-f-]{27}$/i
+
+/** The name of a person, a group or a team; never an id. */
+export function nameFor(id: string, names: Names): string {
+  const bare = id.replace(/^(user|group|team):/, '')
+  const known = names[id] ?? names[bare]
+  if (known !== undefined) return known
+  if (id.startsWith('group:')) return 'A group that no longer exists'
+  return ID.test(id) ? 'Unknown person' : `${humanize(bare)} team`
+}
+
+/** What an entry was about, named, and the page that it has. */
+export function objectOf(
+  { target, type }: Pick<AuditEntry, 'target' | 'type'>,
+  names: Names
+): { readonly label: string; readonly kind: string; readonly page: ObjectPage | undefined } {
+  const { id, label } = target
+  switch (target.type) {
+    case 'request':
+      return { label, kind: 'Request', page: { to: 'request', id: label } }
+    case 'form':
+      return { label, kind: 'Form', page: { to: 'form', id } }
+    case 'team':
+      return { label: nameFor(id, names), kind: 'Team', page: { to: 'groups', id } }
+    case 'connector':
+      return { label: humanize(label), kind: 'Connection', page: { to: 'connection', id } }
+    case 'view':
+      return { label, kind: 'View', page: undefined }
+    case 'person': {
+      const person = ID.test(id) && !/^(group|team):/.test(id)
+      // A grant names a team or a group the way it names a person.
+      if (!person && type.startsWith('config.grant.')) {
+        return {
+          label: nameFor(id, names),
+          kind: id.startsWith('group:') ? 'Group' : 'Team',
+          page: { to: 'groups', id },
+        }
+      }
+      return {
+        label: ID.test(label) ? nameFor(id, names) : label,
+        kind: 'Person',
+        page: { to: 'person', id },
+      }
+    }
+  }
+  return { label, kind: 'Organization', page: undefined }
+}
+export interface ObjectPage {
+  readonly to: 'request' | 'form' | 'groups' | 'connection' | 'person'
+  readonly id: string
+}
+
+const SCOPES: Readonly<Record<string, string>> = {
+  'org.grants': 'Manage people and access',
+  'org.teams': 'Manage teams',
+  'org.connectors': 'Manage connections',
+  'org.impersonate': 'Test as another person',
+  'org.redact': 'Remove the content of files',
+  'flow.read': 'Open the form',
+  'flow.build': 'Change every part of the form',
+  'flow.edit': 'Change the wording of the form',
+  'flow.dryrun': 'Test the form',
+  'flow.grant': 'Share the form',
+  'instance.start': 'Start a request',
+  'instance.read': 'Read every request',
+  'instance.timeline': 'Read the history of requests',
+  'instance.cancel': 'Cancel a request',
+  'task.reassign': 'Reassign tasks',
+}
+
+/** A scope as an ability: "Approve", "Start a request". */
+export const abilityOf = (scope: string): string =>
+  scope.startsWith('step.outcome:')
+    ? outcomeVerb(scope.slice('step.outcome:'.length))
+    : (SCOPES[scope] ?? humanize(scope.replace('.', ' ')))
+
+/** One difference: what it is about, and both sides as lines. */
+export interface Difference {
+  readonly title: string
+  readonly before: readonly string[]
+  readonly after: readonly string[]
+  /** Whether it changes who gets a request or where it goes. */
+  readonly routing: boolean
+}
+
+const minutes = (value: unknown): string => duration(Number(value) * 60_000)
+
+function transitionWords(value: unknown): string[] {
+  if (!isData(value)) return []
+  return Object.entries(value).map(([outcome, entry]) => {
+    const { end, to, comment } = isData(entry) ? entry : {}
+    const where =
+      end !== undefined
+        ? `ends the request as ${humanize(String(end)).toLowerCase()}`
+        : to !== undefined
+          ? `goes to ${humanize(String(to))}`
+          : 'goes to the next step'
+    return `${outcomeVerb(outcome)} ${where}${comment === 'required' ? ', with a comment' : ''}`
+  })
+}
+
+const EFFECTS: Readonly<Record<string, string>> = {
+  hide: 'Hide',
+  show: 'Show',
+  skip: 'Leave out',
+  require: 'Require',
+  lock: 'Lock',
+  collapse: 'Close',
+}
+
+function ruleWords(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(isData).map((rule) => {
+    const targets = (Array.isArray(rule.targets) ? rule.targets : [])
+      .map((target) => humanize(String(target).replace(/^section:/, '')))
+      .join(', ')
+    const effect = EFFECTS[String(rule.effect)] ?? humanize(String(rule.effect))
+    return `${effect} ${targets} when ${conditionWords(rule.when, NO_FIELDS)}`
+  })
+}
+
+const completionWords = (value: unknown): string[] =>
+  value === undefined || value === 'first'
+    ? ['One person decides']
+    : value === 'all'
+      ? ['Everybody must approve']
+      : [`${String((value as Data).count)} people must approve`]
+
+const targetWords =
+  (names: Names) =>
+  (value: unknown): string[] =>
+    (Array.isArray(value) ? value.filter(isData) : []).map((target) =>
+      target.user !== undefined
+        ? nameFor(String(target.user), names)
+        : describeTarget(target, names).replace(/^A group$/, 'A group that no longer exists')
+    )
+
+/** The settings of a step that a person knows by another name than the file does. */
+const SETTINGS: Readonly<
+  Record<
+    string,
+    {
+      readonly title: (step: string) => string
+      readonly words: (value: unknown, names: Names) => string[]
+      readonly routing?: true
+      /** What stands there when the setting is absent. */
+      readonly none: string
+    }
+  >
+> = {
+  skipWhen: {
+    title: (step) => `When ${step} is skipped`,
+    words: (value) => [conditionWords(value, NO_FIELDS)],
+    routing: true,
+    none: 'Never',
+  },
+  targets: {
+    title: (step) => `Who acts at ${step}`,
+    words: (value, names) => targetWords(names)(value),
+    routing: true,
+    none: 'Nobody',
+  },
+  transitions: {
+    title: (step) => `Where ${step} leads`,
+    words: transitionWords,
+    routing: true,
+    none: 'Each outcome goes to the next step',
+  },
+  completion: {
+    title: (step) => `How many decide at ${step}`,
+    words: completionWords,
+    routing: true,
+    none: 'One person decides',
+  },
+  outcomes: {
+    title: (step) => `Outcomes of ${step}`,
+    words: (value) =>
+      Array.isArray(value) ? value.map((entry) => outcomeVerb(String(entry))) : [],
+    routing: true,
+    none: 'Submit',
+  },
+  escalationTargets: {
+    title: (step) => `Who hears when ${step} is overdue`,
+    words: (value, names) => targetWords(names)(value),
+    none: 'Nobody',
+  },
+  rules: { title: (step) => `Rules of ${step}`, words: ruleWords, none: 'No rules' },
+  deadlineMinutes: {
+    title: (step) => `Due time of ${step}`,
+    words: (value) => [minutes(value)],
+    none: 'No due time',
+  },
+  reminderMinutes: {
+    title: (step) => `Reminder at ${step}`,
+    words: (value) => [minutes(value)],
+    none: 'No reminder',
+  },
+}
+
+const PARTS: Readonly<Record<string, string>> = {
+  label: 'Label',
+  required: 'Whether an answer is required',
+  options: 'Choices',
+  control: 'Type',
+}
+
+/** A value that is a word or a list of words; anything deeper stays in the raw event. */
+function plain(value: unknown): string[] {
+  if (value === undefined || value === null) return []
+  if (typeof value === 'boolean') return [value ? 'Yes' : 'No']
+  if (typeof value === 'number') return [value.toLocaleString()]
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value) && value.every((entry) => typeof entry !== 'object')) {
+    return value.map(String)
+  }
+  return []
+}
+
+/** One change of a form, from the path that the server names. */
+export function differenceOf(change: AuditChange, names: Names = {}): Difference {
+  const [, root, key = '', ...rest] = change.path.split('/')
+  const before: unknown = change.before
+  const after: unknown = change.after
+  if (root === 'title') {
+    return {
+      title: 'Subject of a request',
+      before: plain(before),
+      after: plain(after),
+      routing: false,
+    }
+  }
+  const step = humanize(key)
+  if (root === 'steps' && rest.length === 0) {
+    const removed = /removed/.test(change.message)
+    return {
+      title: `Step ${removed ? 'removed' : /moved|order/.test(change.message) ? 'moved' : 'added'}: ${step}`,
+      before: [],
+      after: [],
+      routing: true,
+    }
+  }
+  const setting = rest.length === 1 ? SETTINGS[rest[0] ?? ''] : undefined
+  if (root === 'steps' && setting !== undefined) {
+    let [was, is] = [before, after].map((value) =>
+      value === undefined ? [setting.none] : setting.words(value, names)
+    ) as [string[], string[]]
+    // Of a long list only what differs says anything.
+    const same = new Set(was.filter((line) => is.includes(line)))
+    if (same.size > 0) {
+      was = was.filter((line) => !same.has(line))
+      is = is.filter((line) => !same.has(line))
+    }
+    return { title: setting.title(step), before: was, after: is, routing: setting.routing === true }
+  }
+  const at = rest.lastIndexOf('fields')
+  const field = at === -1 ? undefined : rest[at + 1]
+  if (field !== undefined) {
+    const part = rest[at + 2]
+    const name = humanize(field)
+    const title =
+      part !== undefined
+        ? `${PARTS[part] ?? humanize(part)} of ${name}`
+        : /removed/.test(change.message)
+          ? `Field removed: ${name}`
+          : `Field added: ${name}`
+    return { title, before: plain(before), after: plain(after), routing: false }
+  }
+  const words = change.message.replace(
+    /\bstep (\S+)/,
+    (_, name: string) => `step ${humanize(name)}`
+  )
+  return {
+    title: words.charAt(0).toUpperCase() + words.slice(1),
+    before: plain(before),
+    after: plain(after),
+    routing: false,
+  }
+}
+
+const listed = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : [])
+
+/** Both sides of an entry of configuration; none for what happened to a request. */
+export function differencesOf(entry: AuditEntry, names: Names = {}): readonly Difference[] {
+  if (entry.changes !== undefined) {
+    const all = entry.changes.map((change) => differenceOf(change, names))
+    // Who gets a request matters more to an auditor than a label.
+    return [...all.filter((one) => one.routing), ...all.filter((one) => !one.routing)]
+  }
+  const { before, after } = entry
+  if (before === undefined && after === undefined) return []
+  if (entry.type.startsWith('config.grant.')) {
+    return [sides('May do', listed(before).map(abilityOf), listed(after).map(abilityOf))]
+  }
+  if (entry.type.startsWith('config.team.')) {
+    const people = (value: unknown): string[] => listed(value).map((id) => nameFor(id, names))
+    return [sides('Members', people(before), people(after))]
+  }
+  if (entry.type === 'config.flow.title@1') return [sides('Title', plain(before), plain(after))]
+  if (entry.type.startsWith('config.connector.')) return connectorSides(before, after)
+  const [was, is] = [before, after].map((value) => (isData(value) ? value : {})) as [Data, Data]
+  return [...new Set([...Object.keys(was), ...Object.keys(is)])]
+    .filter((key) => JSON.stringify(was[key]) !== JSON.stringify(is[key]))
+    .map((key) => sides(humanize(key), plain(was[key]), plain(is[key])))
+}
+
+const sides = (title: string, before: string[], after: string[]): Difference => ({
+  title,
+  before,
+  after,
+  routing: false,
+})
+
+function connectorSides(before: unknown, after: unknown): Difference[] {
+  const words = (value: unknown): Readonly<Record<string, string[]>> => {
+    if (!isData(value)) return {}
+    return {
+      Address: plain(value.url),
+      Purpose: plain(value.purpose),
+      Secret: plain(value.secret),
+      Operations: (Array.isArray(value.operations) ? value.operations.filter(isData) : []).map(
+        (one) => [humanize(String(one.name)), one.method, one.path].filter(Boolean).join(' ')
+      ),
+    }
+  }
+  const [was, is] = [words(before), words(after)]
+  return ['Address', 'Purpose', 'Secret', 'Operations']
+    .map((key) => sides(key, was[key] ?? [], is[key] ?? []))
+    .filter((one) => one.before.join() !== one.after.join())
+}
+
+const joined = (lines: readonly string[]): string => lines.join(', ')
+
+/** The one line of a table that says what exactly was done. */
+export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): string {
+  const { step, outcome, comment, reason, type } = entry
+  const differences = differencesOf(entry, names)
+  if (type.startsWith('config.grant.')) {
+    const change = differences[0]
+    const lines = change === undefined ? [] : change.after.filter((l) => !change.before.includes(l))
+    const lost = change === undefined ? [] : change.before.filter((l) => !change.after.includes(l))
+    const what = joined(lines.length > 0 ? lines : lost.length > 0 ? lost : (change?.after ?? []))
+    return form === undefined ? what : `${form}: ${what}`
+  }
+  if (type.startsWith('config.team.')) {
+    const { before = [], after = [] } = differences[0] ?? {}
+    return joined([
+      ...after.filter((name) => !before.includes(name)),
+      ...before.filter((name) => !after.includes(name)),
+    ])
+  }
+  const [first] = differences
+  if (first !== undefined) {
+    const more = differences.length - 1
+    const was = joined(first.before)
+    const is = joined(first.after)
+    const change = is === '' && was === '' ? '' : was === '' ? `: ${is}` : `: ${was} → ${is}`
+    return `${first.title}${change}${more === 0 ? '' : `, and ${more} more`}`
+  }
+  const place =
+    outcome !== undefined && step !== undefined
+      ? `${outcomePast(outcome)} at ${humanize(step)}`
+      : step !== undefined
+        ? humanize(step)
+        : ''
+  const said = comment ?? reason
+  return [place, said === undefined ? '' : `“${said}”`].filter((part) => part !== '').join(': ')
+}
+
+/* ---- The period ------------------------------------------------------------- */
+
+const day = (at: Date): string => at.toISOString().slice(0, 10)
+/** A date of the calendar of the reader, as the server reads one. */
+export const isoDay = (at: number): string => {
+  const date = new Date(at)
+  return day(new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())))
+}
+
+export interface Period {
+  readonly start: string
+  readonly end: string
+}
+
+/** The periods that an audit asks for most. */
+export function periods(
+  now: number
+): readonly { readonly label: string; readonly range: Period }[] {
+  const today = isoDay(now)
+  const back = (days: number): Period => ({
+    start: isoDay(now - (days - 1) * 86_400_000),
+    end: today,
+  })
+  const date = new Date(now)
+  const [year, month] = [date.getFullYear(), date.getMonth()]
+  const whole = (from: number): Period => ({
+    start: day(new Date(Date.UTC(year, month + from, 1))),
+    end: day(new Date(Date.UTC(year, month + from + 1, 0))),
+  })
+  return [
+    { label: 'Today', range: { start: today, end: today } },
+    { label: 'Last 7 days', range: back(7) },
+    { label: 'Last 30 days', range: back(30) },
+    { label: 'This month', range: { start: whole(0).start, end: today } },
+    { label: 'Last month', range: whole(-1) },
+    { label: 'Last 90 days', range: back(90) },
+  ]
+}
+
+/** To the second; the heading of the column says the zone. */
+export function auditTime(at: number, now: number): string {
+  const date = new Date(at)
+  const other = date.getFullYear() !== new Date(now).getFullYear()
+  return `${date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(other ? { year: 'numeric' } : {}),
+  })}, ${date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+}
+
+/** The zone of the reader in short: "EST". */
+export function zoneName(at: number): string {
+  return (
+    new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
+      .formatToParts(at)
+      .find((part) => part.type === 'timeZoneName')?.value ?? 'local time'
+  )
+}
