@@ -10,6 +10,7 @@ import { apply, emptyState, type State } from '../../engine/apply.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Operation } from '../../engine/operation.js'
 import { approve, instanceIn, submitted } from '../group-step.js'
+import { after } from '../outcomes.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
 const NOW = 1_700_000_000_000
@@ -98,4 +99,12 @@ test('#293 a decision that is delivered twice counts once (I1, AS-7)', () => {
   const twice = apply({ ...event, id: event.operationId }, once)
   expect(twice).toEqual(once)
   expect(instanceIn(twice).rounds?.committee?.decisions).toHaveLength(1)
+})
+
+test('S18 an outcome that is delivered twice ends or moves the instance once (I1, WF-2)', () => {
+  for (const outcome of ['reject', 'escalate', 'revise']) {
+    const once = after(outcome)
+    const event = once.log[once.log.length - 1]
+    expect(apply({ ...event, id: event.operationId }, once)).toEqual(once)
+  }
 })

@@ -9,6 +9,8 @@ import { expect, test } from 'vitest'
 import { apply, emptyState, rebuild, type State } from '../../engine/apply.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Log, type Operation } from '../../engine/operation.js'
+import { instanceIn } from '../group-step.js'
+import { after } from '../outcomes.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
 const NOW = 1_700_000_000_000
@@ -77,4 +79,13 @@ function rebuildDroppingLast(log: Log): State {
 test.fails('#10 the oracle fails when a rebuild drops an event', () => {
   const { state, next } = sample()
   assertAppendOnly(state, next, rebuildDroppingLast)
+})
+
+test('S18 the log alone says how an instance ended and which steps it passed over (I4, WF-2)', () => {
+  // The definition says nothing that the read needs: the event recorded the route.
+  const ended = instanceIn(after('reject'))
+  expect(ended).toMatchObject({ done: true, result: 'rejected' })
+  expect(instanceIn(after('escalate')).currentStep).toBe('director')
+  const log = after('escalate').log
+  expect(log[log.length - 1]?.payload.skipped).toEqual([{ step: 'finance', outcome: 'escalate' }])
 })
