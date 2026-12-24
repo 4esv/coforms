@@ -161,31 +161,52 @@ test('VT-7 I8 a person sees their own requests and no others', async () => {
   })
 }, 120_000)
 
-test('AS-2 A9 one press approves several, and what the engine refuses stays chosen with the reason', async () => {
-  await people(['James Caldwell'], async ({ page, api }) => {
-    const list = requestsScreen(page, stage().origin)
-    const waiting = await api.get<SubmissionList>(
-      '/instances?assignee=me&state=waiting&sort=due&order=asc&limit=50'
-    )
-    const ready: Submission[] = []
-    for (const item of waiting.items) {
-      if (ready.length === 2) break
-      const view = await api.get<InstanceView>(`/instances/${item.id}`)
-      const open = view.status.holder === undefined || view.status.holder === api.id
-      if (open && view.allowedOutcomes.includes('approve') && view.required.length === 0) {
-        ready.push(item)
-      }
+/** What waits for a person at a step that offers Approve, by whether it needs answers first. */
+async function approvable(api: Seat['api'], needsAnswers: boolean): Promise<readonly Submission[]> {
+  const waiting = await api.get<SubmissionList>(
+    '/instances?assignee=me&state=waiting&sort=due&order=asc&limit=50'
+  )
+  const found: Submission[] = []
+  for (const item of waiting.items) {
+    const view = await api.get<InstanceView>(`/instances/${item.id}`)
+    if (view.status.holder !== undefined || view.canDecide) continue
+    if (view.allowedOutcomes.includes('approve') && view.required.length > 0 === needsAnswers) {
+      found.push(item)
     }
-    if (ready.length === 0) throw new Error('nothing waits for an approval without answers')
+  }
+  return found
+}
+
+test('AS-2 one press approves several requests', async () => {
+  await people(['Diane Kaplan'], async ({ page, api }) => {
+    const list = requestsScreen(page, stage().origin)
+    const ready = (await approvable(api, false)).slice(0, 2)
+    expect(ready, 'two requests wait for an approval alone').toHaveLength(2)
     await list.open('?view=assigned')
     for (const item of ready) await list.select(item.id)
-    expect(await list.selected.getAttribute('data-selected')).toBe(String(ready.length))
+    expect(await list.selected.getAttribute('data-selected')).toBe('2')
     await list.approveSelected('Within the budget.')
     for (const item of ready) {
       await expect
         .poll(async () => (await api.get<InstanceView>(`/instances/${item.id}`)).status.currentStep)
         .not.toBe(item.currentStep)
     }
+    await list.selected.waitFor({ state: 'detached' })
+  })
+}, 120_000)
+
+test('A9 FM-4 what the engine refuses stays chosen, with the reason', async () => {
+  await people(['James Caldwell'], async ({ page, api }) => {
+    const list = requestsScreen(page, stage().origin)
+    const [item] = await approvable(api, true)
+    if (item === undefined) throw new Error('nothing waits for an approval with answers')
+    await list.open('?view=assigned')
+    await list.select(item.id)
+    await list.approveSelected()
+    await list.refused.filter({ hasText: item.number }).waitFor()
+    expect(await list.selected.getAttribute('data-selected')).toBe('1')
+    const after = await api.get<InstanceView>(`/instances/${item.id}`)
+    expect(after.status.currentStep, 'the step did not move').toBe(item.currentStep)
   })
 }, 120_000)
 
@@ -276,6 +297,7 @@ test('RT-4 S07 the list opens without a connection, says so, and comes back', as
     await page.context().setOffline(true)
     await page.goto(`${stage().origin}/requests`)
     await list.offline.waitFor()
+    await list.rows.first().waitFor()
     expect(await list.ids(), 'the last copy on this device').toEqual(before)
     await page.context().setOffline(false)
     await list.offline.waitFor({ state: 'detached' })

@@ -31,7 +31,7 @@ export function requestsScreen(page: Page, origin: string) {
       page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name }).first(),
     viewCount: (key: string) => page.locator(`[data-view-count="${key}"]`).first().innerText(),
     search: (text: string) =>
-      page.getByRole('textbox', { name: 'Search number, subject or person' }).fill(text),
+      page.getByRole('searchbox', { name: 'Search number, subject or person' }).fill(text),
     sortBy: (column: string) =>
       page.getByRole('columnheader', { name: column }).getByRole('button').first().click(),
     order: (column: string) =>
@@ -60,6 +60,8 @@ export function requestsScreen(page: Page, origin: string) {
       if (comment !== '') await dialog(page).getByRole('textbox').first().fill(comment)
       await dialog(page).getByRole('button', { name: 'Approve', exact: true }).click()
     },
+    /** What the list says about the chosen requests that the engine refused. */
+    refused: page.getByRole('alert'),
     saveView: async (name: string) => {
       await page.locator('[data-save-view]').click()
       await dialog(page).getByRole('textbox', { name: 'Name' }).fill(name)
