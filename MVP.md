@@ -334,19 +334,20 @@ All criteria must be true for 14 consecutive days, in production, on the pilot f
 | `0.8.0` | Pilot | Hardening. The pilot flow goes into production. | The measurement period of section 7 starts. |
 | `1.0.0` | MVP | The exit criteria of section 7 are met. | |
 
-### 8.1 On `main` after `0.1.0`
+### 8.1 After `0.1.0`
 
-These requirements passed their tests on 2026-12-24 and are in no release yet. The evidence table of `STORIES.md` names the tests, except where this table does.
+These requirements are on `main` or on the branch that goes there, and in no release yet. Their unit and story suites pass on 2026-12-24. The last column says where an integration suite does not. The evidence table of `STORIES.md` names the tests, except where this table does.
 
 | ID | What is there | What is not |
 |---|---|---|
 | ID-7 | The demo directory, its sign-in page and its key. | |
 | FM-5 | The TypeScript rule in its sandbox (tools/sandbox.test.ts, tools/ts-rules.test.ts). Work, memory and stack have a counted limit in place of a time limit. | |
-| FM-6, SE-6, SE-7, DR-2 | HTTP and SQL connectors, options and defaults from a read, calls when a step completes, and both in a dry run. | A page to configure them. A test against a real SQL Server. |
-| FM-8 | The signature control. | |
+| FM-6, SE-6, SE-7, DR-2 | HTTP and SQL connectors, options and defaults from a read, calls when a step completes, and both in a dry run. | A page to configure them. A test against a real SQL Server. One test of integration/connector-reads.test.ts fails. |
+| FM-8 | The signature control. | Two tests of integration/signature.test.ts fail. A value edited in the database shows as changed only after the server starts again. |
 | WF-2 | An outcome leads to the next step, a named step or an end (S18). | A `gui` suite. |
 | AS-7 | Every assignee or a stated number of them decides (S17). | A `gui` suite. |
-| VT-7, VT-8, VT-9 | The board, comments and mentions, a form over time and its CSV file. | |
+| VT-7, VT-8 | The board, comments and mentions. | |
+| VT-9 | A form over time and its CSV file. | One test of integration/performance.test.ts fails: a field that a finished step added is empty in the file. |
 | DX-5, DX-6 | A flow in TypeScript, the types of its values, and its test cases. | A published package. |
 
 ## 9. Versioning
@@ -518,4 +519,4 @@ This ledger is append-only. The newest entry is last.
 | 2026-12-24 | 5.1 gains ID-7, the demo directory. | ID-7, ID-6 | An evaluation needed Keycloak and one password for each person (#291). |
 | 2026-12-24 | 5.10 gains VT-8, comments and mentions, and section 6 loses that row. 5.10 gains VT-9, the flow's performance over time. 5.3 gains FM-8, the signature control. | VT-8, VT-9, FM-8 | People asked each other questions outside the submission, so the timeline missed the reason for a decision. A flow owner needs to see where time goes. Many approvals need a signature that names what was signed. |
 | 2026-12-24 | 5.11 gains DX-5, a flow in TypeScript, and DX-6, the test cases of a flow. | DX-5, DX-6, DF-4, DR-1 | A developer who keeps a flow in a repository had no check on a misspelled field key, and no way to show in a pull request that a change keeps the route. |
-| 2026-12-24 | Section 8 gains 8.1: what is on `main` after `0.1.0`, with what is missing. FM-8, ID-7, AS-7, VT-7 to VT-9, DX-5 and DX-6 have no milestone of their own; they go out with the next release. | ID-7, FM-5, FM-6, FM-8, WF-2, AS-7, SE-6, SE-7, DR-2, VT-7 to VT-9, DX-5, DX-6 | The requirements that this ledger gained after `0.1.0` stood in no release plan, so a reader could not see which of them exist. |
+| 2026-12-24 | Section 8 gains 8.1: what exists after `0.1.0`, with what is missing. FM-8, ID-7, AS-7, VT-7 to VT-9, DX-5 and DX-6 have no milestone of their own; they go out with the next release. | ID-7, FM-5, FM-6, FM-8, WF-2, AS-7, SE-6, SE-7, DR-2, VT-7 to VT-9, DX-5, DX-6 | The requirements that this ledger gained after `0.1.0` stood in no release plan, so a reader could not see which of them exist. |

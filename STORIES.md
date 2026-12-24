@@ -124,13 +124,13 @@ Some requirements of MVP.md that no story cites have their evidence here.
 |---|---|---|---|
 | SE-6 | #84 | tools/connectors.test.ts, server/connectors.test.ts, integration/connectors.test.ts | Engine passes |
 | SE-7 | #85 | tools/connector-calls.test.ts, server/sql.test.ts, integration/sql-connector.test.ts, integration/connectors.test.ts | Engine passes (SQL Server against a stand-in driver) |
-| FM-6 | #79 | tools/connector-reads.test.ts, integration/connector-reads.test.ts | Engine passes |
+| FM-6 | #79 | tools/connector-reads.test.ts, integration/connector-reads.test.ts | Engine passes; one test of integration/connector-reads.test.ts fails (2026-12-24) |
 | DR-2 | #88 | tools/dryrun.test.ts, integration/connector-reads.test.ts | Engine passes |
-| FM-8 | none | tools/signature.test.ts, tools/signature-pad.test.ts, tools/pdf.test.ts, integration/signature.test.ts | Done |
+| FM-8 | none | tools/signature.test.ts, tools/signature-pad.test.ts, tools/pdf.test.ts, integration/signature.test.ts | Interface in progress: two tests of integration/signature.test.ts fail (2026-12-24) |
 | ID-7 | #291 | server/directory.test.ts, server/demoSignIn.test.ts, server/guard.test.ts, integration/demo-directory.test.ts | Done |
 | VT-7 | #292 | tools/board.test.ts, interface/app/submissions.test.ts, integration/board.test.ts | Done |
 | VT-8 | none | tools/comments.test.ts, interface/app/comments.test.ts, integration/comments.test.ts | Done |
-| VT-9 | none | tools/performance.test.ts, tools/export.test.ts, interface/app/performance.test.ts, integration/performance.test.ts | Done |
+| VT-9 | none | tools/performance.test.ts, tools/export.test.ts, interface/app/performance.test.ts, integration/performance.test.ts | Interface in progress: one test of integration/performance.test.ts fails (2026-12-24) |
 | DX-5 | none | tools/authoring.test.ts, cli/flowtest.test.ts | Done |
 | DX-6 | none | tools/flow-cases.test.ts, cli/flowtest.test.ts | Done |
 

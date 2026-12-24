@@ -57,7 +57,7 @@ The one exception the design reserves is **redaction**: a legal deletion is a re
 
 ## Signatures
 
-A signature field ([Forms](forms.md#signatures)) records the acting principal of the session, the server's time and a SHA-256 hash over the form version and the values the signer saw. Nobody can sign for another person through the API: a client cannot name a signer or a time, and a takeover, a reassignment or a dry run never makes one. Each read recomputes the hash, so an edit of a value or of the record in the database shows as changed. A person who can write to the database can also rewrite the hash; to detect that, keep copies of the log elsewhere. A drawing is stored as numbers and never as markup. A reader who may not see every signed field gets no hash, because a short answer could be guessed from it.
+A signature field ([Forms](forms.md#signatures)) records the acting principal of the session, the server's time and a SHA-256 hash over the form version and the values the signer saw. Nobody can sign for another person through the API: a client cannot name a signer or a time, and a takeover, a reassignment or a dry run never makes one. Each read recomputes the hash over the values that the server holds. An edit made directly in the database shows as changed once the server reads the log again, which is after a restart: a running server keeps what it has read. A person who can write to the database can also rewrite the hash; to detect that, keep copies of the log elsewhere. A drawing is stored as numbers and never as markup. A reader who may not see every signed field gets no hash, because a short answer could be guessed from it.
 
 ## Dry runs
 

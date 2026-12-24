@@ -89,9 +89,9 @@ These files are in [`examples/`](examples/). Every action has an HTTP API too, w
 
 ## Status
 
-This is a working system before its first production use. The version is 0.1.0, and `main` is ahead of it: [`CHANGELOG.md`](CHANGELOG.md) lists the difference under Unreleased. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate.
+This is a working system before its first production use. The version is 0.1.0, and the code here is ahead of it: [`CHANGELOG.md`](CHANGELOG.md) lists the difference under Unreleased. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate.
 
-What works today, each with tests in this repository:
+What works today:
 
 - Build a form in the browser, also two people at once, or as a file, and publish versions of it.
 - Send a step to a person, a team, a manager or the person named in a field, to one of them or to all of them.
@@ -101,6 +101,7 @@ What works today, each with tests in this repository:
 
 What does not:
 
+- **Three known faults** in what is new since 0.1.0, in signatures, the CSV file and connector reads. [`MVP.md`](MVP.md#81-after-010) names the failing test of each.
 - **No parallel steps.** A submission stands at one step at a time. Several people can decide on that step.
 - **No published package or image.** You build the image from a checkout, as above, and the `coforms` command runs from it.
 - **One organization for each installation.**
