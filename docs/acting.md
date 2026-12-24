@@ -36,6 +36,10 @@ On a task page, **Claim** makes you the holder. The form of the step shows the f
 
 Choosing an outcome completes the step with the values you captured and a comment, and the engine routes the instance to the next step, skips the steps whose conditions hold, and shows the result in the status line.
 
+## Decide with others
+
+Some steps need the decision of several people. The task is in **My tasks** of each person until that person decides, and there is no Claim. The tracker shows who decided, what they chose and who is still to decide. While the step is open you can undo your own decision and decide again; the decisions of the others stay. See [Routing](routing.md).
+
 ## Send back
 
 **Send back** returns the submission to an earlier step with a comment. The author sees the comment on the field or at the top of the form, corrects the submission and submits again. The tracker shows the step as sent back and the timeline keeps both rounds.
