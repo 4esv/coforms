@@ -5379,6 +5379,9 @@ components:
         help:
           type: string
           description: One line that helps to fill the field in (ADR 0032).
+        currency:
+          type: string
+          description: What the number of a `money` field counts, as a code of ISO 4217 (ADR 0033).
         statement:
           type: string
           description: >-

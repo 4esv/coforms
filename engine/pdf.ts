@@ -18,6 +18,7 @@
 
 import PDFDocument from 'pdfkit'
 import { isTsNode, tsNodeText } from './condition.js'
+import { moneyText } from './currency.js'
 import type { JsonValue } from './definition.js'
 import { fileValue } from './files.js'
 import type { InstanceView } from './instances.js'
@@ -171,7 +172,11 @@ function writeForm(document: PDFKit.PDFDocument, input: InstancePdfInput): void 
 
 /** The value of one field; a signature points to its own section (FM-8). */
 function fieldText(view: InstanceView, field: InstanceView['fields'][number]): string {
-  if (field.control !== 'signature') return valueText(view.values[field.key])
+  const value = view.values[field.key]
+  if (field.control === 'money' && typeof value === 'number') {
+    return moneyText(value, field.currency)
+  }
+  if (field.control !== 'signature') return valueText(value)
   const signed = view.signatures?.some((entry) => entry.field === field.key)
   return signed === true ? 'signed, see Signatures' : 'not signed'
 }

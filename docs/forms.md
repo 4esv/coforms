@@ -11,7 +11,7 @@ Each step of a flow shows a form. The form is part of the flow definition, so it
 | `text` | One line of text. |
 | `long-text` | Several lines of text. |
 | `number` | A number. |
-| `money` | An amount. |
+| `money` | An amount, with the `currency` of the field as a code of ISO 4217, for example `USD` ([ADR 0033](adr/0033-currency.md)). |
 | `date` | A date. |
 | `select` | One option from a list. |
 | `multi-select` | Several options from a list. |
