@@ -71,6 +71,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - In the builder a step sends to a connection when it is done, with fields, facts of the submission or a text as the values, and a choice field takes its options from a connection (SE-7, FM-6).
 - The page of a submission says what was sent to other systems and whether it arrived, and a call that failed can be sent again (SE-6, I3).
 - A connector secret can be a `signingKey`, which signs each request, or a `path`, the secret part of an address. A call can send a text (`cat`), the number and a link of the submission (SE-6, SE-7).
+- `deploy/demo.sh` runs a demo on a server of your own: `up`, `update`, `status`, `reset`, `backup`, `restore` and `down`, behind a proxy with TLS (`deploy/caddy.example`). It makes the key and prints the link once. The containers run read-only and without privileges, with limits on memory, processes and logs (#291, ID-7, DE-2).
+- `coforms demo reset --yes` starts a demo again from nothing while people read it, and `COFORMS_DEMO_RESET="daily 04:00 UTC"` lets the worker do it. `coforms demo prepare` makes a new demo ready, with `--empty` without example data (#291, ID-7, DE-4).
+- `coforms admin backup` takes a demo with its people and groups, and `coforms demo restore <file> --yes` puts it back while the demo runs (#291, ID-7, DE-5).
+- An installation can limit the changes and the wrong demo keys in a minute, for each client address and for all (`limits`, `COFORMS_LIMIT_*`). One too many answers 429 with `rate-limited` and `Retry-After`. `COFORMS_TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` counts. No limit is set by default (#291, ID-7).
 
 ### Changed
 
@@ -101,6 +105,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The saves of the builder wait beside the log, and the log and the activity page get one change for each stretch of work: when a person pauses for a minute, when somebody else changes the form, and before a dry run, a publication or a backup. Co-editors still see each save at once, and a write of the CLI or the API is one change as before (#294, DF-3, I14, ADR 0022).
 - The TypeScript rules of a step share one limit of 40 million steps, and so do the skip conditions of a route. Before, 40 rules at their own limit held the server for seconds at each read (#296, FM-5).
 - A value has a longest size: 2,000 characters on one line, 50,000 for a long text and 200,000 for the rows of a repeating section (#74, FM-4).
+- A connector reaches a private, loopback, link-local or metadata address only when the installation names it in `connectors.privateHosts` (`COFORMS_CONNECTOR_PRIVATE_HOSTS`). The origin of the connector's secret needs no entry. An installation with a connector to an internal host and no secret must add that host (#84, SE-6, ADR 0024).
 
 ### Fixed
 
@@ -153,6 +158,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Whoever may read a submission no longer reads the fields of steps that were never theirs: not in the log, the timeline, the change feed, the state, the PDF of another step, a signature, the CSV file or a comment about such a field. The starter keeps reading their request while a later step is open. An administrator without `instance.read` sees that things happened, and not the answers (ADR 0021, VT-3, VT-4, I8).
 - The timeline and the log show the comment of a send back or a decision only to the people who read it on the submission (VT-3, I8).
 - An action or a page read asks Keycloak only for the groups that the form names, not for every group of the realm. When the directory does not answer, a claim says so instead of reading an empty group (#267, AS-4, I10).
+- The server could be made to call its own network through a connector or a name that points inside. The address is now checked on the connection itself, and a demo server refuses every connector call and change with the code `demo-connectors` (#84, #291, SE-6, ID-7, ADR 0024).
 
 ## [0.1.0] - 2026-12-23
 

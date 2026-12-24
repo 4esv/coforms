@@ -47,7 +47,9 @@ declared attributes.
 
 `compose.demo.yaml` runs PostgreSQL, the server and the worker on the demo
 directory (ID-7, ADR 0016). [`docs/demo.md`](../docs/demo.md)
-documents it, with the reset command and the demo key.
+documents it, with the reset command and the demo key. `demo.sh` runs it on a
+server behind a proxy, `caddy.example` is the site for Caddy, and
+`compose.demo.proxy.yaml` joins the network of a proxy in a container.
 
 ## Demo seed
 
