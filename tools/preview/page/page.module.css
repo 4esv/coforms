@@ -123,6 +123,12 @@
   box-shadow: none;
 }
 
+/* The list has the limit of its height. With the same one on the box around it, the last row hangs out below. */
+.menuHost [popover],
+.menuHost :global(.astryx-popover) {
+  max-block-size: none;
+}
+
 .menuAbout {
   display: grid;
   padding: var(--spacing-2) var(--spacing-3);
