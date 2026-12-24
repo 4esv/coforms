@@ -102,6 +102,8 @@ export function planWords(kind: ActKind, plan: Plan): string | undefined {
   for (const { reason } of plan.left) counts.set(reason, (counts.get(reason) ?? 0) + 1)
   const parts = [...counts].map(([reason, many]) => `${many} ${WORDS[reason](many > 1)}`)
   const all = plan.can.length + plan.left.length
+  const [first] = plan.left
+  if (all === 1 && first !== undefined) return `The request ${WORDS[first.reason](false)}.`
   const who = kind === 'remind' ? 'can be sent a reminder' : `can be ${DONE[kind]}`
   return `${plan.can.length} of ${all} ${who}. ${parts.join(', ')}.`
 }
