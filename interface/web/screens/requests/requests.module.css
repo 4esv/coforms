@@ -9,10 +9,24 @@
 .several,
 .subject {
   display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-1-5);
+  align-items: baseline;
+  gap: var(--spacing-1);
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+.several > :last-child {
+  flex: none;
+}
+
+.standing {
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.subject {
+  gap: var(--spacing-2);
 }
 
 .subject a {
@@ -21,15 +35,12 @@
 
 .fresh {
   flex: none;
-  min-inline-size: 16px;
-  padding-inline: 4px;
-  box-sizing: border-box;
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: 11px;
-  line-height: 16px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  font-weight: var(--font-weight-semibold);
 }
 
 .region {
@@ -39,6 +50,7 @@
 }
 
 .list {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -79,4 +91,79 @@
   font-size: var(--text-supporting-size);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-secondary);
+}
+
+/* Over the first row and not above it: the rows that somebody reads stay where they are. */
+.news {
+  position: absolute;
+  inset-block-start: 40px;
+  inset-inline: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.news > * {
+  pointer-events: auto;
+  box-shadow: var(--shadow-med);
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about li {
+  display: flex;
+  gap: var(--spacing-3);
+  min-inline-size: 0;
+}
+
+.about li > :last-child {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.refusedBox {
+  max-block-size: 50vh;
+  overflow: auto;
+  padding-block: var(--spacing-3);
+}
+
+.refused {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.refused :is(th, td) {
+  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) 0;
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.refused th {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.refused td:first-child {
+  white-space: nowrap;
+}
+
+.resultTitle {
+  margin: 0;
+  font-size: var(--text-heading-2-size);
+}
+
+.resultEnd {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: var(--spacing-3);
 }

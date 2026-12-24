@@ -11,7 +11,10 @@ const search = (address: Readonly<Record<string, string | null>>): URLSearchPara
 describe('a saved view', () => {
   it.each([
     '',
-    'view=mine&form=travel&status=overdue',
+    'view=mine&form=travel&due=overdue',
+    'status=done,rejected&assignee=me&requester=p-1&submitted=30d&returned=1',
+    'due=7d&updated=2026-12-01..2026-12-12&sort=due',
+    'form=travel&sort=field:total&order=desc',
     'view=assigned&sort=number&order=asc',
     'form=travel&step=finance&q=leeds&sort=subject&order=desc',
   ])('opens the filters that it was made from: %s', (address) => {

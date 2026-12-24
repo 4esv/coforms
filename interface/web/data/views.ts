@@ -3,7 +3,15 @@
 
 import { listViews, type SavedView } from '../../client/client.js'
 import { type Query, useQuery } from '../lib/query.js'
-import { type RequestFilter, startsDescending, VIEWS } from './requests.js'
+import {
+  DUE_FILTERS,
+  PAST_FILTERS,
+  periodOf,
+  queryOf,
+  type RequestFilter,
+  startsDescending,
+  VIEWS,
+} from './requests.js'
 
 export const useSavedViews = (): Query<readonly SavedView[]> =>
   useQuery(['views'], listViews, { staleMs: 60_000 })
@@ -16,6 +24,13 @@ export const NO_FILTER = {
   form: null,
   status: null,
   step: null,
+  assignee: null,
+  requester: null,
+  due: null,
+  submitted: null,
+  updated: null,
+  returned: null,
+  layout: null,
   sort: null,
   order: null,
   page: null,
@@ -25,41 +40,37 @@ export const NO_FILTER = {
 type Kept = Pick<SavedView, 'query' | 'sort' | 'order'>
 
 /** The filters of the page in the words of GET /instances. */
-export function keptOf(filter: RequestFilter): Kept {
-  const state =
-    filter.status !== ''
-      ? filter.status
-      : { overdue: 'overdue', 'no-assignee': 'unroutable', completed: 'done' }[
-          filter.view as string
-        ]
-  const query = {
-    flow: filter.form,
-    step: filter.step,
-    q: filter.q,
-    state: state ?? '',
-    starter: filter.view === 'mine' ? 'me' : '',
-    assignee: filter.view === 'assigned' ? 'me' : '',
-  }
-  return {
-    query: Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '')),
-    sort: filter.sort,
-    order: filter.descending ? 'desc' : 'asc',
-  }
-}
+export const keptOf = (filter: RequestFilter): Kept => ({
+  query: queryOf(filter),
+  sort: filter.sort,
+  order: filter.descending ? 'desc' : 'asc',
+})
 
 /** The address that opens a saved view. */
 export function addressOf(kept: Kept): Readonly<Record<string, string | null>> {
   const { query } = kept
-  const view = query.starter === 'me' ? 'mine' : query.assignee === 'me' ? 'assigned' : null
+  // Assigned to me means open; with a state it is a filter on all requests.
+  const mine = query.assignee === 'me' && query.state === undefined
+  const view = query.starter === 'me' ? 'mine' : mine ? 'assigned' : null
   const usual = VIEWS.find((entry) => entry.key === (view ?? 'all'))?.sort
   const sort = kept.sort === undefined || kept.sort === usual ? null : kept.sort
-  const natural = startsDescending(sort ?? usual ?? 'submitted') ? 'desc' : 'asc'
+  const natural = startsDescending(sort ?? usual ?? 'updated') ? 'desc' : 'asc'
+  const period = (name: string, known: Parameters<typeof periodOf>[2]): string | null =>
+    periodOf(query[`${name}From`], query[`${name}To`], known) || null
+  // Late is a state for the server and a due time for people.
+  const late = query.state === 'overdue'
   return {
     view,
     form: query.flow ?? null,
     step: query.step ?? null,
     q: query.q ?? null,
-    status: query.state ?? null,
+    status: late ? null : (query.state ?? null),
+    assignee: view === 'assigned' ? null : (query.assignee ?? null),
+    requester: view === 'mine' ? null : (query.starter ?? null),
+    due: late ? 'overdue' : period('due', DUE_FILTERS),
+    submitted: period('submitted', PAST_FILTERS),
+    updated: period('updated', PAST_FILTERS),
+    returned: query.returned ?? null,
     sort,
     order: kept.order === undefined || kept.order === natural ? null : kept.order,
   }
