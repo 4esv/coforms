@@ -1,0 +1,43 @@
+.status,
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1-5);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.dot,
+.avatar {
+  display: inline-flex;
+  flex: none;
+}
+
+.person [data-strong] {
+  font-weight: var(--font-weight-medium);
+}
+
+.when {
+  white-space: nowrap;
+}
+
+.due {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  white-space: nowrap;
+}
+
+.due[data-tone="error"] {
+  color: var(--color-text-error);
+  font-weight: var(--font-weight-medium);
+}
+
+.due[data-tone="warning"] {
+  color: var(--color-text-warning);
+  font-weight: var(--font-weight-medium);
+}
+
+.none {
+  color: var(--color-text-secondary);
+}

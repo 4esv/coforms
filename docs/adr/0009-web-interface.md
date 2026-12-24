@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted |
+| Status | Superseded by ADR 0025 |
 | Date | 2026-10-11 |
 | Refs | A9, I12, DX-4, FM-1, MVP.md 9.1, 11.3 |
 

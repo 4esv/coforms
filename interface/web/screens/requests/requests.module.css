@@ -1,0 +1,78 @@
+.error {
+  color: var(--color-text-error);
+}
+
+.quiet {
+  color: var(--color-text-secondary);
+}
+
+.several,
+.subject {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1-5);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.fresh {
+  flex: none;
+  min-inline-size: 16px;
+  padding-inline: 4px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.region {
+  flex: 1;
+  display: flex;
+  min-block-size: 0;
+}
+
+.list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-5);
+  padding: var(--spacing-4) var(--spacing-5) var(--spacing-6);
+}
+
+.previewHead {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--color-text-secondary);
+}
+
+.previewHead > :last-child {
+  margin-inline-start: auto;
+}
+
+.preview h2 {
+  margin: 0;
+}
+
+.previewTitle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.preview h3 {
+  margin: 0 0 var(--spacing-3);
+  font-size: var(--text-supporting-size);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}

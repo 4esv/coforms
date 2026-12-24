@@ -1,0 +1,137 @@
+// How a state, a person and a time look, everywhere. The words come from
+// lib/words.ts; a tone is one of five, and no screen picks a colour itself.
+
+import { Avatar } from '@astryxdesign/core/Avatar'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Icon } from '@astryxdesign/core/Icon'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
+import { type ReactNode, useSyncExternalStore } from 'react'
+import { useSession } from '../lib/session.js'
+import { dueWords, exactTime, type StatusWords, shortDate, type Tone } from '../lib/words.js'
+import css from './status.module.css'
+
+/** The state of a request in a table or a list: a dot and its label. */
+export function StatusText({ status }: { readonly status: StatusWords }): ReactNode {
+  return (
+    <span className={css.status} data-status={status.key}>
+      <span aria-hidden="true" className={css.dot}>
+        <StatusDot variant={status.tone} label="" />
+      </span>
+      <span className="truncate">{status.label}</span>
+    </span>
+  )
+}
+
+const BADGE: Readonly<Record<Tone, 'neutral' | 'info' | 'success' | 'warning' | 'error'>> = {
+  neutral: 'neutral',
+  accent: 'info',
+  success: 'success',
+  warning: 'warning',
+  error: 'error',
+}
+
+/** The state of the one thing that a page is about, beside its title. */
+export function StatusBadge({ status }: { readonly status: StatusWords }): ReactNode {
+  return (
+    <span data-status={status.key}>
+      <Badge variant={BADGE[status.tone]} label={status.label} />
+    </span>
+  )
+}
+
+/** A person: a small avatar and the name. The reader is "You". */
+export function Person(props: {
+  readonly id?: string
+  readonly name: string
+  /** The name alone, where the row has little room. */
+  readonly bare?: boolean
+  readonly strong?: boolean
+}): ReactNode {
+  const { me } = useSession()
+  const you = props.id === me.id
+  const name = you ? 'You' : props.name
+  if (props.bare === true) return <span className="truncate">{name}</span>
+  return (
+    <span className={css.person}>
+      <span aria-hidden="true" className={css.avatar}>
+        <Avatar name={props.name} size={20} tooltip={false} alt="" />
+      </span>
+      <span className="truncate" data-strong={props.strong === true ? '' : undefined}>
+        {name}
+      </span>
+    </span>
+  )
+}
+
+let minute = Date.now()
+const ticks = new Set<() => void>()
+let timer: ReturnType<typeof setInterval> | undefined
+/** The present time, moving once a minute, so a page left open stays true. */
+export function useNow(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      ticks.add(listener)
+      timer ??= setInterval(() => {
+        minute = Date.now()
+        for (const tick of [...ticks]) tick()
+      }, 60_000)
+      return () => {
+        ticks.delete(listener)
+        if (ticks.size === 0 && timer !== undefined) {
+          clearInterval(timer)
+          timer = undefined
+        }
+      }
+    },
+    () => minute
+  )
+}
+
+/** A date as a table shows it, with the exact time behind it. */
+export function When({ at }: { readonly at: number | undefined }): ReactNode {
+  const now = useNow()
+  if (at === undefined) return <None />
+  return (
+    <Tooltip content={exactTime(at)}>
+      <time dateTime={new Date(at).toISOString()} className={css.when}>
+        {shortDate(at, now)}
+      </time>
+    </Tooltip>
+  )
+}
+
+/** The due time: calm, soon, or late with an icon, never by colour alone. */
+export function Due(props: {
+  readonly at: number | undefined
+  /** The step ended, so its due time is history. */
+  readonly over?: boolean
+}): ReactNode {
+  const now = useNow()
+  if (props.at === undefined) return <None label="No due date" />
+  if (props.over === true) return <When at={props.at} />
+  const { text, tone } = dueWords(props.at, now)
+  return (
+    <Tooltip content={exactTime(props.at)}>
+      <time
+        dateTime={new Date(props.at).toISOString()}
+        className={css.due}
+        data-tone={tone}
+        data-overdue={tone === 'error' ? '' : undefined}
+      >
+        {tone === 'error' ? <Icon icon="clock" size="xsm" color="inherit" /> : null}
+        {text}
+      </time>
+    </Tooltip>
+  )
+}
+
+/** Nothing to say here. */
+export function None({ label = 'None' }: { readonly label?: string }): ReactNode {
+  return (
+    <span className={css.none}>
+      <span aria-hidden="true">–</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}

@@ -1,0 +1,100 @@
+// Keyboard shortcuts. A screen names a key and what it does; the shell lists
+// every shortcut that is live in the dialog of the account menu (`?`).
+
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+
+export interface Shortcut {
+  /** `j`, `Enter`, `mod+k` (Cmd or Ctrl), or two keys in turn: `g i`. */
+  readonly keys: string
+  /** What it does, as a verb: "Open the request". */
+  readonly label: string
+  /** The part of the dialog that lists it. */
+  readonly group?: string
+}
+
+const live = new Set<Shortcut>()
+let listed: readonly Shortcut[] = []
+const listeners = new Set<() => void>()
+const relist = (): void => {
+  listed = [...live]
+  for (const listener of [...listeners]) listener()
+}
+
+/** Every shortcut that works on the page now. */
+export function useShortcutList(): readonly Shortcut[] {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => listed
+  )
+}
+
+const typing = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches('input:not([type=checkbox]), textarea, select'))
+
+/** A dialog, a menu or a sheet is open: its keys are its own. */
+const covered = (): boolean =>
+  document.querySelector(
+    'dialog[open], [popover]:popover-open [role=menu], [popover]:popover-open [role=listbox]'
+  ) !== null
+
+let first: { readonly key: string; readonly at: number } | undefined
+const SEQUENCE_MS = 900
+
+function pressed(keys: string, event: KeyboardEvent): boolean {
+  if (keys.startsWith('mod+')) {
+    return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === keys.slice(4)
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey) return false
+  const parts = keys.split(' ')
+  if (parts.length === 1) return event.key === keys
+  return (
+    first !== undefined &&
+    first.key === parts[0] &&
+    performance.now() - first.at < SEQUENCE_MS &&
+    event.key === parts[1]
+  )
+}
+
+if (typeof window !== 'undefined') {
+  // Listens last, so a sequence sees the key before this one.
+  window.addEventListener('keydown', (event) => {
+    queueMicrotask(() => {
+      first = typing(event.target) ? undefined : { key: event.key, at: performance.now() }
+    })
+  })
+}
+
+/** Run an action on a key while the component is on the page. */
+export function useShortcut(
+  shortcut: Shortcut,
+  action: (event: KeyboardEvent) => void,
+  options: { readonly when?: boolean; readonly inFields?: boolean } = {}
+): void {
+  const { when = true, inFields = shortcut.keys.startsWith('mod+') } = options
+  const latest = useRef(action)
+  latest.current = action
+  const { keys, label, group } = shortcut
+  useEffect(() => {
+    if (!when) return
+    const entry: Shortcut = group === undefined ? { keys, label } : { keys, label, group }
+    live.add(entry)
+    relist()
+    const listen = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.repeat || !pressed(keys, event)) return
+      if (!inFields && typing(event.target)) return
+      if (!keys.startsWith('mod+') && covered()) return
+      event.preventDefault()
+      latest.current(event)
+    }
+    window.addEventListener('keydown', listen)
+    return () => {
+      live.delete(entry)
+      relist()
+      window.removeEventListener('keydown', listen)
+    }
+  }, [keys, label, group, when, inFields])
+}

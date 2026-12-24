@@ -42,6 +42,8 @@ export function currentUrl(): URL {
 }
 
 const PAGES: ReadonlySet<string> = new Set(['/', '/app', '/app/', '/app/index.html'])
+/** Where this interface stays until the rebuild is complete (ADR 0025). */
+const CLASSIC = '/classic/'
 
 /** Whether a URL is a page of this interface, which renders without a load. */
 export function isPage(url: URL, from: URL): boolean {
@@ -55,6 +57,7 @@ export function isPage(url: URL, from: URL): boolean {
 export function resolvePage(href: string, from: URL): URL {
   const url = new URL(href, from)
   if (!isPage(url, from)) return url
+  if (from.pathname === CLASSIC && url.pathname === '/') url.pathname = CLASSIC
   for (const name of ['actor', 'baseUrl']) {
     const held = from.searchParams.get(name)
     if (held !== null && !url.searchParams.has(name)) url.searchParams.set(name, held)

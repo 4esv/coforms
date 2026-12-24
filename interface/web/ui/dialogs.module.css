@@ -1,0 +1,29 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding-block: var(--spacing-3) var(--spacing-5);
+}
+
+.description {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: var(--text-heading-2-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+}
+
+@media (width < 768px) {
+  .actions > * {
+    flex: 1;
+  }
+}

@@ -1,0 +1,52 @@
+.field {
+  display: contents;
+}
+
+.readOnly,
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.rows {
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.label {
+  font-weight: var(--text-label-weight);
+  padding: 0;
+}
+
+.required {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-normal);
+  font-size: var(--text-supporting-size);
+}
+
+.row {
+  display: flex;
+  align-items: end;
+  gap: var(--spacing-2);
+}
+
+.row > :not(:last-child) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.static {
+  margin: 0;
+  color: var(--color-text-secondary);
+  white-space: pre-line;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-text-error);
+  font-size: var(--text-supporting-size);
+}

@@ -86,6 +86,8 @@ function sourceFiles(dir) {
   const found = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
+    // The build of the interface holds the client (ADR 0025); its source is what the rule reads.
+    if (path === join(interfaceDir, 'dist')) continue
     if (entry.isDirectory()) found.push(...sourceFiles(path))
     else if (/\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(entry.name)) found.push(path)
   }
