@@ -5,6 +5,7 @@
 
 import type { TimelineEntry } from '../client/client.js'
 import { dayLabel, humanize, nameOf, timelineLabel } from './format.js'
+import { when } from './parts.js'
 import { avatar, type Child, empty, h, relativeTime } from './ui.js'
 
 /** The name of an actor; the worker and the server act for nobody. */
@@ -14,13 +15,16 @@ export function actorName(id: string, names?: Readonly<Record<string, string>>):
 
 const POSITIVE = 'approve'
 
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
 /** What happened in one entry, after the name of who did it. */
 export function sentence(entry: TimelineEntry): string {
   const { outcome } = entry as { readonly outcome?: unknown }
   if (typeof outcome === 'string' && outcome !== '') {
     if (outcome === POSITIVE) return 'approved'
     if (outcome === 'reject') return 'rejected'
-    if (outcome !== 'submit') return `chose ${humanize(outcome).toLowerCase()}`
+    if (outcome === 'send_back') return 'sent it back'
+    if (outcome !== 'submit') return `chose “${humanize(outcome)}”`
   }
   const label = timelineLabel(entry.type)
   return entry.audience === 'deciders' ? `${label}, for the people who decide` : label
@@ -34,6 +38,10 @@ export function timelineList(options: {
   readonly flows?: boolean
   /** The control of one entry, such as Undo (S16). */
   readonly control?: (entry: TimelineEntry) => HTMLElement | undefined
+  /** The sheets already show the comments, so the list leaves them out. */
+  readonly withoutComments?: boolean
+  /** Better words for one entry, from what the page knows beside the log. */
+  readonly say?: (entry: TimelineEntry) => string | undefined
 }): HTMLElement {
   const { entries, now, names } = options
   if (entries.length === 0) {
@@ -43,7 +51,6 @@ export function timelineList(options: {
     'ol',
     { class: 'timeline', dataset: { timeline: '' } },
     entries.map((entry) => {
-      const at = new Date(entry.at).toISOString()
       const parts: Child[] = []
       if (entry.undoes !== undefined) {
         parts.push(
@@ -77,7 +84,7 @@ export function timelineList(options: {
         )
       }
       const notes: Child[] = []
-      if (entry.comment !== undefined) {
+      if (entry.comment !== undefined && options.withoutComments !== true) {
         notes.push(h('p', { class: 'timeline-comment quote' }, entry.comment))
       }
       if (entry.reason !== undefined && entry.reason !== entry.comment) {
@@ -88,7 +95,7 @@ export function timelineList(options: {
           h(
             'p',
             { class: 'timeline-call small muted' },
-            `${entry.call.operation} ${entry.call.outcome} at ${new Date(entry.call.time).toISOString()}`
+            `${entry.call.operation} ${entry.call.outcome}`
           )
         )
       }
@@ -120,7 +127,7 @@ export function timelineList(options: {
           },
         },
         entry.actor === undefined
-          ? h('span', { class: 'avatar' })
+          ? h('span', { class: 'timeline-dot', aria: { hidden: 'true' } })
           : avatar({ id: entry.actor, displayName: actorName(entry.actor, names) }),
         h(
           'div',
@@ -128,14 +135,16 @@ export function timelineList(options: {
           h(
             'p',
             null,
-            entry.actor === undefined
-              ? null
-              : h('strong', { class: 'timeline-actor' }, actorName(entry.actor, names)),
+            h(
+              'strong',
+              { class: 'timeline-actor' },
+              entry.actor === undefined ? 'CoForms' : actorName(entry.actor, names)
+            ),
             ' ',
-            h('span', { class: 'timeline-type' }, sentence(entry)),
+            h('span', { class: 'timeline-type' }, options.say?.(entry) ?? sentence(entry)),
             entry.step === undefined
               ? null
-              : h('span', { class: 'timeline-step' }, ` ${humanize(entry.step)}`),
+              : h('span', { class: 'timeline-step muted' }, ` ${humanize(entry.step)}`),
             entry.undone === true ? h('span', { class: 'muted' }, ' (undone)') : null,
             ' ',
             parts.flatMap((part) => [part, ' '])
@@ -143,12 +152,12 @@ export function timelineList(options: {
           notes,
           options.control?.(entry)
         ),
-        h(
-          'time',
-          { class: 'timeline-at', dateTime: at, title: at },
+        when(
+          entry.at,
           now - entry.at < 86_400_000 && now >= entry.at
             ? relativeTime(entry.at, now)
-            : dayLabel(entry.at, now)
+            : capital(dayLabel(entry.at, now)),
+          'timeline-at'
         )
       )
     })

@@ -4,7 +4,7 @@
 
 import { type InboxItem, readInbox } from '../../client/client.js'
 import { newCommentsChip } from '../comments.js'
-import { dayLabel, nameOf, relativeDue } from '../format.js'
+import { exactTime, humanize, nameOf, namesOr, relativeDue, shortDate } from '../format.js'
 import { pageHead, progress, rowLink, section, stepTag } from '../parts.js'
 import { reload } from '../router.js'
 import { type Row, type RowStep, readRows, readSteps, readTitles, stepsUntil } from '../rows.js'
@@ -81,45 +81,42 @@ function itemRow(ctx: PageContext, facts: Facts, item: InboxItem, tab: Tab): HTM
   }
   if (draft) {
     facing.push(
-      facts.returned.has(item.instanceId)
-        ? h('span', { class: 'overdue' }, 'Sent back to you')
-        : h('span', null, 'Not sent yet'),
+      h('span', null, facts.returned.has(item.instanceId) ? 'Sent back to you' : 'Not sent yet'),
       since === undefined ? null : h('span', null, `Edited ${relativeTime(since, now)}`)
     )
   } else {
-    facing.push(
-      h(
-        'span',
-        { class: 'state' },
-        item.holder === undefined
-          ? 'Nobody has claimed it'
-          : mine
-            ? 'You claimed it'
-            : `With ${row?.holder?.displayName ?? nameOf(item.holder, names)}`
-      )
-    )
-    if (since !== undefined) {
+    // A task that nobody holds needs no words: it is in this list because the
+    // reader may take it.
+    const who =
+      item.holder === undefined
+        ? tab === 'started'
+          ? waitingFor(row)
+          : undefined
+        : mine
+          ? 'You claimed it'
+          : `With ${row?.holder?.displayName ?? nameOf(item.holder, names)}`
+    if (who !== undefined) facing.push(h('span', { class: 'state' }, who))
+    if (since !== undefined && item.dueAt === undefined) {
       facing.push(
         h(
           'time',
-          { class: 'activity', dateTime: new Date(since).toISOString() },
-          `Waiting ${duration(now - since)}`
+          { class: 'activity', dateTime: new Date(since).toISOString(), title: exactTime(since) },
+          `Here for ${duration(now - since)}`
         )
       )
     }
   }
   if (item.dueAt !== undefined) {
-    const due = new Date(item.dueAt).toISOString()
     facing.push(
       h(
         'time',
         {
-          class: `due${item.dueAt < now ? ' overdue' : ''}`,
+          class: `due${item.dueAt < now ? ' late' : ''}`,
           dataset: { inboxDue: '' },
-          dateTime: due,
-          title: due,
+          dateTime: new Date(item.dueAt).toISOString(),
+          title: exactTime(item.dueAt),
         },
-        relativeDue(item.dueAt, now)
+        capital(relativeDue(item.dueAt, now))
       )
     )
   }
@@ -151,6 +148,16 @@ function itemRow(ctx: PageContext, facts: Facts, item: InboxItem, tab: Tab): HTM
       )
     )
   )
+}
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** Who a submission of the reader waits for, when the list names them. */
+function waitingFor(row: Row | undefined): string {
+  const people = row?.assignees ?? []
+  if (people.length === 0) return 'Not opened yet'
+  const more = Math.max(0, (row?.assigneeCount ?? people.length) - people.length)
+  return `With ${namesOr(people, '', more)}`
 }
 
 const list = (rows: readonly HTMLElement[]): HTMLElement => h('ul', { class: 'rows' }, rows)
@@ -205,12 +212,38 @@ function endedRow(ctx: PageContext, row: Row): HTMLElement {
         h(
           'span',
           { class: 'row-facts' },
-          `${words[row.state] ?? row.state}${at === undefined ? '' : ` ${dayLabel(at, ctx.now())}`}`
+          `${words[row.state] ?? row.state}${at === undefined ? '' : ` ${shortDate(at, ctx.now())}`}`
         )
       ),
       h('span', { class: 'row-side' }, progress(row.steps))
     )
   )
+}
+
+/**
+ * Nothing waits for the reader: say how the things they sent are doing, which
+ * is the next question, and name the one that has waited longest.
+ */
+function caughtUp(ctx: PageContext, facts: Facts, open: readonly InboxItem[]): HTMLElement {
+  const now = ctx.now()
+  const since = (item: InboxItem): number =>
+    facts.row(item.instanceId)?.stepSince ?? item.lastActivityAt ?? now
+  const [oldest] = [...open].sort((a, b) => since(a) - since(b))
+  if (oldest === undefined) {
+    return empty({
+      title: 'You are up to date',
+      body: 'A form shows here as soon as it needs something from you.',
+    })
+  }
+  const others = open.length === 1 ? 'One thing you sent is' : `${open.length} things you sent are`
+  return empty({
+    title: 'You are up to date',
+    body: `${others} with other people. Your ${facts.title(oldest.flowSlug).toLowerCase()} has waited the longest: ${duration(now - since(oldest))} at ${humanize(oldest.step)}.`,
+    action: linkButton({
+      label: 'See where it is',
+      href: `/?flow=${encodeURIComponent(oldest.flowSlug)}&instance=${encodeURIComponent(oldest.instanceId)}`,
+    }),
+  })
 }
 
 export async function render(ctx: PageContext): Promise<void> {
@@ -262,10 +295,7 @@ export async function render(ctx: PageContext): Promise<void> {
     section(
       'Needs you',
       tasks.length + back.length === 0
-        ? empty({
-            title: 'Nothing waits for you',
-            body: 'A form that reaches you shows here.',
-          })
+        ? caughtUp(ctx, facts, open)
         : list([...back, ...tasks].map((item) => itemRow(ctx, facts, item, 'my')))
     ),
     section(
