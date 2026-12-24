@@ -290,7 +290,7 @@ function SetRecord(props: {
           />
         )
       ) : tab === 'history' ? (
-        <History directory={directory} target={principal.id} type={TEAM} empty="No changes yet" />
+        <History directory={directory} target={principal.id} type={TEAM} empty="No changes" />
       ) : members.length === 0 ? (
         <EmptyState
           compact

@@ -22,7 +22,7 @@ const REASONS: Readonly<Record<string, string>> = {
 export function outcomeWords(outcome: string): State {
   if (outcome === 'sent') return { key: 'sent', label: 'Delivered', tone: 'success' }
   if (/\bdemo\b/i.test(outcome)) {
-    return { key: 'suppressed', label: 'Not sent: demo', tone: 'neutral' }
+    return { key: 'suppressed', label: 'Not sent: sending is off', tone: 'neutral' }
   }
   const status = /^http (\d+)$/.exec(outcome)?.[1]
   const label =
@@ -56,7 +56,7 @@ export function healthOf(connection: Connection): Health {
   }
   if (last === undefined) {
     return {
-      state: state('unused', 'Not called yet', 'neutral'),
+      state: state('unused', 'Not called', 'neutral'),
       since: undefined,
       reason: undefined,
     }
@@ -73,7 +73,7 @@ export function healthOf(connection: Connection): Health {
   }
   if (kind.key === 'suppressed') {
     return {
-      state: state('demo', 'Not called: demo', 'neutral'),
+      state: state('demo', 'Switched off', 'neutral'),
       since: undefined,
       reason: undefined,
     }

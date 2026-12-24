@@ -46,7 +46,7 @@ interface DraftRow {
   readonly values?: Readonly<Record<string, unknown>>
 }
 
-const NO_SUBJECT = 'No subject yet'
+const NO_SUBJECT = 'No subject'
 
 export default function DraftsPage(): ReactNode {
   const drafts = useDrafts()

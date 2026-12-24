@@ -135,7 +135,7 @@ export default function VersionsTab(): ReactNode {
       cell: (row) =>
         row.point === 'draft' ? (
           changes === undefined ? (
-            'Not published yet'
+            'Not published'
           ) : (
             count(changes.length, 'unpublished change')
           )

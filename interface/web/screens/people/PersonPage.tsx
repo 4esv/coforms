@@ -252,7 +252,7 @@ function PersonRecord(props: {
             key={side}
             directory={directory}
             {...(side === 'did' ? { actor: user.id } : { target: user.id })}
-            empty={side === 'did' ? 'No activity yet' : 'No changes yet'}
+            empty={side === 'did' ? 'No activity' : 'No changes'}
           />
         </>
       ) : (

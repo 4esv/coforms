@@ -148,7 +148,7 @@ export function PeopleToChoose(props: {
       width="wide"
       title="Choose a person"
       organization={organization}
-      badge={<Badge variant="neutral" label="Demo" />}
+      badge={<Badge variant="neutral" label="Sample data" />}
       description={`Each person sees CoForms as their job needs it. The people${organization === '' ? '' : `, ${organization}`} and the requests are made up. You can change to another person at any time from the account menu.`}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrows move between the buttons inside */}
@@ -176,8 +176,8 @@ export function PeopleToChoose(props: {
         {people.length === 0 ? (
           <EmptyState
             compact
-            title="The demo has no people yet"
-            description="Run coforms seed demo on the server, then load this page again."
+            title="There are no people to choose"
+            description="Whoever runs the server can add them. Then load this page again."
           />
         ) : found.length === 0 ? (
           <EmptyState

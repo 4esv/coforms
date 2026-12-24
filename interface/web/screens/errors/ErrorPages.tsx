@@ -58,7 +58,7 @@ export function ServerErrorPage(props: {
   return (
     <Standalone
       title="CoForms has a problem"
-      description="The server could not answer. Your work is safe: what you saved is on the server, and what you did not send yet is on this device."
+      description="What you saved is on the server. What was not sent is kept on this device."
     >
       <div>
         <Button label="Try again" variant="primary" onClick={props.onRetry} />

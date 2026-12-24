@@ -164,7 +164,7 @@ function Key(props: { readonly wrong: boolean; readonly onOpen: () => Promise<un
   return (
     <Standalone
       title="Enter the access key"
-      description="This demo is protected. The key is in the message that invited you."
+      description="This server asks for a key. It is in the message that invited you."
     >
       <form className={css.form} onSubmit={(event) => void send(event)}>
         <TextInput

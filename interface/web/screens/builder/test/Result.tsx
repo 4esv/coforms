@@ -310,7 +310,7 @@ export function Result(props: {
                 <tr key={`${timer.kind} ${timer.fireAt}`} data-fired={timer.fired}>
                   <td>{TIMER[timer.kind] ?? wordsOf(timer.kind)}</td>
                   <td>{exactTime(timer.fireAt)}</td>
-                  <td>{timer.fired ? 'Has gone out' : 'Not yet'}</td>
+                  <td>{timer.fired ? 'Sent' : 'Not sent'}</td>
                 </tr>
               ))}
             </tbody>

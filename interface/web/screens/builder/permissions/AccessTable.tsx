@@ -388,7 +388,7 @@ function Decide(props: {
       presentation="adaptive"
       content={
         <div className={css.decide}>
-          {steps.length === 0 ? <span>No step has an outcome yet.</span> : null}
+          {steps.length === 0 ? <span>No step has an outcome.</span> : null}
           {steps.map((step) => (
             <fieldset key={step.key}>
               <legend>{step.name}</legend>

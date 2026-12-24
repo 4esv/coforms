@@ -129,7 +129,7 @@ export function StepInspector(props: InspectorProps): ReactNode {
             {props.missing.length === 0 ? null : (
               <Banner
                 status="warning"
-                title="The assignees cannot decide yet"
+                title="The assignees have no permission to decide"
                 description={`They need permission for ${list(props.missing)}.`}
                 {...(builder.may.grant ? { endContent: <Give onGive={props.onGive} /> } : {})}
               />

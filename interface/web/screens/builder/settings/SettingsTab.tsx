@@ -89,20 +89,20 @@ export default function SettingsTab(): ReactNode {
       <div className={css.column}>
         <ConflictBox place="flow" />
         <Group title="General">
-          <Row label="Title" note="The name that people see in the catalog and in emails.">
+          <Row label="Title" note="The name that people see in lists and in emails.">
             <Title />
           </Row>
           <Words
             part="description"
             label="Description"
-            note="What the form is for, in the catalog and above its fields."
+            note="What the form is for. It stands in the list of forms and above the first field."
             maxLength={500}
             rows={2}
           />
           <Words
             part="category"
             label="Category"
-            note="The group that the form stands in, in the catalog. For example Finance."
+            note="The group of the form in the list of forms, for example Finance."
             maxLength={60}
           />
           <Row
@@ -184,8 +184,8 @@ export default function SettingsTab(): ReactNode {
           </Row>
         </Group>
         <Group
-          title="Definition"
-          note="The form as one document, for the command line, a repository or another server."
+          title="Advanced"
+          note="The definition of the form as one document, for the command line, a repository or another server."
         >
           <CodeView title={`${slug}.json`} code={JSON.stringify(builder.definition, null, 2)} />
         </Group>
@@ -390,7 +390,7 @@ function Subject(): ReactNode {
           data-input="subject"
           {...(problem === undefined
             ? {}
-            : { status: { type: 'error' as const, message: `${problem} Not saved yet.` } })}
+            : { status: { type: 'error' as const, message: `${problem} Not saved.` } })}
           onChange={change}
           onSelect={() => {
             caret.current = input.current?.selectionStart ?? undefined

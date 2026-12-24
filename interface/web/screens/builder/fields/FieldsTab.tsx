@@ -229,9 +229,7 @@ function PhoneFields(): ReactNode {
           }}
         />
       </div>
-      {step.fields.length === 0 ? (
-        <p className={css.phoneEmpty}>This step has no fields yet.</p>
-      ) : null}
+      {step.fields.length === 0 ? <p className={css.phoneEmpty}>This step has no fields.</p> : null}
       <ul className={css.phoneList}>
         {partsOfStep(step).map(({ section, fields }) => (
           <li key={section?.key ?? ''}>

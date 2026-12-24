@@ -208,7 +208,7 @@ function NewForm(): ReactNode {
           {choice === 'file' ? (
             <FileInput
               label="File"
-              description="Its name ends in .flow.json."
+              description="A file that “Download definition” of a form gives."
               accept=".json,application/json"
               isRequired
               value={picked}

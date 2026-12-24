@@ -77,7 +77,7 @@ export function AccountMenu(props: {
       <DropdownMenuDivider />
       {demoPeople === undefined ? null : (
         <>
-          <DropdownMenuSubMenu label="View as" description="Demo only" icon={SwitchIcon}>
+          <DropdownMenuSubMenu label="View as" description="Sample data" icon={SwitchIcon}>
             <DropdownMenuRadioGroup
               label="View as"
               value={me.id}

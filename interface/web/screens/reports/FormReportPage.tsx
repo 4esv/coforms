@@ -581,7 +581,7 @@ function Durations(props: {
     <div className={css.pair}>
       <ChartFrame
         title="Time to finish"
-        note="Finished requests by the time from submission to the last decision"
+        note="Finished requests by the time from the day it was submitted to the last decision"
         name="durations"
         table={{
           columns: ['Time', 'Requests'],
