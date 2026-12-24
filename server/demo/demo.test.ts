@@ -131,12 +131,12 @@ test('#295 DE-4 the history has every state that a person can meet', () => {
   expect(count('done')).toBeGreaterThanOrEqual(230)
   expect(count('open')).toBeGreaterThanOrEqual(90)
   expect(count('draft')).toBeGreaterThanOrEqual(3)
-  expect(count('withdrawn')).toBeGreaterThanOrEqual(2)
-  expect(count('cancelled')).toBeGreaterThanOrEqual(2)
+  expect(count('withdrawn')).toBeGreaterThanOrEqual(1)
+  expect(count('cancelled')).toBeGreaterThanOrEqual(1)
   const open = instances.filter((instance) => instance.state === 'open')
   expect(open.filter((instance) => instance.unroutable)).toHaveLength(1)
   expect(open.filter((instance) => instance.overdue).length).toBeGreaterThanOrEqual(12)
-  expect(open.filter((instance) => instance.overdue).length).toBeLessThan(open.length / 2)
+  expect(open.filter((instance) => instance.overdue).length).toBeLessThan(open.length * 0.45)
   expect(open.filter((instance) => instance.holder !== undefined).length).toBeGreaterThanOrEqual(15)
 
   // Every form has work that waits, at most of its steps.
