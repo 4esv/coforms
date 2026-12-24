@@ -147,7 +147,7 @@ export async function render(ctx: PageContext): Promise<void> {
         h(
           'p',
           { class: 'status', dataset: { notReadable: '' } },
-          `You can no longer read this submission: ${error.error}`
+          `You can no longer read this submission: ${reasonOf(error)}`
         ),
         linkButton({ label: 'Go to Home', href: '/', icon: 'home' })
       )
@@ -239,7 +239,7 @@ export async function render(ctx: PageContext): Promise<void> {
         // shows the state the log now holds (I5, FM-4). A field error stays
         // beside the control the engine named.
         if (error instanceof RequestRefused && error.status === 409 && error.errors.length === 0) {
-          await paint(error.error)
+          await paint(reasonOf(error))
           return
         }
         fail(error)
@@ -374,7 +374,11 @@ function notification(desk: Desk, view: InstanceView, flash: string): HTMLElemen
   const { undoable } = view
   const offered =
     undoable !== undefined && undoable.actor === ctx.actor && undoable.until > ctx.now()
-  const bar = h('p', { class: 'toast', role: 'status', dataset: { toast: '' } }, `${flash}.`)
+  const bar = h(
+    'p',
+    { class: 'toast', role: 'status', dataset: { toast: '' } },
+    /[.!?]$/.test(flash) ? flash : `${flash}.`
+  )
   if (offered) {
     bar.append(
       ' ',
@@ -691,7 +695,11 @@ function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
     )
   }
   const word =
-    current && view.status.state === 'draft' ? 'yours to fill in' : trackerLabel(step.state)
+    current && view.status.state === 'draft'
+      ? 'yours to fill in'
+      : current && group !== undefined
+        ? 'waiting for decisions'
+        : trackerLabel(step.state)
   return h(
     'li',
     {
@@ -847,6 +855,15 @@ function task(desk: Desk, facts: Facts): HTMLElement {
     for (const outcome of view.allowedOutcomes) {
       bar.push(
         outcomeButton(outcome, () => {
+          // A send back needs a step and a comment, so its button leads there (WF-3).
+          const back = form.form.parentElement?.querySelector<HTMLDetailsElement>(
+            '[data-send-back-section]'
+          )
+          if (outcome === 'send_back' && back !== undefined && back !== null) {
+            back.open = true
+            back.querySelector('textarea')?.focus()
+            return
+          }
           void desk.act(
             STEP_COMPLETED,
             { version: view.version, outcome, values: form.read() },

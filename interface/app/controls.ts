@@ -172,7 +172,7 @@ export function showRefusal(
 ): void {
   clearErrors(form)
   if (error instanceof RequestRefused && error.errors.length > 0) {
-    status.textContent = error.error
+    status.textContent = reasonOf(error)
     for (const failure of error.errors) {
       const host = row(failure.path) ?? form
       host.appendChild(

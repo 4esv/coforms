@@ -57,7 +57,6 @@ export async function render(ctx: PageContext): Promise<void> {
       const editable = ctx.can('flow.build', flow.slug) || ctx.can('flow.edit', flow.slug)
       const route = await readRoute(flow, editable, names)
       const published = flow.publishedVersion !== undefined
-      const behind = published && flow.draftVersion > (flow.publishedVersion ?? 0)
       const address = encodeURIComponent(flow.slug)
       return h(
         'li',
@@ -66,8 +65,7 @@ export async function render(ctx: PageContext): Promise<void> {
           'div',
           { class: 'flow-head' },
           h('h2', null, flow.title ?? flow.slug),
-          published ? null : chip('Not published', 'warn'),
-          editable && behind ? chip('Unpublished changes', 'plain') : null
+          published ? null : chip('Not published', 'warn')
         ),
         route.length === 0 ? null : routeStrip(route),
         h(
