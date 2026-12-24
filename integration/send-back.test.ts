@@ -319,7 +319,7 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
   const returnedNotes = okaforPage.locator('[data-note]')
   await returnedNotes.first().waitFor({ timeout: 30_000 })
   expect(await returnedNotes.first().textContent()).toContain(COMMENT)
-  expect(await returnedNotes.first().textContent()).toContain(okafor.id)
+  expect(await returnedNotes.first().getAttribute('data-note-actor')).toBe(okafor.id)
   await okaforPage.click('[data-outcome="approve"]')
   await okaforPage.waitForFunction(() =>
     document.querySelector('.instance-status')?.textContent?.includes('Step 4 of 4')

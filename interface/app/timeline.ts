@@ -1,0 +1,155 @@
+// Issue #246, #290, S15, S16, VT-5, VT-6, I4, I13, D6: the log as a list. Each
+// entry is one event in the one global order, as a sentence: who, what, at
+// which step, when, and the words that came with it. It is a projection; it
+// decides nothing.
+
+import type { TimelineEntry } from '../client/client.js'
+import { dayLabel, humanize, nameOf, timelineLabel } from './format.js'
+import { avatar, type Child, empty, h, relativeTime } from './ui.js'
+
+/** The name of an actor; the worker and the server act for nobody. */
+export function actorName(id: string, names?: Readonly<Record<string, string>>): string {
+  return id.startsWith('system:') && names?.[id] === undefined ? 'CoForms' : nameOf(id, names)
+}
+
+const POSITIVE = 'approve'
+
+/** What happened in one entry, after the name of who did it. */
+export function sentence(entry: TimelineEntry): string {
+  const { outcome } = entry as { readonly outcome?: unknown }
+  if (typeof outcome === 'string' && outcome !== '') {
+    if (outcome === POSITIVE) return 'approved'
+    if (outcome === 'reject') return 'rejected'
+    if (outcome !== 'submit') return `chose ${humanize(outcome).toLowerCase()}`
+  }
+  return timelineLabel(entry.type)
+}
+
+export function timelineList(options: {
+  readonly entries: readonly TimelineEntry[]
+  readonly now: number
+  readonly names?: Readonly<Record<string, string>>
+  /** Show the form each entry belongs to, as the change feed does (VT-6). */
+  readonly flows?: boolean
+  /** The control of one entry, such as Undo (S16). */
+  readonly control?: (entry: TimelineEntry) => HTMLElement | undefined
+}): HTMLElement {
+  const { entries, now, names } = options
+  if (entries.length === 0) {
+    return empty({ title: 'Nothing has happened yet.', dataset: { timelineEmpty: '' } })
+  }
+  return h(
+    'ol',
+    { class: 'timeline', dataset: { timeline: '' } },
+    entries.map((entry) => {
+      const at = new Date(entry.at).toISOString()
+      const parts: Child[] = []
+      if (entry.undoes !== undefined) {
+        parts.push(
+          h(
+            'span',
+            { class: 'muted', dataset: { timelineUndoes: String(entry.undoes) } },
+            `(event ${entry.undoes})`
+          )
+        )
+      }
+      if (entry.flow !== undefined && options.flows === true) {
+        parts.push(
+          h('a', { href: `/?changes=1&flow=${encodeURIComponent(entry.flow)}` }, entry.flow)
+        )
+      }
+      // A definition change links to its difference (S15, DF-6).
+      if (
+        entry.type === 'config.definition.published@1' ||
+        entry.type === 'config.definition.changed@1'
+      ) {
+        parts.push(
+          h(
+            'a',
+            {
+              class: 'timeline-diff',
+              href: `/?flow=${encodeURIComponent(entry.flow ?? '')}&builder=1#diff`,
+              dataset: { timelineDiff: '' },
+            },
+            'Difference'
+          )
+        )
+      }
+      const notes: Child[] = []
+      if (entry.comment !== undefined) {
+        notes.push(h('p', { class: 'timeline-comment quote' }, entry.comment))
+      }
+      if (entry.reason !== undefined && entry.reason !== entry.comment) {
+        notes.push(h('p', { class: 'timeline-comment quote' }, entry.reason))
+      }
+      if (entry.call !== undefined) {
+        notes.push(
+          h(
+            'p',
+            { class: 'timeline-call small muted' },
+            `${entry.call.operation} ${entry.call.outcome} at ${new Date(entry.call.time).toISOString()}`
+          )
+        )
+      }
+      // A side effect that already occurred is not reversed (A2): the entry
+      // marks it with the person it reached.
+      for (const effect of entry.alreadySent ?? []) {
+        notes.push(
+          h(
+            'p',
+            { class: 'small' },
+            h(
+              'span',
+              { class: 'chip chip-warn', dataset: { alreadySent: effect.operation } },
+              effect.status
+            ),
+            ` ${effect.operation}${effect.to === undefined ? '' : ` to ${nameOf(effect.to, names)}`}`
+          )
+        )
+      }
+      return h(
+        'li',
+        {
+          class: 'timeline-entry',
+          dataset: {
+            timelineSeq: String(entry.seq),
+            timelineType: entry.type,
+            // An undone event stays in the log and shows as such (D6, I4).
+            timelineUndone: entry.undone === true ? '' : undefined,
+          },
+        },
+        entry.actor === undefined
+          ? h('span', { class: 'avatar' })
+          : avatar({ id: entry.actor, displayName: actorName(entry.actor, names) }),
+        h(
+          'div',
+          { class: 'timeline-body' },
+          h(
+            'p',
+            null,
+            entry.actor === undefined
+              ? null
+              : h('strong', { class: 'timeline-actor' }, actorName(entry.actor, names)),
+            ' ',
+            h('span', { class: 'timeline-type' }, sentence(entry)),
+            entry.step === undefined
+              ? null
+              : h('span', { class: 'timeline-step' }, ` ${humanize(entry.step)}`),
+            entry.undone === true ? h('span', { class: 'muted' }, ' (undone)') : null,
+            ' ',
+            parts.flatMap((part) => [part, ' '])
+          ),
+          notes,
+          options.control?.(entry)
+        ),
+        h(
+          'time',
+          { class: 'timeline-at', dateTime: at, title: at },
+          now - entry.at < 86_400_000 && now >= entry.at
+            ? relativeTime(entry.at, now)
+            : dayLabel(entry.at, now)
+        )
+      )
+    })
+  )
+}

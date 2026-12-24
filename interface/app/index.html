@@ -2,12 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>coforms</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>CoForms</title>
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1114" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="/app/app.css" />
   </head>
   <body>
-    <main id="app"></main>
+    <div id="app"></div>
     <script type="module">
       // Issue #224, ADR 0009, ADR 0012: the page and the API share one origin,
       // so baseUrl is the origin. A production page reads the session cookie;
@@ -24,31 +26,13 @@
       // `at = <i+1>` exactly.
       const sources = globalThis.__coformsSources
 
+      // The router reads the rest of the URL, and follows it without loading
+      // the document again (#290).
       const params = new URLSearchParams(location.search)
-      const instance = params.get('instance')
-      const flow = params.get('flow') ?? params.get('slug') ?? ''
-      const inbox = params.get('inbox') === '1'
-      const users = params.get('users') === '1'
-      const groups = params.get('groups') === '1'
-      const teams = params.get('teams') === '1'
-      const templates = params.get('templates') === '1'
-      const queue = params.get('queue') === '1'
-      const changes = params.get('changes') === '1'
       mountApp({
         root: document.getElementById('app'),
         baseUrl: params.get('baseUrl') ?? location.origin,
-        slug: flow,
         actor: params.get('actor') ?? '',
-        ...(instance === null ? {} : { instance }),
-        ...(params.get('builder') === '1' ? { builder: true } : {}),
-        ...(params.get('new') === '1' ? { newFlow: true } : {}),
-        ...(inbox ? { inbox: true, inboxTab: params.get('tab') ?? 'my' } : {}),
-        ...(users ? { users: true } : {}),
-        ...(groups ? { groups: true } : {}),
-        ...(teams ? { teams: true } : {}),
-        ...(templates ? { templates: true } : {}),
-        ...(queue ? { queue: true } : {}),
-        ...(changes ? { changes: true } : {}),
         ...(sources
           ? {
               clock: sources.clock,
