@@ -26,6 +26,8 @@ Each step of a flow shows a form. The form is part of the flow definition, so it
 | `repeating` | A section the author can repeat: a list of rows with the same fields. |
 | `signature` | A signature, typed or drawn, with who signed, when and what they signed ([Signatures](#signatures)). |
 
+A value has a longest size: 2,000 characters on one line, 50,000 for `long-text`, and 200,000 for all the rows of a `repeating` section together. A longer one is refused at the submission, with the field and the limit.
+
 Each field has a key, a label, optional help text, and whether it is required. Choice controls have an option list. A person with `flow.edit` can change labels, help text and options; adding or removing a field needs `flow.build`.
 
 ## Signatures

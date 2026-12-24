@@ -8,7 +8,7 @@ import {
   parse,
   serialize,
 } from '../engine/definition.js'
-import { validateField } from '../engine/fields.js'
+import { LONGEST, validateField } from '../engine/fields.js'
 
 // Issue #74, FM-1, FM-4, DF-1, I9, I6, A3: a step declares form fields, and
 // each field is one of the sixteen controls of FM-1: text, long text, number,
@@ -236,4 +236,22 @@ test('#74 FM-1 the controls parse, round-trip and validate', () => {
   expect(() => parse(step('[ { "key": "x", "control": "signature" } ]'))).toThrow(
     /not a control type/
   )
+})
+
+test('FM-4 OU-1 a value has a longest size, and the refusal names the field and the limit', () => {
+  const reason = (control: ControlType, value: unknown) =>
+    validateField({ key: 'why', control } as Field, value)
+  for (const [control, limit] of [
+    ['text', LONGEST.line],
+    ['user', LONGEST.line],
+    ['long-text', LONGEST.text],
+  ] as const) {
+    expect(reason(control, 'x'.repeat(limit)), control).toBeUndefined()
+    expect(reason(control, 'x'.repeat(limit + 1))?.path, control).toBe('why')
+  }
+  expect(reason('long-text', 'x'.repeat(800_000))?.message).toBe(
+    'is too long: 800,000 characters, and the limit is 50,000'
+  )
+  expect(reason('repeating', [{ note: 'x'.repeat(LONGEST.text) }])).toBeUndefined()
+  expect(reason('repeating', [{ note: 'x'.repeat(LONGEST.rows) }])?.message).toMatch('too long')
 })

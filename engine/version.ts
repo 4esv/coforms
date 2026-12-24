@@ -85,7 +85,7 @@ export function rebindDraft(
     if (field.optionsFrom === undefined && validateField(field, value) !== undefined) {
       misfits.push({
         key,
-        reason: `the value ${JSON.stringify(value)} does not fit the ${field.control} control`,
+        reason: `the value ${shortened(JSON.stringify(value))} does not fit the ${field.control} control`,
       })
     }
   }
@@ -107,6 +107,11 @@ export function rebindDraft(
     misfits,
     newRequired,
   }
+}
+
+/** Enough of a value to know it again: the reason goes on the log. */
+function shortened(text: string): string {
+  return text.length > 200 ? `${text.slice(0, 200)}...` : text
 }
 
 /**

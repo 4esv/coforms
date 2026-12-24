@@ -24,8 +24,35 @@ export type FieldError = {
  * control. The function is pure and deterministic (I6).
  */
 export function validateField(field: Field, value: unknown): FieldError | undefined {
-  const message = check(field.control, field.options, value)
+  const message = check(field.control, field.options, value) ?? tooLong(field.control, value)
   return message === undefined ? undefined : { path: field.key, message }
+}
+
+/**
+ * The longest value of a field, in characters (FM-4). Whoever reads a submission
+ * and every PDF of it carries each value, so one paste must not hold the server.
+ * Raising a limit is compatible, lowering one is not.
+ */
+export const LONGEST = {
+  /** A value on one line. */
+  line: 2_000,
+  /** A long text, about 20 pages. */
+  text: 50_000,
+  /** All the rows of a repeating section together, as JSON. */
+  rows: 200_000,
+} as const
+
+/** The reason a value is too long for its control, or `undefined`. A signature has limits of its own. */
+function tooLong(control: ControlType, value: unknown): string | undefined {
+  const [length, limit] =
+    control === 'repeating'
+      ? [JSON.stringify(value).length, LONGEST.rows]
+      : typeof value === 'string'
+        ? [value.length, control === 'long-text' ? LONGEST.text : LONGEST.line]
+        : [0, 0]
+  if (length <= limit) return undefined
+  const [has, may] = [length, limit].map((count) => count.toLocaleString('en-US'))
+  return `is too long: ${has} characters, and the limit is ${may}`
 }
 
 /** The date form that a `date` control accepts (FM-1): ISO 8601, day precision. */
