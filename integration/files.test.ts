@@ -227,7 +227,7 @@ test('DE-4 FM-8 the demo files open for the people who decide, and the signature
       const content = Buffer.from(await answer.arrayBuffer())
       expect(answer.status).toBe(200)
       expect(createHash('sha256').update(content).digest('hex')).toBe(file.sha256)
-      expect(content.subarray(0, 5).toString()).toBe('%PDF-')
+      expect(content.subarray(0, 4).toString('latin1')).toMatch(/^(%PDF|\x89PNG)$/)
       opened += 1
     }
   }

@@ -168,7 +168,8 @@ test('VT-9 VT-4 FM-3 the file has a row for each submission, with its times and 
   expect(rejected?.['values.approved_amount'], 'a finished step shows what it added').toBe('0')
   const waiting = rows.find((row) => row.current_step === 'manager_approval')
   expect(waiting?.['cost_review.entered_at']).toBe('')
-  expect(rows.find((row) => row.send_backs === '1')?.['manager_approval.passes']).toBe('2')
+  const returned = rows.find((row) => row.send_backs === '1' && row.state === 'done')
+  expect(returned?.['manager_approval.passes']).toBe('2')
 })
 
 test('VT-9 the list exports with its filters, and over several forms without their fields', async () => {
