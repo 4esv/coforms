@@ -3885,6 +3885,7 @@ export async function requeueMail(
     `update outbox
      set status = 'queued', attempts = 0, next_attempt_at = 0, last_error = null
      where id = $1 and instance_id = $2 and effect not like 'connector:%'
+       and status not in ('queued', 'sending')
      returning id, effect, payload, status, attempts, last_error, created_at, sent_at`,
     [mailId, instanceId]
   )

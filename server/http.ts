@@ -1713,7 +1713,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const inside = decides(principal, instance, { flow: instance.flow, definition, log, grants })
     const restricted = await isRestrictedMail(pool, mailId)
     const row = restricted && !inside ? undefined : await requeueMail(pool, instanceId, mailId)
-    if (row === undefined) return c.json({ error: 'the instance has no such message' }, 404)
+    if (row === undefined) {
+      return c.json({ error: 'the instance has no such message that went out' }, 404)
+    }
     await appendOperation(
       pool,
       createOperation(
@@ -2338,11 +2340,6 @@ function routingStarters(
   const payload = isRecord(body.payload) ? body.payload : {}
   const instanceId = payload.instanceId
   return typeof instanceId === 'string' ? [instanceOf(log, instanceId)?.starter] : []
-}
-
-/** A string payload value, or undefined when it is another type. */
-function _stringValue(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined
 }
 
 /**

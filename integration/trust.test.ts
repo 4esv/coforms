@@ -180,3 +180,21 @@ test('ADR 0026 I4 a start of the version before gets its number, in the order of
     await pool.end()
   }
 })
+
+test('I3 a message that is on its way is not queued a second time', async () => {
+  const eric = await demo.person('Eric Halvorsen')
+  const [row = ''] = queryDatabase(
+    demo.databaseUrl,
+    `update outbox set status = 'sending' where id = (
+       select id from outbox where effect = 'send-assignment' limit 1)
+     returning instance_id || ' ' || id`
+  )
+  const [instance, message] = row.split(' ')
+  const again = await eric.send(
+    'POST',
+    `/instances/${instance}/mail/${encodeURIComponent(message ?? '')}/resend`
+  )
+  expect(again.status, await again.clone().text()).toBe(404)
+  const status = `select status from outbox where id = '${message}'`
+  expect(queryDatabase(demo.databaseUrl, status)).toEqual(['sending'])
+})
