@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import type { Version } from './concurrency.js'
 import { type FlowDefinition, type JsonValue, serialize, type Target } from './definition.js'
+import type { GroupRound } from './group.js'
 import type { ActorId } from './operation.js'
 
 /**
@@ -97,6 +98,12 @@ export type Instance = {
    * completion clears it. Only the holder may complete the step.
    */
   readonly holder?: ActorId
+  /**
+   * The newest round of each group step that the instance entered (AS-7, I13),
+   * by step key: who must decide, and what they decided. Absent when it
+   * entered none.
+   */
+  readonly rounds?: Readonly<Record<string, GroupRound>>
   /**
    * Whether the instance completed its last step (S09, WF-1). It is absent
    * before the last completion and true after one; while a next step remains,

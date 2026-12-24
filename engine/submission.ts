@@ -29,6 +29,7 @@ import type { ConditionData } from './condition.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import type { FieldError } from './fields.js'
 import { type Flow, publishedByHash, publishedFlow } from './flow.js'
+import { enterRound } from './group.js'
 import { type Assignee, createInstance, type Instance, recordAssignees } from './instance.js'
 import { instanceOf } from './instances.js'
 import {
@@ -355,7 +356,10 @@ export function submitInstance(
     version: version + 1,
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
-  const submitted = assignees === undefined ? advanced : recordAssignees(advanced, assignees)
+  const submitted =
+    assignees === undefined
+      ? advanced
+      : enterRound(recordAssignees(advanced, assignees), entry.step)
   const change = {
     instanceId: instance.instanceId,
     step: request.key,

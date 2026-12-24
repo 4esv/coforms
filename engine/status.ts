@@ -17,6 +17,7 @@
 
 import { authorize, type Grant } from './authorize.js'
 import type { FlowDefinition, JsonValue } from './definition.js'
+import { currentRound } from './group.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { STEP_SENT_BACK } from './sendBack.js'
@@ -222,6 +223,8 @@ function statusState(instance: Instance): StatusState {
   if (instance.done === true) return 'done'
   if (instance.submitted === false) return 'draft'
   if (instance.holder !== undefined) return 'in-progress'
+  // Nobody holds a group step; the first decision starts it (AS-7).
+  if ((currentRound(instance)?.decisions.length ?? 0) > 0) return 'in-progress'
   return 'waiting'
 }
 

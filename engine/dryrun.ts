@@ -10,10 +10,11 @@
 
 import type { ConditionData } from './condition.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import { type GroupCompletion, isShort, openRound, pendingOf, requiredOf } from './group.js'
 import type { Assignee } from './instance.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
-import { type ScheduledTimer, timersOfStep } from './reminders.js'
+import { type ScheduledTimer, timerEntriesFor, timersOfStep } from './reminders.js'
 import { resolveAssignees, type TargetResolver } from './routing.js'
 import { assignmentEmails } from './submission.js'
 import { isStepSkipped, type SkippedStep } from './workflow.js'
@@ -53,6 +54,19 @@ export type DryRunResult = {
   /** The preview inbox (DR-3): the assignment emails of the next step, then the timer emails the clock fired. */
   readonly intents: readonly OutboxEntry[]
   readonly timers: readonly DryRunTimer[]
+  /** The policy of each active group step (AS-7); absent when the flow has none. */
+  readonly completions?: readonly DryRunCompletion[]
+}
+
+/** The policy of one group step in a dry run, and who must decide (AS-7, I7). */
+export type DryRunCompletion = {
+  readonly step: string
+  readonly completion: GroupCompletion
+  /** How many approvals the step needs. */
+  readonly required: number
+  readonly deciders: readonly ActorId[]
+  /** Whether too few people resolve to meet the policy, so a live run is Unroutable (I10). */
+  readonly unroutable: boolean
 }
 
 /** The value of a field as a condition reads it. */
@@ -72,6 +86,10 @@ export function dryRun(options: DryRunOptions): DryRunResult {
     active.push(step)
   }
   const assignees = active.flatMap((step) => resolveAssignees(step, resolve))
+  const rounds = active.flatMap((step) => {
+    const round = openRound(step, assignees, 0)
+    return round === undefined ? [] : [{ step: step.key, round }]
+  })
   const next = active[1]
   const nextAssignees =
     next === undefined ? [] : assignees.filter((entry) => entry.step === next.key)
@@ -88,7 +106,13 @@ export function dryRun(options: DryRunOptions): DryRunResult {
     for (const timer of scheduled) {
       const fired = (options.advanceMs ?? 0) > 0 && timer.fireAt <= until
       timers.push({ step: next.key, kind: timer.kind, fireAt: timer.fireAt, fired })
-      if (fired) intents.push(timer.entry)
+      const round = rounds.find((entry) => entry.step === next.key)?.round
+      if (fired) {
+        // A live timer writes to each person the group step waits for (AS-7).
+        intents.push(
+          ...(round === undefined ? [timer.entry] : timerEntriesFor(timer.entry, pendingOf(round)))
+        )
+      }
     }
   }
   return {
@@ -97,5 +121,16 @@ export function dryRun(options: DryRunOptions): DryRunResult {
     ...(next === undefined ? {} : { next: next.key }),
     intents,
     timers,
+    ...(rounds.length === 0
+      ? {}
+      : {
+          completions: rounds.map(({ step, round }) => ({
+            step,
+            completion: round.completion,
+            required: requiredOf(round),
+            deciders: round.deciders,
+            unroutable: isShort(round),
+          })),
+        }),
   }
 }
