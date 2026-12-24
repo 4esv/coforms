@@ -10,7 +10,7 @@ import { DAY, type DemoFlow, keysOf, shownSection } from './parts.js'
  * reads `completion`: each member then decides with a comment, and the history
  * and the form follow.
  */
-export const COMMITTEE_NEEDS_EVERYONE: boolean = false
+export const COMMITTEE_NEEDS_EVERYONE: boolean = true
 
 const idea: Section = {
   key: 'idea',
