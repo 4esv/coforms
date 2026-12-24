@@ -521,7 +521,8 @@ export function stepResource(flow: string, key: string): string {
  * required field whose value the step will hold is absent, null or an empty
  * string is an error. A required signature stands only while it is valid and
  * the actor's own (FM-8). The fields are read in definition order, so the
- * errors come out in one deterministic order (I6).
+ * errors come out in one deterministic order (I6). A null is no answer: a
+ * client sends it for an optional answer that the person took back.
  */
 function checkStep(
   step: FlowStep,
@@ -537,7 +538,8 @@ function checkStep(
   for (const field of fieldsOf(step)) {
     const fieldState = state.fields[field.key]
     if (fieldState === undefined || fieldState.skipped) continue
-    if (fieldState.visible && isCaptured.has(field.key)) {
+    // A null says that the person took the answer back, so it has no form to check.
+    if (fieldState.visible && isCaptured.has(field.key) && values[field.key] !== null) {
       const error = validateField(field, values[field.key])
       if (error !== undefined) errors.push(error)
     }
