@@ -12,11 +12,13 @@ import {
 import { isRecord, split } from '../../../../app/builder/merge.js'
 import {
   type BuilderModel,
+  type Condition,
   conditionOf,
-  conditionText,
   isBuilderControl,
+  treeOf,
 } from '../../../../app/builder/model.js'
 import type { AttributedChange } from '../../../../client/client.js'
+import { conditionWords } from '../../../lib/words.js'
 import { CONTROL_NAMES } from './controls.js'
 
 /** The name of a step or a field on every screen. Without a step it is the form itself. */
@@ -92,6 +94,18 @@ export function partName(path: string): string {
   return isEntry ? '' : (PARTS[last] ?? '')
 }
 
+/** A condition as a sentence: "Total is more than 10,000 and Funding source is Grant". */
+export function conditionSentence(model: BuilderModel, condition: Condition): string {
+  const fields = new Map<string, { label: string; control: string }>()
+  for (const step of model.steps) {
+    for (const field of step.fields) {
+      if (!fields.has(field.key))
+        fields.set(field.key, { label: fieldName(field), control: field.control })
+    }
+  }
+  return conditionWords(treeOf(condition), fields)
+}
+
 /** What a sentence about a value needs: the form, and the names of people. */
 export interface Named {
   readonly model: BuilderModel
@@ -108,7 +122,7 @@ export function valueWords(form: Named, path: string, value: unknown): string {
   if (last === 'finalStep') return wordsOf(String(value))
   if (typeof value !== 'object' || value === null) return String(value)
   const labels = fieldLabels(form.model)
-  if (last === 'skipWhen') return conditionText(conditionOf(value), labels)
+  if (last === 'skipWhen') return conditionSentence(form.model, conditionOf(value))
   if (last === 'completion' && isRecord(value)) return `${String(value.count)} people`
   if (Array.isArray(value)) {
     if (value.length === 0) return 'None'
@@ -123,7 +137,7 @@ export function valueWords(form: Named, path: string, value: unknown): string {
         if (last === 'targets' || last === 'escalationTargets')
           return form.targetWords(kind === 'starter' ? 'starter' : `${kind}:${String(name)}`)
         if (last === 'rules')
-          return `${wordsOf(String(entry.effect))} when ${conditionText(conditionOf(entry.when), labels)}`
+          return `${wordsOf(String(entry.effect))} when ${conditionSentence(form.model, conditionOf(entry.when))}`
         if (typeof entry.label === 'string') return entry.label
         return typeof entry.key === 'string' ? wordsOf(entry.key) : 'Changed'
       })

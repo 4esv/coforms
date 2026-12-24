@@ -110,9 +110,16 @@ export interface BuilderView {
   readonly notice?: Notice
 }
 
+/** The old and the new key of a field, so the selection and the screen follow it. */
+export type Renamed = readonly [from: string, to: string]
+
 export interface BuilderActs {
-  /** Change the draft at one place. Keystrokes at one place are one entry of undo. */
-  readonly edit: (place: string, mutate: (model: BuilderModel) => void) => void
+  /**
+   * Change the draft at one place. Keystrokes at one place are one entry of
+   * undo. A change that gives a field another key answers the old and the new.
+   */
+  // biome-ignore lint/suspicious/noConfusingVoidType: most changes answer nothing
+  readonly edit: (place: string, mutate: (model: BuilderModel) => void | Renamed) => void
   readonly select: (step: string, fields?: readonly string[]) => void
   readonly selectSection: (section: string | undefined) => void
   /** Say which control one is in; without a place, what is selected. */
@@ -131,7 +138,6 @@ export interface BuilderActs {
   readonly targetWords: (target: string) => string
   /** One identity for a field on the screen, also after its key changed. */
   readonly identityOf: (key: string) => string
-  readonly renamed: (from: string, to: string) => void
 }
 
 export type Builder = BuilderView & BuilderActs
@@ -271,8 +277,16 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   const acts: BuilderActs = {
     edit: (place, mutate) => {
       const before = sync.view()
-      const next = applyEdit(before, mutate)
+      let told: Renamed | undefined
+      const next = applyEdit(before, (model) => {
+        told = mutate(model) ?? undefined
+      })
       if (next === before) return
+      if (told !== undefined && told[0] !== told[1]) {
+        const [from, to] = told
+        identity.set(to, identity.get(from) ?? from)
+        fields = fields.map((key) => (key === from ? to : key))
+      }
       history.record(before, next, place, Date.now())
       following = undefined
       sync.edit(next)
@@ -318,12 +332,6 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
     nameOf,
     targetWords,
     identityOf: (key) => identity.get(key) ?? key,
-    renamed: (from, to) => {
-      if (from === to) return
-      identity.set(to, identity.get(from) ?? from)
-      fields = fields.map((key) => (key === from ? to : key))
-      publish()
-    },
   }
 
   let read: { readonly definition: Definition; readonly model: BuilderModel } = {
