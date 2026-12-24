@@ -31,6 +31,7 @@ const GUIDE = [
   ['routing.md', 'routing/', 'Routing'],
   ['acting.md', 'acting/', 'Acting on work'],
   ['realtime-offline.md', 'realtime-offline/', 'Realtime and offline'],
+  ['connectors.md', 'connectors/', 'Connectors'],
   ['cli.md', 'cli/', 'CLI reference'],
   ['api.md', 'api/', 'API reference'],
   ['deployment.md', 'deployment/', 'Deployment'],

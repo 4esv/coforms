@@ -18,6 +18,7 @@
 import { claim, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import { CompletionRefused, resolveCompletion } from '../engine/completions.js'
+import { CONNECTOR_CHANGE_TYPE, ConnectorRefused, changeConnector } from '../engine/connector.js'
 import { type Target, takeoverIdleMs } from '../engine/definition.js'
 import { publishedByHash } from '../engine/flow.js'
 import { addGrant, flowOwner, GRANT_CHANGE_TYPE, grantsOf, revokeGrant } from '../engine/grants.js'
@@ -115,6 +116,7 @@ export const INTENT_TYPES: readonly string[] = [
   TASK_RELEASED,
   TASK_REASSIGNED,
   TEAM_CHANGE_TYPE,
+  CONNECTOR_CHANGE_TYPE,
 ]
 
 /**
@@ -136,6 +138,7 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
   if (type === STEP_COMPLETED) return !('step' in payload)
   if (type === STEP_CLAIMED) return 'expectedVersion' in payload
   if (type === GRANT_CHANGE_TYPE || type === TEAM_CHANGE_TYPE) return true
+  if (type === CONNECTOR_CHANGE_TYPE) return true
   if (type === STEP_SENT_BACK) return !('from' in payload) && !('revision' in payload)
   if (type === INSTANCE_WITHDRAWN || type === INSTANCE_CANCELLED) {
     return !hasEngineCloseField(payload)
@@ -229,6 +232,9 @@ export function resolveClientOperation(
     if (body.type === TEAM_CHANGE_TYPE) {
       return teamOperation(context, body)
     }
+    if (body.type === CONNECTOR_CHANGE_TYPE) {
+      return connectorOperation(context, body)
+    }
     if (body.type === STEP_SENT_BACK) {
       return sendBackOperation(context, body)
     }
@@ -252,6 +258,9 @@ export function resolveClientOperation(
     }
     return { status: 400, error: `the operation type ${String(body.type)} is not served` }
   } catch (error) {
+    if (error instanceof ConnectorRefused) {
+      return { status: error.status, error: error.message }
+    }
     if (error instanceof CompletionRefused) {
       return { status: refusalStatus(error.message), error: error.message, errors: error.errors }
     }
@@ -886,6 +895,31 @@ function teamOperation(context: IntentContext, body: Record<string, unknown>): I
   } catch (error) {
     return { status: 403, error: messageOf(error) }
   }
+}
+
+/**
+ * Resolve one connector change (SE-6, I14, #84). The engine authorizes
+ * `org.connectors` on `org`, refuses a definition it does not accept, and
+ * records the parsed one, so a client cannot put anything else on the log.
+ */
+function connectorOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
+  const { principal, grants } = context
+  const payload = isRecord(body.payload) ? body.payload : undefined
+  if (payload === undefined || typeof body.id !== 'string' || typeof body.at !== 'number') {
+    return { status: 400, error: 'a connector change needs an id, a time and a connector' }
+  }
+  const deps = { clock: () => body.at as number, ids: () => body.id as string }
+  const operation = changeConnector(
+    {
+      connector: payload.connector,
+      change: payload.change,
+      definition: payload.definition,
+    },
+    principal.id,
+    grants,
+    deps
+  )
+  return { operation }
 }
 
 /**

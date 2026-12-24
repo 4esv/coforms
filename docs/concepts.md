@@ -37,6 +37,7 @@ Authorization is a pure function of **grants**. A grant gives a **principal** (a
 | `flow.dryrun` | Run the flow as a dry run. |
 | `org.grants` | Manage grants. Administrators hold it on `org`. |
 | `org.teams` | Create and maintain teams. |
+| `org.connectors` | Configure connectors. See [Connectors](connectors.md). |
 | `org.impersonate` | Run a dry run as another person. Each use is logged. |
 
 A target of a step may claim its tasks. Which outcomes the holder may choose comes from the `step.outcome:` scopes, so reviewers and approvers can share one step. The interface shows **presets** such as "Approver" that expand to scopes when a grant is made; the engine stores only scopes.

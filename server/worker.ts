@@ -21,11 +21,18 @@
 // (I3): a claimed row is `sending`, a delivered row is `sent`, and a second
 // pass finds no due row. A failed send records the attempt count, the last
 // error and an exponential backoff, and stops after the maximum attempt count.
+//
+// Issue #84, SE-6: a connector call is an outbox row too. It needs no SMTP,
+// its idempotency key is the row id, so every attempt sends the same one, and
+// each attempt appends `connector.called@1` with its outcome (I13).
 
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Pool } from 'pg'
+import { callRecord, parseCallName } from '../engine/connector.js'
+import { SENT_OUTCOME } from '../engine/undo.js'
 import type { Config } from './config.js'
-import { createPool, fireDueTimers } from './db.js'
+import { type ConnectorSecrets, callConnector, readConnectors } from './connectors.js'
+import { appendOperation, createPool, fireDueTimers } from './db.js'
 import { listDirectoryGroups } from './keycloak.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
 import { syncDirectory } from './sync.js'
@@ -78,7 +85,7 @@ export function startWorker(config: Config): Worker {
     }
   }
   const sync = scheduledSync(pool, config, () => stopped)
-  const loop = run(pool, mailer, groupMembers, () => stopped)
+  const loop = run(pool, config.connectorSecrets, mailer, groupMembers, () => stopped)
   return {
     stop: async () => {
       stopped = true
@@ -120,6 +127,7 @@ async function scheduledSync(pool: Pool, config: Config, stopped: () => boolean)
 /** Claim and deliver the due outbox rows until `stopped` (SE-1, I3). */
 async function run(
   pool: Pool,
+  secrets: ConnectorSecrets,
   mailer: Mailer | undefined,
   groupMembers: () => Promise<ReadonlyMap<string, readonly string[]>>,
   stopped: () => boolean
@@ -140,27 +148,52 @@ async function run(
       await delay(POLL_INTERVAL_MS)
       continue
     }
-    if (mailer === undefined) {
-      if (!reported) {
+    try {
+      // Without SMTP the mail rows stay queued and the connector calls still go out.
+      if (mailer === undefined && !reported) {
         const queued = await queuedCount(pool)
         process.stderr.write(
           `coforms worker: SMTP is not configured; ${queued} side effect(s) stay queued\n`
         )
         reported = true
       }
-      await delay(POLL_INTERVAL_MS)
-      continue
-    }
-    try {
-      const batch = await claimDue(pool, Date.now())
+      const batch = await claimDue(pool, Date.now(), mailer !== undefined)
       // A SIGTERM drains the batch that is already claimed and then stops.
-      for (const row of batch) await deliver(pool, mailer, row)
+      for (const row of batch) {
+        if (parseCallName(row.effect) !== undefined) await deliverCall(pool, secrets, row)
+        else if (mailer !== undefined) await deliver(pool, mailer, row)
+      }
       if (batch.length === 0) await delay(POLL_INTERVAL_MS)
     } catch (error) {
       process.stderr.write(`coforms worker: ${messageOf(error)}\n`)
       await delay(POLL_INTERVAL_MS)
     }
   }
+}
+
+/** Make one claimed connector call, record it on the log and settle the row (SE-6, I3, I13). */
+async function deliverCall(pool: Pool, secrets: ConnectorSecrets, row: OutboxRow): Promise<void> {
+  const step = typeof row.payload.step === 'string' ? row.payload.step : undefined
+  const params = row.payload.params
+  const outcome = await callConnector(await readConnectors(pool), secrets, {
+    name: row.effect,
+    params: typeof params === 'object' && params !== null ? { ...params } : {},
+    idempotencyKey: row.id,
+  })
+  const time = Date.now()
+  await appendOperation(
+    pool,
+    callRecord(`call:${row.id}:${row.attempts + 1}`, {
+      instanceId: row.instanceId,
+      step,
+      operation: row.effect,
+      time,
+      outcome,
+    })
+  )
+  if (outcome === SENT_OUTCOME) await markSent(pool, row.id, time)
+  else await markFailed(pool, row, outcome, time)
+  process.stderr.write(`coforms worker: ${row.effect} ${row.id}: ${outcome}\n`)
 }
 
 /** Reset the claims of a crashed worker, so their rows are due again (SE-1). */
@@ -173,7 +206,7 @@ async function resetStaleClaims(pool: Pool): Promise<void> {
  * `sending` in one transaction (SE-1, I3). A second worker skips a claimed row
  * instead of sending it twice.
  */
-async function claimDue(pool: Pool, now: number): Promise<readonly OutboxRow[]> {
+async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonly OutboxRow[]> {
   const client = await pool.connect()
   try {
     await client.query('begin')
@@ -193,10 +226,11 @@ async function claimDue(pool: Pool, now: number): Promise<readonly OutboxRow[]> 
        where o.status in ('queued', 'failed')
          and o.attempts < $1
          and o.next_attempt_at <= $2
+         and ($4 or o.effect like 'connector:%')
        order by o.created_at, o.seq, o.id
        limit $3
        for update of o skip locked`,
-      [MAX_ATTEMPTS, now, BATCH_SIZE]
+      [MAX_ATTEMPTS, now, BATCH_SIZE, mail]
     )
     if (selected.rows.length === 0) {
       await client.query('commit')
@@ -276,7 +310,7 @@ function backoff(attempts: number): number {
 async function queuedCount(pool: Pool): Promise<number> {
   const result = await pool.query<{ count: number }>(
     `select count(*)::int as count from outbox
-     where status in ('queued', 'failed') and attempts < $1`,
+     where status in ('queued', 'failed') and attempts < $1 and effect not like 'connector:%'`,
     [MAX_ATTEMPTS]
   )
   return result.rows[0]?.count ?? 0

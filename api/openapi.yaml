@@ -73,7 +73,10 @@ paths:
         same operation removes the named scopes of the principal on the
         resource and nothing else (AC-2). A `config.team.changed@1` intent
         (`TeamIntent`) creates a team, adds a member or removes one, for a
-        principal with `org.teams` on `org` (AS-6). A raw start, a raw completion,
+        principal with `org.teams` on `org` (AS-6). A
+        `config.connector.changed@1` intent (`ConnectorIntent`) configures or
+        removes a connector, for a principal with `org.connectors` on `org`
+        (SE-6). A raw start, a raw completion,
         a raw send back, a raw close or undo, any other configuration event or
         any other operation is refused. The appended event keeps the client's
         ID and time.
@@ -1714,6 +1717,80 @@ components:
             member:
               type: string
               description: The user or group ID the change adds or removes (ID-4).
+    ConnectorIntent:
+      type: object
+      description: >-
+        A connector change (SE-6, I14). It carries the operation ID (I1), the
+        type `config.connector.changed@1`, the actor, the connector name, the
+        change and, for `configured`, the definition. The engine authorizes
+        `org.connectors` on `org` (403 otherwise) and refuses a definition
+        with a secret value or an unknown key (400).
+      required: [id, type, at, actor, payload]
+      properties:
+        id:
+          $ref: '#/components/schemas/OperationId'
+        type:
+          type: string
+          description: The versioned event type, `config.connector.changed@1`.
+          examples:
+            - config.connector.changed@1
+        at:
+          type: number
+          description: Milliseconds since the epoch, from the injected clock (I6).
+        actor:
+          $ref: '#/components/schemas/ActorId'
+        payload:
+          type: object
+          required: [connector, change]
+          properties:
+            connector:
+              type: string
+              description: The connector name.
+            change:
+              type: string
+              enum: [configured, removed]
+            definition:
+              $ref: '#/components/schemas/ConnectorDefinition'
+    ConnectorDefinition:
+      type: object
+      additionalProperties: false
+      required: [kind, url, operations]
+      properties:
+        kind:
+          type: string
+          enum: [http]
+        url:
+          type: string
+          description: An http or https URL with no user, password, query or fragment.
+        secret:
+          type: string
+          description: >-
+            The name of a secret in the installation configuration, never its
+            value (ADR 0015).
+        operations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, method, path]
+            properties:
+              name:
+                type: string
+              access:
+                type: string
+                enum: [read, write]
+                default: write
+              method:
+                type: string
+                enum: [GET, POST, PUT, PATCH, DELETE]
+              path:
+                type: string
+              timeoutMs:
+                type: integer
+                minimum: 1
+                maximum: 60000
+                default: 10000
     ReleaseIntent:
       type: object
       description: >-

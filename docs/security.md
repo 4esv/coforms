@@ -40,6 +40,10 @@ A dry run stores nothing of its run and never shows in live views. Running as an
 
 Conditions are JSON expression trees evaluated by a pure function of the engine: no I/O, no clock, no network. The TypeScript rule node with its sandbox is part of the design (ADR 0008) and not yet in the engine.
 
+## Connectors
+
+A connector definition on the log names a secret and never holds it. The value and the one origin that may receive it live in the installation configuration ([ADR 0015](adr/0015-connector-secrets.md)), and a call records its outcome, never a body. A holder of `org.connectors` chooses URLs that the server calls, internal ones included, so grant it as you would grant network access.
+
 ## Deployment
 
 The service runs as an unprivileged user, refuses to start on an invalid configuration, and keeps secrets in the configuration file (mode `0600`) or the environment, never in the repository. Change every default password of the Compose stack before it faces a network, terminate TLS at a reverse proxy, and back up Keycloak with the store. See [Deployment](deployment.md).

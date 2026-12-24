@@ -54,6 +54,17 @@ export type DirectoryConfig = {
   readonly syncSeconds: number
 }
 
+/**
+ * One connector secret (SE-6, ADR 0015). A connector on the log names it; the
+ * value stays in the configuration. It goes only to `origin`.
+ */
+export type ConnectorSecret = {
+  /** The whole `Authorization` header value, for example `Bearer ...`. */
+  readonly authorization: string
+  /** The scheme, host and port that may receive it. */
+  readonly origin: string
+}
+
 /** The configuration that `serve`, `migrate`, `worker`, `admin` and `doctor` read. */
 export type Config = {
   readonly publicUrl: string
@@ -63,6 +74,8 @@ export type Config = {
   readonly session: SessionConfig
   readonly mail: MailConfig
   readonly directory: DirectoryConfig
+  /** `[connectorSecrets.<name>]`, or `COFORMS_CONNECTOR_SECRETS` as JSON. */
+  readonly connectorSecrets: Readonly<Record<string, ConnectorSecret>>
   readonly logLevel: string
 }
 
@@ -95,6 +108,7 @@ export const defaultConfig: Config = {
   directory: {
     syncSeconds: 300,
   },
+  connectorSecrets: {},
   logLevel: 'info',
 }
 
@@ -174,6 +188,7 @@ type Draft = {
   directory: {
     syncSeconds: number
   }
+  connectorSecrets: Record<string, unknown>
 }
 
 /** Read the configuration: defaults, then file, then environment, then flags. */
@@ -265,6 +280,15 @@ function envValues(env: NodeJS.ProcessEnv): Record<string, unknown> {
       setPath(values, path, value)
     }
   }
+  const secrets = env.COFORMS_CONNECTOR_SECRETS
+  if (secrets !== undefined && secrets !== '') {
+    try {
+      values.connectorSecrets = JSON.parse(secrets)
+    } catch {
+      // The parser's message quotes its input, which holds the secrets.
+      throw new Error('invalid COFORMS_CONNECTOR_SECRETS: it is not JSON')
+    }
+  }
   return values
 }
 
@@ -352,6 +376,10 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
   if (directory !== undefined) {
     draft.directory.syncSeconds = numberValue(directory.syncSeconds, draft.directory.syncSeconds)
   }
+
+  // A later source replaces a secret of the same name as a whole, so a header
+  // never pairs with the origin of another source.
+  Object.assign(draft.connectorSecrets, section(values.connectorSecrets))
 }
 
 /** A string field, or the value already in the draft. */
@@ -385,6 +413,7 @@ function draftOf(config: Config): Draft {
     session: { ...config.session },
     mail: { ...config.mail },
     directory: { ...config.directory },
+    connectorSecrets: { ...config.connectorSecrets },
   }
 }
 
@@ -416,7 +445,19 @@ function finalize(draft: Draft): Config {
     directory: {
       syncSeconds: nonNegativeNumber(draft.directory.syncSeconds, 'directory.syncSeconds'),
     },
+    connectorSecrets: Object.fromEntries(
+      Object.entries(draft.connectorSecrets).map(([name, value]) => [name, secretOf(name, value)])
+    ),
   }
+}
+
+/** One connector secret, or an error that names it and never its value. */
+function secretOf(name: string, value: unknown): ConnectorSecret {
+  const { authorization, origin } = section(value) ?? {}
+  if (typeof authorization !== 'string' || typeof origin !== 'string' || !URL.canParse(origin)) {
+    throw new Error(`invalid connectorSecrets.${name}: it needs authorization and an origin URL`)
+  }
+  return { authorization, origin }
 }
 
 /** Coerce a configuration number that may be zero, or name the field. */
@@ -448,5 +489,6 @@ function tomlOf(config: Config): Record<string, unknown> {
     session: { ...config.session },
     mail: { ...config.mail },
     directory: { ...config.directory },
+    connectorSecrets: { ...config.connectorSecrets },
   }
 }

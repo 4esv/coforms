@@ -116,6 +116,12 @@ This table records where each story was done. Update it in the same pull request
 
 Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done.
 
+Some requirements of MVP.md that no story cites have their evidence here.
+
+| Requirement | Issue | Tests | Status |
+|---|---|---|---|
+| SE-6 | #84 | tools/connectors.test.ts, server/connectors.test.ts, integration/connectors.test.ts | Engine passes |
+
 ## Cast
 
 The cast are people, not roles. Their grants give their capabilities.

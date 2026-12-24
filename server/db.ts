@@ -2807,7 +2807,8 @@ export async function readInstanceMail(
     sent_at: string | null
   }>(
     `select id, effect, payload, status, attempts, last_error, created_at, sent_at
-     from outbox where instance_id = $1 order by created_at, seq, id`,
+     from outbox where instance_id = $1 and effect not like 'connector:%'
+     order by created_at, seq, id`,
     [instanceId]
   )
   return result.rows.map((row) => mailRowOf(row))
@@ -2831,7 +2832,7 @@ export async function requeueMail(
   }>(
     `update outbox
      set status = 'queued', attempts = 0, next_attempt_at = 0, last_error = null
-     where id = $1 and instance_id = $2
+     where id = $1 and instance_id = $2 and effect not like 'connector:%'
      returning id, effect, payload, status, attempts, last_error, created_at, sent_at`,
     [mailId, instanceId]
   )

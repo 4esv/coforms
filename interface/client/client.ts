@@ -124,6 +124,27 @@ export interface TeamIntent {
 }
 
 /**
+ * A connector change (SE-6, I14). It carries the operation ID (I1), the type
+ * `config.connector.changed@1`, the actor, the connector name, the change and, for
+ * `configured`, the definition. The engine authorizes `org.connectors` on `org` (403 otherwise)
+ * and refuses a definition with a secret value or an unknown key (400).
+ */
+export interface ConnectorIntent {
+  readonly id: OperationId
+  readonly type: string
+  readonly at: number
+  readonly actor: ActorId
+  readonly payload: Record<string, unknown>
+}
+
+export interface ConnectorDefinition {
+  readonly kind: string
+  readonly url: string
+  readonly secret?: string
+  readonly operations: readonly Record<string, unknown>[]
+}
+
+/**
  * A release (WF-5, AS-2, I5): the holder returns the task of the current step to the pool, or a
  * flow owner with `task.reassign` on the flow returns anyone's with a reason. It carries the
  * operation ID (I1), the type `task.released@1`, the actor, the instance and the version read.

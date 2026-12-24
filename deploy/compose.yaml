@@ -103,6 +103,7 @@ services:
       COFORMS_OIDC_CLIENT_SECRET: ${COFORMS_OIDC_CLIENT_SECRET:-coforms-dev-secret}
       COFORMS_SMTP_URL: ${COFORMS_SMTP_URL:-smtp://mailpit:1025}
       COFORMS_MAIL_FROM: ${COFORMS_MAIL_FROM:-coforms@localhost}
+      COFORMS_CONNECTOR_SECRETS: ${COFORMS_CONNECTOR_SECRETS:-}
       COFORMS_LOG_LEVEL: ${COFORMS_LOG_LEVEL:-info}
     ports:
       - "${COFORMS_HTTP_PORT:-8080}:8080"
@@ -135,6 +136,7 @@ services:
       COFORMS_PUBLIC_URL: ${COFORMS_PUBLIC_URL:-http://localhost:8080}
       COFORMS_SMTP_URL: ${COFORMS_SMTP_URL:-smtp://mailpit:1025}
       COFORMS_MAIL_FROM: ${COFORMS_MAIL_FROM:-coforms@localhost}
+      COFORMS_CONNECTOR_SECRETS: ${COFORMS_CONNECTOR_SECRETS:-}
       COFORMS_LOG_LEVEL: ${COFORMS_LOG_LEVEL:-info}
     depends_on:
       postgres:

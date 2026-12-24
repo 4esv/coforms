@@ -1,0 +1,104 @@
+// Issue #84, SE-6, I3, I7, ADR 0015: the connector executor. The engine says
+// what a connector is (engine/connector.ts); this module calls it, with the
+// secret of the installation configuration, a timeout and an idempotency key.
+// A call answers one outcome from a short list. A response body, a driver
+// message and an error message can all hold a secret, so none of them leaves
+// this module.
+
+import type { Pool } from 'pg'
+import {
+  CONNECTOR_CHANGE_TYPE,
+  type Connector,
+  connectorsOf,
+  type HttpOperation,
+  parseCallName,
+} from '../engine/connector.js'
+import { SENT_OUTCOME } from '../engine/undo.js'
+import type { ConnectorSecret } from './config.js'
+
+export type ConnectorSecrets = Readonly<Record<string, ConnectorSecret>>
+
+/** One call: the operation by its outbox name, its parameters and the key that makes a retry safe. */
+export type ConnectorRequest = {
+  readonly name: string
+  readonly params: Readonly<Record<string, unknown>>
+  /** The same for every attempt of one side effect (SE-6, I3). */
+  readonly idempotencyKey: string
+}
+
+/** Run one call and answer its outcome: `sent`, or why it did not happen. */
+export async function callConnector(
+  connectors: ReadonlyMap<string, Connector>,
+  secrets: ConnectorSecrets,
+  request: ConnectorRequest
+): Promise<string> {
+  const named = parseCallName(request.name)
+  const connector = named === undefined ? undefined : connectors.get(named.connector)
+  const operation = connector?.operations.find((candidate) => candidate.name === named?.operation)
+  if (connector === undefined || operation === undefined) return 'the operation is not configured'
+  const headers = new Headers({ 'idempotency-key': request.idempotencyKey })
+  if (connector.secret !== undefined) {
+    const secret = secrets[connector.secret]
+    if (secret === undefined) return 'the secret is not configured'
+    // The installation names the one origin a secret may go to, so changing a
+    // connector's URL cannot send the secret somewhere else (ADR 0015).
+    if (new URL(connector.url).origin !== new URL(secret.origin).origin) {
+      return 'the secret is not for this destination'
+    }
+    try {
+      headers.set('authorization', secret.authorization)
+    } catch {
+      return 'the secret is not a header value'
+    }
+  }
+  return send(connector, operation, headers, request.params)
+}
+
+async function send(
+  connector: Connector,
+  operation: HttpOperation,
+  headers: Headers,
+  params: Readonly<Record<string, unknown>>
+): Promise<string> {
+  const url = new URL(`${connector.url}${operation.path}`)
+  let body: string | undefined
+  if (operation.method === 'GET' || operation.method === 'DELETE') {
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, typeof value === 'string' ? value : JSON.stringify(value))
+    }
+  } else {
+    headers.set('content-type', 'application/json')
+    body = JSON.stringify(params)
+  }
+  try {
+    const response = await fetch(url, {
+      method: operation.method,
+      headers,
+      body,
+      // A redirect could carry the request, and its secret, to another place.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(operation.timeoutMs),
+    })
+    await response.body?.cancel()
+    return response.ok ? SENT_OUTCOME : `http ${response.status}`
+  } catch (error) {
+    return error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'unreachable'
+  }
+}
+
+/** The connectors that the log configures now. */
+export async function readConnectors(pool: Pool): Promise<ReadonlyMap<string, Connector>> {
+  const result = await pool.query<{ payload: Record<string, unknown> }>(
+    'select payload from events where type = $1 order by seq',
+    [CONNECTOR_CHANGE_TYPE]
+  )
+  return connectorsOf(
+    result.rows.map((row, index) => ({
+      seq: index + 1,
+      operationId: String(index),
+      type: CONNECTOR_CHANGE_TYPE,
+      at: 0,
+      payload: row.payload,
+    }))
+  )
+}
