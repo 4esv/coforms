@@ -66,13 +66,16 @@
 .b-state {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 8px;
+  align-items: center;
   color: var(--muted);
 }
 
+.b-reach {
+  white-space: pre-wrap;
+}
+
 .b-reach::before {
-  margin-right: 8px;
-  content: "·";
+  content: ", ";
 }
 
 .b-state.is-offline,
@@ -92,6 +95,14 @@
 
 .b-redo .icon {
   transform: scaleX(-1);
+}
+
+.b-more .icon {
+  stroke-width: 3;
+}
+
+.b-more .menu-item .icon {
+  stroke-width: 1.6;
 }
 
 .b-more .menu-list {
@@ -200,6 +211,10 @@
   opacity: 1;
 }
 
+.b-sheet .b-sheet-open:hover {
+  background: none;
+}
+
 /* The sheet in use lies on top: it has its colour, the others show an edge of it. */
 .b-sheet.is-current {
   background: var(--ply);
@@ -292,7 +307,7 @@
   margin: 0 auto;
   padding: 16px;
   border: 1px solid var(--line);
-  border-top: 6px solid var(--ply);
+  border-top: 6px solid var(--edge);
   border-radius: var(--radius);
 }
 
@@ -404,8 +419,9 @@
   visibility: hidden;
 }
 
-.b-grow > .b-inline {
-  width: 100%;
+.builder .b-grow > .b-inline {
+  width: 0;
+  min-width: 100%;
   resize: none;
 }
 
@@ -800,8 +816,13 @@
     margin-bottom: -4px;
   }
 
-  .b-commands .btn-icon {
+  .b-commands .btn-icon,
+  .b-field-tools .btn-icon {
     padding: 0;
+  }
+
+  .b-step-tools {
+    margin: 0 -8px 0 -14px;
   }
 
   .b-strip {
@@ -1068,6 +1089,27 @@
   display: grid;
   gap: 8px;
   overflow-wrap: anywhere;
+}
+
+.b-below > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.b-below > summary::after {
+  width: 8px;
+  height: 8px;
+  margin-left: 12px;
+  content: "";
+  border: solid var(--muted);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+
+.b-below[open] > summary::after {
+  transform: rotate(225deg);
 }
 
 .b-changes {

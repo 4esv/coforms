@@ -327,7 +327,8 @@ test('#264 S02 a preset grants scopes only, the panel answers who can approve, a
   await page.selectOption('[data-who-step]', 'registrar')
   await page.click('[data-who-ask]')
   const answer = await page.textContent('[data-who-answer]')
-  expect(answer).toContain(lee.id)
+  // The page names a person once the directory does.
+  expect(answer).toMatch(new RegExp(`${lee.id}|Lee`))
   expect(answer).not.toContain(jordan.id)
 
   // Sam starts and submits a request, so the registrar task is open.

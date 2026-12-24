@@ -13,6 +13,7 @@ import { el } from './dom.js'
 import { wordsOf } from './edits.js'
 import { grantOutcome, missingGrants } from './grants.js'
 import { split } from './merge.js'
+import { addStarter } from './starters.js'
 import {
   type Builder,
   messageOf,
@@ -20,6 +21,7 @@ import {
   partName,
   placeName,
   placeOfPath,
+  row,
   targetWords,
   valueWords,
 } from './state.js'
@@ -97,6 +99,18 @@ export async function publish(builder: Builder): Promise<void> {
         )
       ),
     ]
+    const { teams, groups } = builder.directory
+    const starter =
+      builder.starters.length > 0 || teams.length + groups.length === 0
+        ? undefined
+        : el(
+            'select',
+            { dataset: { publishStarter: '' } },
+            el('option', { value: '' }, 'Only people who may build it'),
+            [...groups, ...teams].map((entry) =>
+              el('option', { value: entry.target }, targetWords(builder, entry.target))
+            )
+          )
     const conflicts = sync.conflicts().length
     const answer = await dialog({
       title:
@@ -109,11 +123,14 @@ export async function publish(builder: Builder): Promise<void> {
           { class: 'b-changes', dataset: { publishChanges: '' } },
           changes.map((line) => el('li', {}, line))
         ),
-        el(
-          'p',
-          { class: 'small muted' },
-          'Submissions that are already sent stay on their version.'
-        ),
+        builder.publishedVersion === undefined
+          ? null
+          : el(
+              'p',
+              { class: 'small muted' },
+              'Submissions that are already sent stay on their version.'
+            ),
+        starter === undefined ? null : row('Who can start it', starter),
         conflicts === 0
           ? null
           : el(
@@ -141,6 +158,7 @@ export async function publish(builder: Builder): Promise<void> {
     builder.published = `Published version ${published.version}, content ${published.contentHash.slice(0, 8)}`
     say('Published')
     await sync.refresh()
+    if (starter !== undefined && starter.value !== '') await addStarter(builder, starter.value)
     if (missing.length > 0 && give.checked) {
       for (const grant of missing) await grantOutcome(builder, grant)
       toast(`Version ${published.version} is open, and the people it names can answer.`)

@@ -142,6 +142,8 @@ export function nameOf(builder: Builder, principal: string): string {
   )
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i
+
 /** One target in words (AS-1). */
 export function targetWords(builder: Builder, target: string): string {
   if (target === 'starter') return 'The person who starts it'
@@ -155,7 +157,9 @@ export function targetWords(builder: Builder, target: string): string {
   }
   if (target.startsWith('group:')) return `${nameOf(builder, target)} (group)`
   if (target.startsWith('team:')) return `${wordsOf(nameOf(builder, target))} (team)`
-  return builder.names.get(target.replace(/^user:/, '')) ?? nameOf(builder, target)
+  const name = nameOf(builder, target)
+  // Someone the directory does not show to this person.
+  return UUID.test(name) ? `Person ${name.slice(0, 6)}` : name
 }
 
 /** Who acts on a step, in words. */

@@ -45,11 +45,15 @@ export function renderPeople(builder: Builder): HTMLElement {
     }),
     el(
       'span',
-      { class: 'b-people-line small muted', key: 'line', dataset: { following: followed?.id } },
+      {
+        class: `b-people-line small muted${followed === undefined ? ' b-narrow' : ''}`,
+        key: 'line',
+        dataset: { following: followed?.id },
+      },
       followed !== undefined
         ? `Following ${followed.displayName}`
         : people.length === 1 && people[0]?.where !== undefined
-          ? `${people[0].displayName} is at ${placeName(builder, people[0].where)}`
+          ? `${people[0].displayName} is at “${placeName(builder, people[0].where)}”`
           : ''
     )
   )

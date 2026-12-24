@@ -22,12 +22,15 @@ export function pointLabel(point: string): string {
 }
 
 /** One change in plain language: where, what, from what to what, its class and its author. */
-export function describeChange(change: AttributedChange): string {
+export function describeChange(
+  change: AttributedChange,
+  names: Readonly<Record<string, string>> = {}
+): string {
   const values =
     change.before !== undefined || change.after !== undefined
       ? `, from ${JSON.stringify(change.before)} to ${JSON.stringify(change.after)}`
       : ''
-  const author = change.actor === undefined ? '' : ` by ${change.actor}`
+  const author = change.actor === undefined ? '' : ` by ${names[change.actor] ?? change.actor}`
   return `${change.path}: ${change.message}${values} (${change.class})${author}`
 }
 
@@ -35,16 +38,21 @@ export interface DiffOptions {
   /** The element that receives the view. */
   readonly root: HTMLElement
   readonly slug: string
+  /** The names of the people, by id. */
+  readonly names?: Readonly<Record<string, string>>
 }
 
 /** Mount the diff view for one flow below the builder (DF-6). */
 export async function mountDiff(options: DiffOptions): Promise<void> {
-  const panel = document.createElement('section')
-  panel.className = 'diff'
+  const panel = document.createElement('details')
+  panel.open = window.matchMedia?.('(min-width: 900px)').matches ?? true
+  panel.className = 'diff b-below'
   panel.dataset.diff = ''
   const heading = document.createElement('h2')
   heading.textContent = 'Changes between versions'
-  panel.appendChild(heading)
+  const summary = document.createElement('summary')
+  summary.appendChild(heading)
+  panel.appendChild(summary)
   options.root.appendChild(panel)
 
   let newest: number | undefined
@@ -106,7 +114,7 @@ export async function mountDiff(options: DiffOptions): Promise<void> {
         item.dataset.diffPath = change.path
         item.dataset.diffClass = change.class
         if (change.actor !== undefined) item.dataset.diffActor = change.actor
-        item.textContent = describeChange(change)
+        item.textContent = describeChange(change, options.names)
         list.appendChild(item)
       }
     } catch (error: unknown) {

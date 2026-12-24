@@ -281,7 +281,13 @@ export function renderPeopleOfSteps(builder: Builder): HTMLElement {
               onClick: () => builder.select(step.key, undefined, 'step'),
             },
             el('span', { class: 'b-group-title' }, stepName(step)),
-            person === '' ? null : el('span', { class: 'small' }, TURNS[turn]),
+            person === ''
+              ? null
+              : el(
+                  'span',
+                  { class: 'small' },
+                  index === 0 ? 'Fills it in and sends it' : TURNS[turn]
+                ),
             el(
               'span',
               { class: 'small muted' },
