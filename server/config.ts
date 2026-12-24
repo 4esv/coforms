@@ -49,6 +49,42 @@ export type IdentityConfig = {
   readonly demoKey: string
 }
 
+/** What a demo server does by itself (ID-7). */
+export type DemoConfig = {
+  /**
+   * When the worker starts the demo organization again from nothing, as
+   * `daily 04:00 UTC`. An empty value keeps what people do in the demo.
+   */
+  readonly reset: string
+}
+
+/**
+ * How many requests one minute may hold (ID-7, ADR 0024). Zero sets no limit,
+ * which is the default: an installation whose people sign in needs none.
+ */
+export type LimitsConfig = {
+  /** Requests that change something, from one client address. */
+  readonly writes: number
+  /** The same, from all addresses together. */
+  readonly writesTotal: number
+  /** Wrong demo keys from one client address. */
+  readonly keyTries: number
+  /** The same, from all addresses together. */
+  readonly keyTriesTotal: number
+  /**
+   * The proxies whose `X-Forwarded-For` names the client: addresses, CIDR
+   * ranges, or `private` for every private address. From any other address the
+   * header is not read.
+   */
+  readonly trustedProxies: readonly string[]
+}
+
+/** What the connectors of an installation may reach (ADR 0024). */
+export type ConnectorsConfig = {
+  /** Hosts, addresses and CIDR ranges in a private network that a connector may call. */
+  readonly privateHosts: readonly string[]
+}
+
 /** The session settings of an installation (ADR 0012, #218). */
 export type SessionConfig = {
   readonly cookieName: string
@@ -109,10 +145,13 @@ export type Config = {
   readonly httpAddr: string
   readonly databaseUrl: string
   readonly identity: IdentityConfig
+  readonly demo: DemoConfig
   readonly keycloak: KeycloakConfig
   readonly session: SessionConfig
   readonly mail: MailConfig
   readonly directory: DirectoryConfig
+  readonly limits: LimitsConfig
+  readonly connectors: ConnectorsConfig
   /** `[connectorSecrets.<name>]`, or `COFORMS_CONNECTOR_SECRETS` as JSON. */
   readonly connectorSecrets: Readonly<Record<string, ConnectorSecret>>
   readonly logLevel: string
@@ -129,6 +168,9 @@ export const defaultConfig: Config = {
   identity: {
     provider: 'keycloak',
     demoKey: '',
+  },
+  demo: {
+    reset: '',
   },
   keycloak: {
     url: 'http://localhost:8081',
@@ -151,6 +193,16 @@ export const defaultConfig: Config = {
   },
   directory: {
     syncSeconds: 300,
+  },
+  limits: {
+    writes: 0,
+    writesTotal: 0,
+    keyTries: 0,
+    keyTriesTotal: 0,
+    trustedProxies: [],
+  },
+  connectors: {
+    privateHosts: [],
   },
   connectorSecrets: {},
   logLevel: 'info',
@@ -202,6 +254,13 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_SMTP_URL: ['mail', 'smtpUrl'],
   COFORMS_MAIL_FROM: ['mail', 'from'],
   COFORMS_DIRECTORY_SYNC_SECONDS: ['directory', 'syncSeconds'],
+  COFORMS_DEMO_RESET: ['demo', 'reset'],
+  COFORMS_LIMIT_WRITES: ['limits', 'writes'],
+  COFORMS_LIMIT_WRITES_TOTAL: ['limits', 'writesTotal'],
+  COFORMS_LIMIT_KEY_TRIES: ['limits', 'keyTries'],
+  COFORMS_LIMIT_KEY_TRIES_TOTAL: ['limits', 'keyTriesTotal'],
+  COFORMS_TRUSTED_PROXIES: ['limits', 'trustedProxies'],
+  COFORMS_CONNECTOR_PRIVATE_HOSTS: ['connectors', 'privateHosts'],
 }
 
 /** The deprecated OIDC names that an existing Compose file and unit may still carry. */
@@ -220,6 +279,9 @@ type Draft = {
   identity: {
     provider: string
     demoKey: string
+  }
+  demo: {
+    reset: string
   }
   keycloak: {
     url: string
@@ -242,6 +304,16 @@ type Draft = {
   }
   directory: {
     syncSeconds: number
+  }
+  limits: {
+    writes: number
+    writesTotal: number
+    keyTries: number
+    keyTriesTotal: number
+    trustedProxies: readonly string[]
+  }
+  connectors: {
+    privateHosts: readonly string[]
   }
   connectorSecrets: Record<string, unknown>
 }
@@ -418,6 +490,9 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
     draft.identity.demoKey = text(identity.demoKey, draft.identity.demoKey)
   }
 
+  const demo = section(values.demo)
+  if (demo !== undefined) draft.demo.reset = text(demo.reset, draft.demo.reset)
+
   const keycloak = section(values.keycloak)
   if (keycloak !== undefined) {
     draft.keycloak.url = text(keycloak.url, draft.keycloak.url)
@@ -448,6 +523,23 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
     draft.directory.syncSeconds = numberValue(directory.syncSeconds, draft.directory.syncSeconds)
   }
 
+  const limits = section(values.limits)
+  if (limits !== undefined) {
+    draft.limits.writes = numberValue(limits.writes, draft.limits.writes)
+    draft.limits.writesTotal = numberValue(limits.writesTotal, draft.limits.writesTotal)
+    draft.limits.keyTries = numberValue(limits.keyTries, draft.limits.keyTries)
+    draft.limits.keyTriesTotal = numberValue(limits.keyTriesTotal, draft.limits.keyTriesTotal)
+    draft.limits.trustedProxies = listValue(limits.trustedProxies, draft.limits.trustedProxies)
+  }
+
+  const connectors = section(values.connectors)
+  if (connectors !== undefined) {
+    draft.connectors.privateHosts = listValue(
+      connectors.privateHosts,
+      draft.connectors.privateHosts
+    )
+  }
+
   // A later source replaces a secret of the same name as a whole, so a header
   // never pairs with the origin of another source.
   Object.assign(draft.connectorSecrets, section(values.connectorSecrets))
@@ -463,6 +555,13 @@ function numberValue(value: unknown, fallback: number): number {
   if (typeof value === 'number') return value
   if (typeof value === 'string' && value.trim() !== '') return Number(value)
   return fallback
+}
+
+/** A list of texts: a TOML array, or one text with commas from the environment. */
+function listValue(value: unknown, fallback: readonly string[]): readonly string[] {
+  const entries = typeof value === 'string' ? value.split(',') : value
+  if (!Array.isArray(entries)) return fallback
+  return entries.map((entry) => String(entry).trim()).filter((entry) => entry !== '')
 }
 
 /** One `[section]` of a parsed TOML document. */
@@ -481,10 +580,13 @@ function draftOf(config: Config): Draft {
     databaseUrl: config.databaseUrl,
     logLevel: config.logLevel,
     identity: { ...config.identity },
+    demo: { ...config.demo },
     keycloak: { ...config.keycloak },
     session: { ...config.session },
     mail: { ...config.mail },
     directory: { ...config.directory },
+    limits: { ...config.limits },
+    connectors: { ...config.connectors },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }
@@ -500,6 +602,7 @@ function finalize(draft: Draft): Config {
       provider: providerOf(draft.identity.provider),
       demoKey: String(draft.identity.demoKey),
     },
+    demo: { reset: resetOf(String(draft.demo.reset)) },
     keycloak: {
       url: String(draft.keycloak.url).replace(/\/+$/, ''),
       publicUrl: String(draft.keycloak.publicUrl).replace(/\/+$/, ''),
@@ -522,6 +625,14 @@ function finalize(draft: Draft): Config {
     directory: {
       syncSeconds: nonNegativeNumber(draft.directory.syncSeconds, 'directory.syncSeconds'),
     },
+    limits: {
+      writes: nonNegativeNumber(draft.limits.writes, 'limits.writes'),
+      writesTotal: nonNegativeNumber(draft.limits.writesTotal, 'limits.writesTotal'),
+      keyTries: nonNegativeNumber(draft.limits.keyTries, 'limits.keyTries'),
+      keyTriesTotal: nonNegativeNumber(draft.limits.keyTriesTotal, 'limits.keyTriesTotal'),
+      trustedProxies: [...draft.limits.trustedProxies],
+    },
+    connectors: { privateHosts: [...draft.connectors.privateHosts] },
     connectorSecrets: Object.fromEntries(
       Object.entries(draft.connectorSecrets).map(([name, value]) => [name, secretOf(name, value)])
     ),
@@ -544,6 +655,20 @@ function secretOf(name: string, value: unknown): ConnectorSecret {
     throw new Error(`invalid connectorSecrets.${name}: it needs authorization and an origin URL`)
   }
   return { authorization, origin }
+}
+
+/** The schedule of the demo reset, or an error that shows the one form it has. */
+function resetOf(value: string): string {
+  if (value !== '' && demoResetTime(value) === undefined) {
+    throw new Error(`invalid demo.reset: ${value}; write it as daily 04:00 UTC`)
+  }
+  return value
+}
+
+/** The minute of the UTC day that a schedule like `daily 04:00 UTC` names. */
+export function demoResetTime(value: string): number | undefined {
+  const [, hours, minutes] = /^daily ([01]\d|2[0-3]):([0-5]\d) UTC$/.exec(value) ?? []
+  return hours === undefined ? undefined : Number(hours) * 60 + Number(minutes)
 }
 
 /** Coerce a configuration number that may be zero, or name the field. */
@@ -572,10 +697,13 @@ function tomlOf(config: Config): Record<string, unknown> {
     databaseUrl: config.databaseUrl,
     logLevel: config.logLevel,
     identity: { ...config.identity },
+    demo: { ...config.demo },
     keycloak: { ...config.keycloak },
     session: { ...config.session },
     mail: { ...config.mail },
     directory: { ...config.directory },
+    limits: { ...config.limits },
+    connectors: { ...config.connectors },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }

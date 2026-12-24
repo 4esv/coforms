@@ -110,6 +110,8 @@ export type IntentContext = {
   readonly person?: (id: ActorId) => ActingPrincipal | undefined
   /** The undo period for a flow that sets none, in hours (WF-5); absent means 24. */
   readonly defaultUndoHours?: number
+  /** Whether this is a demo server, which has no connectors (ID-7). */
+  readonly demo?: boolean
   /** What the connector reads of the intent's form answered (FM-6). */
   readonly sources?: Sources
   /** The emails of the event that an undo names which went out (A2, SE-1). */
@@ -122,6 +124,8 @@ export type IntentResult =
   | {
       readonly status: 400 | 403 | 409
       readonly error: string
+      /** A stable name of the refusal, for a client that reacts to it. */
+      readonly code?: string
       readonly errors?: readonly unknown[]
     }
 
@@ -1108,6 +1112,15 @@ function teamOperation(context: IntentContext, body: Record<string, unknown>): I
  */
 function connectorOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
   const { principal, grants } = context
+  // Every visitor of a demo can be its administrator, so none of them may make
+  // the server call an address (ID-7, ADR 0024).
+  if (context.demo === true) {
+    return {
+      status: 403,
+      code: 'demo-connectors',
+      error: 'a demo server calls no other system, so its connectors cannot be changed',
+    }
+  }
   const payload = isRecord(body.payload) ? body.payload : undefined
   if (payload === undefined || typeof body.id !== 'string' || typeof body.at !== 'number') {
     return { status: 400, error: 'a connector change needs an id, a time and a connector' }

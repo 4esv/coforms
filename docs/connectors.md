@@ -50,6 +50,17 @@ COFORMS_CONNECTOR_SECRETS='{"sis":{"authorization":"Bearer …","origin":"https:
 
 `authorization` is the whole `Authorization` header. It is sent only to `origin`: a connector whose URL has another scheme, host or port gets no secret and its calls fail. No API answer, event or log line holds the value.
 
+## Addresses in your network
+
+A call to a loopback, private, link-local or cloud metadata address is refused, also when a name points to one ([ADR 0024](adr/0024-connector-destinations.md)). A person who may write a connector could otherwise make the server read what only the server can reach. Name the hosts that connectors may call:
+
+```toml
+[connectors]
+privateHosts = ["erp.internal.example.org", "10.20.0.0/16"]
+```
+
+or `COFORMS_CONNECTOR_PRIVATE_HOSTS=erp.internal.example.org,10.20.0.0/16`. The `origin` of a secret is allowed without this. A demo server calls no other system and takes no connector: the change is refused with the code `demo-connectors`.
+
 ## Calls
 
 Every call has a timeout (10 seconds, or `timeoutMs`, at most 60) and an `Idempotency-Key` header. A side effect keeps one key for all its attempts, so the other system can drop a repeat. A redirect is not followed. A write that fails is tried again with a growing delay, five times in all. Each attempt appends `connector.called@1` with the operation, the time and the outcome, never a request or a response body.

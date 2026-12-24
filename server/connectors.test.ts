@@ -74,11 +74,14 @@ function connectors(secret?: string) {
 }
 
 function call(operation: string, secrets = {}, secret?: string) {
-  return callConnector(connectors(secret), secrets, {
+  const request = {
     name: `connector:sis.${operation}`,
     params: { student: 's-1' },
     idempotencyKey: 'op-1:0',
-  })
+  }
+  // The other system of this suite is on the loopback address (ADR 0024).
+  const egress = { privateHosts: ['127.0.0.1'] }
+  return callConnector(connectors(secret), secrets, request, undefined, egress)
 }
 
 test('#84 SE-6 I3 every call carries its idempotency key, again on a retry', async () => {

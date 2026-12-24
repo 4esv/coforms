@@ -191,7 +191,7 @@ async function readCommentEvents(
     actor: string | null
     payload: Record<string, unknown>
   }>(
-    `select seq, operation_id, type, at, actor, payload from events
+    `select seq, operation_id, type, at, received_at, actor, payload from events
      where payload->>'instanceId' = any($1::text[]) and type = any($2::text[])
      order by seq`,
     [instanceIds, [COMMENT_ADDED, COMMENT_CORRECTED]]

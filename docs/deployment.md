@@ -45,6 +45,7 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 | `COFORMS_SESSION_ENCRYPTION_KEY` | written by `coforms init`; a local test key in Compose | A 32-byte key in base64 that seals stored refresh tokens. |
 | `COFORMS_DIRECTORY_SYNC_SECONDS` | `300` | How often the worker synchronizes the accounts with the directory; `0` disables the schedule. |
 | `COFORMS_CONNECTOR_SECRETS` | empty | The connector secrets as JSON. See [Connectors](connectors.md). |
+| `COFORMS_CONNECTOR_PRIVATE_HOSTS` | empty | The private hosts, addresses and ranges that a connector may call, with commas. |
 | `COFORMS_LOG_LEVEL` | `info` | The log level. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `coforms`, `coforms`, `coforms`, `5432` | The PostgreSQL service. |
 | `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB` | `admin`, `admin`, `keycloak` | The Keycloak service. |
