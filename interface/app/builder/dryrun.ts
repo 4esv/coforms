@@ -261,7 +261,7 @@ function renderResult(builder: Builder, result: DryRunResult): HTMLElement {
     el(
       'p',
       { dataset: { dryClock: '' } },
-      `Ran ${result.version === 'draft' ? 'the draft' : `version ${result.version}`} as ${nameOf(builder, result.actor)}${advance === 0 ? '' : `, moved forward ${advance} minutes, to ${when(result.now)}`}.`
+      `Ran ${result.version === 'draft' ? 'the draft' : `version ${result.version}`} as ${result.actor === builder.actor ? 'you' : nameOf(builder, result.actor)}${advance === 0 ? '' : `, moved forward ${advance} minutes, to ${when(result.now)}`}.`
     ),
     el('h3', {}, 'Route'),
     el(
