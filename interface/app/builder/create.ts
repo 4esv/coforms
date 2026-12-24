@@ -31,6 +31,8 @@ const decision = (key: string): Definition => ({
   fields: [long(`${key}_note`, 'Note')],
   editable: [`${key}_note`],
   outcomes: ['approve', 'reject', 'send_back'],
+  // A rejection ends the submission (WF-2, ADR 0018); without this it would go on.
+  transitions: { reject: { end: 'rejected', comment: 'required' } },
 })
 
 export type Shape = {
