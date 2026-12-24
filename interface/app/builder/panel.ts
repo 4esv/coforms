@@ -28,6 +28,7 @@ import {
   type BuilderStep,
   CHOICE_CONTROLS,
   conditionText,
+  decidesTogether,
   isBuilderControl,
   isRuleEffect,
   isTakeover,
@@ -216,17 +217,23 @@ function renderFieldTab(builder: Builder, step: BuilderStep, field: BuilderField
           held.visible = setListed(held, held.visible, field.key, on)
         }),
     }),
-    check({
-      checked: lists(step.editable, field.key),
-      label: 'Can be changed at this step',
-      where: `${place}/editable`,
-      dataset: { fieldEditable: '' },
-      disabled,
-      onPick: (on) =>
-        changeStep(builder, step, 'editable', (held) => {
-          held.editable = setListed(held, held.editable, field.key, on)
+    decidesTogether(step)
+      ? el(
+          'p',
+          { class: 'hint' },
+          'Several people decide this step, so nobody changes a field here.'
+        )
+      : check({
+          checked: lists(step.editable, field.key),
+          label: 'Can be changed at this step',
+          where: `${place}/editable`,
+          dataset: { fieldEditable: '' },
+          disabled,
+          onPick: (on) =>
+            changeStep(builder, step, 'editable', (held) => {
+              held.editable = setListed(held, held.editable, field.key, on)
+            }),
         }),
-    }),
     step.sections.length === 0
       ? null
       : row(
@@ -297,7 +304,7 @@ function renderStepTab(builder: Builder, step: BuilderStep, index: number): HTML
       }),
       'One or two words, such as “chair review”.'
     ),
-    renderWho(builder, step, disabled),
+    renderWho(builder, step, index, disabled),
     row(
       'Buttons, separated by commas',
       input({
@@ -334,7 +341,12 @@ function renderStepTab(builder: Builder, step: BuilderStep, index: number): HTML
 }
 
 /** Who the step goes to (AS-1): picked by name, or written as a target. */
-function renderWho(builder: Builder, step: BuilderStep, disabled: boolean): HTMLElement {
+function renderWho(
+  builder: Builder,
+  step: BuilderStep,
+  index: number,
+  disabled: boolean
+): HTMLElement {
   const targets = step.targets.filter((target) => target !== '')
   const set = (next: readonly string[]): void =>
     changeStep(builder, step, 'targets', (held) => {
@@ -403,6 +415,7 @@ function renderWho(builder: Builder, step: BuilderStep, disabled: boolean): HTML
       options('People', users)
     ),
     builder.completion &&
+      index > 0 &&
       (targets.length > 1 ||
         targets.some((target) => /^(group|team):/.test(target)) ||
         step.completion !== '')

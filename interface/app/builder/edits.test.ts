@@ -73,6 +73,25 @@ test('#294 AS-7 a completion policy round trips and is written only when it is s
   expect(steps(first)[1]).not.toHaveProperty('completion')
 })
 
+test('#294 AS-7 a step that several people decide has no editable field, and is never the first', () => {
+  const flow: Definition = {
+    schemaVersion: 2,
+    steps: [
+      { key: 'request', targets: [], outcomes: ['submit'] },
+      { key: 'panel', targets: [], fields: [{ key: 'note', control: 'text' }], editable: ['note'] },
+    ],
+  }
+  const together = applyEdit(flow, (model) => {
+    const panel = stepOf(model, 'panel')
+    if (panel !== undefined) panel.completion = '2'
+  })
+  expect(steps(together)[1]).toMatchObject({ completion: { count: 2 } })
+  expect(steps(together)[1]).not.toHaveProperty('editable')
+  const first = applyEdit(together, (model) => moveStep(model, 'panel', 0))
+  expect(steps(first)[0]).toMatchObject({ key: 'panel', editable: ['note'] })
+  expect(steps(first)[0]).not.toHaveProperty('completion')
+})
+
 test('#294 an edit of one step leaves every other step as it was read', () => {
   const next = edited((model) => {
     const chair = stepOf(model, 'chair')
