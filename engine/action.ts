@@ -112,7 +112,9 @@ export function claim(
     return { accepted: false, instance, reason: DRAFT_REFUSAL }
   }
   const version = currentVersion(instance)
-  if (expectedVersion !== version) {
+  // A held task refuses a claim on any version (AS-2): it changes hands only
+  // by a takeover (AS-3), a release or a reassignment.
+  if (expectedVersion !== version || instance.holder !== undefined) {
     return { accepted: false, instance, reason: claimRefusal(step, instance.holder) }
   }
   // A group or a team resolves live at the claim (AS-4, #267): through the
