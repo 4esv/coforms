@@ -137,7 +137,7 @@ export interface ConnectorIntent {
   readonly payload: Record<string, unknown>
 }
 
-export type ConnectorDefinition = Record<string, unknown>
+export type ConnectorDefinition = HttpConnectorDefinition | SqlConnectorDefinition
 
 export interface HttpConnectorDefinition {
   readonly kind: string
@@ -182,6 +182,40 @@ export interface ReassignIntent {
   readonly at: number
   readonly actor: ActorId
   readonly payload: Record<string, unknown>
+}
+
+/**
+ * The decision of one decider on a group step (AS-7, ADR 0017). It carries the operation ID
+ * (I1), the type `step.decided@1`, the actor, the instance, the version read, the outcome and
+ * an optional comment. There is no claim first. The server appends a `step.decided@1` when the
+ * step still waits for others, and the `step.completed@1` that closes the step when the outcome
+ * does not approve or the policy is met. A send back stays a `SendBackIntent`. Any view of the
+ * current round is current; a view from before it answers 409, as does a second decision by the
+ * same person. An actor who is not a decider or lacks the outcome's scope answers 403.
+ */
+export interface DecisionIntent {
+  readonly id: OperationId
+  readonly type: string
+  readonly at: number
+  readonly actor: ActorId
+  readonly payload: Record<string, unknown>
+}
+
+/**
+ * The completion policy of a group step (AS-7): `all` deciders, or a stated number of them. A
+ * step that its first claimant completes has none.
+ */
+export type Completion = 'all' | { readonly count: number }
+
+/**
+ * One decision on a group step (AS-7). The comment is absent when the decider wrote none, and
+ * for a reader who may not read the notes of the step (VT-3, I8).
+ */
+export interface Decision {
+  readonly actor: ActorId
+  readonly outcome: string
+  readonly comment?: string
+  readonly at: number
 }
 
 /**
@@ -372,6 +406,7 @@ export interface TimelineEntry {
   readonly type: string
   readonly flow?: string
   readonly step?: string
+  readonly outcome?: string
   readonly comment?: string
   readonly reason?: string
   readonly call?: TimelineCall
@@ -440,6 +475,7 @@ export interface InstanceView {
   readonly canTakeOver: boolean
   readonly names?: Readonly<Record<string, string>>
   readonly canRelease: boolean
+  readonly canDecide: boolean
   readonly canReassign: boolean
   readonly undoable?: UndoableAction
   readonly takeoverAvailableAt?: number
@@ -490,6 +526,11 @@ export interface TrackerStep {
   readonly reminderSentAt?: number
   readonly escalatedAt?: number
   readonly queue?: string
+  readonly completion?: Completion
+  readonly required?: number
+  readonly approves?: string
+  readonly decisions?: readonly Decision[]
+  readonly pending?: readonly ActorId[]
 }
 
 /**
@@ -786,6 +827,7 @@ export interface DryRunResult {
   readonly timers: readonly DryRunTimer[]
   readonly reads: readonly DryRunCall[]
   readonly writes: readonly DryRunCall[]
+  readonly completions?: readonly DryRunCompletion[]
 }
 
 /**
@@ -797,6 +839,19 @@ export interface DryRunCall {
   readonly params: Record<string, unknown>
   readonly outcomes?: readonly string[]
   readonly outcome?: string
+}
+
+/**
+ * One group step of a dry run (AS-7, I7): its policy, how many approvals it needs, who decides,
+ * and whether too few people resolve, so that a live run would put the task in the Unroutable
+ * queue (I10).
+ */
+export interface DryRunCompletion {
+  readonly step: string
+  readonly completion: Completion
+  readonly required: number
+  readonly deciders: readonly ActorId[]
+  readonly unroutable: boolean
 }
 
 /**
@@ -917,6 +972,8 @@ export interface InboxItem {
   readonly holder?: ActorId
   readonly dueAt?: number
   readonly lastActivityAt?: number
+  readonly required?: number
+  readonly approvals?: number
   readonly names?: Readonly<Record<string, string>>
 }
 
