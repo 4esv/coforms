@@ -507,20 +507,35 @@ function canDecide(actor: ActorId, instance: ProjectedInstance): boolean {
 
 /**
  * The tracker as one actor may read it (VT-2, VT-3, I8). The comment of a
- * decision is a note on its step, so it follows the rule of the notes.
+ * decision and the comment that sent a step back are notes on their step, so
+ * they follow the rule of the notes: the starter reads the state of a step
+ * that went back between the others, and not what they wrote to each other
+ * (S14).
  */
 function readableTracker(
   actor: ActorId,
   instance: ProjectedInstance,
   context: StatusContext
 ): readonly TrackerStep[] {
-  return trackerOf(instance, context.definition, context.log).map((step) => {
+  const { starter } = instance
+  const notes = visibleNotes(
+    actor,
+    instanceNotes(context.log, instance.instanceId),
+    context,
+    starter
+  )
+  return trackerOf(instance, context.definition, context.log).map((tracked) => {
+    const { comment: reason, ...bare } = tracked
+    const readable =
+      reason === undefined ||
+      notes.some((note) => note.step === tracked.key && note.comment === reason)
+    const step = readable ? tracked : bare
     if (step.decisions === undefined) return step
     const decisions = step.decisions.map((decision) => {
       const { comment, ...rest } = decision
       if (comment === undefined) return decision
       const note = { step: step.key, actor: decision.actor, comment }
-      return visibleNotes(actor, [note], context, instance.starter).length > 0 ? decision : rest
+      return visibleNotes(actor, [note], context, starter).length > 0 ? decision : rest
     })
     return { ...step, decisions }
   })

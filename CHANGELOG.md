@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- The tracker no longer shows the requester what an approver wrote when they returned a step to another approver. The comment follows the rule of the notes, as the comment of a decision does; the requester still reads that the step went back, and the reason when it comes back to them (S14, VT-3, I8).
 - The history of a request says why a task was taken over. The event names its reason `why`, and the timeline did not read it (VT-5, AS-3, S10).
 - A read-only field of the request form keeps the value the server set on it through a submit, and a start or a draft edit cannot write it (FM-3, FM-6).
 - A `field:` target reads the values the submit or the completion records: a person named at a completion receives the next step, and a draft value of a later step picks nobody (AS-1, FM-3, FM-7).
