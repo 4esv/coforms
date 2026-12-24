@@ -1,0 +1,58 @@
+$ docker stop $(docker ps -q)
+2b8bd414ac75
+
+[0]
+$ docker compose -f deploy/compose.yaml up -d --wait postgres keycloak mailpit 2>&1 | tail -5
+ Container coforms-postgres-1 Waiting 
+ Container coforms-keycloak-1 Waiting 
+ Container coforms-mailpit-1 Healthy 
+ Container coforms-postgres-1 Healthy 
+ Container coforms-keycloak-1 Healthy 
+
+[0]
+$ pnpm exec vitest run --project integration integration/sharing-diff.test.ts integration/interface.test.ts integration/tracker.test.ts integration/realtime-ui.test.ts integration/pdf.test.ts integration/mail.test.ts integration/timeline.test.ts integration/send-back.test.ts
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.3 [39m[90m/home/runner/work/coforms/coforms[39m
+
+ [32m✓[39m [30m[45m integration [49m[39m integration/interface.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 23043[2mms[22m[39m
+   [33m[2m✓[22m[39m #224 a person signs in, builds a flow, publishes it and opens the form[33m 2768[2mms[22m[39m
+   [33m[2m✓[22m[39m #226 a person fills, claims, approves and reads the three inbox tabs[33m 6315[2mms[22m[39m
+   [33m[2m✓[22m[39m #228 an administrator creates a second user who claims and approves[33m 6088[2mms[22m[39m
+   [33m[2m✓[22m[39m #232 a requester added as a starter starts and submits a published flow[33m 5699[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/mail.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 23680[2mms[22m[39m
+   [33m[2m✓[22m[39m #240 I2 I4 the submit projects one queued assignment row with the recipient and link[33m 409[2mms[22m[39m
+   [33m[2m✓[22m[39m #240 SE-1 SE-2 the worker sends the assignment email through Mailpit[33m 1949[2mms[22m[39m
+   [33m[2m✓[22m[39m #240 I3 I4 a rebuild keeps the delivery status and a second pass sends no duplicate[33m 3848[2mms[22m[39m
+   [33m[2m✓[22m[39m #240 SE-2 a send back delivers its own template[33m 2126[2mms[22m[39m
+   [33m[2m✓[22m[39m #240 SE-2 a withdrawal delivers the withdrawn-or-cancelled template[33m 1974[2mms[22m[39m
+   [33m[2m✓[22m[39m #240 SE-1 a missing SMTP configuration leaves the outbox queued and the worker alive[33m 3674[2mms[22m[39m
+   [33m[2m✓[22m[39m #240 SE-1 a refused connection records the attempt, the error and the backoff[33m 2660[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 SE-1 a flow owner sends a delivered message again, and the page shows each message[33m 3294[2mms[22m[39m
+   [33m[2m✓[22m[39m #269 SE-2 the templates page shows each event type with its variables and a preview[33m 1102[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/tracker.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 7356[2mms[22m[39m
+   [33m[2m✓[22m[39m #244 VT-2 the demo request instance shows the tracker in Chromium[33m 1612[2mms[22m[39m
+   [33m[2m✓[22m[39m #250 VT-2 the tracker and the inbox show the relative due label in Chromium[33m 1707[2mms[22m[39m
+   [33m[2m✓[22m[39m #244 I4 a rebuild reproduces the tracker from the log[33m 794[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/sharing-diff.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 6748[2mms[22m[39m
+   [33m[2m✓[22m[39m #264 S02 a preset grants scopes only, the panel answers who can approve, and Jordan is offered Send back alone[33m 2732[2mms[22m[39m
+   [33m[2m✓[22m[39m #264 S03 Priya and Dana edit the same draft at the same time, nobody is blocked, and the diff names each author[33m 746[2mms[22m[39m
+   [33m[2m✓[22m[39m #264 S04 Dana publishes a new required field while Sam has a draft open: his form says so, and the diff shows the field[33m 1723[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/timeline.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 5084[2mms[22m[39m
+   [33m[2m✓[22m[39m #246 S15 WF-3 a send back enters the timeline and moves the tracker times[33m 987[2mms[22m[39m
+   [33m[2m✓[22m[39m #246 S15 VT-5 Chromium shows the timeline, the tracker times and the toggle[33m 1233[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/pdf.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 6396[2mms[22m[39m
+   [33m[2m✓[22m[39m #OU-1 coforms admin rebuild leaves the PDF content the same[33m 817[2mms[22m[39m
+   [33m[2m✓[22m[39m #OU-1 the instance page offers the generated PDF URL in Chromium[33m 1134[2mms[22m[39m
+   [33m[2m✓[22m[39m #OU-1 a cleared seed instance answers 404[33m 1195[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/send-back.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 7220[2mms[22m[39m
+   [33m[2m✓[22m[39m #236 S11 the holder sends the advisor task back, the requester resubmits, and the advisor approves[33m 4826[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m integration/realtime-ui.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 5312[2mms[22m[39m
+   [33m[2m✓[22m[39m #260 RT-1 RT-2 the page shows Live, names the other viewer, and re-reads a change made elsewhere[33m 2664[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m8 passed[39m[22m[90m (8)[39m
+[2m      Tests [22m [1m[32m37 passed[39m[22m[90m (37)[39m
+[2m   Start at [22m 15:49:50
+[2m   Duration [22m 88.39s[2m (tests 97%, import 3%)[22m
+
+
+[0]
