@@ -271,7 +271,7 @@
   background: var(--action-soft);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (min-width: 1000px) {
   .talk-start {
     opacity: 0;
   }
