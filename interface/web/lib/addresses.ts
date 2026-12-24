@@ -27,9 +27,13 @@ export const to = {
   people: (id?: string): string => (id === undefined ? '/people' : `/people/${part(id)}`),
   groups: (): string => '/groups',
   access: (): string => '/access',
-  connections: (): string => '/connections',
+  connections: (name?: string): string =>
+    name === undefined ? '/connections' : `/connections/${part(name)}`,
   email: (): string => '/email',
-  audit: (): string => '/audit',
+  audit: (query: Readonly<Record<string, string>> = {}): string => {
+    const search = new URLSearchParams(query)
+    return search.size === 0 ? '/audit' : `/audit?${search}`
+  },
   preferences: (): string => '/preferences',
 } as const
 
