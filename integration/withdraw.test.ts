@@ -264,7 +264,8 @@ test('#238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log k
   await samPage.click('[data-withdraw]')
   await samPage.locator('[data-close][data-withdrawal="withdrawn"]').waitFor({ timeout: 30_000 })
   expect(await samPage.textContent('.close h2')).toBe('Withdrawn')
-  expect(await samPage.textContent('[data-close-by]')).toContain(sam.id)
+  // The page shows the name; the attribute keeps the principal (VT-3, #290).
+  expect(await samPage.getAttribute('[data-close-by]', 'data-close-by')).toBe(sam.id)
   expect(await samPage.textContent('[data-close-reason]')).toContain(WITHDRAW_REASON)
   await samPage.locator('[data-undo]').waitFor({ timeout: 30_000 })
   expect(await samPage.locator('[data-claim]').count(), 'the form is gone').toBe(0)
@@ -311,7 +312,7 @@ test('#238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log k
   await priyaPage.click('[data-cancel]')
   await priyaPage.locator('[data-close][data-withdrawal="cancelled"]').waitFor({ timeout: 30_000 })
   expect(await priyaPage.textContent('.close h2')).toBe('Cancelled')
-  expect(await priyaPage.textContent('[data-close-by]')).toContain(priya.id)
+  expect(await priyaPage.getAttribute('[data-close-by]', 'data-close-by')).toBe(priya.id)
   expect(await priyaPage.textContent('[data-close-reason]')).toContain(CANCEL_REASON)
   await priyaPage.locator('[data-undo]').waitFor({ timeout: 30_000 })
 

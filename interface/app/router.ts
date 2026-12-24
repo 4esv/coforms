@@ -19,7 +19,11 @@ const browser: Navigation = {
   url: () => new URL(location.href),
   push: (url) => history.pushState(null, '', url),
   replace: (url) => history.replaceState(null, '', url),
-  leave: (href) => location.assign(href),
+  leave: (href) => {
+    // An assignment to the same address with a fragment would only scroll.
+    if (new URL(href, location.href).href === location.href) location.reload()
+    else location.assign(href)
+  },
   listen: (moved) => window.addEventListener('popstate', moved),
 }
 
