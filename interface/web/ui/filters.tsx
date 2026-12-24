@@ -288,7 +288,7 @@ export function FilterBar(props: {
               />
             </>
           )}
-          {props.lead === undefined ? (
+          {possible.length === 0 && props.extra === undefined ? null : props.lead === undefined ? (
             <Button
               label={label}
               icon={<Icon icon={FilterIcon} size="sm" />}
