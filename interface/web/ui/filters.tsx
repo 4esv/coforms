@@ -2,7 +2,11 @@
 // else, so a link opens the same list and Back takes a filter off again.
 
 import { Button } from '@astryxdesign/core/Button'
+import { DateRangeInput } from '@astryxdesign/core/DateRangeInput'
 import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { MultiSelector } from '@astryxdesign/core/MultiSelector'
+import { Popover } from '@astryxdesign/core/Popover'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -68,6 +72,9 @@ export function ViewTabs(props: {
   )
 }
 
+/** Several values of one filter, as the address holds them. */
+const listOf = (value: string): string[] => value.split(',').filter((part) => part !== '')
+
 /** One filter with a list of choices. An empty value means any. */
 export interface ChoiceFilter {
   readonly key: string
@@ -76,6 +83,128 @@ export interface ChoiceFilter {
   readonly options: readonly { readonly value: string; readonly label: string }[]
   /** Absent while it makes no sense, as a step without a form. */
   readonly shown?: boolean
+  /** Several choices at once; the value holds them with commas between. */
+  readonly many?: boolean
+  /** Behind "More filters" as long as it is not set. */
+  readonly more?: boolean
+  /** Also a range of days that the person picks: the value is `2026-12-01..2026-12-12`. */
+  readonly days?: boolean
+}
+
+const RANGE = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/
+const CUSTOM = 'custom'
+
+/** A range of days in words: "Dec 1 – Dec 12". */
+export function rangeWords(value: string, locale?: string): string | undefined {
+  const range = RANGE.exec(value)
+  if (range === null) return undefined
+  const day = (text = ''): string =>
+    new Date(`${text}T12:00:00`).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+  return range[1] === range[2] ? day(range[1]) : `${day(range[1])} – ${day(range[2])}`
+}
+
+/** One filter: a chip that says its value, or a field with its label in a sheet. */
+function FilterControl(props: {
+  readonly filter: ChoiceFilter
+  readonly look: 'chip' | 'field'
+  readonly onChange: (value: string) => void
+}): ReactNode {
+  const { filter, look, onChange } = props
+  const [picking, setPicking] = useState(false)
+  const chip = look === 'chip'
+  const shared = {
+    label: filter.label,
+    isLabelHidden: chip,
+    size: chip ? ('sm' as const) : ('md' as const),
+    ...(chip ? { variant: 'secondary' as const } : {}),
+    placeholder: chip ? filter.label : 'Any',
+    hasSearch: filter.options.length > 8,
+    hasClear: true as const,
+    'data-filter': filter.key,
+  }
+  if (filter.many === true) {
+    return (
+      <MultiSelector
+        {...shared}
+        value={listOf(filter.value)}
+        onChange={(values: string[]) => onChange(values.join(','))}
+        triggerDisplay="labels"
+        formatValue={(items) => {
+          const words =
+            items.length > 2 ? `${items.length}` : items.map((item) => item.label).join(', ')
+          return chip ? `${filter.label}: ${words}` : words
+        }}
+        options={filter.options.map((option) => ({ ...option }))}
+      />
+    )
+  }
+  const picked = filter.days === true ? rangeWords(filter.value) : undefined
+  const known = filter.options.some((option) => option.value === filter.value)
+  const options = [
+    ...filter.options.map((option) => ({ ...option })),
+    ...(picked === undefined ? [] : [{ value: filter.value, label: picked }]),
+    // A link can name what is not there any more; the chip says so and can go.
+    ...(filter.value === '' || known || picked !== undefined
+      ? []
+      : [{ value: filter.value, label: `${filter.value} (removed)` }]),
+    ...(filter.days === true ? [{ value: CUSTOM, label: 'Choose days' }] : []),
+  ]
+  return (
+    <>
+      <Selector
+        {...shared}
+        value={filter.value === '' ? null : filter.value}
+        onChange={(value: string | null) =>
+          value === CUSTOM ? setPicking(true) : onChange(value ?? '')
+        }
+        options={options}
+        {...(chip
+          ? {
+              renderValue: (option: { readonly label?: ReactNode }) => (
+                <span className="truncate">{`${filter.label}: ${String(option.label ?? '')}`}</span>
+              ),
+            }
+          : {})}
+      />
+      {picking ? (
+        <DaysDialog
+          title={filter.label}
+          value={filter.value}
+          onClose={() => setPicking(false)}
+          onChange={onChange}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function DaysDialog(props: {
+  readonly title: string
+  readonly value: string
+  readonly onClose: () => void
+  readonly onChange: (value: string) => void
+}): ReactNode {
+  type Days = Parameters<typeof DateRangeInput>[0]['value']
+  const held = RANGE.exec(props.value)
+  const [days, setDays] = useState<Days>(
+    held === null ? null : ({ start: held[1], end: held[2] } as Days)
+  )
+  return (
+    <ActionDialog
+      open
+      title={props.title}
+      onClose={props.onClose}
+      action={{
+        label: 'Show these days',
+        disabled: days === null,
+        onAction: () => {
+          if (days !== null) props.onChange(`${days.start}..${days.end}`)
+        },
+      }}
+    >
+      <DateRangeInput label="First and last day" value={days} onChange={setDays} width="100%" />
+    </ActionDialog>
+  )
 }
 
 /**
@@ -92,63 +221,130 @@ export function FilterBar(props: {
   readonly onFilter: (key: string, value: string) => void
   readonly onClear: () => void
   readonly end?: ReactNode
+  /** A filter that is no list of choices: it stands after the others. */
+  readonly extra?: ReactNode
+  /** Whether that one is set. */
+  readonly extraSet?: boolean
+  /** On a phone, in the place of the search field: the views. The search is then behind its icon. */
+  readonly lead?: ReactNode
+  /** On a phone, after the filters. */
+  readonly phoneEnd?: ReactNode
 }): ReactNode {
   const { filters } = props
   const phone = usePhone()
   const [open, setOpen] = useState(false)
-  const set = filters.filter((filter) => filter.value !== '').length
-  const choices = filters
-    .filter((filter) => filter.shown !== false)
-    .map((filter) => (
-      <Selector
-        key={filter.key}
-        label={filter.label}
-        isLabelHidden={!phone}
-        size={phone ? 'md' : 'sm'}
-        {...(phone
-          ? {}
-          : { variant: filter.value === '' ? ('ghost' as const) : ('secondary' as const) })}
-        value={filter.value === '' ? null : filter.value}
-        placeholder={phone ? 'Any' : filter.label}
-        hasClear
-        hasSearch={filter.options.length > 8}
-        onChange={(value: string | null) => props.onFilter(filter.key, value ?? '')}
-        options={filter.options.map((option) => ({ ...option }))}
-        data-filter={filter.key}
-      />
-    ))
-  return (
-    <search className={css.bar}>
+  const [more, setMore] = useState(false)
+  const [searching, setSearching] = useState(props.search.value !== '')
+  const possible = filters.filter((filter) => filter.shown !== false)
+  const set =
+    possible.filter((filter) => filter.value !== '').length + (props.extraSet === true ? 1 : 0)
+  const control = (filter: ChoiceFilter, look: 'chip' | 'field'): ReactNode => (
+    <FilterControl
+      key={filter.key}
+      filter={filter}
+      look={look}
+      onChange={(value) => props.onFilter(filter.key, value)}
+    />
+  )
+  useShortcut(
+    { keys: 'f', label: 'Filters', group: 'List' },
+    () => {
+      if (phone) setOpen(true)
+      else bar.current?.querySelector<HTMLElement>('[data-filter]')?.click()
+    },
+    { when: possible.length > 0 }
+  )
+  const bar = useRef<HTMLElement>(null)
+  if (phone) {
+    const field = (
       <div className={css.search}>
-        <SearchField {...props.search} size={phone ? 'md' : 'sm'} />
+        <SearchField {...props.search} size="md" focused={props.lead !== undefined && searching} />
       </div>
-      {phone ? (
-        <>
-          <Button
-            label={set === 0 ? 'Filters' : `Filters (${set})`}
-            icon={<Icon icon={FilterIcon} size="sm" />}
-            onClick={() => setOpen(true)}
-          />
-          <ActionDialog
-            open={open}
-            title="Filters"
-            onClose={() => setOpen(false)}
-            action={{ label: 'Show', onAction: () => setOpen(false) }}
-            cancelLabel="Clear"
-            onCancel={props.onClear}
-          >
-            {choices}
-          </ActionDialog>
-        </>
-      ) : (
-        <>
-          {choices}
-          {set === 0 && props.search.value === '' ? null : (
-            <Button label="Clear" size="sm" variant="ghost" onClick={props.onClear} />
+    )
+    const label = set === 0 ? 'Filters' : `Filters (${set})`
+    return (
+      <search ref={bar} className={css.phone}>
+        <div className={css.bar}>
+          {props.lead === undefined ? (
+            field
+          ) : (
+            <>
+              <div className={css.lead}>{props.lead}</div>
+              <IconButton
+                label={searching ? 'Close the search' : 'Search'}
+                variant="secondary"
+                icon={<Icon icon={searching ? 'close' : 'search'} size="sm" />}
+                onClick={() => {
+                  if (searching && props.search.value !== '') props.search.onChange('')
+                  setSearching(!searching)
+                }}
+              />
+            </>
           )}
-          <span className={css.end}>{props.end}</span>
-        </>
+          {props.lead === undefined ? (
+            <Button
+              label={label}
+              icon={<Icon icon={FilterIcon} size="sm" />}
+              onClick={() => setOpen(true)}
+              data-filters=""
+            />
+          ) : (
+            <span className={css.iconWithCount}>
+              <IconButton
+                label={label}
+                variant="secondary"
+                icon={<Icon icon={FilterIcon} size="sm" />}
+                onClick={() => setOpen(true)}
+                data-filters=""
+              />
+              {set === 0 ? null : <span className={css.set}>{set}</span>}
+            </span>
+          )}
+          {props.phoneEnd}
+        </div>
+        {props.lead !== undefined && searching ? <div className={css.bar}>{field}</div> : null}
+        <ActionDialog
+          open={open}
+          title="Filters"
+          onClose={() => setOpen(false)}
+          action={{ label: 'Show', onAction: () => setOpen(false) }}
+          cancelLabel="Clear"
+          onCancel={props.onClear}
+        >
+          {possible.map((filter) => control(filter, 'field'))}
+          {props.extra}
+        </ActionDialog>
+      </search>
+    )
+  }
+  const behind = possible.filter((filter) => filter.more === true)
+  return (
+    <search ref={bar} className={css.bar}>
+      <div className={css.search}>
+        <SearchField {...props.search} size="sm" />
+      </div>
+      {possible
+        .filter((filter) => filter.more !== true || filter.value !== '')
+        .map((filter) => control(filter, 'chip'))}
+      {props.extra}
+      {behind.length === 0 ? null : (
+        <Popover
+          label="More filters"
+          isOpen={more}
+          onOpenChange={setMore}
+          width={300}
+          padding={4}
+          content={
+            <div className={css.more}>{behind.map((filter) => control(filter, 'field'))}</div>
+          }
+        >
+          <Button label="More filters" size="sm" variant="secondary" data-more-filters="" />
+        </Popover>
       )}
+      {set === 0 && props.search.value === '' ? null : (
+        <Button label="Clear" size="sm" variant="ghost" onClick={props.onClear} />
+      )}
+      <span className={css.end}>{props.end}</span>
     </search>
   )
 }
@@ -156,6 +352,8 @@ export function FilterBar(props: {
 /** A search that writes the address after a pause, and at once on Enter. `/` goes to it. */
 function SearchField(props: {
   readonly size: 'sm' | 'md'
+  /** It has the focus when it comes, because somebody asked for it. */
+  readonly focused?: boolean
   readonly label: string
   readonly value: string
   readonly onChange: (text: string) => void
@@ -179,6 +377,10 @@ function SearchField(props: {
     }, 300)
     return () => clearTimeout(timer)
   }, [text])
+  const { focused = false } = props
+  useEffect(() => {
+    if (focused) input.current?.focus()
+  }, [focused])
   useShortcut({ keys: '/', label: 'Search in the page', group: 'List' }, () =>
     input.current?.focus()
   )
