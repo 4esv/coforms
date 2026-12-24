@@ -171,7 +171,8 @@ export function answers(
               typeof body !== 'string' ||
               body.length > 24 ||
               label(field).length > 40 ||
-              field.control === 'long-text'
+              field.control === 'long-text' ||
+              field.control === 'file'
             return h(
               'div',
               { class: long ? 'answer-long' : '', dataset: { fieldRow: field.key } },

@@ -1242,6 +1242,11 @@ main:focus {
   transform: rotate(45deg);
 }
 
+/* The note about the star belongs to the form below it. */
+.outline + .small {
+  margin-top: -14px;
+}
+
 /* The form of a step. */
 .form-section {
   display: grid;
@@ -1412,6 +1417,12 @@ main:focus {
   grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
   gap: 12px 16px;
   margin: 0;
+}
+
+@media (min-width: 600px) {
+  .answers {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
 }
 
 .answer-long {
