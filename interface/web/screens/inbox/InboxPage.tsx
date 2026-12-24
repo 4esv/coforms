@@ -24,6 +24,7 @@ import { to } from '../../lib/addresses.js'
 import { usePref } from '../../lib/prefs.js'
 import { type ScreenProps, useSearch } from '../../lib/router.js'
 import { useShortcut } from '../../lib/shortcuts.js'
+import { writeTrail } from '../../lib/trail.js'
 import { count, humanize, outcomePast } from '../../lib/words.js'
 import { ViewTabs } from '../../ui/filters.js'
 import { EmptyState, ErrorState, Page, PageHeader, TextSkeleton, useSlow } from '../../ui/page.js'
@@ -153,6 +154,16 @@ function Work(props: {
   }, [steady.rows, kept, form])
   const groups = useMemo(() => groupInbox(shown, sort, now), [shown, sort, now])
   const order = useMemo(() => groups.flatMap((group) => group.rows.map((row) => row.id)), [groups])
+  // The page of a request leads back here and offers the next one.
+  useEffect(
+    () =>
+      writeTrail({
+        label: 'Inbox',
+        items: groups.flatMap((group) => group.rows.map((row) => row.number)),
+        href: to.inbox(),
+      }),
+    [groups]
+  )
   const selected = found?.id ?? kept?.id ?? (phone ? wanted : (wanted ?? order[0]))
 
   const select = useCallback(

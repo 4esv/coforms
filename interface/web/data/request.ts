@@ -174,13 +174,18 @@ export function answersOf(view: InstanceView, form: PublishedForm | undefined): 
   const order = new Map(form?.fields.map((field, index) => [field.key, index] as const))
   const shown = new Set(view.visible)
   const named = view.fields.filter((field) => shown.size === 0 || shown.has(field.key))
-  return [...named]
+  // A signature that the read holds is shown also when no step shows its field any more.
+  const known = new Set(view.fields.map((field) => field.key))
+  const alone = (view.signatures ?? [])
+    .filter((signature) => !known.has(signature.field))
+    .map((signature) => ({ key: signature.field, control: 'signature' }) as InstanceField)
+  return [...named, ...alone]
     .sort((a, b) => (order.get(a.key) ?? 1e6) - (order.get(b.key) ?? 1e6))
     .map((field: InstanceField) => {
       const words = form?.fields.find((entry) => entry.key === field.key)
       return {
         key: field.key,
-        label: field.label ?? words?.label ?? field.key,
+        label: field.label ?? words?.label ?? humanize(field.key),
         control: field.control as Control,
         step: words?.step,
         // Who only decides reads no form; the read names the parts of the open step then.

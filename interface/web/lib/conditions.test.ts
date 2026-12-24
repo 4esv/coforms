@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conditionSentence, skipSentence } from './conditions.js'
+import { conditionSentence, notNeeded, skipSentence } from './conditions.js'
 
 const fields = new Map([
   ['department', { label: 'Department', control: 'select' }],
@@ -125,6 +125,15 @@ describe('why a step was skipped', () => {
     expect(skipSentence({ '<=': [v('cost'), 10000] }, paid, 'en-US')).toBe(
       'Only when Cost is over $10,000'
     )
+  })
+
+  it('reads as the reason of a step that was not needed', () => {
+    const fields = new Map([['total', { label: 'Total', control: 'money', currency: 'USD' }]])
+    expect(notNeeded({ '<=': [v('total'), 5000] }, fields, 'en-US')).toBe(
+      'Not needed: only when Total is over $5,000'
+    )
+    expect(notNeeded({ ts: 'x', label: 'Small orders' }, fields)).toBe('Not needed: Small orders')
+    expect(notNeeded(undefined, fields)).toBe('Not needed')
   })
 
   it('uses the label of a TypeScript rule', () => {

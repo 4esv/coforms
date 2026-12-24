@@ -231,6 +231,7 @@ export default function RequestsPage(): ReactNode {
     writeTrail({
       label: saved?.name ?? (narrowed ? 'Requests' : (view?.label ?? 'Requests')),
       items: (rows ?? []).map((row) => row.number),
+      href: `${window.location.pathname}${window.location.search}`,
     })
   const filters = useFilters(filter, {
     forms: (forms.data ?? []).map((form) => ({

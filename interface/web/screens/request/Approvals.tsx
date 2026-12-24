@@ -8,7 +8,7 @@ import { groupOf } from '../../../app/format.js'
 import type { InstanceView, TimelineEntry, TrackerStep } from '../../../client/client.js'
 import type { PublishedForm } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
-import { skipSentence } from '../../lib/conditions.js'
+import { notNeeded } from '../../lib/conditions.js'
 import { usePeople } from '../../lib/session.js'
 import { count, humanize, outcomePast, refuses, returns } from '../../lib/words.js'
 import { Person, When } from '../../ui/status.js'
@@ -78,11 +78,11 @@ export function Approvals(props: {
                   className={css.quiet}
                   title={run.map((one) => stepName(view, one.key)).join(', ')}
                 >
-                  {`${count(run.length, 'step')} skipped`}
+                  {`${count(run.length, 'step')} not needed`}
                 </span>
                 <Button
                   label="Show"
-                  aria-label={`Show the ${run.length} skipped steps`}
+                  aria-label={`Show the ${run.length} steps that were not needed`}
                   size="sm"
                   variant="ghost"
                   onClick={() => setUnfolded(true)}
@@ -110,7 +110,7 @@ export function Approvals(props: {
     const group = groupOf(step)
     const outcome =
       look === 'skipped'
-        ? 'Skipped'
+        ? ''
         : look === 'current'
           ? group === undefined
             ? view.status.queue !== undefined
@@ -213,8 +213,10 @@ export function Approvals(props: {
           {compact || words === undefined || group !== undefined ? null : (
             <blockquote>{words}</blockquote>
           )}
-          {look === 'skipped' && step.condition !== undefined && !compact ? (
-            <p className={css.quiet}>{skipSentence(step.condition, fields)}</p>
+          {look === 'skipped' ? (
+            <p className={css.quiet}>
+              {compact ? 'Not needed' : notNeeded(step.condition, fields)}
+            </p>
           ) : null}
           {look !== 'current' || compact ? null : (
             <>

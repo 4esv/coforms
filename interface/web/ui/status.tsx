@@ -9,7 +9,14 @@ import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { type ReactNode, useSyncExternalStore } from 'react'
 import { useSession } from '../lib/session.js'
 import { currentTime } from '../lib/sources.js'
-import { dueWords, exactTime, type StatusWords, shortDate, type Tone } from '../lib/words.js'
+import {
+  dueWords,
+  exactTime,
+  inSentence,
+  type StatusWords,
+  shortDate,
+  type Tone,
+} from '../lib/words.js'
 import css from './status.module.css'
 
 /** A state with its words and tone: that of a request, or of a form, a connection, an email. */
@@ -118,10 +125,7 @@ export function Due(props: {
   if (props.over === true) return <When at={props.at} />
   const words = dueWords(props.at, now)
   const { tone } = words
-  const text =
-    props.inline === true
-      ? words.text.replace(/^(Today|Tomorrow)/, (day) => day.toLowerCase())
-      : words.text
+  const text = props.inline === true ? inSentence(words.text) : words.text
   return (
     <Tooltip content={exactTime(props.at)}>
       <time

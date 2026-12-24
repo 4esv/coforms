@@ -1,18 +1,19 @@
-// One notification, the same in the bell and on the page: what happened, which
-// request, when, and whether it was read, told by a dot, the weight and a word.
+// What happened on one request, the same in the bell and on the page: the
+// request, the newest event, the ones before it, and whether it was read, told
+// by a dot, the weight and a word.
 
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import type { ComponentType, ReactNode, SVGProps } from 'react'
+import { type ComponentType, type ReactNode, type SVGProps, useState } from 'react'
 import {
   addressOfNote,
   markRead,
-  type Notification,
+  type NoteGroup,
   notificationWords,
 } from '../../data/notifications.js'
 import { RouterLink } from '../../lib/router.js'
-import { exactTime, shortDate } from '../../lib/words.js'
+import { count, exactTime, shortDate } from '../../lib/words.js'
 import { CommentIcon, InboxIcon, PersonIcon, UndoIcon } from '../../ui/icons.js'
 import { When } from '../../ui/status.js'
 import css from './notifications.module.css'
@@ -32,14 +33,19 @@ const SIGNS: Readonly<Record<string, ComponentType<SVGProps<SVGSVGElement>> | st
 }
 
 export function NoteRow(props: {
-  readonly note: Notification
+  readonly group: NoteGroup
   readonly onOpen?: () => void
   /** Under the heading of its day, so the row says the time only. */
   readonly dated?: boolean
 }): ReactNode {
-  const { note } = props
-  const unread = !note.read
-  const sign = SIGNS[note.kind] ?? 'info'
+  const { group } = props
+  const { request, unread } = group
+  const [note, ...earlier] = group.notes
+  const [open, setOpen] = useState(false)
+  const read = (): void => {
+    const ids = group.notes.filter((one) => !one.read).map((one) => one.id)
+    if (ids.length > 0) void markRead({ ids })
+  }
   return (
     <div className={css.row} data-note={note.kind} data-unread={unread ? '' : undefined}>
       <span className={css.mark}>
@@ -51,8 +57,8 @@ export function NoteRow(props: {
         ) : null}
       </span>
       <span className={css.sign} aria-hidden="true">
-        {note.actor === undefined ? (
-          <Icon icon={sign as 'check'} size="sm" color="secondary" />
+        {note.actor === undefined || note.kind === 'assigned' ? (
+          <Icon icon={(SIGNS[note.kind] ?? 'info') as 'check'} size="sm" color="secondary" />
         ) : (
           <Avatar name={note.actor.displayName} size={24} tooltip={false} alt="" />
         )}
@@ -63,18 +69,36 @@ export function NoteRow(props: {
           className={css.what}
           onClick={() => {
             props.onOpen?.()
-            if (unread) void markRead({ ids: [note.id] })
+            read()
           }}
         >
-          {notificationWords(note)}
+          {request.subject}
         </RouterLink>
         <span className={css.about}>
-          <span className="tnum">{note.request.number}</span>
-          <span className="truncate" title={note.request.subject}>
-            {note.request.subject}
-          </span>
+          <span className="tnum">{request.number}</span>
+          <span>{notificationWords(note)}</span>
         </span>
         {note.comment === undefined ? null : <q className={css.quote}>{note.comment}</q>}
+        {earlier.length === 0 ? null : (
+          <button
+            type="button"
+            className={css.earlier}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? 'Hide earlier' : count(earlier.length, 'earlier notification')}
+          </button>
+        )}
+        {open ? (
+          <ul className={css.before}>
+            {earlier.map((one) => (
+              <li key={one.id}>
+                <span>{notificationWords(one)}</span>
+                <When at={one.at} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       <span className={css.when}>
         {props.dated === true ? (
@@ -88,12 +112,12 @@ export function NoteRow(props: {
       <span className={css.act}>
         {unread ? (
           <IconButton
-            label={`Mark as read: ${note.request.number}`}
+            label={`Mark as read: ${request.number}`}
             tooltip="Mark as read"
             variant="ghost"
             size="sm"
             icon={<Icon icon="check" size="sm" />}
-            onClick={() => void markRead({ ids: [note.id] })}
+            onClick={read}
           />
         ) : null}
       </span>

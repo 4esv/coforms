@@ -228,6 +228,10 @@ export function dueWords(dueAt: number, now: number): DueWords {
   return { text, tone: days === 0 ? 'warning' : 'neutral' }
 }
 
+/** A due time after other words: "Due today, 4:54 PM". */
+export const inSentence = (due: string): string =>
+  due.replace(/^(Today|Tomorrow)/, (day) => day.toLowerCase())
+
 /** An amount: "$4,345" or "$84.50" when the form names a currency, else two decimals alone. */
 export function amount(
   value: number,

@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest'
-import { addressOfNote, byDay, type Notification, notificationWords } from './notifications.js'
+import {
+  addressOfNote,
+  byDay,
+  byRequest,
+  isNews,
+  type Notification,
+  notificationWords,
+} from './notifications.js'
 
 // VT-11: what a notification says, where it leads and under which day it stands.
 
@@ -18,7 +25,18 @@ test('VT-11 a notification says who did what, and never a raw kind', () => {
   expect(notificationWords(note({ step: 'budget_check' }))).toBe('Assigned to you at Budget check')
   expect(
     notificationWords(note({ kind: 'decided', outcome: 'approve', step: 'legal', actor }))
-  ).toBe('Approved at Legal by Omar Reyes')
+  ).toBe('Omar Reyes approved Legal')
+  expect(
+    notificationWords(
+      note({
+        kind: 'decided',
+        outcome: 'conditions',
+        outcomeLabel: 'Approve with conditions',
+        step: 'legal',
+        actor,
+      })
+    )
+  ).toBe('Omar Reyes approved Legal with conditions')
   expect(notificationWords(note({ kind: 'returned', actor }))).toBe(
     'Omar Reyes returned it for changes'
   )
@@ -44,4 +62,20 @@ test('VT-11 the days follow each other, with words for the two nearest', () => {
   expect(days.map((day) => day.items.map((one) => one.id))).toEqual([['a', 'b'], ['c'], ['d']])
   expect(days.slice(0, 2).map((day) => day.label)).toEqual(['Today', 'Yesterday'])
   expect(days[2]?.label).toContain('2025')
+})
+
+test('VT-11 one request is one entry, and work that waits is counted by the Inbox', () => {
+  const other = { ...note({}).request, id: 'r2' }
+  const groups = byRequest([
+    note({ id: 'a', at: 9, kind: 'reminder' }),
+    note({ id: 'b', at: 8, kind: 'decided', request: other }),
+    note({ id: 'c', at: 7, kind: 'mentioned' }),
+    note({ id: 'd', at: 6, kind: 'assigned', request: { ...other, id: 'r3' } }),
+  ])
+  expect(groups.map((group) => [group.id, group.at, group.unread])).toEqual([
+    ['r1', 9, true],
+    ['r2', 8, true],
+    ['r3', 6, false],
+  ])
+  expect(isNews(note({ kind: 'mentioned', read: true }))).toBe(false)
 })

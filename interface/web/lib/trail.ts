@@ -10,13 +10,15 @@ export interface Trail {
   readonly label: string
   /** The numbers of the requests in the order of the list. */
   readonly items: readonly string[]
+  /** The address of the list, with its filters, for the way back. */
+  readonly href?: string
 }
 
 export function writeTrail(trail: Trail): void {
   try {
     window.sessionStorage.setItem(
       KEY,
-      JSON.stringify({ label: trail.label, items: trail.items.slice(0, MOST) })
+      JSON.stringify({ ...trail, items: trail.items.slice(0, MOST) })
     )
   } catch {
     // Without storage the page falls back to the inbox.

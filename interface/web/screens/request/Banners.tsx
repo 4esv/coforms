@@ -4,6 +4,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import type { ReactNode } from 'react'
 import type { InstanceView } from '../../../client/client.js'
+import { list } from '../../lib/conditions.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { count, exactTime, humanize, outcomePast } from '../../lib/words.js'
@@ -16,6 +17,7 @@ export function Banners(props: {
   readonly view: InstanceView
   readonly act: Act
   readonly revisions: readonly Revision[]
+  readonly labelOf: (field: string) => string
   readonly onShow: (panel: PanelKey) => void
 }): ReactNode {
   const { view, act, revisions } = props
@@ -82,7 +84,9 @@ export function Banners(props: {
         status="error"
         title={`No assignee for ${stepName(view, status.currentStep ?? 'this step')}`}
         description={
-          view.canReassign ? 'Reassign the step to go on.' : 'The owner of the form was told.'
+          view.canReassign
+            ? 'Choose Reassign under More actions to name a person.'
+            : 'The owner of the form was told by email and can assign it.'
         }
       />
     )
@@ -100,13 +104,18 @@ export function Banners(props: {
   }
   const last = revisions.at(-1)
   if (last !== undefined && view.status.currentStep !== undefined) {
+    const readable = new Set(view.fields.map((field) => field.key))
+    const names = last.changes
+      .filter((change) => readable.has(change.key))
+      .map((change) => change.key)
+    const shown = names.slice(0, 3).map(props.labelOf)
+    const more = names.length - shown.length
     banners.push(
       <Banner
         key="changed"
         container="section"
         status="info"
-        title={`Version ${last.version}: ${last.changes.length === 0 ? 'no answers changed' : `${count(last.changes.length, 'answer')} changed`} after ${last.returned.by === undefined ? 'a return' : `${who(last.returned.by)} returned it`}`}
-        {...(last.returned.comment === undefined ? {} : { description: last.returned.comment })}
+        title={`${names.length === 0 ? 'No answers changed' : `${count(names.length, 'answer')} changed`} after ${last.returned.by === undefined ? 'the last return' : `${who(last.returned.by)} returned it`}${names.length === 0 ? '' : `: ${list(more > 0 ? [...shown, `${more} more`] : shown)}`}`}
         endContent={
           <Button label="Show changes" size="sm" onClick={() => props.onShow('activity')} />
         }

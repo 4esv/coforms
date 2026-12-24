@@ -8,7 +8,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { type ReactNode, useState } from 'react'
-import { markRead, useNotifications, useUnread } from '../data/notifications.js'
+import { byRequest, isNews, markRead, useNotifications, useUnread } from '../data/notifications.js'
 import { to } from '../lib/addresses.js'
 import { changedRequest } from '../lib/intents.js'
 import { useLive } from '../lib/live.js'
@@ -36,8 +36,10 @@ export function Notifications(): ReactNode {
   })
   const list = useNotifications({ unread: show === 'unread', kind: '' }, SHOWN, open)
   const items = list.data?.items
+  const groups = byRequest((items ?? []).filter((note) => show === 'all' || isNews(note)))
   const close = (): void => setOpenAt(undefined)
-  const label = unread === 0 ? 'Notifications' : count(unread, 'unread notification')
+  const label =
+    unread === 0 ? 'Notifications' : `Notifications: news on ${count(unread, 'request')}`
   return (
     <Popover
       isOpen={open}
@@ -94,16 +96,16 @@ export function Notifications(): ReactNode {
                   <TextSkeleton lines={6} />
                 </div>
               )
-            ) : items.length === 0 ? (
+            ) : groups.length === 0 ? (
               <EmptyState
                 compact
                 title={show === 'unread' ? 'No unread notifications' : 'No notifications'}
               />
             ) : (
               <ul className={css.rows}>
-                {items.map((note) => (
-                  <li key={note.id}>
-                    <NoteRow note={note} onOpen={close} />
+                {groups.map((group) => (
+                  <li key={group.id}>
+                    <NoteRow group={group} onOpen={close} />
                   </li>
                 ))}
               </ul>
