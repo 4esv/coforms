@@ -19,8 +19,7 @@ export function statusLine(view: InstanceView): string {
     const { ended } = view
     if (ended === undefined) return `Done: all ${total} steps completed.`
     const who = ended.by === undefined ? '' : ` by ${nameOf(ended.by, view.names)}`
-    const why = ended.comment === undefined ? '' : `: ${ended.comment}`
-    return `${resultLabel(ended.result)}${who} at ${humanize(ended.step)}${why}`
+    return `${resultLabel(ended.result)}${who} at ${humanize(ended.step)}.`
   }
   if (status.state === 'withdrawn' || status.state === 'cancelled') {
     const who = view.closedBy === undefined ? '' : ` by ${nameOf(view.closedBy, view.names)}`
