@@ -145,6 +145,23 @@ export function splitKey(returnTo: string): { readonly key?: string; readonly re
   return { key, returnTo: `${url.pathname}${url.search}${url.hash}` }
 }
 
+/**
+ * Take the key out of the link of a first visit before the page loads. No file
+ * of the page is then asked for with the key in its Referer, and the page never
+ * holds it. Mount this before the interface, which answers every address.
+ */
+export function mountKeyLink(app: Hono, config: Config): void {
+  if (!isDemo(config) || config.identity.demoKey === '') return
+  app.get('*', async (c, next) => {
+    if (c.req.query('key') === undefined || c.req.path.startsWith('/api/')) return next()
+    const { pathname, search } = new URL(c.req.url)
+    c.header('cache-control', 'no-store')
+    c.header('referrer-policy', 'no-referrer')
+    const returnTo = new URLSearchParams({ returnTo: `${pathname}${search}` })
+    return c.redirect(`/api/v1/auth/login?${returnTo}`, 303)
+  })
+}
+
 /** Serve the choice of a person (ID-7). A server with Keycloak passes every sign-in route on. */
 export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Lent): void {
   const keyCookie = `${config.session.cookieName}_demo_key`

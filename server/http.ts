@@ -180,7 +180,7 @@ import {
   upsertPrincipal,
 } from './db.js'
 import { mountDelivery } from './delivery.js'
-import { demoPeople, mountDemoSignIn } from './demoSignIn.js'
+import { demoPeople, mountDemoSignIn, mountKeyLink } from './demoSignIn.js'
 import {
   checkIdentityProvider,
   claimStore,
@@ -441,6 +441,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // Issue #224: the app and the API share one origin. The interface is
   // registered before the API routes, so `/app/*` and `/client/*` never cover
   // `/api/v1`, `/healthz`, `/readyz` or `/version`.
+  mountKeyLink(app, config)
   mountInterface(app)
 
   /** One session as `GET /api/v1/session` and the demo switch answer it. */

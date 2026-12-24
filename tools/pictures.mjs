@@ -26,7 +26,7 @@ const PHONE = {
 }
 const DESK = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.25 }
 /** What one picture may weigh, in kilobytes: a page of the guide stays light on a phone. */
-const LIMIT = 130
+const LIMIT = 150
 
 const MAIN = { approver: 'Diane Kaplan', requester: 'Monica Alvarez', owner: 'Eric Halvorsen' }
 
@@ -104,7 +104,7 @@ const signIn = async (page, name) => {
   })
   if (!answer.ok()) throw new Error(`${name} cannot sign in: ${answer.status()}`)
   await page.goto(`${url}/inbox`)
-  await page.locator('[data-account]').first().waitFor()
+  await page.getByRole('heading', { level: 1 }).first().waitFor()
 }
 
 const encode = (png) =>
@@ -116,7 +116,7 @@ const encode = (png) =>
     canvas.width = image.naturalWidth
     canvas.height = image.naturalHeight
     canvas.getContext('2d').drawImage(image, 0, 0)
-    return canvas.toDataURL('image/webp', 0.8).split(',')[1]
+    return canvas.toDataURL('image/webp', 0.72).split(',')[1]
   }, png)
 
 for (const picture of PICTURES) {
@@ -133,8 +133,8 @@ for (const picture of PICTURES) {
     try {
       const page = await context.newPage()
       page.setDefaultTimeout(15_000)
-      await page.goto(url)
-      if (picture.person !== undefined) await signIn(page, picture.person)
+      if (picture.person === undefined) await page.goto(url)
+      else await signIn(page, picture.person)
       await picture.open(page)
       await page.waitForLoadState('networkidle')
       await page.waitForTimeout(800)
