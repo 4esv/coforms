@@ -16,7 +16,7 @@ import {
   hasGrant,
   runMigrations,
 } from './db.js'
-import { type AdministratorInput, ensureAdministrator } from './directory.js'
+import { type AdministratorInput, claimStore, ensureAdministrator } from './directory.js'
 import { newOperationId } from './ids.js'
 
 /** The scopes of the first administrator (MVP.md 5.6, DE-1). */
@@ -45,6 +45,7 @@ export async function bootstrap(
   const pool = createPool(config.databaseUrl)
   try {
     await runMigrations(pool)
+    await claimStore(pool, config)
     const id = await ensureAdministrator(config, administrator)
     await appendAdministratorGrants(pool, id)
     return id

@@ -107,16 +107,21 @@ import {
   upsertBearerSession,
   upsertPrincipal,
 } from './db.js'
+import { demoPeople, mountDemoSignIn } from './demoSignIn.js'
 import {
   checkIdentityProvider,
+  claimStore,
   createDirectoryUser,
   DirectoryUserExistsError,
   directoryGroupMembers,
   directoryUser,
   disableDirectoryUser,
+  isDemo,
   listDirectoryGroups,
   listDirectoryUsers,
+  releaseDirectoryPool,
   signInGroups,
+  useDirectoryPool,
 } from './directory.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
@@ -178,6 +183,7 @@ type Auth =
 /** Build the HTTP application for one configuration and one pool. */
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
+  if (isDemo(config)) useDirectoryPool(config, pool)
 
   // Issue #260, RT-1, RT-2, I8: the realtime hub reads who a connection is
   // and what it may read through the same authentication and reads as the
@@ -272,17 +278,36 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // `/api/v1`, `/healthz`, `/readyz` or `/version`.
   mountInterface(app)
 
+  /** One session as `GET /api/v1/session` and the demo switch answer it. */
+  const sessionBody = async (principal: Principal, session: SessionRow) => ({
+    principal,
+    // The grants that apply to the principal (AC-1, DF-5, #264), so the
+    // builder knows which controls the server would refuse (I8).
+    grants: await grantsOfPrincipal(pool, principal.id),
+    expiresAt: session.expiresAt,
+    csrfToken: session.csrfToken,
+    ...(isDemo(config) ? { demo: true, people: await demoPeople(config) } : {}),
+  })
+
   app.get('/api/v1/session', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
-    return c.json({
-      principal: auth.principal,
-      // The grants that apply to the principal (AC-1, DF-5, #264), so the
-      // builder knows which controls the server would refuse (I8).
-      grants: await grantsOfPrincipal(pool, auth.principal.id),
-      expiresAt: auth.session.expiresAt,
-      csrfToken: auth.session.csrfToken,
-    })
+    return c.json(await sessionBody(auth.principal, auth.session))
+  })
+
+  // Issue #291, ID-7: the sign-in page of a demo server and the choice of a
+  // person. The page's route comes before the redirect to Keycloak below.
+  mountDemoSignIn(app, config, pool, {
+    session: async (c) => {
+      const auth = await authenticateCookie(c.req.raw.headers, pool, config)
+      return auth?.session
+    },
+    answer: async (c, session) => {
+      const principal = await principalById(pool, session.principalId)
+      if (principal === undefined) return unauthorized(c)
+      return c.json(await sessionBody(principal, session))
+    },
+    returnTo: safeReturnTo,
   })
 
   app.post('/api/v1/auth/logout', async (c) => {
@@ -303,6 +328,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // no credential yet, and it names no secret: the CLI client is a public
   // client of the realm.
   app.get('/api/v1/auth/cli', (c) => {
+    if (isDemo(config)) {
+      return c.json(
+        { error: 'this server runs a demo; choose a person with coforms login --as <name>' },
+        404
+      )
+    }
     const issuer = publicIssuerUrl(config)
     return c.json({
       clientId: CLI_CLIENT_ID,
@@ -337,6 +368,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   })
 
   app.get('/api/v1/auth/callback', async (c) => {
+    if (isDemo(config)) return c.json({ error: 'not found' }, 404)
     const code = c.req.query('code')
     const state = c.req.query('state')
     if (code === undefined || state === undefined) {
@@ -1694,6 +1726,12 @@ function inboxState(taskState: string | null, instanceStatus: string): string {
 /** Start the HTTP server on the configured address and return a drain handle. */
 export async function serveHttp(config: Config): Promise<ServedHttp> {
   const pool = createPool(config.databaseUrl)
+  try {
+    await claimStore(pool, config)
+  } catch (error) {
+    await pool.end()
+    throw error
+  }
   const hub = createHub()
   const app = createApp(config, pool, hub)
   const { hostname, port } = listenAddress(config)
@@ -1713,6 +1751,7 @@ export async function serveHttp(config: Config): Promise<ServedHttp> {
     close: async () => {
       await stopFollowing()
       await new Promise<void>((resolve) => server.close(() => resolve()))
+      releaseDirectoryPool(config, pool)
       await pool.end()
     },
   }
@@ -1750,6 +1789,11 @@ async function authenticateHeaders(
     // token; a request that still carries an empty one falls through to the
     // cookie instead of failing before it reaches it.
     if (token === '') return authenticateCookie(headers, pool, config)
+    // A demo server issues no access token. The CLI carries its session id.
+    if (isDemo(config)) {
+      const auth = await authenticateSession(token, pool, config)
+      return auth === undefined ? undefined : { ...auth, kind: 'bearer' }
+    }
     let principal: Principal
     try {
       principal = await principalFromToken(config, token)
@@ -1783,6 +1827,15 @@ async function authenticateCookie(
 ): Promise<Auth | undefined> {
   const sessionId = cookieValue(headers.get('cookie'), config.session.cookieName)
   if (sessionId === undefined) return undefined
+  return authenticateSession(sessionId, pool, config)
+}
+
+/** Resolve a session id to its principal, while the session is live (ADR 0012). */
+async function authenticateSession(
+  sessionId: string,
+  pool: Pool,
+  config: Config
+): Promise<Auth | undefined> {
   const session = await sessionById(pool, sessionId)
   if (session === undefined || session.revokedAt !== null) return undefined
   const now = Date.now()

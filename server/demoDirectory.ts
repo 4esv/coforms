@@ -164,11 +164,11 @@ export async function directoryGroupsOfUser(
   userId: string
 ): Promise<readonly string[]> {
   const groups = await poolOf(config).query<{ group_id: string }>(
-    `select m.group_id from demo_memberships m join demo_groups g on g.id = m.group_id
-     where m.person_id = $1 order by g.position`,
+    'select group_id from demo_memberships where person_id = $1',
     [userId]
   )
-  return groups.rows.map((row) => row.group_id)
+  // The synchronization records groups in this order, so a sign-in changes nothing.
+  return groups.rows.map((row) => row.group_id).sort()
 }
 
 export async function createDirectoryGroup(
