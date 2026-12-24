@@ -19,6 +19,7 @@ import {
   readInstanceTimeline,
   type TimelineEntry,
 } from '../../client/client.js'
+import { talkOn } from '../comments.js'
 import { showRefusal } from '../controls.js'
 import { type FieldWords, fieldWords, type RouteStep, reasonOf, routeOf } from '../format.js'
 import { when } from '../parts.js'
@@ -53,6 +54,7 @@ export async function render(ctx: PageContext): Promise<void> {
   const id = ctx.url.searchParams.get('instance') ?? ''
   const { host, actor } = ctx
   host.classList.add('submission')
+  const talk = talkOn(ctx, id)
   const titles = ctx.session === undefined ? undefined : readTitles()
   // The published form gives the route and the labels of the fields that this
   // step does not show; a reader who may not open it reads the keys as words.
@@ -148,13 +150,14 @@ export async function render(ctx: PageContext): Promise<void> {
       ])
     )
     host.replaceChildren(...page(desk, facts, heading, notice))
+    talk.place(view, names)
     for (const part of host.querySelectorAll<HTMLDetailsElement>('details[data-part]')) {
       part.open = open.get(part.dataset.part) ?? part.open
     }
     // Who else looks at this submission (RT-2), and the changes that reach it
     // (RT-1): a change made elsewhere reads again once no control of the page
     // has the focus, so typing is never clobbered (A4).
-    const channel = ctx.watch(
+    const channel = talk.watch(
       { instance: id },
       () => whenIdle(host, () => void paint().catch(() => undefined)),
       (list) => {

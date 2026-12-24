@@ -17,6 +17,7 @@ import {
   type SubmissionList,
   type SubmissionStep,
 } from '../../client/client.js'
+import { newCommentsChip } from '../comments.js'
 import type { Scope } from '../realtime.js'
 import { navigate, reload, rewrite } from '../router.js'
 import {
@@ -438,7 +439,13 @@ function listRow(
       dataset: { submission: item.id, state: item.state },
     },
     serial(item.id),
-    h('span', { class: 'sub-title' }, oneFlow ? item.starter.displayName : titleOf(item)),
+    h(
+      'span',
+      { class: 'sub-title' },
+      oneFlow ? item.starter.displayName : titleOf(item),
+      ' ',
+      newCommentsChip(item.newComments, true)
+    ),
     h('span', { class: 'sub-from' }, from.join(', ')),
     h(
       'span',

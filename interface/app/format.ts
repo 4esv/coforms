@@ -27,6 +27,7 @@ export function mailLabel(effect: string): string {
     'send-takeover': 'Taken over',
     'send-withdrawn-cancelled': 'Withdrawn or cancelled',
     'send-undone': 'Undone',
+    'send-mention': 'Named in a comment',
   }
   return labels[effect] ?? effect
 }
@@ -170,6 +171,8 @@ const TIMELINE_TYPES: Readonly<Record<string, string>> = {
   'instance.cancelled@1': 'cancelled it',
   'instance.undone@1': 'reopened it',
   'event.undone@1': 'undid an action',
+  'comment.added@1': 'commented',
+  'comment.corrected@1': 'corrected a comment',
   'connector.called@1': 'called a connector',
   'config.definition.changed@1': 'changed the form',
   'config.definition.published@1': 'published the form',

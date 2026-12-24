@@ -1,0 +1,307 @@
+/* VT-8, ADR 0019: the conversation on a submission. It stands beside the
+   sheets on a wide screen and under them on a phone. */
+
+.talk {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+  margin-bottom: 28px;
+}
+
+.talk h2 {
+  margin: 0;
+}
+
+.talk-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.talk-threads {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.talk-empty {
+  color: var(--muted);
+}
+
+.thread {
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--line);
+}
+
+/* What only some of the readers see is set apart by its edge and its words. */
+.thread-private {
+  padding-left: 12px;
+  border-left: 2px dashed var(--line-strong);
+}
+
+.thread-private-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.thread-private-label .icon,
+.talk-excerpt .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.comment {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  padding: 2px 0 6px;
+  border-radius: var(--radius);
+}
+
+.comment + .comment {
+  margin-left: 38px;
+  padding-top: 8px;
+}
+
+.comment p {
+  margin: 0;
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.comment-head time {
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.comment-new {
+  font-size: var(--small);
+  font-weight: 650;
+  color: var(--action);
+}
+
+.comment-text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.mention {
+  font-weight: 600;
+  color: var(--action);
+}
+
+.comment-original {
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.comment-original summary {
+  display: inline-block;
+  cursor: pointer;
+}
+
+/* A small action inside a text: words, with a target that a thumb can hit. */
+.talk-action {
+  display: inline;
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  font-size: var(--small);
+  font-weight: 550;
+  text-align: left;
+  color: var(--action);
+  background: none;
+  border: 0;
+}
+
+.talk-action::after {
+  position: absolute;
+  inset: -10px -8px;
+  content: "";
+}
+
+.talk-action:hover {
+  text-decoration: underline;
+  background: none;
+}
+
+.thread-reply {
+  margin: 0 0 8px 38px;
+}
+
+.talk-writing {
+  min-height: 20px;
+  margin: 0;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.talk-writing:empty {
+  display: none;
+}
+
+.talk-composer {
+  display: grid;
+  gap: 8px;
+  scroll-margin: 90px;
+}
+
+.talk-context {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: var(--small);
+}
+
+.talk-box {
+  position: relative;
+}
+
+.talk-box textarea {
+  display: block;
+  min-height: 44px;
+  resize: none;
+}
+
+.talk-restricted textarea {
+  border-style: dashed;
+}
+
+.talk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: end;
+  gap: 8px;
+}
+
+.talk-audience {
+  display: grid;
+  flex: 1 1 160px;
+  gap: 2px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.talk-hint {
+  margin: 0;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.talk-people {
+  position: absolute;
+  z-index: 5;
+  inset: 100% 0 auto;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.talk-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.talk-person .muted {
+  margin-left: auto;
+  font-size: var(--small);
+}
+
+.talk-person[aria-selected="true"],
+.talk-person:hover {
+  background: var(--action-soft);
+}
+
+.talk-nobody {
+  padding: 8px;
+  color: var(--muted);
+}
+
+/* The way in from an answer. It waits for a pointer or the focus where there
+   is one, and is always there under a thumb. */
+.answers .has-talk {
+  position: relative;
+}
+
+.talk-start {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+}
+
+.talk-start:hover {
+  color: var(--action);
+  background: var(--action-soft);
+}
+
+@media (hover: hover) {
+  .talk-start {
+    opacity: 0;
+  }
+
+  .has-talk:hover .talk-start,
+  .talk-start:focus-visible {
+    opacity: 1;
+  }
+}
+
+.talk-here {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.talk-excerpt {
+  margin-top: 4px;
+  padding-left: 8px;
+  font-weight: 400;
+  color: var(--ink);
+  border-left: 2px solid var(--action);
+  border-radius: 0;
+}
+
+.talk-target {
+  background: var(--action-soft);
+  outline: 4px solid var(--action-soft);
+}
+
+.new-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--action);
+}
+
+.new-comments .icon {
+  width: 15px;
+  height: 15px;
+}
