@@ -1,0 +1,30 @@
+build 0  12.29 kB
+interface/dist/assets/RequestPage-DZHHjHoN.js                         35.17 kB │ gzip:  11.55 kB
+interface/dist/assets/index-Df7i6OsV.js                               75.95 kB │ gzip:  24.16 kB
+interface/dist/assets/library-BWSk26Sl.js                          1,653.52 kB │ gzip: 541.73 kB
+
+[32m✓ built in 769ms[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 0/?flow=conflict-disclosure
+  Contract review http://localhost:8090/?flow=contract-review
+  Facilities work request http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+49 people
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+sorted by late: Procurement review 0 0 23 4 3 d 2 h 6 d 22 h 1 4 / Department approval 0 0 23 2 1 d 20 h 4 d 17 h 0 0 / Changes by the requester 0 0 1 – No due time  – Too few for a median  – Too few for a median  0 0 / Finance approval  5   8  14 0 2 d 4 h 4 d 19 h 0 0 / Executive approval  1   2  1 0 – Too few for a median  – Too few for a median  0 0 / Purchase order 0  2  10 0 23 h 48 min 2 d 22 h 0 0
+form filter http://localhost:8090/reports/contract-review
+http://localhost:8090/reports/contract-review?period=custom&from=2026-09-26&to=2026-12-24
+console http://localhost:8090/reports/position-request Failed to load resource: net::ERR_FAILED
+console http://localhost:8090/reports/position-request WebSocket connection to 'ws://localhost:8090/api/v1/realtime' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED
+console http://localhost:8090/reports/position-request Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+console http://localhost:8090/reports/position-request Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done
