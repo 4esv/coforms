@@ -111,6 +111,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).
 - A condition that the builder writes with "One of" or "not" now runs: the engine knows the operators `in` and `!` (#296, FM-5).
 - A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).
+- A form with a blank phone, email or optional choice can be sent, and several refused answers are counted on the status line with each reason at its answer (#290, FM-1, FM-4).
+- Send back opens also while a claim is on its way and keeps what was typed, and the button of the conversation works after a claim or a decision (#290, AS-2, WF-3, VT-8).
+- A step that a send back left behind no longer reads "In progress", and a closed submission says at which step it stopped (#290, VT-2).
+- On a phone the decision stands on the first screen also under a long route (#290, AS-7).
 
 ## [0.1.0] - 2026-12-23
 
