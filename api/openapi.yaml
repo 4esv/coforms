@@ -4653,6 +4653,11 @@ components:
             copy this read is based on. A write names it as `baseHash`, so a
             write made beside another one merges with the draft instead of
             replacing it. It is absent while the draft is empty.
+        savedBy:
+          type: string
+          description: >-
+            The principal whose saves are not on the log yet (I14, ADR 0022).
+            Absent, the newest change on the log names the last author.
         definition:
           type: object
           description: >-
@@ -4983,6 +4988,16 @@ components:
             lands, and a place both changed differently is a conflict that
             answers 409 with `conflicts`. Absent, the write replaces the
             draft as before.
+        autosave:
+          type: boolean
+          default: false
+          description: >-
+            Whether this write is a save on the way of somebody who is still
+            editing (ADR 0022). It is durable and everybody reads it at once,
+            and the log gets the saves of one person as one attributed change:
+            after a minute of quiet, when another person writes, and before a
+            dry run or a publication (I4, I14). Without it the write is one
+            change on the log at once.
         definition:
           type: object
           description: >-

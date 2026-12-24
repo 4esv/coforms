@@ -147,8 +147,8 @@ export type AppendBasis = {
   readonly instances?: ReadonlyMap<string, number>
   /** No grant, team or account changed after this position (I8). */
   readonly rights?: number
-  /** Nobody changed this flow after this position (S03). */
-  readonly flow?: { readonly slug: string; readonly seq: number }
+  /** Nobody changed this flow after this position (S03), and the draft still has this hash (ADR 0022). */
+  readonly flow?: { readonly slug: string; readonly seq: number; readonly draftHash?: string }
 }
 
 /** Something the engine read moved on, so nothing was appended (I5): read the log and decide again. */
@@ -377,11 +377,24 @@ async function assertBasis(client: PoolClient, basis: AppendBasis): Promise<void
     if (newer.rows.length > 0) {
       throw new StaleBasis(`the flow ${basis.flow.slug} changed, read it again`)
     }
+    // A save of the builder moves the draft without an event (ADR 0022).
+    if (basis.flow.draftHash !== undefined) {
+      const draft = await client.query<{ draft_hash: string | null }>(
+        'select draft_hash from flows where slug = $1',
+        [basis.flow.slug]
+      )
+      if (draft.rows.length > 0 && draft.rows[0].draft_hash !== basis.flow.draftHash) {
+        throw new StaleBasis(`the draft of ${basis.flow.slug} changed, read it again`)
+      }
+    }
   }
 }
 
 /** Append one operation and fold its projection inside an open transaction (I2, I4). */
 async function appendOperationIn(client: PoolClient, operation: Operation): Promise<AppendResult> {
+  // What another person left in the draft goes on the log first, under their name (ADR 0022, I14).
+  if (operation.type === DEFINITION_CHANGED) await settleIn(client, operation.payload.flow)
+  if (operation.type === DEFINITION_PUBLISHED) await settleIn(client, operation.payload.slug)
   const result = await client.query<{ seq: string }>(
     `insert into events (operation_id, type, at, actor, payload)
      values ($1, $2, $3, $4, $5::jsonb)
@@ -410,6 +423,149 @@ async function appendOperationIn(client: PoolClient, operation: Operation): Prom
     await client.query('select pg_notify($1, $2)', [LOG_CHANNEL, String(seq)])
   }
   return { inserted: seq !== undefined, seq: seq === undefined ? null : Number(seq) }
+}
+
+/** How long an author pauses before the log gets their saves as one change (ADR 0022). */
+export const SAVE_QUIET_MS = 60_000
+
+/** How many copies of a draft stay as the base of a merge (S03, ADR 0022). */
+const SAVED_COPIES = 20
+
+/**
+ * Save the working draft of a flow (DF-3, S03, ADR 0022). The operation waits in
+ * `flow_saves` and replaces the one that the same person left there, so the log
+ * gets one change for a stretch of typing. A save by another person first puts
+ * the waiting one on the log (I14). It is durable when this returns, and the
+ * draft that everybody reads is the saved one.
+ */
+export async function saveDraft(
+  pool: Pool,
+  operation: Operation,
+  basis: NonNullable<AppendBasis['flow']>
+): Promise<void> {
+  const { flow: slug, definition } = operation.payload as {
+    flow: string
+    definition: FlowDefinition
+  }
+  await inLogTurn(pool, async (client) => {
+    await assertBasis(client, { flow: basis })
+    const waiting = await client.query<{ actor: string }>(
+      'select actor from flow_saves where slug = $1 and pending',
+      [slug]
+    )
+    if (waiting.rows[0] !== undefined && waiting.rows[0].actor !== operation.actor) {
+      await settleIn(client, slug)
+    }
+    const hash = contentHash(definition)
+    const text = JSON.stringify(definition)
+    await client.query('update flow_saves set pending = false where slug = $1 and pending', [slug])
+    await client.query(
+      `insert into flow_saves (slug, draft_hash, definition, operation_id, actor, at, pending)
+       values ($1, $2, $3::jsonb, $4, $5, $6, true)`,
+      [slug, hash, text, operation.id, operation.actor, operation.at]
+    )
+    await client.query(
+      `delete from flow_saves where slug = $1 and id <=
+         (select id from flow_saves where slug = $1 order by id desc offset $2 limit 1)`,
+      [slug, SAVED_COPIES]
+    )
+    await client.query(
+      `update flows set draft = $2::jsonb, draft_hash = $3, updated_at = greatest(updated_at, $4)
+       where slug = $1`,
+      [slug, text, hash, operation.at]
+    )
+    await client.query('select pg_notify($1, $2)', [DRAFT_CHANNEL, slug])
+  })
+}
+
+/** Put the waiting save of one flow on the log now: before a dry run of the draft (ADR 0022). */
+export async function settleDraft(pool: Pool, slug: string): Promise<void> {
+  if ((await draftSavedBy(pool, slug)) === undefined) return
+  await inLogTurn(pool, (client) => settleIn(client, slug))
+}
+
+/**
+ * Put every save on the log whose author stopped before `savedBefore` (ADR 0022,
+ * I14). The worker passes the time a minute ago, and a backup passes no time.
+ */
+export async function settleDrafts(
+  pool: Pool,
+  savedBefore = Number.MAX_SAFE_INTEGER
+): Promise<number> {
+  const quiet = await pool.query<{ slug: string }>(
+    'select slug from flow_saves where pending and at <= $1 order by id',
+    [savedBefore]
+  )
+  for (const { slug } of quiet.rows) {
+    await inLogTurn(pool, (client) => settleIn(client, slug, savedBefore))
+  }
+  return quiet.rows.length
+}
+
+/** Who saved the draft since its last change on the log, or undefined (I14, ADR 0022). */
+export async function draftSavedBy(pool: Pool, slug: string): Promise<string | undefined> {
+  const result = await pool.query<{ actor: string }>(
+    'select actor from flow_saves where slug = $1 and pending',
+    [slug]
+  )
+  return result.rows[0]?.actor
+}
+
+/** One of the newest copies of a draft by its hash, for the base of a merge (S03, ADR 0022). */
+export async function savedCopy(
+  pool: Pool,
+  slug: string,
+  hash: string
+): Promise<FlowDefinition | undefined> {
+  const result = await pool.query<{ definition: unknown }>(
+    'select definition from flow_saves where slug = $1 and draft_hash = $2 order by id desc limit 1',
+    [slug, hash]
+  )
+  const row = result.rows[0]
+  return row === undefined ? undefined : readStoredDefinition(row.definition, `copy of ${slug}`)
+}
+
+/** Append the waiting save of one flow, with its own id, author and time (I1, I4, I14). */
+async function settleIn(
+  client: PoolClient,
+  slug: unknown,
+  savedBefore = Number.MAX_SAFE_INTEGER
+): Promise<void> {
+  const settled = await client.query<{
+    definition: unknown
+    operation_id: string
+    actor: string
+    at: string
+  }>(
+    `update flow_saves set pending = false where slug = $1 and pending and at <= $2
+     returning definition, operation_id, actor, at`,
+    [slug, savedBefore]
+  )
+  const row = settled.rows[0]
+  if (row === undefined) return
+  await appendOperationIn(client, {
+    id: row.operation_id,
+    type: DEFINITION_CHANGED,
+    at: Number(row.at),
+    actor: row.actor,
+    payload: { flow: slug, definition: readStoredDefinition(row.definition, `save of ${slug}`) },
+  })
+}
+
+/** Run some writes in one transaction that has the log's turn. */
+async function inLogTurn(pool: Pool, work: (client: PoolClient) => Promise<void>): Promise<void> {
+  const client = await pool.connect()
+  try {
+    await client.query('begin')
+    await takeLogTurn(client)
+    await work(client)
+    await client.query('commit')
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 /**
@@ -540,6 +696,9 @@ async function assigneesAtFiring(
 /** The channel that every append notifies (#260, RT-1): a process that follows the log listens here. */
 export const LOG_CHANNEL = 'coforms_log'
 
+/** The channel that every save of a draft notifies with the slug of the flow (ADR 0022). */
+export const DRAFT_CHANNEL = 'coforms_draft'
+
 /** The events after one log position, in order (I4): what a follower or a poll reads (#260, RT-1). */
 export async function readEventsAfter(pool: Pool, after: number): Promise<readonly Event[]> {
   const result = await pool.query<{
@@ -625,6 +784,12 @@ async function rebuildIn(
   )
   const events = await readLogWith(client)
   for (const event of events) await projectEvent(client, event)
+  // A save that is not on the log yet is still the draft (ADR 0022).
+  await client.query(
+    `update flows set draft = saved.definition, draft_hash = saved.draft_hash,
+                      updated_at = greatest(flows.updated_at, saved.at)
+     from flow_saves saved where saved.slug = flows.slug and saved.pending`
+  )
   // The seed record is operational state beside the log. Re-apply every
   // cleared record after the fold, so a rebuild never resurrects a demo
   // that `coforms seed clear` removed (DE-4, I4).
@@ -2669,6 +2834,7 @@ async function deleteClearedSeedProjections(client: PoolClient): Promise<void> {
     if (record.kind === 'flow') {
       await client.query('delete from flow_versions where slug = $1', [record.id])
       await client.query('delete from flows where slug = $1', [record.id])
+      await client.query('delete from flow_saves where slug = $1', [record.id])
       continue
     }
     if (record.kind === 'instance') {
@@ -3302,6 +3468,8 @@ export async function exportStore(
   version: string,
   takenAt: number
 ): Promise<StoreBackup> {
+  // A backup carries the log, so what waits beside it goes there first (ADR 0022).
+  await settleDrafts(pool)
   const client = await pool.connect()
   try {
     await client.query('begin isolation level repeatable read read only')

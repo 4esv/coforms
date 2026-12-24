@@ -124,6 +124,7 @@ import {
   createBrowserSession,
   createOidcAttempt,
   createPool,
+  draftSavedBy,
   flowExists,
   grantsOfFlow,
   grantsOfPrincipal,
@@ -152,7 +153,10 @@ import {
   revokeSession,
   type SessionRow,
   StaleBasis,
+  saveDraft,
+  savedCopy,
   sessionById,
+  settleDraft,
   takeOidcAttempt,
   touchSession,
   upsertBearerSession,
@@ -793,6 +797,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       version: stored.draftVersion,
       draftHash: contentHash(stored.flow.draft),
       definition: stored.flow.draft,
+      savedBy: await draftSavedBy(pool, slug),
     })
   })
 
@@ -839,7 +844,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       current !== undefined &&
       input.baseHash !== contentHash(current)
     ) {
-      const base = definitionByHash(await readLog(pool), slug, input.baseHash)
+      const base =
+        (await savedCopy(pool, slug, input.baseHash)) ??
+        definitionByHash(await readLog(pool), slug, input.baseHash)
       if (base === undefined) {
         return c.json(
           {
@@ -879,9 +886,19 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: refusalFor(slug, changes) }, 403)
     }
     const pushed = push(stored.flow, definition, operationDeps, auth.principal.id, grants)
-    if (!(await appendedOn(pool, pushed.operation, { flow: { slug, seq: head } }))) {
-      return flowMoved(c, slug)
+    const basis = {
+      slug,
+      seq: head,
+      ...(current === undefined ? {} : { draftHash: contentHash(current) }),
     }
+    // A save of the builder waits beside the log until its author pauses (ADR
+    // 0022); any other write is one change on the log at once. A save that
+    // changes nothing writes nothing.
+    const written = !input.autosave
+      ? await appendedOn(pool, pushed.operation, { flow: basis })
+      : basis.draftHash === contentHash(pushed.flow.draft ?? definition) ||
+        (await savedOn(pool, pushed.operation, basis))
+    if (!written) return flowMoved(c, slug)
     // The write answers the field-level changes it made, with their paths, so
     // the builder shows what changed (DF-3, DF-6, #256), and the hash of the
     // draft it left, so the next write names its base (S03).
@@ -949,6 +966,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     }
     let definition: FlowDefinition
     if (versionValue === 'draft') {
+      // What a person tries is a draft that the log holds (ADR 0022, I14).
+      await settleDraft(pool, slug)
       const stored = await readFlowProjection(pool, slug)
       if (stored === undefined || stored.flow.draft === undefined) {
         return c.json({ error: `no flow with the slug ${slug} has a draft` }, 404)
@@ -1054,7 +1073,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: refusalFor(slug, changes) }, 403)
     }
     const published = publish(stored.flow, operationDeps, auth.principal.id, grants)
-    if (!(await appendedOn(pool, published.operation, { flow: { slug, seq: head } }))) {
+    const draftHash = contentHash(stored.flow.draft)
+    if (!(await appendedOn(pool, published.operation, { flow: { slug, seq: head, draftHash } }))) {
       return flowMoved(c, slug)
     }
     const version = published.flow.versions[published.flow.versions.length - 1]
@@ -2466,12 +2486,13 @@ function readCreateFlow(
 /** Read the body of `PUT /api/v1/flows/{slug}/draft` (#220, I5). */
 function readDraftWrite(
   body: Record<string, unknown>
-): { version: number; definition: unknown; baseHash?: string } | undefined {
-  const { version, definition, baseHash } = body
+): { version: number; definition: unknown; baseHash?: string; autosave: boolean } | undefined {
+  const { version, definition, baseHash, autosave = false } = body
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return undefined
   if (!isRecord(definition)) return undefined
   if (baseHash !== undefined && (typeof baseHash !== 'string' || baseHash === '')) return undefined
-  return { version, definition, ...(baseHash === undefined ? {} : { baseHash }) }
+  if (typeof autosave !== 'boolean') return undefined
+  return { version, definition, autosave, ...(baseHash === undefined ? {} : { baseHash }) }
 }
 
 /** Read the body of `POST /api/v1/flows/{slug}/publish` (#220, I5). */
@@ -2487,9 +2508,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Append an operation, or answer false when what it was decided on moved on (I5). */
-async function appendedOn(pool: Pool, operation: Operation, basis: AppendBasis): Promise<boolean> {
+const appendedOn = (pool: Pool, operation: Operation, basis: AppendBasis): Promise<boolean> =>
+  stillFresh(appendOperation(pool, operation, basis))
+
+/** Save the draft beside the log (ADR 0022), or answer false when it moved on (I5). */
+const savedOn = (
+  pool: Pool,
+  operation: Operation,
+  basis: NonNullable<AppendBasis['flow']>
+): Promise<boolean> => stillFresh(saveDraft(pool, operation, basis))
+
+/** Whether a write landed; false when what it was decided on moved on (I5). */
+async function stillFresh(write: Promise<unknown>): Promise<boolean> {
   try {
-    await appendOperation(pool, operation, basis)
+    await write
     return true
   } catch (error) {
     if (error instanceof StaleBasis) return false

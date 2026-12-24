@@ -5,7 +5,7 @@ import { type WebSocket, WebSocketServer } from 'ws'
 import { isRestricted } from '../engine/comments.js'
 import type { Event } from '../engine/operation.js'
 import { flowOf } from '../engine/timeline.js'
-import { LOG_CHANNEL, readEventsAfter } from './db.js'
+import { DRAFT_CHANNEL, LOG_CHANNEL, readEventsAfter } from './db.js'
 
 // Issue #260, RT-1, RT-2, DX-2, I8, ADR 0006: the realtime channel. The
 // server notifies and the client reads: a `changed` message names the seq,
@@ -539,6 +539,10 @@ export async function followLog(hub: Hub, pool: Pool): Promise<() => Promise<voi
       .catch(() => undefined)
     return draining
   }
+  // A save of a draft is no event yet (ADR 0022), and the others see it at once all the same.
+  const saved = (flow: string | undefined): void => {
+    if (flow) hub.publish({ seq: last, type: 'config.definition.changed@1', payload: { flow } })
+  }
   const again = (): void => {
     if (stopped) return
     clearTimeout(retry)
@@ -546,7 +550,10 @@ export async function followLog(hub: Hub, pool: Pool): Promise<() => Promise<voi
   }
   const open = async (): Promise<void> => {
     const opened = await pool.connect()
-    opened.on('notification', () => void drain())
+    opened.on('notification', (message) => {
+      if (message?.channel === DRAFT_CHANNEL) saved(message.payload)
+      else void drain()
+    })
     opened.once('error', (error) => {
       if (client !== opened) return
       client = undefined
@@ -555,6 +562,7 @@ export async function followLog(hub: Hub, pool: Pool): Promise<() => Promise<voi
     })
     client = opened
     await opened.query(`listen ${LOG_CHANNEL}`)
+    await opened.query(`listen ${DRAFT_CHANNEL}`)
     await drain()
   }
 

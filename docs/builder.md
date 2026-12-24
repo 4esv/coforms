@@ -48,6 +48,8 @@ A step's form is a list of fields, optionally grouped in sections. The seventeen
 
 More than one person can edit a draft at the same time, and nobody waits. The bar shows who else is here; choose a person to go to where they are and follow them, until you change something or choose them again. The field or the step a person is in carries their name and colour, and on a wide screen you see their pointer. What another person saves appears at once, without moving your cursor or touching what you are typing, and is marked for a moment with their name.
 
+The activity page and the log get one change for each stretch of work, not one for each save: when a person pauses for a minute, when somebody else changes the form, and before a dry run or a publication ([ADR 0022](adr/0022-draft-saves.md)).
+
 The server merges edits to different places. When two people change the same place differently, the second one sees both values there, with a choice between them; everything else goes on saving meanwhile. Without a connection your edits stay on the device, also when the page closes, and are merged in when the connection is back.
 
 ## Sharing

@@ -67,6 +67,8 @@ export type RealtimeOptions = {
   readonly onChanged: (change: Changed) => void
   readonly onPresence?: (people: readonly Present[]) => void
   readonly onPointer?: (pointer: Pointer) => void
+  /** The polling rung read the log: what is not on the log is read now too (ADR 0022). */
+  readonly onPoll?: () => void
   /** The server no longer speaks this interface's protocol: reload the page (MVP.md 9.3). */
   readonly onReload?: (supported: readonly number[]) => void
   /** The constructors and the clock, injected (I6). */
@@ -182,6 +184,7 @@ export function openRealtime(options: RealtimeOptions): Realtime {
     try {
       const events = await readAfter(options.scope, seq)
       setMode('polling')
+      options.onPoll?.()
       if (!baselined) {
         baselined = true
         for (const event of events) if (event.seq > seq) seq = event.seq

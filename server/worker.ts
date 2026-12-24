@@ -32,7 +32,7 @@ import { callRecord, parseCallName } from '../engine/connector.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
 import type { Config } from './config.js'
 import { type ConnectorSecrets, callConnector, readConnectors } from './connectors.js'
-import { appendOperation, createPool, fireDueTimers } from './db.js'
+import { appendOperation, createPool, fireDueTimers, SAVE_QUIET_MS, settleDrafts } from './db.js'
 import { listDirectoryGroups } from './directory.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
 import { syncDirectory } from './sync.js'
@@ -143,6 +143,8 @@ async function run(
       // SE-4, I2, I3). An escalation resolves its group targets through the
       // directory and records the members on the event (I4, I13).
       await fireDueTimers(pool, Date.now(), 20, await groupMembers())
+      // The builder's author paused: their saves go on the log as one change (ADR 0022).
+      await settleDrafts(pool, Date.now() - SAVE_QUIET_MS)
     } catch (error) {
       process.stderr.write(`coforms worker: ${messageOf(error)}\n`)
       await delay(POLL_INTERVAL_MS)

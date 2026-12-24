@@ -193,6 +193,24 @@ test('#264 S03 DF-3 a write based on an older draft merges with the draft, and o
   ])
 })
 
+test('ADR 0022 a save of the builder merges the same way and appends nothing', async () => {
+  appended.length = 0
+  const response = await write(sessionPool([editGrant]), {
+    version: 2,
+    definition: priyaFixesLabel,
+    baseHash: contentHash(base),
+    autosave: true,
+  })
+  const merged = withLabel(danaAddsField, 'Summary')
+  expect(await response.json()).toMatchObject({
+    definition: merged,
+    draftHash: contentHash(merged),
+  })
+  expect(appended).toEqual([])
+  const wrong = { version: 2, definition: base, autosave: 'yes' }
+  expect((await write(sessionPool([editGrant]), wrong)).status).toBe(400)
+})
+
 test('#264 S03 a place both changed differently is a conflict: 409 with the paths, and nothing is appended', async () => {
   appended.length = 0
   const pool = sessionPool([editGrant])

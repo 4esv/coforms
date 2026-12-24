@@ -41,6 +41,7 @@ export type ChannelHandlers = {
   readonly onChanged: (change: Changed) => void
   readonly onPresence: (people: readonly Present[]) => void
   readonly onPointer: (pointer: Pointer) => void
+  readonly onPoll: () => void
 }
 
 export interface BuilderOptions {
@@ -105,12 +106,19 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
   let where: string | undefined
   let stepIndex = 0
   let followed: string | undefined
+  /** Who saved the draft that was read last, when the log does not name them yet (ADR 0022). */
+  let savedBy: string | undefined
   const history = createHistory()
 
   const sync = createSync(serverDraft(draft), {
-    read: async () => serverDraft(await readDraft(slug)),
+    read: async () => {
+      const read = await readDraft(slug)
+      savedBy = read.savedBy
+      return serverDraft(read)
+    },
     write: async (input) => {
-      const answer = serverDraft(await writeDraft(input, slug))
+      const answer = serverDraft(await writeDraft({ ...input, autosave: true }, slug))
+      savedBy = undefined
       if (hasCompletion(input.definition) && !hasCompletion(answer.definition)) dropCompletion()
       return answer
     },
@@ -327,6 +335,7 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
   }
 
   async function authorOf(): Promise<string> {
+    if (savedBy !== undefined && savedBy !== actor) return nameOf(builder, savedBy)
     const events = await readLog(undefined, 20, undefined, slug).catch(() => [])
     const last = events.findLast(
       (event) => event.type === 'config.definition.changed@1' && event.actor !== actor
@@ -406,6 +415,8 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
       void sync.refresh()
       void follow(change.eventType).catch(() => undefined)
     },
+    // Without a channel nobody tells this page of a save, so it looks (RT-1, ADR 0022).
+    onPoll: () => void sync.refresh(),
     onPresence: (people) => {
       const others = new Map(
         people.filter((person) => person.id !== actor).map((person) => [person.id, person])

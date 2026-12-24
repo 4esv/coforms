@@ -75,6 +75,7 @@ function timers(): {
 
 test('#260 RT-1 the WebSocket rung handshakes, subscribes, relays changes and presence, and polls when it drops', async () => {
   const modes: string[] = []
+  let looks = 0
   const changes: number[] = []
   const people: string[][] = []
   const socket = socketDouble()
@@ -85,6 +86,9 @@ test('#260 RT-1 the WebSocket rung handshakes, subscribes, relays changes and pr
     seq: 3,
     onMode: (mode) => modes.push(mode),
     onChanged: (change) => changes.push(change.seq),
+    onPoll: () => {
+      looks += 1
+    },
     onPresence: (present) => people.push(present.map((person) => person.id)),
     sockets: () => socket,
     sources: () => {
@@ -116,6 +120,7 @@ test('#260 RT-1 the WebSocket rung handshakes, subscribes, relays changes and pr
   // A change relays the seq and the type, never a payload (I8).
   socket.receive({ type: 'changed', seq: 6, eventType: 'step.claimed@1', instance: 'inst-1' })
   expect(changes).toEqual([6])
+  expect(looks).toBe(0)
   // The live channel drops: the page polls the log after the last seq it
   // saw and says so; presence is cleared rather than left stale (A4).
   socket.drop()
@@ -126,6 +131,8 @@ test('#260 RT-1 the WebSocket rung handshakes, subscribes, relays changes and pr
   expect(polled[0]).toBe('{"instance":"inst-1"} after=6')
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect(changes).toEqual([6, 9])
+  // What waits beside the log is looked at with each poll (ADR 0022).
+  expect(looks).toBe(1)
   realtime.close()
 })
 

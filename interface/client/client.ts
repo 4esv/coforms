@@ -942,6 +942,7 @@ export interface DraftFlow {
   readonly slug: string
   readonly version: number
   readonly draftHash?: string
+  readonly savedBy?: string
   readonly definition?: Record<string, unknown>
   readonly changes?: readonly DefinitionChange[]
 }
@@ -1109,6 +1110,7 @@ export interface DryRunIntent {
 export interface DraftWrite {
   readonly version: number
   readonly baseHash?: string
+  readonly autosave?: boolean
   readonly definition: Record<string, unknown>
 }
 

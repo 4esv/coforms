@@ -104,7 +104,9 @@ export interface PageContext {
     onChanged?: (change: Change) => void,
     onPresence?: (people: readonly Present[]) => void,
     /** What the builder follows beside the changes (#294): the mode and the pointers. */
-    more?: Pick<RealtimeOptions, 'onPointer'> & { readonly onMode?: (mode: Mode) => void }
+    more?: Pick<RealtimeOptions, 'onPointer' | 'onPoll'> & {
+      readonly onMode?: (mode: Mode) => void
+    }
   ) => Realtime
   /** The people the session may name, by id: demo people, the directory for an administrator. */
   readonly people: () => Promise<readonly Person[]>
@@ -415,6 +417,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
           if (live?.key === key && !live.heard.signal.aborted) live.heard.presence?.(list)
         },
         onPointer: (pointer) => heardNow()?.more?.onPointer?.(pointer),
+        onPoll: () => heardNow()?.more?.onPoll?.(),
         onReload: () => leave(currentUrl().href),
       })
       live = { key, channel, heard }
