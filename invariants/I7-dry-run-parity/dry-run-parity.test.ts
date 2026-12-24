@@ -8,6 +8,7 @@
 
 import { expect, test } from 'vitest'
 import { apply, emptyState } from '../../engine/apply.js'
+import { dryRun } from '../../engine/dryrun.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOutboxOperation, type OutboxEntry, outboxOf } from '../../engine/outbox.js'
 import {
@@ -17,6 +18,7 @@ import {
   type Sources,
   type Step,
 } from '../../engine/run.js'
+import { definitionOf, instanceIn, resolverOf, STARTER, submitted } from '../group-step.js'
 
 /** A fixed Unix-millisecond time for the live run. The clock is injected (I6). */
 const NOW = 1_700_000_000_000
@@ -124,4 +126,20 @@ function runWithLossyDrySink(steps: readonly Step[], sources: RunSources): RunRe
 
 test.fails('#13 the oracle fails when the dry sink drops an intent (I7)', () => {
   assertDryRunParity(STEPS, runWithLossyDrySink)
+})
+
+test('#293 a dry run asks the same deciders as the live run (I7, AS-7)', () => {
+  for (const members of [['a', 'b', 'c'], ['a', 'a'], []]) {
+    const live = submitted({ count: 2 }, members)
+    const rehearsal = dryRun({
+      definition: definitionOf({ count: 2 }),
+      data: {},
+      actor: STARTER,
+      resolve: resolverOf(members),
+      now: 0,
+    })
+    const instance = instanceIn(live)
+    expect(rehearsal.completions?.[0]?.deciders).toEqual(instance.rounds?.committee?.deciders)
+    expect(rehearsal.completions?.[0]?.unroutable).toBe(instance.queue !== undefined)
+  }
 })

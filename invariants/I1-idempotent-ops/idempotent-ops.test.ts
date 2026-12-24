@@ -9,6 +9,7 @@ import { expect, test } from 'vitest'
 import { apply, emptyState, type State } from '../../engine/apply.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Operation } from '../../engine/operation.js'
+import { approve, instanceIn, submitted } from '../group-step.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
 const NOW = 1_700_000_000_000
@@ -88,4 +89,13 @@ function applyWithoutIdCheck(operation: Operation, state: State): State {
 
 test.fails('#7 the oracle fails when a second application changes the state', () => {
   assertIdempotent(endState(), applyWithoutIdCheck)
+})
+
+test('#293 a decision that is delivered twice counts once (I1, AS-7)', () => {
+  const state = submitted({ count: 2 }, ['a', 'b', 'c'])
+  const once = approve(state, { count: 2 }, 'a', instanceIn(state).version ?? 0)
+  const event = once.log[once.log.length - 1]
+  const twice = apply({ ...event, id: event.operationId }, once)
+  expect(twice).toEqual(once)
+  expect(instanceIn(twice).rounds?.committee?.decisions).toHaveLength(1)
 })

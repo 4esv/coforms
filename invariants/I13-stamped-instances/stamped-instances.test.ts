@@ -16,6 +16,8 @@ import {
   type Instance,
   recordConnectorCall,
 } from '../../engine/instance.js'
+import { readInstance } from '../../engine/instances.js'
+import { definitionOf, instanceIn, OWNER, resolverOf, submitted } from '../group-step.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
 const NOW = 1_700_000_000_000
@@ -135,4 +137,13 @@ test.fails('#19 the oracle fails when a connector call carries a response body (
     connectorCalls: [leaked],
   }
   assertStampedInstance(instance)
+})
+
+test('#293 a group step keeps the deciders that resolved at its entry (I13, AS-7)', () => {
+  const state = submitted('all', ['a', 'b'])
+  const grants = [{ principal: OWNER, scopes: ['instance.read'], resource: 'flow:flow' }]
+  const context = { flow: 'flow', definition: definitionOf('all'), log: state.log, grants }
+  // The team has other members now; the read still names the ones who were asked.
+  const view = readInstance(OWNER, instanceIn(state), context, resolverOf(['b', 'c']))
+  expect(view?.tracker[1]).toMatchObject({ required: 2, pending: ['a', 'b'] })
 })
