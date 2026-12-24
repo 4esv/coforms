@@ -1870,23 +1870,24 @@ async function restoreOutboxDelivery(
   client: PoolClient,
   delivery: readonly OutboxDelivery[]
 ): Promise<void> {
-  for (const row of delivery) {
-    await client.query(
-      `update outbox
-       set status = $2, attempts = $3, next_attempt_at = $4, last_error = $5,
-           sent_at = $6, delivered_at = $7
-       where id = $1`,
-      [
-        row.id,
-        row.status === 'sending' ? 'queued' : row.status,
-        row.attempts,
-        row.nextAttemptAt,
-        row.lastError,
-        row.sentAt,
-        row.deliveredAt,
-      ]
-    )
-  }
+  // One statement for all: a round trip for each row takes longer than the fold.
+  await client.query(
+    `update outbox set status = saved.status, attempts = saved.attempts,
+                       next_attempt_at = saved.next_attempt_at, last_error = saved.last_error,
+                       sent_at = saved.sent_at, delivered_at = saved.delivered_at
+     from unnest($1::text[], $2::text[], $3::int[], $4::bigint[], $5::text[], $6::bigint[], $7::bigint[])
+       as saved (id, status, attempts, next_attempt_at, last_error, sent_at, delivered_at)
+     where outbox.id = saved.id`,
+    [
+      delivery.map((row) => row.id),
+      delivery.map((row) => (row.status === 'sending' ? 'queued' : row.status)),
+      delivery.map((row) => row.attempts),
+      delivery.map((row) => row.nextAttemptAt),
+      delivery.map((row) => row.lastError),
+      delivery.map((row) => row.sentAt),
+      delivery.map((row) => row.deliveredAt),
+    ]
+  )
 }
 
 /**
@@ -2860,11 +2861,8 @@ async function reprojectInstance(
   instanceId: string,
   event: Event
 ): Promise<void> {
-  const rows = await client.query<EventRow>(
-    'select seq, operation_id, type, at, received_at, actor, payload from events where seq <= $1 order by seq',
-    [event.seq]
-  )
-  const log: Event[] = rows.rows.map(eventOf)
+  // Its own events are enough, so an undo does not read a log of any length.
+  const log = await readInstanceLog(client, instanceId, event.seq)
   const instance = instanceOf(log, instanceId)
   if (instance === undefined) return
   const published = publishedByHash(log, instance.definitionVersion)
