@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
@@ -7,6 +8,7 @@ import {
   createFlow,
   deprovisionUser,
   dryRunFlow,
+  listInstances,
   publishFlow,
   RequestRefused,
   readDraft,
@@ -15,6 +17,7 @@ import {
   readInbox,
   readInstanceTimeline,
   readLog,
+  type Submission,
 } from '../interface/client/client.js'
 import { type Args, flag, has, optionalFlag, report, required } from './args.js'
 import {
@@ -44,6 +47,7 @@ const USAGE = {
   instanceStart: 'instance start <slug> --data <file>',
   instanceEdit: 'instance edit <id> --data <file>',
   instanceSubmit: 'instance submit <id> [--data <file>]',
+  instanceList: 'instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]',
   instanceShow: 'instance show <id>',
   instanceTimeline: 'instance timeline <id> [--with-changes]',
   instanceWithdraw: 'instance withdraw <id> --reason <text>',
@@ -253,6 +257,49 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
   return lines.join('\n')
 }
 
+/** Every submission of a filter (VT-7), page after page. */
+async function listEvery(
+  flow: string | undefined,
+  step: string | undefined,
+  state: string | undefined
+): Promise<readonly Submission[]> {
+  const items: Submission[] = []
+  let cursor: string | undefined
+  do {
+    const page = await listInstances(
+      flow,
+      step,
+      state,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      200,
+      cursor
+    )
+    items.push(...page.items)
+    cursor = page.nextCursor
+  } while (cursor !== undefined)
+  return items
+}
+
+/** One line of `instance list`: the id, the flow, the starter, the step and who it waits on. */
+function submissionText(item: Submission, now: number): string {
+  const start = `${item.id}  ${item.flowSlug}  ${item.starter.displayName}`
+  if (item.state !== 'waiting' && item.state !== 'in-progress') return `${start}  ${item.state}`
+  const people = item.assignees.map((person) => person.displayName).join(', ')
+  const rest = item.assigneeCount - item.assignees.length
+  const waits =
+    item.holder !== undefined
+      ? `held by ${item.holder.displayName}`
+      : item.unroutable
+        ? 'nobody can act'
+        : `for ${people}${rest > 0 ? ` and ${rest} more` : ''}`
+  const hours =
+    item.stepSince === undefined ? '' : `  ${Math.floor((now - item.stepSince) / 3_600_000)}h`
+  return `${start}  ${item.currentStep ?? ''} (${item.stepIndex}/${item.stepCount})  ${waits}${hours}${item.overdue ? '  overdue' : ''}`
+}
+
 /** The `instance` group (S06, S13, S14, S15): the starter's and the owner's commands. */
 export async function runInstanceGroup(
   action: string | undefined,
@@ -266,13 +313,38 @@ export async function runInstanceGroup(
     const slug = required(name, USAGE.instanceStart)
     const values = readValues(cwd, flag(args, '--data', USAGE.instanceStart))
     const current = await session(args, env)
-    const instanceId = (await import('./remote.js')).operationId()
+    // A random id: the short number people say is its start, which a time
+    // ordered id shares with every other one of the hour (#292).
+    const instanceId = randomUUID()
     const event = await postIntent(current, 'instance.started@1', {
       flow: slug,
       instanceId,
       values,
     })
     report(json, { ok: true, instanceId, event }, `started ${instanceId} (draft)`)
+    return 0
+  }
+  if (action === 'list') {
+    if (name !== undefined) throw new Error(`usage: coforms ${USAGE.instanceList}`)
+    const state = optionalFlag(args, '--state')
+    const overdue = has(args, '--overdue')
+    if (overdue && state !== undefined && state !== 'overdue') {
+      throw new Error('--overdue is --state overdue; name one state')
+    }
+    await session(args, env)
+    const items = await listEvery(
+      optionalFlag(args, '--flow'),
+      optionalFlag(args, '--step'),
+      overdue ? 'overdue' : state
+    )
+    const now = Date.now()
+    report(
+      json,
+      { ok: true, instances: items },
+      items.length === 0
+        ? 'no submissions match'
+        : items.map((item) => submissionText(item, now)).join('\n')
+    )
     return 0
   }
   const instanceId = required(name, `instance ${action ?? '<command>'} <id>`)

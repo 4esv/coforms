@@ -83,6 +83,7 @@ coforms grant list flow:course-overload
 | `coforms instance start <slug> --data <file>` | Starts a submission with the values in the file. Prints the instance ID. |
 | `coforms instance edit <id> --data <file>` | Edits the draft values. |
 | `coforms instance submit <id> [--data <file>]` | Submits the draft. |
+| `coforms instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]` | The submissions you may read, the longest waiting first: the ID, the flow, the starter, the step, who it waits on and for how long. The states are `waiting`, `unclaimed`, `overdue`, `unroutable`, `done`, `withdrawn`, `cancelled` and `draft` (your own). |
 | `coforms instance show <id>` | The instance as the current step sees it: values, status line, tracker. |
 | `coforms instance timeline <id> [--with-changes]` | The timeline; `--with-changes` adds the configuration changes in order. |
 | `coforms instance withdraw <id> --reason <text>` | Withdraws your own submission. |

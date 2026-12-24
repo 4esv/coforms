@@ -38,6 +38,8 @@ The client chooses the operation ID, and a retry with the same ID does not grow 
 | `GET /api/v1/flows/{slug}/diff?from=&to=` | The differences between two versions, or a version and the draft. |
 | `POST /api/v1/flows/{slug}/dry-run` | Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers. `as` needs `org.impersonate`. |
 | `GET /api/v1/flows/{slug}/grants` | The grants of the flow, as scopes. |
+| `GET /api/v1/instances?flow=&step=&state=&holder=&starter=&q=&sort=&limit=&cursor=` | The submissions the caller may read, with the step, who it waits on, the age and the due time, in pages, and the count of each state. |
+| `GET /api/v1/flows/{slug}/board` | Each step of a flow with the count waiting, the oldest, the median time and the number overdue, over what the caller may read. |
 | `GET /api/v1/instances/{id}` | The instance as the current step sees it: values, status line, tracker, outcomes. |
 | `GET /api/v1/instances/{id}/timeline?includeChanges=1` | The timeline, with the configuration changes when asked. |
 | `GET /api/v1/instances/{id}/pdf` | The instance as a PDF for the current step. |
