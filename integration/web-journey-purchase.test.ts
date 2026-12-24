@@ -174,7 +174,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       () => paper.showChanges(),
       () => paper.changes.nth(1).waitFor()
     )
-    expect((await paper.changes.allInnerTexts()).join(' ')).toMatch(/\$121,400\s+\$120,250/)
+    expect((await paper.changes.allInnerTexts()).join(' ')).toMatch(/\$121,400\.00\s+\$120,250\.00/)
     expect(await paper.changes.count(), 'two answers changed and no other').toBe(2)
     await paper.comment('Approved on the condition that the frame arrives before the term begins.')
     await act(
