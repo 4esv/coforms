@@ -204,6 +204,7 @@ export function formState(
   const plain = Object.fromEntries(
     Object.entries(values).filter(([, value]) => value !== undefined)
   ) as Readonly<Record<string, JsonValue>>
+  const priced = pricedIn(steps)
   const model = withOptions(
     formModel(definition, stepKey, plain, {
       visible: keys.filter((key) => visible.has(key) && !skipped.has(key)),
@@ -234,7 +235,7 @@ export function formState(
         key: section.key,
         title: section.key === '' ? '' : (labels.get(section.key) ?? humanize(section.key)),
         collapsed: folded.has(section.key),
-        fields: section.fields,
+        fields: section.fields.map(priced),
         count: asks.length,
         answered: asks.filter(isAnswered).length,
         missing: asks
@@ -250,6 +251,22 @@ export function formState(
     required: fields.filter((field) => field.required).map((field) => field.key),
     missing: states.flatMap((section) => section.missing),
   }
+}
+
+/** The rows of a table name no currency, so their amounts are in the one that the form uses. */
+function pricedIn(steps: readonly Json[]): (field: FormField) => FormField {
+  const used = new Set(
+    steps
+      .flatMap((step) => [step, ...records(step.sections)])
+      .flatMap((group) => records(group.fields))
+      .map((field) => field.currency)
+      .filter((currency) => typeof currency === 'string')
+  )
+  const [only] = used
+  return (field) =>
+    used.size === 1 && only !== undefined && field.control === 'repeating'
+      ? { ...field, currency: field.currency ?? only }
+      : field
 }
 
 const isRequiredMet = (field: FormField, values: Values): boolean =>

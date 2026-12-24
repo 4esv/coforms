@@ -18,7 +18,7 @@ import {
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react'
 import type { FormField, JsonValue } from '../../../app/form.js'
-import { moneyValue } from '../../lib/words.js'
+import { amount, moneyValue } from '../../lib/words.js'
 import { CopyIcon, PlusIcon, TrashIcon } from '../icons.js'
 import { usePhone } from '../table.js'
 import css from './form.module.css'
@@ -54,6 +54,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
   // The first row stands ready. It is an answer only when somebody types in it.
   const rows = held.length === 0 ? [blankRow(columns)] : held
   const totals = totalsOf(columns, rows)
+  const money = (value: number): string => amount(value, field.currency, { exact: true })
 
   const write = (next: readonly Row[]): void =>
     onChange(
@@ -194,7 +195,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
                 {totals?.amounts === undefined ? null : (
                   <div className={css.total} style={{ justifyContent: 'space-between' }}>
                     <span>Amount</span>
-                    <span className="tnum">{moneyValue(totals.amounts[at] ?? 0)}</span>
+                    <span className="tnum">{money(totals.amounts[at] ?? 0)}</span>
                   </div>
                 )}
               </li>
@@ -244,7 +245,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
                     {totals?.amounts === undefined ? null : (
                       <TableCell>
                         <span className={`tnum ${css.amount}`}>
-                          {moneyValue(totals.amounts[at] ?? 0)}
+                          {money(totals.amounts[at] ?? 0)}
                         </span>
                       </TableCell>
                     )}
@@ -268,7 +269,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
           {totals === undefined || held.length === 0 ? null : (
             <output className={css.total} data-rows-total={field.key}>
               <span>Total of the rows</span>
-              <span className="tnum">{moneyValue(totals.total)}</span>
+              <span className="tnum">{money(totals.total)}</span>
             </output>
           )}
         </div>

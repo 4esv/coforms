@@ -143,3 +143,20 @@ test('WF-1 the steps ahead follow the answers', () => {
 test('a submit answers for each field that a rule reads', () => {
   expect(readByRules(definition, 'request').toSorted()).toEqual(['region', 'total'])
 })
+
+test('FM-1 the amounts of a table are in the one currency of the form', () => {
+  const definition = {
+    schemaVersion: 2,
+    steps: [
+      {
+        key: 'request',
+        fields: [
+          { key: 'items', control: 'repeating' },
+          { key: 'total', control: 'money', currency: 'USD' },
+        ],
+      },
+    ],
+  }
+  const priced = formState(definition, 'request', {}).fields
+  expect(priced.map((field) => field.currency)).toEqual(['USD', 'USD'])
+})
