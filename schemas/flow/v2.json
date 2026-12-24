@@ -257,8 +257,41 @@
       }
     },
     "jsonLogic": {
-      "description": "A JSON Logic expression tree (FM-5, ADR 0008), also the shape of any field default (FM-6).",
-      "type": ["object", "array", "string", "number", "boolean", "null"]
+      "description": "A JSON Logic expression tree (FM-5, ADR 0008), in which a node may be a TypeScript rule. Also the shape of any field default (FM-6).",
+      "type": ["object", "array", "string", "number", "boolean", "null"],
+      "if": {
+        "type": "object",
+        "required": ["ts"]
+      },
+      "then": {
+        "$ref": "#/$defs/tsRule"
+      }
+    },
+    "tsRule": {
+      "description": "A TypeScript rule, one node type of the tree (FM-5, ADR 0008). It stands wherever a condition does, and as an operand of `and`, `or`, `not` and the other operators. The server checks it at the push and runs it in a sandbox.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ts"],
+      "properties": {
+        "ts": {
+          "description": "One expression, or a function body with a `return`, over `data` (the instance's values by field key) and `context` (`step` and `user`; null in a skip condition). It gives true or false; anything else refuses the submission.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "js": {
+          "description": "The same source without its types: the text that runs. The server writes it at the push when the types made it differ, and replaces one that a file holds.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "label": {
+          "description": "What a person reads instead of the source, for example in the tracker. Absent means the first line of the source.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
     },
     "rule": {
       "description": "One condition with one effect on the fields and sections it targets (FM-2, FM-5). The condition reads the instance's values plus the reserved `context` root (`context.step`, `context.user`); `skip` drops a target from the step's capture and `hide` changes presentation only.",

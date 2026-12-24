@@ -22,6 +22,7 @@ import type { Server } from 'node:http'
 import { serve } from '@hono/node-server'
 import { type Context, Hono } from 'hono'
 import { deleteCookie, setCookie } from 'hono/cookie'
+import { HTTPException } from 'hono/http-exception'
 import { streamSSE } from 'hono/streaming'
 import {
   authorizationCodeGrant,
@@ -33,6 +34,8 @@ import {
 import type { Pool } from 'pg'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
+import { compileRules } from '../engine/compile.js'
+import { RuleFailed } from '../engine/condition.js'
 import { STEP_DECIDED } from '../engine/decide.js'
 import { type FlowDefinition, type JsonValue, parse } from '../engine/definition.js'
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
@@ -62,6 +65,7 @@ import { definitionByHash, mergeDefinitions } from '../engine/merge.js'
 import { createOperation, type Log, type OperationDeps } from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
 import type { TargetResolver } from '../engine/routing.js'
+import { loadSandbox } from '../engine/sandbox.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
 import { mayRead } from '../engine/status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
@@ -185,6 +189,15 @@ type Auth =
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
   if (isDemo(config)) useDirectoryPool(config, pool)
+  // A rule that gives no answer leaves no form to show (#296): the read, the
+  // PDF and the dry run name the rule. A write is refused in the engine.
+  app.onError((error, c) => {
+    if (error instanceof RuleFailed)
+      return c.json({ error: error.message, code: 'rule-failed' }, 422)
+    if (error instanceof HTTPException) return error.getResponse()
+    console.error(error)
+    return c.text('Internal Server Error', 500)
+  })
 
   // Issue #260, RT-1, RT-2, I8: the realtime hub reads who a connection is
   // and what it may read through the same authentication and reads as the
@@ -651,7 +664,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     }
     let definition: FlowDefinition
     try {
-      definition = parse(JSON.stringify(input.definition))
+      definition = compileRules(parse(JSON.stringify(input.definition)))
     } catch (error) {
       return c.json(
         { error: `the definition is not valid: ${messageOf(error)}`, code: 'invalid-definition' },
@@ -705,7 +718,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         )
       }
       try {
-        definition = parse(JSON.stringify(merged.definition))
+        definition = compileRules(parse(JSON.stringify(merged.definition)))
       } catch (error) {
         return c.json(
           {
@@ -1681,6 +1694,8 @@ function inboxState(taskState: string | null, instanceStatus: string): string {
 
 /** Start the HTTP server on the configured address and return a drain handle. */
 export async function serveHttp(config: Config): Promise<ServedHttp> {
+  // The rules of a flow run synchronously, so their sandbox loads first (#296).
+  await loadSandbox()
   const pool = createPool(config.databaseUrl)
   try {
     await claimStore(pool, config)

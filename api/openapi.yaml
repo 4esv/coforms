@@ -607,6 +607,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '422':
+          description: >-
+            A rule of the current step gives no answer, so there is no form to
+            show (FM-2, FM-5). `error` names the rule and `code` is `rule-failed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/instances/{instanceId}/pdf:
     get:
       operationId: instancePdf
@@ -659,6 +667,14 @@ paths:
           description: >-
             The log holds no such instance, or the definition holds no such
             step
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: >-
+            A rule of the step gives no answer, so there is no form to print
+            (FM-2, FM-5). `error` names the rule and `code` is `rule-failed`.
           content:
             application/json:
               schema:
@@ -1455,7 +1471,8 @@ paths:
         '422':
           description: >-
             The definition is not valid, and `errors` lists every failure by
-            path (DF-1, FM-1).
+            path (DF-1, FM-1). A TypeScript rule with a syntax error is named
+            with its line and column (FM-5).
           content:
             application/json:
               schema:
@@ -1503,6 +1520,14 @@ paths:
           description: The person may not dry-run the flow, or may not run as another person.
         '404':
           description: No flow has the slug, or the version is not published, or the draft is empty.
+        '422':
+          description: >-
+            A skip condition gives no answer for this data (FM-5). `error` names
+            the condition and `code` is `rule-failed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/flows/{slug}/publish:
     post:
       operationId: publishFlow
@@ -3193,7 +3218,8 @@ components:
           type: string
           description: >-
             A stable machine-readable code for the reason, for example
-            `slug-exists`, `version-stale` or `invalid-definition`.
+            `slug-exists`, `version-stale`, `invalid-definition` or
+            `rule-failed`.
         errors:
           type: array
           description: >-
