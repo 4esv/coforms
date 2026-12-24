@@ -5,6 +5,7 @@
 
 import { useCallback, useState } from 'react'
 import { appendOperation, type Operation } from '../../client/client.js'
+import { deliver } from './deliver.js'
 import { type Problem, problemOf } from './errors.js'
 import { invalidate } from './query.js'
 import { useSession } from './session.js'
@@ -62,7 +63,7 @@ export function useIntent(instanceId: string): Act {
             actor: me.id,
             payload: { instanceId, ...payload },
           }
-          await appendOperation(operation)
+          await deliver(() => appendOperation(operation))
         }
       } catch (error: unknown) {
         refused = problemOf(error)
