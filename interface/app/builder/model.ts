@@ -199,6 +199,15 @@ export function emailFieldsOf(model: BuilderModel): readonly string[] | undefine
   return kept.length === 0 ? undefined : kept
 }
 
+/**
+ * The definition names no outcome for the step and nobody gave it one: what the
+ * builder shows there is its own word, so it is no change of the form (DF-6).
+ */
+const assumed = (step: BuilderStep): boolean =>
+  step.raw !== undefined &&
+  step.raw.outcomes === undefined &&
+  ['approve', 'submit'].includes(step.outcomes.trim())
+
 export function writeStep(step: BuilderStep): Record<string, unknown> {
   const body: Record<string, unknown> = { ...(step.raw ?? {}) }
   body.key = step.key
@@ -244,7 +253,7 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
         : keys
       : listOrUndefined(step.editable)
   setOrDelete(body, 'editable', decidesTogether(step) ? undefined : editable)
-  setOrDelete(body, 'outcomes', listOrUndefined(step.outcomes))
+  setOrDelete(body, 'outcomes', assumed(step) ? undefined : listOrUndefined(step.outcomes))
   // A label belongs to an outcome that the step has (ADR 0032).
   const labels = isRecord(body.outcomeLabels) ? body.outcomeLabels : {}
   const named = splitList(step.outcomes).filter((name) => typeof labels[name] === 'string')
