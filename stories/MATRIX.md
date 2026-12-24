@@ -281,7 +281,7 @@ Refs: WF-5, A2, I4, D6
 ## Skipped cells
 
 - S07 `cli`: The engine path is a transport simulation, and the CLI has no transport to interrupt.
-- S17 `gui`: The page offers a decision when the new task page exists (#290); until then the engine path and the integration test are the proof.
+- S17 `gui`: The page offers the decision (#290), but the browser suite does not drive it yet. The engine path and the integration test are the proof.
 - S18 `gui`: The engine path and the unit tests of the page are the proof until the browser suite drives a rejection.
 
 ## In-scope requirements (MVP.md section 8, `0.1.0`)

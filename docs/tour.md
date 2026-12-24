@@ -49,7 +49,7 @@ More: [Group decisions](group-decisions.md).
 1. Switch to **Kofi Mensah**, the technician, and tap **Home**. Open the **Equipment loan** from Priyanka Deshmukh. The tables and radios came back.
 2. Choose the day they came back and their condition.
 3. Under **Received by**, draw your name with a finger, or choose **Type**.
-4. Press **Returned**. The page now shows the signature with your name and the time.
+4. Press **Returned**. The page now shows the signature with your name and the day.
 
 ## 6. Help a request that reached nobody, as Dilys Morgan
 
@@ -65,17 +65,17 @@ One browser is one person at a time. For the second one use another phone, a com
 2. On the second device choose **CoForms Administrator**. Tap **Forms**, and under **Key request** choose **Edit the form**.
 3. Each of you sees where the other one is. On the second device press **Add field**, choose **Date**, and write the question "When do you need it?".
 4. It appears on the first device, with the name of the person who added it.
-5. As Dilys, say who approves. Tap the sheet **2. Approval**, then **Step settings**. Under **Who acts** choose **The starter’s manager**, and close the settings.
+5. As Dilys, say who approves. Tap the sheet **2. Approval**, then **Step settings**. Under **Who acts** choose the team **Managers**, and close the settings.
 6. Press **Publish**. Under **Who can start it** choose **All Staff**, leave the permission ticked, and press **Publish**.
-7. Switch to **Arjun Pillai**, tap **Forms**, and fill in and send the key request. It waits for **Owen Trask**, his manager.
+7. Switch to **Arjun Pillai**, tap **Forms**, and fill in and send the key request. Every manager can take it now. As **Owen Trask**, approve it.
 
 More: [Build a form](builder.md).
 
 ## 8. See where everything stands
 
 1. As **Dilys Morgan**, tap **Submissions**. Every submission she may read is here, the longest waiting first. **Overdue** shows the late ones.
-2. In the list **All forms**, choose **Travel request**. You get a column for each step and a sentence that names the one that holds the others up.
-3. Choose **Over time**. It says which step takes the longest, and how much of that is waiting.
+2. In the list **All forms**, choose **Travel request**, then **Board**. You get a column for each step, and a sentence that names the step that holds the others up or takes the longest.
+3. Choose **Over time**. It says which step takes the longest, and how much of that nobody worked on it.
 4. Tap **Activity**. What you did in the last ten minutes is at the top, in sentences, with each person's name.
 
 More: [The board](board.md).

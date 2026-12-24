@@ -2,11 +2,11 @@
 
 <!-- description: Design a flow in the browser with CoForms's multiplayer builder: steps, sections, fields and conditions, sharing with presets, a dry run with a simulated clock, the version difference, and publishing. -->
 
-The builder is where a flow is designed in the browser. It edits the draft of one flow through the same public API that the CLI uses, and the engine decides what is valid, who may change what, and what a publication records. Open it from the flows list, or at `/?flow=<slug>&builder=1`.
+The builder is where a flow is designed in the browser. It edits the draft of one flow, and nothing reaches the people who fill it in until you publish. Open it with **Edit the form** on the Forms page, or at `/?flow=<slug>&builder=1`.
 
 ## Make a new form
 
-People see a **form**; the API, the CLI and these pages call the same thing a flow. Choose **New form** on the Forms page (`/?new=1`), name it, and pick what to start from: blank, a request with one approval, a request with a review and an approval, or a report. The end of its link follows the title; **Change** sets your own before the form exists. The new flow has a draft that runs from the first step to the last; name who acts in the later steps. Its creator holds `flow.build` on it.
+People see a **form**; the API, the CLI and these pages call the same thing a flow. Choose **New form** on the Forms page (`/?new=1`), name it, and pick what to start from: blank, a request with one approval, a request with a review and an approval, or a report. The end of its link follows the title; **Change** sets your own before the form exists. The later steps go to the person who starts it until you choose who acts. You hold `flow.build` on a form that you make.
 
 ## The canvas
 
@@ -25,24 +25,25 @@ Edits save by themselves after a short pause. The line under the title always sa
 
 ## Steps
 
-Each step has a key, its targets, its outcomes and its form. Add a step, move it, or remove it. Structural changes need the `flow.build` scope; a person with `flow.edit` only can change labels, help text, option lists and email copy, and the structural controls are disabled for them.
+Each step has a key, its targets, its outcomes and its form. Add a step, move it, or remove it. That needs the scope `flow.build`. A person who holds only `flow.edit` can change labels, help text, option lists and email copy.
 
 For each step the settings panel sets:
 
-- **Name**: one or two words; it is the step's key.
-- **Who acts** (targets): users, groups, teams, `starter`, a user field of the form, or the manager of the starter. See [Routing](routing.md).
+- **Name**: one or two words. The API and the file use it as the key of the step.
+- **Who acts** (targets): users, groups, teams, `starter`, a user field of the form, or the manager of the starter. See [Who a step goes to](routing.md).
 - **What they can answer** (outcomes): the buttons the holder sees, such as approve, reject and send back, each with where it leads: the next step, a named step or the end, and whether it needs a comment.
 - **Who must decide**: the first one who picks the step up, everyone, or a number of them. A step that several people decide changes no field.
-- **Skip when**: a condition that skips the step. The condition builder writes it in plain language: "Skip this step when Overload credits ≤ 2".
-- **Reminder** interval and **deadline** with the targets the escalation adds. See [Routing](routing.md).
-- **Takeover**: always, after an idle period, or never.
-- **Visible** and **editable** fields of the step.
+- **Skip**: a condition that skips the step, such as "Skipped when Estimated total ≤ 400".
+- **Time and takeover**: how often a reminder goes out, the deadline, who is added when it passes, and when a colleague may [take over](acting.md#hand-on-or-take-over).
+- **Permission to answer**: who may choose which outcome. A step that goes to somebody does not yet give that person the permission to approve. **Publish** offers it for the people, teams and groups that you named. For **The starter’s manager** or a person in a field, give it here to a group or a team that holds them, such as Managers.
 
-The flow itself has settings for the undo window in hours, the final step, and whether anonymous access is allowed. Anonymous access shows a visible label in the builder and on the form.
+For each field you say whether the step shows it and whether it can be changed there.
+
+The **Form** tab says for how many hours an action can be undone, after which step nothing can be undone, and whether people can start the form without signing in. The builder and the form both say so when they can.
 
 ## Sections, fields and conditions
 
-A step's form is a list of fields, optionally grouped in sections. The seventeen controls and the rules that show, hide, collapse, require, lock or skip a field or a section are described in [Forms and conditions](forms.md).
+A step's form is a list of fields, optionally grouped in sections. The seventeen controls and the rules that show, hide, collapse, require, lock or skip a field or a section are described in [Fields and conditions](forms.md).
 
 ## Editing together
 
@@ -54,7 +55,7 @@ The server merges edits to different places. When two people change the same pla
 
 ## Sharing
 
-The **Permissions** panel lists who may do what with the form, in the words of the presets; the scopes that the engine stores show when you point at a line. It adds a grant for a user, a group or a team, on the flow or on one step, either as explicit scopes or through a preset:
+**Permissions**, below the form, lists who may do what, in the words of the presets. The scopes that the engine stores show when you point at a line. It adds a grant for a user, a group or a team, on the flow or on one step, either as explicit scopes or through a preset:
 
 | Preset | Scopes |
 |---|---|
@@ -65,7 +66,7 @@ The **Permissions** panel lists who may do what with the form, in the words of t
 | Editor | `flow.edit`, `flow.dryrun`, `instance.read`, `instance.timeline`, `task.reassign` on the flow |
 | Builder | Editor plus `flow.build` |
 
-A preset expands to scopes when the grant is made. The engine stores only scopes, and the API lists only scopes. Filtering the panel by a step answers "Who can approve at the registrar step?" without reading any code. Each grant change shows in the change feed with its author and time.
+A preset expands to scopes when the grant is made; the engine and the API know only scopes. **Ask** answers a question such as "Who can approve at Finance?". Each change stands in Activity with its author and time.
 
 ## Dry run
 
@@ -74,6 +75,7 @@ The dry-run panel runs the draft or any published version against sample data, w
 - the **route**: each step as active or skipped, with the condition that skipped it;
 - the **assignees** of each active step and the target they resolve through;
 - the **preview inbox**: the emails the next step would send;
+- the **connector calls**: the reads it made, and each write as "Would have sent" ([Connectors](connectors.md#in-a-dry-run));
 - the **timers**: a simulated clock moves forward by minutes or days, and the reminders and the escalation that fire show in the inbox.
 
 The answers that a form must have start as examples, so a run needs no typing.

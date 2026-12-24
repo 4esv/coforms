@@ -89,9 +89,25 @@ These files are in [`examples/`](examples/). Every action has an HTTP API too, w
 
 ## Status
 
-The version is in `package.json`, and [`CHANGELOG.md`](CHANGELOG.md) lists the changes. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate. No container image is published yet.
+This is a working system before its first production use. The version is 0.1.0, and `main` is ahead of it: [`CHANGELOG.md`](CHANGELOG.md) lists the difference under Unreleased. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate.
 
-[`STORIES.md`](STORIES.md) holds the acceptance tests and the evidence for each. Sign-in goes through Keycloak. Federation with Active Directory or Entra ID is set up there for each installation, and the tests here do not sign in through either.
+What works today, each with tests in this repository:
+
+- Build a form in the browser, also two people at once, or as a file, and publish versions of it.
+- Send a step to a person, a team, a manager or the person named in a field, to one of them or to all of them.
+- Approve, reject, send back, sign, comment, take over, hand on, withdraw and undo.
+- Reminders, deadlines and emails, a board, a form over time, CSV and PDF.
+- Fill a field from an HTTP API or a SQL database, and write to it when a step completes. This has no page yet; it is set up through the API and the flow file.
+
+What does not:
+
+- **No parallel steps.** A submission stands at one step at a time. Several people can decide on that step.
+- **No published package or image.** You build the image from a checkout, as above, and the `coforms` command runs from it.
+- **One organization for each installation.**
+- **Sign-in needs Keycloak.** Active Directory or Entra ID is connected there. The tests here do not sign in through either.
+- **SQL Server** is tested against a stand-in for its driver. PostgreSQL is tested for real.
+
+[`STORIES.md`](STORIES.md) holds the acceptance tests and the evidence for each, and [`MVP.md`](MVP.md#6-out-of-scope) what is left out on purpose.
 
 ## Documentation
 
@@ -101,6 +117,7 @@ The guide is in [`docs/`](docs/index.md) and on [4esv.github.io/coforms](https:/
 |---|---|
 | learn the words | [Concepts](docs/concepts.md) |
 | build a form | [Build a form](docs/builder.md) |
+| connect another system | [Connectors](docs/connectors.md) |
 | keep a form in a repository | [A flow as a file](docs/flow-files.md), [Test a flow](docs/test-a-flow.md) |
 | use it from a program or a shell | [API](docs/api.md), [CLI](docs/cli.md) |
 | run it | [Set it up locally](docs/quick-setup.md), [Deployment](docs/deployment.md), [Operations](docs/operations.md), [Security](docs/security.md) |

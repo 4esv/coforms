@@ -113,8 +113,10 @@ This table records where each story was done. Update it in the same pull request
 | S14 | #51 | stories/S14-find-status/scenario.test.ts, stories/S14-find-status/operators.test.ts, tools/step-skipped.test.ts, stories/S14-find-status/gui.test.ts | 4cb4d49 f7ca96e faaadba 17cebe9 7ebabdc 0abfea9 | #269 | db9c85b 7fb6eb8 | Done |
 | S15 | #52 | stories/S15-investigate/scenario.test.ts, stories/S15-investigate/operators.test.ts, stories/S15-investigate/gui.test.ts | 2768a41 0c36f20 | #269 | ee9127c 4c0967d | Done |
 | S16 | #53 | stories/S16-undo/scenario.test.ts, stories/S16-undo/operators.test.ts, stories/S16-undo/gui.test.ts | 5bf4a30 ec6ab98 9b79685 7ebabdc 0abfea9 | #269 | db9c85b 7fb6eb8 | Done |
+| S17 | #293 | stories/S17-committee-sign-off/scenario.test.ts, stories/S17-committee-sign-off/operators.test.ts, tools/group-completion.test.ts, integration/group-completion.test.ts | 4c005dc 2c27ac1 | #290, #294 | 22d6166 7ca9029 | Interface in progress |
+| S18 | none | stories/S18-reject-request/scenario.test.ts, stories/S18-reject-request/operators.test.ts, tools/outcome-transitions.test.ts, integration/outcomes.test.ts | 2bc0e0a c0a53b5 | #290 | 5135563 089b169 c2b7eb0 | Interface in progress |
 
-Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done.
+Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17 and S18 have their interface, but no `gui` suite drives it yet, so they are not Done.
 
 Some requirements of MVP.md that no story cites have their evidence here.
 
@@ -124,6 +126,13 @@ Some requirements of MVP.md that no story cites have their evidence here.
 | SE-7 | #85 | tools/connector-calls.test.ts, server/sql.test.ts, integration/sql-connector.test.ts, integration/connectors.test.ts | Engine passes (SQL Server against a stand-in driver) |
 | FM-6 | #79 | tools/connector-reads.test.ts, integration/connector-reads.test.ts | Engine passes |
 | DR-2 | #88 | tools/dryrun.test.ts, integration/connector-reads.test.ts | Engine passes |
+| FM-8 | none | tools/signature.test.ts, tools/signature-pad.test.ts, tools/pdf.test.ts, integration/signature.test.ts | Done |
+| ID-7 | #291 | server/directory.test.ts, server/demoSignIn.test.ts, server/guard.test.ts, integration/demo-directory.test.ts | Done |
+| VT-7 | #292 | tools/board.test.ts, interface/app/submissions.test.ts, integration/board.test.ts | Done |
+| VT-8 | none | tools/comments.test.ts, interface/app/comments.test.ts, integration/comments.test.ts | Done |
+| VT-9 | none | tools/performance.test.ts, tools/export.test.ts, interface/app/performance.test.ts, integration/performance.test.ts | Done |
+| DX-5 | none | tools/authoring.test.ts, cli/flowtest.test.ts | Done |
+| DX-6 | none | tools/flow-cases.test.ts, cli/flowtest.test.ts | Done |
 
 ## Cast
 
@@ -484,7 +493,7 @@ coforms task decide <task> --outcome approve
 
 **Interface path.** The My tasks tab of each member shows the request until that member decides. The page has no Claim. It shows who decided, what they chose, and who still has to decide.
 
-**Modes.** The `gui` cell is skipped. The page offers a decision when the new task page exists (#290); until then the engine path and the integration test are the proof.
+**Modes.** The `gui` cell is skipped. The page offers the decision (#290), but the browser suite does not drive it yet. The engine path and the integration test are the proof.
 
 **Acceptance**
 
