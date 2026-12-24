@@ -346,7 +346,7 @@ await step('undo from the history', async () => {
   await main.locator('[data-outcome=approve]').first().click()
   await main.locator('[data-decided]').waitFor()
   assert.equal(await waiting(), before - 1, 'the number follows in the same moment')
-  await main.getByRole('tab', { name: 'Activity' }).click()
+  await main.locator('[data-tab-value=activity]').first().click()
   await main.locator('[data-undo-action]').first().click()
   await main.locator('[data-undo-reason]').fill('The quotation is out of date')
   await main.getByRole('dialog').getByRole('button', { name: /^Undo/ }).click()
@@ -369,7 +369,7 @@ await step('approve', async () => {
   await saysThePath(main)
   // One number of comments: the row of the list and the tab of the request.
   const [row] = (await ask(page, '/instances?q=24%20student%20workstations&limit=1')).items
-  const tab = await main.getByRole('tab', { name: /^Comments/ }).textContent()
+  const tab = await main.locator('[data-tab-value=comments]').first().textContent()
   assert.equal(Number(tab.replace(/\D/g, '')), row.comments)
   await main
     .locator('[data-print-pdf]')
@@ -631,7 +631,10 @@ await step('people and sign-in', async () => {
   await main.locator('[data-logout]').click()
   await main.locator('[data-person]').first().waitFor({ timeout: 15_000 })
   // What was said about the page before goes with it.
-  assert.equal(await page.getByText('has no access to that page').count(), 0)
+  await until(
+    'the notice goes',
+    async () => (await page.getByText('has no access to that page').count()) === 0
+  )
   await shot(page, 'desk-sign-in')
   // Nobody has a page there, so choosing somebody in the bar says nothing about it.
   await viewAs(page, 'james.caldwell@example.org')
@@ -772,10 +775,10 @@ for (const colorScheme of ['light', 'dark']) {
     await shot(page, `phone-${colorScheme}-tasks`)
     await task(page, 'approve')
     await shot(page, `phone-${colorScheme}-approve`)
-    await product(page).getByRole('tab', { name: 'Steps' }).click()
+    await product(page).locator('[data-tab-value=overview]').first().click()
     await saysThePath(product(page))
     await shot(page, `phone-${colorScheme}-steps`)
-    await product(page).getByRole('tab', { name: 'Request' }).click()
+    await product(page).locator('[data-tab-value=request]').first().click()
     await product(page).locator('[data-outcome=approve]').first().click()
     await page.waitForTimeout(1_800)
     await shot(page, `phone-${colorScheme}-approved`)
