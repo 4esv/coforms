@@ -31,6 +31,7 @@ import {
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
 import { refreshLive } from '../engine/instances.js'
 import type { TargetResolver } from '../engine/routing.js'
+import { foldedHolds, holdsTerms, searchTerms } from '../engine/search.js'
 import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
 import { type CountedInstance, unseenByInstance } from './comments.js'
 import {
@@ -46,7 +47,7 @@ import {
   readOpenTasks,
 } from './db.js'
 import { type Reader, readerOf, teamResolver } from './reader.js'
-import { type RequestIndex, readRequests } from './requests.js'
+import { readRequests } from './requests.js'
 
 /** Who reads the board, when, and how the directory answers a name that the cache lacks. */
 export type BoardReader = {
@@ -174,29 +175,17 @@ export async function filteredRows(
   const text = query.q
   if (text !== undefined) {
     await names.load(rows.map((row) => row.starter ?? ''))
+    const words = searchTerms(text)
     rows = rows.filter((row) => {
       const starter = names.of(row.starter ?? '')
-      return (
-        matchesText(row, text, starter) ||
-        (maySubjectHold(requests, row.id, text) &&
-          matchesText(row, text, starter, requests.subjectFor(read.reader, row.id)))
-      )
+      if (matchesText(row, text, starter)) return true
+      // The subject of a reader takes the rules of the form, so a first look comes before it.
+      const entry = requests.get(row.id)
+      if (entry === undefined || !foldedHolds(words, requests.wordsOf(entry))) return false
+      return holdsTerms(words, [requests.subjectFor(read.reader, row.id)])
     })
   }
   return { read, rows, names, requests }
-}
-
-/**
- * A first look at whether the subject of a request can hold a text, without its
- * rules: each word of the text is in an answer, the title of the form or its
- * template. The caller then reads the subject that the reader may see.
- */
-export function maySubjectHold(requests: RequestIndex, id: string, text: string): boolean {
-  const entry = requests.get(id)
-  if (entry === undefined) return false
-  const fixed = requests.wordsOf(id)
-  const words = text.trim().toLowerCase().split(/\s+/)
-  return words.every((word) => entry.text.includes(word) || fixed.includes(word))
 }
 
 /** What each person has open across the flows (AS-2), for the administrator's list of people (ID-6). */

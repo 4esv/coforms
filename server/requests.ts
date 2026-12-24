@@ -13,8 +13,9 @@ import type { FlowDefinition, JsonValue } from '../engine/definition.js'
 import type { Assignee, Instance } from '../engine/instance.js'
 import { refreshLive } from '../engine/instances.js'
 import type { Event } from '../engine/operation.js'
-import { answersText, requestNumber, requestOrdinal, subjectOf } from '../engine/request.js'
-import type { StatusContext } from '../engine/status.js'
+import { requestNumber, requestOrdinal, subjectOf, subjectWords } from '../engine/request.js'
+import { fold } from '../engine/search.js'
+import { mayRead, type StatusContext } from '../engine/status.js'
 import { ACTED } from '../engine/visibility.js'
 import { boardVersionKey, readBoardVersions } from './db.js'
 import type { Reader } from './reader.js'
@@ -23,6 +24,8 @@ import type { Reader } from './reader.js'
 export type RequestEntry = {
   readonly id: string
   readonly number: string
+  /** The digits of the number, for an order. */
+  readonly ordinal: number
   readonly flow: string
   readonly definitionVersion: string
   readonly starter?: string
@@ -31,9 +34,10 @@ export type RequestEntry = {
   readonly currentStep?: string
   readonly result?: string
   readonly values: Readonly<Record<string, JsonValue>>
-  /** Every answer in lower case, for a first look. It is never shown. */
-  readonly text: string
 }
+
+/** What the store knows of one person (ID-4). */
+export type Profile = { readonly id: string; readonly displayName: string; readonly email?: string }
 
 type Rows<T> = { rows: Map<string, T>; seq: number }
 
@@ -47,7 +51,12 @@ type Held = {
   /** The events by which a person took part in a step, by request: a step stays theirs to read (ADR 0021). */
   acted: Map<string, Event[]>
   actedSeq: number
-  names: Rows<{ readonly displayName: string }>
+  names: Rows<Omit<Profile, 'id'>>
+  /** The words of each entry, as long as its row, its form and its requester keep their names. */
+  words: WeakMap<
+    RequestEntry,
+    { readonly form: string; readonly starter: string; readonly words: string }
+  >
   versions: Map<string, FlowDefinition>
   turn: Promise<unknown>
 }
@@ -59,25 +68,43 @@ export type RequestIndex = {
   /** The tasks that a request has reached, with the people of each. */
   readonly assignees: (id: string) => readonly Assignee[]
   readonly titleOf: (flow: string) => string
-  /** The fixed words that the subject of a request can have, in lower case: the form and its template. */
-  readonly wordsOf: (id: string) => string
+  /**
+   * Every word that a search can find a request by, folded, for any reader: its
+   * number, its requester and what its subject can hold. Never show it (I8).
+   */
+  readonly wordsOf: (entry: RequestEntry) => string
   readonly nameOf: (principal: string) => string | undefined
+  /** Everyone whose profile the store holds. */
+  readonly people: () => readonly Profile[]
+  /** Whether one reader may read a request, by the rule of its own read (I8, AC-5, AS-4). */
+  readonly mayRead: (reader: Reader, id: string) => boolean
   /** What the request is about, for one reader who may read it (I8). */
   readonly subjectFor: (reader: Reader, id: string) => string
 }
 
 const held = new WeakMap<Pool, Held>()
 
-/** The requests of the store as they are now. */
-export async function readRequests(pool: Pool): Promise<RequestIndex> {
-  const state: Held = held.get(pool) ?? {
-    head: undefined,
+/** What a first read, and a read of another log, starts from. */
+function nothingHeld(): Pick<
+  Held,
+  'requests' | 'tasks' | 'taskSeq' | 'acted' | 'actedSeq' | 'names'
+> {
+  return {
     requests: { rows: new Map(), seq: -1 },
     tasks: new Map(),
     taskSeq: -1,
     acted: new Map(),
     actedSeq: -1,
     names: { rows: new Map(), seq: -1 },
+  }
+}
+
+/** The requests of the store as they are now. */
+export async function readRequests(pool: Pool): Promise<RequestIndex> {
+  const state: Held = held.get(pool) ?? {
+    ...nothingHeld(),
+    head: undefined,
+    words: new WeakMap(),
     versions: new Map(),
     turn: Promise.resolve(),
   }
@@ -93,14 +120,30 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
     all: () => rows.values(),
     assignees: (id) => [...(state.tasks.get(id)?.values() ?? [])].flat(),
     titleOf: (flow) => titles.get(flow) ?? flow,
-    wordsOf: (id) => {
-      const entry = rows.get(id)
-      if (entry === undefined) return ''
-      const version = boardVersionKey(entry.flow, entry.definitionVersion)
-      const template = state.versions.get(version)?.title ?? ''
-      return `${titles.get(entry.flow) ?? entry.flow}\n${template}`.toLowerCase()
+    wordsOf: (entry) => {
+      const form = titles.get(entry.flow) ?? entry.flow
+      const starter = state.names.rows.get(entry.starter ?? '')?.displayName ?? entry.starter ?? ''
+      const known = state.words.get(entry)
+      if (known?.form === form && known.starter === starter) return known.words
+      const definition = state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
+      const subject =
+        definition === undefined
+          ? form
+          : subjectWords({ definition, form, values: entry.values, nameOf: index.nameOf })
+      const words = fold(`${entry.number}\n${starter}\n${subject}`)
+      state.words.set(entry, { form, starter, words })
+      return words
     },
+    people: () => [...state.names.rows].map(([key, person]) => ({ id: key, ...person })),
     nameOf: (principal) => state.names.rows.get(principal)?.displayName,
+    mayRead: (reader, id) => {
+      const entry = rows.get(id)
+      const definition =
+        entry && state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
+      if (entry === undefined || definition === undefined) return false
+      const { instance, context } = asRead(entry, definition, reader, state)
+      return mayRead(reader.id, instance, context)
+    },
     subjectFor: (reader, id) => {
       const entry = rows.get(id)
       if (entry === undefined) return ''
@@ -111,7 +154,7 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
         ...asRead(entry, definition, reader, state),
         form,
         reached: state.tasks.get(id)?.keys() ?? [],
-        nameOf: (person) => state.names.rows.get(person)?.displayName,
+        nameOf: index.nameOf,
       })
     },
   }
@@ -166,19 +209,13 @@ async function refresh(pool: Pool, state: Held): Promise<ReadonlyMap<string, str
     readInstances(pool, state.requests.seq),
     readTasks(pool, state.taskSeq),
     readActed(pool, state.actedSeq),
-    pool.query<{ id: string; display_name: string; seq: string }>(
-      'select id, display_name, seq from principals where seq > $1',
-      [state.names.seq]
-    ),
+    readPeople(pool, state.names.seq),
     pool.query<{ slug: string; title: string | null }>('select slug, title from flows'),
   ])
   takeInstances(state, instances)
   takeTasks(state, tasks)
   takeActed(state, acted)
-  for (const row of people.rows) {
-    state.names.rows.set(row.id, { displayName: row.display_name })
-    state.names.seq = Math.max(state.names.seq, Number(row.seq))
-  }
+  takePeople(state, people)
   // A demo that was cleared takes rows away and leaves no newer one (DE-4), and one
   // that started again has other events (ID-7). An append between the two reads
   // looks like the first and costs one full read.
@@ -186,14 +223,11 @@ async function refresh(pool: Pool, state: Held): Promise<ReadonlyMap<string, str
   const another = state.head !== undefined && now?.held !== state.head.operationId
   state.head = now && { seq: Number(now.seq), operationId: now.operation_id }
   if (another || state.requests.rows.size !== (now?.requests ?? 0)) {
-    state.requests = { rows: new Map(), seq: -1 }
-    state.tasks = new Map()
-    state.taskSeq = -1
-    state.acted = new Map()
-    state.actedSeq = -1
+    Object.assign(state, nothingHeld())
     takeInstances(state, await readInstances(pool, -1))
     takeTasks(state, await readTasks(pool, -1))
     takeActed(state, await readActed(pool, -1))
+    takePeople(state, await readPeople(pool, -1))
   }
   const missing = new Set<string>()
   for (const { flow, definitionVersion } of state.requests.rows.values()) {
@@ -223,6 +257,7 @@ function takeInstances(state: Held, rows: readonly InstanceRow[]): void {
     state.requests.rows.set(row.id, {
       id: row.id,
       number: row.number === null ? row.id : `REQ-${row.number}`,
+      ordinal: row.number ?? 0,
       flow: row.flow_slug,
       definitionVersion: row.definition_version,
       ...(row.starter === null ? {} : { starter: row.starter }),
@@ -231,9 +266,28 @@ function takeInstances(state: Held, rows: readonly InstanceRow[]): void {
       ...(row.current_step === null ? {} : { currentStep: row.current_step }),
       ...(row.result === null ? {} : { result: row.result }),
       values: row.values,
-      text: answersText(row.values),
     })
     state.requests.seq = Math.max(state.requests.seq, Number(row.seq))
+  }
+}
+
+type PersonRow = { id: string; display_name: string; email: string | null; seq: string }
+
+async function readPeople(pool: Pool, after: number): Promise<readonly PersonRow[]> {
+  const result = await pool.query<PersonRow>(
+    'select id, display_name, email, seq from principals where seq > $1',
+    [after]
+  )
+  return result.rows
+}
+
+function takePeople(state: Held, rows: readonly PersonRow[]): void {
+  for (const row of rows) {
+    state.names.rows.set(row.id, {
+      displayName: row.display_name,
+      ...(row.email === null ? {} : { email: row.email }),
+    })
+    state.names.seq = Math.max(state.names.seq, Number(row.seq))
   }
 }
 

@@ -1,0 +1,28 @@
+// ID-5, I8, ADR 0012: what a route module needs of the server to know who asks.
+// `server/http.ts` makes one and gives it to each module that mounts routes.
+
+import type { Context } from 'hono'
+import type { Pool } from 'pg'
+import type { Grant } from '../engine/authorize.js'
+import type { Config } from './config.js'
+import type { Principal } from './db.js'
+
+/** One request that signed in: who asks, and whether it may change something. */
+export type Caller = { readonly principal: Principal }
+
+export type Door = {
+  readonly config: Config
+  readonly pool: Pool
+  /**
+   * The caller, or the answer to one who may not go on: 401 without a session
+   * and, for a change, 403 without the CSRF token (ADR 0012).
+   */
+  readonly enter: (
+    c: Context,
+    use?: 'read' | 'change'
+  ) => Promise<{ readonly caller: Caller } | { readonly refusal: Response }>
+  /** Whether grants let their holder read a flow (I8). */
+  readonly mayReadFlow: (grants: readonly Grant[], slug: string) => boolean
+  /** The JSON object of a body, or undefined. */
+  readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
+}

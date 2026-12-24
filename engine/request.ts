@@ -6,7 +6,7 @@
 // see, so two readers can read two subjects and neither learns a hidden answer
 // (I8). Every function is pure (I6).
 
-import { type Field, fieldsOf, type JsonValue } from './definition.js'
+import { type Field, type FlowDefinition, fieldsOf, type JsonValue } from './definition.js'
 import { exportedValues, valueCell } from './export.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Log } from './operation.js'
@@ -95,12 +95,25 @@ export function subjectOf(reader: ActorId, source: SubjectSource): string {
   return clip(text.replace(/\s+/g, ' ').trim(), MAX_SUBJECT)
 }
 
-/** Every answer as one text, for a first look before the rules run. It is never shown. */
-export function answersText(values: Readonly<Record<string, JsonValue>>): string {
-  return Object.values(values)
-    .map((value) => (typeof value === 'string' ? value : String(valueCell(value) ?? '')))
-    .join('\n')
-    .toLowerCase()
+/**
+ * The words that the subject of a request can have for any reader: the title of
+ * the form, the template and the raw answers that it names. It decides which
+ * requests are worth a closer look and is never shown, because it holds answers
+ * that a reader may not see (I8).
+ */
+export function subjectWords(source: {
+  readonly definition: FlowDefinition
+  readonly form: string
+  readonly values: Readonly<Record<string, JsonValue>>
+  readonly nameOf?: SubjectSource['nameOf']
+}): string {
+  const { definition, form, values, nameOf } = source
+  const keys = definition.title === undefined ? undefined : new Set(titleKeys(definition.title))
+  const answers = definition.steps
+    .flatMap(fieldsOf)
+    .filter((field) => (keys === undefined ? isText(field) : keys.has(field.key)))
+    .map((field) => textOf(field, values[field.key], nameOf))
+  return [form, definition.title ?? '', ...answers].join('\n')
 }
 
 function isText(field: Field): boolean {
