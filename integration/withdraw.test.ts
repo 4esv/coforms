@@ -353,7 +353,11 @@ test('#238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log k
     undefined,
     { timeout: 30_000 }
   )
-  await priyaPage.locator('[data-claim]').waitFor({ timeout: 30_000 })
+  await priyaPage
+    .locator('[data-tracker-step="registrar"][data-tracker-state="unopened"]')
+    .waitFor({ timeout: 30_000 })
+  // Priya is on no registrar team, so the page offers her no claim (AS-1, AS-2).
+  expect(await priyaPage.locator('[data-claim]').count(), 'Priya may not claim').toBe(0)
   expect(await priyaPage.locator('[data-close]').count(), 'the cancel marker is gone').toBe(0)
   expect(
     queryDatabase(
