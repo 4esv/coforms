@@ -211,3 +211,25 @@ test('#294 the address of a form comes from its title', () => {
   expect(slugOf('Course overload (EU)')).toBe('course-overload-eu')
   expect(slugOf('Course overload', ['course-overload'])).toBe('course-overload-2')
 })
+
+test('FM-8 a signature keeps its statement, and another control loses it', () => {
+  const field = { key: 'a', control: 'signature', label: 'Approval', statement: 'I approve this' }
+  const file = {
+    schemaVersion: 2,
+    steps: [
+      {
+        key: 's',
+        targets: [{ starter: 'starter' }],
+        fields: [field],
+        editable: ['a'],
+        outcomes: ['submit'],
+      },
+    ],
+  }
+  const model = readModel(file)
+  expect(writeDefinition(model)).toEqual(file)
+  const [held] = model.steps[0]?.fields ?? []
+  if (held === undefined) throw new Error('no field')
+  held.control = 'text'
+  expect(JSON.stringify(writeDefinition(model))).not.toContain('statement')
+})

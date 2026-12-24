@@ -168,6 +168,7 @@ const PARTS: Readonly<Record<string, string>> = {
   label: 'Label',
   control: 'Type',
   options: 'Options',
+  statement: 'Statement',
   required: 'Required',
   targets: 'Who acts',
   outcomes: 'Buttons',

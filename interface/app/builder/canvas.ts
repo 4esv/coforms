@@ -49,6 +49,7 @@ export const CONTROL_WORDS: Readonly<Record<BuilderControl, string>> = {
   user: 'Person',
   static: 'Text to read',
   repeating: 'Repeating rows',
+  signature: 'Signature',
 }
 
 export function renderCanvas(builder: Builder, step: BuilderStep, index: number): HTMLElement {
@@ -451,6 +452,13 @@ function renderAnswer(field: BuilderField): HTMLElement {
         return el('div', { class: 'b-blank' }, el('span', {}, 'A person'), icon('person'))
       case 'repeating':
         return el('div', { class: 'b-blank' }, el('span', {}, 'Add a row'), icon('plus'))
+      case 'signature':
+        return el(
+          'div',
+          { class: 'b-blank b-blank-tall' },
+          el('span', {}, field.statement ?? 'Sign here'),
+          icon('edit')
+        )
       case 'static':
         return el('div', {})
       default:
