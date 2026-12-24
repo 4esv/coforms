@@ -166,6 +166,10 @@ const who = (page) => page.locator('[data-person-menu]').first()
 async function viewAs(page, email) {
   await who(page).click()
   await page.locator(`[data-view-as="${email}"]`).click()
+  const name = email.replace(/@.*/, '').replace('.', ' ')
+  await until(`${name} is the person`, async () =>
+    (await who(page).textContent()).toLowerCase().includes(name)
+  )
   await page.waitForTimeout(300)
   await settled(page)
 }
@@ -177,7 +181,24 @@ async function task(page, name) {
   await page.locator('[data-task-panel]').waitFor({ state: 'detached' })
   await settled(page)
 }
-const closeTasks = (page) => page.locator('[data-close-tasks]').click()
+/** The server runs, also when the first screen came from the record. */
+const live = (page) => page.locator('[data-workspace-bar][data-live]').waitFor({ timeout: 60_000 })
+/** What the first screen asked for and the record of the build does not hold. */
+const waits = async (page) =>
+  (
+    await Promise.all(
+      page.frames().map((frame) =>
+        frame
+          .evaluate(() =>
+            performance
+              .getEntriesByType('mark')
+              .map(({ name }) => name)
+              .filter((name) => name.startsWith('waits '))
+          )
+          .catch(() => [])
+      )
+    )
+  ).flat()
 const addressOf = (page) => page.evaluate(() => history.state?.main)
 const until = async (what, check) => {
   for (const end = Date.now() + 15_000; Date.now() < end; ) {
@@ -189,7 +210,7 @@ const until = async (what, check) => {
 const marks = (page) =>
   page.evaluate(() => {
     const at = (name) => Math.round(performance.getEntriesByName(name)[0]?.startTime ?? -1)
-    return { downloaded: at('downloaded'), shown: at('shown') }
+    return { downloaded: at('downloaded'), shown: at('shown'), live: at('live') }
   })
 const saved = (page) =>
   until('the work is saved', () =>
@@ -221,13 +242,19 @@ await step('start', async () => {
     fetched = []
     const page = await open(DESK)
     await ready(page)
+    assert.match(await who(page).textContent(), /Diane Kaplan/)
+    if (turn === 1) await shot(page, 'desk-start')
+    assert.equal(await page.locator('[data-task-panel]').count(), 0)
+    await live(page)
     const first = await marks(page)
     say(
-      `start ${turn}: downloaded ${first.downloaded} ms, first screen ${first.shown} ms, ${first.shown - first.downloaded} ms after the download, ${fetched.length} files`
+      `start ${turn}: first screen ${first.shown} ms, downloaded ${first.downloaded} ms, the server answers at ${first.live} ms, ${fetched.length} files`
     )
     if (turn === 1) {
-      await page.waitForTimeout(700)
-      await shot(page, 'desk-start')
+      const missing = await waits(page)
+      assert.deepEqual(missing, [], 'the record holds what the first screen asks for')
+      await page.waitForTimeout(1_500)
+      await shot(page, 'desk-live')
       await saved(page)
       await rest(page)
       await page.reload({ waitUntil: 'commit' })
@@ -235,7 +262,7 @@ await step('start', async () => {
       const again = await marks(page)
       say(`reload with saved data: first screen ${again.shown} ms`)
     }
-    assert.ok(first.shown - first.downloaded < 3_000, 'the first screen takes 3 s after download')
+    assert.ok(first.live - first.downloaded < 4_000, 'the server takes 4 s after the download')
     await page.context().close()
   }
 })
@@ -257,11 +284,15 @@ await step('slow network', async () => {
   await page.goto(PAGE, { waitUntil: 'commit' })
   await page.locator('#loading .o-rows').waitFor()
   say(`10 Mbit/s and a slow phone: the outline shows after ${Date.now() - began} ms`)
-  await page.waitForTimeout(3_000)
+  await page.waitForTimeout(600)
   await shot(page, 'phone-loading')
   await ready(page)
+  await shot(page, 'phone-first-screen')
+  await live(page)
   const at = await marks(page)
-  say(`10 Mbit/s and a slow phone: downloaded ${at.downloaded} ms, first screen ${at.shown} ms`)
+  say(
+    `10 Mbit/s and a slow phone: first screen ${at.shown} ms, downloaded ${at.downloaded} ms, the server answers at ${at.live} ms`
+  )
 })
 
 await step('approve', async () => {
@@ -307,7 +338,7 @@ await step('approve', async () => {
   await page.goBack()
   await page.locator('[data-letter]').waitFor({ state: 'detached' })
   await page.locator('[data-outbox]').click()
-  await page.locator('[data-open-mail]').click()
+  await page.locator('[data-letter] a').first().click()
   await settled(page)
   await shot(page, 'desk-from-email')
   // The first two pages of the history are the start and the request.
@@ -436,7 +467,11 @@ await step('late', async () => {
 await step('people and sign-in', async () => {
   const page = await open(DESK)
   await ready(page)
-  await closeTasks(page)
+  await live(page)
+  await page.locator('[data-tasks]').click()
+  await page.locator('[data-task-panel]').waitFor()
+  await shot(page, 'desk-tasks')
+  await page.locator('[data-close-tasks]').click()
   await who(page).click()
   await shot(page, 'desk-view-as')
   await page.keyboard.press('Escape')
@@ -448,6 +483,15 @@ await step('people and sign-in', async () => {
     await viewAs(page, email)
   }
   assert.match(await who(page).textContent(), /Priya Natarajan/)
+  // Another person stays on a page that they may open, and gets their inbox otherwise.
+  await product(page).locator('a[href="/requests"]').first().click()
+  await until('the list opens', async () => /\/requests$/.test(await addressOf(page)))
+  await viewAs(page, 'eric.halvorsen@example.org')
+  assert.match(await addressOf(page), /\/requests$/)
+  await product(page).locator('a[href="/people"]').first().click()
+  await until('the people open', async () => /\/people$/.test(await addressOf(page)))
+  await viewAs(page, 'diane.kaplan@example.org')
+  assert.match(await addressOf(page), /\/(inbox)?$/)
   // The product's own way out and in.
   const main = product(page)
   await main.locator('[data-account]').first().click()
@@ -466,7 +510,6 @@ await step('theme and reload', async () => {
   const page = await open(DESK, PAGE, context)
   await ready(page)
   await viewAs(page, 'eric.halvorsen@example.org')
-  await closeTasks(page)
   const main = product(page)
   await main.locator('[data-account]').first().click()
   await main.getByRole('menuitem', { name: 'Theme' }).click()
@@ -502,7 +545,7 @@ await step('theme and reload', async () => {
   await page.getByRole('button', { name: 'Reset workspace' }).click()
   await page.locator('#loading').waitFor({ state: 'visible' })
   await ready(page)
-  await page.locator('[data-task-panel]').waitFor()
+  assert.match(await who(page).textContent(), /Diane Kaplan/)
 })
 
 for (const colorScheme of ['light', 'dark']) {
@@ -511,9 +554,10 @@ for (const colorScheme of ['light', 'dark']) {
     await ready(page)
     await page.waitForTimeout(500)
     await shot(page, `phone-${colorScheme}-start`)
-    await page.locator('[data-task=approve]').click()
-    await page.locator('[data-task-panel]').waitFor({ state: 'detached' })
-    await settled(page)
+    await page.locator('[data-tasks]').click()
+    await page.locator('[data-task-panel]').waitFor()
+    await shot(page, `phone-${colorScheme}-tasks`)
+    await task(page, 'approve')
     await shot(page, `phone-${colorScheme}-approve`)
     await product(page).locator('[data-outcome=approve]').first().click()
     await page.waitForTimeout(1_800)
@@ -521,6 +565,7 @@ for (const colorScheme of ['light', 'dark']) {
     await who(page).click()
     await shot(page, `phone-${colorScheme}-view-as`)
     await page.locator('[data-view-as="monica.alvarez@example.org"]').click()
+    await until('Monica is the person', async () => /Monica/.test(await who(page).textContent()))
     await page.waitForTimeout(300)
     await settled(page)
     await page.locator('[data-outbox]').click()
@@ -545,6 +590,7 @@ await step('sandboxed frame', async () => {
     const page = await open(DESK, `${outer}${path}`)
     const inner = page.frameLocator('iframe')
     await inner.locator('#loading').waitFor({ state: 'hidden', timeout: 60_000 })
+    await inner.locator('[data-tasks]').click()
     await inner.locator('[data-task=approve]').click()
     await inner
       .frameLocator('[data-pane=main] iframe[data-live]')

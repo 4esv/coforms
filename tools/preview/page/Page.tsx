@@ -27,7 +27,11 @@ function Workspace(): ReactNode {
   return (
     <div className={css.page}>
       {ready ? <Bar /> : <div className={css.bar} />}
-      <div className={css.stage} data-view={view}>
+      <div
+        className={css.stage}
+        data-view={view}
+        data-beside={ready && tasks && view === 'product' ? '' : undefined}
+      >
         <div className={css.panes} inert={view !== 'product'} data-panes={panes.length}>
           {panes.map((pane) => (
             <PaneView key={pane.id} pane={pane} beside={panes.length === 2} />

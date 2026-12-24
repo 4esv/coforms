@@ -24,6 +24,8 @@ export const loading = {
   say(text: string, share: number): void {
     line.textContent = text
     meter.style.setProperty('--share', String(share))
+    // The bar has the same line when the first screen shows before the server runs.
+    document.documentElement.style.setProperty('--started', String(share))
   },
   /** The first screen shows. Answers whether the outline was still there. */
   done(): boolean {

@@ -15,7 +15,14 @@ import { appendAdministratorGrants } from '../../server/bootstrap.js'
 import { type Config, defaultConfig } from '../../server/config.js'
 import { createPool, grantsOfPrincipal, runMigrations } from '../../server/db.js'
 import { seedOrganization } from '../../server/demo/organization.js'
-import { addressOf, MAIN_PEOPLE, ORGANIZATION, PEOPLE } from '../../server/demo/people.js'
+import {
+  addressOf,
+  MAIN_PEOPLE,
+  ORGANIZATION,
+  PEOPLE,
+  STEWARD,
+  TEAMS,
+} from '../../server/demo/people.js'
 import { claimStore, listDirectoryUsers, useDirectoryPool } from '../../server/directory.js'
 import { createApp } from '../../server/http.js'
 import { createHub, followLog } from '../../server/realtime.js'
@@ -49,14 +56,18 @@ export type DemoPerson = {
   readonly title?: string
   /** What the people whose work shows the product first do in it. */
   readonly does?: string
+  readonly part: Part
 }
+
+/** What somebody mostly does in the workspace. */
+export type Part = 'requests' | 'approves' | 'administers'
 
 /**
  * The files that the worker starts from. `snapshot` is not read when a saved
  * database opens, and the worker asks for `fonts` with the first PDF; an empty
  * answer says that they did not come.
  */
-export type Part = 'postgres' | 'data' | 'snapshot' | 'fonts'
+export type FilePart = 'postgres' | 'data' | 'snapshot' | 'fonts'
 
 /** Where the changes of the visitor are. */
 export type Keeping =
@@ -76,16 +87,20 @@ export type ToWorker =
       readonly control: string
       /** When the snapshot was made: the history of the demo ends there. */
       readonly at: number
+      /** How far the page set the clock ahead already, when its first screen shows before the server. */
+      readonly ahead?: number
       /** Open the snapshot also when there is a saved database. */
       readonly fresh?: boolean
       /** Make the demo database and answer it (the build). */
       readonly initdb?: ArrayBuffer
     }
   /** One file of the site, compressed with gzip, when it arrives. */
-  | { readonly type: 'part'; readonly name: Part; readonly bytes: ArrayBuffer }
+  | { readonly type: 'part'; readonly name: FilePart; readonly bytes: ArrayBuffer }
   | { readonly type: 'device'; readonly id: string }
   /** The screen is closed: nobody is present on it any more. */
   | { readonly type: 'leave'; readonly id: string }
+  /** Send the latest email again, for the outbox of a new workspace (the build). */
+  | { readonly type: 'history'; readonly count: number }
   | { readonly type: 'clock'; readonly ahead: number }
   /** Keep this beside the database; `now` when the page may close. */
   | { readonly type: 'keep'; readonly page: PageState; readonly now?: boolean }
@@ -111,6 +126,8 @@ export type FromWorker =
   /** The first PDF is asked for: the page sends the part `fonts`. */
   | { readonly type: 'fonts' }
   | { readonly type: 'mail'; readonly at: number; readonly message: Message }
+  /** When each email that `history` sent again went out first, in the order of the messages. */
+  | { readonly type: 'history'; readonly at: readonly number[] }
   | {
       readonly type: 'dumped'
       readonly at: number
@@ -168,8 +185,8 @@ const inflate = (bytes: ArrayBuffer): Response =>
 const progress = (text: string): void => scope.postMessage({ type: 'progress', text })
 
 /** The files of the site, each a promise until the page sends it. */
-const arrive = new Map<Part, (bytes: ArrayBuffer) => void>()
-const part = (name: Part): Promise<ArrayBuffer> =>
+const arrive = new Map<FilePart, (bytes: ArrayBuffer) => void>()
+const part = (name: FilePart): Promise<ArrayBuffer> =>
   new Promise((resolve) => arrive.set(name, resolve))
 const parts = { postgres: part('postgres'), data: part('data'), snapshot: part('snapshot') }
 
@@ -249,7 +266,7 @@ async function open(message: Boot, storage: IDBDatabase | undefined): Promise<Op
 }
 
 async function boot(message: Boot): Promise<void> {
-  ahead = message.at - RealDate.now()
+  ahead = message.ahead ?? message.at - RealDate.now()
   if (typeof DecompressionStream === 'undefined') {
     throw new Error('This browser cannot unpack the server.')
   }
@@ -309,7 +326,8 @@ async function boot(message: Boot): Promise<void> {
   ready((port, jar) => serveDevice(port, jar, pages, hub, ORIGIN))
   const people = (await listDirectoryUsers(config)).map(({ id, displayName, email, title }) => {
     const does = DOES.get(email)
-    return { id, displayName, email, title, ...(does === undefined ? {} : { does }) }
+    const part = PARTS.get(email) ?? 'requests'
+    return { id, displayName, email, title, part, ...(does === undefined ? {} : { does }) }
   })
   // The main people stand first, in the order of a request through the university.
   const order = [...DOES.keys()]
@@ -338,6 +356,10 @@ const files = (engine: Engine): FileSystem => (engine as unknown as PGlite).Modu
 /** Answer the database as the snapshot of the build. */
 async function dump(): Promise<void> {
   const tree = await atRest(async (engine) => {
+    // Whole tables without the room that the history left in them, and small statistics:
+    // both are a part of the download.
+    await engine.exec('vacuum full', { parsers: {} })
+    await engine.exec('set default_statistics_target = 20', { parsers: {} })
     await engine.exec('vacuum analyze', { parsers: {} })
     // The history of the log is not needed: a new file of it, and nothing before it.
     await engine.exec('select pg_switch_wal()', { parsers: {} })
@@ -350,6 +372,8 @@ async function dump(): Promise<void> {
       if (/^\/pg_wal\/[0-9A-F]{24}$/.test(path) && !path.endsWith(String(rows[0].name))) {
         tree.delete(path)
       }
+      // Nobody makes another database here, so the two templates for one stay behind.
+      if (/^\/base\/[14](\/|$)/.test(path)) tree.delete(path)
     }
     // A save writes the pages that changed, whole and at once, so PostgreSQL
     // need not log each one whole, nor turn an old file of the log into a new one.
@@ -369,6 +393,38 @@ async function dump(): Promise<void> {
     },
     [snapshot]
   )
+}
+
+/**
+ * The latest email, as the worker of the server writes it: the seed
+ * records it as not sent, so it goes out once more here, in the build.
+ */
+async function sendAgain(count: number): Promise<void> {
+  const pool = createPool('')
+  const { rows } = await pool.query<{ id: string }>(
+    `update outbox set status = 'queued', attempts = 0, next_attempt_at = 0
+     where id in (
+       select id from outbox where status = 'suppressed' and effect not like 'connector:%'
+       order by created_at desc limit $1
+     )
+     returning id`,
+    [count]
+  )
+  const ids = rows.map((row) => row.id)
+  for (;;) {
+    const open = await pool.query(
+      "select 1 from outbox where id = any($1::text[]) and status in ('queued', 'sending') limit 1",
+      [ids]
+    )
+    if (open.rows.length === 0) break
+    await new Promise((again) => setTimeout(again, 200))
+  }
+  const sent = await pool.query<{ created_at: string }>(
+    `select created_at from outbox where id = any($1::text[]) and status = 'sent'
+     order by created_at, seq, id`,
+    [ids]
+  )
+  scope.postMessage({ type: 'history', at: sent.rows.map((row) => Number(row.created_at)) })
 }
 
 /** How long the database rests before a save, and the longest that a busy one waits. */
@@ -438,6 +494,15 @@ const DOES = new Map(
   })
 )
 
+/** Who runs the platform, and who has a step of some form: the teams that a form assigns. */
+const APPROVERS: ReadonlySet<string> = new Set(Object.values(TEAMS).flat())
+const PARTS = new Map(
+  PEOPLE.map((person): readonly [string, Part] => [
+    addressOf(person),
+    person.key === STEWARD ? 'administers' : APPROVERS.has(person.key) ? 'approves' : 'requests',
+  ])
+)
+
 /** The person who holds the grants of the demo organization. */
 async function administrator(pool: Pool): Promise<string> {
   const people = await listDirectoryUsers(config)
@@ -466,7 +531,8 @@ scope.onmessage = (event) => {
       const jar: Jar = before?.jar ?? new Map()
       devices.set(message.id, { jar, leave: serve(event.ports[0], jar) })
     })
-  } else if (message.type === 'leave') devices.get(message.id)?.leave()
+  } else if (message.type === 'history') void sendAgain(message.count)
+  else if (message.type === 'leave') devices.get(message.id)?.leave()
   else if (message.type === 'keep') {
     page = message.page
     if (message.now === true) saveNow()

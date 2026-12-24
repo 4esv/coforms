@@ -57,11 +57,20 @@ body {
   white-space: nowrap;
 }
 
+@keyframes o-late {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 .o-top strong {
   font-weight: 600;
 }
 
+/* A quick start needs no words; one that takes longer than three seconds says what it does. */
 .o-line {
+  animation: o-late 0.2s 3s both;
   overflow: hidden;
   color: var(--quiet);
   font-variant-numeric: tabular-nums;

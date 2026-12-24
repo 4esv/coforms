@@ -191,6 +191,12 @@
   font-size: var(--text-supporting-size);
 }
 
+.kept {
+  margin: var(--spacing-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
 /* A message is written for white paper, also in a dark window. */
 .paper {
   max-inline-size: 680px;

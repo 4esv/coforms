@@ -19,7 +19,12 @@ export type Start = {
   readonly principal?: string
   /** What the interface kept on this device before. */
   readonly stored: Readonly<Record<string, string>>
+  /** What the server of this build answered this person, for a first screen that does not wait for it. */
+  readonly recorded?: Recorded
 }
+
+/** The answers behind the first screen by address, each the text of a JSON body. */
+export type Recorded = Readonly<Record<string, string>>
 
 /** What the page tells a device that runs. */
 export type ToFrame =
@@ -47,7 +52,15 @@ export type FromFrame =
 
 const tell = (message: FromFrame): void => window.parent.postMessage(message, '*')
 
+const SESSION = '/api/v1/session'
+
 let port: MessagePort | undefined
+/** The answers that stand in for the server until it knows this person. */
+let recorded: ReadonlyMap<string, string> = new Map()
+/** The person is signed in: what is not recorded waits for this. */
+let entered: Promise<void> = Promise.resolve()
+/** The token of the recorded session, and the one of the live session that takes its place. */
+let token: { readonly recorded: string; readonly live?: string } | undefined
 let url = new URL('/', ORIGIN)
 let ahead = 0
 let next = 0
@@ -66,6 +79,9 @@ export function connect(start: Start, to: MessagePort): void {
   url = new URL(start.url, ORIGIN)
   ahead = start.ahead
   for (const [key, value] of Object.entries(start.stored)) kept.hold(key, value)
+  recorded = new Map(Object.entries(start.recorded ?? {}))
+  const session = recorded.get(SESSION)
+  if (session !== undefined) token = { recorded: JSON.parse(session).csrfToken }
   to.onmessage = (event: MessageEvent<ToDevice>) => receive(event.data)
 }
 
@@ -88,26 +104,69 @@ function receive(message: ToDevice): void {
   else sockets.get(message.id)?.received(message.data)
 }
 
+/** Sign this device in as a person; a session that is open gives its token (ADR 0012). */
+export function become(principal: string): Promise<void> {
+  const enter = async (): Promise<void> => {
+    const known = recorded.size === 0 ? await ask(new Request(new URL(SESSION, url))) : undefined
+    const before = known?.ok === true ? (await known.json()).csrfToken : undefined
+    const answer = await ask(
+      new Request(new URL('/api/v1/auth/demo', url), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(before === undefined ? {} : { 'x-csrf-token': before }),
+        },
+        body: JSON.stringify({ principal }),
+      })
+    )
+    if (recorded.size === 0 || token === undefined || !answer.ok) return
+    token = { ...token, live: (await answer.json()).csrfToken }
+    recorded = new Map()
+  }
+  entered = enter()
+  // A first screen from the record is there before the server is.
+  return recorded.size === 0 ? entered : Promise.resolve()
+}
+
 async function send(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request =
     input instanceof Request
       ? new Request(input, init)
       : new Request(new URL(String(input), url), init)
+  const { pathname, search } = new URL(request.url)
+  const held = request.method === 'GET' ? recorded.get(pathname + search) : undefined
+  if (held !== undefined) {
+    return new Response(held, { headers: { 'content-type': 'application/json' } })
+  }
+  // The proof reads these: a first screen should ask for nothing that is not recorded.
+  if (recorded.size > 0) performance.mark(`waits ${request.method} ${pathname}${search}`)
+  await entered
+  return ask(request, init?.signal ?? undefined)
+}
+
+/** Ask the server in the worker. */
+async function ask(request: Request, signal?: AbortSignal): Promise<Response> {
   const target = new URL(request.url)
+  const headers = new Headers(request.headers)
+  if (token?.live !== undefined && headers.get('x-csrf-token') === token.recorded) {
+    headers.set('x-csrf-token', token.live)
+  }
   const body = /^(GET|HEAD)$/.test(request.method) ? undefined : await request.arrayBuffer()
   next += 1
   const id = next
   const response = await new Promise<Response>((resolve, reject) => {
     pending.set(id, { resolve, reject })
-    init?.signal?.addEventListener('abort', () => {
+    const stop = (): void => {
       if (pending.delete(id)) reject(new DOMException('The request was aborted', 'AbortError'))
-    })
+    }
+    if (signal?.aborted === true) return stop()
+    signal?.addEventListener('abort', stop)
     post({
       type: 'fetch',
       id,
       url: target.pathname + target.search,
       method: request.method,
-      headers: [...request.headers],
+      headers: [...headers],
       ...(body === undefined ? {} : { body }),
     })
   })
@@ -138,7 +197,9 @@ class PortSocket extends EventTarget {
     next += 1
     this.id = next
     sockets.set(this.id, this)
-    post({ type: 'open', id: this.id })
+    void entered.then(() => {
+      if (sockets.has(this.id)) post({ type: 'open', id: this.id })
+    })
   }
 
   send(data: string): void {
@@ -411,5 +472,3 @@ function followLinks(): void {
     for (const socket of [...sockets.values()]) socket.close()
   })
 }
-
-export { send as fetch }

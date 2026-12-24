@@ -30,6 +30,7 @@ import { parseArgs } from 'node:util'
 import { Worker } from 'node:worker_threads'
 import { brotliDecompressSync, gzipSync } from 'node:zlib'
 import { build } from 'vite'
+import { record } from './record.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
@@ -158,10 +159,20 @@ const device = {
   },
   transform(code, id) {
     if (!id.startsWith(join(root, 'interface'))) return null
+    if (id === join(root, 'interface/web/screens/email/words.ts')) return keptWords(code)
     return code
       .replaceAll(/\b(?:window|globalThis)\.location\b/g, 'location')
       .replaceAll(/(["'])\/assets\//g, '$1./assets/')
   },
+}
+
+/** The list of email says what is true here: the outbox of the page keeps it and nothing is sent. */
+function keptWords(code) {
+  const kept = code
+    .replace(/label: 'Sent', tone: 'success'/, "label: 'Kept, not sent', tone: 'neutral'")
+    .replace("label: 'Sending is off'", "label: 'Not sent'")
+  if (kept.split('ot sent').length !== 3) throw new Error('preview: the words of email changed')
+  return kept
 }
 
 /** Bundle one entry into one classic script, with some globals bound to a module. */
@@ -223,11 +234,13 @@ const site = {
   snapshot: binary('database', small(demo.snapshot)),
 }
 const fonts = binary('printed-fonts', small(printedFonts()))
+const first = binary('first-page', small(JSON.stringify(demo.first)))
 virtual.site = `export const at = ${demo.at}, control = ${JSON.stringify(demo.control)}
 export const organization = ${JSON.stringify(demo.organization)}
 export const build = ${JSON.stringify(hash.digest('hex').slice(0, 12))}
 export const version = ${JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)}
 export const fonts = ${JSON.stringify(fonts)}
+export const first = ${JSON.stringify(first)}
 export default ${JSON.stringify(site)}`
 await bundle('pdf.ts', 'pdf.js')
 await pages()
@@ -314,6 +327,9 @@ function runtimeFiles() {
 async function demoDatabase() {
   const worker = new Worker(join(here, 'node-worker.mjs'), {
     workerData: { script: join(out, 'server.js') },
+    // It writes a line for each email; an error comes as a message.
+    stdout: true,
+    stderr: true,
   })
   const buffer = (bytes) =>
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
@@ -326,15 +342,19 @@ async function demoDatabase() {
     name: 'data',
     bytes: buffer(small(readFileSync(join(pglite, 'pglite.data')))),
   })
-  return new Promise((resolve, reject) => {
-    worker.on('error', reject)
-    worker.on('message', (message) => {
-      if (message.type === 'failed') reject(new Error(message.error))
-      if (message.type !== 'dumped') return
-      void worker.terminate()
-      resolve({ ...message, snapshot: new Uint8Array(message.snapshot) })
+  const heard = (type) =>
+    new Promise((resolve, reject) => {
+      worker.on('error', reject)
+      worker.on('message', (message) => {
+        if (message.type === 'failed') reject(new Error(message.error))
+        if (message.type === type) resolve(message)
+      })
     })
-  })
+  // The worker answers the database first and then serves it.
+  const [dumped, ready] = await Promise.all([heard('dumped'), heard('ready')])
+  const first = await record(worker, ready, heard)
+  void worker.terminate()
+  return { ...dumped, snapshot: new Uint8Array(dumped.snapshot), first }
 }
 
 if (values.base !== undefined) {
@@ -354,5 +374,6 @@ for (const name of readdirSync(out, { recursive: true })) {
   console.log(`${String(size).padStart(9)}  ${name}`)
 }
 console.log(`${String(total).padStart(9)}  ${out}`)
-const first = Object.values(site).reduce((sum, file) => sum + file.bytes, 0)
-console.log(`${String(first).padStart(9)}  for the server, before the first page`)
+const start = Object.values(site).reduce((sum, file) => sum + file.bytes, 0)
+console.log(`${String(first.bytes).padStart(9)}  for the first page of a new workspace`)
+console.log(`${String(start).padStart(9)}  for the server, behind it`)

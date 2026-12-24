@@ -3,12 +3,12 @@
 // does from interface/web/index.html.
 
 import {
+  become,
   connect,
   type FromFrame,
   hearStored,
   install,
   type Start,
-  fetch as send,
   type ToFrame,
   travel,
 } from './frame.js'
@@ -32,20 +32,6 @@ addEventListener('message', async (event: MessageEvent<Start | ToFrame>) => {
   // @ts-expect-error: the build answers this module with interface/web/main.tsx
   await import('virtual:interface')
 })
-
-/** Sign this device in as a person; a session that is open gives its token (ADR 0012). */
-async function become(principal: string): Promise<void> {
-  const session = await send('/api/v1/session')
-  const token = session.ok ? (await session.json()).csrfToken : undefined
-  await send('/api/v1/auth/demo', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      ...(token === undefined ? {} : { 'x-csrf-token': token }),
-    },
-    body: JSON.stringify({ principal }),
-  })
-}
 
 /** Say when the first screen shows, and what the title of the document is. */
 function watch(): void {

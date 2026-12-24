@@ -9,7 +9,7 @@ import {
 } from '@astryxdesign/core/DropdownMenu'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Confirm } from '../../../interface/web/ui/dialogs.js'
 import { AuditIcon, MailIcon, PanelIcon, UndoIcon } from '../../../interface/web/ui/icons.js'
 import { usePhone } from '../../../interface/web/ui/table.js'
@@ -18,6 +18,7 @@ import { AboutDialog } from './AboutDialog.js'
 import {
   ABOUT,
   closeSecond,
+  endHint,
   nextDay,
   openSecond,
   reset,
@@ -37,9 +38,12 @@ export const KEPT: Readonly<Record<Keeping, string>> = {
   elsewhere: 'Open in another tab, which saves its own work',
 }
 
+/** How long the bar tells a first visitor about the tasks. */
+const HINT_MS = 12_000
+
 export function Bar(): ReactNode {
   const state = useHost()
-  const { panes, view, mails, keeping, tasks } = state
+  const { panes, view, mails, keeping, tasks, live, hint } = state
   const phone = usePhone()
   const wide = useMediaQuery('(width >= 1100px)')
   const [asking, setAsking] = useState(false)
@@ -47,19 +51,40 @@ export function Bar(): ReactNode {
   const unread = mails.filter((mail) => mail.unread).length
   const two = panes.length === 2
   const [main] = panes
+  useEffect(() => {
+    if (!hint) return
+    const timer = setTimeout(endHint, HINT_MS)
+    return () => clearTimeout(timer)
+  }, [hint])
   return (
-    <header className={css.bar} data-workspace-bar="">
+    <header className={css.bar} data-workspace-bar="" data-live={live ? '' : undefined}>
+      {live ? null : <i className={css.starting} aria-hidden="true" />}
       {phone ? null : (
         <p className={css.what}>
           <strong>Evaluation workspace</strong>
           <span className={css.organization}>{ABOUT.organization}</span>
           <span className={css.data} data-keeping={keeping}>
-            {KEPT[keeping]}
+            {live ? KEPT[keeping] : 'Starting. The first page is ready to read.'}
           </span>
         </p>
       )}
       {two ? null : <PersonMenu pane={main} compact={phone} />}
       <div className={css.tools}>
+        <Button
+          label="Try a task"
+          variant="ghost"
+          size="sm"
+          aria-pressed={tasks}
+          onClick={() => showTasks(!tasks || view !== 'product')}
+          data-tasks=""
+        >
+          {hint && !phone && wide ? (
+            <span className={css.hint} data-hint="">
+              New here?
+            </span>
+          ) : null}
+          <span className={hint ? css.hinted : undefined}>Try a task</span>
+        </Button>
         {wide ? (
           <Button
             label="Second person"
@@ -89,17 +114,6 @@ export function Bar(): ReactNode {
           Email outbox
           {unread === 0 ? null : <span className={css.count}>{unread}</span>}
         </Button>
-        {phone ? null : (
-          <Button
-            label="Tasks"
-            icon={<Icon icon="checkDouble" size="sm" />}
-            variant="ghost"
-            size="sm"
-            aria-pressed={tasks}
-            onClick={() => showTasks(!tasks || view !== 'product')}
-            data-tasks=""
-          />
-        )}
         <Tools
           state={state}
           phone={phone}
@@ -148,13 +162,6 @@ function Tools(props: {
         </div>
       ) : null}
       {props.phone ? <DropdownMenuDivider /> : null}
-      {props.phone ? (
-        <DropdownMenuItem
-          label="Tasks to start with"
-          icon="checkDouble"
-          onClick={() => showTasks(true)}
-        />
-      ) : null}
       <DropdownMenuItem
         label="Move the clock on one day"
         description="Sends the email that is due by then"

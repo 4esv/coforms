@@ -1,5 +1,5 @@
-// Four pieces of real work, one press each. The panel stands over the product
-// and not in front of it: whoever wants to look around closes it or ignores it.
+// Four pieces of real work, one press each. On a desk the panel has a column of
+// its own beside the product, so it covers nothing; on a phone it is a sheet.
 
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'

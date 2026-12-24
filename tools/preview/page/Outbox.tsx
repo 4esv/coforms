@@ -73,7 +73,7 @@ export function Outbox(): ReactNode {
     <header className={css.head}>
       <div>
         <h1>Email outbox</h1>
-        <p>What an installed server would have sent, newest first. No email leaves this page.</p>
+        <p>The email of this workspace, newest first. It is kept here and not sent.</p>
       </div>
       <IconButton
         label="Close the outbox"
@@ -189,15 +189,12 @@ function Message(props: {
             })}
           </time>
         </div>
-        {link === undefined || to === undefined ? null : (
-          <Button
-            label={`Open as ${to.displayName}`}
-            variant="primary"
-            size={onBack === undefined ? 'sm' : 'md'}
-            onClick={() => openMail(to.id, link)}
-            data-open-mail=""
-          />
-        )}
+        <p className={css.kept}>
+          Kept here, not sent.
+          {link === undefined || to === undefined
+            ? null
+            : ` The links open CoForms as ${to.displayName}.`}
+        </p>
       </header>
       <Letter mail={mail} onLink={(url) => to !== undefined && openMail(to.id, url)} />
     </article>

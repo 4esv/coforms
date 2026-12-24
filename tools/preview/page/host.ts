@@ -5,18 +5,27 @@
 // keep beside it, so a reload shows the same people on the same pages.
 
 // @ts-expect-error: the build answers the names and sizes of the files it wrote
-import files, { at, build, control, fonts, organization, version } from 'virtual:site'
+import files, { at, build, control, first, fonts, organization, version } from 'virtual:site'
 import { useSyncExternalStore } from 'react'
 import { type Read, readAs } from '../client.js'
 import { download, type SiteFile, type SiteName, settle } from '../download.js'
-import type { FromFrame, Start, ToFrame } from '../frame.js'
+import type { FromFrame, Recorded, Start, ToFrame } from '../frame.js'
 import { openStorage, readRecord } from '../saved.js'
 import { TASKS, type TaskName } from '../tasks.js'
 import type { DemoPerson, FromWorker, Keeping, ToWorker } from '../worker.js'
 import { loading } from './loading.js'
 
 /** What the page loads at the start; the fonts of a PDF come when one is asked for. */
-const site = files as Record<Exclude<SiteName, 'fonts'>, SiteFile>
+const site = files as Record<Exclude<SiteName, 'fonts' | 'first'>, SiteFile>
+
+/** What the build recorded for a new workspace: its people, its first screen and its last emails. */
+type First = {
+  readonly people: readonly DemoPerson[]
+  /** The person whose first screen is recorded. */
+  readonly person: string
+  readonly recorded: Recorded
+  readonly mails: readonly Pick<Mail, 'at' | 'message'>[]
+}
 export const ABOUT = { at, version, organization } as {
   readonly at: number
   readonly version: string
@@ -25,7 +34,7 @@ export const ABOUT = { at, version, organization } as {
 
 const DAY = 24 * 3_600_000
 
-export type Mail = Extract<FromWorker, { type: 'mail' }> & {
+export type Mail = Omit<Extract<FromWorker, { type: 'mail' }>, 'type'> & {
   readonly id: string
   readonly unread: boolean
 }
@@ -37,6 +46,8 @@ export interface Frame {
   readonly key: number
   readonly url: string
   readonly principal?: string
+  /** It starts from the record of the build and does not wait for the server. */
+  readonly recorded?: Recorded
 }
 
 /** One device: a person, an address and the frame that shows them. */
@@ -55,7 +66,10 @@ export interface ShownFile {
 }
 
 export interface State {
+  /** The people are known, so the bar and the first screen show. */
   readonly ready: boolean
+  /** The server answers. The first screen of a new workspace shows before that. */
+  readonly live: boolean
   readonly people: readonly DemoPerson[]
   readonly panes: readonly Pane[]
   readonly view: 'product' | 'outbox'
@@ -64,6 +78,8 @@ export interface State {
   readonly ahead: number
   /** The panel with the tasks is open. */
   readonly tasks: boolean
+  /** The first visit: the bar says for a moment what the tasks are. */
+  readonly hint: boolean
   readonly opened: readonly TaskName[]
   readonly file: ShownFile | undefined
   readonly theme: 'system' | 'light' | 'dark'
@@ -83,6 +99,7 @@ const THEME = 'coforms.pref.theme'
 
 const EMPTY: State = {
   ready: false,
+  live: false,
   people: [],
   panes: [],
   view: 'product',
@@ -90,6 +107,7 @@ const EMPTY: State = {
   keeping: 'saving',
   ahead: 0,
   tasks: false,
+  hint: false,
   opened: [],
   file: undefined,
   theme: 'system',
@@ -112,14 +130,30 @@ let worker: Worker | undefined
 let storage: IDBDatabase | undefined
 /** What the interface keeps on this device, the same for every person. */
 let stored: Record<string, string> = {}
-/** The server answers: a device that starts earlier waits for this. */
-let running: Promise<void> = Promise.resolve()
-let run: () => void = () => {}
+/** A gate: whoever comes early waits for `open`. */
+type Gate = { readonly passed: Promise<void>; readonly open: () => void }
+function gate(): Gate {
+  let open: () => void = () => {}
+  const passed = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { passed, open }
+}
+/** The person of the first device is known, so a device may start. */
+let known = gate()
+/** The server answers. */
+let running = gate()
+/** The first screen shows, so the rest of the download no longer competes with it. */
+let seen = gate()
 let nextFrame = 0
 let nextNotice = 0
 
-const post = (message: ToWorker, transfer: Transferable[] = []): void =>
-  worker?.postMessage(message, transfer)
+/** What the page said before the worker ran. */
+let early: (readonly [message: ToWorker, transfer: Transferable[]])[] = []
+function post(message: ToWorker, transfer: Transferable[] = []): void {
+  if (worker === undefined) early.push([message, transfer])
+  else worker.postMessage(message, transfer)
+}
 
 /** Say something that no screen of the product says. */
 export function notify(text: string): void {
@@ -177,9 +211,10 @@ export async function start(
   worker?.terminate()
   worker = undefined
   readers.clear()
-  running = new Promise((resolve) => {
-    run = resolve
-  })
+  early = []
+  known = gate()
+  running = gate()
+  seen = gate()
   loading.begin()
   set({ ...EMPTY, theme: state.theme })
   // The first screen loads beside the server and waits for it.
@@ -190,14 +225,18 @@ export async function start(
       ? await readRecord(storage).catch(() => undefined)
       : undefined
   if (saved !== undefined) keepStored((saved.page as Partial<Kept> | undefined)?.stored ?? {})
+  const ahead = at - Date.now()
+  const fresh = options.fresh === true ? { fresh: true } : {}
+  post({ type: 'boot', build, control, at, ...fresh, ...(saved === undefined ? { ahead } : {}) })
   try {
-    // A part that arrives before the worker runs waits here.
-    const early: ToWorker[] = [
-      { type: 'boot', build, control, at, ...(options.fresh === true ? { fresh: true } : {}) },
-    ]
-    const send = (message: ToWorker): void => {
-      if (worker === undefined) early.push(message)
-      else post(message)
+    if (saved === undefined) {
+      recordOfBuild = await firstOf()
+      if (mine !== round) return
+      if (document.location.hash === '') {
+        preview(recordOfBuild, ahead)
+        // The first screen has the network to itself, unless it takes long.
+        await Promise.race([seen.passed, new Promise((resolve) => setTimeout(resolve, 5_000))])
+      }
     }
     let awake: Promise<void> | undefined
     const { snapshot, ...always } = site
@@ -206,13 +245,14 @@ export async function start(
       saved === undefined ? { ...always, snapshot } : always,
       (name, bytes) => {
         if (mine !== round) return
-        if (name !== 'server') return send({ type: 'part', name, bytes })
+        if (name === 'first') return
+        if (name !== 'server') return post({ type: 'part', name, bytes })
         awake = startWorker(bytes).then((next) => {
           if (mine !== round) return next.terminate()
           worker = next
           next.onerror = (event) => loading.fail(event.message || 'The server stopped.', again)
           next.onmessage = (event: MessageEvent<FromWorker>) => fromWorker(event.data, options.note)
-          for (const message of early.splice(0)) post(message)
+          for (const [message, transfer] of early.splice(0)) post(message, transfer)
         })
         // The error is the one of this function, below.
         awake.catch(() => {})
@@ -227,6 +267,57 @@ export async function start(
 }
 const again = (): void => void start()
 
+/** What the build recorded, read once. */
+let recordOfBuild: First | undefined
+async function firstOf(): Promise<First> {
+  if (recordOfBuild !== undefined) return recordOfBuild
+  let packed = new ArrayBuffer(0)
+  await download(
+    storage,
+    { first: first as SiteFile },
+    (_, bytes) => {
+      packed = bytes
+    },
+    () => {}
+  )
+  return new Response(
+    // SAFETY: the DOM types name the two ends of a gzip stream differently.
+    new Blob([packed])
+      .stream()
+      .pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array>)
+  ).json()
+}
+
+/** The emails of the days before the first visit, which are old news. */
+const oldMails = (of: First): readonly Mail[] =>
+  of.mails.map((mail) => ({ ...mail, id: crypto.randomUUID(), unread: false }))
+
+/** Show the first screen of a new workspace from the record, while the server starts. */
+function preview(of: First, ahead: number): void {
+  const [pane] = state.panes
+  const { person } = of
+  set({
+    ready: true,
+    people: of.people,
+    ahead,
+    mails: oldMails(of),
+    hint: true,
+    panes: [
+      {
+        ...pane,
+        person,
+        frames: pane.frames.map((frame) => ({
+          ...frame,
+          principal: person,
+          recorded: of.recorded,
+        })),
+      },
+    ],
+  })
+  record('replace')
+  known.open()
+}
+
 function fromWorker(message: FromWorker, note?: string): void {
   if (message.type === 'progress') loading.say(message.text, STEPS[message.text] ?? 0.78)
   else if (message.type === 'failed') loading.fail(message.error, again)
@@ -239,7 +330,8 @@ function fromWorker(message: FromWorker, note?: string): void {
   } else if (message.type === 'fonts') void sendFonts()
   else if (message.type === 'keeping') set({ keeping: message.state })
   else if (message.type === 'mail') {
-    const mail = { ...message, id: crypto.randomUUID(), unread: true }
+    const { at, message: letter } = message
+    const mail = { at, message: letter, id: crypto.randomUUID(), unread: true }
     set({ mails: [mail, ...state.mails].slice(0, 300) })
     keep()
   } else if (message.type === 'ready') begin(message, note)
@@ -262,39 +354,55 @@ async function sendFonts(): Promise<void> {
 /** The server runs: show who the visitor was, or the first person. */
 function begin(message: FromWorker & { type: 'ready' }, note: string | undefined): void {
   const { people } = message
+  performance.mark('live')
+  setTimeout(
+    () => void settle(storage, { ...site, fonts, first } as Record<SiteName, SiteFile>),
+    3_000
+  )
+  if (state.ready) {
+    // The first screen showed from the record, and the visitor may have gone on.
+    set({ live: true })
+    running.open()
+    for (const { id, frames } of state.panes) showLate(id, frames.at(-1)?.key)
+    return
+  }
   // What an earlier build kept has another form, and only its database counts.
   const before = message.saved?.page as Partial<Kept> | undefined
   const kept = before?.stored === undefined ? undefined : (before as Kept)
-  const known = (id: string | undefined): string =>
-    people.some((person) => person.id === id) ? (id as string) : message.start
+  const knownOr = (id: string | undefined): string =>
+    people.some((person) => person.id === id)
+      ? (id as string)
+      : (recordOfBuild?.person ?? message.start)
   const [main, second] = kept?.screens ?? []
   const [pane] = state.panes
-  const person = known(main?.person)
+  const person = knownOr(main?.person)
   const url = main?.url ?? '/'
   // The frame that waits is told who it is when it starts, so it does not load twice.
   const waiting = pane.frames.map((frame) => ({ ...frame, url, principal: person }))
   set({
     ready: true,
+    live: true,
     people,
     ahead: message.ahead,
-    mails: kept?.mails ?? [],
+    mails: kept?.mails ?? (recordOfBuild === undefined ? [] : oldMails(recordOfBuild)),
     opened: kept?.opened ?? [],
-    tasks: kept?.tasks ?? true,
+    hint: kept === undefined,
+    tasks: kept?.tasks ?? false,
     panes: [
       { ...pane, person, url, frames: waiting },
       ...(second === undefined || !wide.matches
         ? []
-        : [paneOf('second', second.url, known(second.person))]),
+        : [paneOf('second', second.url, knownOr(second.person))]),
     ],
   })
   record('replace')
-  run()
+  known.open()
+  running.open()
   for (const { id, frames } of state.panes) showLate(id, frames.at(-1)?.key)
   if (note !== undefined) notify(note)
   else if (message.saved !== undefined && message.saved.build !== build) {
     notify('CoForms was updated since your last visit. Your work is still here.')
   }
-  setTimeout(() => void settle(storage, { ...site, fonts }), 3_000)
   const named = TASKS.find(({ name }) => `#${name}` === document.location.hash)
   if (named !== undefined) void openTask(named.name)
   else if (document.location.hash.startsWith('#/')) open('main', document.location.hash.slice(1))
@@ -371,7 +479,9 @@ function load(id: PaneId, url: string, person?: string): void {
 
 /** A page that shows no heading must not wait behind the outline or the page before it. */
 function showLate(id: PaneId, key: number | undefined): void {
-  if (key !== undefined) setTimeout(() => showed(id, key), 8_000)
+  if (key !== undefined) {
+    void running.passed.then(() => setTimeout(() => showed(id, key), 8_000))
+  }
 }
 
 function showed(id: PaneId, key: number): void {
@@ -381,6 +491,7 @@ function showed(id: PaneId, key: number): void {
   change(id, (each) => ({ ...each, frames: [last], shown: true }))
   if (id !== 'main') return
   if (loading.done()) performance.mark('shown')
+  seen.open()
   // The keys of the product work without a click into it first.
   if (document.activeElement === document.body && matchMedia('(pointer: fine)').matches) {
     elements.get(key)?.focus({ preventScroll: true })
@@ -393,6 +504,65 @@ export function viewAs(id: PaneId, person: string, url = '/'): void {
   record('push')
   keep()
 }
+
+/** Look at the same page as another person, or at their inbox when they may not open it. */
+export async function switchTo(id: PaneId, person: string): Promise<void> {
+  const before = state.panes.find((pane) => pane.id === id)
+  if (before === undefined) return
+  const url = pathOf(before.url)
+  // While the server starts nobody can say, and the product then says it on the page.
+  const may = !state.live || (await opens(person, url).catch(() => false))
+  // Somebody else was chosen, or another page opened, while the server answered.
+  if (state.panes.find((pane) => pane.id === id)?.frames.at(-1) !== before.frames.at(-1)) return
+  viewAs(id, person, may ? url : '/')
+  if (may) return
+  const name = state.people.find((each) => each.id === person)?.displayName
+  notify(`${name} has no access to that page. This is their inbox.`)
+}
+
+const pathOf = (address: string): string => {
+  const { pathname, search } = new URL(address, 'https://coforms.preview')
+  return pathname + search
+}
+
+/** What a page of the administration asks for, as the navigation of the product has it (shell/nav.ts). */
+const NEEDS: Readonly<Record<string, readonly string[]>> = {
+  people: ['org.grants'],
+  access: ['org.grants'],
+  email: ['org.grants'],
+  audit: ['org.grants'],
+  groups: ['org.grants', 'org.teams'],
+  connections: ['org.connectors'],
+  forms: ['flow.build', 'flow.edit'],
+}
+
+/** Whether the server opens a page for a person. */
+async function opens(person: string, url: string): Promise<boolean> {
+  const [, part = '', name] = url.replace(/\?.*$/, '').split('/')
+  if (part === '' || part === 'inbox') return true
+  if (part === 'requests' && name === 'new') return true
+  if (part === 'drafts') return name === undefined
+  if (name !== undefined && part === 'requests') return reads(person, `/api/v1/instances/${name}`)
+  if (name !== undefined && name !== 'new' && part === 'forms') {
+    return reads(person, `/api/v1/flows/${name}/draft`)
+  }
+  if (name !== undefined && part === 'reports')
+    return reads(person, `/api/v1/flows/${name}/performance`)
+  const needs = NEEDS[part]
+  if (needs === undefined) return true
+  const session = (await (
+    await readerOf(person)
+  )('/api/v1/session')) as {
+    readonly grants: readonly Grant[]
+  }
+  return session.grants.some((grant) => grant.scopes.some((scope) => needs.includes(scope)))
+}
+
+const reads = async (person: string, address: string): Promise<boolean> =>
+  (await readerOf(person))(address).then(
+    () => true,
+    () => false
+  )
 
 /** Open an address on a device, as the same person. */
 export function open(id: PaneId, url: string): void {
@@ -442,11 +612,7 @@ async function besides(pane: Pane): Promise<string | undefined> {
   const known = new Set(state.people.map((each) => each.id))
   for (const id of new Set(likely)) {
     if (id === pane.person || !known.has(id)) continue
-    const may = await readerOf(id)
-      .then((read) => read(address))
-      .then(() => true)
-      .catch(() => false)
-    if (may) return id
+    if (await reads(id, address)) return id
   }
   return undefined
 }
@@ -508,7 +674,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     const frame = pane.frames.at(-1)
     if (frame === undefined || elements.get(frame.key)?.contentWindow !== event.source) continue
     if (event.data.type === 'hello') {
-      void running.then(() => connect(pane.id, frame.key))
+      void known.passed.then(() => connect(pane.id, frame.key))
     } else heard(pane, frame.key, event.data)
   }
 })
@@ -558,6 +724,7 @@ function connect(id: PaneId, key: number): void {
     ahead: state.ahead,
     stored,
     ...(frame.principal === undefined ? {} : { principal: frame.principal }),
+    ...(frame.recorded === undefined || state.live ? {} : { recorded: frame.recorded }),
   }
   to.postMessage(message, { targetOrigin: '*', transfer: [channel.port2] })
 }
@@ -612,9 +779,12 @@ export const personOf = (email: string | undefined): DemoPerson | undefined =>
   state.people.find((person) => person.email === email)
 
 export function showTasks(tasks: boolean): void {
-  set({ tasks, ...(tasks ? { view: 'product' } : {}) })
+  set({ tasks, hint: false, ...(tasks ? { view: 'product' } : {}) })
   keep()
 }
+
+/** The words on the first visit went by. */
+export const endHint = (): void => set({ hint: false })
 
 /* ---- the rest of the page ---- */
 

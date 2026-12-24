@@ -1,5 +1,5 @@
-// Whose eyes the product shows through. The people whose work shows the most
-// stand first, with what they do; the rest of the university follows by title.
+// Whose eyes the product shows through: everybody of the university by what they
+// mostly do. The people whose work shows the most stand first in their group.
 
 import { Avatar } from '@astryxdesign/core/Avatar'
 import {
@@ -12,9 +12,15 @@ import {
 import { Icon } from '@astryxdesign/core/Icon'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useState } from 'react'
-import type { DemoPerson } from '../worker.js'
-import { type Pane, useHost, viewAs } from './host.js'
+import type { DemoPerson, Part } from '../worker.js'
+import { type Pane, switchTo, useHost } from './host.js'
 import css from './page.module.css'
+
+const PARTS: readonly (readonly [Part, string])[] = [
+  ['requests', 'Requesters'],
+  ['approves', 'Approvers'],
+  ['administers', 'Administrators'],
+]
 
 export function PersonMenu({
   pane,
@@ -32,24 +38,20 @@ export function PersonMenu({
   const found = people.filter((person) =>
     `${person.displayName} ${person.title ?? ''} ${person.does ?? ''}`.toLowerCase().includes(words)
   )
-  const group = (
-    title: string,
-    list: readonly DemoPerson[],
-    about: (person: DemoPerson) => string | undefined
-  ): ReactNode =>
+  const group = (title: string, list: readonly DemoPerson[]): ReactNode =>
     list.length === 0 ? null : (
-      <DropdownMenuGroup title={title}>
+      <DropdownMenuGroup key={title} title={title}>
         <DropdownMenuRadioGroup
           label={title}
           value={pane.person ?? ''}
-          onChange={(id) => id !== pane.person && viewAs(pane.id, id)}
+          onChange={(id) => id !== pane.person && void switchTo(pane.id, id)}
         >
           {list.map((person) => (
             <DropdownMenuRadioItem
               key={person.id}
               value={person.id}
               label={person.displayName}
-              description={about(person)}
+              description={person.title}
               data-view-as={person.email}
             />
           ))}
@@ -101,15 +103,11 @@ export function PersonMenu({
           </button>
         )}
       >
-        {group(
-          'Main roles',
-          found.filter((person) => person.does !== undefined),
-          (person) => person.does
-        )}
-        {group(
-          'Everyone else',
-          found.filter((person) => person.does === undefined),
-          (person) => person.title
+        {PARTS.map(([part, title]) =>
+          group(
+            title,
+            found.filter((person) => person.part === part)
+          )
         )}
         {found.length === 0 ? <DropdownMenuItem label="No match" isDisabled /> : null}
       </DropdownMenu>
