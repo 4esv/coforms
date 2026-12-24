@@ -72,6 +72,8 @@ export function faultsOf(page: Page): readonly string[] {
     if (message.type() !== 'error') return
     // The browser writes one line for every answer of 400 and above.
     if (/^Failed to load resource/.test(text)) return
+    // A suite that cuts the connection off is no fault of the page (RT-4).
+    if (text.includes('ERR_INTERNET_DISCONNECTED')) return
     faults.push(`console: ${text}`)
   })
   page.on('response', (response) => {

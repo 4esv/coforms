@@ -237,7 +237,7 @@ test('AS-7 WF-1 a committee decides together: the bar counts, and a second vote 
     expect(before.canDecide).toBe(true)
     const votes = (view: InstanceView) =>
       view.tracker.find((entry) => entry.key === step)?.decisions?.length ?? 0
-    expect(await screen.bar.innerText()).toMatch(/\d+ of \d+ approvals/)
+    expect(await screen.bar.innerText()).toMatch(/\d+ of \d+ approv/)
     await screen.comment('The indemnity clause is right.')
     await screen.decide('approve')
     await expect

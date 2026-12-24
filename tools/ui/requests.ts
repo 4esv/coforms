@@ -26,7 +26,8 @@ export function requestsScreen(page: Page, origin: string) {
       page.locator(`footer [data-count="${total}"]`).waitFor({ timeout: SHOWS }),
     statusOf: (id: string) => row(id).locator('[data-status]').getAttribute('data-status'),
     /** Open a built-in view by its key, or a saved one by its id. */
-    view: (key: string) => page.locator(`[data-tab-value="${key}"]`).first().click(),
+    view: (key: string) =>
+      page.getByRole('navigation', { name: 'Views' }).locator(`[data-tab-value="${key}"]`).click(),
     viewNamed: (name: string) =>
       page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name }).first(),
     viewCount: (key: string) => page.locator(`[data-view-count="${key}"]`).first().innerText(),
