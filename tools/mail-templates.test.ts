@@ -4,13 +4,18 @@ import { templateCatalog } from '../server/mail.js'
 // Issue #269, SE-2, A4: the catalog of email templates. Each event type that
 // SE-2 names has a template with its variables and a preview rendered from
 // a sample entry, so an administrator reads what each message says before
-// it is sent. The catalog is deterministic (I6): the same public URL gives
+// it is sent. The catalog is deterministic (I6): the same installation gives
 // the same previews.
 
 const PUBLIC_URL = 'https://forms.example.test'
+const SITE = {
+  publicUrl: PUBLIC_URL,
+  organization: 'Harrowfield State University',
+  timeZone: 'America/New_York',
+}
 
 test('#269 SE-2 the catalog holds one template per event type with its variables and a preview', () => {
-  const catalog = templateCatalog(PUBLIC_URL)
+  const catalog = templateCatalog(SITE)
   expect(catalog.map((template) => template.effect).sort()).toEqual(
     [
       'send-assignment',
@@ -18,6 +23,8 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
       'send-ended',
       'send-escalation',
       'send-mention',
+      // The same operation as an assignment, after somebody else had the task.
+      'send-reassigned',
       'send-reminder',
       'send-sent-back',
       'send-takeover',
@@ -26,45 +33,30 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
       'send-withdrawn-cancelled',
     ].sort()
   )
-  for (const template of catalog) {
-    expect(template.label.length, `${template.effect} has a label`).toBeGreaterThan(3)
-    expect(template.variables, `${template.effect} names its variables`).toContain('step')
-    // The starter reads the message about the end, so it does not say who started it.
-    expect(template.preview.subject, 'the subject names the form and who started it').toContain(
-      ['send-ended', 'send-completed'].includes(template.effect)
-        ? 'Equipment request'
-        : 'Equipment request from Sam Rivera'
-    )
-    expect(template.preview.text, `${template.effect} previews a body`).toContain(PUBLIC_URL)
-    expect(template.preview.text, 'a preview carries no form value').not.toContain(
-      'Three extra credits'
-    )
-  }
-  const sentBack = catalog.find((template) => template.effect === 'send-sent-back')
-  expect(sentBack?.variables).toEqual(expect.arrayContaining(['comment', 'actor']))
-  expect(sentBack?.preview.text).toContain('Review')
   // Each variable that a template documents shows in its preview.
-  const shown: Readonly<Record<string, string>> = {
-    form: 'Equipment request',
-    number: 'No. 1AE97E',
-    starter: 'Sam Rivera',
-    actor: 'Lee Okafor',
-    comment: 'missing attachment',
-    outcome: 'Answer: Approve',
-    result: 'rejected',
-    reason: 'by phone',
-    due: '15 January',
-    answers: 'Approve or Send back',
-    link: PUBLIC_URL,
+  const shown: Readonly<Record<string, RegExp>> = {
+    form: /Position request|Purchase requisition/,
+    number: /REQ-13(23|07)/,
+    subject: /Records Specialist|Confocal microscope service contract/,
+    starter: /Steven Cho|Monica Alvarez|your request/i,
+    step: /(at|Open step:) (Position control|Procurement review|Finance approval|Classification)|Purchase order/,
+    actor: /Whitfield|Caldwell|Lindqvist|Rahman|Cho|Stein/,
+    comment: /wrote:\n> /,
+    reason: /wrote:\n> /,
+    outcome: /Outcome: +Approved/,
+    result: /Rejected|rejected/,
+    undone: /Undone: +Approved at Finance approval/,
+    due: /due: +(Mon|Thu), (Jan 4, 2027, 5:00|Dec 24, 2026, 7:12) (AM|PM) EST/i,
+    answers: /You can: +Approve, Reject or Return for changes/,
+    link: /https:\/\/forms\.example\.test\/requests\/REQ-/,
   }
-  for (const { effect, preview, variables } of catalog) {
+  for (const { effect, label, preview, variables } of catalog) {
+    expect(label.length, `${effect} has a label`).toBeGreaterThan(3)
+    expect(preview.html).toContain('Harrowfield State University')
     for (const name of variables) {
-      if (name === 'step') continue
-      const value =
-        effect === 'send-completed' && name === 'comment' ? 'at the front desk' : shown[name]
-      expect(`${preview.subject}\n${preview.text}`, `${effect} shows ${name}`).toContain(value)
+      expect(`${preview.subject}\n${preview.text}`, `${effect} shows ${name}`).toMatch(shown[name])
     }
   }
   // Deterministic (I6): two reads give the same previews.
-  expect(templateCatalog(PUBLIC_URL)).toEqual(catalog)
+  expect(templateCatalog(SITE)).toEqual(catalog)
 })

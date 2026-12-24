@@ -257,6 +257,11 @@ export type FlowDefinition = {
   /** The group that the form stands in, for example "Finance" (ADR 0032). */
   readonly category?: string
   /**
+   * The answers that an email about a request may hold, by field key (SE-2, ADR
+   * 0034). A reader gets only the ones that their steps show them. Absent means none.
+   */
+  readonly emailFields?: readonly string[]
+  /**
    * Whether a visitor who is not signed in may open the form (ID-3). The
    * setting is explicit and per flow; absent means false, so the default sends
    * the visitor to SSO (ID-2).
@@ -412,6 +417,7 @@ function readV2Definition(body: unknown): FlowDefinition {
     title?: string
     description?: string
     category?: string
+    emailFields?: readonly string[]
     anonymous?: boolean
     undoHours?: number
     finalStep?: string
@@ -425,6 +431,8 @@ function readV2Definition(body: unknown): FlowDefinition {
   if (description !== undefined) definition.description = description
   const category = readWords(body.category, 'category', MAX_LABEL)
   if (category !== undefined) definition.category = category
+  const emailFields = readEmailFields(body.emailFields, definition.steps)
+  if (emailFields !== undefined) definition.emailFields = emailFields
   const anonymous = readAnonymous(body.anonymous)
   if (anonymous !== undefined) definition.anonymous = anonymous
   const undoHours = readUndoHours(body.undoHours)
@@ -452,6 +460,36 @@ function readTitle(body: unknown, steps: readonly FlowStep[]): string | undefine
     return ''
   })
   if (/[{}]/.test(text)) throw new Error('flow definition: title has a brace without a pair')
+  return body
+}
+
+/** How many answers an email may hold: the few that decide, not a copy of the form. */
+const MAX_EMAIL_FIELDS = 6
+
+/** The controls whose answer is no short fact that a line of an email can hold. */
+const NOT_IN_EMAIL: ReadonlySet<ControlType> = new Set(['static', 'file', 'repeating', 'signature'])
+
+/** Read the answers that an email may hold (SE-2, ADR 0034). */
+function readEmailFields(body: unknown, steps: readonly FlowStep[]): readonly string[] | undefined {
+  if (body === undefined) return undefined
+  if (!Array.isArray(body) || body.length === 0 || body.length > MAX_EMAIL_FIELDS) {
+    throw new Error(`flow definition: emailFields must name 1 to ${MAX_EMAIL_FIELDS} fields`)
+  }
+  const controls = new Map(steps.flatMap(fieldsOf).map(({ key, control }) => [key, control]))
+  for (const [index, key] of body.entries()) {
+    const control = controls.get(key)
+    if (control === undefined) {
+      throw new Error(
+        `flow definition: emailFields names the field ${String(key)}, which no step has`
+      )
+    }
+    if (NOT_IN_EMAIL.has(control)) {
+      throw new Error(`flow definition: an email cannot hold the field ${key}, a ${control} field`)
+    }
+    if (body.indexOf(key) !== index) {
+      throw new Error(`flow definition: emailFields names the field ${key} twice`)
+    }
+  }
   return body
 }
 
@@ -1047,6 +1085,7 @@ function canonicalDefinition(definition: FlowDefinition): JsonValue {
   if (definition.title !== undefined) canonical.title = definition.title
   if (definition.description !== undefined) canonical.description = definition.description
   if (definition.category !== undefined) canonical.category = definition.category
+  if (definition.emailFields !== undefined) canonical.emailFields = [...definition.emailFields]
   if (definition.anonymous !== undefined) canonical.anonymous = definition.anonymous
   if (definition.undoHours !== undefined) canonical.undoHours = definition.undoHours
   if (definition.finalStep !== undefined) canonical.finalStep = definition.finalStep

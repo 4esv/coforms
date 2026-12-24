@@ -12,6 +12,7 @@ import type { Instance } from './instance.js'
 import type { ActorId, Log } from './operation.js'
 import type { StatusContext } from './status.js'
 import { INSTANCE_STARTED } from './submission.js'
+import { answerWords, humanize } from './wording.js'
 
 /** The number before the first one, so that every number has four digits from the start. */
 const BASE = 1000
@@ -93,6 +94,32 @@ export function subjectOf(reader: ActorId, source: SubjectSource): string {
   if (wanted.every(({ key }) => answer(key) === '')) return form
   const text = definition.title.replace(PLACEHOLDER, (_, key: string) => answer(key.trim()))
   return clip(text.replace(/\s+/g, ' ').trim(), MAX_SUBJECT)
+}
+
+/**
+ * The answers that an email about a request holds for one reader (SE-2, I8, ADR
+ * 0034): the ones that the form names in `emailFields`, as far as the steps of
+ * the reader show them, in words.
+ */
+export function emailAnswers(
+  reader: ActorId,
+  { instance, context, reached, nameOf }: Omit<SubjectSource, 'form'>
+): readonly (readonly [label: string, value: string])[] {
+  const { steps, emailFields = [] } = context.definition
+  if (emailFields.length === 0) return []
+  const shown = exportedValues(
+    reader,
+    instance,
+    context,
+    new Set([steps[0]?.key ?? '', ...reached])
+  )
+  const fields = new Map(steps.flatMap(fieldsOf).map((field) => [field.key, field]))
+  return emailFields.flatMap((key) => {
+    const field = fields.get(key)
+    const words =
+      field === undefined ? '' : clip(answerWords(field, shown[key], nameOf), MAX_SUBJECT)
+    return field === undefined || words === '' ? [] : [[field.label ?? humanize(key), words]]
+  })
 }
 
 /**

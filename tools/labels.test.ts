@@ -115,9 +115,10 @@ test('SE-2 an email names the step and the answers as the form does', () => {
         outcomeLabels: { send_back: 'Return for changes' },
       },
     },
-    'https://forms.example.org'
+    { publicUrl: 'https://forms.example.org', timeZone: 'UTC', now: 0 }
   )
-  expect(subject).toBe('Your turn: Purchase (Department approval)')
+  expect(subject).toBe('Approval needed: Purchase')
+  expect(text).toContain('Department approval')
   expect(text).toContain('Approve or Return for changes')
 })
 

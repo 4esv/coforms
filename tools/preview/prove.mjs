@@ -298,7 +298,7 @@ async function prove() {
   const pdf = await builder.call('GET', `/api/v1/instances/${instanceId}/pdf`)
   assert.equal(pdf.status, 200)
   assert.ok(pdf.body.startsWith('%PDF-'))
-  await until(watcher, 'no mail', () => mails.some((mail) => mail.text.includes(instanceId)))
+  await until(watcher, 'no mail', () => mails.some((mail) => mail.text.includes('/requests/REQ-')))
   say(`the PDF renders, and ${mails.length} messages are in the Mail tab`)
 
   // A second request goes back to its starter, with the reason.
