@@ -8,6 +8,17 @@
 export type ActorId = string
 
 /**
+ * One grant on a flow or a step of it (AC-1), with the name of the group that holds it. Who may
+ * read the access of a form learns which groups have it, and nobody has to read an id.
+ */
+export interface FlowGrant {
+  readonly principal: ActorId
+  readonly name?: string
+  readonly scopes: readonly string[]
+  readonly resource: string
+}
+
+/**
  * One grant (`MVP.md` 5.6, AC-1): a principal, the scopes it holds and the resource they apply
  * to. The principal is a user, a group or a team (ID-4); the resource is `org`, `flow:<slug>`
  * or `flow:<slug>/step:<key>`, and a grant on a flow covers all of its steps.
@@ -2851,14 +2862,14 @@ export async function readFlowDiff(
   return (await response.json()) as DefinitionDiff
 }
 
-export async function readFlowGrants(slug: string): Promise<readonly Grant[]> {
+export async function readFlowGrants(slug: string): Promise<readonly FlowGrant[]> {
   const url = `${configured().baseUrl}/api/v1/flows/${slug}/grants`
   const response = await fetch(url, {
     method: 'GET',
     headers: headers(),
   })
   if (!response.ok) throw await refusal(response)
-  return (await response.json()) as readonly Grant[]
+  return (await response.json()) as readonly FlowGrant[]
 }
 
 export async function readFlowPerformance(

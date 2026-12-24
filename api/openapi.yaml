@@ -405,7 +405,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Grant'
+                  $ref: '#/components/schemas/FlowGrant'
         '403':
           description: >-
             The principal does not hold `flow.grant` on the flow or
@@ -3892,6 +3892,26 @@ components:
       description: >-
         An immutable directory ID that identifies a person or a group (ID-4).
         A name or an email address never identifies a principal.
+    FlowGrant:
+      type: object
+      description: >-
+        One grant on a flow or a step of it (AC-1), with the name of the group
+        that holds it. Who may read the access of a form learns which groups
+        have it, and nobody has to read an id.
+      required: [principal, scopes, resource]
+      properties:
+        principal:
+          $ref: '#/components/schemas/ActorId'
+        name:
+          type: string
+          description: The name of the group in the directory; absent for a person, a team and a group that is gone.
+        scopes:
+          type: array
+          items:
+            type: string
+        resource:
+          type: string
+          description: What the scopes apply to, `flow:<slug>` or `flow:<slug>/step:<key>`.
     Grant:
       type: object
       description: >-

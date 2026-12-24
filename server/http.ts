@@ -1239,7 +1239,17 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         403
       )
     }
-    return c.json(await grantsOfFlow(pool, slug))
+    const held = await grantsOfFlow(pool, slug)
+    if (!held.some(({ principal }) => principal.startsWith('group:'))) return c.json(held)
+    // A directory that does not answer costs the names and not the grants.
+    const groups = await listDirectoryGroups(config).catch(() => [])
+    const names = new Map(groups.map((group) => [`group:${group.id}`, group.name]))
+    return c.json(
+      held.map((grant) => {
+        const name = names.get(grant.principal)
+        return name === undefined ? grant : { ...grant, name }
+      })
+    )
   })
 
   app.post('/api/v1/operations', async (c) => {

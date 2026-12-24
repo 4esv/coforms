@@ -5,7 +5,7 @@
 import { useMemo } from 'react'
 import { grantOutcome, grantStart, type OutcomeGrant } from '../../../../app/builder/grants.js'
 import { principalOfStarter, splitList, startersOf } from '../../../../app/builder/model.js'
-import { type Grant, listGroups, readFlowGrants } from '../../../../client/client.js'
+import { type FlowGrant, listGroups, readFlowGrants } from '../../../../client/client.js'
 import { list } from '../../../lib/conditions.js'
 import { invalidate, useQuery } from '../../../lib/query.js'
 import { useSession } from '../../../lib/session.js'
@@ -18,7 +18,7 @@ export interface WorkflowPeople extends People {
   /** Who may submit, in words; undefined when this person may not read the access of the form. */
   readonly starters: string | undefined
   readonly starterIds: readonly string[]
-  readonly grants: readonly Grant[] | undefined
+  readonly grants: readonly FlowGrant[] | undefined
   /** The outcomes of the draft that nobody has given the people of its steps. */
   readonly missing: readonly OutcomeGrant[]
   readonly give: (grants: readonly OutcomeGrant[]) => Promise<void>
@@ -36,8 +36,9 @@ export function useWorkflowPeople(builder: Builder): WorkflowPeople {
   )
   return useMemo(() => {
     // A group or a person that this session may not read by name is said to be one, never by its id.
+    const named = new Map(grants.data?.map((grant) => [grant.principal, grant.name]))
     const targetWords = (target: string): string => {
-      const words = say(target)
+      const words = named.get(target) ?? say(target)
       if (!/[0-9a-f]{8}[ -][0-9a-f]{4}[ -]/i.test(words)) return words
       return target.startsWith('group:') ? 'a group of people' : 'Unknown person'
     }
