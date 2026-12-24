@@ -5,7 +5,7 @@
 // engine stays authoritative (A9): visible and editable here are presentation
 // only, and the server re-validates every submission (FM-3, FM-4).
 
-/** One of the sixteen FM-1 controls (FM-1). */
+/** One of the controls of a form field (FM-1, FM-8). */
 export type Control =
   | 'text'
   | 'long-text'
@@ -23,6 +23,7 @@ export type Control =
   | 'user'
   | 'static'
   | 'repeating'
+  | 'signature'
 
 /** What the DOM renders for a control (FM-1, ADR 0009). */
 export type InputKind =
@@ -40,6 +41,7 @@ export type InputKind =
   | 'person'
   | 'static'
   | 'repeating'
+  | 'signature'
 
 /** One JSON value (DF-1, FM-7). */
 export type JsonValue =
@@ -56,10 +58,15 @@ export interface FormField {
   readonly control: Control
   /** The human label when the definition carries one; absent otherwise. */
   readonly label?: string
+  /** What a person signs in a signature field (FM-8). */
+  readonly statement?: string
   readonly options: readonly string[]
   readonly required: boolean
   readonly editable: boolean
-  /** The current value from the values the form holds; absent when none. */
+  /**
+   * The current value from the values the form holds; absent when none. For a
+   * signature it is the signature as the read checked it (FM-8).
+   */
   readonly value?: JsonValue
 }
 
@@ -86,6 +93,7 @@ interface ViewField {
   readonly key: string
   readonly control: string
   readonly label?: string
+  readonly statement?: string
   readonly options?: readonly string[]
 }
 
@@ -104,6 +112,8 @@ export interface FormView {
   readonly visible?: readonly string[]
   readonly editable?: readonly string[]
   readonly required?: readonly string[]
+  /** The signatures that the read checked (FM-8), which are no part of the values. */
+  readonly signatures?: readonly { readonly field: string }[]
 }
 
 /** The only definition version this interface reads (MVP.md 9.3). */
@@ -126,10 +136,11 @@ const CONTROLS: ReadonlySet<string> = new Set([
   'user',
   'static',
   'repeating',
+  'signature',
 ])
 
 /**
- * The DOM kind of each of the sixteen controls (FM-1). Text is a single-line
+ * The DOM kind of each control (FM-1). Text is a single-line
  * input. A date, an email and a phone number are their own input types. A
  * number or an amount of money is an `<input type="number">`. A select is a
  * single `<select>`; multi-select, radio and yes-no render one element per
@@ -154,6 +165,7 @@ const CONTROL_KINDS: Record<Control, InputKind> = {
   user: 'person',
   static: 'static',
   repeating: 'repeating',
+  signature: 'signature',
 }
 
 /** The controls that render as one plain input element (FM-1). */
@@ -170,6 +182,7 @@ type Field = {
   readonly key: string
   readonly control: Control
   readonly label?: string
+  readonly statement?: string
   readonly options?: readonly string[]
   readonly required?: boolean
 }
@@ -252,15 +265,22 @@ export function formModel(
     required === undefined ? (field.required ?? false) : required.includes(field.key)
 
   const toField = (field: Field): FormField => {
-    const hasValue = Object.hasOwn(values, field.key)
+    const signed = view?.signatures?.find((entry) => entry.field === field.key)
+    const value =
+      field.control === 'signature'
+        ? (signed as unknown as JsonValue | undefined)
+        : Object.hasOwn(values, field.key)
+          ? values[field.key]
+          : undefined
     return {
       key: field.key,
       control: field.control,
       ...(field.label === undefined ? {} : { label: field.label }),
+      ...(field.statement === undefined ? {} : { statement: field.statement }),
       options: field.options ?? [],
       required: mustFill(field),
       editable: mayEdit(field.key),
-      ...(hasValue ? { value: values[field.key] } : {}),
+      ...(value === undefined ? {} : { value }),
     }
   }
 
@@ -349,12 +369,14 @@ function readField(body: unknown): Field {
   if (!isRecord(body)) throw new Error('flow form model: a field is not an object')
   if (typeof body.key !== 'string') throw new Error('flow form model: a field has no key')
   const label = typeof body.label === 'string' ? body.label : undefined
+  const statement = typeof body.statement === 'string' ? body.statement : undefined
   const options = readOptions(body.options)
   const required = readRequired(body.required)
   return {
     key: body.key,
     control: readControl(body.control),
     ...(label === undefined ? {} : { label }),
+    ...(statement === undefined ? {} : { statement }),
     ...(options === undefined ? {} : { options }),
     ...(required === undefined ? {} : { required }),
   }

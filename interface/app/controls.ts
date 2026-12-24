@@ -6,12 +6,15 @@
 import { RequestRefused } from '../client/client.js'
 import { controlKind, type FormField, type JsonValue, type StepForm } from './form.js'
 import { dateValue, humanize, moneyValue, reasonOf } from './format.js'
+import { type SignatureView, signature, signaturePad } from './signature.js'
 import { button, h, type Person } from './ui.js'
 
 /** One rendered form: the element, its readers and its rows by field key. */
 export interface FormView {
   readonly form: HTMLFormElement
   readonly read: () => Record<string, JsonValue>
+  /** The marks that sign this form (FM-8); only a submit or a completion carries them. */
+  readonly marks: () => Record<string, JsonValue>
   /** Put stored values back into the controls (RT-4). */
   readonly set: (values: Readonly<Record<string, unknown>>) => void
   /** Mark one field, or every field, saved on the device or acknowledged (I15). */
@@ -28,10 +31,14 @@ export function buildForm(
   people: readonly Person[] = []
 ): FormView {
   const readers = new Map<string, () => JsonValue | undefined>()
+  const marks = new Map<string, () => JsonValue | undefined>()
   const writers = new Map<string, (value: unknown) => void>()
   const rows = new Map<string, HTMLElement>()
   const row = (field: FormField): HTMLElement => {
-    const control = renderControl(field, readers, writers, reads(field), people)
+    const control =
+      field.control === 'signature'
+        ? signatureControl(field, marks, writers, reads(field), people)
+        : renderControl(field, readers, writers, reads(field), people)
     const id = `input-${field.key}`
     const single = control.matches('input, select, textarea')
     if (single) control.id = id
@@ -80,14 +87,8 @@ export function buildForm(
   return {
     form,
     row: (key) => rows.get(key),
-    read: () => {
-      const values: Record<string, JsonValue> = {}
-      for (const [key, read] of readers) {
-        const value = read()
-        if (value !== undefined) values[key] = value
-      }
-      return values
-    },
+    read: () => collect(readers),
+    marks: () => collect(marks),
     set: (values) => {
       for (const [key, value] of Object.entries(values)) {
         const write = writers.get(key)
@@ -105,6 +106,42 @@ export function buildForm(
     },
     refuse: (status, error) => showRefusal(status, form, error, (path) => rows.get(path)),
   }
+}
+
+/** The answers that the readers give now; an empty one omits its key. */
+function collect(
+  readers: ReadonlyMap<string, () => JsonValue | undefined>
+): Record<string, JsonValue> {
+  const values: Record<string, JsonValue> = {}
+  for (const [key, read] of readers) {
+    const value = read()
+    if (value !== undefined) values[key] = value
+  }
+  return values
+}
+
+/** A signature field (FM-8): a place to sign, or what is signed. */
+function signatureControl(
+  field: FormField,
+  marks: Map<string, () => JsonValue | undefined>,
+  writers: Map<string, (value: unknown) => void>,
+  reads: boolean,
+  people: readonly Person[]
+): HTMLElement {
+  const held = field.value as unknown as SignatureView | undefined
+  const names = Object.fromEntries(people.map((person) => [person.id, person.displayName]))
+  if (!reads) {
+    return held === undefined ? h('p', { class: 'muted' }, 'Not signed') : signature(held, names)
+  }
+  const pad = signaturePad({
+    field: field.key,
+    ...(field.statement === undefined ? {} : { statement: field.statement }),
+    ...(held === undefined ? {} : { held }),
+    names,
+  })
+  marks.set(field.key, pad.mark)
+  writers.set(field.key, pad.set)
+  return pad.element
 }
 
 /**
@@ -180,6 +217,7 @@ const ANSWERS: Partial<
   email: (value) => h('a', { href: `mailto:${encodeURI(String(value))}` }, String(value)),
   phone: (value) => h('a', { href: `tel:${String(value).replace(/[^\d+]/g, '')}` }, String(value)),
   repeating: (value, names) => rowsTable(value, names),
+  signature: (value, names) => signature(value as unknown as SignatureView, names),
 }
 
 function answerOf(
@@ -502,6 +540,9 @@ function renderControl(
       keep(() => input.value)
       return input
     }
+    case 'signature':
+      // `signatureControl` builds it, because it is no value of the form.
+      return h('div')
     case 'static': {
       const text = document.createElement('div')
       text.className = 'static'
