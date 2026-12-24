@@ -154,9 +154,17 @@ test('VT-9 VT-4 FM-3 the file has a row for each submission, with its times and 
     'values.destination': 'Aldermere city museum',
     'values.total': '1450',
   })
-  expect(rejected?.['values.finance_note'], 'a finished step shows what it added').toContain(
-    'the borrower pays'
-  )
+  // The reason for a rejection is a comment on the timeline, not an answer (WF-2).
+  expect(rejected?.['values.finance_note']).toBe('')
+  expect(
+    rows.find((row) => row['values.destination'] === 'Orrin Bay glassworks'),
+    'a finished step shows what it added'
+  ).toMatchObject({
+    'finance.outcome': 'approve',
+    'values.absence_cover': 'Hana answers the phone in the workshop',
+    'values.approved_amount': '288',
+    'values.finance_note': 'Fine. Ask the glassworks for an invoice in the name of the museum.',
+  })
   const waiting = rows.find((row) => row.current_step === 'manager')
   expect(waiting?.['finance.entered_at']).toBe('')
   expect(rows.find((row) => row.send_backs === '1')?.['manager.passes']).toBe('2')
