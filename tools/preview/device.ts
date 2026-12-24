@@ -49,18 +49,18 @@ async function become(principal: string): Promise<void> {
 
 /** Say when the first screen shows, and what the title of the document is. */
 function watch(): void {
-  let shown = false
+  // A timer and not an observer or an animation frame: WebKit may drop both for a frame that nobody sees yet.
+  const looking = setInterval(() => {
+    if (document.querySelector('h1') === null) return
+    clearInterval(looking)
+    tell({ type: 'shown' })
+  }, 40)
   let title = document.title
-  new MutationObserver(() => {
-    if (!shown && document.querySelector('h1') !== null) {
-      shown = true
-      // A moment for the first drawing. WebKit asks a covered frame for no animation frame.
-      setTimeout(() => tell({ type: 'shown' }), 30)
-    }
+  setInterval(() => {
     if (document.title === title) return
     title = document.title
     tell({ type: 'title', title })
-  }).observe(document, { childList: true, subtree: true, characterData: true })
+  }, 500)
 }
 
 tell({ type: 'hello' })
