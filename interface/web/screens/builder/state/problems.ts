@@ -39,7 +39,9 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
   for (const step of model.steps) {
     const place = placeOf(step.key)
     const name = stepName(step)
-    if (step.targets.every((target) => target.trim() === '')) {
+    // The model shows "Requester" for a step without a target, so the draft itself says it.
+    const targets = step.raw?.targets
+    if (Array.isArray(targets) && targets.length === 0) {
       found.push({ level: 'error', words: `${name} has no assignee`, place })
     }
     if (splitList(step.outcomes).length === 0) {
