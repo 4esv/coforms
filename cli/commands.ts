@@ -1,7 +1,7 @@
 // Issue #38, S01, DF-1, DF-2, DF-4, DF-6, DX-3, I6, I7, I9, I14: the `coforms`
 // command. The command groups are `login`, `flow`, `grant`, `instance`, `task`,
-// `undo` and `log` (cli/README.md); this unit covers the `flow` commands:
-// `init`, `validate`, `pull`, `push`, `publish`, `diff` and `dry-run`. The CLI
+// `undo` and `log` (cli/README.md); this unit covers the `flow` commands.
+// `flow test` is in flowtest.ts, and a flow file is read by flowfile.ts. The CLI
 // is file-backed and in-process: it imports the engine and the local
 // `.coforms/` store, and it never uses a server or the network. The CLI holds
 // no correctness logic (A9); it parses the arguments, calls the engine,
@@ -11,7 +11,7 @@
 // deterministic (I6).
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { compileRules } from '../engine/compile.js'
 import type { ConditionData } from '../engine/condition.js'
 import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
@@ -51,7 +51,15 @@ import { clearDemo, seedDemo } from '../server/seed.js'
 import { syncDirectory } from '../server/sync.js'
 import { VERSION, versionLine } from '../server/version.js'
 import { startWorker } from '../server/worker.js'
-import { type Args, flag, has, parseArgs, report, required } from './args.js'
+import { type Args, flag, has, optionalFlag, parseArgs, report, required } from './args.js'
+import {
+  FLOW_SOURCE_SUFFIX,
+  FLOW_SUFFIX,
+  isFlowSource,
+  readFlowFile,
+  slugOfFile,
+} from './flowfile.js'
+import { runFlowTest } from './flowtest.js'
 import {
   runAdminDeprovision,
   runGrantGroup,
@@ -62,12 +70,10 @@ import {
   runRemoteFlow,
   runTaskGroup,
   runUndo,
+  writeTypes,
 } from './groups.js'
 import { serverOf } from './remote.js'
 import { readFlow, writeFlow } from './store.js'
-
-/** The canonical extension of a flow definition file (DF-4). */
-const FILE_SUFFIX = '.flow.json'
 
 /**
  * The principal that the local CLI acts as (I14). The CLI is file-backed and
@@ -129,7 +135,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 }
 
 /** The commands that check or run the rules of a flow in this process (#296). */
-const RULE_COMMANDS: ReadonlySet<string> = new Set(['validate', 'push', 'dry-run'])
+const RULE_COMMANDS: ReadonlySet<string> = new Set(['validate', 'push', 'dry-run', 'test'])
 
 /** Write one failure and return the exit code (MVP.md 9.1). */
 function fail(error: unknown, json: boolean): number {
@@ -199,7 +205,13 @@ function runFlowGroup(
       return runRemoteFlow(action, name, args, json, process.env, cwd)
     }
   }
-  if (action === 'init') return flowInit(name, json, cwd)
+  if (action === 'test') return runFlowTest(args, json, cwd)
+  if (action === 'json') return flowJson(name, args, json, cwd)
+  if (action === 'types') return flowTypes(name, args, json, cwd)
+  if (isFlowSource(name) && (action === 'validate' || action === 'push')) {
+    return flowFromSource(action, name, json, cwd)
+  }
+  if (action === 'init') return flowInit(name, args, json, cwd)
   if (action === 'validate') return flowValidate(name, json, cwd)
   if (action === 'pull') return flowPull(name, json, cwd)
   if (action === 'push') return flowPush(name, json, cwd)
@@ -213,12 +225,82 @@ function runFlowGroup(
  * `flow init <slug>`: write the canonical definition file for a new draft
  * (DF-1). The engine serializes the definition, so the file is canonical.
  */
-function flowInit(name: string | undefined, json: boolean, cwd: string): number {
-  const slug = required(name, 'flow init <slug>')
-  const file = `${slug}${FILE_SUFFIX}`
-  writeFileSync(join(cwd, file), serialize(STARTER_DEFINITION))
+function flowInit(name: string | undefined, args: Args, json: boolean, cwd: string): number {
+  const slug = required(name, 'flow init <slug> [--ts]')
+  const source = has(args, '--ts')
+  const file = `${slug}${source ? FLOW_SOURCE_SUFFIX : FLOW_SUFFIX}`
+  writeFileSync(join(cwd, file), source ? STARTER_SOURCE : serialize(STARTER_DEFINITION))
   report(json, { ok: true, slug, path: file }, `wrote ${file}`)
   return 0
+}
+
+/** What `flow init --ts` writes: a request and one approval, to change (DX-3). */
+const STARTER_SOURCE = `import { defineFlow } from 'coforms'
+
+export default defineFlow({
+  fields: {
+    reason: { control: 'long-text', label: 'What do you ask for?', required: true },
+    note: { control: 'text', label: 'Note to the person who asked' },
+  },
+  steps: [
+    { key: 'request', targets: [{ starter: 'starter' }], fields: ['reason'] },
+    {
+      key: 'approval',
+      targets: [{ 'manager-of': 'starter' }],
+      fields: ['reason', 'note'],
+      editable: ['note'],
+      outcomes: ['approve', 'reject', 'send_back'],
+    },
+  ],
+})
+`
+
+/** `flow validate` and the local `flow push` of a file in TypeScript (DX-3, DF-4). */
+async function flowFromSource(
+  action: 'validate' | 'push',
+  file: string,
+  json: boolean,
+  cwd: string
+): Promise<number> {
+  const definition = await readFlowFile(file, cwd)
+  if (action === 'push') return pushLocal(file, definition, json, cwd)
+  compileRules(definition)
+  report(json, { ok: true, path: file }, `valid: ${file}`)
+  return 0
+}
+
+/** `flow json <file>`: the canonical file that a source gives, for a review or another tool (I9). */
+async function flowJson(
+  name: string | undefined,
+  args: Args,
+  json: boolean,
+  cwd: string
+): Promise<number> {
+  const file = required(name, 'flow json <flow file> [--out <file>]')
+  const text = serialize(await readFlowFile(file, cwd))
+  const out = optionalFlag(args, '--out')
+  if (out === undefined) {
+    process.stdout.write(
+      json ? `${JSON.stringify({ ok: true, definition: JSON.parse(text) })}\n` : text
+    )
+    return 0
+  }
+  writeFileSync(resolve(cwd, out), text)
+  report(json, { ok: true, path: out }, `wrote ${out}`)
+  return 0
+}
+
+/** `flow types`: of a file here, or of a flow on the server (DX-1, DX-3). */
+async function flowTypes(
+  name: string | undefined,
+  args: Args,
+  json: boolean,
+  cwd: string
+): Promise<number> {
+  const file = name?.endsWith(FLOW_SUFFIX) || isFlowSource(name) ? name : undefined
+  if (file === undefined) return runRemoteFlow('types', name, args, json, process.env, cwd)
+  const definition = await readFlowFile(file, cwd)
+  return writeTypes(args, json, cwd, slugOfFile(file), basename(file), definition)
 }
 
 /**
@@ -247,7 +329,7 @@ function flowValidate(name: string | undefined, json: boolean, cwd: string): num
  */
 function flowPull(name: string | undefined, json: boolean, cwd: string): number {
   const slug = required(name, 'flow pull <slug>')
-  const file = `${slug}${FILE_SUFFIX}`
+  const file = `${slug}${FLOW_SUFFIX}`
   const path = join(cwd, file)
   writeFileSync(path, serialize(parse(readFileSync(path, 'utf8'))))
   report(json, { ok: true, slug, path: file }, `wrote ${file}`)
@@ -262,8 +344,11 @@ function flowPull(name: string | undefined, json: boolean, cwd: string): number 
  */
 function flowPush(name: string | undefined, json: boolean, cwd: string): number {
   const file = required(name, 'flow push <file>')
-  const slug = slugOf(file)
-  const definition = parse(readFileSync(join(cwd, file), 'utf8'))
+  return pushLocal(file, parse(readFileSync(join(cwd, file), 'utf8')), json, cwd)
+}
+
+function pushLocal(file: string, definition: FlowDefinition, json: boolean, cwd: string): number {
+  const slug = slugOfFile(file)
   const flow = readFlow(slug, cwd)
   const pushed = push(flow, definition, CLI_DEPS, LOCAL_PRINCIPAL)
   writeFlow(slug, pushed.flow, cwd)
@@ -396,19 +481,6 @@ function parseData(text: string): ConditionData {
   return value as ConditionData
 }
 
-/**
- * The slug of a definition file: its base name without the canonical suffix
- * (DF-4). The file name is the flow's identity on the command line, so a file
- * that does not end with `.flow.json` is an error.
- */
-function slugOf(file: string): string {
-  const base = basename(file)
-  if (!base.endsWith(FILE_SUFFIX)) {
-    throw new Error(`flow file: ${base} must end with ${FILE_SUFFIX}`)
-  }
-  return base.slice(0, -FILE_SUFFIX.length)
-}
-
 /** Report one directory synchronization pass (ID-5). */
 function report_(
   json: boolean,
@@ -446,7 +518,7 @@ function printHelp(): void {
       '  help      print this help',
       '',
       'Flow commands:',
-      '  flow init|validate|pull|push|publish|diff|dry-run|performance|export',
+      '  flow init|validate|test|types|json|pull|push|publish|diff|dry-run|performance|export',
       '',
       'Story commands (through the server; sign in first):',
       '  login [--server <url>] [--username <name> --password <secret> | --as <demo person>], logout',

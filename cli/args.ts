@@ -16,6 +16,7 @@ export const BOOLEAN_FLAGS = new Set([
   '--started',
   '--with-changes',
   '--private',
+  '--ts',
 ])
 
 /** One parsed command line: the positionals and the flag values, in order. */
