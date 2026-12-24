@@ -61,8 +61,18 @@ export function columnsOf(
 ): readonly RowColumn[] {
   const held = [...new Set(rows.flatMap((row) => Object.keys(row)))]
   const listed = labelledColumns(field).columns.map(keyOf)
-  const keys = held.length > 0 ? held : listed.length > 0 ? listed : [TEXT_COLUMN]
-  return keys.map((key) => {
+  const place = (key: string): number => {
+    const at = listed.indexOf(key)
+    return at === -1 ? listed.length : at
+  }
+  // A stored row does not keep the order of its columns, so the label gives it back.
+  const keys =
+    held.length > 0
+      ? held.toSorted((a, b) => place(a) - place(b))
+      : listed.length > 0
+        ? listed
+        : [TEXT_COLUMN]
+  const columns = keys.map((key) => {
     const values = rows.map((row) => row[key]).filter((value) => value !== '' && value != null)
     const numeric =
       values.length > 0 ? values.every((value) => typeof value === 'number') : undefined
@@ -76,6 +86,10 @@ export function columnsOf(
             : 'text'
     return { key, label: humanize(key), kind }
   })
+  // Without a list in the label the words come first, then what is counted.
+  return listed.length > 0
+    ? columns
+    : columns.toSorted((a, b) => Number(a.kind !== 'text') - Number(b.kind !== 'text'))
 }
 
 /** A new row with every column and no answer. */
