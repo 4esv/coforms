@@ -56,10 +56,20 @@ export function findControls(
   query: string
 ): readonly { readonly group: string; readonly controls: readonly ControlInfo[] }[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const found = CONTROLS.filter((entry) => {
-    const text = `${entry.name} ${entry.keywords} ${entry.group}`.toLowerCase()
-    return words.every((word) => text.includes(word))
-  })
+  if (words.length > 0) {
+    // The name before the other words, so that Enter adds what the person wrote.
+    const rank = (entry: ControlInfo): number => {
+      const name = entry.name.toLowerCase()
+      if (name.startsWith(words.join(' '))) return 0
+      if (words.every((word) => name.includes(word))) return 1
+      return words.every((word) => `${name} ${entry.keywords}`.includes(word)) ? 2 : 3
+    }
+    const controls = CONTROLS.filter((entry) => rank(entry) < 3).sort(
+      (one, two) => rank(one) - rank(two)
+    )
+    return controls.length === 0 ? [] : [{ group: 'Matches', controls }]
+  }
+  const found = CONTROLS
   return [...new Set(found.map((entry) => entry.group))].map((group) => ({
     group,
     controls: found.filter((entry) => entry.group === group),

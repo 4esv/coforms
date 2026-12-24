@@ -30,9 +30,12 @@ test('VT-7 a subject that the server would refuse says why', () => {
 
 test('VT-7 the example has made-up answers', () => {
   expect(exampleSubject('Travel to {city}, {cost}', 'Travel', fields)).toBe(
-    'Travel to [Destination], 1,250.00'
+    'Travel to Example answer, 1,250.00'
   )
-  expect(exampleSubject('', 'Travel', fields)).toBe('Travel: [Destination]')
+  expect(exampleSubject('Travel to {city}', 'Travel', fields, { city: 'Leeds' })).toBe(
+    'Travel to Leeds'
+  )
+  expect(exampleSubject('', 'Travel', fields)).toBe('Travel: Example answer')
 })
 
 test('VT-7 a picked field goes to the caret', () => {

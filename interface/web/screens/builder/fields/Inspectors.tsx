@@ -157,7 +157,44 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
             }
           />
         ) : null}
+        {field.control === 'static' ? null : (
+          <LiveText
+            label="Help text"
+            name="help"
+            rows={2}
+            placeholder="One line that helps to answer"
+            value={typeof field.raw?.help === 'string' ? field.raw.help : ''}
+            isDisabled={!may.text}
+            maxLength={300}
+            onFocus={at('help')}
+            onDone={() => builder.at()}
+            onChange={(help) =>
+              change('help', (held) =>
+                setRaw(held, 'help', help.trim() === '' ? undefined : help.trim())
+              )
+            }
+          />
+        )}
         <TypeSelector field={field} isDisabled={!may.build || copy} />
+        {field.control === 'money' ? (
+          <Selector
+            label="Currency"
+            width="100%"
+            hasSearch
+            isDisabled={!may.build}
+            value={typeof field.raw?.currency === 'string' ? field.raw.currency : 'none'}
+            options={[{ value: 'none', label: 'Not stated' }, ...currencies()]}
+            onChange={(currency) =>
+              change('currency', (held) =>
+                setRaw(
+                  held,
+                  'currency',
+                  currency === null || currency === 'none' ? undefined : currency
+                )
+              )
+            }
+          />
+        ) : null}
         {field.control === 'static' || copy ? null : (
           <Switch
             label="Required"
@@ -256,6 +293,24 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
   )
 }
 
+/** The currencies by code and name, in the language of the browser. */
+let money: readonly { readonly value: string; readonly label: string }[] | undefined
+function currencies(): readonly { readonly value: string; readonly label: string }[] {
+  if (money !== undefined) return money
+  const names = new Intl.DisplayNames(undefined, { type: 'currency' })
+  const common = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'CHF', 'JPY', 'MXN', 'INR', 'CNY']
+  const all = Intl.supportedValuesOf('currency').filter(
+    (code) => !RETIRED.test(names.of(code) ?? '')
+  )
+  money = [...common, ...all.filter((code) => !common.includes(code))].map((value) => ({
+    value,
+    label: `${value}, ${names.of(value) ?? value}`,
+  }))
+  return money
+}
+/** `Intl` still lists the currencies of the past, with their years. */
+const RETIRED = /\d{4}/
+
 const stepsSummary = (steps: number): string => (steps === 1 ? '1 step' : `${steps} steps`)
 
 /** The type of a field. A change says what it does to answers. */
@@ -274,7 +329,7 @@ function TypeSelector(props: {
       isDisabled={props.isDisabled}
       {...(publishedVersion === undefined
         ? {}
-        : { description: 'Requests that are open keep the type they started with.' })}
+        : { labelTooltip: 'Requests that are open keep the type they started with.' })}
       value={field.control}
       options={groups.map((group) => ({
         type: 'section' as const,
@@ -367,6 +422,8 @@ function Rules(props: {
   const { step, model, may, edit } = useBuilder()
   const [open, setOpen] = useState<number | undefined>(undefined)
   const labels = fieldLabels(model)
+  const nameOfSection = (key: string): string =>
+    sectionName(step.sections.find((section) => section.key === key) ?? { key })
   const change = (name: string, act: (rules: BuilderRule[]) => BuilderRule[] | undefined): void =>
     edit(`${place}/rules/${name}`, (held) => {
       const own = stepOf(held, step.key)
@@ -434,7 +491,7 @@ function Rules(props: {
                 {others
                   .map((entry) =>
                     entry.startsWith('section:')
-                      ? sectionName(entry.slice('section:'.length))
+                      ? nameOfSection(entry.slice('section:'.length))
                       : (labels.get(entry) ?? entry)
                   )
                   .join(', ')}
@@ -560,7 +617,7 @@ function ManyInspector({ fields }: { readonly fields: readonly BuilderField[] })
             }
             options={step.sections.map((section) => ({
               value: section.key,
-              label: sectionName(section.key),
+              label: sectionName(section),
             }))}
             onChange={(section) =>
               section !== null &&
@@ -595,18 +652,19 @@ function SectionInspector({ section: key }: { readonly section: string }): React
   const { commands } = useFieldsTab()
   const { step, may, edit } = builder
   const section = step.sections.find((entry) => entry.key === key)
-  const [name, setName] = useState(sectionName(key))
-  const [before, setBefore] = useState(key)
-  if (before !== key) {
-    setBefore(key)
-    setName(sectionName(key))
+  const held = sectionName(section ?? { key })
+  const [name, setName] = useState(held)
+  const [before, setBefore] = useState(held)
+  if (before !== held) {
+    setBefore(held)
+    setName(held)
   }
   if (section === undefined) return null
   const inside = fieldsInSection(step, key)
   const place = placeOf(step.key)
   const commit = (): void => commands.renameSection(key, name)
   return (
-    <Inspector title={sectionName(key)} note={`Section, ${count(inside.length, 'field')}`}>
+    <Inspector title={held} note={`Section, ${count(inside.length, 'field')}`}>
       <InspectorGroup title="General">
         <TextInput
           label="Name"

@@ -21,7 +21,9 @@ export const sectionTarget = (key: string): string => `section:${key}`
 const freshSection = /^section_?(\d+)$/
 
 /** The name of a section on the screen; a new one says so. */
-export function sectionName(key: string): string {
+export function sectionName(section: { readonly key: string; readonly label?: string }): string {
+  if (section.label !== undefined && section.label.trim() !== '') return section.label.trim()
+  const { key } = section
   const fresh = freshSection.exec(key)
   if (fresh !== null) return `Section ${fresh[1]}`
   const words = key.replace(/[_-]+/g, ' ').trim()
@@ -43,16 +45,24 @@ export function addSection(step: BuilderStep, after?: string): string {
   return key
 }
 
-/** Give a section another name. Returns the key it has now. */
+/**
+ * Give a section another name. A new one takes its key from the name; after
+ * that only the label changes, so that no condition loses it. Returns the key.
+ */
 export function renameSection(step: BuilderStep, key: string, text: string): string {
   const section = step.sections.find((entry) => entry.key === key)
-  if (section === undefined || text.trim() === sectionName(key)) return key
+  const name = text.trim()
+  if (section === undefined || name === '' || name === sectionName(section)) return key
+  const fresh = freshSection.test(key) && section.label === undefined
+  section.label = name
+  if (!fresh) return key
   const next = keyFrom(
-    text.trim().toLowerCase(),
+    name.toLowerCase(),
     step.sections.filter((entry) => entry !== section).map((entry) => entry.key)
   )
-  if (next === '' || next === key) return key
+  if (next === '') return key
   section.key = next
+  if (sectionName({ key: next }) === name) delete section.label
   for (const field of step.fields) if (field.section === key) field.section = next
   for (const rule of step.rules) {
     rule.targets = splitList(rule.targets)

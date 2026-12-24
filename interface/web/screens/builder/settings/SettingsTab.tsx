@@ -9,7 +9,12 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { fieldName, stepName } from '../../../../app/builder/edits.js'
 import type { BuilderField } from '../../../../app/builder/model.js'
+import type { JsonValue } from '../../../../app/form.js'
+import { listInstances } from '../../../../client/client.js'
 import { to } from '../../../lib/addresses.js'
+import { useQuery } from '../../../lib/query.js'
+import { answerWords } from '../../../ui/form/index.js'
+import { LiveText } from '../fields/LiveText.js'
 import { ConflictBox } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import css from './settings.module.css'
@@ -40,6 +45,19 @@ export default function SettingsTab(): ReactNode {
           <Row label="Title" note="The name that people see in the catalog and in emails.">
             <span className={css.value}>{builder.title}</span>
           </Row>
+          <Words
+            part="description"
+            label="Description"
+            note="What the form is for, in the catalog and above its fields."
+            maxLength={500}
+            rows={2}
+          />
+          <Words
+            part="category"
+            label="Category"
+            note="The group that the form stands in, in the catalog. For example Finance."
+            maxLength={60}
+          />
           <Row
             label="Address"
             note={
@@ -152,6 +170,39 @@ function Group(props: {
   )
 }
 
+/** A text about the form that the definition holds as it is. */
+function Words(props: {
+  readonly part: 'description' | 'category'
+  readonly label: string
+  readonly note: string
+  readonly maxLength: number
+  readonly rows?: number
+}): ReactNode {
+  const { model, may, edit } = useBuilder()
+  const held = model.raw?.[props.part]
+  return (
+    <Row label={props.label} note={props.note}>
+      <LiveText
+        label={props.label}
+        isLabelHidden
+        name={props.part}
+        maxLength={props.maxLength}
+        value={typeof held === 'string' ? held : ''}
+        isDisabled={!may.text}
+        {...(props.rows === undefined ? {} : { rows: props.rows })}
+        onChange={(text) =>
+          edit(`settings/${props.part}`, (next) => {
+            const raw = { ...next.raw }
+            if (text.trim() === '') delete raw[props.part]
+            else raw[props.part] = text.trim()
+            next.raw = raw
+          })
+        }
+      />
+    </Row>
+  )
+}
+
 function Row(props: {
   readonly label: string
   readonly note: string
@@ -166,6 +217,13 @@ function Row(props: {
       <div className={css.control}>{props.children}</div>
     </div>
   )
+}
+
+function wordsOfAnswer(value: unknown, field: BuilderField): string {
+  // The list gives a person with the name (VT-1).
+  if (typeof value === 'object' && value !== null && 'displayName' in value)
+    return String(value.displayName)
+  return answerWords(value as JsonValue | undefined, field.control)
 }
 
 /** The subject: words and fields, and how a request would read in a list. */
@@ -183,6 +241,40 @@ function Subject(): ReactNode {
   const input = useRef<HTMLInputElement>(null)
   const caret = useRef<number | undefined>(undefined)
   const problem = subjectProblem(text, fields)
+  // The newest request shows best how a subject reads; without one, made-up answers.
+  const keys = usable.map((field) => field.key).join(',')
+  const newest = useQuery(
+    builder.publishedVersion === undefined || keys === ''
+      ? null
+      : ['requests', 'example', builder.slug, keys],
+    () =>
+      listInstances(
+        builder.slug,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'submitted',
+        1,
+        undefined,
+        'desc',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        keys
+      ),
+    { staleMs: 600_000 }
+  )
+  const request = newest.data?.items[0]
+  const answers = Object.fromEntries(
+    usable.flatMap((field) => {
+      const words = wordsOfAnswer(request?.fields?.[field.key], field)
+      return words === '' ? [] : [[field.key, words]]
+    })
+  )
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a template that is not what stands here replaces it
   useEffect(() => {
     if (withKeys(text, fields).trim() !== template) setText(withLabels(template, fields))
@@ -229,12 +321,15 @@ function Subject(): ReactNode {
           }}
         />
         <div className={css.example}>
-          <span className={css.note}>Example</span>
+          <span className={css.note}>
+            {request === undefined ? 'Example' : 'The newest request'}
+          </span>
           <span data-subject-example="">
             {exampleSubject(
               problem === undefined ? withKeys(text, fields) : template,
               title,
-              fields
+              fields,
+              answers
             )}
           </span>
         </div>

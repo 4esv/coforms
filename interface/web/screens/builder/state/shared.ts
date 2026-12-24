@@ -119,7 +119,11 @@ function copyTo(step: BuilderStep, home: BuilderStep, source: BuilderField): voi
     const copies = step.sections.filter((entry) =>
       fieldsInSection(step, entry.key).some((field) => !lists(step.editable, field.key))
     ).length
-    step.sections.splice(copies, 0, { key: section, collapsed: false })
+    step.sections.splice(copies, 0, {
+      key: section,
+      ...(from?.label === undefined ? {} : { label: from.label }),
+      collapsed: false,
+    })
   }
   const copy: BuilderField = { ...structuredClone(source), raw, required: false, section }
   // In the order that the form asks: after the copy that stands before it there.

@@ -42,12 +42,14 @@ export function LiveText(props: {
   /** The place that the others see while the focus is here. */
   readonly onFocus?: () => void
   readonly name?: string
+  readonly maxLength?: number
 }): ReactNode {
   const [text, change] = useLiveText(props.value, props.onChange)
   const shared = {
     label: props.label,
     value: text,
-    onChange: (next: string) => change(next),
+    onChange: (next: string) =>
+      change(props.maxLength === undefined ? next : next.slice(0, props.maxLength)),
     onBlur: () => props.onDone?.(),
     onFocus: () => props.onFocus?.(),
     isDisabled: props.isDisabled === true,
