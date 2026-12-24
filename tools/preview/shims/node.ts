@@ -49,6 +49,19 @@ export function setTimeout(ms: number): Promise<void> {
   return new Promise((resolve) => globalThis.setTimeout(resolve, ms))
 }
 
+// node:util, for the JSON values that the server compares
+export function isDeepStrictEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const [one, other] = [a as Record<string, unknown>, b as Record<string, unknown>]
+  const keys = Object.keys(one)
+  return (
+    keys.length === Object.keys(other).length &&
+    keys.every((key) => Object.hasOwn(other, key) && isDeepStrictEqual(one[key], other[key]))
+  )
+}
+
 /** What has no place in a page says so when it is called. */
 export function unavailable(): never {
   throw new Error('preview: this call needs a server')

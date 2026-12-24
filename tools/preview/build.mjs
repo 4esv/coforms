@@ -61,7 +61,7 @@ const REPLACED = {
   'node:crypto': shim('crypto.ts'),
   'node:buffer': shim('buffer.ts'),
 }
-for (const name of ['fs', 'fs/promises', 'path', 'url', 'timers/promises', 'module']) {
+for (const name of ['fs', 'fs/promises', 'path', 'url', 'timers/promises', 'module', 'util']) {
   REPLACED[name] = shim('node.ts')
   REPLACED[`node:${name}`] = shim('node.ts')
 }
