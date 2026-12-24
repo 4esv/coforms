@@ -116,7 +116,7 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
           />
           {open === undefined ? null : (
             <Button
-              label="Show missing answers"
+              label={phone ? 'Show missing' : 'Show missing answers'}
               variant="primary"
               data-show-missing=""
               onClick={() => toForm(open.key)}

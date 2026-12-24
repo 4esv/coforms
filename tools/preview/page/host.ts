@@ -520,14 +520,15 @@ export function viewAs(id: PaneId, person: string, url = '/'): void {
 export async function switchTo(id: PaneId, person: string): Promise<void> {
   const before = state.panes.find((pane) => pane.id === id)
   if (before === undefined) return
-  const url = pathOf(before.url)
+  // The page where one chooses a person is nobody's: who is chosen there goes to their inbox.
+  const now = pathOf(before.url)
+  const url = now.startsWith('/sign-in') ? '/' : now
   // While the server starts nobody can say, and the product then says it on the page.
   const may = !state.live || (await opens(person, url).catch(() => false))
   // Somebody else was chosen, or another page opened, while the server answered.
   if (state.panes.find((pane) => pane.id === id)?.frames.at(-1) !== before.frames.at(-1)) return
   viewAs(id, person, may ? url : '/')
-  // The page where one chooses a person is nobody's, so there is nothing to say about it.
-  if (may || url.startsWith('/sign-in')) return
+  if (may) return
   const name = state.people.find((each) => each.id === person)?.displayName
   notify(`${name} has no access to that page. This is their inbox.`)
 }
@@ -701,6 +702,7 @@ function heard(pane: Pane, key: number, message: FromFrame): void {
     keep()
   } else if (message.type === 'go') history.go(message.by)
   else if (message.type === 'load') {
+    moved(message.url)
     load(id, message.url)
     record(message.url === pane.url ? 'replace' : 'push')
     keep()

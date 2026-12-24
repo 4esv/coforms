@@ -477,9 +477,14 @@ await step('missing answers on a phone', async () => {
     await settled(page)
     const button = main.locator('[data-show-missing]')
     await button.waitFor()
-    const cut = await button.evaluate((one) =>
-      [one, ...one.querySelectorAll('*')].some((part) => part.scrollWidth > part.clientWidth + 1)
-    )
+    const cut = await button.evaluate((one) => {
+      const words = document.createRange()
+      words.selectNodeContents(one)
+      const { paddingLeft, paddingRight } = getComputedStyle(one)
+      const room =
+        one.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight)
+      return words.getBoundingClientRect().width > room + 1
+    })
     await shot(page, `phone-${width}-review-missing`)
     assert.equal(cut, false, `the button is cut at ${width} px`)
     await page.context().close()
@@ -577,6 +582,8 @@ await step('people and sign-in', async () => {
   await main.locator('[data-account]').first().click()
   await main.locator('[data-logout]').click()
   await main.locator('[data-person]').first().waitFor({ timeout: 15_000 })
+  // What was said about the page before goes with it.
+  assert.equal(await page.getByText('has no access to that page').count(), 0)
   await shot(page, 'desk-sign-in')
   // Nobody has a page there, so choosing somebody in the bar says nothing about it.
   await viewAs(page, 'james.caldwell@example.org')
