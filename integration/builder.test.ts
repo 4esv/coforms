@@ -16,6 +16,7 @@ import {
   setOutcomes,
   setTargets,
 } from './builder-page.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -135,7 +136,7 @@ function requireSetup(): Setup {
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   const { publicUrl } = requireSetup()
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -209,7 +210,7 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
   }
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-  await page.goto(`${publicUrl}/?new=1`)
+  await page.goto(`${publicUrl}/classic/?new=1`)
   await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
   await createForm(page, { slug: SLUG, title: TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
@@ -437,7 +438,7 @@ test('#264 S03 DF-5 Priya edits a label with the structural controls disabled, a
 
   // Dana's builder is open and live, with no unsaved edit (RT-1, RT-2).
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-  await page.goto(`${publicUrl}/?flow=${SLUG}&builder=1`)
+  await page.goto(`${publicUrl}/classic/?flow=${SLUG}&builder=1`)
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
   await page.waitForFunction(
     () => document.querySelector('[data-connection]')?.getAttribute('data-mode') === 'live',
@@ -449,7 +450,7 @@ test('#264 S03 DF-5 Priya edits a label with the structural controls disabled, a
   try {
     const editor = await context.newPage()
     await signIn(editor, priya.email, PRIYA_PASSWORD)
-    await editor.goto(`${publicUrl}/?flow=${SLUG}&builder=1`)
+    await editor.goto(`${publicUrl}/classic/?flow=${SLUG}&builder=1`)
     await editor.locator('[data-edit-only]').waitFor({ timeout: 30_000 })
     const label = '[data-step-index="0"] [data-field-index="0"] [data-field-label]'
     expect(await editor.locator('[data-add-step]').isDisabled(), 'adding a step is off').toBe(true)

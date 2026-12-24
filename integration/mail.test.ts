@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { passwordToken, readSession } from './auth.js'
+import { classicPage } from './classic.js'
 import {
   databaseUrlForRun,
   freePort,
@@ -660,7 +661,7 @@ test('#269 SE-1 a flow owner sends a delivered message again, and the page shows
   try {
     const page = await browser.newPage()
     const session = await page.request.get(`${publicUrl}/api/v1/session`)
-    await page.goto(publicUrl)
+    await page.goto(classicPage(publicUrl))
     if (session.status() === 401) {
       await page.locator('#username').waitFor({ timeout: 30_000 })
       await page.fill('#username', ADMIN_EMAIL)
@@ -669,7 +670,7 @@ test('#269 SE-1 a flow owner sends a delivered message again, and the page shows
     }
     await page.locator('.app-header').waitFor({ timeout: 30_000 })
     await page.goto(
-      `${publicUrl}/?flow=${encodeURIComponent(requireSetup().seed.flow?.slug ?? '')}&instance=${instanceId}`
+      `${publicUrl}/classic/?flow=${encodeURIComponent(requireSetup().seed.flow?.slug ?? '')}&instance=${instanceId}`
     )
     const mailRow = page.locator(`[data-mail-row="${assignment.id}"]`)
     await mailRow.waitFor({ timeout: 30_000 })
@@ -711,7 +712,7 @@ test('#269 SE-2 the templates page shows each event type with its variables and 
   try {
     const page = await browser.newPage()
     const session = await page.request.get(`${publicUrl}/api/v1/session`)
-    await page.goto(publicUrl)
+    await page.goto(classicPage(publicUrl))
     if (session.status() === 401) {
       await page.locator('#username').waitFor({ timeout: 30_000 })
       await page.fill('#username', ADMIN_EMAIL)
@@ -719,7 +720,7 @@ test('#269 SE-2 the templates page shows each event type with its variables and 
       await page.click('#kc-login')
     }
     await page.locator('.app-header').waitFor({ timeout: 30_000 })
-    await page.goto(`${publicUrl}/?templates=1`)
+    await page.goto(`${publicUrl}/classic/?templates=1`)
     await page.locator('[data-template="send-assignment"]').waitFor({ timeout: 30_000 })
     expect(await page.locator('[data-template]').count()).toBeGreaterThanOrEqual(8)
     expect(

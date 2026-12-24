@@ -14,6 +14,7 @@ import {
   setOutcomes,
   setTargets,
 } from './builder-page.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -121,7 +122,7 @@ async function signIn(
   // that never appears. The session endpoint shares the browser's cookies, so
   // it answers the question without a timeout.
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -191,7 +192,7 @@ test('#224 a person signs in, builds a flow, publishes it and opens the form', a
   )
 
   // Open the published form. The first field renders.
-  await page.goto(`${publicUrl}/?flow=${SLUG}`)
+  await page.goto(`${publicUrl}/classic/?flow=${SLUG}`)
   const summary = page.locator('input[name="summary"]')
   await summary.waitFor({ timeout: 30_000 })
   expect(await summary.isVisible()).toBe(true)
@@ -213,7 +214,7 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
 
   // A fresh two-step flow: `request` is filled by the starter, `approve` is
   // approved by the starter too, so one person can walk the whole journey.
-  await page.goto(`${publicUrl}/?new=1`)
+  await page.goto(`${publicUrl}/classic/?new=1`)
   await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
   await createForm(page, { slug: JOURNEY_SLUG, title: JOURNEY_TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
@@ -253,7 +254,7 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   await grantOutcomes(page, 0)
   await grantOutcomes(page, 1)
 
-  await page.goto(`${publicUrl}/?flow=${JOURNEY_SLUG}`)
+  await page.goto(`${publicUrl}/classic/?flow=${JOURNEY_SLUG}`)
   const summary = page.locator('input[name="summary"]')
   await summary.waitFor({ timeout: 30_000 })
   await summary.fill('Please approve the first request')
@@ -263,11 +264,11 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   const href = await link.getAttribute('href')
   if (href === null) throw new Error('the start page showed no instance link')
   const instanceId = instanceOfHref(href, publicUrl)
-  const taskUrl = new URL(href, publicUrl).toString()
+  const taskUrl = classicPage(publicUrl, href)
 
   // After the start, Started by me holds the instance as a draft (ADR 0014,
   // VT-1, VT-2).
-  await page.goto(`${publicUrl}/?inbox=1&tab=started`)
+  await page.goto(`${publicUrl}/classic/?inbox=1&tab=started`)
   const startedItem = page.locator(`[data-inbox-instance="${instanceId}"]`)
   await startedItem.waitFor({ timeout: 30_000 })
   expect(await startedItem.getAttribute('data-inbox-state')).toBe('draft')
@@ -284,11 +285,11 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
 
   // The approval is available to its assignee and the completed request left
   // My tasks.
-  await page.goto(`${publicUrl}/?inbox=1&tab=available`)
+  await page.goto(`${publicUrl}/classic/?inbox=1&tab=available`)
   const availableItem = page.locator(`[data-inbox-instance="${instanceId}"]`)
   await availableItem.waitFor({ timeout: 30_000 })
   expect(await availableItem.getAttribute('data-inbox-state')).toBe('unopened')
-  await page.goto(`${publicUrl}/?inbox=1&tab=my`)
+  await page.goto(`${publicUrl}/classic/?inbox=1&tab=my`)
   await page.locator('[data-inbox-tab="my"]').waitFor({ timeout: 30_000 })
   expect(
     await page.locator(`[data-inbox-instance="${instanceId}"]`).count(),
@@ -317,7 +318,7 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   expect(await page.textContent('.instance-status')).toContain('Step 2 of 2')
   await page.click('[data-claim]')
   await page.waitForFunction(() => document.querySelector('.status')?.textContent === 'Claimed')
-  await page.goto(`${publicUrl}/?inbox=1&tab=my`)
+  await page.goto(`${publicUrl}/classic/?inbox=1&tab=my`)
   const myItem = page.locator(`[data-inbox-instance="${instanceId}"]`)
   await myItem.waitFor({ timeout: 30_000 })
   expect(await myItem.getAttribute('data-inbox-state')).toBe('opened')
@@ -335,7 +336,7 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
 
   // The done instance is gone from every open tab.
   for (const tab of ['my', 'available', 'started'] as const) {
-    await page.goto(`${publicUrl}/?inbox=1&tab=${tab}`)
+    await page.goto(`${publicUrl}/classic/?inbox=1&tab=${tab}`)
     await page.locator(`[data-inbox-tab="${tab}"]`).waitFor({ timeout: 30_000 })
     expect(
       await page.locator(`[data-inbox-instance="${instanceId}"]`).count(),
@@ -375,7 +376,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   // The administrator creates the approver in the local directory. The page
   // shows the immutable id that a builder target names and the password once
   // (ID-6, ID-4, ADR 0012).
-  await page.goto(`${publicUrl}/?users=1`)
+  await page.goto(`${publicUrl}/classic/?users=1`)
   await page.getByRole('heading', { name: 'Users' }).waitFor({ timeout: 30_000 })
   await page.fill('[data-user-email]', APPROVER_EMAIL)
   await page.fill('[data-user-display-name]', APPROVER_NAME)
@@ -412,7 +413,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
 
   // The administrator builds and publishes the two-step flow: the starter
   // fills `summary` and submits, the created user approves (DF-1, DF-4).
-  await page.goto(`${publicUrl}/?new=1`)
+  await page.goto(`${publicUrl}/classic/?new=1`)
   await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
   await createForm(page, { slug: TWO_USER_SLUG, title: TWO_USER_TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
@@ -470,7 +471,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   // draft page (FM-7, ADR 0014). The published definition keeps the labels
   // and the non-default controls: the start page shows `Summary` as an email
   // input and `Credits` as a number input (FM-1).
-  await page.goto(`${publicUrl}/?flow=${TWO_USER_SLUG}`)
+  await page.goto(`${publicUrl}/classic/?flow=${TWO_USER_SLUG}`)
   const summary = page.locator('input[name="summary"]')
   await summary.waitFor({ timeout: 30_000 })
   const summaryField = page.locator('.field', { hasText: 'Summary' })
@@ -486,7 +487,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   const href = await link.getAttribute('href')
   if (href === null) throw new Error('the start page showed no instance link')
   const instanceId = instanceOfHref(href, publicUrl)
-  const taskUrl = new URL(href, publicUrl).toString()
+  const taskUrl = classicPage(publicUrl, href)
 
   await page.goto(taskUrl)
   await page.locator('[data-submit]').waitFor({ timeout: 30_000 })
@@ -508,7 +509,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   const approver = await context.newPage()
   try {
     await signIn(approver, publicUrl, APPROVER_EMAIL, approverPassword)
-    await approver.goto(`${publicUrl}/?inbox=1&tab=available`)
+    await approver.goto(`${publicUrl}/classic/?inbox=1&tab=available`)
     const availableItem = approver.locator(`[data-inbox-instance="${instanceId}"]`)
     await availableItem.waitFor({ timeout: 30_000 })
     expect(await availableItem.getAttribute('data-inbox-state')).toBe('unopened')
@@ -552,7 +553,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
     expect(stale.status, await stale.text()).toBe(409)
 
     // The approver's inbox no longer holds the open task (VT-1).
-    await approver.goto(`${publicUrl}/?inbox=1&tab=my`)
+    await approver.goto(`${publicUrl}/classic/?inbox=1&tab=my`)
     await approver.locator('[data-inbox-tab="my"]').waitFor({ timeout: 30_000 })
     expect(
       await approver.locator(`[data-inbox-instance="${instanceId}"]`).count(),
@@ -594,7 +595,7 @@ test('#232 a requester added as a starter starts and submits a published flow', 
   })
 
   // The administrator builds and publishes the two-step flow.
-  await page.goto(`${publicUrl}/?new=1`)
+  await page.goto(`${publicUrl}/classic/?new=1`)
   await page.getByRole('heading', { name: 'New form' }).waitFor({ timeout: 30_000 })
   await createForm(page, { slug: STARTER_SLUG, title: STARTER_TITLE })
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
@@ -652,7 +653,7 @@ test('#232 a requester added as a starter starts and submits a published flow', 
     await signIn(requesterPage, publicUrl, requesterUsername, REQUESTER_PASSWORD)
     // `instance.start` lets the requester read the published flow, so the form
     // renders even though no flow read, edit or build scope is granted.
-    await requesterPage.goto(`${publicUrl}/?flow=${STARTER_SLUG}`)
+    await requesterPage.goto(`${publicUrl}/classic/?flow=${STARTER_SLUG}`)
     const summary = requesterPage.locator('input[name="summary"]')
     await summary.waitFor({ timeout: 30_000 })
     expect(await summary.isVisible(), 'the requester sees the form').toBe(true)
@@ -663,7 +664,7 @@ test('#232 a requester added as a starter starts and submits a published flow', 
     const href = await link.getAttribute('href')
     if (href === null) throw new Error('the start page showed no instance link')
     instanceId = instanceOfHref(href, publicUrl)
-    const taskUrl = new URL(href, publicUrl).toString()
+    const taskUrl = classicPage(publicUrl, href)
 
     await requesterPage.goto(taskUrl)
     await requesterPage.locator('[data-submit]').waitFor({ timeout: 30_000 })
@@ -697,7 +698,7 @@ test('#232 a requester added as a starter starts and submits a published flow', 
   try {
     await signIn(outsiderPage, publicUrl, outsiderUsername, OUTSIDER_PASSWORD)
     for (const tab of ['my', 'available', 'started'] as const) {
-      await outsiderPage.goto(`${publicUrl}/?inbox=1&tab=${tab}`)
+      await outsiderPage.goto(`${publicUrl}/classic/?inbox=1&tab=${tab}`)
       await outsiderPage.locator(`[data-inbox-tab="${tab}"]`).waitFor({ timeout: 30_000 })
       expect(
         await outsiderPage.locator(`[data-inbox-instance="${instanceId}"]`).count(),

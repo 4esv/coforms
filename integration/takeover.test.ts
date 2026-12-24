@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken, readSession } from './auth.js'
+import { classicPage } from './classic.js'
 import {
   databaseUrlForRun,
   freePort,
@@ -216,7 +217,7 @@ async function signIn(
   password: string
 ): Promise<void> {
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -244,7 +245,7 @@ function seededInstance(step: string): DemoInstance {
 function taskUrl(instanceId: string): string {
   const slug = requireSetup().seed.flow?.slug ?? ''
   const { publicUrl } = requireSetup()
-  return `${publicUrl}/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(instanceId)}`
+  return `${publicUrl}/classic/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(instanceId)}`
 }
 
 /** One API request with a bearer token. */

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
+import { classicPage } from './classic.js'
 import {
   databaseUrlForRun,
   freePort,
@@ -168,7 +169,7 @@ async function signIn(
   password: string
 ): Promise<void> {
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -250,7 +251,7 @@ test('#238 S13 Sam withdraws and undoes, Priya cancels and undoes, and the log k
   const samToken = await passwordToken(config, sam.email, sam.password)
   const priyaToken = await passwordToken(config, priya.email, priya.password)
   const taskUrl = (instanceId: string): string =>
-    `${publicUrl}/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(instanceId)}`
+    `${publicUrl}/classic/?flow=${encodeURIComponent(slug)}&instance=${encodeURIComponent(instanceId)}`
 
   // 1. Sam opens his request and withdraws it with a reason. The read decides
   // that he may withdraw, and the engine closes the task (S13, WF-4, AC-5).

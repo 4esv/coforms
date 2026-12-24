@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { json, passwordToken } from './auth.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -279,7 +280,7 @@ async function signIn(
   password: string
 ): Promise<void> {
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -302,7 +303,7 @@ test('#269 AS-6 the teams page creates a team and maintains its members, and a p
   try {
     const admin = await (await browser.newContext()).newPage()
     await signIn(admin, publicUrl, ADMIN_EMAIL, ADMIN_PASSWORD)
-    await admin.goto(`${publicUrl}/?teams=1`)
+    await admin.goto(`${publicUrl}/classic/?teams=1`)
     await admin.locator('[data-team-list]').waitFor({ timeout: 30_000 })
 
     // Create: the team appears with no member (AS-6).
@@ -337,7 +338,7 @@ test('#269 AS-6 the teams page creates a team and maintains its members, and a p
     // Ana holds no org.teams: the page shows the server's refusal (AC-1, I8).
     const peer = await (await browser.newContext()).newPage()
     await signIn(peer, publicUrl, ana.email, ana.password)
-    await peer.goto(`${publicUrl}/?teams=1`)
+    await peer.goto(`${publicUrl}/classic/?teams=1`)
     await peer.locator('[data-team-list]').waitFor({ timeout: 30_000 })
     await peer.fill('[data-team-name]', `peer-${RUN}`)
     await peer.click('[data-team-create]')

@@ -8,6 +8,7 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { FlowDefinition } from '../engine/definition.js'
 import { json, passwordToken, readSession } from './auth.js'
+import { classicPage } from './classic.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -300,7 +301,7 @@ async function signIn(
   password: string
 ): Promise<void> {
   const session = await page.request.get(`${publicUrl}/api/v1/session`)
-  await page.goto(publicUrl)
+  await page.goto(classicPage(publicUrl))
   if (session.status() === 401) {
     await page.locator('#username').waitFor({ timeout: 30_000 })
     await page.fill('#username', email)
@@ -403,7 +404,7 @@ test('#OU-1 the instance page offers the generated PDF URL in Chromium', async (
     const page = await context.newPage()
     await signIn(page, publicUrl, sam.email, sam.password)
     await page.goto(
-      `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(request.id)}`
+      `${publicUrl}/classic/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(request.id)}`
     )
     const link = page.locator('[data-print-pdf]')
     await link.waitFor({ timeout: 30_000 })
