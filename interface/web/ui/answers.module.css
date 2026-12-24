@@ -27,6 +27,12 @@
   overflow-wrap: anywhere;
 }
 
+/* "Changed from ..." stands beside a short answer and under a long one, which keeps its width. */
+.answer dd:has([data-changed]) {
+  flex-wrap: wrap;
+  row-gap: var(--spacing-1);
+}
+
 .blank {
   color: var(--color-text-secondary);
 }
