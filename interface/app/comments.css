@@ -260,6 +260,11 @@
   }
 }
 
+/* What was said needs the width. */
+.answers .has-talk:has(.talk-excerpt) {
+  grid-column: 1 / -1;
+}
+
 .talk-start {
   position: absolute;
   top: -8px;

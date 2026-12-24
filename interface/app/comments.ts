@@ -189,7 +189,7 @@ export function talkOn(ctx: PageContext, id: string): Talk {
     hidden: true,
     dataset: { commentError: '' },
   })
-  const send = button({ label: 'Comment', kind: 'primary', onClick: () => void post() })
+  const send = button({ label: 'Comment', onClick: () => void post() })
   send.dataset.commentSend = ''
   const composer = h(
     'div',

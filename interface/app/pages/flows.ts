@@ -78,7 +78,6 @@ export async function render(ctx: PageContext): Promise<void> {
             ? linkButton({
                 label: 'Fill in',
                 href: `/?flow=${address}`,
-                kind: 'primary',
               })
             : null,
           editable

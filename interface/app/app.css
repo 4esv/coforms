@@ -1762,6 +1762,7 @@ main:focus {
   padding: 10px 14px;
 }
 
+.sheet-later .sheet-tab,
 .sheet[data-tracker-state="not-reached"] .sheet-tab,
 .sheet[data-tracker-state="skipped"] .sheet-tab {
   color: var(--muted);
@@ -1769,6 +1770,7 @@ main:focus {
   border-right-color: var(--line);
 }
 
+.sheet-later .tracker-key,
 .sheet[data-tracker-state="not-reached"] .tracker-key,
 .sheet[data-tracker-state="skipped"] .tracker-key {
   font-weight: 550;
@@ -1777,6 +1779,11 @@ main:focus {
 
 /* The open sheet needs the width on a phone: its tab becomes an edge. */
 @media (max-width: 599px) {
+  /* What a person did matters more than one line. */
+  .sheet-did {
+    white-space: normal;
+  }
+
   .sheet[data-current] .sheet-tab {
     width: 10px;
     font-size: 0;
@@ -1868,6 +1875,22 @@ q.quote {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* The bar may rise over the whole open sheet, so the decision is on the first
+   screen also where the answers start below it. */
+@media (max-width: 899px) {
+  .sheet[data-current] > .sheet-body > .step-form {
+    display: contents;
+  }
+
+  .after:not(.after-onward) {
+    position: static;
+  }
+
+  .action-bar textarea {
+    resize: none;
+  }
 }
 
 .takeover {
