@@ -1137,6 +1137,11 @@ export function grantsFor(log: Log, principal: ActingPrincipal): readonly Grant[
   return grantsOf(log).filter((grant) => held.has(grant.principal))
 }
 
+/** The teams that a principal belongs to, directly or through one of its groups (AS-6). */
+export function teamsHeldBy(log: Log, principal: ActingPrincipal): readonly string[] {
+  return teamsOf(log).flatMap((team) => (teamHolds(team.members, principal) ? [team.name] : []))
+}
+
 /** Whether a team's members name the principal, directly or through one of its groups (AS-6). */
 function teamHolds(members: readonly string[], principal: ActingPrincipal): boolean {
   for (const member of members) {
