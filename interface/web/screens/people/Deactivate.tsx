@@ -177,6 +177,12 @@ export function DeactivateDialog(props: {
           </ul>
         </>
       )}
+      {movable.length === tasks.length ? null : (
+        <p className={css.quiet} data-not-movable={tasks.length - movable.length}>
+          {`To reassign ${movable.length === 0 ? 'them' : `the other ${tasks.length - movable.length}`} here, you need the role Form owner for these forms. `}
+          <Link href={to.access()}>Go to Roles and access</Link>
+        </p>
+      )}
       {movable.length === 0 ? null : (
         <PrincipalField
           label={`Reassign ${count(movable.length, 'request')} to`}

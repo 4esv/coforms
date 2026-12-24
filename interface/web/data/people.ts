@@ -158,5 +158,7 @@ export function useChange(): (
           payload,
         })
       }
+      // The change may be about the reader: their own navigation and buttons follow it.
+      invalidate('session')
     })
 }

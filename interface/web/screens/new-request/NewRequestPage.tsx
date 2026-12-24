@@ -4,7 +4,7 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type OpenForm, useDrafts, useOpenForm } from '../../data/drafts.js'
 import { useForms } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
@@ -23,8 +23,12 @@ export default function NewRequestPage({ params }: ScreenProps): ReactNode {
   const slug = params.form ?? ''
   const forms = useForms()
   const form = useOpenForm(slug)
+  const begun = useRef<OpenForm | undefined>(undefined)
   const title = forms.data?.find((entry) => entry.slug === slug)?.title ?? humanize(slug)
-  if (form.data === undefined) {
+  // From the first answer on the page keeps its form: one that is published meanwhile
+  // moves the draft, not the page. Until then the newest version takes its place.
+  const shown = begun.current?.slug === slug ? begun.current : form.data
+  if (shown === undefined) {
     if (form.problem === undefined) return <FormSkeleton title={title} />
     if (form.problem.kind === 'not-found' || form.problem.kind === 'no-access') {
       return (
@@ -39,15 +43,28 @@ export default function NewRequestPage({ params }: ScreenProps): ReactNode {
       <ErrorState problem={form.problem} what="This form" page onRetry={() => void form.reload()} />
     )
   }
-  // One form for the life of the page: a form published meanwhile moves the draft, not the page.
-  return <Begin key={slug} form={form.data} title={title} />
+  return (
+    <Begin
+      key={`${slug} ${shown.version}`}
+      form={shown}
+      title={title}
+      onBegun={() => {
+        begun.current = shown
+      }}
+    />
+  )
 }
 
-function Begin(props: { readonly form: OpenForm; readonly title: string }): ReactNode {
+function Begin(props: {
+  readonly form: OpenForm
+  readonly title: string
+  readonly onBegun: () => void
+}): ReactNode {
   const [form] = useState(props.form)
   const [instanceId] = useState(newInstanceId)
   const fill = useFill({ instanceId, form, title: props.title, returned: false })
   const { session, now } = fill
+  if (now.started) props.onBegun()
   useState(() => session.prefill(firstAnswers(form)))
   useEffect(() => {
     // The router hears of it at the next move, so the focus stays in its field.

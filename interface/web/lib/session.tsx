@@ -64,11 +64,16 @@ export function goToSignIn(): void {
   window.location.assign(`/sign-in?${new URLSearchParams({ returnTo })}`)
 }
 
+/** The local store of the page. A session that is read again, after a change of access, keeps it. */
+let store: { readonly person: string; readonly sync: Sync } | undefined
+
 async function open(): Promise<{ readonly session: Session; readonly sync: Sync }> {
-  setClient({ baseUrl: window.location.origin, token: '' })
+  if (store === undefined) setClient({ baseUrl: window.location.origin, token: '' })
   const session = await readSession()
   setClient({ baseUrl: window.location.origin, token: '', csrfToken: session.csrfToken })
-  return { session, sync: await openSync(session.principal.id) }
+  const person = session.principal.id
+  if (store?.person !== person) store = { person, sync: await openSync(person) }
+  return { session, sync: store.sync }
 }
 
 export function SessionProvider(props: {

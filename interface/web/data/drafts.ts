@@ -28,6 +28,7 @@ export interface OpenForm {
 }
 
 export function useOpenForm(slug: string | undefined, version?: number): Query<OpenForm> {
+  // A version never changes. Which one is the latest does, so that is read each time.
   return useQuery(
     slug === undefined ? null : ['form', slug, version ?? 'latest', 'open'],
     async (): Promise<OpenForm> => {
@@ -45,7 +46,7 @@ export function useOpenForm(slug: string | undefined, version?: number): Query<O
         defaults: reads.defaults,
       }
     },
-    { staleMs: 60_000 }
+    { staleMs: version === undefined ? 0 : 60_000 }
   )
 }
 
