@@ -387,7 +387,9 @@ function FormTable(): ReactNode {
             row.state.key === 'published' ? (
               <span className={css.quiet}>{row.state.label}</span>
             ) : (
-              <StatusText status={row.state} />
+              <StatusText
+                status={{ ...row.state, label: row.state.label.replace(' unpublished', '') }}
+              />
             ),
           detail: (
             <>
