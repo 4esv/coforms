@@ -235,7 +235,8 @@ export function Activity(props: {
               type: INTENT.undone,
               payload: { eventId: undoing?.seq, reason: reason.trim(), version: view.version },
             })
-            if (refused === undefined) toast({ body: `${view.number}: undone` })
+            if (refused === undefined)
+              toast({ body: `${view.number}: undone`, about: view.instanceId })
             return refused
           },
         }}

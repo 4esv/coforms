@@ -379,7 +379,7 @@ function Loaded(
                 undoable={undoable}
                 onUndone={() => {
                   setDone(undefined)
-                  toast({ body: `${number}: your decision was undone` })
+                  toast({ body: `${number}: your decision was undone`, about: view.instanceId })
                 }}
               />
             ) : overtaken !== undefined ? (

@@ -78,7 +78,11 @@ export function RequestActions(props: {
             label: 'Release task',
             onClick: () => {
               void act({ type: INTENT.released, payload: { version: view.version } }).then(
-                (refused) => toast({ body: refused?.message ?? `${name} is free to claim` })
+                (refused) =>
+                  toast({
+                    body: refused?.message ?? `${name} is free to claim`,
+                    about: view.instanceId,
+                  })
               )
             },
           },
@@ -124,7 +128,7 @@ export function RequestActions(props: {
     />
   )
   const said = (text: string) => (refused: unknown) => {
-    if (refused === undefined) toast({ body: text })
+    if (refused === undefined) toast({ body: text, about: view.instanceId })
   }
   return (
     <>

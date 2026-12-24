@@ -94,9 +94,12 @@ test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is t
 /** The first administrator may reassign everywhere; one who came later gives rights away and has not this one. */
 async function loseReassign(page: Page, origin: string): Promise<void> {
   const session = await page.request.get(`${origin}/api/v1/session`)
-  const { principal } = (await session.json()) as { principal: { id: string } }
+  const { principal, csrfToken } = (await session.json()) as {
+    principal: { id: string }
+    csrfToken: string
+  }
   const answer = await page.request.post(`${origin}/api/v1/operations`, {
-    headers: { origin },
+    headers: { origin, 'x-csrf-token': csrfToken },
     data: {
       id: randomUUID(),
       type: 'config.grant.changed@1',

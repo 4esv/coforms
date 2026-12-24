@@ -77,8 +77,10 @@ export function useDecision(
   const free = view.status.holder === undefined && group === undefined && step !== ''
   // The list names the people who may take the step; where it names everybody
   // and the reader is not among them, an offer would only be refused.
-  const complete =
-    row !== undefined && row.assignees.length >= row.assigneeCount && row.assigneeCount > 0
+  // Before that list is read, and while it still counts nobody for a step that
+  // just opened again, nothing is offered.
+  const known = row !== undefined && row.assigneeCount > 0
+  const complete = known && row.assignees.length >= row.assigneeCount
   const named = row?.assignees.some((person) => person.id === me.id) === true
   const draft = view.status.state === 'draft'
   const direct = free && named && view.allowedOutcomes.length > 0
@@ -150,7 +152,7 @@ export function useDecision(
     outcomes: view.allowedOutcomes.filter((outcome) => !returns(outcome)),
     mayReturn: acts && (holds || direct || view.canDecide) && returnSteps.length > 0,
     returnSteps,
-    mayClaim: !draft && free && view.status.queue === undefined && (!complete || named),
+    mayClaim: !draft && free && view.status.queue === undefined && known && (!complete || named),
     holds,
     fields,
     values,

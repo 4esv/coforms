@@ -11,7 +11,7 @@ import { useCallback } from 'react'
 import { onMove } from './router.js'
 
 const SHOWS_MS = 6_000
-/** An act that says what it did and then goes to a page keeps its line there. */
+/** An act that says what it did, and then goes to a page or reads the request again, keeps its line. */
 const SAME_ACT_MS = 600
 
 interface Shown {
@@ -27,7 +27,7 @@ function closeWhere(test: (one: Shown) => boolean): void {
 
 /** The request moved on, so what was said about it is not true any more. */
 export const closeToastsAbout = (request: string): void =>
-  closeWhere((one) => one.about === request)
+  closeWhere((one) => one.about === request && performance.now() - one.at > SAME_ACT_MS)
 
 let page = ''
 /** The page that shows: its path, and the request that the inbox shows beside its list. */

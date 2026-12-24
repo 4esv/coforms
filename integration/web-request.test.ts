@@ -137,6 +137,7 @@ test('S11 WF-3 VT-3 I8 the advisor returns a request with a reason, and loses th
     expect(await starter.screen.mayReturn()).toBe(false)
     expect((await read(starter, id)).notes).toContainEqual({
       step: 'request',
+      from: 'advisor',
       actor: cast.advisor.id,
       comment: REASON,
     })
