@@ -143,6 +143,7 @@ Requirement IDs are permanent. Do not reuse or renumber them. A withdrawn requir
 | FM-5 | All rules use one expression format: a JSON expression tree (ADR 0008). The visual condition builder writes it. A TypeScript rule is one node type of the tree. It runs in a sandbox with CPU, memory and time limits and no network access. | A3, I6 |
 | FM-6 | Connector `read` operations can supply option lists and default values. | A3 |
 | FM-7 | The engine records the values that a form holds. A start records the values of the step that it routes to, a step completion records the values that the step captured, and the values are read back through the public API only. | A3, A7 |
+| FM-8 | Control: signature. A signed-in person signs a field by name or by hand. The engine records who signed, when, and the hash of the values they signed, and shows when a value changed after the signature. | A4, A8, I13 |
 
 ### 5.4 Workflow (WF)
 
@@ -251,6 +252,8 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 | VT-5 | The log supplies the instance timeline. A toggle adds the changes to the flow definition and configuration, in the same order. | A8, I14 |
 | VT-6 | A global change feed shows attributed changes. It can filter by flow and by type. | A8 |
 | VT-7 | A board lists every submission that the reader may see, with its step, holder, age and due time. It filters by flow, step, state and holder, and shows the count and the median time of each step. | A4, A8, I8 |
+| VT-8 | People who may read a submission can comment on it and mention each other. A comment is an event: attributed, in order, and never deleted. A mention sends an email. | A5, A8, I8 |
+| VT-9 | A flow shows how it performs over time: how many submissions start and finish, how long each step takes, and which outcomes people choose. The rows behind it export as CSV. | A8, I8 |
 
 ### 5.11 Developer surface (DX)
 
@@ -286,10 +289,9 @@ Each item is excluded on purpose. To add an item, amend this document (section 1
 | Parallel steps | Linear steps with branches (WF-1) are sufficient for the pilot. Concurrency needs a separate design. |
 | Co-editing a form during fill-in | One author fills in a form (A5). |
 | Custom PDF templates. Fill-in of existing PDFs. | The default PDF (OU-1) is sufficient for 1.0. |
-| Reporting views beyond the board (VT-7), and BI integration | After 1.0. The API and the log are the integration points. |
+| Reporting views beyond VT-7 and VT-9, and BI integration | After 1.0. The API and the log are the integration points. |
 | Delegation and out-of-office | Takeover (AS-3) covers this need for now. |
 | Notification digests and preferences | |
-| Comments and mentions | |
 | SCIM provisioning | Synchronization (ID-5) covers deprovisioning. |
 | Slack and Teams notifications | |
 | Inbound webhooks | |
@@ -497,3 +499,4 @@ This ledger is append-only. The newest entry is last.
 | 2026-12-24 | 5.4 gains AS-7 and section 6 loses the "all" and "quorum" row: a step sets who must decide, inside the one active step. Parallel steps stay out. | AS-7, AS-2, WF-1 | A committee sign-off needs each member's decision, and one active step still holds (#293). |
 | 2026-12-24 | 5.10 gains VT-7, the board of submissions. Section 6 keeps other reporting views out. | VT-7, I8 | A person who runs a flow could open one submission at a time and could not see which ones wait, or with whom (#292). |
 | 2026-12-24 | 5.1 gains ID-7, the demo directory. | ID-7, ID-6 | An evaluation needed Keycloak and one password for each person (#291). |
+| 2026-12-24 | 5.10 gains VT-8, comments and mentions, and section 6 loses that row. 5.10 gains VT-9, the flow's performance over time. 5.3 gains FM-8, the signature control. | VT-8, VT-9, FM-8 | People asked each other questions outside the submission, so the timeline missed the reason for a decision. A flow owner needs to see where time goes. Many approvals need a signature that names what was signed. |
