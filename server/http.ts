@@ -141,6 +141,7 @@ import {
   readInboxRows,
   readInstanceMail,
   readLog,
+  readLogOf,
   readNewestVersion,
   readTeamMembers,
   readUnroutableRows,
@@ -1281,7 +1282,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (await isClearedSeedRecord(pool, 'instance', instanceId)) {
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
-    let log = await readLog(pool)
+    let log = await readLogOf(pool, instanceId)
     let instance = instanceOf(log, instanceId)
     if (instance === undefined) {
       return c.json({ error: 'the log holds no such instance' }, 404)
@@ -1362,7 +1363,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (await isClearedSeedRecord(pool, 'instance', instanceId)) {
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
-    const log = await readLog(pool)
+    const log = await readLogOf(pool, instanceId)
     const instance = instanceOf(log, instanceId)
     if (instance === undefined) {
       return c.json({ error: 'the log holds no such instance' }, 404)

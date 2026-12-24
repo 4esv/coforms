@@ -12,6 +12,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { Client, escapeIdentifier, Pool, type PoolClient } from 'pg'
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import type { Grant } from '../engine/authorize.js'
@@ -675,6 +676,29 @@ export async function readLog(pool: Pool): Promise<Log> {
     last === undefined ? read : same ? [...held, ...read.slice(1)] : await readEventsAfter(pool, 0)
   readLogs.set(pool, log)
   return log
+}
+
+/**
+ * The log for a read that shows one instance (FM-8, I4). `readLog` never looks
+ * again at what it read before, so an event that somebody edited in the
+ * database would keep its old text here, and a signature over it would still
+ * read as valid. This compares the events of the instance with the stored ones,
+ * and reads the whole log again when one differs.
+ */
+export async function readLogOf(pool: Pool, instanceId: string): Promise<Log> {
+  const log = await readLog(pool)
+  const stored = await pool.query<{ seq: string; actor: string | null; payload: Event['payload'] }>(
+    `select seq, actor, payload from events
+     where payload->>'instanceId' = $1 and seq <= $2 order by seq`,
+    [instanceId, log.at(-1)?.seq ?? 0]
+  )
+  const same = isDeepStrictEqual(
+    eventsOfInstance(log, instanceId).map(({ seq, actor, payload }) => [seq, actor, payload]),
+    stored.rows.map((row) => [Number(row.seq), row.actor ?? undefined, row.payload])
+  )
+  if (same) return log
+  readLogs.delete(pool)
+  return readLog(pool)
 }
 
 /** The position of the newest event (I4), without a read of the log. */
