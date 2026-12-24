@@ -1,0 +1,48 @@
+{
+  "groups": { "Events Committee": ["ines", "jon", "kai"] },
+  "teams": { "safety": ["tom"] },
+  "people": { "ana": {}, "lea": {} },
+  "starter": "ana",
+  "data": { "title": "Night at the museum", "visitors": 40, "lead": "lea" },
+  "cases": [
+    {
+      "name": "two of the committee are enough",
+      "actions": [
+        { "by": "lea", "outcome": "approve" },
+        { "by": "ines", "outcome": "approve" },
+        { "by": "kai", "outcome": "approve" }
+      ],
+      "expect": {
+        "route": ["proposal", "lead", "committee"],
+        "who": { "lead": ["lea"], "committee": ["ines", "jon", "kai"] },
+        "done": true
+      }
+    },
+    {
+      "name": "one of the committee is not enough",
+      "actions": [{ "by": "lea", "outcome": "approve" }, { "by": "ines", "outcome": "approve" }],
+      "expect": { "at": "committee", "done": false }
+    },
+    {
+      "name": "a large event goes to safety, who counts the stewards",
+      "data": { "visitors": 250 },
+      "actions": [
+        { "by": "lea", "outcome": "approve" },
+        { "by": "ines", "outcome": "approve" },
+        { "by": "jon", "outcome": "approve" },
+        { "by": "tom", "outcome": "approve", "data": { "stewards": 6 } }
+      ],
+      "expect": { "skipped": [], "done": true }
+    },
+    {
+      "name": "nobody outside the committee decides for it",
+      "actions": [{ "by": "lea", "outcome": "approve" }, { "by": "tom", "outcome": "approve" }],
+      "expect": { "refused": "tom is not an assignee" }
+    },
+    {
+      "name": "a lead who is not in the directory leaves nobody to act",
+      "data": { "lead": "nobody" },
+      "expect": { "who": { "lead": [] }, "at": "lead" }
+    }
+  ]
+}
