@@ -1,0 +1,26 @@
+seed demo --profile organization --config /tmp/c.toml -> 0  http://localhost:8090/?flow=exhibit-proposal
+  Purchase over 250 http://localhost:8090/?flow=purchase-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 58 (20 open, 33 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+console Yusuf Karaca http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Yusuf Karaca http://localhost:8090/?flow=equipment-loan Failed to load resource: the server responded with a status of 409 (Conflict)
+errors ["collect_on is required","return_by is required","used_for is required","where is required"]
+sent to http://localhost:8090/?flow=equipment-loan&instance=e50c39a4-e2e5-42b4-bd80-552a9560fdbb 
+console Owen Trask http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+race phone: dialog open at once 1
+race phone: dialog after the paint 1, comment button disabled false
+console Owen Trask http://localhost:8090/?flow=travel-request&instance=a9f4e98b-11f7-4300-8bba-b70a3b7bccd1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Owen Trask http://localhost:8090/?flow=travel-request&instance=a9f4e98b-11f7-4300-8bba-b70a3b7bccd1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+race phone: dialog 0 Sent back. Request has it again.
+starter Arjun Pillai a9f4e98b-11f7-4300-8bba-b70a3b7bccd1
+console Arjun Pillai http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/?flow=incident-report Failed to load resource: the server responded with a status of 409 (Conflict)
+incident ["happened_on is required","happened_at is required","place is required","kind is required","account is required","serious is required"]6 answers need another look
+console Dilys Morgan http://localhost:8090/?flow=incident-report Failed to load resource: the server responded with a status of 409 (Conflict)
+incident sent to http://localhost:8090/?flow=incident-reportTreatment is required["treatment is required"]
+console Rosalind Pike http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Rosalind Pike http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done
