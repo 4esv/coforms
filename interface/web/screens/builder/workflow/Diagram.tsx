@@ -294,7 +294,7 @@ export function Diagram(props: DiagramProps & { readonly graph: Graph }): ReactN
                     type="button"
                     className={css.addStep}
                     data-add-step={node.index + 1}
-                    aria-label={`Add a step after ${stepName(node)}`}
+                    aria-label={`Add a step after ${stepName(model.steps[node.index] ?? node)}`}
                     title="Add a step here"
                     onClick={() => props.onAdd(node.index + 1)}
                   >

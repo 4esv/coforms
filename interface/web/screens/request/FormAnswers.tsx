@@ -115,16 +115,26 @@ export function FormAnswers(props: {
 
   if (view.status.state === 'draft') {
     const back = statusOfView(view).key === 'returned'
+    const mine = view.status.holder === undefined || view.status.holder === me.id
     return (
       <PageSection
-        title={back ? 'Returned to you' : 'Draft'}
-        note="Only you can see it until you submit it."
+        title={back ? (mine ? 'Returned to you' : 'Returned for changes') : 'Draft'}
+        note={
+          mine
+            ? 'Only you can see it until you submit it.'
+            : back
+              ? 'It goes on when the requester changes it and submits it again.'
+              : 'Only the requester can see it until it is submitted.'
+        }
         actions={
-          <Button
-            label={back ? 'Change and submit again' : 'Continue'}
-            variant="primary"
-            href={to.draft(view.instanceId)}
-          />
+          mine ? (
+            <Button
+              label={back ? 'Change and submit again' : 'Continue'}
+              variant="primary"
+              href={to.draft(view.instanceId)}
+              data-continue=""
+            />
+          ) : null
         }
       >
         <Answers answers={entries(answers)} names={view.names} />
