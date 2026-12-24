@@ -30,6 +30,10 @@ import css from './shell.module.css'
 /** The organization: until the API names it, the product stands there. */
 const ORGANIZATION = 'CoForms'
 
+const OWN_BAR = ['/requests/:id', '/requests/new/:form', '/drafts/:id', '/drafts/:id/review']
+const hasOwnBar = (path: string): boolean =>
+  path !== to.newRequest() && OWN_BAR.some((pattern) => match(pattern, path) !== undefined)
+
 export function Shell({ children }: { readonly children: ReactNode }): ReactNode {
   const session = useSession()
   const path = usePath()
@@ -148,8 +152,8 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
         <div className={css.main}>
           <TopBar onSearch={() => setSearching(true)} phone={phone} />
           <div className={css.screen}>{children}</div>
-          {/* A request has a bar of its own at the thumb; its header leads back. */}
-          {phone && (path === to.newRequest() || match('/requests/:id', path) === undefined) ? (
+          {/* A request and a form have a bar of their own at the thumb; the header leads back. */}
+          {phone && !hasOwnBar(path) ? (
             <BottomBar
               path={path}
               count={inbox?.length ?? 0}
