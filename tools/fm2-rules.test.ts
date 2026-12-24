@@ -146,6 +146,15 @@ test('#75 FM-2 a require rule requires a field, and a hidden field is not requir
   expect(evaluateRules(stepWith('[]'), {}, SAM).fields.summary.required).toBe(true)
 })
 
+test('FM-2 FM-6 a draft without answers opens, and only a decision needs the value of a rule', () => {
+  const step = stepWith(
+    `[{ "when": { "==": [{ "var": "urgent" }, true] }, "effect": "hide", "targets": ["note"] }]`
+  )
+  expect(viewFor(step, {}, SAM, samGrants).visible).toEqual(['summary', 'note'])
+  expect(viewFor(step, { urgent: true }, SAM, samGrants).visible).toEqual(['summary'])
+  expect(() => evaluateRules(step, {}, SAM)).toThrow('is not in the data')
+})
+
 test('#75 FM-2 a lock rule removes editability and never grants it', () => {
   const step = stepWith(`[
     { "when": true, "effect": "lock", "targets": ["summary"] },

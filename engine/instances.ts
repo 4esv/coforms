@@ -458,7 +458,10 @@ function viewForStep(
   let outcomes: readonly string[] = []
   let allowedOutcomes: readonly string[] = []
   if (formStep !== undefined) {
-    const state = evaluateRules(formStep, current.values ?? {}, actor)
+    // To read is not to decide: a question of the step that nobody answered yet
+    // is null here, so a draft without answers opens. A decision stays strict.
+    const open = Object.fromEntries(fieldKeys(formStep).map((key) => [key, null]))
+    const state = evaluateRules(formStep, { ...open, ...current.values }, actor)
     visible = fieldKeys(formStep).filter(
       (key) => state.fields[key].visible && !state.fields[key].skipped
     )

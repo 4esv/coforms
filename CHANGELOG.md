@@ -57,6 +57,7 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 
 ### Fixed
 
+- A draft opens when a question that a rule of the form reads has no answer yet; a decision still needs that answer (FM-2, FM-6).
 - An optional answer that a person took back no longer stops a submit: a null is no answer, so its form is not checked, and a required field still says that it is required (FM-4).
 - A person who has decided a step for several people is no longer one of those that the request waits for: the list and the inbox count the same work (AS-2, AS-7, VT-7).
 - The tracker no longer shows the requester what an approver wrote when they returned a step to another approver. The comment follows the rule of the notes, as the comment of a decision does; the requester still reads that the step went back, and the reason when it comes back to them (S14, VT-3, I8).
