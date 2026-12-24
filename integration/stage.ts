@@ -65,7 +65,7 @@ async function withBrowser(house: Museum): Promise<Stage> {
       })
       if (!answer.ok()) throw new Error(`${person}: ${answer.status()} ${await answer.text()}`)
       const page = await context.newPage()
-      page.setDefaultTimeout(30_000)
+      page.setDefaultTimeout(15_000)
       return { page, api, faults: faultsOf(page), close: () => context.close() }
     },
     stop: async () => {
@@ -224,7 +224,7 @@ export async function evidence(seats: readonly (Seat | undefined)[]): Promise<vo
 
 /** The mode of the page's connection once it is up (RT-1). */
 export async function connected(page: Page): Promise<string | null> {
-  const deadline = Date.now() + 30_000
+  const deadline = Date.now() + 15_000
   for (;;) {
     const mode = await account(page).mode()
     if (mode === 'live' || Date.now() > deadline) return mode

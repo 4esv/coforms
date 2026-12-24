@@ -5,7 +5,7 @@ import type { Locator, Page } from 'playwright'
 // name never is one, because the build makes it.
 
 /** How long a page may take to show what an action led to. */
-export const SHOWS = 30_000
+export const SHOWS = 15_000
 
 /** The dialog that is open, on a phone the sheet. The one opened last wins. */
 export const dialog = (page: Page): Locator => page.locator('dialog[open], [role="dialog"]').last()
