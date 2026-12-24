@@ -37,6 +37,9 @@ export function Preview(props: {
         <div className={css.previewHead} style={{ alignSelf: 'stretch' }}>
           <span className="tnum">{row.number}</span>
           <StatusBadge status={statusOf(row)} />
+          <span className={css.previewOpen}>
+            <Button label="Open request" size="sm" href={to.request(row.id)} />
+          </span>
           <IconButton
             label="Close the preview"
             size="sm"
@@ -46,7 +49,6 @@ export function Preview(props: {
           />
         </div>
         <Heading level={2}>{row.subject}</Heading>
-        <Button label="Open request" size="sm" href={to.request(row.id)} />
       </div>
       <MetadataList columns="single" label={{ position: 'start', width: 104 }}>
         <MetadataListItem label="Form">{formOf(row)}</MetadataListItem>

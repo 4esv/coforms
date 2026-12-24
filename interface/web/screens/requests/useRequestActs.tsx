@@ -318,6 +318,7 @@ const LEFT = {
 
 /** Which requests an action is about, when they are few enough to read. */
 function Subjects({ rows }: { readonly rows: readonly RequestRow[] }): ReactNode {
+  const phone = usePhone()
   if (rows.length === 0) return null
   const shown = rows.slice(0, rows.length > 6 ? 5 : 6)
   return (
@@ -325,10 +326,12 @@ function Subjects({ rows }: { readonly rows: readonly RequestRow[] }): ReactNode
       {shown.map((row) => (
         <li key={row.id}>
           <span className="tnum">{row.number}</span>
-          <span className="truncate">{row.subject}</span>
-          <span className={css.quiet}>
-            {row.currentStep === undefined ? '' : humanize(row.currentStep)}
+          <span className="truncate" title={row.subject}>
+            {row.subject}
           </span>
+          {phone || row.currentStep === undefined ? null : (
+            <span className={css.quiet}>{humanize(row.currentStep)}</span>
+          )}
         </li>
       ))}
       {rows.length > shown.length ? (
