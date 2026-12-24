@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { SubmissionList } from '../interface/client/client.js'
-import { faultsOfAccess, faultsOfLayer, faultsOfNames, walk } from '../tools/ui/access.js'
 import { openMenu } from '../tools/ui/parts.js'
 import { requestScreen } from '../tools/ui/request.js'
 import { requestsScreen } from '../tools/ui/requests.js'
+import { faultsOfAccess, faultsOfLayer, faultsOfNames, walk } from '../tools/ui/wcag.js'
 import { evidence, openUniversity, type Seat, type Stage } from './stage.js'
 
 // ADR 0025, WCAG 2.2 AA: every screen that has a page object can be heard and

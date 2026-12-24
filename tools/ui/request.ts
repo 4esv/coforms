@@ -90,7 +90,7 @@ export function requestScreen(page: Page, origin: string) {
     decide: (key: string) => outcome(key).click(),
     /** Open the comment that goes with a decision and write it. */
     comment: async (text: string) => {
-      await bar.getByRole('button', { name: 'Add comment' }).click()
+      await bar.getByRole('button', { name: /^Add (a )?comment/ }).click()
       await bar.locator('[data-outcome-comment]').fill(text)
     },
     /** Press an outcome that asks for a reason, and give it. */
@@ -146,15 +146,16 @@ export function requestScreen(page: Page, origin: string) {
 
     /** Undo the newest action from the history, with a reason (WF-5). */
     undo: async (reason: string) => {
-      await page.locator('[data-undo-action]').click()
+      await page.locator('[data-undo-action]').first().click()
       await dialog(page).locator('[data-undo-reason]').fill(reason)
-      await act(page, 'Undo')
+      // The action names what it undoes: "Undo", or "Undo the approval".
+      await act(page, /^Undo/)
     },
     mayUndo: page.locator('[data-undo-action]'),
     /** Every event of the log, with its number, in place of the summary. */
     auditLog: async () => {
       await page.getByRole('radio', { name: 'Audit log' }).click()
-      await page.getByRole('columnheader', { name: 'Event' }).waitFor({ timeout: SHOWS })
+      await page.locator('[data-timeline-changes]').first().waitFor({ timeout: SHOWS })
     },
     /** The numbers and the types of the events that the history shows, from the top. */
     history: () =>

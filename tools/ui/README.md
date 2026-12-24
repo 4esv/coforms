@@ -7,8 +7,10 @@ One object for each screen of the interface (ADR 0025). A suite says what a pers
 | `parts.ts` | What every screen has: a dialog, a toast, a menu, the account, the errors of a page |
 | `request.ts` | One request: `requestScreen(page, origin)` |
 | `requests.ts` | The list of requests: `requestsScreen(page, origin)` |
-| `access.ts` | What a person needs who does not see the page or does not use a pointer: names, roles, headings, focus order, contrast |
-| `addresses.ts` | Every address of the interface, for the smoke run |
+| `inbox.ts` | The inbox: `inboxScreen(page, origin)`, with the request beside the list |
+| `people.ts` | `peopleScreen`, `groupsScreen`, `accessScreen` |
+| `wcag.ts` | What a person needs who does not see the page or does not use a pointer: names, roles, headings, focus order, contrast |
+| `contrast.ts` | The contrast of two colours and of the tokens of the theme, without a browser |
 | `smoke.mjs` | The smoke run: every address in light, dark and on a phone |
 
 The suites that use them: `integration/web-*.test.ts` against a real server, and `stories/**/web.test.ts`, the golden paths in a browser (`make browser`). Both need the build: `pnpm build:web`.
