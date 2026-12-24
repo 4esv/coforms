@@ -155,6 +155,8 @@ export function Decide(props: {
   }
 
   const phone = width < PHONE
+  // "Forward to compliance" and "Return for changes" do not fit beside each other on a phone.
+  const long = phone && primary !== undefined && outcomeName(view, primary).length > 14
   const tight = width < ROOMY
   const folds = width < ALL_FIT
   const blocked = online ? {} : { isDisabled: true, tooltip: 'You are offline' }
@@ -171,6 +173,9 @@ export function Decide(props: {
   ]
   const writes = commenting || decision.comment !== ''
   const inMenu = [
+    ...(long && decision.mayReturn
+      ? [{ label: 'Return for changes…', isDisabled: !online, onClick: askReturn }]
+      : []),
     ...hidden.map((outcome) => ({
       label: `${outcomeName(view, outcome)}${decision.needsComment(outcome) || refuses(outcome) ? '…' : ''}`,
       isDisabled: !online,
@@ -272,7 +277,7 @@ export function Decide(props: {
           />
         )}
         {refusalsInBar.map(outcomeButton)}
-        {decision.mayReturn ? (
+        {decision.mayReturn && !long ? (
           <Button
             label="Return for changes"
             data-open="send-back"

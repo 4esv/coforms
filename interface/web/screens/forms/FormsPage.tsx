@@ -159,13 +159,10 @@ function FormTable(): ReactNode {
         locked: true,
         sort: 'form',
         cell: ({ form, title }) => (
-          <span className={css.name}>
+          <span className="truncate" title={form.description}>
             <Link href={to.editForm(form.slug)} color="inherit" data-form={form.slug}>
               {title}
             </Link>
-            {form.description === undefined ? null : (
-              <span className={`truncate ${css.quiet}`}>{form.description}</span>
-            )}
           </span>
         ),
       },
