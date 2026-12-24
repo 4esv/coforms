@@ -30,6 +30,10 @@ A target of a step may claim its tasks; the `step.outcome:` scopes decide which 
 
 A draft submission is private to its author until it is submitted. Others see activity status ("In progress by Sam, last active 2 minutes ago"), never the contents. On the author's device each edit is sealed with a session key (AES-256-GCM through Web Crypto) before it is stored, and thirty idle minutes or a sign-out destroy the key and every ciphertext.
 
+## Who reads a comment
+
+Whoever may read a submission reads its comments. A comment for the people who decide is absent for everybody else in the conversation, the timeline, the change feed, the log, the message list and the realtime channel, which does not even say that one was written. The person who started the submission never reads it, also when they are an administrator. No PDF holds one. A comment can name only a person who may read it; the server refuses any other name (VT-8, I8, ADR 0019).
+
 ## The server does not trust the client
 
 Every rule and every validation runs again on the server at each submission. The fields a step does not show are not sent to its holder. A step completion records only the values of the fields the step made editable.

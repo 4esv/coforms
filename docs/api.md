@@ -41,6 +41,8 @@ The client chooses the operation ID. A retry with the same ID answers the event 
 | `GET /api/v1/flows/{slug}/board` | Each step of a flow with the count waiting, the oldest, the median time and the number overdue, over what the caller may read. |
 | `GET /api/v1/instances/{id}` | The instance as the current step sees it: values, status line, tracker, outcomes. |
 | `GET /api/v1/instances/{id}/timeline?includeChanges=1` | The timeline, with the configuration changes when asked. |
+| `GET /api/v1/instances/{id}/comments` | The conversation the caller may read, and how many comments are new to them. `PUT .../comments/seen` moves their mark. Write one with a `comment.added@1` operation. |
+| `GET /api/v1/instances/{id}/readers` | The people a comment may name. |
 | `GET /api/v1/instances/{id}/pdf` | The instance as a PDF for the current step. |
 | `GET /api/v1/inbox?tab=` | My tasks, Available, Started by me. |
 | `GET /api/v1/unroutable` | The Unroutable queue. |
