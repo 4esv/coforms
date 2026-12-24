@@ -2,6 +2,9 @@ name: CI
 
 # The complete local check on every pull request, and the two rules of
 # MVP.md section 4 and 9.5. `main` accepts pull requests only (MVP.md 11.5).
+#
+# The parts run side by side, each on a machine and a stack of its own, and
+# the job "Local check" at the end is green only when every part is.
 
 on:
   push:
@@ -14,7 +17,7 @@ permissions:
 
 jobs:
   check:
-    name: Local check
+    name: Check and rules
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
@@ -26,26 +29,41 @@ jobs:
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags origin "${{ github.base_ref }}"
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v5
+      - name: Set up
+        uses: ./.github/actions/setup
 
-      - name: Install Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install the dependencies
-        run: make setup
-
-      # make setup installs Chromium into the shared Playwright cache. Its OS
-      # libraries are system packages, and install-deps is Linux only, which is
-      # why the Makefile does not run it (ADR 0009).
-      - name: Install the browser OS libraries
-        run: pnpm exec playwright install-deps chromium
-
-      - name: Run the complete local check
+      - name: Run make check
         run: make check
+
+      - name: Changelog rule (MVP.md 9.5)
+        if: github.event_name == 'pull_request'
+        run: node tools/changelog-rule.mjs "origin/${{ github.base_ref }}..HEAD"
+
+      - name: Invariant rule (MVP.md section 4)
+        run: node tools/invariant-rule.mjs
+
+      - name: Matrix rule (STORIES.md Coverage)
+        run: node tools/matrix-rule.mjs
+
+      - name: Public API rule (I12, MVP.md A3, A9)
+        run: node tools/public-api-rule.mjs
+
+  # The integration files run one after another inside a part, because they
+  # share the directory and the mailbox of their stack. Vitest deals the files
+  # over the parts, so a new file always has one.
+  integration:
+    name: Integration ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['1/3', '2/3', '3/3']
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Set up
+        uses: ./.github/actions/setup
 
       - name: Start PostgreSQL, Keycloak and Mailpit
         run: >-
@@ -64,17 +82,30 @@ jobs:
           COFORMS_TEST_CLIENT_SECRET: coforms-dev-secret
           COFORMS_TEST_SMTP_URL: smtp://127.0.0.1:1025
           COFORMS_MAIL_FROM: coforms@test.local
-        run: make integration
+        run: make integration PART=${{ matrix.part }}
 
-      # The image and the Compose stack as a person meets them, from an empty
-      # volume: a broken image or a sign-in that only containers can reach
-      # fails here.
+      - name: Show the stack logs
+        if: failure()
+        run: docker compose -f deploy/compose.yaml logs --tail 100
+
+  # The image and the Compose stack as a person meets them, from an empty
+  # volume: a broken image or a sign-in that only containers can reach fails
+  # here.
+  stack:
+    name: Compose stack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Set up
+        uses: ./.github/actions/setup
+
       - name: Sign in through the Compose stack
         env:
           COFORMS_SERVER_IMAGE: coforms:ci
           COFORMS_WORKER_IMAGE: coforms:ci
         run: |
-          docker compose -f deploy/compose.yaml down --volumes
           docker build -f deploy/Dockerfile -t coforms:ci .
           docker compose -f deploy/compose.yaml up -d --wait
           docker compose -f deploy/compose.yaml exec -T server \
@@ -86,15 +117,17 @@ jobs:
         if: failure()
         run: docker compose -f deploy/compose.yaml logs --tail 100
 
-      - name: Changelog rule (MVP.md 9.5)
-        if: github.event_name == 'pull_request'
-        run: node tools/changelog-rule.mjs "origin/${{ github.base_ref }}..HEAD"
-
-      - name: Invariant rule (MVP.md section 4)
-        run: node tools/invariant-rule.mjs
-
-      - name: Matrix rule (STORIES.md Coverage)
-        run: node tools/matrix-rule.mjs
-
-      - name: Public API rule (I12, MVP.md A3, A9)
-        run: node tools/public-api-rule.mjs
+  # One name for the whole result: a part that failed, was cancelled or was
+  # skipped fails it.
+  result:
+    name: Local check
+    if: always()
+    needs: [check, integration, stack]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do test "$result" = success; done

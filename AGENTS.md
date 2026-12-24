@@ -50,4 +50,6 @@ A change is done when it meets `MVP.md` section 11.6. All items, each time.
 | `node tools/changelog-rule.mjs <range>` | Fails when a `feat`, `fix`, `perf` or breaking commit in the range has no entry under `Unreleased` in `CHANGELOG.md`. CI passes `origin/<base>..HEAD`. |
 | `node tools/invariant-rule.mjs` | Fails when an invariant I1 to I16 has no suite under `invariants/`, or when a suite is skipped. |
 
+The integration suite runs beside it in three parts (`make integration PART=1/3`), and one job signs in through the Compose stack. The job `Local check` is green only when every other job is.
+
 `main` is protected (`MVP.md` 11.5). It accepts pull requests only, with green CI and linear history.
