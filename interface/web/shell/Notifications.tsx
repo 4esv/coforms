@@ -1,128 +1,140 @@
-// The bell: what happened on the requests of the reader, newest first. The
-// server keeps the list and what was read (GET /notifications).
+// The bell: what happened on the requests of the reader, newest first, with the
+// number that they did not read. It follows the reader's own channel (VT-11),
+// so the bell, the inbox and the navigation move together.
 
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { List, ListItem } from '@astryxdesign/core/List'
 import { Popover } from '@astryxdesign/core/Popover'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { type ReactNode, useState } from 'react'
-import { listNotifications, markNotificationsRead, type Notification } from '../../client/client.js'
+import { markRead, useNotifications, useUnread } from '../data/notifications.js'
 import { to } from '../lib/addresses.js'
-import { invalidate, useQuery } from '../lib/query.js'
+import { changedRequest } from '../lib/intents.js'
+import { useLive } from '../lib/live.js'
+import { invalidate } from '../lib/query.js'
 import { usePath } from '../lib/router.js'
-import { humanize, outcomePast } from '../lib/words.js'
+import { count } from '../lib/words.js'
+import { NoteRow } from '../screens/notifications/NoteRow.js'
+import css from '../screens/notifications/notifications.module.css'
 import { BellIcon } from '../ui/icons.js'
-import { EmptyState, ErrorState } from '../ui/page.js'
-import { When } from '../ui/status.js'
-import css from './shell.module.css'
+import { EmptyState, ErrorState, TextSkeleton } from '../ui/page.js'
+import shell from './shell.module.css'
 
 const SHOWN = 20
-
-/** What happened, in one line. The request stands under it. */
-function wordsOf(note: Notification): string {
-  const step = note.step === undefined ? '' : humanize(note.step)
-  const who = note.actor?.displayName
-  switch (note.kind) {
-    case 'assigned':
-      return `Waiting on you: ${step}`
-    case 'reassigned':
-      return who === undefined ? `Reassigned to you: ${step}` : `${who} assigned you ${step}`
-    case 'returned':
-      return `${who ?? 'Somebody'} returned it for changes`
-    case 'mentioned':
-      return `${who ?? 'Somebody'} mentioned you`
-    case 'decided':
-      return `${outcomePast(note.outcome ?? 'complete')}${step === '' ? '' : ` at ${step}`}${who === undefined ? '' : ` by ${who}`}`
-    case 'completed':
-      return note.result === undefined ? 'Completed' : humanize(note.result)
-    case 'overdue':
-      return `Overdue: ${step}`
-    case 'reminder':
-      return `Reminder: ${step}`
-    case 'closed':
-      return 'Closed while it was with you'
-    case 'unroutable':
-      return `No assignee for ${step}`
-    default:
-      return humanize(note.kind)
-  }
-}
+const ME = { person: 'me' } as const
 
 export function Notifications(): ReactNode {
   const path = usePath()
   const [openAt, setOpenAt] = useState<string | undefined>(undefined)
+  const [show, setShow] = useState<'all' | 'unread'>('all')
   const open = openAt === path
-  const list = useQuery(
-    ['notifications'],
-    () => listNotifications(undefined, undefined, undefined, SHOWN),
-    { pollMs: 30_000, keep: true }
-  )
-  const items = list.data?.items ?? []
-  const unread = list.data?.unread ?? 0
-  const mark = (read: Parameters<typeof markNotificationsRead>[0]): Promise<void> =>
-    markNotificationsRead(read)
-      .catch(() => undefined)
-      .then(() => invalidate('notifications'))
+  const unread = useUnread()
+  useLive(ME, (change) => {
+    if (change.eventType === 'notifications.read') invalidate('notifications')
+    else changedRequest()
+  })
+  const list = useNotifications({ unread: show === 'unread', kind: '' }, SHOWN, open)
+  const items = list.data?.items
+  const close = (): void => setOpenAt(undefined)
+  const label = unread === 0 ? 'Notifications' : count(unread, 'unread notification')
   return (
     <Popover
       isOpen={open}
       onOpenChange={(next) => setOpenAt(next ? path : undefined)}
       alignment="end"
-      width={380}
+      width={420}
       padding={0}
       label="Notifications"
       content={
-        <div className={css.notes}>
-          <div className={css.notesHead}>
+        <div className={css.bell}>
+          <div className={css.bellHead}>
             <strong>Notifications</strong>
-            {unread === 0 ? null : (
+            {unread === 0 || items?.[0] === undefined ? null : (
               <Button
                 label="Mark all as read"
                 size="sm"
                 variant="ghost"
-                clickAction={() => mark({ through: items[0]?.seq ?? 0 })}
+                clickAction={() => markRead({ through: items[0]?.seq ?? 0 })}
               />
             )}
           </div>
-          {list.data === undefined && list.problem !== undefined ? (
-            <ErrorState problem={list.problem} what="The notifications" compact />
-          ) : items.length === 0 ? (
-            <EmptyState compact title="No notifications" />
-          ) : (
-            <List hasDividers density="compact" edge="padded" className={css.notesList}>
-              {items.map((note) => (
-                <ListItem
-                  key={note.id}
-                  href={to.request(note.request.id)}
-                  onClick={() => {
-                    setOpenAt(undefined)
-                    if (!note.read) void mark({ ids: [note.id] })
-                  }}
-                  label={
-                    <span className={css.note} data-unread={note.read ? undefined : ''}>
-                      {wordsOf(note)}
+          <div className={css.bellTabs}>
+            <TabList
+              value={show}
+              onChange={(next) => setShow(next === 'unread' ? 'unread' : 'all')}
+              aria-label="Which notifications"
+              size="sm"
+            >
+              <Tab value="all" label="All" />
+              <Tab
+                value="unread"
+                label="Unread"
+                endContent={
+                  unread === 0 ? null : (
+                    <span className={shell.count} data-unread-count="">
+                      {unread}
                     </span>
-                  }
-                  description={`${note.request.number}  ${note.request.subject}`}
-                  endContent={
-                    <span className={css.quiet}>
-                      <When at={note.at} />
-                    </span>
-                  }
+                  )
+                }
+              />
+            </TabList>
+          </div>
+          <div className={css.bellList}>
+            {items === undefined ? (
+              list.problem !== undefined ? (
+                <ErrorState
+                  problem={list.problem}
+                  what="The notifications"
+                  onRetry={() => void list.reload()}
+                  compact
                 />
-              ))}
-            </List>
-          )}
+              ) : (
+                <div className={css.waiting}>
+                  <TextSkeleton lines={6} />
+                </div>
+              )
+            ) : items.length === 0 ? (
+              <EmptyState
+                compact
+                title={show === 'unread' ? 'No unread notifications' : 'No notifications'}
+              />
+            ) : (
+              <ul className={css.rows}>
+                {items.map((note) => (
+                  <li key={note.id}>
+                    <NoteRow note={note} onOpen={close} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className={css.bellEnd}>
+            <Button
+              label="All notifications"
+              size="sm"
+              variant="ghost"
+              href={to.notifications()}
+              onClick={close}
+            />
+            <Button
+              label="Settings"
+              size="sm"
+              variant="ghost"
+              href={to.preferences()}
+              onClick={close}
+            />
+          </div>
         </div>
       }
     >
       <span
-        className={css.unread}
+        className={shell.unread}
         data-count={unread === 0 ? undefined : unread > 99 ? '99+' : unread}
       >
         <IconButton
-          label={unread === 0 ? 'Notifications' : `Notifications: ${unread} not read`}
+          label={label}
+          tooltip={label}
           variant="ghost"
           icon={<Icon icon={BellIcon} size="md" />}
         />

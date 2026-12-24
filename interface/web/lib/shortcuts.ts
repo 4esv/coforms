@@ -12,11 +12,11 @@ export interface Shortcut {
   readonly group?: string
 }
 
-const live = new Set<Shortcut>()
+const live = new Map<Shortcut, () => void>()
 let listed: readonly Shortcut[] = []
 const listeners = new Set<() => void>()
 const relist = (): void => {
-  listed = [...live]
+  listed = [...live.keys()]
   for (const listener of [...listeners]) listener()
 }
 
@@ -30,6 +30,9 @@ export function useShortcutList(): readonly Shortcut[] {
     () => listed
   )
 }
+
+/** Do what a shortcut of the list does, from a menu that names it. */
+export const runShortcut = (shortcut: Shortcut): void => live.get(shortcut)?.()
 
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -82,7 +85,7 @@ export function useShortcut(
   useEffect(() => {
     if (!when) return
     const entry: Shortcut = group === undefined ? { keys, label } : { keys, label, group }
-    live.add(entry)
+    live.set(entry, () => latest.current(new KeyboardEvent('keydown')))
     relist()
     const listen = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.repeat || !pressed(keys, event)) return

@@ -201,14 +201,58 @@
 }
 
 .hit {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
   min-inline-size: 0;
 }
 
-.hit > span:first-of-type {
+.hitNumber {
+  flex: none;
+  min-inline-size: 76px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hitLabel {
   flex: 1;
+}
+
+.hitNote {
+  flex: 0 1 auto;
+  max-inline-size: 180px;
+}
+
+.hitStatus {
+  flex: none;
+  inline-size: 104px;
+  color: var(--color-text-secondary);
+}
+
+.met {
+  background: none;
+  color: inherit;
+  font-weight: var(--font-weight-semibold);
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.nothing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding-block: var(--spacing-6);
+  text-align: center;
+}
+
+.nothing strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
 }
 
 .bottom {
@@ -260,35 +304,6 @@
   .bar {
     padding-inline: var(--spacing-3);
   }
-}
-
-.notes {
-  display: flex;
-  flex-direction: column;
-  max-block-size: min(560px, 80vh);
-}
-
-.notesHead {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-block-size: 44px;
-  padding-inline: var(--spacing-4) var(--spacing-2);
-  border-block-end: 1px solid var(--color-border);
-}
-
-.notesHead strong {
-  font-weight: var(--font-weight-semibold);
-}
-
-.notesList {
-  overflow: auto;
-  padding-inline: var(--spacing-2);
-}
-
-.note[data-unread] {
-  font-weight: var(--font-weight-semibold);
 }
 
 /* The one field of the menu always has the focus, so its frame says nothing. */
