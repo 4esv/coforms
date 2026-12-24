@@ -7,8 +7,6 @@
 import { defineTheme } from '@astryxdesign/core/theme'
 import { neutralTheme } from '@astryxdesign/theme-neutral/built'
 
-export const colorModes = ['light', 'dark'] as const
-
 export const coformsTheme = defineTheme({
   name: 'coforms',
   extends: neutralTheme,

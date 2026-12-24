@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
 import { contentHash } from '../engine/instance.js'
-import { keyWords, outcomeName, stepName } from '../engine/labels.js'
+import { humanize, outcomeVerb, stepName } from '../engine/wording.js'
 import { FLOWS, type FlowKey } from '../server/demo/flows/index.js'
 import { labelled } from '../server/demo/labels.js'
 import { type Cast, PEOPLE } from '../server/demo/people.js'
@@ -92,11 +92,10 @@ test('DF-5 a changed label is an edit, and needs no right to build', () => {
 })
 
 test('ADR 0032 a key stands in where there is no label', () => {
-  expect(stepName({ key: 'dept-chair' })).toBe('Dept chair')
-  expect(outcomeName({ key: 'x', outcomeLabels: { ok: 'Fine' } }, 'ok')).toBe('Fine')
-  expect(outcomeName(undefined, 'send_back')).toBe('Send back')
-  expect(outcomeName({ key: 'x', outcomeLabels: {} }, 'constructor')).toBe('Constructor')
-  expect(keyWords('_')).toBe('_')
+  expect(stepName(undefined, 'dept-chair')).toBe('Dept chair')
+  expect(outcomeVerb('ok', { ok: 'Fine' })).toBe('Fine')
+  expect(outcomeVerb('constructor', {})).toBe('Constructor')
+  expect(humanize('_')).toBe('_')
 })
 
 test('SE-2 an email names the step and the answers as the form does', () => {

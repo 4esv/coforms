@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { expect, test } from 'vitest'
-import { moneyText } from '../engine/currency.js'
 import { parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
+import { amountValue } from '../engine/wording.js'
 
 // FM-1, DF-1, DF-5, I9, ADR 0033: the currency of a money field.
 
@@ -38,10 +38,8 @@ test('DF-5 another currency changes what a number means, so it is structural', (
 })
 
 test('ADR 0033 an amount has the digits of its currency', () => {
-  expect(moneyText(12500, 'USD')).toBe('USD 12,500.00')
-  expect(moneyText(1234567.5, 'EUR')).toBe('EUR 1,234,567.50')
-  expect(moneyText(980000, 'JPY')).toBe('JPY 980,000')
-  expect(moneyText(-3.5, 'KWD')).toBe('KWD -3.500')
-  expect(moneyText(12500, undefined)).toBe('12,500')
-  expect(moneyText(99.5, undefined)).toBe('99.50')
+  expect(amountValue(12500, 'USD')).toBe('$12,500.00')
+  expect(amountValue(980000, 'JPY')).toBe('¥980,000')
+  expect(amountValue(-3.5, 'KWD')).toBe('-KWD 3.500')
+  expect(amountValue(99.5)).toBe('99.50')
 })

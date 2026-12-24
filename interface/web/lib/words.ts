@@ -91,6 +91,11 @@ export function statusOfView(view: InstanceView): StatusWords {
     : STATUS['in-review']
 }
 
+/** What a table says of a word that people chose: a form may call an outcome `constructor`. */
+function ownOf<T>(table: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
+  return table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined
+}
+
 const VERBS: Readonly<Record<string, readonly [string, string]>> = {
   approve: ['Approve', 'Approved'],
   reject: ['Reject', 'Rejected'],
@@ -123,14 +128,15 @@ const PAST: Readonly<Record<string, string>> = {
 }
 
 /** An outcome for the person who acts: "Approve". */
-export const outcomeVerb = (outcome: string): string => VERBS[outcome]?.[0] ?? humanize(outcome)
+export const outcomeVerb = (outcome: string): string =>
+  ownOf(VERBS, outcome)?.[0] ?? humanize(outcome)
 /** An outcome in history: "Approved". `label` is what the form calls it, as "Refer to the committee". */
 export const outcomePast = (outcome: string, label?: string): string => {
-  const known = VERBS[outcome]?.[1]
-  if (known !== undefined && (label === undefined || label === VERBS[outcome]?.[0])) return known
+  const [verb, known] = ownOf(VERBS, outcome) ?? []
+  if (known !== undefined && (label === undefined || label === verb)) return known
   const words = label ?? humanize(outcome)
   const [first = '', ...rest] = words.split(' ')
-  const past = PAST[first.toLowerCase()]
+  const past = ownOf(PAST, first.toLowerCase())
   if (past === undefined && known !== undefined) return known
   return past === undefined ? `Chose “${words}”` : [past, ...rest].join(' ')
 }

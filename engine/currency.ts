@@ -12,16 +12,6 @@ const CODES: ReadonlySet<string> = new Set(
   VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG`.split(/\s+/)
 )
 
-/** The currencies whose smallest unit is not a hundredth. */
-const DIGITS: Readonly<Record<string, number>> = {
-  ...Object.fromEntries(
-    'BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF'
-      .split(' ')
-      .map((code) => [code, 0])
-  ),
-  ...Object.fromEntries('BHD IQD JOD KWD LYD OMR TND'.split(' ').map((code) => [code, 3])),
-}
-
 /** Read the optional currency of a money field (FM-1); no other control has one. */
 export function readCurrency(body: unknown, key: string, control: unknown): string | undefined {
   if (body === undefined) return undefined
@@ -34,13 +24,4 @@ export function readCurrency(body: unknown, key: string, control: unknown): stri
     )
   }
   return body
-}
-
-/** An amount in words that need no symbol: `USD 12,500.00`. Without a currency it is the number. */
-export function moneyText(amount: number, currency: string | undefined): string {
-  const digits = currency === undefined ? (amount % 1 === 0 ? 0 : 2) : (DIGITS[currency] ?? 2)
-  const [whole = '', part] = Math.abs(amount).toFixed(digits).split('.')
-  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ',')
-  const text = `${amount < 0 ? '-' : ''}${grouped}${part === undefined ? '' : `.${part}`}`
-  return currency === undefined ? text : `${currency} ${text}`
 }

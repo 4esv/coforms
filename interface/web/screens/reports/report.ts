@@ -372,9 +372,3 @@ export function monthMedians(rows: readonly Submission[], period: Period): reado
   }
   return months
 }
-
-/* ---- CSV --------------------------------------------------------------------- */
-
-/** Hours with one decimal, which a spreadsheet can add. */
-export const hoursOf = (ms: number | undefined): number | undefined =>
-  ms === undefined ? undefined : Math.round((ms / HOUR) * 10) / 10

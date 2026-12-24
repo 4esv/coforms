@@ -10,7 +10,6 @@ import {
   type ReactNode,
   type Ref,
   useCallback,
-  useContext,
   useMemo,
   useSyncExternalStore,
 } from 'react'
@@ -143,4 +142,3 @@ export function RouterLink({ href = '', onClick, target, ref, ...rest }: LinkPro
 
 /** Whether the page is the one behind an open panel, so its shortcuts stay quiet. */
 export const ScreenContext = createContext<{ readonly path: string }>({ path: '/' })
-export const useScreen = (): { readonly path: string } => useContext(ScreenContext)

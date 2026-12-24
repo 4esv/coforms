@@ -8,8 +8,8 @@ import { authorize, type Grant } from '../engine/authorize.js'
 import { publishedFlow } from '../engine/flow.js'
 import { grantsOf } from '../engine/grants.js'
 import { currentRound } from '../engine/group.js'
-import { stepName } from '../engine/labels.js'
 import type { Log } from '../engine/operation.js'
+import { stepName } from '../engine/wording.js'
 import { readOpenWorkOf } from './board.js'
 import {
   isClearedSeedRecord,
@@ -154,7 +154,6 @@ export function mountAccess(app: Hono, door: Door): void {
         // An administrator who may not read a request learns that it is there, and not what it is about.
         const readable = requests.mayRead(reader, instanceId)
         const flow = publishedFlow(log, entry.flow)
-        const named = flow?.definition.steps.find((each) => each.key === step)
         return [
           {
             request: {
@@ -165,7 +164,7 @@ export function mountAccess(app: Hono, door: Door): void {
               ...(readable ? { subject: requests.subjectFor(reader, instanceId) } : {}),
             },
             step,
-            stepLabel: stepName(named ?? { key: step }),
+            stepLabel: stepName(flow?.definition, step),
             role: deciding.has(instanceId)
               ? 'decides'
               : held.has(instanceId)

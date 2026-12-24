@@ -8,7 +8,7 @@ import {
   type FlowStep,
   fieldsOf,
 } from '../../engine/definition.js'
-import { keyWords } from '../../engine/labels.js'
+import { humanize } from '../../engine/wording.js'
 import type { FlowKey } from './flows/index.js'
 
 type Words = {
@@ -264,14 +264,14 @@ export function labelled(key: FlowKey, definition: FlowDefinition): FlowDefiniti
       const outcomes = step.outcomes ?? []
       return {
         ...step,
-        label: steps[step.key] ?? (index === 0 ? 'Request' : keyWords(step.key)),
+        label: steps[step.key] ?? (index === 0 ? 'Request' : humanize(step.key)),
         ...(step.fields === undefined ? {} : { fields: fields(step.fields, index === 0) }),
         ...(step.sections === undefined
           ? {}
           : {
               sections: step.sections.map((section) => ({
                 ...section,
-                label: sections[section.key] ?? keyWords(section.key),
+                label: sections[section.key] ?? humanize(section.key),
                 fields: fields(section.fields, index === 0),
               })),
             }),
@@ -279,7 +279,7 @@ export function labelled(key: FlowKey, definition: FlowDefinition): FlowDefiniti
           ? {}
           : {
               outcomeLabels: Object.fromEntries(
-                outcomes.map((outcome) => [outcome, OUTCOMES[outcome] ?? keyWords(outcome)])
+                outcomes.map((outcome) => [outcome, OUTCOMES[outcome] ?? humanize(outcome)])
               ),
             }),
       }

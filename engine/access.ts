@@ -4,8 +4,8 @@
 
 import { authorize, type Grant } from './authorize.js'
 import type { FlowDefinition, Target } from './definition.js'
-import { stepName } from './labels.js'
 import type { ActorId } from './operation.js'
+import { humanize } from './wording.js'
 
 /** Who asks: the person with the groups and the teams that hold them. */
 export type AccessPerson = {
@@ -73,12 +73,12 @@ export function accessOf(
       const mine = step.targets.map((target) => reaches(person, target))
       return {
         key: step.key,
-        label: stepName(step),
+        label: step.label ?? humanize(step.key),
         assigned: mine.includes('yes') ? 'yes' : mine.includes('depends') ? 'depends' : 'no',
         targets: step.targets,
         outcomes: (step.outcomes ?? []).map((outcome) => ({
           outcome,
-          label: step.outcomeLabels?.[outcome] ?? stepName({ key: outcome }),
+          label: step.outcomeLabels?.[outcome] ?? humanize(outcome),
           ...right(`step.outcome:${outcome}`, `${resource}/step:${step.key}`),
         })),
       }

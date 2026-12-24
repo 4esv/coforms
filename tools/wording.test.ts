@@ -87,3 +87,13 @@ test('FM-7 an answer reads as people write it', () => {
   expect(answerWords(field('money'), null)).toBe('')
   expect(humanize('ciso_approval')).toBe('CISO approval')
 })
+
+test('WF-2 an outcome with the name of something that every object has is a word like another', () => {
+  for (const outcome of ['constructor', 'toString', '__proto__']) {
+    const words = humanize(outcome)
+    expect(outcomeVerb(outcome, {})).toBe(words)
+    expect(outcomePast(outcome, {})).toBe(`Chose “${words}”`)
+    expect(screen.outcomeVerb(outcome)).toBe(words)
+    expect(screen.outcomePast(outcome)).toBe(`Chose “${words}”`)
+  }
+})

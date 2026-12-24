@@ -28,6 +28,11 @@ export function stepName(definition: Pick<FlowDefinition, 'steps'> | undefined, 
   return step?.label ?? humanize(key)
 }
 
+/** What a table says of a word that people chose: a form may call an outcome `constructor`. */
+function ownOf<T>(table: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
+  return table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined
+}
+
 const VERBS: Readonly<Record<string, readonly [act: string, past: string]>> = {
   approve: ['Approve', 'Approved'],
   reject: ['Reject', 'Rejected'],
@@ -61,17 +66,17 @@ const PAST: Readonly<Record<string, string>> = {
 
 /** An outcome for the person who acts: "Approve". */
 export function outcomeVerb(outcome: string, labels?: Named['outcomeLabels']): string {
-  return labels?.[outcome] ?? VERBS[outcome]?.[0] ?? humanize(outcome)
+  return ownOf(labels, outcome) ?? ownOf(VERBS, outcome)?.[0] ?? humanize(outcome)
 }
 
 /** An outcome in history: "Approved", or what the form calls it: "Referred to committee". */
 export function outcomePast(outcome: string, labels?: Named['outcomeLabels']): string {
-  const label = labels?.[outcome]
-  const [verb, known] = VERBS[outcome] ?? []
+  const label = ownOf(labels, outcome)
+  const [verb, known] = ownOf(VERBS, outcome) ?? []
   if (known !== undefined && (label === undefined || label === verb)) return known
   const words = label ?? humanize(outcome)
   const [first = '', ...rest] = words.split(' ')
-  const past = PAST[first.toLowerCase()]
+  const past = ownOf(PAST, first.toLowerCase())
   if (past === undefined && known !== undefined) return known
   return past === undefined ? `Chose “${words}”` : [past, ...rest].join(' ')
 }
