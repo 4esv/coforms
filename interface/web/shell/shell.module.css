@@ -10,6 +10,12 @@
   text-decoration: none;
 }
 
+.organization {
+  min-inline-size: 0;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
 .brand img {
   flex: none;
 }

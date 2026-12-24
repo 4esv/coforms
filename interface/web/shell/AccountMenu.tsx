@@ -61,7 +61,7 @@ export function AccountMenu(props: {
             <>
               <span className={css.who}>
                 <strong className="truncate">{me.displayName}</strong>
-                <span className={`truncate ${css.quiet}`}>{about}</span>
+                <span className={css.quiet}>{about}</span>
               </span>
               <Icon icon="arrowsUpDown" size="xsm" color="secondary" />
             </>
