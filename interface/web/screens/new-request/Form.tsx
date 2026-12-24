@@ -17,7 +17,7 @@ import { navigate } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { count, exactTime, humanize } from '../../lib/words.js'
-import { FormSections, type FormState, focusField, labelOf } from '../../ui/form/index.js'
+import { FilesOf, FormSections, type FormState, focusField, labelOf } from '../../ui/form/index.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { FormBar, Frame, SectionButton, SectionNav, WhatNext } from './Frame.js'
 import css from './fill.module.css'
@@ -277,26 +277,28 @@ export function FormOfDraft(props: {
           <SectionButton sections={asks.sections} errors={now.errors} scroller={scroller} />
         </div>
       ) : null}
-      <FormSections
-        state={asks}
-        values={now.values}
-        errors={now.errors}
-        names={view?.names}
-        saved={savedOf(now.save.kind, asks)}
-        onChange={(key, value) => session.set(key, value)}
-        onLeave={fill.leave}
-        under={(key) => {
-          const about = talk?.comments.filter((comment) => comment.about?.field === key) ?? []
-          return about.length === 0
-            ? null
-            : about.map((comment) => (
-                <div key={comment.id} className={css.about} data-comment-about={key}>
-                  <Icon icon={CommentIcon} size="sm" color="inherit" />
-                  <p>{`${nameOf(comment.actor, talk?.names)}: ${comment.text}`}</p>
-                </div>
-              ))
-        }}
-      />
+      <FilesOf instanceId={session.instanceId} ready={session.ensure}>
+        <FormSections
+          state={asks}
+          values={now.values}
+          errors={now.errors}
+          names={view?.names}
+          saved={savedOf(now.save.kind, asks)}
+          onChange={(key, value) => session.set(key, value)}
+          onLeave={fill.leave}
+          under={(key) => {
+            const about = talk?.comments.filter((comment) => comment.about?.field === key) ?? []
+            return about.length === 0
+              ? null
+              : about.map((comment) => (
+                  <div key={comment.id} className={css.about} data-comment-about={key}>
+                    <Icon icon={CommentIcon} size="sm" color="inherit" />
+                    <p>{`${nameOf(comment.actor, talk?.names)}: ${comment.text}`}</p>
+                  </div>
+                ))
+          }}
+        />
+      </FilesOf>
     </Frame>
   )
 }

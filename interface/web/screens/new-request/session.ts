@@ -185,6 +185,14 @@ export class DraftSession {
     return this.#snapshot.started ? this.settle() : this.#next(() => this.#save(true))
   }
 
+  /** Make sure that the server has the draft, so that a file can go to it. */
+  ensure = async (): Promise<void> => {
+    await this.begin()
+    const { save } = this.#snapshot
+    if (save.kind === 'failed') throw save.problem
+    if (save.kind === 'device') throw problemOf(new TypeError('offline'))
+  }
+
   #next(task: () => Promise<void>): Promise<void> {
     this.#running += 1
     const run = this.#chain.then(task).finally(() => {

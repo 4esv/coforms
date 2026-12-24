@@ -1,18 +1,28 @@
-// A file of a form. A file that is chosen is a row with its name and what can
-// be done with it. While the API keeps only the name (FM-1), the field says so
-// and promises nothing more; the content goes through one seam, `useFiles`.
+// A file of a form: a button until there is one, then a row with its name, its
+// size, how far it is, and what can be done with it. A file that did not go
+// through stays in the row, so nobody has to look for it again.
 
+import { Button } from '@astryxdesign/core/Button'
 import { Field as FieldShell } from '@astryxdesign/core/Field'
 import { FileInput } from '@astryxdesign/core/FileInput'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { type ReactNode, useId } from 'react'
+import { Link } from '@astryxdesign/core/Link'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import type { FormField, JsonValue } from '../../../app/form.js'
+import { type Problem, problemOf } from '../../lib/errors.js'
 import { FileIcon, TrashIcon } from '../icons.js'
+import { fileOf, sizeWords, useFiles } from './files.js'
 import css from './form.module.css'
 
 /** The sentence of a field whose file is kept by name only. */
 const NAME_ONLY = 'Only the file name is saved.'
+
+const refusalWords = (problem: Problem): string =>
+  problem.kind === 'offline'
+    ? 'A file needs a connection. Try again when you are online.'
+    : problem.message
 
 export function FileField(props: {
   readonly field: FormField
@@ -24,44 +34,108 @@ export function FileField(props: {
 }): ReactNode {
   const { field, label, value, onChange, error } = props
   const id = useId()
-  const description = props.help === undefined ? NAME_ONLY : `${props.help} ${NAME_ONLY}`
-  const status = error === undefined ? {} : { status: { type: 'error' as const, message: error } }
+  const files = useFiles()
+  const [going, setGoing] = useState<
+    { readonly file: File; readonly problem?: Problem } | undefined
+  >(undefined)
+  // A file that somebody took away meanwhile does not come back when its bytes arrive.
+  const turn = useRef(0)
+
+  const send = async (file: File): Promise<void> => {
+    if (files === undefined) {
+      onChange(file.name)
+      return
+    }
+    turn.current += 1
+    const mine = turn.current
+    setGoing({ file })
+    try {
+      const stored = await files.send(field.key, file)
+      if (mine !== turn.current) return
+      onChange(stored as unknown as JsonValue)
+      setGoing(undefined)
+    } catch (refused: unknown) {
+      if (mine === turn.current) setGoing({ file, problem: problemOf(refused) })
+    }
+  }
+  const drop = (): void => {
+    turn.current += 1
+    setGoing(undefined)
+    onChange(undefined)
+  }
+
+  const help = [props.help, files === undefined ? NAME_ONLY : undefined].filter(Boolean).join(' ')
+  const failed = going?.problem === undefined ? undefined : refusalWords(going.problem)
+  const wrong = failed ?? error
   const shared = {
     label,
-    description,
     isRequired: field.required,
     isOptional: !field.required,
-    ...status,
+    ...(help === '' ? {} : { description: help }),
+    ...(wrong === undefined ? {} : { status: { type: 'error' as const, message: wrong } }),
   }
-  if (typeof value === 'string' && value !== '') {
+  const held =
+    going === undefined
+      ? fileOf(value)
+      : { name: going.file.name, size: going.file.size, stored: false }
+  if (held === undefined) {
     return (
-      <FieldShell {...shared} inputID={id} isGroupLabel statusVariant="detached">
-        <div id={id} className={css.fileRow} data-file={field.key}>
-          <Icon icon={FileIcon} size="sm" color="secondary" />
-          <span className={`truncate ${css.fileName}`} title={value}>
-            {value}
-          </span>
-          <IconButton
-            label={`Remove ${value}`}
-            tooltip="Remove"
-            variant="ghost"
-            size="sm"
-            icon={<Icon icon={TrashIcon} size="sm" />}
-            onClick={() => onChange(undefined)}
-          />
-        </div>
-      </FieldShell>
+      <FileInput
+        {...shared}
+        mode="input"
+        value={null}
+        onChange={(next: File | File[] | null) => {
+          const file = Array.isArray(next) ? next[0] : next
+          if (file != null) void send(file)
+        }}
+      />
     )
   }
+  const state = going === undefined ? 'held' : going.problem === undefined ? 'sending' : 'failed'
   return (
-    <FileInput
-      {...shared}
-      mode="input"
-      value={null}
-      onChange={(next: File | File[] | null) => {
-        const file = Array.isArray(next) ? next[0] : next
-        if (file != null) onChange(file.name)
-      }}
-    />
+    <FieldShell {...shared} inputID={id} isGroupLabel statusVariant="detached">
+      <div
+        id={id}
+        className={css.fileRow}
+        data-file={field.key}
+        data-file-state={state}
+        data-failed={state === 'failed' ? '' : undefined}
+      >
+        {state === 'sending' ? (
+          <Spinner size="sm" />
+        ) : (
+          <Icon icon={FileIcon} size="sm" color="secondary" />
+        )}
+        <span className={`truncate ${css.fileName}`} title={held.name}>
+          {held.stored && files !== undefined ? (
+            <Link href={files.url(field.key)} target="_blank" rel="noopener">
+              {held.name}
+            </Link>
+          ) : (
+            held.name
+          )}
+        </span>
+        <span className={css.fileMeta} role="status">
+          {state === 'sending'
+            ? 'Uploading'
+            : state === 'failed'
+              ? 'Not uploaded'
+              : held.size === undefined
+                ? ''
+                : sizeWords(held.size)}
+        </span>
+        {state === 'failed' && going !== undefined ? (
+          <Button label="Try again" size="sm" onClick={() => void send(going.file)} />
+        ) : null}
+        <IconButton
+          label={`Remove ${held.name}`}
+          tooltip="Remove"
+          variant="ghost"
+          size="sm"
+          icon={<Icon icon={TrashIcon} size="sm" />}
+          onClick={drop}
+        />
+      </div>
+    </FieldShell>
   )
 }

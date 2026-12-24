@@ -17,10 +17,7 @@ import { EmptyState, ErrorState, Page, PageHeader, useSlow } from '../../ui/page
 import { When } from '../../ui/status.js'
 import css from './fill.module.css'
 
-/** What a published form says about itself; the first two when the server gives them. */
-type FormRow = FlowSummary & { readonly description?: string; readonly category?: string }
-
-const titleOf = (form: FormRow): string => form.title ?? humanize(form.slug)
+const titleOf = (form: FlowSummary): string => form.title ?? humanize(form.slug)
 const RECENT = 5
 
 export default function ChooseFormPage(): ReactNode {
@@ -47,7 +44,7 @@ export default function ChooseFormPage(): ReactNode {
       ),
     { staleMs: 60_000 }
   )
-  const open = ((forms.data ?? []) as readonly FormRow[])
+  const open = [...(forms.data ?? [])]
     .filter((form) => form.publishedVersion !== undefined && can('instance.start', form.slug))
     .toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)))
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
@@ -65,7 +62,7 @@ export default function ChooseFormPage(): ReactNode {
   const categories = [...new Set(found.map((form) => form.category ?? ''))].toSorted((a, b) =>
     a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)
   )
-  const row = (form: FormRow, last?: number): ReactNode => (
+  const row = (form: FlowSummary, last?: number): ReactNode => (
     <ListItem
       key={form.slug}
       href={to.newRequest(form.slug)}

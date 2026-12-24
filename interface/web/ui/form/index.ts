@@ -13,6 +13,7 @@ export {
   type SavedState,
 } from './Field.js'
 export { FormSections, type FormSectionsProps, focusField, sectionAnchor } from './Form.js'
+export { FilesOf, fileOf, sizeWords } from './files.js'
 export * from './model.js'
 export { RowsField } from './RowsField.js'
 export { type StepItem, type StepLook, Steps } from './Steps.js'
