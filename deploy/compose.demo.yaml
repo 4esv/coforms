@@ -1,0 +1,111 @@
+# The CoForms demo (issue #291, ID-7, ADR 0016): PostgreSQL and CoForms, no
+# Keycloak. A visitor chooses a person and acts as them. For evaluation only.
+#
+#   docker build -f deploy/Dockerfile -t coforms:local .
+#   docker compose -f deploy/compose.demo.yaml up -d --wait
+#
+# Open http://localhost:8080. The first start loads the demo organization.
+# To start again from nothing:
+#
+#   docker compose -f deploy/compose.demo.yaml down --volumes
+#   docker compose -f deploy/compose.demo.yaml up -d --wait
+#
+# Set COFORMS_DEMO_KEY before other people can reach the server. A first visit
+# then needs the key: https://demo.example.com/?key=<key>
+#
+# Add `--profile mail` and COFORMS_SMTP_URL=smtp://mailpit:1025 to read the
+# emails at http://localhost:8025.
+
+name: coforms-demo
+
+x-coforms: &coforms
+  image: ${COFORMS_SERVER_IMAGE:-coforms:local}
+  environment: &environment
+    COFORMS_CONFIG: /tmp/coforms.toml
+    COFORMS_IDENTITY_PROVIDER: demo
+    COFORMS_DEMO_KEY: ${COFORMS_DEMO_KEY:-}
+    COFORMS_DATABASE_URL: postgres://coforms:coforms@postgres:5432/coforms
+    COFORMS_HTTP_ADDR: 0.0.0.0:8080
+    COFORMS_PUBLIC_URL: ${COFORMS_PUBLIC_URL:-http://localhost:8080}
+    COFORMS_SESSION_IDLE_MINUTES: ${COFORMS_SESSION_IDLE_MINUTES:-720}
+    COFORMS_SMTP_URL: ${COFORMS_SMTP_URL:-}
+    COFORMS_MAIL_FROM: ${COFORMS_MAIL_FROM:-coforms@localhost}
+    NODE_OPTIONS: --max-old-space-size=256
+  networks:
+    - demo
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_USER: coforms
+      POSTGRES_PASSWORD: coforms
+      POSTGRES_DB: coforms
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+    healthcheck:
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U coforms -d coforms"]
+    networks:
+      - demo
+
+  setup:
+    # Migrate, create the administrator and load the demo organization. A
+    # second run finds them and changes nothing.
+    <<: *coforms
+    restart: "no"
+    mem_limit: 384m
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        node dist/cli/main.js init --no-serve --admin-email admin@example.com
+        && node dist/cli/main.js seed demo
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  server:
+    <<: *coforms
+    restart: unless-stopped
+    mem_limit: 384m
+    command: ["serve"]
+    ports:
+      - "127.0.0.1:${COFORMS_HTTP_PORT:-8080}:8080"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/readyz"]
+
+  worker:
+    <<: *coforms
+    restart: unless-stopped
+    mem_limit: 256m
+    command: ["worker"]
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    profiles: ["mail"]
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+    networks:
+      - demo
+
+volumes:
+  demo-data:
+
+networks:
+  demo:

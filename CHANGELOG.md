@@ -46,6 +46,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Changed
 
 - `coforms instance start` gives a submission a random id instead of a time-ordered one, so its short number differs from the others of the same hour (#292, DX-3).
+### Added
+
+- CoForms runs without Keycloak for an evaluation: `docker compose -f deploy/compose.demo.yaml up` starts PostgreSQL and CoForms with the demo organization, the sign-in page lists the demo people and one tap acts as one of them, `coforms login --as <person>` does the same from the terminal, and `COFORMS_DEMO_KEY` keeps a public demo closed. A database belongs to the first identity provider that used it (#291, ID-7, A3, A4).
+
+### Changed
+
+- `coforms worker` waits for the migrations of the store before it starts (#291, DE-3).
 
 ## [0.1.0] - 2026-12-23
 
