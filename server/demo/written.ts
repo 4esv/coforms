@@ -679,6 +679,35 @@ const travel: readonly Story[] = [
     ],
   },
   {
+    name: 'a short course',
+    flow: 'travel',
+    by: 'paul',
+    at: [14, '10:36'],
+    values: (x) => ({
+      trip: 'Digital collections training',
+      department: 'History',
+      destination: 'Granger',
+      region: 'In state',
+      departs: x.date(-6),
+      returns: x.date(-5),
+      purpose: 'Cataloging standard for the digitized newspaper collection.',
+      airfare: 85,
+      lodging: 118,
+      meals: 92,
+      registration: 310,
+      total: 605,
+      payment: 'University travel card',
+      fund_type: 'Department operating budget',
+      cost_center: '30-5340',
+    }),
+    acts: [
+      submit([14, '10:49']),
+      ...decide('eleanor', [13, '11:15'], 'approve', {
+        comment: 'The library covers the course material.',
+      }),
+    ],
+  },
+  {
     name: 'approved and finished',
     flow: 'travel',
     by: 'samuel',
@@ -991,6 +1020,26 @@ const accessRequests: readonly Story[] = [
         { private: true }
       ),
     ],
+  },
+  {
+    name: 'the administrator asks too',
+    flow: 'access',
+    by: 'eric',
+    at: [2, '13:12'],
+    values: (x) => ({
+      summary: 'Read access to the position records for form integration',
+      access_for: x.id('eric'),
+      department: 'Enterprise Applications',
+      system: 'Human resources system',
+      access_level: 'Read only',
+      data_owner: x.id('patricia'),
+      business_need:
+        'The position request form will show the current incumbent. The connector reads four fields and no salary data.',
+      classification: 'Confidential',
+      duration: 'Permanent',
+      training_complete: true,
+    }),
+    acts: [submit([2, '13:24'])],
   },
   {
     name: 'escalated to the CISO',

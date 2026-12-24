@@ -317,7 +317,7 @@ test('VT-8 three people talk on a submission, and only the right ones hear a pri
     instanceId,
     `@${manager.name} the limit is 300.`,
     '--about',
-    'step:manager',
+    'step:manager_approval',
     '--private',
   ])
   expect(written.stdout + written.stderr).toContain(`${manager.name} gets an email`)
@@ -333,12 +333,12 @@ test('VT-8 three people talk on a submission, and only the right ones hear a pri
 }, 120_000)
 
 test('VT-8 I8 an administrator does not read what the others said about their own submission', async () => {
-  const admin = await Visitor.as('Robert Lindqvist')
+  const admin = await Visitor.as('Eric Halvorsen')
   const list = await admin.get<{ items: Submission[] }>('/api/v1/instances?starter=me')
   const own = list.body.items.find(
     (item) => item.state === 'waiting' || item.state === 'in-progress'
   )
-  if (own === undefined) throw new Error('Dilys has nothing under way')
+  if (own === undefined) throw new Error('Eric has nothing under way')
   const person = own.holder ?? own.assignees[0]
   const decider = await Visitor.as(person.displayName)
   await say(decider, {

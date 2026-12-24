@@ -9,7 +9,7 @@ CoForms is a self-hosted system for forms that go through several people: a requ
 
 ## Try it
 
-The demo needs Docker. It is a made-up museum with 13 people, seven forms and about 50 submissions, and it has no passwords: you choose a person and act as them.
+The demo needs Docker. It is a made-up university with 48 people, ten forms and about 385 submissions, and it has no passwords: you choose a person and act as them.
 
 ```sh
 git clone https://github.com/4esv/coforms.git

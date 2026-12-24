@@ -51,4 +51,4 @@ COFORMS_SMTP_URL=smtp://mailpit:1025 \
   docker compose -f deploy/compose.demo.yaml --profile mail up -d --wait
 ```
 
-The emails of the six weeks before are marked `suppressed` and are never sent.
+The emails of the six months before are marked `suppressed` and are never sent.

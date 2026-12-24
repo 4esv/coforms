@@ -42,17 +42,18 @@ From a second terminal:
 make seed
 ```
 
-This runs `coforms seed demo --profile organization`. It loads the Merrowbank Science Museum, which is made up: 13 people with managers, four teams, two directory groups, seven published flows and about fifty submissions from the last six weeks. It prints each address with its generated password, and the URL of each flow, once. CoForms stores no password; if you lose them, run `make seed-clear` and `make seed` again.
+This runs `coforms seed demo --profile organization`. It loads Harrowfield State University, which is made up: 48 people with managers, ten teams, four directory groups, ten published flows and about 385 submissions from the last six months. It prints each address with its generated password, and the URL of each flow, once. CoForms stores no password; if you lose them, run `make seed-clear` and `make seed` again.
 
 Sign in as one of these people, each in a private window, to see the same work from different sides:
 
 | Person | What waits for them |
 |---|---|
-| Kofi Mensah, technician | Equipment to hand out and take back, and a report that is late |
-| Beatriz Navarro, finance | A trip over the limit and a purchase that a colleague gave her |
-| Hana Watabe, curator | The exhibit committee, and a proposal of her own that is still a draft |
-| Dilys Morgan, office manager | A travel request that found no approver, because the director has no manager |
-| Ingrid Solheim, director | A purchase that passed its deadline and an accident to sign off |
+| Monica Alvarez, department administrator | Requests of every kind, two of them returned for changes, and a draft |
+| Diane Kaplan, department chair | Purchases, trips and access requests that wait for her approval |
+| James Caldwell, procurement officer | The procurement queue, with requests that he has taken |
+| Robert Lindqvist, director of finance | Purchases and contracts to sign, and two committees |
+| Priya Natarajan, security analyst | Reviews of access requests, vendors and contracts |
+| Eric Halvorsen, platform administrator | Every form and its builder, the teams and the grants |
 
 The history went through the same engine as your own work, so the timelines, the send backs, the takeovers and the late tasks are real records. Its emails are marked `suppressed` and are never sent. Times fall in working hours of the time zone of the command; set `TZ`, for example `TZ=Europe/Oslo make seed`, for another one.
 

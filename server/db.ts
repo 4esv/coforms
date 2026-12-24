@@ -1756,13 +1756,14 @@ const ROUND_TYPES: ReadonlySet<string> = new Set([
 async function projectRound(client: PoolClient, event: Event): Promise<void> {
   const instanceId = event.payload.instanceId
   if (typeof instanceId !== 'string') return
-  const current = await client.query<{ current_step: string | null }>(
-    'select current_step from instances where id = $1',
+  const current = await client.query<{ current_step: string | null; hash: string }>(
+    'select current_step, definition_version as hash from instances where id = $1',
     [instanceId]
   )
-  const step = current.rows[0]?.current_step
-  if (step === null || step === undefined) return
-  if (groupCompletionOf(await stepOfInstance(client, instanceId, step)) === undefined) return
+  const [row] = current.rows
+  const step = row?.current_step
+  if (row === undefined || step === null || step === undefined) return
+  if (groupCompletionOf(await stepOfVersion(client, row.hash, step)) === undefined) return
   const instance = instanceOf(await readInstanceLog(client, instanceId, event.seq), instanceId)
   const round = instance === undefined ? undefined : currentRound(instance)
   if (instance === undefined || round === undefined) return
@@ -2841,7 +2842,15 @@ async function stepOfInstance(
     [instanceId]
   )
   const hash = pinned.rows[0]?.hash
-  if (hash === undefined) return undefined
+  return hash === undefined ? undefined : stepOfVersion(client, hash, step)
+}
+
+/** One step of a published version, by the content hash of the version. */
+async function stepOfVersion(
+  client: PoolClient,
+  hash: string,
+  step: string
+): Promise<FlowStep | undefined> {
   let steps = stepsByHash.get(hash)
   if (steps === undefined) {
     const result = await client.query<{ definition: unknown }>(
@@ -2850,7 +2859,7 @@ async function stepOfInstance(
     )
     const row = result.rows[0]
     if (row === undefined) return undefined
-    steps = readStoredDefinition(row.definition, `instance ${instanceId}`).steps
+    steps = readStoredDefinition(row.definition, `version ${hash}`).steps
     if (stepsByHash.size >= HELD_DEFINITIONS) stepsByHash.clear()
     stepsByHash.set(hash, steps)
   }

@@ -23,8 +23,8 @@ import {
 } from './parts.js'
 
 /** Up to this amount the manager's approval is enough. The first version had a lower limit. */
-export const TRAVEL_LIMIT = 2500
-export const FIRST_TRAVEL_LIMIT = 1500
+export const TRAVEL_LIMIT = 2000
+export const FIRST_TRAVEL_LIMIT = 1000
 
 const trip: Section = {
   key: 'trip',

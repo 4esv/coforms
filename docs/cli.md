@@ -22,7 +22,7 @@ These read the configuration file, the `COFORMS_*` environment and the flags; a 
 | `coforms admin deprovision <user-id>` | Deprovisions a directory user through the server: the account is disabled and the tasks the person holds return to the pool. Sign in first. |
 | `coforms admin backup --out <file>` | Writes the log and the operational state beside it to one file. |
 | `coforms admin restore <file> [--database-url <url>]` | Loads a backup into an empty store and rebuilds the projections. |
-| `coforms seed demo [--profile story\|organization]` | Loads a demo and prints its credentials once. `story` (the default) has the six people and the one flow of the golden paths, for scripts and tests. `organization` is a made-up museum with 13 people, seven flows and six weeks of submissions. A second run changes nothing. |
+| `coforms seed demo [--profile story\|organization]` | Loads a demo and prints its credentials once. `story` (the default) has the six people and the one flow of the golden paths, for scripts and tests. `organization` is a made-up university with 48 people, ten flows and six months of submissions. A second run changes nothing. |
 | `coforms seed clear --yes` | Removes only the records the seed created. |
 | `coforms doctor` | Reports the version and checks the configuration, the session key, the database, the identity provider and email. |
 | `coforms version` | Prints `coforms <version>`. |

@@ -46,8 +46,16 @@ const cast: Cast = {
 /** A Wednesday afternoon. */
 const NOW = Date.UTC(2027, 2, 10, 15, 30)
 
-function replay(options: Partial<ReplayInput> = {}): Replay {
-  return replayHistory({ users, addresses, groups, seed: 'test', now: NOW, ...options })
+const make = (options: Partial<ReplayInput> = {}): Replay =>
+  replayHistory({ users, addresses, groups, seed: 'test', now: NOW, ...options })
+
+let known: Replay | undefined
+
+/** The history of the tests, made once, or one with other options. */
+function replay(options?: Partial<ReplayInput>): Replay {
+  if (options !== undefined) return make(options)
+  known ??= make()
+  return known
 }
 
 test('#295 DE-4 every person has a manager in the university, except the president', () => {
@@ -183,9 +191,9 @@ test('DE-4 each person that a visitor can start as has work of their own', () =>
 })
 
 test('#295 I6 the same seed and time give the same operations, another seed does not', () => {
-  expect(replay().operations).toEqual(replay().operations)
+  expect(make().operations).toEqual(replay().operations)
   expect(replay({ seed: 'other' }).operations[0].id).not.toBe(replay().operations[0].id)
-})
+}, 30_000)
 
 test('#295 SE-3 SE-4 no timer of the past is left for the worker, whatever the day', () => {
   for (let hours = 0; hours < 8 * 24; hours += 25) {
