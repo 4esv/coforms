@@ -55,11 +55,17 @@ DE-4 gives a fresh installation a test organization that can be used end to
 end and removed again:
 
 ```sh
-make seed        # coforms seed demo
+make seed        # coforms seed demo --profile organization
 make seed-clear  # coforms seed clear --yes
 ```
 
-`make seed` creates six demo users in the configured Keycloak realm, the
+`make seed` loads the demo organization that `docs/quick-setup.md` describes:
+13 people, four teams, two groups, seven flows and about fifty submissions with
+a history. A first run uses plain names (`travel-request`); a run after a clear
+adds `-2`, `-3` and so on, because the log keeps the cleared names.
+
+`coforms seed demo` without a profile loads the small `story` demo that the
+integration suite uses. It creates six demo users in the configured Keycloak realm, the
 `registrar-office-<run>` and `chairs-<run>` teams, their grants, a published
 `demo-course-overload-<run>` flow and four in-flight instances at the request,
 advisor and registrar steps plus one done instance. It prints each demo email,
@@ -77,7 +83,8 @@ instance read and the inbox exclude a cleared demo; `GET /api/v1/log` and
 
 `coforms seed demo --config <path> --json` prints the same credentials as one
 JSON object. A second run reports the live profile and changes nothing; after a
-clear it starts a new run with fresh ids, emails, team names and flow slug.
+clear it starts a new run with fresh ids, emails, team names and flow slug. One
+demo is live at a time, whichever profile it has.
 
 ## Bare metal
 

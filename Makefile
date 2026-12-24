@@ -98,10 +98,10 @@ doctor:
 	pnpm exec node --experimental-strip-types cli/main.ts doctor \
 		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}"
 
-# The demo organization of DE-4: six users, two teams, their grants, a
-# published flow and four in-flight instances. The passwords are printed once.
+# The demo organization of DE-4: a made-up museum with 13 people, seven flows
+# and six weeks of submissions. The passwords are printed once.
 seed:
-	pnpm exec node --experimental-strip-types cli/main.ts seed demo \
+	pnpm exec node --experimental-strip-types cli/main.ts seed demo --profile organization \
 		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}"
 
 # Remove only the records that `make seed` marked. The log keeps its events
