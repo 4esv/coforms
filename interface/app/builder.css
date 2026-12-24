@@ -154,6 +154,7 @@
 /* ---- The steps ---------------------------------------------------------- */
 
 .b-strip {
+  position: relative;
   display: flex;
   align-items: stretch;
   margin: 0;
@@ -374,6 +375,7 @@
 }
 
 .b-star {
+  margin-left: -14px;
   padding-top: 8px;
   font-weight: 650;
   color: var(--error);
@@ -794,6 +796,7 @@
 /* On a phone the settings are a sheet; the form stays in view above it. */
 @media (max-width: 899px) {
   .b-wide,
+  .menu-item.b-wide,
   .b-preview-open {
     display: none;
   }

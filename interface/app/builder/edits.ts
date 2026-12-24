@@ -373,6 +373,31 @@ function swapKey(
   }
 }
 
+/** The fields that a condition reads, as far as the builder can tell. */
+export function readsOf(condition: Condition | undefined): readonly string[] {
+  switch (condition?.kind) {
+    case 'compare':
+      return [condition.left]
+    case 'group':
+      return condition.items.flatMap(readsOf)
+    case 'not':
+      return readsOf(condition.item)
+    default:
+      return []
+  }
+}
+
+/** The fields a skip condition reads that a person may leave empty: without an answer the engine cannot decide. */
+export function unsureReads(
+  model: BuilderModel,
+  condition: Condition | undefined
+): readonly BuilderField[] {
+  const keys = new Set(readsOf(condition))
+  return model.steps
+    .flatMap((step) => step.fields)
+    .filter((field) => keys.has(field.key) && !field.required)
+}
+
 function renamed(condition: Condition, key: string, next: string): Condition {
   switch (condition.kind) {
     case 'compare':

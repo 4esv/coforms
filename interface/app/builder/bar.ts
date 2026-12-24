@@ -141,7 +141,7 @@ function renderCommands(builder: Builder): HTMLElement {
       'button',
       {
         type: 'button',
-        class: `menu-item${narrow ? ' b-narrow' : ''}`,
+        class: `menu-item${narrow ? ' b-narrow' : key === 'keys' ? ' b-wide' : ''}`,
         key,
         role: 'menuitem',
         disabled,

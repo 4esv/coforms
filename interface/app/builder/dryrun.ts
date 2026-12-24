@@ -7,7 +7,7 @@
 import { type DryRunIntent, type DryRunResult, dryRunFlow } from '../../client/client.js'
 import { ply } from '../ui.js'
 import { el, press } from './dom.js'
-import { fieldLabels, fieldName, wordsOf } from './edits.js'
+import { fieldLabels, fieldName, readsOf, wordsOf } from './edits.js'
 import { type BuilderField, conditionOf, conditionText, optionList, splitList } from './model.js'
 import { type Builder, input, messageOf, nameOf, row, select, targetWords } from './state.js'
 
@@ -165,8 +165,9 @@ function advanceOf(text: string): number {
 async function run(builder: Builder): Promise<void> {
   const { dry } = builder
   const data: Record<string, unknown> = {}
+  const read = new Set(builder.model.steps.flatMap((step) => readsOf(step.skipWhen)))
   for (const field of builder.model.steps[0]?.fields ?? []) {
-    if (field.required && (dry.data.get(field.key) ?? '') === '') {
+    if ((field.required || read.has(field.key)) && (dry.data.get(field.key) ?? '') === '') {
       // The engine asks for these, so a run starts from an example that shows in the panel.
       const example = exampleOf(builder, field)
       if (example !== undefined) dry.data.set(field.key, example)

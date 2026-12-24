@@ -207,6 +207,7 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
       // is edited in place first, and its settings open with a button.
       if (tab === 'step' && !other && builder.preview === undefined) builder.sheet = true
       render()
+      if (other) showSheet()
     },
     render: (mine) => render(mine),
     undo: () => reverse(history.undo(sync.view())),
@@ -216,6 +217,15 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
   }
   builder.step = builder.model.steps[0]?.key ?? ''
   ready = true
+
+  /** Bring the sheet of the step into view in the row, without moving the page. */
+  function showSheet(): void {
+    const strip = host.querySelector<HTMLElement>('[data-strip]')
+    const sheet = strip?.querySelector<HTMLElement>('.is-current')
+    if (!strip || !sheet) return
+    const left = sheet.offsetLeft - (strip.clientWidth - sheet.offsetWidth) / 2
+    strip.scrollTo?.({ left, behavior: 'smooth' })
+  }
 
   function reverse(step: ReturnType<typeof history.undo>): void {
     if (step === undefined) return
