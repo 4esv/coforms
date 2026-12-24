@@ -104,9 +104,14 @@ export function SignInPage(): ReactNode {
       title="Sign in"
       organization={organization}
       description={
-        leads === undefined
-          ? `Use your ${organization === '' ? 'organization' : organization} account.`
-          : `Use your ${organization === '' ? 'organization' : organization} account to open ${leads}.`
+        leads === undefined ? (
+          `Use your ${organization === '' ? 'organization' : organization} account.`
+        ) : (
+          <>
+            {`Use your ${organization === '' ? 'organization' : organization} account to open `}
+            <span className={css.whole}>{leads}</span>.
+          </>
+        )
       }
     >
       <div className={css.form}>

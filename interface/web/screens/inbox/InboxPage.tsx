@@ -183,6 +183,7 @@ function Work(props: {
   /* ---- A decision and the way back ---- */
 
   const undo = useRef<(() => Promise<void>) | undefined>(undefined)
+  const [undoable, setUndoable] = useState(false)
   const onDecided = (done: Decided): void => {
     const id = done.instanceId
     const next = followingOf(order, id)
@@ -196,6 +197,7 @@ function Work(props: {
         ? undefined
         : async () => {
             undo.current = undefined
+            setUndoable(false)
             const problem = await back()
             if (problem !== undefined) {
               toast({ uniqueID: 'inbox', body: problem.message, type: 'error' })
@@ -206,6 +208,7 @@ function Work(props: {
             goTo(id)
             toast({ uniqueID: 'inbox', body: `${done.number} is back with you` })
           }
+    setUndoable(back !== undefined)
     toast({
       uniqueID: 'inbox',
       collisionBehavior: 'overwrite',
@@ -235,13 +238,16 @@ function Work(props: {
   useShortcut({ keys: 'e', label: 'Skip to the next', group: 'Inbox' }, () => move(1), {
     when: list,
   })
-  useShortcut({ keys: 'u', label: 'Undo the last decision', group: 'Inbox' }, () => {
-    void undo.current?.()
-  })
+  useShortcut(
+    { keys: 'u', label: 'Undo the last decision', group: 'Inbox' },
+    () => void undo.current?.(),
+    { when: undoable }
+  )
   useShortcut(
     { keys: 'Escape', label: 'Back to the list', group: 'Inbox' },
     () => selected !== undefined && focusRow(selected),
-    { when: list && !phone }
+    // Also out of an answer that the reader began to write.
+    { when: list && !phone, inFields: true }
   )
 
   /* ---- Read and unread ---- */

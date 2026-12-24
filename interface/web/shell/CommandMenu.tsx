@@ -25,11 +25,14 @@ import {
   FormIcon,
   KeyboardIcon,
   PeopleIcon,
+  PersonIcon,
   PlusIcon,
+  PrintIcon,
   RequestsIcon,
   SettingsIcon,
   SignOutIcon,
   ThemeIcon,
+  UndoIcon,
 } from '../ui/icons.js'
 import { StatusText } from '../ui/status.js'
 import { useThemeChoice } from './AccountMenu.js'
@@ -40,7 +43,7 @@ import css from './shell.module.css'
 interface Found {
   readonly group: string
   readonly run: () => void
-  readonly icon: ComponentType<SVGProps<SVGSVGElement>>
+  readonly icon: ComponentType<SVGProps<SVGSVGElement>> | 'check' | 'close'
   readonly number?: string
   readonly note?: string
   readonly status?: StatusWords
@@ -49,6 +52,7 @@ interface Found {
 type Item = SearchableItem<Found> & { readonly words?: string }
 
 const SHOWN = 8
+const TOP = { position: { top: 'min(12vh, 96px)' } }
 
 const FOUND: Readonly<Record<string, StatusWords>> = {
   draft: STATUS.draft,
@@ -92,7 +96,9 @@ export function CommandMenu(props: {
   const here = useOpenRequest()
   const [asked, setAsked] = useState('')
   const [failed, setFailed] = useState(false)
-  const [deciding, setDeciding] = useState<Shortcut | undefined>(undefined)
+  const [deciding, setDeciding] = useState<
+    { readonly shortcut: Shortcut; readonly view: InstanceView | undefined } | undefined
+  >(undefined)
   const text = useRef('')
   const known = useMemo(() => new Map<string, Found>(), [])
   const { can, signOut } = session
@@ -169,8 +175,9 @@ export function CommandMenu(props: {
         words: shortcut.label,
         auxiliaryData: {
           group: view === undefined ? 'On this page' : `On this page: ${view.number}`,
-          run: () => (shortcut.keys === 'a' ? setDeciding(shortcut) : runShortcut(shortcut)),
-          icon: RequestsIcon,
+          run: () =>
+            shortcut.keys === 'a' ? setDeciding({ shortcut, view }) : runShortcut(shortcut),
+          icon: ACT_ICONS[shortcut.keys] ?? KeyboardIcon,
           keys: shortcut.keys,
           ...(view === undefined ? {} : { number: view.number }),
         },
@@ -292,6 +299,8 @@ export function CommandMenu(props: {
         isOpen={props.open}
         onOpenChange={(open) => !open && props.onClose()}
         label="Search and go to"
+        // It passes on to the dialog: the field stays where it is while the results change.
+        {...(TOP as object)}
         searchSource={source}
         input={<CommandPaletteInput placeholder="Search requests, forms and people" />}
         emptySearchText={
@@ -299,24 +308,24 @@ export function CommandMenu(props: {
             <strong>{`No results for “${asked}”`}</strong>
             <span>
               {failed
-                ? 'Search is not available. Only pages and actions were searched.'
+                ? 'Only the pages and the actions were searched.'
                 : 'Search looks at request numbers, subjects, requesters, forms and people.'}
             </span>
           </span>
         }
         footer={
           <CommandPaletteFooter>
-            <span className={css.hint}>
+            <span className={`${css.hint} ${css.keysHint}`}>
               <Kbd keys="up" />
               <Kbd keys="down" /> Move
             </span>
-            <span className={css.hint}>
+            <span className={`${css.hint} ${css.keysHint}`}>
               <Kbd keys="enter" /> Open
             </span>
-            <span className={css.hint}>
+            <span className={`${css.hint} ${css.keysHint}`}>
               <Kbd keys=">" /> Actions only
             </span>
-            <span className={css.hint}>
+            <span className={`${css.hint} ${css.keysHint}`}>
               <Kbd keys="escape" /> Close
             </span>
             {failed ? <span role="status">Search is not available</span> : null}
@@ -365,11 +374,11 @@ export function CommandMenu(props: {
       />
       <Confirm
         open={deciding !== undefined}
-        title={`${deciding?.label ?? ''} this request`}
-        description="The decision goes to the next person. You can take it back while the request allows it."
-        actionLabel={deciding?.label ?? ''}
+        title={`${deciding?.shortcut.label ?? ''} ${deciding?.view?.number ?? 'this request'}`}
+        description={deciding?.view?.subject ?? ''}
+        actionLabel={deciding?.shortcut.label ?? ''}
         destructive={false}
-        onAction={() => deciding !== undefined && runShortcut(deciding)}
+        onAction={() => deciding !== undefined && runShortcut(deciding.shortcut)}
         onClose={() => setDeciding(undefined)}
       />
     </>
@@ -379,6 +388,15 @@ export function CommandMenu(props: {
 /** A request that was open is in the cache; one that may not be read any more is left out. */
 const viewOf = (id: string): Promise<InstanceView | undefined> =>
   readOnce(['request', id, 'view'], () => readInstance(id)).catch(() => undefined)
+
+const ACT_ICONS: Readonly<Record<string, Found['icon']>> = {
+  a: 'check',
+  r: UndoIcon,
+  x: 'close',
+  c: PersonIcon,
+  u: UndoIcon,
+  p: PrintIcon,
+}
 
 const GO_KEYS: Readonly<Record<string, string>> = {
   [to.inbox()]: 'g i',

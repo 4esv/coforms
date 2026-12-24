@@ -6,8 +6,11 @@
   padding-block: var(--spacing-1) var(--spacing-3);
 }
 
-.tools > :last-child:not(:first-child) {
-  margin-inline-start: auto;
+/* The words of a quiet selector start on the line of the rows. */
+@media (width >= 768px) {
+  .tools {
+    margin-inline-start: calc(-1 * var(--spacing-3));
+  }
 }
 
 .day {
@@ -136,6 +139,18 @@
   position: relative;
   min-block-size: 28px;
   margin-block-start: -4px;
+}
+
+/* Quiet until the pointer or the focus is at the row; a finger has no pointer. */
+@media (hover: hover) {
+  .act {
+    opacity: 0;
+  }
+
+  .row:hover .act,
+  .act:focus-within {
+    opacity: 1;
+  }
 }
 
 .more {

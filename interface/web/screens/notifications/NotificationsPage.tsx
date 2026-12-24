@@ -19,6 +19,7 @@ import { ViewTabs } from '../../ui/filters.js'
 import { SettingsIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, Page, PageHeader, TextSkeleton } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
+import { usePhone } from '../../ui/table.js'
 import { NoteRow } from './NoteRow.js'
 import css from './notifications.module.css'
 
@@ -30,6 +31,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
     unread: search.get('show') === 'unread',
     kind: NOTIFICATION_KINDS.find((entry) => entry.value === search.get('kind'))?.value ?? '',
   }
+  const phone = usePhone()
   const list = useNotifications(filter, PAGE)
   const unread = list.data?.unread ?? 0
   const newest = list.data?.items[0]?.seq
@@ -45,6 +47,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
                 label="Notification settings"
                 variant="ghost"
                 icon={<Icon icon={SettingsIcon} size="sm" />}
+                isIconOnly={phone}
                 href={to.preferences()}
               />
               {unread === 0 || newest === undefined ? null : (
@@ -152,7 +155,7 @@ function Days(props: {
           <ul className={css.rows}>
             {day.items.map((note) => (
               <li key={note.id}>
-                <NoteRow note={note} />
+                <NoteRow note={note} dated />
               </li>
             ))}
           </ul>
