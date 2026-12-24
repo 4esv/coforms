@@ -5,6 +5,8 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { parse } from 'yaml'
 import type { FileValue } from '../engine/files.js'
 import type { AccessCheck, InstanceView } from '../interface/client/client.js'
+import { createPool, rebuild } from '../server/db.js'
+import { readRequests } from '../server/requests.js'
 import { queryDatabase } from './config.js'
 import { type Demo, type DemoPerson, startDemo } from './demo.js'
 
@@ -149,4 +151,32 @@ test('FM-8 ADR 0031 a content that somebody changed in the store opens for nobod
   expect(answer.status).toBe(500)
   expect(await answer.json()).toMatchObject({ code: 'file-damaged' })
   expect((await priya.get<InstanceView>(`/instances/${id}`)).values.quotations).toEqual(file)
+})
+
+test('ADR 0026 I4 a start of the version before gets its number, in the order of the log', async () => {
+  const priya = await demo.person('Priya Natarajan')
+  const pool = createPool(demo.databaseUrl)
+  const numbers = () =>
+    queryDatabase(demo.databaseUrl, 'select instance_id, number from request_numbers order by 2')
+  try {
+    // During an upgrade a server that knows no numbers still starts requests.
+    const missed = [await draftOf(priya), await draftOf(priya)]
+    const before = numbers()
+    queryDatabase(
+      demo.databaseUrl,
+      `delete from request_numbers where instance_id in ('${missed.join("','")}')`
+    )
+    await draftOf(priya)
+    expect(numbers().slice(0, -1)).toEqual(before)
+    // The next read finds one that nothing followed yet.
+    const last = await draftOf(priya)
+    const held = numbers()
+    queryDatabase(demo.databaseUrl, `delete from request_numbers where instance_id = '${last}'`)
+    expect((await readRequests(pool)).get(last)?.number).toMatch(/^REQ-\d+$/)
+    expect(numbers()).toEqual(held)
+    await rebuild(pool)
+    expect(numbers()).toEqual(held)
+  } finally {
+    await pool.end()
+  }
 })

@@ -25,7 +25,13 @@ import {
 import { fold } from '../engine/search.js'
 import { mayRead, type StatusContext } from '../engine/status.js'
 import { ACTED } from '../engine/visibility.js'
-import { boardVersionKey, type Principal, readBoardVersions, readLog } from './db.js'
+import {
+  boardVersionKey,
+  numberMissedStarts,
+  type Principal,
+  readBoardVersions,
+  readLog,
+} from './db.js'
 import { type Reader, readerOf } from './reader.js'
 
 /** One request as the projections hold it. */
@@ -258,7 +264,7 @@ async function refresh(pool: Pool, state: Held): Promise<ReadonlyMap<string, str
     readPeople(pool, state.names.seq),
     pool.query<{ slug: string; title: string | null }>('select slug, title from flows'),
   ])
-  takeInstances(state, instances)
+  takeInstances(state, await numbered(pool, instances))
   takeTasks(state, tasks)
   takeActed(state, acted)
   takePeople(state, people)
@@ -270,7 +276,7 @@ async function refresh(pool: Pool, state: Held): Promise<ReadonlyMap<string, str
   state.head = now && { seq: Number(now.seq), operationId: now.operation_id }
   if (another || state.requests.rows.size !== (now?.requests ?? 0)) {
     Object.assign(state, nothingHeld())
-    takeInstances(state, await readInstances(pool, -1))
+    takeInstances(state, await numbered(pool, await readInstances(pool, -1)))
     takeTasks(state, await readTasks(pool, -1))
     takeActed(state, await readActed(pool, -1))
     takePeople(state, await readPeople(pool, -1))
@@ -296,6 +302,21 @@ async function readInstances(pool: Pool, after: number): Promise<readonly Instan
     [after]
   )
   return result.rows
+}
+
+/** The rows with a number each: a server of the version before may still start requests without one. */
+async function numbered(pool: Pool, rows: readonly InstanceRow[]): Promise<readonly InstanceRow[]> {
+  const missed = rows.filter(({ number }) => number === null)
+  if (missed.length === 0) return rows
+  await numberMissedStarts(pool)
+  const numbers = await readNumbers(
+    pool,
+    missed.map(({ id }) => id)
+  )
+  return rows.map((row) => {
+    const number = numbers.get(row.id)?.replace('REQ-', '')
+    return number === undefined ? row : { ...row, number: Number(number) }
+  })
 }
 
 function takeInstances(state: Held, rows: readonly InstanceRow[]): void {

@@ -2178,12 +2178,7 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
     const start = readStart(event)
     // The number counts the starts on the log (ADR 0026). The append has the
     // log's turn, so no two starts read the same highest number.
-    await client.query(
-      `insert into request_numbers (instance_id, number, seq)
-       select $1, coalesce(max(number), 1000) + 1, $2 from request_numbers
-       on conflict (instance_id) do nothing`,
-      [start.instanceId, event.seq]
-    )
+    await numberStarts(client, event.seq)
     // A start is a private draft (ADR 0014): the row records the request form
     // as the current step and the starter, with no task row and no timer,
     // until the submit routes it.
@@ -3035,6 +3030,37 @@ async function stepOfInstance(
   )
   const hash = pinned.rows[0]?.hash
   return hash === undefined ? undefined : stepOfVersion(client, hash, step)
+}
+
+/**
+ * Give a number to every start up to a position that has none, in log order (ADR
+ * 0026). There is more than one after a server of the version before kept
+ * running through the upgrade: it starts requests and knows no numbers. They
+ * come before the next one, so a rebuild gives each the same number (I4).
+ */
+async function numberStarts(client: PoolClient, through: number): Promise<void> {
+  await client.query(
+    `with last as (
+       select coalesce(max(number), 1000) as number, coalesce(max(seq), 0) as seq
+       from (select number, seq from request_numbers order by number desc limit 1) newest
+     )
+     insert into request_numbers (instance_id, number, seq)
+     select starts.id, last.number + row_number() over (order by starts.seq), starts.seq
+     from last, lateral (
+       select e.payload->>'instanceId' as id, min(e.seq) as seq from events e
+       where e.type = $1 and e.seq > last.seq and e.seq <= $2
+         and not exists (
+           select 1 from request_numbers n where n.instance_id = e.payload->>'instanceId')
+       group by 1
+     ) starts
+     on conflict (instance_id) do nothing`,
+    [INSTANCE_STARTED, through]
+  )
+}
+
+/** Number the requests that a server of the version before started (ADR 0026). */
+export async function numberMissedStarts(pool: Pool): Promise<void> {
+  await inLogTurn(pool, (client) => numberStarts(client, Number.MAX_SAFE_INTEGER))
 }
 
 /** One step of a published version, by the content hash of the version. */
