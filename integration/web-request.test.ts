@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { InstanceView, TimelineEntry } from '../interface/client/client.js'
-import { dialog, openMenu, SHOWS } from '../tools/ui/parts.js'
+import { openMenu, SHOWS } from '../tools/ui/parts.js'
 import { type RequestScreen, requestScreen } from '../tools/ui/request.js'
 import { connected, evidence, must, openStory, type Seat, type Story } from './stage.js'
 
@@ -238,17 +238,19 @@ test('S10 AS-3 WF-5 a colleague takes over after the idle time, not before, and 
     })
     expect(claimed.status, JSON.stringify(claimed.body)).toBe(201)
 
-    // Before the idle time the engine refuses, and the reason stays in the
-    // dialog beside the words that were typed (A4).
+    // Before the idle time the menu says from when, and the engine refuses (AS-3, A9).
     await lee.screen.open(early)
     expect(await lee.screen.facts()).toContain('Step 4 of 4: Registrar')
     const menu = await openMenu(lee.page, 'More actions')
-    await menu.getByRole('menuitem', { name: 'Take over…' }).click()
-    const asked = dialog(lee.page)
-    await asked.locator('[data-takeover-reason]').fill('She is on leave')
-    await asked.getByRole('button', { name: 'Take over', exact: true }).click()
-    await asked.getByRole('alert').waitFor()
-    expect(await asked.locator('[data-takeover-reason]').inputValue()).toBe('She is on leave')
+    const later = menu.getByRole('menuitem', { name: /^Take over from / })
+    expect(await later.getAttribute('aria-disabled')).toBe('true')
+    await lee.page.keyboard.press('Escape')
+    const refused = await lee.api.act('step.taken-over@1', {
+      instanceId: early,
+      expectedVersion: (await read(lee, early)).version,
+      reason: 'She is on leave',
+    })
+    expect(refused.status).not.toBe(201)
     expect((await read(lee, early)).status.holder, 'the idle time still runs').toBe(cast.ana.id)
 
     await lee.screen.open(id)

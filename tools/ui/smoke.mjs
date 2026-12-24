@@ -108,7 +108,7 @@ async function serve() {
 }
 
 /** Every address of the interface, with an example for each parameter. */
-async function addresses(read) {
+async function addresses(read, draft) {
   const source = readFileSync(join(REPO, 'interface/web/routes.ts'), 'utf8')
   const paths = [...source.matchAll(/path: '([^']+)'/g)]
     .map(([, path]) => path)
@@ -117,12 +117,16 @@ async function addresses(read) {
   const forms = await read('/flows')
   const teams = await read('/teams').catch(() => [])
   const connectors = await read('/connectors').catch(() => [])
+  const roles = await read('/admin/roles')
   const open = requests.find((row) => row.state === 'waiting' && row.stepIndex > 1) ?? requests[0]
   const closed = requests.find((row) => row.state === 'done')
   const person = open.starter.id
   const examples = {
     '/requests/:id': [open.id, closed?.id].filter(Boolean).map((id) => ({ id })),
-    '/drafts/:id': [{ id: open.id }],
+    '/drafts/:id': [{ id: draft }],
+    '/drafts/:id/review': [{ id: draft }],
+    '/access/roles/:role': roles.slice(0, 1).map((role) => ({ role: role.key })),
+    '/preferences/:part': ['notifications', 'appearance', 'device'].map((part) => ({ part })),
     '/people/:id': [{ id: person }],
     '/groups/:id': teams[0] === undefined ? [] : [{ id: teams[0].name }],
     '/connections/:name': connectors[0] === undefined ? [] : [{ name: connectors[0].name }],
@@ -173,7 +177,22 @@ try {
       if (!answer.ok()) throw new Error(`${path}: ${answer.status()}`)
       return answer.json()
     }
-    for (const path of await addresses(read)) {
+    // A draft of the administrator, so that its two pages have something to show.
+    const { principal, csrfToken } = await read('/session')
+    const [form] = (await read('/flows')).filter((flow) => flow.mayStart === true)
+    const draft = crypto.randomUUID()
+    const started = await context.request.post(`${origin}/api/v1/operations`, {
+      data: {
+        id: crypto.randomUUID(),
+        type: 'instance.started@1',
+        at: Date.now(),
+        actor: principal.id,
+        payload: { flow: form.slug, instanceId: draft, values: {} },
+      },
+      headers: { origin, 'x-csrf-token': csrfToken },
+    })
+    if (!started.ok()) throw new Error(`a draft: ${started.status()} ${await started.text()}`)
+    for (const path of await addresses(read, draft)) {
       const page = await context.newPage()
       const say = (what) => faults.push(`${look} ${path}: ${what}`)
       page.on('pageerror', (error) => say(`exception: ${error.message}`))
@@ -223,7 +242,14 @@ try {
           })
           .slice(0, 3)
           .map((element) => (element.textContent ?? '').trim().slice(0, 40))
+        // A reader sees words: no id, no promise and no way to an older interface.
+        const text = document.body.innerText
+        const id = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/.exec(text)
         return {
+          id: id?.[0],
+          promise: /not here yet|coming soon/i.exec(text)?.[0],
+          old: document.querySelectorAll('a[href*="/classic"]').length,
+          stuck: document.querySelector('main button, main a') === null,
           first: [...document.querySelectorAll('h1')].filter(shown).length,
           titled: document.title.trim() !== '',
           refused: globalThis.__refused,
@@ -233,6 +259,10 @@ try {
       })
       if (seen.first !== 1) say(`${seen.first} headings of level 1, not one`)
       if (!seen.titled) say('no title')
+      if (seen.id !== undefined) say(`a raw id: ${seen.id}`)
+      if (seen.promise !== undefined) say(`it says "${seen.promise}"`)
+      if (seen.old > 0) say('a link to the interface before this one')
+      if (seen.stuck) say('nothing to press: no way on')
       if (seen.wide > 1) say(`the page is ${seen.wide} px too wide`)
       for (const text of seen.out) say(`out of the window: "${text}"`)
       for (const refused of new Set(seen.refused)) say(`refused by the page policy: ${refused}`)

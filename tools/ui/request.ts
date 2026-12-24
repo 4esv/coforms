@@ -14,7 +14,7 @@ const ACTIONS = {
 
 export function requestScreen(page: Page, origin: string) {
   const bar = page.locator('[data-decision]')
-  const step = (key: string): Locator => page.locator(`[data-tracker] [data-step="${key}"]`)
+  const step = (key: string): Locator => page.locator(`[data-tracker]:visible [data-step="${key}"]`)
   const event = (type: string): Locator => page.locator(`[data-timeline-type="${type}"]`)
   const outcome = (key: string): Locator => bar.locator(`[data-outcome="${key}"]`)
   const facts = page.locator('[data-status-line]')
@@ -72,12 +72,12 @@ export function requestScreen(page: Page, origin: string) {
     /** Wait until a step stands in a state of the engine's tracker (VT-2). */
     stepIs: (key: string, state: string) =>
       page
-        .locator(`[data-tracker] [data-step="${key}"][data-state="${state}"]`)
+        .locator(`[data-tracker]:visible [data-step="${key}"][data-state="${state}"]`)
         .waitFor({ timeout: SHOWS }),
     /** The states of all steps, in order. */
     steps: () =>
       page
-        .locator('[data-tracker] [data-step]')
+        .locator('[data-tracker]:visible [data-step]')
         .evaluateAll((all) =>
           all.map((one) => [one.getAttribute('data-step'), one.getAttribute('data-state')])
         ),

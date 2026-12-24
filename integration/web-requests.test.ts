@@ -60,7 +60,9 @@ const ADMIN = 'Eric Halvorsen'
 test('VT-7 A9 the list shows what the API answers, in its order, and a filter is an address', async () => {
   await people([ADMIN], async ({ page, api }) => {
     const list = requestsScreen(page, stage().origin)
-    const first = await api.get<SubmissionList>('/instances?sort=submitted&order=desc&limit=50')
+    const first = await api.get<SubmissionList>(
+      '/instances?sort=updated&order=desc&limit=50&zone=UTC'
+    )
     await list.open()
     expect(await list.ids()).toEqual(first.items.map((item) => item.id))
     expect(await list.total()).toBe(first.counts.all)
@@ -74,7 +76,7 @@ test('VT-7 A9 the list shows what the API answers, in its order, and a filter is
     await list.counts(first.counts.overdue)
     expect(new URL(page.url()).searchParams.get('view')).toBe('overdue')
     const overdue = await api.get<SubmissionList>(
-      '/instances?state=overdue&sort=due&order=asc&limit=50'
+      '/instances?state=overdue&sort=due&order=asc&limit=50&zone=UTC'
     )
     expect(await list.ids()).toEqual(overdue.items.map((item) => item.id))
 
@@ -117,12 +119,12 @@ test('VT-7 a person chooses columns and keeps a set of filters as a view', async
   await people([ADMIN], async ({ page, api }) => {
     const list = requestsScreen(page, stage().origin)
     await list.open('?status=overdue')
-    expect(await list.columns()).toContain('Requester')
-    await list.toggleColumn('Requester')
-    await expect.poll(() => list.columns(), { timeout: SHOWS }).not.toContain('Requester')
+    expect(await list.columns()).toContain('Assigned to')
+    await list.toggleColumn('Assigned to')
+    await expect.poll(() => list.columns(), { timeout: SHOWS }).not.toContain('Assigned to')
     await page.reload()
     await list.rows.first().waitFor()
-    expect(await list.columns(), 'the device keeps the choice').not.toContain('Requester')
+    expect(await list.columns(), 'the device keeps the choice').not.toContain('Assigned to')
 
     await list.saveView('Late this week')
     await list.viewNamed('Late this week').waitFor()
@@ -142,7 +144,7 @@ test('VT-7 I8 a person sees their own requests and no others', async () => {
     const list = requestsScreen(page, stage().origin)
     await list.open('?view=mine')
     const mine = await api.get<SubmissionList>(
-      '/instances?starter=me&sort=submitted&order=desc&limit=50'
+      '/instances?starter=me&sort=submitted&order=desc&limit=50&zone=UTC'
     )
     expect(mine.items.length).toBeGreaterThan(0)
     expect(await list.ids()).toEqual(mine.items.map((item) => item.id))
@@ -175,7 +177,7 @@ test('VT-7 I8 a person sees their own requests and no others', async () => {
 /** What waits for a person at a step that offers Approve, by whether it needs answers first. */
 async function approvable(api: Seat['api'], needsAnswers: boolean): Promise<readonly Submission[]> {
   const waiting = await api.get<SubmissionList>(
-    '/instances?assignee=me&state=waiting&sort=due&order=asc&limit=50'
+    '/instances?assignee=me&state=waiting&sort=due&order=asc&limit=50&zone=UTC'
   )
   const found: Submission[] = []
   for (const item of waiting.items) {
@@ -206,15 +208,16 @@ test('AS-2 one press approves several requests', async () => {
   })
 }, 120_000)
 
-test('A9 FM-4 what the engine refuses stays chosen, with the reason', async () => {
+test('A9 FM-4 a request that needs answers is not approved from the list, and the menu says why', async () => {
   await people(['James Caldwell'], async ({ page, api }) => {
     const list = requestsScreen(page, stage().origin)
     const [item] = await approvable(api, true)
     if (item === undefined) throw new Error('nothing waits for an approval with answers')
     await list.open('?view=assigned')
     await list.select(item.id)
-    await list.approveSelected()
-    await list.refused.filter({ hasText: item.number }).waitFor()
+    const approve = await list.whyNot('Approve')
+    expect(approve.disabled).toBe(true)
+    expect(approve.words.trim()).not.toBe('Approve')
     expect(await list.selected.getAttribute('data-selected')).toBe('1')
     const after = await api.get<InstanceView>(`/instances/${item.id}`)
     expect(after.status.currentStep, 'the step did not move').toBe(item.currentStep)
@@ -323,7 +326,7 @@ test('VT-7 on a phone the same requests are a list, and a decision stands at the
       await list.open('?view=assigned')
       expect(await page.getByRole('table').count()).toBe(0)
       const waiting = await api.get<SubmissionList>(
-        '/instances?assignee=me&state=waiting&sort=due&order=asc&limit=50'
+        '/instances?assignee=me&state=waiting&sort=due&order=asc&limit=50&zone=UTC'
       )
       expect(await list.ids()).toEqual(waiting.items.map((item) => item.id))
       await list.follow(waiting.items[0]?.id ?? '')

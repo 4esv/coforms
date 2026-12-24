@@ -61,10 +61,21 @@ export function requestsScreen(page: Page, origin: string) {
       const bar = page.getByRole('toolbar', { name: 'Actions on the selected rows' })
       await bar.getByRole('button', { name: 'Approve', exact: true }).click()
       if (comment !== '') await dialog(page).getByRole('textbox').first().fill(comment)
-      await dialog(page).getByRole('button', { name: 'Approve', exact: true }).click()
+      await dialog(page)
+        .getByRole('button', { name: /^Approve/ })
+        .click()
     },
-    /** What the list says about the chosen requests that the engine refused. */
-    refused: page.locator('li').filter({ hasNot: page.getByRole('link') }),
+    /** What the menu of the selection says about an action that these requests cannot take. */
+    whyNot: async (action: string) => {
+      const menu = await openMenu(page, 'More actions on the selected requests')
+      const entry = menu.getByRole('menuitem', { name: new RegExp(`^${action}`) })
+      const found = {
+        disabled: (await entry.getAttribute('aria-disabled')) === 'true',
+        words: await entry.innerText(),
+      }
+      await page.keyboard.press('Escape')
+      return found
+    },
     saveView: async (name: string) => {
       await page.locator('[data-save-view]').click()
       await dialog(page).getByRole('textbox', { name: 'Name' }).fill(name)
