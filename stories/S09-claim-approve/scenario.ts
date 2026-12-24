@@ -306,7 +306,12 @@ export const guiGolden = scenario({
       actions: [
         { click: '[data-outcome="approve"]' },
         { expectText: { selector: '[data-toast]', text: 'Approved. Undo.' } },
-        { expectText: { selector: '[data-status-line]', text: 'Done: all 4 steps completed.' } },
+        {
+          expectText: {
+            selector: '[data-status-line]',
+            text: 'Done: 3 steps completed, 1 skipped.',
+          },
+        },
       ],
     },
   ],
