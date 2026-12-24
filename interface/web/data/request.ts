@@ -81,6 +81,8 @@ function fieldsOf(definition: Readonly<Record<string, unknown>>): readonly FormF
 export interface RequestReads {
   readonly view: Query<InstanceView>
   readonly row: RequestRow | undefined
+  /** The row is on its way, so whom the step names is not known yet. */
+  readonly rowLoading: boolean
   readonly form: PublishedForm | undefined
   readonly timeline: Query<readonly TimelineEntry[]>
   readonly mail: Query<readonly MailRow[]>
@@ -130,6 +132,7 @@ export function useRequest(id: string): RequestReads {
   return {
     view,
     row: (row.data ?? undefined) as RequestRow | undefined,
+    rowLoading: row.data === undefined && row.problem === undefined,
     form: form.data,
     timeline,
     mail,

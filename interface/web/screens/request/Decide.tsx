@@ -55,6 +55,8 @@ export function Decide(props: {
   readonly decision: Decision
   readonly number: string
   readonly acting: boolean
+  /** Nobody knows yet whom the step names: a claim offered now would turn into the decision under the pointer. */
+  readonly waits: boolean
   readonly problem: Problem | undefined
   /** Who finished each step last. */
   readonly acts: ReadonlyMap<string, TimelineEntry>
@@ -140,7 +142,7 @@ export function Decide(props: {
     )
   }
   if (!decision.acts) {
-    if (!decision.mayClaim) return null
+    if (!decision.mayClaim || props.waits) return null
     return (
       <DecisionBar note={<strong>{`${step} is not assigned yet`}</strong>}>
         <Button
