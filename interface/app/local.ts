@@ -281,7 +281,11 @@ export async function openLocal(options: {
   }
 }
 
-/** The IndexedDB-backed store of the browser (ADR 0007): one object store of sealed strings. */
+/**
+ * The IndexedDB-backed store of the browser (ADR 0007): one object store of
+ * sealed strings. A browser may refuse IndexedDB, as a sandboxed frame does;
+ * the drafts and the queue then live as long as the page (RT-4).
+ */
 export function indexedDbStore(name = 'coforms-local'): KeyValueStore {
   const openDb = (): Promise<IDBDatabase> =>
     new Promise((resolve, reject) => {
@@ -309,7 +313,7 @@ export function indexedDbStore(name = 'coforms-local'): KeyValueStore {
       db.close()
     }
   }
-  return {
+  const persistent: KeyValueStore = {
     get: async (key) => {
       const value = await run<unknown>('readonly', (store) => store.get(key))
       return typeof value === 'string' ? value : undefined
@@ -327,6 +331,24 @@ export function indexedDbStore(name = 'coforms-local'): KeyValueStore {
     clear: async () => {
       await run('readwrite', (store) => store.clear())
     },
+  }
+  let chosen: Promise<KeyValueStore> | undefined
+  const store = (): Promise<KeyValueStore> => {
+    chosen ??= openDb().then(
+      (db) => {
+        db.close()
+        return persistent
+      },
+      () => memoryStore()
+    )
+    return chosen
+  }
+  return {
+    get: async (key) => (await store()).get(key),
+    set: async (key, value) => (await store()).set(key, value),
+    delete: async (key) => (await store()).delete(key),
+    keys: async () => (await store()).keys(),
+    clear: async () => (await store()).clear(),
   }
 }
 
