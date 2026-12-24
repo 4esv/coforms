@@ -21,6 +21,7 @@ import { isTsNode, tsNodeText } from './condition.js'
 import type { JsonValue } from './definition.js'
 import { fileValue } from './files.js'
 import type { InstanceView } from './instances.js'
+import { keyWords } from './labels.js'
 import { SIGNATURE_BOX, type SignatureView } from './signature.js'
 import type { TimelineEntry } from './timeline.js'
 import type { TrackerStep } from './tracker.js'
@@ -108,7 +109,9 @@ function writeHeader(document: PDFKit.PDFDocument, input: InstancePdfInput): voi
   document.fontSize(BODY_SIZE).fillColor('#333333')
   line(document, `Flow: ${input.flowSlug}`)
   line(document, `Instance: ${input.instanceId}`)
-  line(document, `Step: ${input.step}`)
+  const { tracker } = input.view
+  const label = tracker.find((step) => step.key === input.step)?.label
+  line(document, `Step: ${label === undefined ? input.step : `${label} (${input.step})`}`)
   line(document, `Actor: ${input.actor}`)
   line(document, `Date: ${dateText(input.now)}`)
   line(
@@ -134,7 +137,19 @@ function writeForm(document: PDFKit.PDFDocument, input: InstancePdfInput): void 
     document.moveDown(0.75)
     return
   }
+  const heads = new Map(
+    (input.view.sections ?? []).map(({ key, label, fields }) => [fields[0], label ?? keyWords(key)])
+  )
   for (const field of input.view.fields) {
+    const head = heads.get(field.key)
+    if (head !== undefined) {
+      document.moveDown(0.25)
+      document
+        .fontSize(HEADING_SIZE - 2)
+        .fillColor('#111111')
+        .text(ascii(head))
+      document.moveDown(0.25)
+    }
     const label = field.label ?? field.key
     document
       .fontSize(BODY_SIZE)
@@ -146,6 +161,7 @@ function writeForm(document: PDFKit.PDFDocument, input: InstancePdfInput): void 
       field.options === undefined || field.options.length === 0
         ? ''
         : ` options: ${field.options.map((option) => ascii(option)).join(', ')}`
+    if (field.help !== undefined) line(document, `  Help: ${field.help}`)
     line(document, `  Control: ${field.control}${required}${options}`)
     line(document, `  Value: ${fieldText(input.view, field)}`)
     document.moveDown(0.25)
@@ -253,7 +269,10 @@ function writeHistory(document: PDFKit.PDFDocument, input: InstancePdfInput): vo
 
 /** One tracker step: its state, holder, start and last activity (VT-2, S14). */
 function writeTrackerStep(document: PDFKit.PDFDocument, step: TrackerStep): void {
-  document.fontSize(BODY_SIZE).fillColor('#111111').text(`${step.key}: ${step.state}`)
+  document
+    .fontSize(BODY_SIZE)
+    .fillColor('#111111')
+    .text(`${ascii(step.label ?? step.key)}: ${step.state}`)
   document.fontSize(BODY_SIZE).fillColor('#333333')
   if (step.holder !== undefined) line(document, `  Holder: ${step.holder}`)
   if (step.startAt !== undefined) line(document, `  Start: ${timestampText(step.startAt)}`)

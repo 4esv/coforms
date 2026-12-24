@@ -29,6 +29,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
+import type { FlowStep } from '../engine/definition.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
 import type { Config } from './config.js'
 import { type ConnectorSecrets, callConnector, readConnectors } from './connectors.js'
@@ -239,7 +240,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       actor: string | null
       closed: 'withdrawn' | 'cancelled' | null
       due_at: string | null
-      outcomes: readonly unknown[] | null
+      form_step: Partial<FlowStep> | null
       event_type: string | null
     }>(
       `select o.id, o.effect, o.payload, o.instance_id, o.flow_slug, o.attempts,
@@ -249,10 +250,10 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
               (select max(t.fire_at) from timers t
                where t.kind = 'escalation' and t.cancelled_at is null
                  and t.instance_id = o.instance_id and t.step = o.payload->>'step') as due_at,
-              (select step.value->'outcomes'
+              (select step.value
                from flow_versions v, jsonb_array_elements(v.definition->'steps') step
                where v.slug = i.flow_slug and v.content_hash = i.definition_version
-                 and step.value->>'key' = o.payload->>'step' limit 1) as outcomes
+                 and step.value->>'key' = o.payload->>'step' limit 1) as form_step
        from outbox o
        left join principals p on p.id = o.payload->>'to'
        left join instances i on i.id = o.instance_id
@@ -310,9 +311,11 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
         ...(row.actor === null ? {} : { actor: row.actor }),
         ...(row.closed === null ? {} : { closed: row.closed }),
         ...(row.due_at === null ? {} : { dueAt: Number(row.due_at) }),
-        ...(row.outcomes === null
+        ...(row.form_step?.outcomes === undefined ? {} : { outcomes: row.form_step.outcomes }),
+        ...(row.form_step?.label === undefined ? {} : { step: row.form_step.label }),
+        ...(row.form_step?.outcomeLabels === undefined
           ? {}
-          : { outcomes: row.outcomes.filter((name) => typeof name === 'string') }),
+          : { outcomeLabels: row.form_step.outcomeLabels }),
       },
     }))
   } catch (error) {

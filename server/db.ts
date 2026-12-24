@@ -87,6 +87,9 @@ export type Principal = {
 export type FlowSummaryRow = {
   readonly slug: string
   readonly title?: string
+  /** What the form is for and the group it stands in (ADR 0032), as the newest version says. */
+  readonly description?: string
+  readonly category?: string
   readonly draftVersion: number
   readonly publishedVersion?: number
   readonly updatedAt: number
@@ -880,19 +883,27 @@ export async function listFlowSummaries(pool: Pool): Promise<readonly FlowSummar
   const result = await pool.query<{
     slug: string
     title: string | null
+    description: string | null
+    category: string | null
     draft_version: number
     published_version: number | null
     updated_at: string
   }>(
-    `select f.slug, f.title, f.draft_version, f.updated_at,
-            (select max(v.version) from flow_versions v where v.slug = f.slug) as published_version
+    `select f.slug, f.title, f.draft_version, f.updated_at, v.version as published_version,
+            coalesce(v.definition, f.draft)->>'description' as description,
+            coalesce(v.definition, f.draft)->>'category' as category
      from flows f
+     left join lateral (
+       select version, definition from flow_versions where slug = f.slug
+       order by version desc limit 1) v on true
      where f.draft is not null
      order by f.updated_at desc, f.slug asc`
   )
   return result.rows.map((row) => ({
     slug: row.slug,
     ...(row.title === null ? {} : { title: row.title }),
+    ...(row.description === null ? {} : { description: row.description }),
+    ...(row.category === null ? {} : { category: row.category }),
     draftVersion: Number(row.draft_version),
     ...(row.published_version === null ? {} : { publishedVersion: Number(row.published_version) }),
     updatedAt: Number(row.updated_at),

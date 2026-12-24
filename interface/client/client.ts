@@ -599,6 +599,9 @@ export interface InstanceView {
   readonly values: Record<string, unknown>
   readonly signatures?: readonly Signature[]
   readonly fields: readonly InstanceField[]
+  readonly stepLabel?: string
+  readonly outcomeLabels?: Readonly<Record<string, string>>
+  readonly sections?: readonly InstanceSection[]
   readonly outcomes: readonly string[]
   readonly allowedOutcomes: readonly string[]
   readonly transitions?: Transitions
@@ -655,6 +658,7 @@ export interface Note {
  */
 export interface TrackerStep {
   readonly key: string
+  readonly label?: string
   readonly state: string
   readonly holder?: ActorId
   readonly condition?: Record<string, unknown>
@@ -726,6 +730,7 @@ export interface InstanceField {
   readonly key: string
   readonly control: string
   readonly label?: string
+  readonly help?: string
   readonly statement?: string
   readonly options?: readonly string[]
 }
@@ -914,6 +919,8 @@ export interface CreateFlow {
 export interface FlowSummary {
   readonly slug: string
   readonly title?: string
+  readonly description?: string
+  readonly category?: string
   readonly draftVersion: number
   readonly publishedVersion?: number
   readonly updatedAt: number
@@ -1202,6 +1209,7 @@ export interface PersonRef {
  */
 export interface SubmissionStep {
   readonly key: string
+  readonly label?: string
   readonly state: string
 }
 
@@ -1607,6 +1615,15 @@ export interface RequestFile {
   readonly content: string
   readonly uploadedAt?: number
   readonly uploadedBy?: PersonRef
+}
+
+/**
+ * One section of the form of an instance, with the keys of its visible fields (FM-1).
+ */
+export interface InstanceSection {
+  readonly key: string
+  readonly label?: string
+  readonly fields: readonly string[]
 }
 
 export interface ClientConfig {

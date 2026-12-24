@@ -107,6 +107,7 @@ type InstanceViewField = {
   readonly key: string
   readonly control: ControlType
   readonly label?: string
+  readonly help?: string
   readonly statement?: string
   readonly options?: readonly string[]
 }
@@ -155,6 +156,16 @@ export type InstanceView = {
    * the values.
    */
   readonly fields: readonly InstanceViewField[]
+  /** What a person reads for the step of the form (ADR 0032); absent when it has no label. */
+  readonly stepLabel?: string
+  /** What a person reads for its outcomes (ADR 0032); an outcome without a label is absent. */
+  readonly outcomeLabels?: Readonly<Record<string, string>>
+  /** The sections of the form with the visible fields of each (FM-1); absent for a form of flat fields. */
+  readonly sections?: readonly {
+    readonly key: string
+    readonly label?: string
+    readonly fields: readonly string[]
+  }[]
   /** The outcomes the current step offers (AC-4, WF-2); empty when it declares none. */
   readonly outcomes: readonly string[]
   /**
@@ -377,6 +388,26 @@ export function readInstanceStep(
   return viewForStep(actor, instance, context, stepKey, resolve)
 }
 
+/** The words of a form, and the sections that still have a field to show (FM-1, FM-3, ADR 0032). */
+function labelsOf(
+  step: FlowStep | undefined,
+  visible: readonly string[]
+): Pick<InstanceView, 'stepLabel' | 'outcomeLabels' | 'sections'> {
+  if (step === undefined) return {}
+  const sections = step.sections
+    ?.map(({ key, label, fields }) => ({
+      key,
+      ...(label === undefined ? {} : { label }),
+      fields: fields.map((field) => field.key).filter((field) => visible.includes(field)),
+    }))
+    .filter(({ fields }) => fields.length > 0)
+  return {
+    ...(step.label === undefined ? {} : { stepLabel: step.label }),
+    ...(step.outcomeLabels === undefined ? {} : { outcomeLabels: step.outcomeLabels }),
+    ...(sections === undefined ? {} : { sections }),
+  }
+}
+
 /** The shared read of one step's form with the instance's status and history. */
 function viewForStep(
   actor: ActorId,
@@ -413,6 +444,7 @@ function viewForStep(
         key: field.key,
         control: field.control,
         ...(field.label === undefined ? {} : { label: field.label }),
+        ...(field.help === undefined ? {} : { help: field.help }),
         ...(field.statement === undefined ? {} : { statement: field.statement }),
         ...(field.options === undefined ? {} : { options: [...field.options] }),
       }))
@@ -443,6 +475,7 @@ function viewForStep(
     fields,
     outcomes,
     allowedOutcomes,
+    ...labelsOf(formStep, visible),
     ...(formStep?.transitions === undefined ? {} : { transitions: formStep.transitions }),
     version: current.version ?? 0,
     previousSteps: stepsBefore(context.definition, current.currentStep),
