@@ -179,19 +179,23 @@ try {
     }
     // A draft of the administrator, so that its two pages have something to show.
     const { principal, csrfToken } = await read('/session')
-    const [form] = (await read('/flows')).filter((flow) => flow.mayStart === true)
     const draft = crypto.randomUUID()
-    const started = await context.request.post(`${origin}/api/v1/operations`, {
-      data: {
-        id: crypto.randomUUID(),
-        type: 'instance.started@1',
-        at: Date.now(),
-        actor: principal.id,
-        payload: { flow: form.slug, instanceId: draft, values: {} },
-      },
-      headers: { origin, 'x-csrf-token': csrfToken },
-    })
-    if (!started.ok()) throw new Error(`a draft: ${started.status()} ${await started.text()}`)
+    let begun = false
+    for (const { slug } of await read('/flows')) {
+      const answer = await context.request.post(`${origin}/api/v1/operations`, {
+        data: {
+          id: crypto.randomUUID(),
+          type: 'instance.started@1',
+          at: Date.now(),
+          actor: principal.id,
+          payload: { flow: slug, instanceId: draft, values: {} },
+        },
+        headers: { origin, 'x-csrf-token': csrfToken },
+      })
+      begun = answer.ok()
+      if (begun) break
+    }
+    if (!begun) throw new Error('the administrator may start no form')
     for (const path of await addresses(read, draft)) {
       const page = await context.newPage()
       const say = (what) => faults.push(`${look} ${path}: ${what}`)

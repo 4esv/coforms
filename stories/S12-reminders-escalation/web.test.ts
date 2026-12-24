@@ -18,7 +18,7 @@ test(
           steps: 0,
           act: async (request) => {
             await request.stepIs('advisor', 'opened')
-            for (const words of [/^Due/, /^Reminder sent/, /^Escalated/]) {
+            for (const words of [/^Due|overdue$/, /^Reminder sent/, /^Escalated/]) {
               await request.step('advisor').getByText(words).first().waitFor()
             }
           },

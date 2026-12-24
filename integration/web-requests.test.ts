@@ -94,22 +94,20 @@ test('VT-7 A9 the list shows what the API answers, in its order, and a filter is
     await list.counts(first.counts.all)
 
     // The server sorts, the heading says how, and a reload keeps it.
-    await list.sortBy('Number')
-    await expect.poll(() => list.order('Number'), { timeout: SHOWS }).toBe('ascending')
-    const oldest = await api.get<SubmissionList>('/instances?sort=number&order=asc&limit=50')
-    await expect
-      .poll(() => list.ids(), { timeout: SHOWS })
-      .toEqual(oldest.items.map((item) => item.id))
-    await list.sortBy('Number')
-    await expect.poll(() => list.order('Number'), { timeout: SHOWS }).toBe('descending')
-    const byNumber = await api.get<SubmissionList>('/instances?sort=number&order=desc&limit=50')
-    await expect
-      .poll(() => list.ids(), { timeout: SHOWS })
-      .toEqual(byNumber.items.map((item) => item.id))
+    // A column that nobody sorted by yet begins with the newest.
+    let sorted: readonly string[] = []
+    for (const order of ['desc', 'asc'] as const) {
+      await list.sortBy('Number')
+      await expect
+        .poll(() => list.order('Number'), { timeout: SHOWS })
+        .toBe(order === 'desc' ? 'descending' : 'ascending')
+      sorted = (
+        await api.get<SubmissionList>(`/instances?sort=number&order=${order}&limit=50`)
+      ).items.map((item) => item.id)
+      await expect.poll(() => list.ids(), { timeout: SHOWS }).toEqual(sorted)
+    }
     await page.reload()
-    await expect
-      .poll(() => list.ids(), { timeout: SHOWS })
-      .toEqual(byNumber.items.map((item) => item.id))
+    await expect.poll(() => list.ids(), { timeout: SHOWS }).toEqual(sorted)
 
     expect(await list.exportAddress()).toContain('/api/v1/instances/export.csv')
   })

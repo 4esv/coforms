@@ -40,8 +40,8 @@ export function requestsScreen(page: Page, origin: string) {
     columns: async () =>
       (await page.getByRole('columnheader').allInnerTexts()).map((text) => text.trim()),
     toggleColumn: async (column: string) => {
-      const menu = await openMenu(page, 'Columns')
-      await menu.getByRole('menuitemcheckbox', { name: column, exact: true }).click()
+      await page.getByRole('button', { name: 'Columns', exact: true }).click()
+      await page.getByRole('checkbox', { name: column, exact: true }).click()
       await page.keyboard.press('Escape')
     },
 
