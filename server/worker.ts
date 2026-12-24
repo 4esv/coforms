@@ -33,7 +33,7 @@ import { SENT_OUTCOME } from '../engine/undo.js'
 import type { Config } from './config.js'
 import { type ConnectorSecrets, callConnector, readConnectors } from './connectors.js'
 import { appendOperation, createPool, fireDueTimers } from './db.js'
-import { listDirectoryGroups } from './keycloak.js'
+import { listDirectoryGroups } from './directory.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
 import { syncDirectory } from './sync.js'
 

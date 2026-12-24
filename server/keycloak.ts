@@ -23,6 +23,8 @@ export type CreateDirectoryUserInput = {
   readonly displayName: string
   /** The immutable id of the user's manager, stored as the `manager` attribute (AS-1, #267). */
   readonly managerId?: string
+  /** The job title that the demo directory shows (ID-7). Keycloak does not store it. */
+  readonly title?: string
 }
 
 /** The user attribute that names a person's manager (AS-1, #267): `manager-of:starter` resolves to it. */
@@ -127,6 +129,8 @@ export type DirectoryUser = {
   readonly groups: readonly string[]
   /** The immutable id of the user's manager, from the `manager` attribute (AS-1, #267). */
   readonly managerId?: string
+  /** The job title, in the demo directory only (ID-7). */
+  readonly title?: string
 }
 
 /** One user to create or update in the local directory (ID-6). */

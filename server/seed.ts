@@ -30,14 +30,14 @@ import {
   readSeedRecords,
   type SeedRecord,
 } from './db.js'
-import { newOperationId } from './ids.js'
 import {
   addGroupMember,
   createDirectoryGroup,
   createDirectoryUser,
   deleteDirectoryGroup,
   deleteDirectoryUser,
-} from './keycloak.js'
+} from './directory.js'
+import { newOperationId } from './ids.js'
 
 /** The profile name that every demo record carries (DE-4). */
 export const DEMO_PROFILE = 'demo'
