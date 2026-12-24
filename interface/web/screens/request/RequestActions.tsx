@@ -9,6 +9,7 @@ import { type ReactNode, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
 import type { InstanceView } from '../../../client/client.js'
 import { type Act, INTENT } from '../../lib/intents.js'
+import { navigate } from '../../lib/router.js'
 import { usePeople } from '../../lib/session.js'
 import { exactTime } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
@@ -22,8 +23,10 @@ export function RequestActions(props: {
   readonly view: InstanceView
   readonly number: string
   readonly act: Act['act']
+  /** The form again with these answers, for the person who asked. */
+  readonly again: string | undefined
 }): ReactNode {
-  const { view, number, act } = props
+  const { view, number, act, again } = props
   const { nameOf } = usePeople()
   const toast = useToast()
   const now = useNow()
@@ -74,6 +77,9 @@ export function RequestActions(props: {
           .then(() => toast({ body: 'Link copied' }))
       },
     },
+    ...(again === undefined
+      ? []
+      : [{ label: 'Copy to a new request', onClick: () => navigate(again) }]),
     ...((view.canWithdraw || view.canCancel) && open ? [{ type: 'divider' as const }] : []),
     ...(view.canWithdraw && open
       ? [{ label: 'Withdraw…', variant: 'destructive' as const, onClick: () => ask('withdraw') }]

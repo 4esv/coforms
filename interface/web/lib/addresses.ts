@@ -14,6 +14,9 @@ export const to = {
   request: (id: string): string => `/requests/${part(id)}`,
   newRequest: (form?: string): string =>
     form === undefined ? '/requests/new' : `/requests/new/${part(form)}`,
+  /** The form again, with the answers of an earlier request in it. */
+  copyRequest: (form: string, number: string): string =>
+    `/requests/new/${part(form)}?${new URLSearchParams({ from: number })}`,
   drafts: (): string => '/drafts',
   draft: (id: string): string => `/drafts/${part(id)}`,
   review: (id: string): string => `/drafts/${part(id)}/review`,

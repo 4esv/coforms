@@ -129,7 +129,7 @@ function Loaded(
   const { id, place = 'page', view, reads, done, setDone } = props
   const { row, form } = reads
   const page = place === 'page'
-  const { me } = useSession()
+  const { me, can } = useSession()
   const { nameOf } = usePeople()
   const now = useNow()
   const toast = useToast()
@@ -201,6 +201,13 @@ function Loaded(
     else setLocal(next)
     if (!narrow) setOpen(true)
   }
+  const again =
+    row !== undefined &&
+    row.starter.id === me.id &&
+    view.status.state !== 'draft' &&
+    can('instance.start', row.flowSlug)
+      ? to.copyRequest(row.flowSlug, number)
+      : undefined
   const others = present.filter((person) => person.id !== me.id)
 
   /** The decision stands: read the request again and say where it went. */
@@ -368,7 +375,7 @@ function Loaded(
                     onClick={() => setOpen(!open)}
                   />
                 )}
-                <RequestActions view={view} number={number} act={intent.act} />
+                <RequestActions view={view} number={number} act={intent.act} again={again} />
               </span>
             </div>
             <div className={css.titleLine}>
@@ -383,7 +390,9 @@ function Loaded(
             {narrow ? <div className={css.headTabs}>{tabs}</div> : null}
           </header>
         }
-        banners={<Banners view={view} act={intent} revisions={revisions} onShow={show} />}
+        banners={
+          <Banners view={view} act={intent} revisions={revisions} onShow={show} again={again} />
+        }
         side={
           narrow ? undefined : (
             <div className={css.side}>
@@ -409,8 +418,8 @@ function Loaded(
                 }}
               />
             )}
-            {/* A comment has a box of its own at the end of the screen. */}
-            {narrow && panel === 'comments' ? null : (
+            {/* On a phone a comment has a box of its own at the end of the screen. */}
+            {phone && panel === 'comments' ? null : (
               <Decide
                 view={view}
                 decision={decision}

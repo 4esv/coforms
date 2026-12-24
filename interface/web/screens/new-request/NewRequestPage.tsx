@@ -5,18 +5,21 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type InstanceView, readInstance } from '../../../client/client.js'
 import { type OpenForm, useDrafts, useOpenForm } from '../../data/drafts.js'
 import { useForms } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
-import type { ScreenProps } from '../../lib/router.js'
+import { useQuery } from '../../lib/query.js'
+import { type ScreenProps, useSearch } from '../../lib/router.js'
 import { instanceId as newInstanceId } from '../../lib/sources.js'
 import { humanize, shortDate } from '../../lib/words.js'
+import type { Values } from '../../ui/form/model.js'
 import { EmptyState, ErrorState } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { FormOfDraft } from './Form.js'
 import { FormSkeleton } from './Skeleton.js'
-import { firstAnswers, useFill, useFollow } from './useFill.js'
+import { answersAgain, firstAnswers, useFill, useFollow } from './useFill.js'
 import { useSubmitted } from './useSubmitted.js'
 
 export default function NewRequestPage({ params }: ScreenProps): ReactNode {
@@ -24,6 +27,10 @@ export default function NewRequestPage({ params }: ScreenProps): ReactNode {
   const forms = useForms()
   const form = useOpenForm(slug)
   const begun = useRef<OpenForm | undefined>(undefined)
+  const [search] = useSearch()
+  // The address loses it when the draft begins, and the page stays the same.
+  const [from] = useState(() => search.get('from'))
+  const earlier = useQuery(from === null ? null : ['request', from], () => readInstance(from ?? ''))
   const title = forms.data?.find((entry) => entry.slug === slug)?.title ?? humanize(slug)
   // From the first answer on the page keeps its form: one that is published meanwhile
   // moves the draft, not the page. Until then the newest version takes its place.
@@ -43,11 +50,16 @@ export default function NewRequestPage({ params }: ScreenProps): ReactNode {
       <ErrorState problem={form.problem} what="This form" page onRetry={() => void form.reload()} />
     )
   }
+  // Somebody starts from an earlier request: its answers stand in the form when it opens.
+  if (from !== null && earlier.data === undefined && earlier.problem === undefined) {
+    return <FormSkeleton title={title} />
+  }
   return (
     <Begin
       key={`${slug} ${shown.version}`}
       form={shown}
       title={title}
+      earlier={from === null ? undefined : earlier.data}
       onBegun={() => {
         begun.current = shown
       }}
@@ -58,6 +70,7 @@ export default function NewRequestPage({ params }: ScreenProps): ReactNode {
 function Begin(props: {
   readonly form: OpenForm
   readonly title: string
+  readonly earlier: InstanceView | undefined
   readonly onBegun: () => void
 }): ReactNode {
   const [form] = useState(props.form)
@@ -65,7 +78,13 @@ function Begin(props: {
   const fill = useFill({ instanceId, form, title: props.title, returned: false })
   const { session, now } = fill
   if (now.started) props.onBegun()
-  useState(() => session.prefill(firstAnswers(form)))
+  const { earlier } = props
+  useState(() =>
+    session.prefill({
+      ...firstAnswers(form),
+      ...(earlier === undefined ? {} : answersAgain(form, earlier.values as Values)),
+    })
+  )
   useEffect(() => {
     // The router hears of it at the next move, so the focus stays in its field.
     if (now.started) window.history.replaceState(null, '', to.draft(instanceId))
@@ -84,7 +103,19 @@ function Begin(props: {
       number={undefined}
       view={undefined}
       onSubmitted={submitted}
-      banners={now.started ? null : <Earlier slug={form.slug} />}
+      banners={
+        earlier !== undefined ? (
+          <Banner
+            container="section"
+            status="info"
+            title={`The answers come from ${earlier.number}`}
+            description="Check them, above all the dates. Files and signatures do not come with them."
+            data-copied-from={earlier.number}
+          />
+        ) : now.started ? null : (
+          <Earlier slug={form.slug} />
+        )
+      }
     />
   )
 }

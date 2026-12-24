@@ -20,6 +20,7 @@ import {
   formState,
   type SectionState,
 } from '../../ui/form/index.js'
+import type { Values } from '../../ui/form/model.js'
 import { type DraftSession, HANDLERS, type Snapshot, sessionOf } from './session.js'
 
 export interface Fill {
@@ -139,6 +140,19 @@ function withoutSignatures(state: FormState): FormState {
     fields: sections.flatMap((section) => section.fields),
     missing: state.missing.filter(plain),
   }
+}
+
+/** What a new request never takes from an earlier one: a file belongs to its request, a signature to its answers. */
+const STAYS = ['file', 'signature', 'static']
+
+/** The answers of an earlier request that this form asks again, for whoever starts from it. */
+export function answersAgain(form: OpenForm, earlier: Values): Values {
+  const asked = formState(form.definition, form.stepKey, earlier).fields.filter(
+    (field) => field.editable && !STAYS.includes(field.control)
+  )
+  return Object.fromEntries(
+    asked.flatMap(({ key }) => (earlier[key] === undefined ? [] : [[key, earlier[key]]]))
+  )
 }
 
 /** The first answers of a new form: its defaults and those of a connector. */
