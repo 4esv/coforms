@@ -132,6 +132,11 @@ export class PoolClient {
     return this
   }
 
+  /** The server hears of a lost connection this way. The database is in the same page, so it never is. */
+  once(): this {
+    return this
+  }
+
   release(): void {
     for (const listener of this.#listeners) listeners.delete(listener)
     this.#listeners.clear()
