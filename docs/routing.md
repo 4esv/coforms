@@ -1,4 +1,4 @@
-# Routing
+# Who a step goes to
 
 <!-- description: How CoForms routes a task to real, current people: target types, live resolution of groups and teams, dynamic targets, takeover policies, reminders and escalation on durable timers, and the Unroutable queue. -->
 
@@ -59,19 +59,7 @@ A push is refused when an entry names a step or an outcome that is not there, an
 
 ## Several people decide
 
-A step can need more than one decision. Set `completion` on the step:
-
-| Value | The step completes when |
-|---|---|
-| absent or `"first"` | the person who claims the task completes it |
-| `"all"` | every assignee approves |
-| `{ "count": 2 }` | two assignees approve |
-
-Nobody claims such a step. Each assignee records one decision, with a comment if they want. `approve` counts toward the policy, or the first outcome in the list when the step has no `approve`. Any other outcome closes the step at once: a send back returns to the step it names, and the rest lead where the step says, which is the next step by default.
-
-The people are fixed when the submission enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for. A flow owner can add a person with a reassign, or replace one who has not decided. An escalation adds its targets to the people who decide. If too few people resolve to meet the policy, the task goes to the Unroutable queue.
-
-These steps capture no values, so they list no `editable` fields. The request form cannot be one.
+A step can need the approval of every assignee, or of a number of them. See [Group decisions](group-decisions.md).
 
 ## Reminders and escalation
 
@@ -87,12 +75,18 @@ A task nobody can receive, because a field names a deprovisioned user, a team is
 
 ## Explaining a route
 
-`coforms flow dry-run <slug> --data <file>` prints each step with its assignees and the target each one resolved through:
+A dry run prints each step with its target and the people it gives, or why it is skipped:
 
 ```text
-advisor    field:advisor         user:okafor       resolved at creation
-chair      group:CS-Chairs       skipped: overload_credits <= 2
-registrar  team:registrar-office lee, ana, jordan  resolved live
+$ coforms flow dry-run travel-request --data small.json
+travel-request draft, as Dilys Morgan
+  request  starter             Dilys Morgan
+  manager  manager-of:starter  Ingrid Solheim
+  finance  skipped when total <= 400
+email: assignment to Ingrid Solheim (manager)
+timer: reminder at 2026-12-26T14:04:55.089Z
+timer: reminder at 2026-12-28T14:04:55.089Z
+timer: escalation at 2026-12-29T14:04:55.089Z
 ```
 
-The builder's dry-run panel shows the same for each step.
+The builder has the same in its dry-run panel.

@@ -1,10 +1,10 @@
-# CLI reference
+# CLI
 
-<!-- description: The CoForms command line: service commands (init, serve, migrate, worker, admin, seed, doctor, version), flow commands (init, validate, pull, push, publish, diff, dry-run) and the story commands (login, grant, instance, task, undo, log) with --json output. -->
+<!-- description: The coforms command line: service commands, flow commands such as test, types, push and dry-run, and commands for grants, submissions, tasks, undo and the log. -->
 
 One executable, `coforms`, runs the service and drives the engine. Every command accepts `--json` for one JSON object on standard output, so scripts never parse prose. Exit code 0 means success; a refusal or an error exits non-zero and names the reason.
 
-In a source checkout, `coforms` is `pnpm exec node --experimental-strip-types cli/main.ts`. In the container image and the bare-metal install it is `coforms`.
+In a checkout with Node 26, `coforms` is `node cli/main.ts` after `pnpm install`. In the container image it is the entry point.
 
 ## Service commands
 
@@ -31,28 +31,32 @@ Backup, restore and upgrade are described step by step in [Operations](operation
 
 ## Flow commands
 
-Flow commands work on a definition file and on the draft of a flow on the server. Sign in first with `coforms login`.
+[A flow as a file](flow-files.md) and [Test a flow](test-a-flow.md) explain these with examples. A flow file is `<slug>.flow.json`, or `<slug>.flow.ts` where a command reads one.
+
+These need no server:
 
 | Command | Does |
 |---|---|
-| `coforms flow init <slug>` | Writes `<slug>.flow.json`, a canonical definition with one request step. |
-| `coforms flow validate <file>` | Validates the file against the schema, compiles its rules and resolves its targets. Exits non-zero and names each error by path. Warns about a `reject` that goes on to the next step. Changes nothing on the server. |
+| `coforms flow init <slug> [--ts]` | Writes `<slug>.flow.json` with one request step, or with `--ts` a `<slug>.flow.ts` with a request and an approval. |
+| `coforms flow validate <file>` | Checks the file and compiles its rules. Names the first error. Warns about a `reject` that goes on to the next step. |
+| `coforms flow test [<file> \| <folder>] [<case file>]` | Runs the test cases of a flow, or of every flow in a folder. The default is this folder, and the cases beside each flow. Exits with 1 when a case does not hold. |
+| `coforms flow json <file> [--out <file>]` | The canonical JSON of a flow file. |
+| `coforms flow types <file> [--out <file>]` | TypeScript types for the values, the steps and the outcomes. |
+
+These work on the server. Sign in first:
+
+| Command | Does |
+|---|---|
 | `coforms flow pull <slug>` | Writes the draft to `<slug>.flow.json` in canonical form. A pull after a push gives the same bytes. |
-| `coforms flow push <file>` | Turns the differences between the file and the draft into operations on the draft. A structural change needs `flow.build`; a label change needs `flow.edit`. |
+| `coforms flow push <file>` | Makes the draft equal to the file, and creates the flow when there is none. A structural change needs `flow.build`; a label change needs `flow.edit`. |
 | `coforms flow publish <slug>` | Publishes the draft as the next version with its content hash. |
 | `coforms flow diff <slug> --from <v\|draft> --to <v\|draft>` | The field-level difference between two versions, or a version and the draft. |
-| `coforms flow dry-run <slug> --data <file> [--version <v\|draft>] [--as <principal>] [--advance <P1D\|PT4H>]` | Runs a version or the draft against the data file: the route with the skipped steps and their conditions, the assignees of each step and the target they resolve through, the preview inbox, and the timers a moved clock fires. `--as` needs `org.impersonate` and is logged. |
+| `coforms flow dry-run <slug> --data <file> [--version <v\|draft>] [--as <person>] [--advance <P1D\|PT4H>]` | Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, and the timers that the moved clock fires. `--as` takes an id, a full name or an address, needs `org.impersonate`, and is logged. |
+| `coforms flow types <slug> [--version <v\|draft>] [--out <file>]` | The types of the newest published version, or of the one you name. |
 | `coforms flow performance <slug> [--from <day>] [--to <day>] [--version <v>]` | How the form performs over a period (the last twelve weeks): how many were sent and finished, and for each step the typical time and the slowest tenth, sent back, taken over, late, and the outcomes. A day is `YYYY-MM-DD` in UTC. With fewer than five passes it prints their times. |
 | `coforms flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]` | Writes the submissions you may read to a CSV file, a row each. |
 
-```sh
-coforms flow init course-overload
-# edit course-overload.flow.json
-coforms flow validate course-overload.flow.json
-coforms flow push course-overload.flow.json
-coforms flow dry-run course-overload --data fixtures/sam.json
-coforms flow publish course-overload
-```
+Without a server, `push`, `pull`, `publish`, `diff` and `dry-run` work on a local store in `.coforms/`. Its dry run gives the route only, because it knows no people.
 
 ## Sign in
 

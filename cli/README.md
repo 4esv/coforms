@@ -19,6 +19,8 @@ coforms logout
 ```sh
 coforms flow init course-overload                 # writes course-overload.flow.json in canonical form
 coforms flow validate course-overload.flow.json   # schema and rule compilation; changes nothing
+coforms flow test                                 # the cases beside each flow file, without a server
+coforms flow types course-overload                # TypeScript types of its values
 coforms flow push course-overload.flow.json       # the file becomes the draft (creates the flow on the first push)
 coforms flow pull course-overload                 # writes the draft as the canonical file, byte for byte
 coforms flow diff course-overload --from 1 --to draft

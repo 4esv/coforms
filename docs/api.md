@@ -1,4 +1,4 @@
-# API reference
+# API
 
 <!-- description: The CoForms HTTP API under /api/v1, described by one OpenAPI document: the operation append, the log, flows and drafts, dry runs, instances, timelines, the inbox, the Unroutable queue, teams, the directory, sessions, and the realtime channel. -->
 
@@ -10,18 +10,71 @@ Browsers sign in through `GET /api/v1/auth/login`, which sends the visitor to th
 
 Every read and every write is authorized in the engine from the caller's grants. A refusal answers `403` with the reason and the scope that would allow it.
 
-## Writes
+## Start and send a request
 
-Every change is one operation appended to the log:
+This program sends a travel request on a [demo server](demo.md) and prints `waiting manager 240`. Node 26 runs it as it is: `node submit.ts`.
 
-```http
-POST /api/v1/operations
-Content-Type: application/json
+```ts
+const server = 'http://localhost:8080'
 
-{ "id": "0b9d…", "type": "step.claimed@1", "at": 1730800000000, "payload": { "instanceId": "…", "expectedVersion": 3 } }
+// On a demo server, choosing a person gives the token. Elsewhere it is an
+// access token of the identity provider.
+const signIn = await fetch(`${server}/api/v1/auth/demo`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ principal: 'Arjun Pillai' }),
+})
+const token = signIn.headers.getSetCookie()[0].split(/[=;]/)[1]
+const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' }
+
+const read = async (path: string) => (await fetch(`${server}/api/v1${path}`, { headers })).json()
+const me = (await read('/session')).principal.id
+
+async function post(type: string, payload: object) {
+  const body = JSON.stringify({ id: crypto.randomUUID(), type, at: Date.now(), actor: me, payload })
+  const response = await fetch(`${server}/api/v1/operations`, { method: 'POST', headers, body })
+  if (!response.ok) throw new Error(`${response.status} ${(await response.json()).error}`)
+  return response.json()
+}
+
+const instanceId = crypto.randomUUID()
+const values = {
+  destination: 'Leeds',
+  purpose: 'Conference',
+  leaves: '2027-02-01',
+  returns: '2027-02-02',
+  benefit: 'Two suppliers in one trip',
+  transport: 120,
+  lodging: 90,
+  total: 240,
+  paid_by: 'Museum card',
+}
+await post('instance.started@1', { flow: 'travel-request', instanceId, values })
+await post('instance.submitted@1', { instanceId, version: 0, values: {} })
+
+const { status, values: held } = await read(`/instances/${instanceId}`)
+console.log(status.state, status.currentStep, held.total)
 ```
 
-The client chooses the operation ID, and a retry with the same ID does not grow the log. The server resolves the intent through the engine (routing, authorization, validation) and answers `201` with the event it appended. An operation it cannot read answers `400`, a missing scope or CSRF token `403`, and a refusal by the engine, such as a stale version or an invalid value, `409`.
+[`coforms flow types`](flow-files.md#types-for-the-values) writes the types of `values`.
+
+## Writes
+
+Every change is one operation that the server appends to the log. `type` names what you want, and the engine decides the rest: who may do it, whether the values are valid, where the submission goes.
+
+| Type | Payload |
+|---|---|
+| `instance.started@1` | `flow`, `instanceId`, `values` |
+| `draft.edited@1` | `instanceId`, `values` |
+| `instance.submitted@1` | `instanceId`, `version`, `values` |
+| `step.claimed@1` | `instanceId`, `expectedVersion` |
+| `step.completed@1` | `instanceId`, `version`, `outcome`, `values` |
+| `step.decided@1` | `instanceId`, `version`, `outcome`, `comment` |
+| `step.sent-back@1` | `instanceId`, `version`, `to`, `comment` |
+
+You choose the `id` of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. `version` is the version of the submission you read, so nobody acts on an old view.
+
+The answer is the event. A refusal has an `error` with the reason: `400` when the operation cannot be read, `403` when a scope is missing, and `409` when the view is stale or the form is not valid, for example `step request: total must be a number (FM-4)`.
 
 A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000 fields. The time of an operation is never ahead of the server: a later one is recorded as now.
 
@@ -42,7 +95,7 @@ A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000
 | `GET /api/v1/flows/{slug}/grants` | The grants of the flow, as scopes. |
 | `GET /api/v1/instances?flow=&step=&state=&holder=&starter=&q=&sort=&limit=&cursor=` | The submissions the caller may read, with the step, who it waits on, the age and the due time, in pages, and the count of each state. |
 | `GET /api/v1/flows/{slug}/board` | Each step of a flow with the count waiting, the oldest, the median time and the number overdue, over what the caller may read. |
-| `GET /api/v1/flows/{slug}/performance?from=&to=&version=` | A flow over a period: started, finished and ended each week, the time in each step split into waiting and working, sent back, taken over and late, the outcomes chosen, and the open tasks of each person. See [A form over time](acting.md#a-form-over-time). |
+| `GET /api/v1/flows/{slug}/performance?from=&to=&version=` | A flow over a period: started, finished and ended each week, the time in each step split into waiting and working, sent back, taken over and late, the outcomes chosen, and the open tasks of each person. See [A form over time](board.md#a-form-over-time). |
 | `GET /api/v1/flows/{slug}/export.csv?from=&to=&version=&state=&step=&holder=&starter=&q=` | The submissions behind those numbers as CSV, a row each. |
 | `GET /api/v1/instances/export.csv?flow=&step=&state=&holder=&starter=&q=` | The submission list as CSV, with the filters of the list. |
 | `GET /api/v1/instances/{id}` | The instance as the current step sees it: values, signatures with their check, status line, tracker, outcomes. |
