@@ -95,7 +95,7 @@ The worker synchronizes every known account with the identity provider every `CO
 
 ## Demo seed
 
-`coforms seed demo` loads an idempotent demo organization, and `coforms seed clear --yes` removes only its records. See [Quick setup](quick-setup.md).
+`coforms seed demo --profile organization` loads an idempotent demo organization with a history, and `coforms seed clear --yes` removes only its records. The messages of the history have the delivery status `suppressed`: the worker never sends them, and a rebuild and a backup keep the status. See [Quick setup](quick-setup.md).
 
 ## Logs
 

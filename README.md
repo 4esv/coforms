@@ -27,9 +27,9 @@ and `make seed-clear` from a second terminal. `coforms worker` delivers the
 outbox through the configured SMTP URL; the Compose stack runs Mailpit as a
 real SMTP sink at `http://localhost:8025` for development and CI. The configuration path, the
 database URL and the administrator values are the `COFORMS_*` variables in
-[`deploy/README.md`](deploy/README.md). The demo seed creates six users, two
-teams, their grants, a published course-overload flow and four in-flight
-instances; its passwords are printed once and CoForms stores none of them.
+[`deploy/README.md`](deploy/README.md). The demo is a made-up museum with 13
+people, seven flows and six weeks of submissions; its passwords are printed once
+and CoForms stores none of them.
 
 ## Documentation
 
