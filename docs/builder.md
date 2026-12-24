@@ -12,7 +12,7 @@ Choose **New flow** on the flows list (`/?new=1`), name it, and pick what to sta
 
 <picture>
   <source srcset="assets/builder-dark.webp" media="(prefers-color-scheme: dark)">
-  <img src="assets/builder-light.webp" alt="The builder on a desktop with the travel request: three steps in a row in their own colours, the form of the chosen step below, and its settings beside it." width="1200" height="780">
+  <img src="assets/builder-light.webp" alt="The builder on a desktop with the travel request: three steps in a row in their own colours, the form of the chosen step below, and its settings beside it." width="1360" height="860">
 </picture>
 
 The steps stand in a row, each as a sheet in its own colour with who acts, the buttons, when it is skipped and who must decide. Choose a sheet to see its form below, as the person who fills it in sees it. Edit the words of a field where they stand, add a field from the palette of sixteen, and move a field or a step by its handle, with the arrow keys on the handle, or with the buttons. The settings of the field, the step or the form stand beside the canvas; on a phone they open as a sheet.

@@ -23,7 +23,7 @@ const PHONE = {
   isMobile: true,
   hasTouch: true,
 }
-const DESK = { viewport: { width: 1200, height: 780 }, deviceScaleFactor: 1.5 }
+const DESK = { viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1.25 }
 
 const submissionOf = async (page, flow, step) => {
   const list = await page.evaluate(async () => (await fetch('/api/v1/instances?limit=100')).json())

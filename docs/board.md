@@ -4,7 +4,7 @@
 
 <picture>
   <source srcset="assets/board-dark.webp" media="(prefers-color-scheme: dark)">
-  <img src="assets/board-light.webp" alt="The board of the travel request: two submissions wait for a manager and both are overdue, one waits for finance, and five are done." width="1200" height="780">
+  <img src="assets/board-light.webp" alt="The board of the travel request: two submissions wait for a manager and both are overdue, one waits for finance, and five are done." width="1360" height="860">
 </picture>
 
 The submissions page (`/?submissions=1`) lists the submissions you may read: the ones you started, the ones that wait or waited for you, and every one of a flow on which you hold `instance.read`. A row shows the number, the flow, who sent it, its route, who it waits on, how long it has been there and its due time. The chips filter by state and count each one, and the address holds the filters, so you can send someone the view you see.

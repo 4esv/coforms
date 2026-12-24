@@ -6,7 +6,7 @@ CoForms is a self-hosted system for forms that go through several people. A pers
 
 <picture>
   <source srcset="assets/board-dark.webp" media="(prefers-color-scheme: dark)">
-  <img src="assets/board-light.webp" alt="The board of a travel request form on a desktop: a column for each step, with how many submissions wait, for whom and for how long." width="1200" height="780">
+  <img src="assets/board-light.webp" alt="The board of a travel request form on a desktop: a column for each step, with how many submissions wait, for whom and for how long." width="1360" height="860">
 </picture>
 
 A coordinator builds a form in the browser. A developer can edit the same form as a file, run its tests in a pull request and push it. Both work on one draft, and both can publish it.

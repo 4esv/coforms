@@ -91,7 +91,7 @@ These files are in [`examples/`](examples/). Every action has an HTTP API too, w
 
 The version is in `package.json`, and [`CHANGELOG.md`](CHANGELOG.md) lists the changes. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate. No container image is published yet.
 
-[`STORIES.md`](STORIES.md) holds the acceptance tests and the evidence for each. Sign-in goes through Keycloak. Federation with Active Directory or Entra ID is set up there for each installation, and no test here covers it.
+[`STORIES.md`](STORIES.md) holds the acceptance tests and the evidence for each. Sign-in goes through Keycloak. Federation with Active Directory or Entra ID is set up there for each installation, and the tests here do not sign in through either.
 
 ## Documentation
 
