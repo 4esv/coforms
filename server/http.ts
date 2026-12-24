@@ -126,12 +126,19 @@ import {
   signInGroups,
   useDirectoryPool,
 } from './directory.js'
-import { mountGuard } from './guard.js'
+import { mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { templateCatalog } from './mail.js'
-import { attachRealtime, createHub, followLog, type Hub, type Scope } from './realtime.js'
+import {
+  attachRealtime,
+  createHub,
+  followLog,
+  type Hub,
+  RECHECK_MS,
+  type Scope,
+} from './realtime.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
 import { versionLine } from './version.js'
@@ -207,8 +214,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // routes, so no subscription bypasses `mayRead`.
   hub.configure({
     authenticate: async (headers) => {
-      const auth = await authenticateHeaders(headers, pool, config)
-      return auth === undefined ? undefined : auth.principal
+      // A browser sends the cookie with a WebSocket of another page of the
+      // same site too, and no CSRF token goes with one.
+      if (!ownOrigin(headers, config.publicUrl)) return undefined
+      // An open connection is no use of the session, or it would never idle out (ID-5).
+      const auth = await authenticateHeaders(headers, pool, config, { touch: false })
+      return auth?.principal
     },
     authorize: async (principal, scope) => {
       const log = await readLog(pool)
@@ -267,11 +278,28 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         void stream.writeSSE({ event: 'ping', data: '{"type":"ping"}' })
       }, 25_000)
       await new Promise<void>((resolve) => {
-        stream.onAbort(() => {
+        const end = (): void => {
           clearInterval(keepAlive)
+          clearInterval(rechecking)
           off()
           resolve()
-        })
+        }
+        // The stream ends with the session or the right to read the scope (ID-5, I8).
+        const still = async (): Promise<boolean> => {
+          const person = await hub.deps().authenticate(c.req.raw.headers)
+          if (person?.id !== auth.principal.id) return false
+          return (await hub.deps().authorize(person, scope)) === 'ok'
+        }
+        const rechecking = setInterval(() => {
+          still().then(
+            (allowed) => {
+              if (!allowed) end()
+            },
+            // A read that fails decides nothing; the next round asks again.
+            () => undefined
+          )
+        }, RECHECK_MS)
+        stream.onAbort(end)
       })
     })
   })
@@ -1753,7 +1781,8 @@ async function authenticate(c: Context, pool: Pool, config: Config): Promise<Aut
 async function authenticateHeaders(
   headers: Headers,
   pool: Pool,
-  config: Config
+  config: Config,
+  use: { readonly touch: boolean } = { touch: true }
 ): Promise<Auth | undefined> {
   const authorization = headers.get('authorization') ?? undefined
   if (authorization?.toLowerCase().startsWith('bearer ') === true) {
@@ -1762,10 +1791,10 @@ async function authenticateHeaders(
     // session cookie, and the generated client omits the header when it has no
     // token; a request that still carries an empty one falls through to the
     // cookie instead of failing before it reaches it.
-    if (token === '') return authenticateCookie(headers, pool, config)
+    if (token === '') return authenticateCookie(headers, pool, config, use)
     // A demo server issues no access token. The CLI carries its session id.
     if (isDemo(config)) {
-      const auth = await authenticateSession(token, pool, config)
+      const auth = await authenticateSession(token, pool, config, use)
       return auth === undefined ? undefined : { ...auth, kind: 'bearer' }
     }
     let principal: Principal
@@ -1790,25 +1819,27 @@ async function authenticateHeaders(
     return { kind: 'bearer', principal, session }
   }
 
-  return authenticateCookie(headers, pool, config)
+  return authenticateCookie(headers, pool, config, use)
 }
 
 /** Resolve the session cookie to one principal and one session row (ADR 0012, #224). */
 async function authenticateCookie(
   headers: Headers,
   pool: Pool,
-  config: Config
+  config: Config,
+  use?: { readonly touch: boolean }
 ): Promise<Auth | undefined> {
   const sessionId = cookieValue(headers.get('cookie'), config.session.cookieName)
   if (sessionId === undefined) return undefined
-  return authenticateSession(sessionId, pool, config)
+  return authenticateSession(sessionId, pool, config, use)
 }
 
 /** Resolve a session id to its principal, while the session is live (ADR 0012). */
 async function authenticateSession(
   sessionId: string,
   pool: Pool,
-  config: Config
+  config: Config,
+  use: { readonly touch: boolean } = { touch: true }
 ): Promise<Auth | undefined> {
   const session = await sessionById(pool, sessionId)
   if (session === undefined || session.revokedAt !== null) return undefined
@@ -1817,6 +1848,7 @@ async function authenticateSession(
   if (session.lastSeenAt + config.session.idleMinutes * 60_000 <= now) return undefined
   const principal = await principalById(pool, session.principalId)
   if (principal === undefined) return undefined
+  if (!use.touch) return { kind: 'cookie', principal, session }
   await touchSession(pool, session.id, now)
   return { kind: 'cookie', principal, session: { ...session, lastSeenAt: now } }
 }

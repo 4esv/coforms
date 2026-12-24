@@ -18,6 +18,7 @@ import {
   listDirectoryUsers,
   signInGroups,
 } from './directory.js'
+import { ownOrigin } from './guard.js'
 
 /** One demo person as the chooser and the session show them (ID-7). */
 export type DemoPerson = {
@@ -113,11 +114,7 @@ export function demoKeyProof(key: string): string {
  */
 export function sameOrigin(headers: Headers, publicUrl: string): boolean {
   const site = headers.get('sec-fetch-site')
-  if (site !== null) return site === 'same-origin'
-  const origin = headers.get('origin')
-  if (origin === null) return true
-  if (!URL.canParse(origin)) return false
-  return origin === new URL(publicUrl).origin || new URL(origin).host === headers.get('host')
+  return site === null ? ownOrigin(headers, publicUrl) : site === 'same-origin'
 }
 
 /** Take a demo key out of a return path, so an address like `/?key=x` works and does not keep it. */
