@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/realtime/v1.json",
   "title": "coforms realtime protocol, version 1",
-  "description": "The messages of the realtime channel (MVP.md DX-2, RT-1, RT-2, ADR 0006). A client opens the channel and sends `hello` with the protocol version it speaks; the server answers `welcome`, or `reload` when it no longer supports that version. The server notifies and the client reads (I8): a `changed` message names the seq and the instance or the flow of a new event, and the client re-reads it through the authorized HTTP API. A subscription to an instance or a flow is authorized when it is opened. Presence names who is on an instance or a draft definition, and where. Over Server-Sent Events the server sends `welcome`, `changed` and `presence` only; polling reads `GET /api/v1/log?after=<seq>` instead.",
+  "description": "The messages of the realtime channel (MVP.md DX-2, RT-1, RT-2, ADR 0006). A client opens the channel and sends `hello` with the protocol version it speaks; the server answers `welcome`, or `reload` when it no longer supports that version. The server notifies and the client reads (I8): a `changed` message names the seq and the instance or the flow of a new event, and the client re-reads it through the authorized HTTP API. A subscription to an instance or a flow is authorized when it is opened. Presence names who is on an instance or a draft definition, and where. A `pointer` shows where a person points inside a named element; it is ephemeral, never on the log, and an addition to version 1 that an older side ignores. Over Server-Sent Events the server sends `welcome`, `changed` and `presence` only; polling reads `GET /api/v1/log?after=<seq>` instead.",
   "$defs": {
     "protocolVersion": {
       "type": "integer",
@@ -31,7 +31,7 @@
         "displayName": { "type": "string" },
         "where": {
           "type": "string",
-          "description": "The field or the step the person is on, when the client told the server (RT-2)."
+          "description": "The element the person is on, when the client told the server (RT-2). In the builder it names one control, for example `step:request/field:summary/label`."
         }
       },
       "additionalProperties": false
@@ -66,6 +66,34 @@
         "flow": { "type": "string", "minLength": 1 },
         "where": { "type": "string" }
       },
+      "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }],
+      "additionalProperties": false
+    },
+    "elementName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The name of an element that every screen of the scope shows, so a position inside it means the same on each screen size."
+    },
+    "fraction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "A position inside the named element, as a fraction of its width or its height."
+    },
+    "pointerUpdate": {
+      "type": "object",
+      "description": "The client tells where the person points (RT-2): inside a named element, or nowhere when `at` is absent. The server accepts about twenty a second for one connection and drops the rest; the client must hold a subscription to the scope (I8).",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "pointer" },
+        "instance": { "type": "string", "minLength": 1 },
+        "flow": { "type": "string", "minLength": 1 },
+        "at": { "$ref": "#/$defs/elementName" },
+        "x": { "$ref": "#/$defs/fraction" },
+        "y": { "$ref": "#/$defs/fraction" }
+      },
+      "dependentRequired": { "at": ["x", "y"], "x": ["at"], "y": ["at"] },
       "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }],
       "additionalProperties": false
     },
@@ -156,6 +184,28 @@
       "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }],
       "additionalProperties": false
     },
+    "pointer": {
+      "type": "object",
+      "description": "Where another subscriber points now (RT-2); without `at` that person points nowhere. Sent over the WebSocket only, and never to the person who points.",
+      "required": ["type", "person"],
+      "properties": {
+        "type": { "const": "pointer" },
+        "instance": { "type": "string", "minLength": 1 },
+        "flow": { "type": "string", "minLength": 1 },
+        "person": {
+          "type": "object",
+          "required": ["id", "displayName"],
+          "properties": { "id": { "type": "string" }, "displayName": { "type": "string" } },
+          "additionalProperties": false
+        },
+        "at": { "$ref": "#/$defs/elementName" },
+        "x": { "$ref": "#/$defs/fraction" },
+        "y": { "$ref": "#/$defs/fraction" }
+      },
+      "dependentRequired": { "at": ["x", "y"], "x": ["at"], "y": ["at"] },
+      "oneOf": [{ "required": ["instance"] }, { "required": ["flow"] }],
+      "additionalProperties": false
+    },
     "pong": {
       "type": "object",
       "required": ["type"],
@@ -167,6 +217,7 @@
         { "$ref": "#/$defs/hello" },
         { "$ref": "#/$defs/subscribe" },
         { "$ref": "#/$defs/presenceUpdate" },
+        { "$ref": "#/$defs/pointerUpdate" },
         { "$ref": "#/$defs/ping" }
       ]
     },
@@ -178,6 +229,7 @@
         { "$ref": "#/$defs/refused" },
         { "$ref": "#/$defs/changed" },
         { "$ref": "#/$defs/presence" },
+        { "$ref": "#/$defs/pointer" },
         { "$ref": "#/$defs/pong" }
       ]
     }
