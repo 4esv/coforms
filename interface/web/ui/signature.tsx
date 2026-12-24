@@ -69,7 +69,7 @@ export function SignatureField(props: {
       <div className={css.head}>
         <span className={css.label}>
           {label}
-          {field.required ? <span className={css.quiet}> Required</span> : null}
+          <span className={css.quiet}>{field.required ? ' · Required' : ' · Optional'}</span>
         </span>
         <SegmentedControl
           label="How to sign"
@@ -128,7 +128,9 @@ export function SignatureField(props: {
         </>
       )}
       {props.error === undefined ? (
-        <p className={css.note}>Your signature is recorded with your decision.</p>
+        <p className={css.note}>
+          Your name, the time and these answers are recorded with the signature.
+        </p>
       ) : (
         <p className={css.error} data-error-for={field.key}>
           {props.error}
