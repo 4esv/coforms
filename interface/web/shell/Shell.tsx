@@ -9,9 +9,10 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { MobileNav } from '@astryxdesign/core/MobileNav'
 import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { keepOffline } from '../../app/sync.js'
-import { useDraftCount, useInboxItems } from '../data/requests.js'
+import { useInboxCount } from '../data/inbox.js'
+import { useDraftCount } from '../data/requests.js'
 import { to } from '../lib/addresses.js'
 import { useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
@@ -39,13 +40,14 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   const path = usePath()
   const phone = usePhone()
   const online = useOnline()
-  const inbox = useInboxItems()
+  const inbox = useInboxCount()
   // The builder needs the width, so there the navigation starts as icons.
   const wide = /^\/forms\/[^/]+\/edit\//.test(path)
   const [collapsed, setCollapsed] = usePref(wide ? 'nav.collapsed.builder' : 'nav.collapsed', wide)
   const [searching, setSearching] = useState(false)
   const [keys, setKeys] = useState(false)
   const [drawer, setDrawer] = useState(false)
+  const showKeys = useCallback(() => setKeys(true), [])
   const groups = useMemo(() => navFor(session), [session])
   const drafts = useDraftCount()
   // The page and the last reads stay on the device, so it opens without a connection (RT-4).
@@ -72,7 +74,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
     <SideNavSection key={group.title} title={group.title}>
       {group.entries.map((entry) => {
         const count =
-          entry.count === 'inbox' ? inbox?.length : entry.count === 'drafts' ? drafts : undefined
+          entry.count === 'inbox' ? inbox?.total : entry.count === 'drafts' ? drafts : undefined
         return (
           <SideNavItem
             key={entry.href}
@@ -84,7 +86,20 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
             onClick={() => setDrawer(false)}
             {...(count === undefined || count === 0
               ? {}
-              : { endContent: <span className={css.count}>{count}</span> })}
+              : {
+                  endContent: (
+                    <span
+                      className={css.count}
+                      title={
+                        entry.count === 'inbox'
+                          ? `${inbox?.assigned} assigned to you, ${inbox?.returned} returned to you`
+                          : `${count} not submitted`
+                      }
+                    >
+                      {count}
+                    </span>
+                  ),
+                })}
           />
         )
       })}
@@ -131,7 +146,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
             resizable={{ defaultWidth: 232, minWidth: 200, maxWidth: 360 }}
             header={head}
             topContent={create}
-            footer={<AccountMenu collapsed={collapsed} onKeys={() => setKeys(true)} />}
+            footer={<AccountMenu collapsed={collapsed} onKeys={showKeys} />}
           >
             {sections}
           </SideNav>
@@ -145,7 +160,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
             <MobileNav isOpen={drawer} onOpenChange={setDrawer} header={head} label="Navigation">
               {sections}
               <div className={css.drawerEnd}>
-                <AccountMenu collapsed={false} onKeys={() => setKeys(true)} />
+                <AccountMenu collapsed={false} onKeys={showKeys} />
               </div>
             </MobileNav>
           ),
@@ -158,14 +173,19 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
           {phone && !hasOwnBar(path) ? (
             <BottomBar
               path={path}
-              count={inbox?.length ?? 0}
+              count={inbox?.total ?? 0}
               onSearch={() => setSearching(true)}
               onMenu={() => setDrawer(true)}
             />
           ) : null}
         </div>
       </AppShell>
-      <CommandMenu open={searching} onClose={() => setSearching(false)} groups={groups} />
+      <CommandMenu
+        open={searching}
+        onClose={() => setSearching(false)}
+        onKeys={showKeys}
+        groups={groups}
+      />
       <ShortcutsDialog open={keys} onClose={() => setKeys(false)} />
     </>
   )
