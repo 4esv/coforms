@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
 import { afterEach, expect, test, vi } from 'vitest'
+import { rowsOf } from './rows.js'
 import { Buffer as PageBuffer } from './shims/buffer.js'
 import { createHash as pageHash, timingSafeEqual } from './shims/crypto.js'
 import { type Engine, Pool, setEngine } from './shims/pg.js'
 
 // The browser edition replaces the modules at the edges of the server. These
 // tests hold the replacements to what the originals do; the whole edition runs
-// in tools/preview/prove.mjs, which needs PGlite and jsdom.
+// in tools/preview/prove.mjs and prove-page.mjs, which need PGlite.
 
 test('the page hashes a definition to the same SHA-256 as Node', () => {
   // Lengths around the 64-byte block, where the padding changes.
@@ -93,4 +94,15 @@ test('RT-1: a notification reaches the client that listens, until it is released
 test('a write answers the number of rows it touched, as pg does', async () => {
   recorder()
   expect((await new Pool().query('update x set y = $1', [1])).rowCount).toBe(3)
+})
+
+test('a list opens with the cells that hold commas, quotes and lines', () => {
+  expect(
+    rowsOf('\uFEFFNumber,Subject\r\nREQ-1,"Frame, 25 kN"\r\nREQ-2,"say ""no""\nthen go"\r\n')
+  ).toEqual([
+    ['Number', 'Subject'],
+    ['REQ-1', 'Frame, 25 kN'],
+    ['REQ-2', 'say "no"\nthen go'],
+  ])
+  expect(rowsOf('a,,c')).toEqual([['a', '', 'c']])
 })

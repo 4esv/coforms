@@ -227,7 +227,7 @@ async function open(message: Boot, storage: IDBDatabase | undefined): Promise<Op
 async function boot(message: Boot): Promise<void> {
   ahead = message.at - RealDate.now()
   if (typeof DecompressionStream === 'undefined') {
-    throw new Error('This browser is too old for the demo. It needs Safari 16.4, or a newer one.')
+    throw new Error('This browser cannot unpack the server.')
   }
   const making = message.initdb !== undefined
   const storage = making ? undefined : await openStorage()
