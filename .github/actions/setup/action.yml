@@ -1,0 +1,25 @@
+name: Set up CoForms
+description: Install pnpm, Node.js, the dependencies and the browser that the suites drive.
+
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@v5
+
+    - name: Install Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Install the dependencies
+      shell: bash
+      run: make setup
+
+    # make setup installs Chromium into the shared Playwright cache. Its OS
+    # libraries are system packages, and install-deps is Linux only, which is
+    # why the Makefile does not run it (ADR 0009).
+    - name: Install the browser OS libraries
+      shell: bash
+      run: pnpm exec playwright install-deps chromium

@@ -102,6 +102,10 @@ Commit messages use [Conventional Commits 1.0.0](https://www.conventionalcommits
 1. `make setup`, then `make check`.
 2. `node tools/changelog-rule.mjs <range>` on a pull request. It fails when the pull request contains a `feat`, `fix`, `perf` or breaking commit and `CHANGELOG.md` has no entry under `Unreleased` (`MVP.md` 9.5).
 3. `node tools/invariant-rule.mjs`. It fails when an invariant I1 to I16 has no suite under `invariants/`, or when a suite is skipped (`MVP.md` section 4).
+4. The integration suite in three parts, `make integration PART=1/3` and so on, each against a Compose stack of its own.
+5. The image and the whole Compose stack, with a sign-in through it.
+
+These run side by side. The job `Local check` waits for all of them, and it is green only when each of them is.
 
 `main` is protected (`MVP.md` 11.5). It accepts pull requests only, with green CI and linear history.
 
