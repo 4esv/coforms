@@ -94,6 +94,8 @@ type Draft = {
   /** What the comments name: the vendor or the other party, and an amount. */
   readonly party: string
   readonly amount: number
+  /** A purchase of something that is delivered and that lasts. */
+  readonly goods?: boolean
   /** The signature under the form, which only a submit can hold. */
   readonly signed?: Fill
   /** What changes in the form when it comes back. */
@@ -247,6 +249,7 @@ function drafts(chance: Chance): readonly Draft[] {
       subject: title,
       party: VENDORS[vendor],
       amount: total,
+      goods: /^(1100|2100|3100)/.test(code),
       values: (x, day) => ({
         title,
         department: homeOf(by),
@@ -1027,6 +1030,9 @@ type Waiting = {
 }
 
 const CIVIL: readonly PersonKey[] = ['monica', 'wei', 'sarah', 'hannah']
+const ELSEWHERE: readonly PersonKey[] = PEOPLE.map(({ key }) => key).filter(
+  (key) => !CIVIL.includes(key)
+)
 
 const WAITING: readonly Waiting[] = [
   // What came back to an earlier approval, which every list shows.
@@ -1100,7 +1106,6 @@ const WAITING: readonly Waiting[] = [
     count: 3,
     from: CIVIL,
     held: ['first'],
-    due: ['tomorrow', 'today'],
   },
   {
     flow: 'purchase',
@@ -1112,9 +1117,10 @@ const WAITING: readonly Waiting[] = [
   {
     flow: 'purchase',
     step: 'procurement_review',
-    count: 6,
-    held: ['james', 'nadia', 'james', 'peter'],
-    due: ['late', 'later', 'tomorrow', 'today'],
+    count: 8,
+    held: ['james', 'nadia', 'peter', 'james', 'nadia', 'peter'],
+    // Most of what is late waits here, so the reports have an answer.
+    due: ['late', 'late', 'late', 'late', 'late', 'tomorrow', 'today'],
   },
   {
     flow: 'purchase',
@@ -1129,13 +1135,26 @@ const WAITING: readonly Waiting[] = [
     step: 'purchase_order',
     count: 4,
     held: ['james', 'peter', 'nadia'],
-    due: ['today', 'late', 'tomorrow'],
+    due: ['today', 'later', 'tomorrow'],
   },
-  { flow: 'travel', step: 'manager_approval', count: 2, from: CIVIL, due: ['tomorrow'] },
-  { flow: 'travel', step: 'manager_approval', count: 3, held: ['first'] },
+  { flow: 'travel', step: 'manager_approval', count: 2, from: CIVIL },
+  {
+    flow: 'travel',
+    step: 'manager_approval',
+    count: 3,
+    from: ELSEWHERE,
+    held: ['first'],
+    due: ['late', 'late'],
+  },
   { flow: 'travel', step: 'export_control_review', count: 1, held: ['julia'] },
-  { flow: 'travel', step: 'cost_review', count: 3, held: ['susan', 'grace'], due: ['tomorrow'] },
-  { flow: 'vendor', step: 'vendor_screening', count: 2, held: ['grace'] },
+  {
+    flow: 'travel',
+    step: 'cost_review',
+    count: 3,
+    held: ['susan', 'grace', 'susan'],
+    due: ['tomorrow'],
+  },
+  { flow: 'vendor', step: 'vendor_screening', count: 2, held: ['grace', 'susan'] },
   { flow: 'vendor', step: 'security_review', count: 2, held: ['priya'], due: ['today'] },
   { flow: 'vendor', step: 'procurement_approval', count: 1, held: ['first'] },
   { flow: 'vendor', step: 'vendor_record', count: 2, held: ['susan'], due: ['tomorrow'] },
@@ -1148,31 +1167,31 @@ const WAITING: readonly Waiting[] = [
     due: ['today'],
   },
   { flow: 'position', step: 'position_control', count: 1, due: ['tomorrow'] },
-  { flow: 'access', step: 'manager_approval', count: 1, from: CIVIL, due: ['today'] },
+  { flow: 'access', step: 'manager_approval', count: 1, from: CIVIL },
   { flow: 'access', step: 'manager_approval', count: 1, held: ['first'], due: ['tomorrow'] },
   {
     flow: 'access',
     step: 'data_owner_approval',
     count: 3,
     held: ['first', 'first'],
-    due: ['later', 'late'],
+    due: ['later', 'today'],
   },
   {
     flow: 'access',
     step: 'security_review',
     count: 4,
     held: ['priya', 'michael'],
-    due: ['tomorrow', 'later', 'late'],
+    due: ['tomorrow', 'late', 'late'],
   },
   {
     flow: 'access',
     step: 'provisioning',
     count: 5,
-    held: ['eric', 'owen', 'eric'],
+    held: ['eric', 'owen', 'eric', 'owen'],
     due: ['today'],
   },
   { flow: 'proposal', step: 'dean_of_engineering', count: 1, held: ['first'] },
-  { flow: 'proposal', step: 'compliance_review', count: 1, held: ['julia'], due: ['late'] },
+  { flow: 'proposal', step: 'compliance_review', count: 1, held: ['julia'] },
   { flow: 'proposal', step: 'sponsored_programs_review', count: 2, held: ['samuel', 'emily'] },
   { flow: 'disclosure', step: 'manager_review', count: 1, held: ['first'] },
   { flow: 'disclosure', step: 'compliance_review', count: 2, held: ['julia'], due: ['tomorrow'] },
@@ -1193,11 +1212,11 @@ const WAITING: readonly Waiting[] = [
     flow: 'facilities',
     step: 'work',
     count: 6,
-    held: ['gary', 'gary', 'denise', 'carlos'],
+    held: ['gary', 'gary', 'denise', 'carlos', 'denise'],
     due: ['today', 'later', 'tomorrow'],
   },
   { flow: 'facilities', step: 'confirmation', count: 2, from: ['monica'] },
-  { flow: 'facilities', step: 'confirmation', count: 1, from: ['teresa'], due: ['late'] },
+  { flow: 'facilities', step: 'confirmation', count: 1, from: ['teresa'] },
   { flow: 'exception', step: 'security_policy_review', count: 1, held: ['priya'] },
   { flow: 'exception', step: 'executive_approval', count: 1, held: ['first'], due: ['tomorrow'] },
 ]
@@ -1231,7 +1250,7 @@ export function generated(now: number): readonly Story[] {
   const stories: Story[] = []
   const today = minutesToday(now)
   // Over a weekend some of the written requests pass their deadline too, so fewer of these do.
-  let late = [1, 2].includes(new Date(now).getDay()) ? 3 : 6
+  let late = [1, 2].includes(new Date(now).getDay()) ? 4 : 10
   // Those that ask for certain people choose first.
   const order = [...WAITING.filter((each) => each.from), ...WAITING.filter((each) => !each.from)]
   for (const waiting of order) {
@@ -1356,8 +1375,17 @@ function done(stage: Stage, from: number, draft: Draft, chance: Chance, say: Say
     let at = from
     for (const by of stage.who.slice(0, stage.votes)) {
       at += Math.round(waitOf(stage, chance) / 2)
-      const comment = say('vote', draft)
-      acts.push({ at, make: (m) => ({ do: 'decide', by, at: m, outcome: 'approve', comment }) })
+      const comment = chance.next() < 0.5 ? say('vote', draft, stage.step) : undefined
+      acts.push({
+        at,
+        make: (moment) => ({
+          do: 'decide',
+          by,
+          at: moment,
+          outcome: 'approve',
+          ...written(comment),
+        }),
+      })
     }
     return { acts, at }
   }
@@ -1394,7 +1422,7 @@ function finish(
         : outcome === 'approve' && chance.next() < 0.4
           ? 'approve'
           : undefined
-  const comment = kind === undefined ? undefined : say(kind, draft)
+  const comment = kind === undefined ? undefined : say(kind, draft, stage.step)
   return {
     at,
     make: (moment) => ({
@@ -1402,7 +1430,7 @@ function finish(
       by,
       at: moment,
       outcome,
-      ...(comment === undefined ? {} : { comment }),
+      ...written(comment),
       ...(stage.fill === undefined
         ? {}
         : { values: (facts: Facts) => stage.fill?.(by)(facts, moment[0]) ?? {} }),
@@ -1417,9 +1445,10 @@ const talked = new WeakSet<Draft>()
 function talk(draft: Draft, by: PersonKey, at: number, chance: Chance): readonly Timed[] {
   if (by === draft.by || draft.flow === 'disclosure' || talked.has(draft)) return []
   talked.add(draft)
-  const own = TALKS[draft.flow] ?? []
-  // Each one names the request, so no two are the same.
-  const [question, answer] = chance.pick([...own, ...(TALKS.any ?? [])]).map(filled(draft))
+  const own = [...(TALKS[draft.flow] ?? []), ...(draft.goods ? (TALKS.goods ?? []) : [])]
+  const [question, answer] = chance
+    .pick(own.length > 4 && chance.next() < 0.8 ? own : [...own, ...(TALKS.any ?? [])])
+    .map(filled(draft))
   if (question === undefined || answer === undefined) return []
   return [
     { at, make: (moment) => ({ do: 'comment', by, at: moment, text: question }) },
@@ -1456,7 +1485,7 @@ function waits(
       const holder = held === 'first' ? first : held
       if (waiting.returnedTo !== undefined && first !== undefined) {
         const to = waiting.returnedTo
-        const comment = say('return', draft)
+        const comment = say(to === 'request' ? 'return' : 'recheck', draft, to)
         const took = at + chance.between(50, DAY / 2)
         acts.push(take(first, took), {
           at: took + 18,
@@ -1465,7 +1494,7 @@ function waits(
         at = took + 18
       } else if (stage.votes !== undefined) {
         // One of the committee has decided, and the others wait to.
-        const comment = say('vote', draft)
+        const comment = say('vote', draft, stage.step)
         const by = stage.who[1] as PersonKey
         acts.push({
           at: at + Math.round(age * 0.6),
@@ -1509,7 +1538,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
   let at = 40
   const ends = chance.next()
   if (ends < 0.05 && stages.length > 1) {
-    const reason = say('withdraw', draft)
+    const reason = say('withdraw', draft, 'request')
     acts.push({
       at: at + chance.between(30, 170),
       make: (moment) => ({ do: 'withdraw', at: moment, reason }),
@@ -1517,7 +1546,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
     return over(draft, start, today, acts, chance)
   }
   if (ends > 0.98 && stages.length > 1) {
-    const reason = say('cancel', draft)
+    const reason = say('cancel', draft, 'request')
     const by = FLOWS[draft.flow].owner
     acts.push({
       at: at + chance.between(120, 700),
@@ -1539,7 +1568,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
       returned = false
       const by = taker(stage.who, chance)
       const took = at + waitOf(stage, chance)
-      const comment = say('return', draft)
+      const comment = say('return', draft, stage.step)
       const again = took + 20 + chance.between(60, 2 * DAY)
       acts.push(take(by, took), {
         at: took + 18,
@@ -1567,7 +1596,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
       const [first, second] = stage.who as readonly [PersonKey, PersonKey]
       const took = at + waitOf(stage, chance)
       const over = took + stage.takeover + chance.between(60, 700)
-      const reason = say('takeover', draft, first)
+      const reason = say('takeover', draft, stage.step, first)
       acts.push(take(first, took), {
         at: over,
         make: (moment) => ({ do: 'take over', by: second, at: moment, reason }),
@@ -1579,7 +1608,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
     if (stage.who.length > 1 && stage.votes === undefined && turn > 0.83 && turn <= 0.9) {
       const [first, second] = stage.who as readonly [PersonKey, PersonKey]
       const took = at + waitOf(stage, chance)
-      const reason = say('release', draft)
+      const reason = say('release', draft, stage.step)
       acts.push(take(first, took), {
         at: took + 95,
         make: (moment) => ({ do: 'release', by: first, at: moment, reason }),
@@ -1592,7 +1621,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
     if (stage.who.length > 1 && stage.votes === undefined && turn > 0.4 && turn < 0.46) {
       const [first, second] = stage.who as readonly [PersonKey, PersonKey]
       const given = at + waitOf(stage, chance)
-      const reason = say('reassign', draft, first)
+      const reason = say('reassign', draft, stage.step, first)
       const by = FLOWS[draft.flow].owner
       acts.push({
         at: given,
@@ -1666,27 +1695,47 @@ const filled =
   (draft: Draft, person?: PersonKey) =>
   (sentence: string): string =>
     sentence
-      .replaceAll('{subject}', `"${draft.subject}"`)
       .replaceAll('{party}', draft.party)
       .replaceAll('{amount}', dollars(draft.amount))
-      .replaceAll('{department}', homeOf(draft.by))
       .replaceAll('{person}', person === undefined ? '' : nameOf(person))
 
-type Say = (kind: PhraseKind, draft: Draft, person?: PersonKey) => string
+const written = (comment: string | undefined): { readonly comment?: string } =>
+  comment === undefined ? {} : { comment }
 
-/** Fill the sentences of phrases.ts in, and never say the same thing twice. */
+type Say = (kind: PhraseKind, draft: Draft, step: string, person?: PersonKey) => string
+
+/** So short that many people write it: "Approved." */
+const SHORT = 22
+
+/**
+ * What a person writes: words for the step before words for the form, and before
+ * words for everything. Whole sentences come round again only when all were said,
+ * and nobody on a request repeats what another one wrote there.
+ */
 function speaker(chance: Chance): Say {
-  const said = new Set<string>()
-  return (kind, draft, person) => {
-    const own = PHRASES[kind][draft.flow] ?? []
-    const list = [...own, ...(own.length < 4 ? (PHRASES[kind].any ?? []) : [])]
-    const from = Math.floor(chance.next() * list.length)
-    for (let turn = 0; turn < list.length; turn += 1) {
-      const text = filled(draft, person)(list[(from + turn) % list.length] as string)
-      if (said.has(text)) continue
-      said.add(text)
-      return text
-    }
-    throw new Error(`demo history: no new words for ${kind} of ${draft.subject}`)
+  const times = new Map<string, number>()
+  const here = new WeakMap<Draft, Set<string>>()
+  return (kind, draft, step, person) => {
+    const phrases = PHRASES[kind]
+    const own = [
+      ...(phrases[`${draft.flow} ${step}`] ?? []),
+      ...(draft.goods ? (phrases[`goods ${step}`] ?? []) : []),
+      ...(phrases[draft.flow] ?? []),
+    ]
+    const all = phrases.any ?? []
+    const general = own.length === 0 || (FREE.has(kind) && chance.next() < 0.35)
+    const said = here.get(draft) ?? new Set<string>()
+    here.set(draft, said)
+    const fresh = (general ? all : own).filter((text) => !said.has(text))
+    const list = fresh.length > 0 ? fresh : [...own, ...all]
+    const often = (text: string): number => (text.length <= SHORT ? 0 : (times.get(text) ?? 0))
+    const least = Math.min(...list.map(often))
+    const text = chance.pick(list.filter((each) => often(each) === least))
+    times.set(text, (times.get(text) ?? 0) + 1)
+    said.add(text)
+    return filled(draft, person)(text)
   }
 }
+
+/** What needs no reason, so a few words for any request will do. */
+const FREE: ReadonlySet<PhraseKind> = new Set(['approve', 'vote', 'withdraw'])

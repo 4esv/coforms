@@ -159,17 +159,72 @@ test('#295 DE-4 the history has every state that a person can meet', () => {
   expect(outcomes.length).toBeGreaterThanOrEqual(20)
 })
 
-test('#295 no two submissions say the same thing, and every comment is its own', () => {
-  const { log } = replay()
+test('#295 no two submissions say the same thing, and nobody names the request inside it', () => {
+  const { log, instances } = replay()
   const values = log
     .filter((event) => event.type === 'instance.started@1')
     .map((event) => JSON.stringify(event.payload.values))
   expect(new Set(values).size).toBe(values.length)
-  const comments = log
-    .flatMap((event) => [event.payload.comment, event.payload.reason, event.payload.why])
-    .filter((text): text is string => typeof text === 'string')
-  expect(new Set(comments).size).toBe(comments.length)
-})
+  for (const { id } of instances) {
+    const instance = instanceOf(log, id)
+    const definition = publishedByHash(log, instance?.definitionVersion ?? '')?.definition
+    const [, key = ''] = /\{(\w+)\}/.exec(definition?.title ?? '') ?? []
+    const subject = instance?.values?.[key]
+    expect(subject, id).toEqual(expect.any(String))
+    for (const { payload } of log) {
+      if (payload.instanceId !== id) continue
+      for (const text of [payload.comment, payload.reason, payload.why, payload.text]) {
+        if (typeof text !== 'string') continue
+        expect(text.toLowerCase()).not.toContain(String(subject).toLowerCase())
+        expect(text).not.toMatch(/[{}]|\bdemo\b/)
+      }
+    }
+  }
+  const approved = log.filter(
+    ({ type, payload }) =>
+      ['step.completed@1', 'step.decided@1'].includes(type) && payload.outcome === 'approve'
+  )
+  const silent = approved.filter(({ payload }) => payload.comment === undefined).length
+  expect(silent / approved.length).toBeGreaterThan(0.45)
+  expect(silent / approved.length).toBeLessThan(0.65)
+}, 30_000)
+
+test('DE-4 the first person starts with a purchase, and what is late waits at few steps', () => {
+  for (let day = 0; day < 7; day += 1) {
+    const now = NOW + day * 86_400_000
+    const { log, instances, pending } = replay({ now, seed: `first ${day}` })
+    const open = instances
+      .filter((item) => item.state === 'open')
+      .map((item) => instanceOf(log, item.id))
+    const due = (id: string | undefined): number =>
+      pending.find((timer) => timer.kind === 'escalation' && timer.instanceId === id)?.fireAt ??
+      (instances.find((item) => item.id === id)?.overdue ? 0 : Number.MAX_SAFE_INTEGER)
+    const [first] = open
+      .flatMap((item) => (item === undefined ? [] : [item]))
+      .filter(
+        (item) =>
+          item.holder === users.diane ||
+          (item.holder === undefined &&
+            item.assignees.some(
+              (entry) => entry.step === item.currentStep && entry.members.includes(users.diane)
+            ))
+      )
+      .sort((a, b) => due(a.instanceId) - due(b.instanceId))
+    // From Wednesday to Sunday the deadline of a Monday or a Tuesday is the next one.
+    if (day < 5) {
+      expect(first?.values?.title, `day ${day}`).toBe('24 student workstations for Whitlock 140')
+      expect(due(first?.instanceId), `day ${day}`).toBeGreaterThan(now)
+    }
+
+    const late = new Map<string, number>()
+    for (const { flow, step, overdue } of instances) {
+      if (overdue) late.set(`${flow} ${step}`, (late.get(`${flow} ${step}`) ?? 0) + 1)
+    }
+    const [[worst, count] = []] = [...late].sort((a, b) => b[1] - a[1])
+    expect(worst, `day ${day}`).toBe('purchase-requisition procurement_review')
+    expect(count, `day ${day}`).toBeGreaterThanOrEqual(3)
+  }
+}, 60_000)
 
 test('DE-4 each person that a visitor can start as has work of their own', () => {
   const { log, instances } = replay()

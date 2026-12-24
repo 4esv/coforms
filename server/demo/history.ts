@@ -4,7 +4,7 @@
 
 import { generated } from './generate.js'
 import type { Story } from './script.js'
-import { WRITTEN } from './written.js'
+import { written } from './written.js'
 
 /** Every submission of the demo organization, for a history that ends now. */
-export const storiesUntil = (now: number): readonly Story[] => [...WRITTEN, ...generated(now)]
+export const storiesUntil = (now: number): readonly Story[] => [...written(now), ...generated(now)]

@@ -472,7 +472,11 @@ class World {
       case 'decide':
         return {
           type: STEP_DECIDED,
-          payload: { version, outcome: act.outcome, comment: act.comment },
+          payload: {
+            version,
+            outcome: act.outcome,
+            ...(act.comment === undefined ? {} : { comment: act.comment }),
+          },
         }
       case 'send back':
         return {

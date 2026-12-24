@@ -148,7 +148,7 @@ export const purchase: DemoFlow = {
         transitions: REJECTION,
         rules: conditions,
         reminderMinutes: 3 * DAY,
-        deadlineMinutes: 5 * DAY,
+        deadlineMinutes: 4 * DAY,
       },
       {
         key: 'procurement_review',

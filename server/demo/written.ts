@@ -4,6 +4,7 @@
 // escalation, a cancellation, a draft and a request that reaches nobody.
 
 import type { JsonValue } from '../../engine/definition.js'
+import { FLOWS } from './flows/index.js'
 import { costCenterOf, homeOf } from './generate.js'
 import type { PersonKey } from './people.js'
 import {
@@ -16,6 +17,7 @@ import {
   say,
   sendBack,
   submit,
+  timeOf,
   type Values,
   vote,
 } from './script.js'
@@ -171,12 +173,12 @@ const purchases: readonly Story[] = [
     }),
     [
       submit([3, '10:44']),
-      say('diane', [2, '09:35'], 'Can the monitors stay? They were replaced two years ago.', {
+      say('diane', [3, '14:35'], 'Can the monitors stay? They were replaced two years ago.', {
         about: 'lines',
       }),
       say(
         'monica',
-        [2, '10:02'],
+        [3, '15:02'],
         'Eleven of them can. The others have no connector for the new machines. I can reduce the quantity to 13.',
         { reply: true }
       ),
@@ -1110,7 +1112,7 @@ const accessRequests: readonly Story[] = [
       submit([6, '08:49']),
       ...decide('diane', [6, '14:02'], 'approve'),
       ...decide('barbara', [5, '10:27'], 'approve'),
-      ...decide('priya', [3, '15:12'], 'approve', {
+      ...decide('priya', [2, '10:12'], 'approve', {
         values: () => ({ least_privilege: 'Access level is appropriate' }),
         comment: 'Limited to the sections of the coordinator.',
       }),
@@ -1443,7 +1445,7 @@ const proposals: readonly Story[] = [
       ...decide('vivian', [5, '10:39'], 'approve', {
         values: () => ({ dean_of_arts_and_sciences_signature: markOf('vivian') }),
       }),
-      ...decide('julia', [4, '09:21'], 'approve', {
+      ...decide('julia', [3, '15:21'], 'approve', {
         values: () => ({ protocols_verified: true, protocol_numbers: 'HM-0418' }),
       }),
       claim('emily', [2, '08:57']),
@@ -1756,10 +1758,24 @@ const CLOSER: Readonly<Record<string, number>> = {
   'reassigned while a colleague is away': 3,
   'waits for the dean': 4,
   'legacy data system': 2,
+  'faculty position before the committee': 1,
+  'waits for the chair': 2,
 }
 
-function closer(story: Story): Story {
-  const days = CLOSER[story.name] ?? 0
+/** The purchase that waits for the approval of the first person that a visitor is. */
+const FIRST = '24 student workstations for Whitlock 140'
+
+/** The workday on which it was submitted, so that it is due next: tomorrow, when the calendar lets it. */
+function submitted(now: number): number {
+  const minutes = FLOWS.purchase
+    .definition({ user: String, team: String, group: String })
+    .steps.find((step) => step.key === 'department_approval')?.deadlineMinutes
+  const due = (days: number): number => timeOf(now, [days, '10:44']) + (minutes ?? 0) * 60_000
+  return [3, 2].find((days) => due(days) > now + 6 * 3_600_000) ?? 1
+}
+
+function closer(story: Story, now: number): Story {
+  const days = story.name === FIRST ? 3 - submitted(now) : (CLOSER[story.name] ?? 0)
   const move = ([workdays, clock]: Moment): Moment => [workdays - days, clock]
   return {
     ...story,
@@ -1768,16 +1784,17 @@ function closer(story: Story): Story {
   }
 }
 
-/** The requests that are written by hand. */
-export const WRITTEN: readonly Story[] = [
-  ...purchases,
-  ...travel,
-  ...contracts,
-  ...accessRequests,
-  ...vendors,
-  ...positions,
-  ...proposals,
-  ...disclosures,
-  ...facilities,
-  ...exceptions,
-].map(closer)
+/** The requests that are written by hand, for a history that ends now. */
+export const written = (now: number): readonly Story[] =>
+  [
+    ...purchases,
+    ...travel,
+    ...contracts,
+    ...accessRequests,
+    ...vendors,
+    ...positions,
+    ...proposals,
+    ...disclosures,
+    ...facilities,
+    ...exceptions,
+  ].map((story) => closer(story, now))

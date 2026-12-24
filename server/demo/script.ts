@@ -29,7 +29,7 @@ export type Act = { readonly at: Moment; readonly by?: PersonKey } & (
       readonly values?: Values
       readonly comment?: string
     }
-  | { readonly do: 'decide'; readonly outcome: string; readonly comment: string }
+  | { readonly do: 'decide'; readonly outcome: string; readonly comment?: string }
   | { readonly do: 'send back'; readonly to: string; readonly comment: string }
   | { readonly do: 'take over'; readonly reason: string }
   | { readonly do: 'release'; readonly reason: string }
