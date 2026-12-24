@@ -279,13 +279,13 @@ export function signature(
       ),
       h(
         'span',
-        { class: `signature-state ${valid ? 'good' : 'warn'}` },
+        {
+          class: `signature-state ${valid ? 'good' : 'warn'}`,
+          title: view.hash === undefined ? undefined : `SHA-256 ${view.hash}`,
+        },
         icon(valid ? 'check' : 'alert'),
         h('span', null, checkWords(view))
-      ),
-      view.hash === undefined
-        ? null
-        : h('code', { class: 'small muted', title: view.hash }, `SHA-256 ${view.hash.slice(0, 12)}`)
+      )
     )
   )
 }

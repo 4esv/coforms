@@ -1,6 +1,8 @@
 // Issue #290, RT-6, S04: a draft that moved to a newer version of its form.
 
 import type { InstanceView } from '../../client/client.js'
+import { answerText } from '../controls.js'
+import type { JsonValue } from '../form.js'
 import { humanize } from '../format.js'
 import { h } from '../ui.js'
 
@@ -57,7 +59,7 @@ export function reboundNotice(view: InstanceView): readonly (HTMLElement | null)
             return h(
               'li',
               { dataset: { misfit: misfit.key } },
-              `${labels.get(misfit.key) ?? humanize(misfit.key)}: ${misfit.reason}. ${value === undefined ? 'The value is kept.' : `The value ${JSON.stringify(value)} is kept.`}`
+              `${labels.get(misfit.key) ?? humanize(misfit.key)}: ${misfit.reason}. ${value === undefined ? 'The value is kept.' : `The value ${answerText(value as JsonValue)} is kept.`}`
             )
           })
         ),

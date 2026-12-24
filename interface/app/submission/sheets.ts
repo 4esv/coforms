@@ -63,6 +63,12 @@ function closing(entries: readonly TimelineEntry[], key: string, first: boolean)
   )
 }
 
+/** Whether the open step comes before this one. */
+function later(view: InstanceView, index: number): boolean {
+  const current = view.tracker.findIndex((step) => step.key === view.status.currentStep)
+  return current >= 0 && index > current
+}
+
 function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTMLElement {
   const { view } = facts
   const current = step.key === view.status.currentStep
@@ -74,7 +80,7 @@ function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
   return h(
     'li',
     {
-      class: `sheet ${ply(index)}`,
+      class: `sheet ${ply(index)}${later(view, index) && step.state !== 'completed' ? ' sheet-later' : ''}`,
       dataset: {
         trackerStep: step.key,
         trackerState: step.state,
@@ -91,6 +97,14 @@ function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
     body
   )
 }
+
+/** The signatures that the answers below the set do not show already (FM-8). */
+const unshown = (view: InstanceView) =>
+  (view.signatures ?? []).filter(
+    (entry) =>
+      view.status.currentStep !== undefined ||
+      !view.fields.some((field) => field.key === entry.field)
+  )
 
 /** A finished sheet: who, what and when on one line, and the rest behind it. */
 function finished(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTMLElement {
@@ -148,7 +162,7 @@ function finished(desk: Desk, facts: Facts, step: TrackerStep, index: number): H
       { class: 'sheet-more' },
       facing.length === 0 ? null : h('p', { class: 'sheet-times' }, facing),
       group === undefined ? null : deciders(facts, group, now),
-      signaturesOf(facts.view, step.key, names)
+      signaturesOf({ signatures: unshown(facts.view) }, step.key, names)
     )
   )
 }
@@ -163,12 +177,18 @@ function blank(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
   // An outcome may lead past a step (WF-2).
   const { outcome: passed } = step as { readonly outcome?: string }
   const who = route[index]?.targets.join(', ')
+  const open = view.status.currentStep !== undefined
+  // A step that was open before a send back waits for its turn again (WF-3).
+  const ahead = !skipped && later(view, index)
+  const reached = !skipped && step.state !== 'not-reached' && !ahead
   // After an end that is not the last step, a blank sheet has nobody to wait for.
   const text = skipped
     ? 'Skipped'
-    : step.state === 'not-reached' && view.status.currentStep !== undefined && who !== undefined
-      ? who
-      : capital(trackerLabel(step.state))
+    : ahead && step.state !== 'sent-back'
+      ? (who ?? capital(trackerLabel('not-reached')))
+      : reached && !open && step.state !== 'sent-back'
+        ? 'It stopped here'
+        : capital(trackerLabel(step.state))
   return h(
     'div',
     { class: 'sheet-body' },
@@ -198,7 +218,7 @@ function blank(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
         ),
     notesOf(facts, step),
     signaturesOf(view, step.key, facts.names),
-    step.startAt === undefined
+    step.startAt === undefined || ahead
       ? null
       : h(
           'p',
@@ -328,13 +348,10 @@ function deciders(
   return h(
     'div',
     { class: 'deciders', dataset: { deciders: '' } },
-    h(
-      'p',
-      { class: 'small muted' },
-      group.pending.length === 0
-        ? `${group.approvals} of ${group.required} approvals`
-        : `${group.approvals} of ${group.required} approvals so far`
-    ),
+    // The head of the page counts while some are still to decide.
+    group.pending.length > 0
+      ? null
+      : h('p', { class: 'small muted' }, `${group.approvals} of ${group.required} approvals`),
     h(
       'ul',
       null,
