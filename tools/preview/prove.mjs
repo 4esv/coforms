@@ -375,7 +375,10 @@ async function proveSaved(builder, owner, instances, stands) {
   say(`a build that cannot open it says so (${refused.reason}) and starts over`)
 }
 
-export { client, mails, open, people, say, serve, until }
+/** Send the worker a message, as the page does. */
+const tell = (message) => worker.postMessage({ message })
+
+export { client, hear, mails, open, people, say, serve, tell, until }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await prove()
