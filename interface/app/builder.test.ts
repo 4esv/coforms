@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { addStep } from './builder/edits.js'
 import {
   canBuild,
   conditionOf,
@@ -240,4 +241,33 @@ test('#264the builder knows who may make a structural change (DF-5)', () => {
     canBuild([{ principal: 'dana', scopes: ['flow.build'], resource: 'flow:other' }], slug)
   ).toBe(false)
   expect(canBuild([], slug)).toBe(false)
+})
+
+// DF-1, DF-6, WF-2: a new form names no outcome for its one step, and the
+// builder shows its own word there.
+
+const STARTED = { schemaVersion: 2, steps: [{ key: 'start', targets: [{ starter: 'starter' }] }] }
+
+test('DF-6 a step that nobody touched stays without the outcomes that the builder shows', () => {
+  expect(writeDefinition(readModel(STARTED))).toEqual(STARTED)
+  const review = { key: 'review', targets: [{ user: 'lee' }], outcomes: ['approve'] }
+  const two = { ...STARTED, steps: [...STARTED.steps, review] }
+  const model = readModel(two)
+  if (model.steps[1] !== undefined) model.steps[1].reminderMinutes = '60'
+  expect(writeDefinition(model).steps).toEqual([
+    STARTED.steps[0],
+    { ...review, reminderMinutes: 60 },
+  ])
+})
+
+test('WF-2 a step that somebody changed names its outcomes, so a person can answer it', () => {
+  const model = readModel(STARTED)
+  addStep(model, 1)
+  // The first step is not the last one now, and still submits.
+  expect(readModel(writeDefinition(model)).steps[0]?.outcomes).toBe('submit')
+  const renamed = readModel(STARTED)
+  if (renamed.steps[0] !== undefined) renamed.steps[0].key = 'request'
+  expect(writeDefinition(renamed).steps).toEqual([
+    { key: 'request', targets: [{ starter: 'starter' }], outcomes: ['submit'] },
+  ])
 })

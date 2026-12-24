@@ -175,7 +175,12 @@ export function writeDefinition(model: BuilderModel): Record<string, unknown> {
   setOrDelete(flow, 'undoHours', positiveMinutes(model.undoHours))
   setOrDelete(flow, 'finalStep', nonEmpty(model.finalStep))
   setOrDelete(flow, 'emailFields', emailFieldsOf(model))
-  flow.steps = model.steps.map(writeStep)
+  flow.steps = model.steps.map((step, index) => {
+    const body = writeStep(step)
+    if (!assumed(step, body, index, model.steps.length)) return body
+    const { outcomes: _, ...rest } = body
+    return rest
+  })
   return flow
 }
 
@@ -201,14 +206,27 @@ export function emailFieldsOf(model: BuilderModel): readonly string[] | undefine
   return kept.length === 0 ? undefined : kept
 }
 
+/** What a step without outcomes shows: its place in the form decides. */
+const outcomeAt = (index: number, total: number): string =>
+  index === total - 1 ? 'submit' : 'approve'
+
 /**
- * The definition names no outcome for the step and nobody gave it one: what the
- * builder shows there is its own word, so it is no change of the form (DF-6).
+ * The definition names no outcome for the step and nobody touched the step:
+ * what the builder shows there is its own word, so it is no change of the form
+ * (DF-6). A step that somebody changed names its outcomes, because a step
+ * without one lets nobody answer (WF-2).
  */
-const assumed = (step: BuilderStep): boolean =>
-  step.raw !== undefined &&
-  step.raw.outcomes === undefined &&
-  ['approve', 'submit'].includes(step.outcomes.trim())
+function assumed(
+  step: BuilderStep,
+  body: Readonly<Record<string, unknown>>,
+  index: number,
+  total: number
+): boolean {
+  if (step.raw === undefined || step.raw.outcomes !== undefined) return false
+  if (step.outcomes.trim() !== outcomeAt(index, total)) return false
+  const { outcomes: _, ...rest } = body
+  return same(rest, step.raw)
+}
 
 export function writeStep(step: BuilderStep): Record<string, unknown> {
   const body: Record<string, unknown> = { ...(step.raw ?? {}) }
@@ -255,7 +273,7 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
         : keys
       : listOrUndefined(step.editable)
   setOrDelete(body, 'editable', decidesTogether(step) ? undefined : editable)
-  setOrDelete(body, 'outcomes', assumed(step) ? undefined : listOrUndefined(step.outcomes))
+  setOrDelete(body, 'outcomes', listOrUndefined(step.outcomes))
   // A label belongs to an outcome that the step has (ADR 0032).
   const labels = isRecord(body.outcomeLabels) ? body.outcomeLabels : {}
   const named = splitList(step.outcomes).filter((name) => typeof labels[name] === 'string')
@@ -403,8 +421,7 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
     raw: step,
     key: typeof step.key === 'string' ? step.key : `step${index + 1}`,
     targets: readTargets(step.targets, ['starter']),
-    outcomes:
-      outcomes.length > 0 ? outcomes.join(', ') : index === total - 1 ? 'submit' : 'approve',
+    outcomes: outcomes.length > 0 ? outcomes.join(', ') : outcomeAt(index, total),
     transitions: isRecord(step.transitions)
       ? ({ ...step.transitions } as Record<string, Transition>)
       : {},
