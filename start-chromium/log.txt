@@ -1,0 +1,6 @@
+start 1: first screen 745 ms, downloaded 824 ms, the server answers at 1748 ms, 58 files
+reload with saved data: first screen 1617 ms
+start 2: first screen 718 ms, downloaded 814 ms, the server answers at 1829 ms, 58 files
+start 3: first screen 735 ms, downloaded 835 ms, the server answers at 1838 ms, 58 files
+ok    start  13930 ms
+0 steps failed, 0 problems on the pages

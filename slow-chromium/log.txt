@@ -1,0 +1,4 @@
+10 Mbit/s and a slow phone: the outline shows after 297 ms
+10 Mbit/s and a slow phone: first screen 3725 ms, downloaded 10186 ms, the server answers at 11265 ms
+ok    slow network  13866 ms
+0 steps failed, 0 problems on the pages
