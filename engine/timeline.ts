@@ -292,7 +292,8 @@ function commentOf(event: Event): string | undefined {
 
 /** The reason an event carries (WF-5, VT-5): why a task was released, reassigned, taken over, closed or undone. */
 function reasonOf(event: Event): string | undefined {
-  const reason = event.payload.reason
+  // A takeover keeps its reason under a name of its own (AS-3, S10).
+  const reason = event.payload.reason ?? event.payload.why
   return typeof reason === 'string' && reason !== '' ? reason : undefined
 }
 
