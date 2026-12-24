@@ -12,6 +12,14 @@ People and groups are identified by immutable directory IDs, never by names or e
 
 Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that `coforms init` writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device's sealed drafts and their key.
 
+## The demo directory
+
+A server with `identity.provider = "demo"` has no real sign-in ([Deployment](deployment.md#the-demo)). Every visitor can act as every demo person, the administrator included. Use it for evaluation only and keep real data out of it.
+
+- The server refuses the demo directory on a database that Keycloak people have used, and refuses Keycloak on a demo database. Nobody can open a real installation this way.
+- `identity.demoKey` keeps strangers out of a public demo. The server compares it in constant time and never logs it, and the cookie holds a proof, not the key. A key in a link still shows in the access log of a reverse proxy, so treat it as a door code and not as a password.
+- A choice of person is a write: the server refuses it from another origin, and a switch needs the CSRF token of the session it ends. Everything after the choice is authorized as in any installation.
+
 ## Authorization
 
 Authorization is a pure function of grants, scope and resource, and only the engine evaluates it. The interface and the CLI never decide; they show the server's answer, and a refusal names the scope that would allow the action. Presets in the interface expand to scopes when a grant is made; the engine stores and lists only scopes.
