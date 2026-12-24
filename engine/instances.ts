@@ -45,7 +45,7 @@ import {
   withRound,
 } from './group.js'
 import { type Assignee, type Instance, mergeAssignees, recordAssignees } from './instance.js'
-import type { ActorId, Event, Log } from './operation.js'
+import { type ActorId, type Event, eventsOfInstance, type Log } from './operation.js'
 import { reassigned } from './reassign.js'
 import {
   assigneesAddedBy,
@@ -264,7 +264,7 @@ export type InstanceView = {
  * and events of another instance never affect the result.
  */
 export function instanceOf(log: Log, instanceId: string): ProjectedInstance | undefined {
-  const own = log.filter((event) => event.payload.instanceId === instanceId)
+  const own = eventsOfInstance(log, instanceId)
   const start = own.find((event) => event.type === INSTANCE_STARTED)
   if (start === undefined) return undefined
   const definitionVersion = stringField(start.payload, 'definitionVersion')
