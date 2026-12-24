@@ -99,7 +99,7 @@ start() {
 address() { setting COFORMS_PUBLIC_URL; }
 
 up() {
-  url= port= network= reset= empty= image=
+  url='' port='' network='' reset='' empty='' image=''
   while [ $# -gt 0 ]; do
     case $1 in
       --url | --port | --network | --reset | --image)
@@ -140,7 +140,7 @@ up() {
     ! port_in_use "$wanted" || fail "port $wanted is in use; choose one with --port"
   fi
 
-  new=
+  new=''
   if [ ! -f "$settings" ]; then
     new=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
     [ ${#new} -eq 48 ] || fail 'no random key came from /dev/urandom'

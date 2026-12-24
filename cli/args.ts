@@ -10,6 +10,7 @@ export const BOOLEAN_FLAGS = new Set([
   '--status',
   '--auto-migrate',
   '--yes',
+  '--empty',
   '--available',
   '--overdue',
   '--mine',
