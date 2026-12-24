@@ -7,8 +7,10 @@ import {
   copyStep,
   fieldsInOrder,
   keyFrom,
+  labelOutcome,
   moveField,
   moveStep,
+  outcomeLabel,
   outcomeWords,
   pasteFields,
   placeField,
@@ -364,4 +366,41 @@ test('FM-3 DF-4 an edit of a step that only reads lets nobody change its answers
     if (step !== undefined) removeField(step, 'field_abc123')
   })
   expect(steps(removed)[1]).not.toHaveProperty('editable')
+})
+
+test('ADR 0032 a label is what people read, and the key stays', () => {
+  const model = readModel({
+    schemaVersion: 2,
+    steps: [
+      {
+        key: 'review',
+        label: 'Budget review',
+        targets: [{ starter: 'starter' }],
+        sections: [{ key: 'facts', label: 'The facts', fields: [] }],
+        outcomes: ['approve', 'send_back'],
+        outcomeLabels: { send_back: 'Return for changes' },
+      },
+      { key: 'step2', targets: [{ starter: 'starter' }], outcomes: ['submit'] },
+    ],
+  })
+  const [review] = model.steps
+  if (review === undefined) throw new Error('no step')
+  expect(stepName(review)).toBe('Budget review')
+  expect(renameStep(model, 'review', 'CFO review')).toBe('review')
+  expect(renameStep(model, 'step2', 'HR check')).toBe('hr_check')
+  renameOutcome(review, 'send_back', 'Send it back')
+  labelOutcome(review, 'approve', 'Agree')
+  expect(outcomeLabel(review, 'approve')).toBe('Agree')
+  const written = writeDefinition(model).steps as Record<string, unknown>[]
+  expect(written[0]).toMatchObject({
+    key: 'review',
+    label: 'CFO review',
+    sections: [{ key: 'facts', label: 'The facts' }],
+    outcomeLabels: { approve: 'Agree', send_back: 'Send it back' },
+  })
+  expect(written[1]).toMatchObject({ key: 'hr_check', label: 'HR check' })
+  removeOutcome(review, 'send_back')
+  expect((writeDefinition(model).steps as Record<string, unknown>[])[0]).toMatchObject({
+    outcomeLabels: { approve: 'Agree' },
+  })
 })
