@@ -76,9 +76,9 @@ Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <top
 | State, person, time | `StatusText` in a row, `StatusBadge` in a header, `Person`, `When`, `Due`, `None` | `ui/status` |
 | History | `Timeline` | `ui/timeline` |
 | A whole request in a page or a pane | `RequestView` | `screens/request/RequestView` |
-| A condition in words | `skipSentence`, `conditionSentence`, `list` for "A, B and C" | `lib/conditions` |
+| A condition in words | `notNeeded`, `skipSentence`, `conditionSentence`, `list` for "A, B and C" | `lib/conditions` |
 | What a step or an outcome is called | the `stepLabel` and `outcomeLabel` of the read, else `humanize`; `stepName(view, key)` on a request | `lib/words`, `screens/request/names` |
-| "3 of 21 in Assigned to me" on the request | `writeTrail` when a row opens | `lib/trail` |
+| "3 of 21 in Assigned to me" on the request, and the way back to that list | `writeTrail` when a row opens | `lib/trail` |
 | The room that a part has | `useWidth` | `ui/detail` |
 | An amount | `amount(value, currency)` | `lib/words` |
 | Nothing, no match, failed, refused | `EmptyState`, `NoResult`, `ErrorState`, `NoAccess` | `ui/page`, `ui/table` |
@@ -123,6 +123,36 @@ A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog
 - No exclamation marks, no "please", no "sorry", no jokes.
 - Every word that a value becomes is in `lib/words.ts`: `statusOf`, `outcomeVerb`, `outcomePast`, `shortDate`, `dueWords`, `duration`, `count`.
 - An empty list says what it would hold, and offers the way on when there is one.
+- Say what is the case now, never what it is "not yet".
+- A person stands before the act: "Diane Kaplan approved Budget check".
+
+One thing has one word on every screen:
+
+| Write | It means | Never |
+|---|---|---|
+| Request, number, title | What a person submitted, "REQ-1042", what it asks | submission, instance, id, subject line |
+| Form, step, field, outcome | The parts of what is built | flow, stage, question key |
+| Assigned to me | Everything in the Inbox: claimed by me, or free for me to claim | my tasks, available |
+| Unclaimed | Several people can take it and nobody has | available, not claimed, "No, 4 can" |
+| Claimed by … | One person took it and decides | held, locked, opened |
+| Waiting on you | The first line of a request whose decision is the reader's | pending your action |
+| Return for changes, Returned | The request goes back to an earlier step | send back, reject |
+| Not needed: only when … | A step that its condition left out (`notNeeded`) | skipped, not (…) |
+| Open | Submitted and not finished | pending, active |
+| Overdue, "2 days overdue" | After the due time of the step | late, expired |
+| Median time | The time in the middle, one figure in the sentence, the chart and the table | average, typical wait |
+| Role, permission, access | What a person may do | grant, scope, policy |
+| Sending is off | This server sends no email or call | demo |
+
+`lib/vocabulary.test.ts` reads every sentence of the sources and fails on the words that nobody should meet.
+
+A number says what it counts and opens exactly that. Three numbers stand in the frame, and none of them counts what another one counts:
+
+| Number | Counts |
+|---|---|
+| Inbox | Requests that wait on the reader (`useInboxCount`) |
+| Bell, and "Unread" under Notifications | Requests with news: a decision, a return, a mention (`useUnread`). Work that waits is in the Inbox |
+| Drafts | What the reader began and did not submit |
 
 ## Attributes that the suites select by
 

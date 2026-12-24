@@ -424,11 +424,7 @@ function WorkTable(props: {
 }): ReactNode {
   const { person, rows, movable, chosen, onChoose } = props
   const holds = (row: Submission): string =>
-    row.holder?.id === person
-      ? 'Claimed'
-      : row.assigneeCount > 1
-        ? `By one of ${row.assigneeCount}`
-        : 'Assigned'
+    row.holder?.id === person ? 'Claimed' : row.assigneeCount > 1 ? 'Unclaimed' : 'Assigned'
   const columns: readonly DataColumn<Submission>[] = [
     {
       key: 'number',
@@ -456,7 +452,7 @@ function WorkTable(props: {
     },
     {
       key: 'holds',
-      label: 'Claimed',
+      label: 'Status',
       width: pixel(96),
       cell: holds,
     },

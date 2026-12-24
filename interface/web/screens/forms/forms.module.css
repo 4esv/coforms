@@ -8,17 +8,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.name,
 .several {
   display: flex;
   align-items: baseline;
   gap: var(--spacing-2);
   min-inline-size: 0;
-}
-
-.name > :first-child {
-  flex: none;
-  max-inline-size: 100%;
 }
 
 .create {
