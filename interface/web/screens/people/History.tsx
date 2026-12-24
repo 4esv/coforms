@@ -76,7 +76,10 @@ function wordsOf(entry: AuditEntry, directory: Directory): ReactNode {
     )
   }
   const action = lower(entry.action)
-  const named = /^(.*?) an? (?:request|form|team|person)\b(.*)$/.exec(action)
+    .replace(/^took a task$/, 'claimed a request')
+    .replace(/^commented$/, 'commented on a request')
+    .replace(/^created a team$/, 'created the team a team')
+  const named = /^(.*?) an? (?:request|form|team|person|task|comment)\b(.*)$/.exec(action)
   if (named !== null) {
     return (
       <>

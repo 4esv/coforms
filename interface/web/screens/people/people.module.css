@@ -45,13 +45,15 @@
   color: var(--color-text-secondary);
 }
 
-.facts > span:not(:first-child)::before {
+.facts > span:not(:last-child)::after {
   content: "·";
   margin-inline: var(--spacing-2);
 }
 
+/* The padding of the first tab stands in the gutter, so its label meets the title. */
 .tabs {
   margin-block-start: var(--spacing-1);
+  margin-inline-start: calc(-1 * var(--spacing-3));
 }
 
 .tabCount {
@@ -90,15 +92,19 @@
   border-inline-start: 1px solid var(--color-border);
 }
 
-.side h2 {
+.details h2 {
   margin: 0 0 var(--spacing-3);
   font-size: var(--text-supporting-size);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-secondary);
 }
 
-.side section + section {
-  margin-block-start: var(--spacing-6);
+/* Words of a cell that end in an ellipsis, also inside a link. */
+.cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .links {

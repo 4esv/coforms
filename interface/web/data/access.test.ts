@@ -7,6 +7,7 @@ import {
   type Directory,
   grantsOf,
   heldRoles,
+  joined,
   peopleOfTeam,
   placeWords,
   principalOf,
@@ -119,6 +120,27 @@ describe('the roles of a person', () => {
 
   it('name what no role covers beside the role, once', () => {
     expect(held.find((entry) => entry.role.key === 'builder')?.also).toEqual(['flow.grant'])
+  })
+
+  it('stand once for each group that gives them at many places', () => {
+    const at = (resource: string, through: string | undefined) =>
+      ({
+        role: roles[3],
+        resource,
+        also: [],
+        through: through === undefined ? undefined : principalOf(through, directory),
+      }) as never
+    const rows = joined([
+      at('flow:travel', 'group:g1'),
+      at('flow:other', 'group:g1'),
+      at('flow:a', undefined),
+      at('flow:b', undefined),
+    ])
+    expect(rows.map((row) => [row.resource, row.more])).toEqual([
+      ['flow:travel', ['flow:other']],
+      ['flow:a', undefined],
+      ['flow:b', undefined],
+    ])
   })
 
   it('count the administrators', () => {

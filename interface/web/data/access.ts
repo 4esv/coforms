@@ -109,6 +109,7 @@ export const resourceOf = (slug: string | undefined, step?: string): string =>
 
 /** A place in words: "The organization", "Every form", "Purchase requisition, Budget check". */
 export function placeWords(resource: string, titleOf: (slug: string) => string): string {
+  if (resource === '*') return 'The organization and every form'
   const place = placeOf(resource)
   if (place.level === 'organization') return 'The organization'
   const form = place.slug === undefined ? 'Every form' : titleOf(place.slug)
@@ -243,6 +244,8 @@ export function grantsOf(roles: readonly Role[]): readonly Grant[] {
 
 /** What gives a person a role: the role itself, or a group or a team that holds it. */
 export interface PersonRole extends Held {
+  /** The other places where the same group or team gives the same role. */
+  readonly more?: readonly string[]
   readonly through: Principal | undefined
 }
 
@@ -257,6 +260,23 @@ export function rolesOfPerson(
       ? [{ ...entry, through: entry.principal.kind === 'person' ? undefined : entry.principal }]
       : []
   )
+}
+
+/** The roles that one group or team gives at many places, each as one row. */
+export function joined(roles: readonly PersonRole[]): readonly PersonRole[] {
+  const rows = new Map<string, PersonRole>()
+  for (const entry of roles) {
+    const key =
+      entry.through === undefined || entry.role.key === CUSTOM_ROLE
+        ? `${rows.size}`
+        : `${entry.role.key} ${entry.through.key}`
+    const row = rows.get(key)
+    rows.set(
+      key,
+      row === undefined ? entry : { ...row, also: [], more: [...(row.more ?? []), entry.resource] }
+    )
+  }
+  return [...rows.values()]
 }
 
 /** The role that says the most about a person, for a table: the list of roles begins with the widest. */

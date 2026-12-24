@@ -16,7 +16,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { Tokenizer } from '@astryxdesign/core/Tokenizer'
 import { createStaticSource, Typeahead } from '@astryxdesign/core/Typeahead'
 import { type ReactNode, useMemo } from 'react'
-import { type Directory, type Principal, principalOf, teamWords } from '../../data/access.js'
+import { type Directory, type Principal, principalOf } from '../../data/access.js'
 import { to } from '../../lib/addresses.js'
 import type { Problem } from '../../lib/errors.js'
 import type { Tone } from '../../lib/words.js'
@@ -61,7 +61,7 @@ export function RecordPage(props: {
         <div className={css.headLine}>
           <Breadcrumbs variant="supporting">
             <BreadcrumbItem href={props.parent.href}>{props.parent.label}</BreadcrumbItem>
-            <BreadcrumbItem isCurrent>{props.title}</BreadcrumbItem>
+            {phone ? null : <BreadcrumbItem isCurrent>{props.title}</BreadcrumbItem>}
           </Breadcrumbs>
           <span className={css.headEnd}>{props.actions}</span>
         </div>
@@ -141,11 +141,12 @@ export const hrefOf = (principal: Pick<Principal, 'kind' | 'id'>): string =>
 /** A person, a group or a team, told apart by the mark before the name. */
 export function PrincipalName(props: {
   readonly principal: Principal
-  readonly plain?: boolean
+  /** Where every row is of one kind, the kind is not said. */
+  readonly bare?: boolean
 }): ReactNode {
   const { principal } = props
   const link = (content: ReactNode): ReactNode =>
-    props.plain === true || principal.name.startsWith('Unknown ') ? (
+    principal.name.startsWith('Unknown ') ? (
       content
     ) : (
       <Link href={hrefOf(principal)} color="inherit">
@@ -161,7 +162,7 @@ export function PrincipalName(props: {
         <Icon icon={principal.kind === 'group' ? GroupIcon : PeopleIcon} size="xsm" />
       </span>
       <span className="truncate">{link(principal.name)}</span>
-      <span className={css.quiet}>{principal.kind}</span>
+      {props.bare === true ? null : <span className={css.quiet}>{principal.kind}</span>}
     </span>
   )
 }
@@ -295,6 +296,7 @@ const choicesOf = (
 
 const ALL_KINDS: ReadonlySet<Principal['kind']> = new Set(['person', 'group', 'team'])
 const PEOPLE_ONLY: ReadonlySet<Principal['kind']> = new Set(['person'])
+const TEAMS_ONLY: ReadonlySet<Principal['kind']> = new Set(['team'])
 const NOBODY: ReadonlySet<string> = new Set()
 
 function useChoices(
@@ -352,20 +354,25 @@ export function PrincipalField(props: {
   )
 }
 
-/** Choose several people at once. */
+/** Choose several people, or several teams, at once. */
 export function PeopleField(props: {
+  readonly teams?: boolean
   readonly label: string
   readonly directory: Directory | undefined
   readonly value: readonly Principal[]
   readonly onChange: (people: readonly Principal[]) => void
   readonly without?: ReadonlySet<string>
 }): ReactNode {
-  const { items, source } = useChoices(props.directory, PEOPLE_ONLY, props.without ?? NOBODY)
+  const { items, source } = useChoices(
+    props.directory,
+    props.teams === true ? TEAMS_ONLY : PEOPLE_ONLY,
+    props.without ?? NOBODY
+  )
   const chosen = new Set(props.value.map((person) => person.key))
   return (
     <Tokenizer
       label={props.label}
-      placeholder="Name or title"
+      placeholder={props.teams === true ? 'Name of a team' : 'Name or title'}
       searchSource={source}
       hasEntriesOnFocus
       value={items.filter((item) => chosen.has(item.id))}
@@ -373,7 +380,7 @@ export function PeopleField(props: {
         props.onChange(next.map((item) => item.auxiliaryData.principal))
       }
       renderItem={option}
-      emptySearchText="Nobody has this name"
+      emptySearchText={props.teams === true ? 'No team has this name' : 'Nobody has this name'}
     />
   )
 }
@@ -413,5 +420,3 @@ export function useDone(): (
     })
   }
 }
-
-export const teamName = teamWords

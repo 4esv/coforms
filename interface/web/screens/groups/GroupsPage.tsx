@@ -52,7 +52,7 @@ const COLUMNS: readonly DataColumn<SetRow>[] = [
     width: proportional(1.3, { minWidth: 220 }),
     locked: true,
     sort: 'name',
-    cell: ({ principal }) => <PrincipalName principal={principal} />,
+    cell: ({ principal }) => <PrincipalName principal={principal} bare />,
   },
   {
     key: 'members',
