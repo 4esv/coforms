@@ -1,7 +1,6 @@
 // The settings of the whole form. Each one saves by itself, like a field.
 
 import { Button } from '@astryxdesign/core/Button'
-import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { MultiSelector } from '@astryxdesign/core/MultiSelector'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
@@ -20,6 +19,7 @@ import { listInstances, renameFlow } from '../../../../client/client.js'
 import { to } from '../../../lib/addresses.js'
 import { problemOf } from '../../../lib/errors.js'
 import { invalidate, useQuery } from '../../../lib/query.js'
+import { Code } from '../../../ui/code.js'
 import { answerWords } from '../../../ui/form/index.js'
 import { LiveText } from '../fields/LiveText.js'
 import { ConflictBox } from '../frame/parts.js'
@@ -187,15 +187,7 @@ export default function SettingsTab(): ReactNode {
           title="Advanced"
           note="The definition of the form as one document, for the command line, a repository or another server."
         >
-          <CodeBlock
-            code={JSON.stringify(builder.definition, null, 2)}
-            title={`${slug}.json`}
-            width="100%"
-            maxHeight={420}
-            size="sm"
-            hasLanguageLabel={false}
-            isCollapsible
-          />
+          <Code code={JSON.stringify(builder.definition, null, 2)} title={`${slug}.json`} />
         </Group>
       </div>
     </div>

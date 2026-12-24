@@ -1,0 +1,40 @@
+.code {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-background-muted);
+  min-inline-size: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-1) var(--spacing-1) var(--spacing-3);
+  border-block-end: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.text {
+  max-block-size: 420px;
+  overflow: auto;
+  padding: var(--spacing-3);
+}
+
+.code pre {
+  margin: 0;
+  font-family: var(--font-family-code);
+  font-size: var(--text-supporting-size);
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.code[data-wraps] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code[data-short] .text {
+  max-block-size: 240px;
+}

@@ -2,7 +2,6 @@
 // section, or the step with the answers of earlier steps that it shows.
 
 import { Button } from '@astryxdesign/core/Button'
-import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -22,6 +21,7 @@ import {
 } from '../../../../app/builder/model.js'
 import type { JsonValue } from '../../../../app/form.js'
 import { count } from '../../../lib/words.js'
+import { Code } from '../../../ui/code.js'
 import { Field } from '../../../ui/form/index.js'
 import { CopyIcon, PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
@@ -280,12 +280,10 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
       )}
       <InspectorGroup title="Advanced" defaultOpen={false}>
         <KeyInput field={field} />
-        <CodeBlock
+        <Code
+          title="Definition of the field"
           code={JSON.stringify({ ...field.raw, key: field.key }, null, 2)}
-          size="sm"
-          width="100%"
-          maxHeight={240}
-          hasLanguageLabel={false}
+          isShort
         />
       </InspectorGroup>
     </Inspector>
