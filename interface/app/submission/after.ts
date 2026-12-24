@@ -9,6 +9,8 @@ import type { Desk } from './desk.js'
 
 const EVENT_UNDONE = 'event.undone@1'
 
+const UNDONE = 'Undone'
+
 /** The reason the notification's Undo records (S16, WF-5). */
 const TOAST_UNDO_REASON = 'Undone from the notification'
 
@@ -30,7 +32,9 @@ export function after(
     { class: 'toast', role: 'status', dataset: { toast: '' } },
     h('span', null, /[.!?]$/.test(flash) ? flash : `${flash}.`)
   )
-  if (view !== undefined && undoable?.actor === ctx.actor && undoable.until > ctx.now()) {
+  // An undo is not offered for an undo: the history holds both.
+  const offers = view !== undefined && flash !== UNDONE
+  if (offers && undoable?.actor === ctx.actor && undoable.until > ctx.now()) {
     bar.append(
       ' ',
       h(
@@ -51,7 +55,7 @@ export function after(
                   },
                 },
               ],
-              said: () => 'Undone',
+              said: () => UNDONE,
               fail: (error) => bar.append(h('span', { class: 'error' }, reasonOf(error))),
             })
           },
