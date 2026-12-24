@@ -68,6 +68,7 @@ import {
   withOptions,
 } from './form.js'
 import { indexedDbStore, type LocalStore, openLocal, sessionSecrets } from './local.js'
+import { createOutcome } from './outcome.js'
 import { modeLabel, openRealtime, type Present, type Realtime, type Scope } from './realtime.js'
 import { mountSharing } from './sharing.js'
 
@@ -965,8 +966,10 @@ export async function mountApp(options: AppOptions): Promise<void> {
   // renderTask with its outcome while the change it made also reaches the page
   // over the channel, and two reads in flight must not each paint the page.
   let taskRender = 0
+  const outcome = createOutcome()
   const renderTask = async (slug: string, instanceId: string, flash?: string): Promise<void> => {
     const token = ++taskRender
+    if (flash !== undefined) outcome.set(instanceId, flash)
     // The action the page just took may end the actor's right to read the
     // instance: a send back to the request form makes it the starter's private
     // draft (ADR 0014, D1). The page then keeps the outcome it showed and says
@@ -986,10 +989,11 @@ export async function mountApp(options: AppOptions): Promise<void> {
     const heading = document.createElement('h1')
     heading.textContent = slug
     main.appendChild(heading)
-    if (flash !== undefined) {
+    const shown = outcome.show(instanceId, view?.version)
+    if (shown !== undefined) {
       const completed = document.createElement('p')
       completed.className = 'status'
-      completed.textContent = flash
+      completed.textContent = shown
       main.appendChild(completed)
     }
     if (view === undefined) {
@@ -1005,8 +1009,8 @@ export async function mountApp(options: AppOptions): Promise<void> {
     // the engine says the actor may undo it, Undo. It posts the compensating
     // intent with a fixed reason; the timeline keeps Undo with a typed reason
     // after the notification is gone (WF-5).
-    if (flash !== undefined) {
-      main.appendChild(renderToast(slug, instanceId, flash, view))
+    if (shown !== undefined) {
+      main.appendChild(renderToast(slug, instanceId, shown, view))
     }
     const instanceStatus = document.createElement('p')
     instanceStatus.className = 'instance-status'
