@@ -877,6 +877,118 @@ export interface InboxItem {
   readonly names?: Readonly<Record<string, string>>
 }
 
+/**
+ * One kind of submission that the list shows (VT-7).
+ */
+export type SubmissionFilter = string
+
+/**
+ * A person, as a list shows one (ID-4).
+ */
+export interface PersonRef {
+  readonly id: ActorId
+  readonly displayName: string
+}
+
+/**
+ * One step of a submission's route, with its tracker state (VT-2).
+ */
+export interface SubmissionStep {
+  readonly key: string
+  readonly state: string
+}
+
+/**
+ * Where one submission stands (VT-7). It holds no form value (VT-4).
+ */
+export interface Submission {
+  readonly id: string
+  readonly number: string
+  readonly flowSlug: string
+  readonly flowTitle?: string
+  readonly version: number
+  readonly starter: PersonRef
+  readonly state: string
+  readonly currentStep?: string
+  readonly stepIndex: number
+  readonly stepCount: number
+  readonly steps: readonly SubmissionStep[]
+  readonly holder?: PersonRef
+  readonly assignees: readonly PersonRef[]
+  readonly assigneeCount: number
+  readonly unroutable: boolean
+  readonly submittedAt?: number
+  readonly stepSince?: number
+  readonly dueAt?: number
+  readonly overdue: boolean
+  readonly doneAt?: number
+  readonly revisions: number
+}
+
+/**
+ * The submissions of each kind under every filter but `state`. `all` is every one that is not a
+ * draft; `overdue`, `unclaimed` and `unroutable` are parts of `waiting`.
+ */
+export interface SubmissionCounts {
+  readonly all: number
+  readonly waiting: number
+  readonly unclaimed: number
+  readonly overdue: number
+  readonly unroutable: number
+  readonly done: number
+  readonly withdrawn: number
+  readonly cancelled: number
+  readonly draft: number
+}
+
+export interface SubmissionList {
+  readonly items: readonly Submission[]
+  readonly total: number
+  readonly counts: SubmissionCounts
+  readonly nextCursor?: string
+}
+
+/**
+ * One step of the board (VT-7). Every number covers only what the caller may read (I8).
+ */
+export interface BoardStep {
+  readonly key: string
+  readonly index: number
+  readonly form: boolean
+  readonly retired: boolean
+  readonly waiting: number
+  readonly overdue: number
+  readonly oldestSince?: number
+  readonly medianMs?: number
+  readonly passes: number
+}
+
+/**
+ * The step that holds the flow up: the one with the most overdue, else the one with the longest
+ * median time when at least two steps have one.
+ */
+export interface BoardBottleneck {
+  readonly step: string
+  readonly reason: string
+}
+
+export interface BoardTotals {
+  readonly waiting: number
+  readonly overdue: number
+  readonly doneThisWeek: number
+  readonly done: number
+  readonly medianMs?: number
+}
+
+export interface FlowBoard {
+  readonly slug: string
+  readonly title?: string
+  readonly version: number
+  readonly steps: readonly BoardStep[]
+  readonly totals: BoardTotals
+  readonly bottleneck?: BoardBottleneck
+}
+
 export interface ClientConfig {
   readonly baseUrl: string
   readonly token: string
@@ -1030,6 +1142,37 @@ export async function listGroups(): Promise<readonly DirectoryGroup[]> {
   return (await response.json()) as readonly DirectoryGroup[]
 }
 
+export async function listInstances(
+  flow?: string,
+  step?: string,
+  state?: SubmissionFilter,
+  holder?: string,
+  starter?: string,
+  q?: string,
+  sort?: string,
+  limit?: number,
+  cursor?: string
+): Promise<SubmissionList> {
+  const query = new URLSearchParams()
+  if (flow !== undefined) query.set('flow', String(flow))
+  if (step !== undefined) query.set('step', String(step))
+  if (state !== undefined) query.set('state', String(state))
+  if (holder !== undefined) query.set('holder', String(holder))
+  if (starter !== undefined) query.set('starter', String(starter))
+  if (q !== undefined) query.set('q', String(q))
+  if (sort !== undefined) query.set('sort', String(sort))
+  if (limit !== undefined) query.set('limit', String(limit))
+  if (cursor !== undefined) query.set('cursor', String(cursor))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/instances${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as SubmissionList
+}
+
 export async function listMailTemplates(): Promise<readonly MailTemplate[]> {
   const url = `${configured().baseUrl}/api/v1/admin/templates`
   const response = await fetch(url, {
@@ -1131,6 +1274,16 @@ export async function readFlow(slug: string, version?: number): Promise<Publishe
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as PublishedFlow
+}
+
+export async function readFlowBoard(slug: string): Promise<FlowBoard> {
+  const url = `${configured().baseUrl}/api/v1/flows/${slug}/board`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as FlowBoard
 }
 
 export async function readFlowDiff(

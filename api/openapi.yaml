@@ -396,6 +396,148 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/instances:
+    get:
+      operationId: listInstances
+      summary: List the submissions the caller may read
+      description: >-
+        One row for each submission that the principal may read (VT-7, I8): its
+        starter, an assignee, or a holder of `instance.read` on the flow. The
+        engine authorizes every row before it counts, filters or pages, so a
+        count never tells of a submission that the principal may not read. A
+        draft is private to its starter (VT-4): it is absent unless `state` is
+        `draft`, and then the caller reads only their own. A row holds no form
+        value.
+      parameters:
+        - name: flow
+          in: query
+          required: false
+          description: Only the submissions of this flow, by slug.
+          schema:
+            type: string
+        - name: step
+          in: query
+          required: false
+          description: Only the submissions that wait at this step, by its key.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: >-
+            Only one kind: `waiting` (a step is open, claimed or not),
+            `unclaimed` (a step is open and nobody holds it), `overdue` (the
+            open step is past its due time), `unroutable` (the open step
+            resolved to nobody, I10), `done`, `withdrawn`, `cancelled`, or
+            `draft` (the caller's own drafts). Absent means every submission
+            that is not a draft.
+          schema:
+            $ref: '#/components/schemas/SubmissionFilter'
+        - name: holder
+          in: query
+          required: false
+          description: Only the submissions whose open step this principal holds; `me` is the caller.
+          schema:
+            type: string
+        - name: starter
+          in: query
+          required: false
+          description: Only the submissions that this principal started; `me` is the caller.
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: Text to find in the starter's name, the short number or the id.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: false
+          description: >-
+            `age` puts the submission that waited longest at its open step
+            first, then the finished ones, newest first. `submitted` puts the
+            newest submission first. `due` puts the nearest due time first.
+          schema:
+            type: string
+            enum: [age, submitted, due]
+            default: age
+        - name: limit
+          in: query
+          required: false
+          description: The rows of one page, 1 to 200.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the page before this one.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One page of submissions, with the counts of the whole list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionList'
+        '400':
+          description: The state, the sort, the limit or the cursor is not one the list knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/flows/{slug}/board:
+    get:
+      operationId: readFlowBoard
+      summary: Read where the submissions of one flow stand
+      description: >-
+        Every step of the published flow with the submissions that wait there,
+        the oldest, the median time in the step and the number overdue (VT-7).
+        Every number covers only the submissions that the principal may read
+        (I8). The steps are in definition order; a step that only an older
+        version has comes last, marked `retired`, while a submission still
+        waits there.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The steps and the totals of the flow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowBoard'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The principal may read neither the flow nor any submission of it (I8).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no published flow with this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/instances/{instanceId}:
     get:
       operationId: readInstance
@@ -3615,3 +3757,226 @@ components:
             keyed by principal id.
           additionalProperties:
             type: string
+    SubmissionFilter:
+      type: string
+      enum: [waiting, unclaimed, overdue, unroutable, done, withdrawn, cancelled, draft]
+      description: One kind of submission that the list shows (VT-7).
+    PersonRef:
+      type: object
+      description: A person, as a list shows one (ID-4).
+      required: [id, displayName]
+      properties:
+        id:
+          $ref: '#/components/schemas/ActorId'
+        displayName:
+          type: string
+          description: The name in the directory, or the id when the directory knows no name.
+    SubmissionStep:
+      type: object
+      description: One step of a submission's route, with its tracker state (VT-2).
+      required: [key, state]
+      properties:
+        key:
+          type: string
+        state:
+          type: string
+          enum: [not-reached, unopened, opened, completed, skipped, sent-back]
+    Submission:
+      type: object
+      description: Where one submission stands (VT-7). It holds no form value (VT-4).
+      required:
+        - id
+        - number
+        - flowSlug
+        - version
+        - starter
+        - state
+        - stepIndex
+        - stepCount
+        - steps
+        - assignees
+        - assigneeCount
+        - unroutable
+        - overdue
+        - revisions
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+          description: >-
+            The short number that people say, from the id. Two submissions may
+            share one, so the id stays the key.
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
+        version:
+          type: integer
+          description: The published version that the submission runs on (DF-2).
+        starter:
+          $ref: '#/components/schemas/PersonRef'
+        state:
+          type: string
+          enum: [draft, waiting, in-progress, done, withdrawn, cancelled]
+          description: The state of the status line (VT-2); `waiting` means nobody has opened the step.
+        currentStep:
+          type: string
+          description: The key of the open step, or of the step that a close ended. Absent when done.
+        stepIndex:
+          type: integer
+          description: The position of that step in the definition, from 1; the last step when done.
+        stepCount:
+          type: integer
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionStep'
+        holder:
+          $ref: '#/components/schemas/PersonRef'
+        assignees:
+          type: array
+          description: The people who may act on the open step, at most eight.
+          items:
+            $ref: '#/components/schemas/PersonRef'
+        assigneeCount:
+          type: integer
+          description: How many people may act on the open step.
+        unroutable:
+          type: boolean
+          description: Whether the open step resolved to nobody (I10, AS-5).
+        submittedAt:
+          type: integer
+          description: When the starter first submitted it.
+        stepSince:
+          type: integer
+          description: When it entered the open step.
+        dueAt:
+          type: integer
+          description: The due time of the open step (SE-4); absent when the step sets no deadline.
+        overdue:
+          type: boolean
+        doneAt:
+          type: integer
+          description: When it finished, or was withdrawn or cancelled.
+        revisions:
+          type: integer
+          description: How many times a step sent it back (WF-3).
+    SubmissionCounts:
+      type: object
+      description: >-
+        The submissions of each kind under every filter but `state`. `all` is
+        every one that is not a draft; `overdue`, `unclaimed` and `unroutable`
+        are parts of `waiting`.
+      required: [all, waiting, unclaimed, overdue, unroutable, done, withdrawn, cancelled, draft]
+      properties:
+        all:
+          type: integer
+        waiting:
+          type: integer
+        unclaimed:
+          type: integer
+        overdue:
+          type: integer
+        unroutable:
+          type: integer
+        done:
+          type: integer
+        withdrawn:
+          type: integer
+        cancelled:
+          type: integer
+        draft:
+          type: integer
+    SubmissionList:
+      type: object
+      required: [items, total, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Submission'
+        total:
+          type: integer
+          description: How many submissions match, over every page.
+        counts:
+          $ref: '#/components/schemas/SubmissionCounts'
+        nextCursor:
+          type: string
+          description: The cursor of the next page; absent on the last.
+    BoardStep:
+      type: object
+      description: One step of the board (VT-7). Every number covers only what the caller may read (I8).
+      required: [key, index, form, retired, waiting, overdue, passes]
+      properties:
+        key:
+          type: string
+        index:
+          type: integer
+          description: The position in the definition, from 1.
+        form:
+          type: boolean
+          description: Whether this is the request form, which the starter fills in. Drafts are private, so it counts none.
+        retired:
+          type: boolean
+          description: Whether the newest version no longer has the step.
+        waiting:
+          type: integer
+        overdue:
+          type: integer
+        oldestSince:
+          type: integer
+          description: When the submission that waited longest entered the step.
+        medianMs:
+          type: integer
+          description: The median time from entering the step to leaving it, over the finished passes.
+        passes:
+          type: integer
+          description: How many finished passes the median covers.
+    BoardBottleneck:
+      type: object
+      description: >-
+        The step that holds the flow up: the one with the most overdue, else
+        the one with the longest median time when at least two steps have one.
+      required: [step, reason]
+      properties:
+        step:
+          type: string
+        reason:
+          type: string
+          enum: [overdue, slowest]
+    BoardTotals:
+      type: object
+      required: [waiting, overdue, doneThisWeek, done]
+      properties:
+        waiting:
+          type: integer
+        overdue:
+          type: integer
+        doneThisWeek:
+          type: integer
+          description: How many finished in the last seven days.
+        done:
+          type: integer
+        medianMs:
+          type: integer
+          description: The median time from the first submit to the end.
+    FlowBoard:
+      type: object
+      required: [slug, version, steps, totals]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        version:
+          type: integer
+          description: The newest published version.
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardStep'
+        totals:
+          $ref: '#/components/schemas/BoardTotals'
+        bottleneck:
+          $ref: '#/components/schemas/BoardBottleneck'
