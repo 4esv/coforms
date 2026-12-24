@@ -125,9 +125,11 @@ test('VT-9 the period before has its own numbers, and what is open counts now', 
     { id: 'bo', open: 1, overdue: 1, mayTake: 1, decided: 0 },
     { id: 'cy', open: 0, overdue: 0, mayTake: 1, decided: 0 },
   ])
-  const sum = (key: 'submitted' | 'completed') =>
+  const sum = (key: 'submitted' | 'completed' | 'rejected') =>
     report.weeks.reduce((total, week) => total + week[key], 0)
-  expect([sum('submitted'), sum('completed')]).toEqual([4, 1])
+  expect([sum('submitted'), sum('completed'), sum('rejected')]).toEqual([4, 1, 1])
+  expect(report.first).toBe(10 * DAY)
+  expect(report.steps[0]).toMatchObject({ timed: true, late: 0, before: { count: 1 } })
   expect(report.weeks.every((week) => new Date(week.from).getUTCDay() === 1)).toBe(true)
   expect(NOW).toBeLessThan(period.to)
 })

@@ -7,7 +7,7 @@ import type { Pool } from 'pg'
 import { authorize } from '../engine/authorize.js'
 import { type Cell, csvLine } from '../engine/export.js'
 import { type Figures, overviewOf, periodBefore } from '../engine/overview.js'
-import type { Times } from '../engine/performance.js'
+import type { Period, Times } from '../engine/performance.js'
 import { staysOf } from '../engine/stays.js'
 import { type BoardReader, nameSource, readable, rowOf, versionOf } from './board.js'
 import { readInstanceEvents } from './db.js'
@@ -18,7 +18,6 @@ import { readRequests } from './requests.js'
 const DAY_MS = 24 * 3_600_000
 const DEFAULT_DAYS = 90
 const MAX_DAYS = 3 * 366
-const SHOWN_STEPS = 20
 const HOUR_MS = 3_600_000
 
 export function mountReports(app: Hono, door: Door): void {
@@ -35,7 +34,18 @@ export function mountReports(app: Hono, door: Door): void {
       if (period.to - period.from > MAX_DAYS * DAY_MS) {
         return c.json({ error: 'a report covers at most three years' }, 400)
       }
-      const report = await readReport(pool, reader, period, new Set(flows))
+      const against = readPeriodQuery((name) =>
+        name === 'from' || name === 'to'
+          ? c.req.query(name === 'from' ? 'previousFrom' : 'previousTo')
+          : undefined
+      )
+      if ('error' in against) return c.json({ error: against.error }, 400)
+      const { from, to } = against
+      if ((from === undefined) !== (to === undefined)) {
+        return c.json({ error: 'the period to compare with has a first and a last day' }, 400)
+      }
+      const previous = from !== undefined && to !== undefined ? { from, to } : periodBefore(period)
+      const report = await readReport(pool, reader, period, previous, new Set(flows))
       if (!path.endsWith('.csv')) return c.json(report)
       return c.body(formsCsv(report), 200, {
         'content-type': 'text/csv; charset=utf-8',
@@ -53,7 +63,8 @@ function periodOf(query: PeriodQuery, now: number): { readonly from: number; rea
 async function readReport(
   pool: Pool,
   reader: BoardReader,
-  period: { readonly from: number; readonly to: number },
+  period: Period,
+  previous: Period,
   flows: ReadonlySet<string>
 ) {
   const read = await readable(pool, reader)
@@ -73,14 +84,15 @@ async function readReport(
         ? []
         : [{ row, definition, log, stays: staysOf(definition, log) }]
     }),
-    period
+    period,
+    previous
   )
   const { titleOf } = await readRequests(pool)
   const names = nameSource(pool, reader)
   await names.load(people.map((person) => person.id))
   return {
     ...period,
-    previous: periodBefore(period),
+    previous,
     ...numbers,
     forms: forms
       .map(({ flow, ...figures }) => ({
@@ -91,9 +103,11 @@ async function readReport(
         ...figures,
       }))
       .sort((a, b) => a.title.localeCompare(b.title)),
-    steps: steps
-      .slice(0, SHOWN_STEPS)
-      .map(({ flow, ...step }) => ({ flowSlug: flow, flowTitle: titleOf(flow), ...step })),
+    steps: steps.map(({ flow, ...step }) => ({
+      flowSlug: flow,
+      flowTitle: titleOf(flow),
+      ...step,
+    })),
     people: people
       .map(({ id, ...count }) => ({ principal: { id, displayName: names.of(id) }, ...count }))
       .sort((a, b) => a.principal.displayName.localeCompare(b.principal.displayName)),

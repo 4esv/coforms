@@ -9,8 +9,8 @@ import { Link } from '@astryxdesign/core/Link'
 import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useMemo, useState } from 'react'
 import { weekLabel } from '../../../app/performance.js'
-import type { Submission } from '../../../client/client.js'
-import { MOST_REQUESTS, type Overview, useOpenOf, useOverview } from '../../data/reports.js'
+import { exportReportUrl, type Report as ReportRead } from '../../../client/client.js'
+import { MOST_REQUESTS, useListed, useOpenOf, useOverview } from '../../data/reports.js'
 import { useForms } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import { navigate, useSearch } from '../../lib/router.js'
@@ -21,41 +21,25 @@ import { DownloadIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, Page, PageHeader, useSlow } from '../../ui/page.js'
 import { Person, useNow } from '../../ui/status.js'
 import { type NumberColumn, NumbersTable } from './NumbersTable.js'
-import {
-  Behind,
-  type Figure,
-  Figures,
-  Opens,
-  PeriodFilter,
-  ReportSkeleton,
-  saveFile,
-  Took,
-} from './parts.js'
+import { Behind, type Figure, Figures, Opens, PeriodFilter, ReportSkeleton, Took } from './parts.js'
 import {
   type Chosen,
   countChange,
-  csvOf,
   dayText,
   finishedIn,
-  firstRequest,
-  hoursOf,
   lateNowLine,
-  lateShare,
-  medianOf,
   noCompare,
+  onTimeOf,
   percent,
   periodOf,
   periodWords,
+  type StepNumbers,
   type StepRow,
   shareChange,
   shareOf,
-  stepRows,
+  stepsOfAll,
   submittedIn,
   timeChange,
-  tookMs,
-  wasRejected,
-  wasReturned,
-  weeksOf,
 } from './report.js'
 import css from './reports.module.css'
 
@@ -79,12 +63,7 @@ export default function OverviewPage(): ReactNode {
                 size="sm"
                 icon={<Icon icon={DownloadIcon} size="sm" />}
                 data-export=""
-                onClick={() =>
-                  saveFile(
-                    `reports ${dayText(chosen.period.from)} to ${dayText(chosen.period.to - 1)}.csv`,
-                    overviewCsv(data, chosen)
-                  )
-                }
+                href={exportReportUrl(dayText(chosen.period.from), dayText(chosen.period.to - 1))}
               />
             )
           }
@@ -129,46 +108,43 @@ interface FormRow {
   readonly medianMs: number | undefined
   readonly slowestMs: number | undefined
   readonly onTime: number | undefined
-  readonly returned: number | undefined
+  /** The requests that a step sent back in the period. */
+  readonly returned: number
   readonly rejected: number | undefined
   readonly open: number
   readonly overdue: number
 }
 
-const formRows = (data: Overview, chosen: Chosen): readonly FormRow[] =>
-  data.forms.map((form) => {
-    const steps = stepRows(form)
-    const done = finishedIn(
-      data.rows.filter((row) => row.flowSlug === form.slug),
-      chosen.period
-    )
-    const late = lateShare(steps)
-    return {
-      slug: form.slug,
-      title: form.title,
-      submitted: form.now.totals.started,
-      finished: form.now.totals.finished,
-      medianMs: form.now.totals.endToEnd.medianMs,
-      slowestMs: form.now.totals.endToEnd.slowestTenthMs,
-      onTime: late === undefined ? undefined : 1 - late,
-      returned: shareOf(done.filter(wasReturned).length, done.length),
-      rejected: shareOf(done.filter(wasRejected).length, done.length),
-      open: form.now.totals.open,
-      overdue: steps.reduce((sum, row) => sum + row.step.overdue, 0),
-    }
-  })
+const formRows = (report: ReportRead): readonly FormRow[] =>
+  report.forms.map((form) => ({
+    slug: form.slug,
+    title: form.title,
+    submitted: form.submitted,
+    finished: form.completed + form.rejected,
+    medianMs: form.time.medianMs,
+    slowestMs: form.time.slowestTenthMs,
+    onTime: onTimeOf(form),
+    returned: form.returned,
+    rejected: shareOf(form.rejected, form.completed + form.rejected),
+    open: form.open,
+    overdue: form.overdue,
+  }))
 
 function Report(props: {
-  readonly data: Overview
+  readonly data: ReportRead
   readonly chosen: Chosen
   readonly now: number
 }): ReactNode {
   const { data, chosen, now } = props
   const { period, before } = chosen
-  const { forms, rows } = data
-  const steps = useMemo(() => forms.flatMap(stepRows), [forms])
-  const table = useMemo(() => formRows(data, chosen), [data, chosen])
-  const weeks = useMemo(() => weeksOf(forms), [forms])
+  const { forms, totals, before: earlier } = data
+  const steps = useMemo(() => stepsOfAll(data), [data])
+  const table = useMemo(() => formRows(data), [data])
+  const weeks = data.weeks.map((week) => ({
+    from: week.from,
+    started: week.submitted,
+    finished: week.completed + week.rejected,
+  }))
   if (forms.length === 0) {
     return (
       <EmptyState
@@ -178,46 +154,40 @@ function Report(props: {
       />
     )
   }
-  const sum = (of: 'started' | 'finished' | 'open', when: 'now' | 'before' = 'now'): number =>
-    forms.reduce((total, form) => total + form[when].totals[of], 0)
-  const overdue = steps.reduce((total, row) => total + row.step.overdue, 0)
-  const done = finishedIn(rows, period)
-  const doneBefore = finishedIn(rows, before)
-  const medianMs = data.cut ? undefined : medianOf(done.map(tookMs))
-  const medianBefore = data.cut ? undefined : medianOf(doneBefore.map(tookMs))
-  const first = firstRequest(forms, before)
-  const gap = noCompare(before, first)
+  const finished = totals.completed + totals.rejected
+  const finishedBefore = earlier.completed + earlier.rejected
+  const medianMs = totals.time.medianMs
+  const medianBefore = earlier.time.medianMs
+  const gap = noCompare(before, data.first)
   const against = (words: string): string | undefined => (gap === 'none' ? undefined : words)
-  const late = lateShare(steps)
-  const lateBefore = lateShare(
-    steps.flatMap((row) => (row.before === undefined ? [] : [{ ...row, step: row.before }]))
-  )
-  const partial = forms.filter((form) => form.now.partial)
+  const onTime = onTimeOf(totals)
+  const onTimeBefore = onTimeOf(earlier)
+  const partial = forms.filter((form) => form.partial)
   const figures: readonly Figure[] = [
     {
       key: 'overdue',
       label: 'Overdue now',
       value: (
         <Opens
-          count={overdue}
+          count={totals.overdue}
           href={to.requests({ status: 'overdue' })}
           label="overdue requests"
           late
         />
       ),
-      note: `of ${count(sum('open'), 'open request')}`,
+      note: `of ${count(totals.open, 'open request')}`,
     },
     {
       key: 'submitted',
       label: 'Submitted',
-      value: <Opens count={sum('started')} show="submitted" label="requests submitted" />,
-      note: against(countChange(sum('started'), sum('started', 'before'))),
+      value: <Opens count={totals.submitted} show="submitted" label="requests submitted" />,
+      note: against(countChange(totals.submitted, earlier.submitted)),
     },
     {
       key: 'finished',
       label: 'Finished',
-      value: <Opens count={sum('finished')} show="finished" label="requests finished" />,
-      note: against(countChange(sum('finished'), sum('finished', 'before'))),
+      value: <Opens count={finished} show="finished" label="requests finished" />,
+      note: against(countChange(finished, finishedBefore)),
     },
     {
       key: 'median',
@@ -233,11 +203,11 @@ function Report(props: {
     {
       key: 'on-time',
       label: 'Steps done on time',
-      value: late === undefined ? <Took ms={undefined} few="Too few steps" /> : percent(1 - late),
+      value: onTime === undefined ? <Took ms={undefined} few="Too few steps" /> : percent(onTime),
       note:
-        late === undefined || lateBefore === undefined
+        onTime === undefined || onTimeBefore === undefined
           ? undefined
-          : against(shareChange(1 - late, 1 - lateBefore)),
+          : against(shareChange(onTime, onTimeBefore)),
     },
   ]
   return (
@@ -246,9 +216,9 @@ function Report(props: {
         <p className={css.finding} data-finding="">
           {lateNowLine(steps)}
         </p>
-        {gap === 'part' && first !== undefined ? (
+        {gap === 'part' && data.first !== undefined ? (
           <p className={css.quiet}>
-            {`The first request is from ${periodWords({ from: first, to: first + 86_400_000 }, now)}, so the period before is not complete.`}
+            {`The first request is from ${periodWords({ from: data.first, to: data.first + 86_400_000 }, now)}, so the period before is not complete.`}
           </p>
         ) : gap === 'none' ? (
           <p className={css.quiet}>There are no requests in the period before to compare with.</p>
@@ -262,7 +232,7 @@ function Report(props: {
             partial.length === forms.length
               ? 'That is the requests that you submitted or work on.'
               : `They are complete for ${forms
-                  .filter((form) => !form.now.partial)
+                  .filter((form) => !form.partial)
                   .map((form) => form.title)
                   .join(
                     ', '
@@ -299,7 +269,9 @@ function Report(props: {
       <section className={css.section} aria-label="By form">
         <div className={css.sectionHead}>
           <h2>By form</h2>
-          <p className={css.quiet}>Shares are of the requests that finished in the period</p>
+          <p className={css.quiet}>
+            On time is of the steps with a due time, rejected of the requests that finished
+          </p>
         </div>
         <NumbersTable
           label="By form"
@@ -309,17 +281,9 @@ function Report(props: {
           phoneFirst="overdue"
           sort={{ key: 'overdue', descending: true }}
         />
-        {data.more === 0 ? null : (
-          <p className={css.quiet}>{`${count(data.more, 'more form')} not shown.`}</p>
-        )}
       </section>
       <SlowSteps steps={steps} />
-      <OpenWork data={data} />
-      {data.cut ? (
-        <p className={css.quiet}>
-          {`The shares and the lists cover the newest ${MOST_REQUESTS.toLocaleString()} requests.`}
-        </p>
-      ) : null}
+      <OpenWork people={peopleOfAll(data)} />
       <Shown data={data} chosen={chosen} />
     </>
   )
@@ -419,7 +383,7 @@ const FORM_COLUMNS: readonly NumberColumn<FormRow>[] = [
     label: 'Returned',
     width: 98,
     by: (row) => row.returned,
-    cell: (row) => share(row.returned),
+    cell: (row) => <span className="tnum">{row.returned}</span>,
   },
   {
     key: 'rejected',
@@ -439,7 +403,9 @@ function keptPeriod(): string {
   return query.size === 0 ? '' : `?${query}`
 }
 
-function LateNow({ steps }: { readonly steps: readonly StepRow[] }): ReactNode {
+type Steps = readonly StepRow<StepNumbers>[]
+
+function LateNow({ steps }: { readonly steps: Steps }): ReactNode {
   const late = steps.filter((row) => row.step.overdue > 0)
   if (late.length === 0) return null
   return (
@@ -487,7 +453,7 @@ function LateNow({ steps }: { readonly steps: readonly StepRow[] }): ReactNode {
   )
 }
 
-export const OverdueAt = ({ row }: { readonly row: StepRow }): ReactNode => (
+export const OverdueAt = ({ row }: { readonly row: StepRow<StepNumbers> }): ReactNode => (
   <Opens
     count={row.step.overdue}
     href={to.requests({ form: row.slug, step: row.step.key, status: 'overdue' })}
@@ -495,7 +461,7 @@ export const OverdueAt = ({ row }: { readonly row: StepRow }): ReactNode => (
     late
   />
 )
-export const OpenAt = ({ row }: { readonly row: StepRow }): ReactNode => (
+export const OpenAt = ({ row }: { readonly row: StepRow<StepNumbers> }): ReactNode => (
   <Opens
     count={row.step.open}
     href={to.requests({ form: row.slug, step: row.step.key, status: 'waiting' })}
@@ -505,7 +471,7 @@ export const OpenAt = ({ row }: { readonly row: StepRow }): ReactNode => (
 
 const SLOWEST = 8
 
-function SlowSteps({ steps }: { readonly steps: readonly StepRow[] }): ReactNode {
+function SlowSteps({ steps }: { readonly steps: Steps }): ReactNode {
   const slow = steps
     .filter((row) => !row.step.form && row.step.time.medianMs !== undefined)
     .sort((a, b) => (b.step.time.medianMs ?? 0) - (a.step.time.medianMs ?? 0))
@@ -582,47 +548,40 @@ function SlowSteps({ steps }: { readonly steps: readonly StepRow[] }): ReactNode
   )
 }
 
-interface WorkRow {
+/** Who has how much open now. It knows no speed (VT-9). */
+export interface WorkRow {
   readonly id: string
   readonly name: string
-  readonly holds: number
-  readonly mayTake: number
-  readonly forms: number
+  readonly claimed: number
+  readonly unclaimed: number
 }
 
-/** Who has how much open now, the most first. It knows no speed (VT-9). */
-export function workRows(forms: Overview['forms']): readonly WorkRow[] {
-  const people = new Map<string, { name: string; holds: number; mayTake: number; forms: number }>()
-  for (const person of forms.flatMap((form) => form.now.people)) {
-    const held = people.get(person.id) ?? {
-      name: person.displayName,
-      holds: 0,
-      mayTake: 0,
-      forms: 0,
-    }
-    held.holds += person.holds
-    held.mayTake += person.mayTake
-    held.forms += 1
-    people.set(person.id, held)
-  }
-  return [...people]
-    .map(([id, held]) => ({ id, ...held }))
-    .sort(
-      (a, b) =>
-        b.holds + b.mayTake - (a.holds + a.mayTake) ||
-        b.holds - a.holds ||
-        a.name.localeCompare(b.name)
-    )
-}
+const peopleOfAll = (report: ReportRead): readonly WorkRow[] =>
+  report.people.map(({ principal, open, mayTake }) => ({
+    id: principal.id,
+    name: principal.displayName,
+    claimed: open,
+    unclaimed: mayTake,
+  }))
 
 /** How many people show at first. */
 const FIRST = 10
 
-export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): ReactNode {
-  const rows = useMemo(() => workRows(data.forms), [data.forms])
+export function OpenWork({ people }: { readonly people: readonly WorkRow[] }): ReactNode {
+  const rows = useMemo(
+    () =>
+      people
+        .filter((row) => row.claimed + row.unclaimed > 0)
+        .sort(
+          (a, b) =>
+            b.claimed + b.unclaimed - (a.claimed + a.unclaimed) ||
+            b.claimed - a.claimed ||
+            a.name.localeCompare(b.name)
+        ),
+    [people]
+  )
   const [all, setAll] = useState(false)
   if (rows.length === 0) return null
-  const several = data.forms.length > 1
   const shown = all ? rows : rows.slice(0, FIRST)
   return (
     <section className={css.section} aria-label="Open work">
@@ -650,34 +609,24 @@ export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): 
             width: 110,
             cell: (row) => (
               <Opens
-                count={row.holds + row.mayTake}
+                count={row.claimed + row.unclaimed}
                 show={`person:${row.id}`}
                 label={`open requests with ${row.name}`}
               />
             ),
           },
           {
-            key: 'holds',
+            key: 'claimed',
             label: 'Claimed',
             width: 110,
-            cell: (row) => <span className="tnum">{row.holds}</span>,
+            cell: (row) => <span className="tnum">{row.claimed}</span>,
           },
           {
-            key: 'mayTake',
+            key: 'unclaimed',
             label: 'Unclaimed',
             width: 110,
-            cell: (row) => <span className="tnum">{row.mayTake}</span>,
+            cell: (row) => <span className="tnum">{row.unclaimed}</span>,
           },
-          ...(several
-            ? [
-                {
-                  key: 'forms',
-                  label: 'Forms',
-                  width: 92,
-                  cell: (row: WorkRow) => <span className="tnum">{row.forms}</span>,
-                },
-              ]
-            : []),
         ]}
       />
       {rows.length <= FIRST ? null : (
@@ -695,77 +644,43 @@ export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): 
 }
 
 /** The list behind the number that the address names. */
-function Shown(props: { readonly data: Overview; readonly chosen: Chosen }): ReactNode {
+function Shown(props: { readonly data: ReportRead; readonly chosen: Chosen }): ReactNode {
   const { data, chosen } = props
   const [search] = useSearch()
   const now = useNow()
   const [kind = '', of = ''] = (search.get('show') ?? '').split(':')
-  if (kind === 'person') return <PersonSheet id={of} forms={data.forms} />
-  const form = data.forms.find((entry) => entry.slug === of)
-  const rows = data.rows.filter((row) => of === '' || row.flowSlug === of)
-  const lists: Readonly<Record<string, readonly Submission[]>> = {
-    submitted: submittedIn(rows, chosen.period),
-    finished: finishedIn(rows, chosen.period),
-  }
-  const list = lists[kind]
-  if (list === undefined) return null
+  const lists = { submitted: submittedIn, finished: finishedIn } as const
+  const pick = lists[kind as keyof typeof lists]
+  const form = of === '' ? undefined : of
+  const listed = useListed(chosen.period.from, form, pick !== undefined)
+  if (kind === 'person') return <PersonSheet id={of} people={peopleOfAll(data)} />
+  if (pick === undefined) return null
+  const title = data.forms.find((entry) => entry.slug === form)?.title ?? 'All forms'
   return (
     <Behind
       title={humanize(kind)}
-      about={`${form === undefined ? 'All forms' : form.title}, ${periodWords(chosen.period, now)}`}
-      rows={list}
+      about={`${title}, ${periodWords(chosen.period, now)}${
+        listed.data?.cut === true
+          ? `. The newest ${MOST_REQUESTS.toLocaleString()} requests are searched.`
+          : ''
+      }`}
+      rows={listed.data === undefined ? undefined : pick(listed.data.rows, chosen.period)}
     />
   )
 }
 
 export function PersonSheet(props: {
   readonly id: string
-  readonly forms: Overview['forms']
+  readonly people: readonly WorkRow[]
+  readonly form?: string
 }): ReactNode {
-  const only = props.forms.length === 1 ? props.forms[0]?.slug : undefined
-  const read = useOpenOf(props.id, only)
-  const name = workRows(props.forms).find((row) => row.id === props.id)?.name
+  const read = useOpenOf(props.id, props.form)
+  const name = props.people.find((row) => row.id === props.id)?.name
   return (
     <Behind
-      title={name === undefined ? 'Open work' : `Open with ${name}`}
-      about="Assigned to them, or free for them to claim"
+      title={name === undefined ? 'Assigned' : `Assigned to ${name}`}
+      about="Claimed by them, or free for them to claim"
       rows={read.data}
     />
   )
 }
-
-function overviewCsv(data: Overview, chosen: Chosen): string {
-  const { period } = chosen
-  const span = [dayText(period.from), dayText(period.to - 1)]
-  return csvOf([
-    [
-      'form',
-      'from',
-      'to',
-      'submitted',
-      'finished',
-      'median_hours',
-      'slowest_tenth_hours',
-      'steps_on_time_share',
-      'returned_share',
-      'rejected_share',
-      'open_now',
-      'overdue_now',
-    ],
-    ...formRows(data, chosen).map((row) => [
-      row.title,
-      ...span,
-      row.submitted,
-      row.finished,
-      hoursOf(row.medianMs),
-      hoursOf(row.slowestMs),
-      two(row.onTime),
-      two(row.returned),
-      two(row.rejected),
-      row.open,
-      row.overdue,
-    ]),
-  ])
-}
-const two = (value: number | undefined): number | undefined =>
-  value === undefined ? undefined : Math.round(value * 1000) / 1000

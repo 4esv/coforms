@@ -27,7 +27,7 @@ import { EmptyState, ErrorState, Page, PageHeader, useSlow } from '../../ui/page
 import { useNow } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { type NumberColumn, NumbersTable } from './NumbersTable.js'
-import { OpenAt, OpenWork, OverdueAt, PersonSheet } from './OverviewPage.js'
+import { OpenAt, OpenWork, OverdueAt, PersonSheet, type WorkRow } from './OverviewPage.js'
 import { Behind, type Figure, Figures, Opens, PeriodFilter, ReportSkeleton, Took } from './parts.js'
 import {
   binsOf,
@@ -303,7 +303,7 @@ function Report(props: {
       <Durations data={data} chosen={chosen} done={done} />
       <Outcomes steps={steps} />
       <Versions data={data} chosen={chosen} />
-      <OpenWork data={{ forms: [data] }} />
+      <OpenWork people={peopleOf(data)} />
       {data.cut ? (
         <p className={css.quiet}>
           {`The shares, the times of single requests and the lists cover the newest ${MOST_REQUESTS.toLocaleString()} requests.`}
@@ -810,7 +810,7 @@ function Shown(props: {
   const [search] = useSearch()
   const now = useNow()
   const [kind = '', of = ''] = (search.get('show') ?? '').split(':')
-  if (kind === 'person') return <PersonSheet id={of} forms={[data]} />
+  if (kind === 'person') return <PersonSheet id={of} people={peopleOf(data)} form={data.slug} />
   const bin = kind === 'took' ? binsOf(done)[Number(of)] : undefined
   const lists: Readonly<Record<string, readonly [string, readonly Submission[]]>> = {
     submitted: ['Submitted', submittedIn(data.rows, chosen.period)],
@@ -831,3 +831,11 @@ function Shown(props: {
     />
   )
 }
+
+const peopleOf = (data: OneForm): readonly WorkRow[] =>
+  data.now.people.map((person) => ({
+    id: person.id,
+    name: person.displayName,
+    claimed: person.holds,
+    unclaimed: person.mayTake,
+  }))

@@ -1,16 +1,16 @@
-// The reads behind the reports (SCREENS.md 3.8). The server counts one form over
-// a period (VT-9); this module asks for the period, for the one before it, and
-// for the requests that the numbers count, so that every number can open them.
+// The reads behind the reports (SCREENS.md 3.8). The server counts every form
+// over a period and the one before it, or one form in detail (VT-9); this module
+// asks, and reads the requests behind a number, so that every number opens them.
 
 import {
   type FlowPerformance,
-  listFlows,
   listInstances,
+  type Report,
   readFlow,
   readFlowPerformance,
+  readReport,
   type Submission,
 } from '../../client/client.js'
-import { problemOf } from '../lib/errors.js'
 import { type Query, readOnce, useQuery } from '../lib/query.js'
 import { humanize } from '../lib/words.js'
 
@@ -22,8 +22,7 @@ export interface Period {
   readonly to: number
 }
 
-/** The most forms that one overview reads, and how many at a time. */
-export const MOST_FORMS = 20
+/** How many versions a report reads at a time. */
 const AT_ONCE = 4
 /** The most requests that a report lists; what it counts has no such limit. */
 export const MOST_REQUESTS = 2000
@@ -136,12 +135,6 @@ export async function several<T, R>(
   return answers
 }
 
-export interface Overview extends Listed {
-  readonly forms: readonly FormReport[]
-  /** The reader may open more forms than one overview reads. */
-  readonly more: number
-}
-
 const spanKey = (period: Period, before: Period): readonly number[] => [
   period.from,
   period.to,
@@ -149,37 +142,26 @@ const spanKey = (period: Period, before: Period): readonly number[] => [
   before.to,
 ]
 
-/** Every form that the reader may see numbers of. A form without a request for them is left out. */
-export function useOverview(period: Period, before: Period): Query<Overview> {
-  return useQuery(
+/** Every form over a period and over the one to compare with, in one read of the server. */
+export const useOverview = (period: Period, before: Period): Query<Report> =>
+  useQuery(
     ['reports', 'overview', ...spanKey(period, before)],
-    async () => {
-      const [flows, listed] = await Promise.all([
-        readOnce(['forms'], listFlows),
-        readRows(before.from),
-      ])
-      const forms = await several(flows.slice(0, MOST_FORMS), AT_ONCE, async (flow) => {
-        try {
-          return await readForm(flow.slug, flow.title ?? humanize(flow.slug), period, before)
-        } catch (error: unknown) {
-          const { kind } = problemOf(error)
-          // A form that the reader may not read the numbers of is not a failure of the page.
-          if (kind === 'no-access' || kind === 'not-found') return undefined
-          throw error
-        }
-      })
-      return {
-        ...listed,
-        forms: forms
-          .filter((form) => form !== undefined)
-          .filter((form) => form.now.versions.length > 0)
-          .sort((a, b) => a.title.localeCompare(b.title)),
-        more: Math.max(0, flows.length - MOST_FORMS),
-      }
-    },
+    () =>
+      readReport(
+        day(period.from),
+        day(period.to - DAY),
+        undefined,
+        day(before.from),
+        day(before.to - DAY)
+      ),
     { keep: true, staleMs: 60_000 }
   )
-}
+
+/** The requests behind a number, read when somebody opens it. */
+export const useListed = (from: number, form: string | undefined, on: boolean): Query<Listed> =>
+  useQuery(on ? ['reports', 'listed', from, form] : null, () => readRows(from, form), {
+    staleMs: 60_000,
+  })
 
 export interface OneForm extends FormReport, Listed {
   /** Each version that has requests, the newest first, over the same period. */

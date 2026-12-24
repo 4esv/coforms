@@ -1829,6 +1829,7 @@ export interface Report {
   readonly weeks: readonly ReportWeek[]
   readonly steps: readonly ReportStep[]
   readonly people: readonly ReportPerson[]
+  readonly first?: number
 }
 
 export interface ReportPeriod {
@@ -1891,6 +1892,7 @@ export interface ReportWeek {
   readonly from: number
   readonly submitted: number
   readonly completed: number
+  readonly rejected: number
 }
 
 export interface ReportStep {
@@ -1900,6 +1902,10 @@ export interface ReportStep {
   readonly label?: string
   readonly passes: number
   readonly time: PerformanceTimes
+  readonly waiting: PerformanceTimes
+  readonly before: PerformanceTimes
+  readonly late: number
+  readonly timed: boolean
   readonly open: number
   readonly overdue: number
 }
@@ -2961,11 +2967,19 @@ export async function readPreferences(): Promise<Preferences> {
   return (await response.json()) as Preferences
 }
 
-export async function readReport(from?: string, to?: string, flow?: string): Promise<Report> {
+export async function readReport(
+  from?: string,
+  to?: string,
+  flow?: string,
+  previousFrom?: string,
+  previousTo?: string
+): Promise<Report> {
   const query = new URLSearchParams()
   if (from !== undefined) query.set('from', String(from))
   if (to !== undefined) query.set('to', String(to))
   if (flow !== undefined) query.set('flow', String(flow))
+  if (previousFrom !== undefined) query.set('previousFrom', String(previousFrom))
+  if (previousTo !== undefined) query.set('previousTo', String(previousTo))
   const search = query.size === 0 ? '' : `?${query}`
   const url = `${configured().baseUrl}/api/v1/reports/overview${search}`
   const response = await fetch(url, {

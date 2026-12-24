@@ -45,6 +45,14 @@ export type OverviewStep = OpenNow & {
   readonly label?: string
   readonly passes: number
   readonly time: Times
+  /** The part of it before somebody took the task. */
+  readonly waiting: Times
+  /** The same as `time` in the period before. */
+  readonly before: Times
+  /** The passes that finished in the period after the deadline of the step. */
+  readonly late: number
+  /** Whether the step has a deadline, so that late means something. */
+  readonly timed: boolean
 }
 
 export type OverviewPerson = OpenNow & {
@@ -62,9 +70,12 @@ export type Overview = {
     readonly from: number
     readonly submitted: number
     readonly completed: number
+    readonly rejected: number
   }[]
   readonly steps: readonly OverviewStep[]
   readonly people: readonly OverviewPerson[]
+  /** When the first of the submissions was sent, so that a reader knows what a comparison covers. */
+  readonly first?: number
 }
 
 const MINUTE_MS = 60_000
@@ -81,7 +92,11 @@ const inside =
     at !== undefined && at >= from && at < to
 
 /** The overview of some submissions. A draft that was never sent counts nowhere (VT-4). */
-export function overviewOf(submissions: readonly Reported[], period: Period): Overview {
+export function overviewOf(
+  submissions: readonly Reported[],
+  period: Period,
+  previous: Period = periodBefore(period)
+): Overview {
   const sent = submissions.filter(({ row }) => row.submittedAt !== undefined)
   const byFlow = new Map<string, Reported[]>()
   for (const one of sent) {
@@ -91,15 +106,18 @@ export function overviewOf(submissions: readonly Reported[], period: Period): Ov
   }
   return {
     totals: { ...figuresOf(sent, period), ...openNow(sent.map(({ row }) => row)) },
-    before: figuresOf(sent, periodBefore(period)),
+    before: figuresOf(sent, previous),
     forms: [...byFlow].map(([flow, own]) => ({
       flow,
       ...figuresOf(own, period),
       ...openNow(own.map(({ row }) => row)),
     })),
     weeks: weeksOf(sent, period),
-    steps: stepsOf(byFlow, period),
+    steps: stepsOf(byFlow, period, previous),
     people: peopleOf(sent, period),
+    ...(sent.length === 0
+      ? {}
+      : { first: Math.min(...sent.map(({ row }) => row.submittedAt ?? Number.POSITIVE_INFINITY)) }),
   }
 }
 
@@ -144,12 +162,19 @@ function weeksOf(submissions: readonly Reported[], period: Period): Overview['we
   const count = (times: readonly (number | undefined)[], from: number): number =>
     times.filter((at) => within(at) && weekOf(at) === from).length
   const submitted = submissions.map(({ row }) => row.submittedAt)
-  const completed = submissions.map(({ row }) =>
-    row.state === 'done' && row.result !== REJECTED ? row.doneAt : undefined
-  )
+  const endedAs = (rejected: boolean) =>
+    submissions.map(({ row }) =>
+      row.state === 'done' && (row.result === REJECTED) === rejected ? row.doneAt : undefined
+    )
+  const [completed, refused] = [endedAs(false), endedAs(true)]
   const weeks: Overview['weeks'][number][] = []
   for (let from = weekOf(period.from); from < period.to; from += WEEK_MS) {
-    weeks.push({ from, submitted: count(submitted, from), completed: count(completed, from) })
+    weeks.push({
+      from,
+      submitted: count(submitted, from),
+      completed: count(completed, from),
+      rejected: count(refused, from),
+    })
   }
   return weeks
 }
@@ -157,35 +182,56 @@ function weeksOf(submissions: readonly Reported[], period: Period): Overview['we
 /** Every step of the forms with its passes in the period, the ones that take longest first. */
 function stepsOf(
   byFlow: ReadonlyMap<string, readonly Reported[]>,
-  period: Period
+  period: Period,
+  previous: Period
 ): readonly OverviewStep[] {
-  const within = inside(period)
+  const [within, earlier] = [inside(period), inside(previous)]
   const steps = [...byFlow].flatMap(([flow, own]) => {
     const labels = new Map<string, string | undefined>()
-    const lengths = new Map<string, number[]>()
+    type Held = { time: number[]; waiting: number[]; before: number[]; late: number }
+    const lengths = new Map<string, Held>()
+    const timed = new Set<string>()
     for (const { stays, definition } of own) {
       const form = definition.steps[0]?.key
-      for (const step of definition.steps) labels.set(step.key, step.label)
+      const deadlines = new Map<string, number>()
+      for (const step of definition.steps) {
+        labels.set(step.key, step.label)
+        if (step.deadlineMinutes === undefined) continue
+        timed.add(step.key)
+        deadlines.set(step.key, step.deadlineMinutes * MINUTE_MS)
+      }
       for (const stay of stays) {
         // The form of a request that came back is the work of its author, not a step that people wait for.
-        if (stay.step === form || stay.end === 'closed' || !within(stay.to)) continue
-        const held = lengths.get(stay.step) ?? []
-        held.push(stay.waitingMs + stay.workingMs)
+        if (stay.step === form || stay.end === 'closed') continue
+        const held = lengths.get(stay.step) ?? { time: [], waiting: [], before: [], late: 0 }
         lengths.set(stay.step, held)
+        const took = stay.waitingMs + stay.workingMs
+        if (earlier(stay.to)) held.before.push(took)
+        if (!within(stay.to)) continue
+        held.time.push(took)
+        held.waiting.push(stay.waitingMs)
+        const deadline = deadlines.get(stay.step)
+        if (deadline !== undefined && stay.to - stay.from > deadline) held.late += 1
       }
     }
     const open = own.map(({ row }) => row).filter((row) => matchesFilter(row, 'waiting'))
-    const keys = new Set([...lengths.keys(), ...open.map((row) => row.currentStep ?? '')])
+    const passed = [...lengths].flatMap(([key, held]) => (held.time.length > 0 ? [key] : []))
+    const keys = new Set([...passed, ...open.map((row) => row.currentStep ?? '')])
     return [...keys]
       .filter((key) => key !== '')
       .map((step): OverviewStep => {
         const label = labels.get(step)
+        const held = lengths.get(step)
         return {
           flow,
           step,
           ...(label === undefined ? {} : { label }),
-          passes: lengths.get(step)?.length ?? 0,
-          time: timesOf(lengths.get(step) ?? []),
+          passes: held?.time.length ?? 0,
+          time: timesOf(held?.time ?? []),
+          waiting: timesOf(held?.waiting ?? []),
+          before: timesOf(held?.before ?? []),
+          late: held?.late ?? 0,
+          timed: timed.has(step),
           ...openNow(open.filter((row) => row.currentStep === step)),
         }
       })

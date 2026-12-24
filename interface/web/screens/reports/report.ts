@@ -2,7 +2,13 @@
 // comparison, and the sentences. The server decided every count (A9, VT-9);
 // the lists behind the counts come from the requests that the reader may open.
 
-import type { PerformanceStep, PerformanceTimes, Submission } from '../../../client/client.js'
+import type {
+  PerformanceStep,
+  PerformanceTimes,
+  Report,
+  ReportTotals,
+  Submission,
+} from '../../../client/client.js'
 import type { FormReport, Period, StepFacts } from '../../data/reports.js'
 import { count, dateLocale, duration, humanize, outcomePast } from '../../lib/words.js'
 
@@ -176,14 +182,20 @@ export const shareOf = (part: number, whole: number): number | undefined =>
 
 /* ---- Steps ----------------------------------------------------------------- */
 
+/** What every report knows of a step. */
+export type StepNumbers = Pick<
+  PerformanceStep,
+  'key' | 'form' | 'passes' | 'time' | 'waiting' | 'late' | 'open' | 'overdue'
+>
+
 /** One step of one form over the period, with the same step before. */
-export interface StepRow {
+export interface StepRow<S extends StepNumbers = PerformanceStep> {
   readonly id: string
   readonly slug: string
   readonly form: string
   readonly label: string
-  readonly step: PerformanceStep
-  readonly before: PerformanceStep | undefined
+  readonly step: S
+  readonly before: Pick<PerformanceStep, 'time'> | undefined
   /** The definition gives it a due time, so "late" means something. */
   readonly timed: boolean
 }
@@ -203,6 +215,24 @@ export function stepRows(form: FormReport): readonly StepRow[] {
   }))
 }
 
+/** The steps of every form, from the one read over them. */
+export const stepsOfAll = (report: Report): readonly StepRow<StepNumbers>[] =>
+  report.steps.map((step) => ({
+    id: `${step.flowSlug}/${step.step}`,
+    slug: step.flowSlug,
+    form: step.flowTitle,
+    label: step.label ?? humanize(step.step),
+    step: { ...step, key: step.step, form: false },
+    before: { time: step.before },
+    timed: step.timed,
+  }))
+
+/** The steps that kept their due time, as a share; undefined below five. */
+export function onTimeOf({ deadlines }: Pick<ReportTotals, 'deadlines'>): number | undefined {
+  const late = shareOf(deadlines.late, deadlines.passes)
+  return late === undefined ? undefined : 1 - late
+}
+
 /** The steps that finished late, as a share of those with a due time; undefined below five. */
 export function lateShare(rows: readonly StepRow[]): number | undefined {
   const timed = rows.filter((row) => row.timed)
@@ -213,8 +243,10 @@ export function lateShare(rows: readonly StepRow[]): number | undefined {
   )
 }
 
-export const totalOf = (rows: readonly StepRow[], of: 'overdue' | 'open' | 'late'): number =>
-  rows.reduce((sum, row) => sum + row.step[of], 0)
+export const totalOf = (
+  rows: readonly StepRow<StepNumbers>[],
+  of: 'overdue' | 'open' | 'late'
+): number => rows.reduce((sum, row) => sum + row.step[of], 0)
 
 /** The time in the middle: the median, or nothing below five values. */
 export const middle = (times: PerformanceTimes): number | undefined => times.medianMs
@@ -233,7 +265,7 @@ export const outcomesLine = (step: PerformanceStep): string =>
 /* ---- Sentences -------------------------------------------------------------- */
 
 /** Where the requests of all forms are late now. */
-export function lateNowLine(rows: readonly StepRow[]): string {
+export function lateNowLine(rows: readonly StepRow<StepNumbers>[]): string {
   const overdue = totalOf(rows, 'overdue')
   const open = totalOf(rows, 'open')
   if (open === 0) return 'No request is open now.'
@@ -252,7 +284,7 @@ export function lateNowLine(rows: readonly StepRow[]): string {
   return `${start} The most, ${most.step.overdue}, wait at ${placeOf(most)}.`
 }
 
-const placeOf = (row: StepRow): string => `${row.label} in ${row.form}`
+const placeOf = (row: StepRow<StepNumbers>): string => `${row.label} in ${row.form}`
 
 /** Where the time of one form goes (VT-9). */
 export function waitLine(form: FormReport): string {

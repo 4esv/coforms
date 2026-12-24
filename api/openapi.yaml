@@ -3306,6 +3306,21 @@ paths:
             Only these forms, by slug, with commas between them.
           schema:
             type: string
+        - name: previousFrom
+          in: query
+          required: false
+          description: >-
+            The first day of the period to compare with; it goes with
+            `previousTo`. Absent means the period of the same length just before.
+          schema:
+            type: string
+        - name: previousTo
+          in: query
+          required: false
+          description: >-
+            The last day of the period to compare with.
+          schema:
+            type: string
       responses:
         '200':
           description: The report
@@ -8245,7 +8260,7 @@ components:
             $ref: '#/components/schemas/ReportWeek'
         steps:
           type: array
-          description: At most twenty steps, the longest typical time first.
+          description: The steps that finished a pass in the period or that something waits at, the longest typical time first.
           items:
             $ref: '#/components/schemas/ReportStep'
         people:
@@ -8253,6 +8268,9 @@ components:
           description: Who has work now or decided in the period, by name. It says no speed of anybody.
           items:
             $ref: '#/components/schemas/ReportPerson'
+        first:
+          type: integer
+          description: When the first of the submissions was sent; a comparison with a time before it says little.
     ReportPeriod:
       type: object
       required: [from, to]
@@ -8360,7 +8378,7 @@ components:
           description: Past the due time of the open step now.
     ReportWeek:
       type: object
-      required: [from, submitted, completed]
+      required: [from, submitted, completed, rejected]
       properties:
         from:
           type: integer
@@ -8369,9 +8387,11 @@ components:
           type: integer
         completed:
           type: integer
+        rejected:
+          type: integer
     ReportStep:
       type: object
-      required: [flowSlug, flowTitle, step, passes, time, open, overdue]
+      required: [flowSlug, flowTitle, step, passes, time, waiting, before, late, timed, open, overdue]
       properties:
         flowSlug:
           type: string
@@ -8386,6 +8406,18 @@ components:
           type: integer
         time:
           $ref: '#/components/schemas/PerformanceTimes'
+        waiting:
+          $ref: '#/components/schemas/PerformanceTimes'
+          description: The part of `time` before somebody took the task.
+        before:
+          $ref: '#/components/schemas/PerformanceTimes'
+          description: The same as `time` in the period before.
+        late:
+          type: integer
+          description: The passes that finished after the deadline of the step.
+        timed:
+          type: boolean
+          description: Whether the step has a deadline.
         open:
           type: integer
           description: Open now, whatever the period.
