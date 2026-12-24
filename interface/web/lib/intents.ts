@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react'
 import { appendOperation, type Operation } from '../../client/client.js'
 import { deliver } from './deliver.js'
 import { type Problem, problemOf } from './errors.js'
+import { gather } from './gather.js'
 import { invalidate } from './query.js'
 import { useSession } from './session.js'
 import { operationId, operationTime } from './sources.js'
@@ -54,6 +55,7 @@ export function useIntent(instanceId: string): Act {
       setActing(true)
       setProblem(undefined)
       let refused: Problem | undefined
+      const release = changes.hold()
       try {
         for (const { type, payload } of intents) {
           const operation: Operation = {
@@ -70,7 +72,11 @@ export function useIntent(instanceId: string): Act {
         setProblem(refused)
       }
       setActing(false)
-      changedRequest()
+      // The caller goes first: what it reads of the result does not wait behind the lists.
+      setTimeout(() => {
+        changedRequest()
+        release()
+      })
       return refused
     },
     [instanceId, me.id]
@@ -80,6 +86,8 @@ export function useIntent(instanceId: string): Act {
 }
 
 /** Every read that shows requests is stale: after an intent, and when the server says so. */
-export function changedRequest(): void {
+export const changedRequest = (): void => changes.call()
+
+const changes = gather(() => {
   for (const part of ['request', 'requests', 'inbox', 'notifications']) invalidate(part)
-}
+}, 250)
