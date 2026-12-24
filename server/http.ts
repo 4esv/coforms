@@ -1914,7 +1914,7 @@ async function serveOperation(
     }
     const event = await readEventByOperation(pool, resolved.operation.id)
     if (event === undefined) throw new Error('the appended event is missing from the log (I4)')
-    return c.json(event, 201)
+    return c.json(answerOf(event), 201)
   }
   return c.json({ error: 'the instance keeps changing, refresh and retry' }, 409)
 }
@@ -1944,10 +1944,19 @@ function formOf(
   return { step, instanceId }
 }
 
+/**
+ * The event as its author gets it back. Its side effects may name values of
+ * fields that no step shows them, such as the parameters of a call (I8, ADR 0021).
+ */
+function answerOf(event: Event): Event {
+  const { outbox: _, ...payload } = event.payload
+  return { ...event, payload }
+}
+
 /** The event a retry finds. The id of another person's operation is refused: their event is not for this one (I8). */
 function retried(c: Context, event: Event, auth: Auth) {
   return event.actor === auth.principal.id
-    ? c.json(event, 201)
+    ? c.json(answerOf(event), 201)
     : c.json({ error: 'the operation id is taken; make a new one (I1)' }, 409)
 }
 
