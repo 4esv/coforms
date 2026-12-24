@@ -312,7 +312,7 @@ async function prove() {
   })
   await builder.act('instance.submitted@1', { instanceId: returned, version: 0, values: {} })
   const refuser = await open('right', approver.id, `/?flow=${slug}&instance=${returned}`)
-  await press(refuser, /^(claim|take)/i)
+  // Sending back also claims, so it takes one press.
   await press(refuser, /^send back/i)
   const reason = await until(refuser, 'nothing asks for the reason', (page) =>
     page.querySelector('[data-send-back-comment]')
