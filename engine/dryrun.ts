@@ -22,7 +22,7 @@ import { type ScheduledTimer, timerEntriesFor, timersOfStep } from './reminders.
 import { resolveAssignees, type TargetResolver } from './routing.js'
 import { type Sources, sourcedDefaults, withSources } from './sources.js'
 import { assignmentEmails } from './submission.js'
-import { isStepSkipped, type SkippedStep } from './workflow.js'
+import { type OutcomeRoute, outcomeRoutes, type SkippedStep, walk } from './workflow.js'
 
 /** What a dry run needs (DR-1): the definition, the data, who runs it, the directory and the clock. */
 export type DryRunOptions = {
@@ -78,6 +78,8 @@ export type DryRunResult = {
   readonly writes: readonly DryRunCall[]
   /** The policy of each active group step (AS-7); absent when the flow has none. */
   readonly completions?: readonly DryRunCompletion[]
+  /** Where each outcome of each active step leads (WF-2, ADR 0018); absent when no step lists one. */
+  readonly outcomes?: readonly OutcomeRoute[]
 }
 
 /** The policy of one group step in a dry run, and who must decide (AS-7, I7). */
@@ -137,15 +139,8 @@ export function dryRun(options: DryRunOptions): DryRunResult {
     ...sourcedDefaults(request, sources),
     ...options.data,
   }
-  const active: FlowStep[] = []
-  const skipped: SkippedStep[] = []
-  for (const step of definition.steps) {
-    if (step.skipWhen !== undefined && isStepSkipped(step, dataOf(data))) {
-      skipped.push({ step: step.key, condition: step.skipWhen })
-      continue
-    }
-    active.push(step)
-  }
+  const { active, skipped } = walk(definition, data)
+  const outcomes = outcomeRoutes(definition, active, data)
   const assignees = active.flatMap((step) => resolveAssignees(step, resolve))
   const rounds = active.flatMap((step) => {
     const round = openRound(step, assignees, 0)
@@ -185,6 +180,7 @@ export function dryRun(options: DryRunOptions): DryRunResult {
     ...(next === undefined ? {} : { next: next.key }),
     intents,
     timers,
+    ...(outcomes.length === 0 ? {} : { outcomes }),
     ...(rounds.length === 0
       ? {}
       : {

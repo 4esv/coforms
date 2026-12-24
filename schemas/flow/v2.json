@@ -104,6 +104,19 @@
             }
           ]
         },
+        "transitions": {
+          "description": "Where each outcome leads (WF-2, ADR 0018), by an outcome that the step lists. An outcome with no entry goes to the next step, whatever its name is. The first step has no transitions, and send_back has no entry, because the person names its step.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "not": {
+              "const": "send_back"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/transition"
+          }
+        },
         "takeover": {
           "description": "When an assignee may take over a claimed task (AS-3, S10): always at once, after-idle after idleMinutes since the claim, or never. Absent means never.",
           "enum": ["always", "after-idle", "never"]
@@ -345,6 +358,42 @@
           }
         }
       }
+    },
+    "transition": {
+      "description": "Where one outcome leads: exactly one of next, to and end.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "next": {
+          "description": "The next step, said on purpose.",
+          "const": true
+        },
+        "to": {
+          "description": "The key of another step. A later one is entered at once and the steps between are passed over. An earlier one makes the outcome a send back, which needs a comment (WF-3).",
+          "type": "string",
+          "minLength": 1
+        },
+        "end": {
+          "description": "The submission ends at once with this result. CoForms knows rejected as a refusal; any other word is shown as written.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+        },
+        "comment": {
+          "description": "The person who chooses the outcome must say why.",
+          "const": "required"
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["next"]
+        },
+        {
+          "required": ["to"]
+        },
+        {
+          "required": ["end"]
+        }
+      ]
     }
   }
 }

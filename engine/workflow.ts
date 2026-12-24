@@ -16,14 +16,34 @@ import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
 import { type RunSources, runSteps, type Step } from './run.js'
+import {
+  destinationOf,
+  mainOutcome,
+  REJECTED,
+  SEND_BACK_OUTCOME,
+  transitionOf,
+} from './transitions.js'
 
 /** The versioned event type of a skip (S05, WF-1). */
 export const STEP_SKIPPED = 'step.skipped@1'
 
-/** One step that a condition skips, with the condition that skipped it (S05). */
+/** One step that the route leaves out: a condition skips it (S05), or an outcome passes over it (WF-2). */
 export type SkippedStep = {
   readonly step: string
-  readonly condition: JsonValue
+  readonly condition?: JsonValue
+  /** The outcome that named a later step (ADR 0018); absent when a condition skipped the step. */
+  readonly outcome?: string
+}
+
+/** Where an instance goes from a step (WF-1, WF-2). */
+export type Route = {
+  /** The step it enters; absent when the instance is done. */
+  readonly step: FlowStep | undefined
+  readonly skipped: readonly SkippedStep[]
+  /** The result of an outcome that ends the instance (ADR 0018). */
+  readonly result?: string
+  /** The outcome names an earlier step, so the move is a send back (WF-3). */
+  readonly back?: true
 }
 
 /** The route of a flow over one data set (WF-1, S05): the active steps and the skipped ones. */
@@ -59,15 +79,32 @@ export function isStepSkipped(step: FlowStep, data: ConditionData): boolean {
  * the instance is done. A submit routes after the request form and a
  * completion routes after the completed step with this one function, so the
  * write path, the projection and the tracker cannot disagree (I4).
+ *
+ * An outcome may lead elsewhere (WF-2, ADR 0018): to an end, to an earlier
+ * step, or to a later one. The later step's own condition still holds, and the
+ * conditions of the steps between are not read.
  */
 export function routeAfter(
   definition: FlowDefinition,
   stepKey: string,
-  data: ConditionData
-): { readonly step: FlowStep | undefined; readonly skipped: readonly SkippedStep[] } {
-  const skipped: SkippedStep[] = []
+  data: ConditionData,
+  outcome?: string
+): Route {
   const index = definition.steps.findIndex((step) => step.key === stepKey)
-  for (const step of definition.steps.slice(index + 1)) {
+  const destination =
+    outcome === undefined
+      ? ({ kind: 'next' } as const)
+      : destinationOf(definition, stepKey, outcome)
+  if (destination.kind === 'end') {
+    return { step: undefined, skipped: [], result: destination.result }
+  }
+  if (destination.kind === 'back') return { step: destination.step, skipped: [], back: true }
+  const from =
+    destination.kind === 'forward' ? definition.steps.indexOf(destination.step) : index + 1
+  const skipped: SkippedStep[] = definition.steps
+    .slice(index + 1, from)
+    .map((step) => ({ step: step.key, outcome }))
+  for (const step of definition.steps.slice(from)) {
     if (step.skipWhen !== undefined && isStepSkipped(step, data)) {
       skipped.push({ step: step.key, condition: step.skipWhen })
       continue
@@ -84,10 +121,11 @@ export function routeAfter(
 export function routeOrRefusal(
   definition: FlowDefinition,
   stepKey: string,
-  data: ConditionData
-): { readonly entry: ReturnType<typeof routeAfter> } | { readonly refusal: string } {
+  data: ConditionData,
+  outcome?: string
+): { readonly entry: Route } | { readonly refusal: string } {
   try {
-    return { entry: routeAfter(definition, stepKey, data) }
+    return { entry: routeAfter(definition, stepKey, data, outcome) }
   } catch (error) {
     if (error instanceof RuleFailed) return { refusal: error.message }
     throw error
@@ -95,8 +133,91 @@ export function routeOrRefusal(
 }
 
 /**
+ * The steps that one `skipped` array of an event records (S05, WF-2, #192). A
+ * malformed or absent value records none, so a read never trusts the log.
+ */
+export function readSkipped(value: unknown): readonly SkippedStep[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown): readonly SkippedStep[] => {
+    if (typeof entry !== 'object' || entry === null) return []
+    const { step, condition, outcome } = entry as Record<string, unknown>
+    if (typeof step !== 'string') return []
+    if (condition !== undefined) return [{ step, condition: condition as JsonValue }]
+    return typeof outcome === 'string' ? [{ step, outcome }] : []
+  })
+}
+
+/**
+ * The way of one data set through a flow (WF-1, S05): the steps it enters when
+ * everyone says yes, and the ones it leaves out. It takes each step's main
+ * outcome through `routeAfter`, the function that a live completion uses (I7).
+ */
+export function walk(
+  definition: FlowDefinition,
+  data: ConditionData
+): { readonly active: readonly FlowStep[]; readonly skipped: readonly SkippedStep[] } {
+  const active: FlowStep[] = []
+  const skipped: SkippedStep[] = []
+  // No step has an empty key, so the first route starts at the request form.
+  let route: Route | undefined = routeAfter(definition, '', data)
+  while (route !== undefined) {
+    skipped.push(...route.skipped)
+    if (route.step === undefined) break
+    active.push(route.step)
+    const ways: Route[] = onwardOutcomes(route.step).map((outcome) =>
+      routeAfter(definition, route?.step?.key ?? '', data, outcome)
+    )
+    route = ways.find((way) => way.back !== true && way.result !== REJECTED)
+  }
+  return { active, skipped }
+}
+
+/** The outcomes of a step with the main one first; `undefined` stands for a step that lists none. */
+function onwardOutcomes(step: FlowStep): readonly (string | undefined)[] {
+  const listed = (step.outcomes ?? []).filter((outcome) => outcome !== SEND_BACK_OUTCOME)
+  if (listed.length === 0) return [undefined]
+  const main = mainOutcome(step)
+  return [...new Set([main, ...listed])]
+}
+
+/** Where one outcome of a step leads for one data set (WF-2, ADR 0018), as a dry run shows it. */
+export type OutcomeRoute = {
+  readonly step: string
+  readonly outcome: string
+  readonly to?: string
+  readonly back?: true
+  /** The result; `done` when the outcome completes the last step. */
+  readonly end?: string
+  readonly comment?: 'required'
+}
+
+/** Where each outcome of these steps leads (DR-1, WF-2). `send_back` is absent: the person names its step. */
+export function outcomeRoutes(
+  definition: FlowDefinition,
+  steps: readonly FlowStep[],
+  data: ConditionData
+): readonly OutcomeRoute[] {
+  return steps.flatMap((step) => {
+    // The request form is submitted, not decided (ADR 0014).
+    if (step === definition.steps[0]) return []
+    const outcomes = (step.outcomes ?? []).filter((outcome) => outcome !== SEND_BACK_OUTCOME)
+    return outcomes.map((outcome): OutcomeRoute => {
+      const route = routeAfter(definition, step.key, data, outcome)
+      const asks = route.back === true || transitionOf(step, outcome)?.comment === 'required'
+      return {
+        step: step.key,
+        outcome,
+        ...(route.step === undefined ? { end: route.result ?? 'done' } : { to: route.step.key }),
+        ...(route.back === true ? { back: true } : {}),
+        ...(asks ? { comment: 'required' } : {}),
+      }
+    })
+  })
+}
+
+/**
  * Run a flow over one data set (S05, I7). The run reads the definition's steps
- * in order and decides each one with `isStepSkipped` (I6). A skipped step is
+ * in the order that `walk` gives them (I6). A skipped step is
  * absent from `route.active`, and its condition is in `route.skipped`. One
  * loop serves both modes (I7): a live run commits one `step.skipped@1`
  * operation per skipped step, attributed to the actor (I14), and a dry run
@@ -109,18 +230,8 @@ export function runFlow(
   sources: RunSources,
   actor: ActorId
 ): FlowRun {
-  const active: string[] = []
-  const skipped: SkippedStep[] = []
-  const steps: Step[] = []
-  for (const step of definition.steps) {
-    const condition = step.skipWhen
-    if (condition !== undefined && isStepSkipped(step, data)) {
-      skipped.push({ step: step.key, condition })
-      steps.push({ type: STEP_SKIPPED, payload: { step: step.key, condition }, actor })
-      continue
-    }
-    active.push(step.key)
-  }
+  const { active, skipped } = walk(definition, data)
+  const steps = skipped.map((skip): Step => ({ type: STEP_SKIPPED, payload: skip, actor }))
   const { state, intents } = runSteps(steps, sources)
-  return { state, intents, route: { active, skipped } }
+  return { state, intents, route: { active: active.map((step) => step.key), skipped } }
 }

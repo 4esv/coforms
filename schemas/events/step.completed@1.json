@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/step.completed@1.json",
+  "title": "CoForms step.completed@1 event payload",
+  "description": "The payload of a step.completed@1 event (S09, S18, WF-1, WF-2, AS-7, ADR 0018). An outcome closed a step. The event records where the instance went: the step it entered, or done, with the result of an outcome that ended it. An outcome that leads to an earlier step is a step.sent-back@1 instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "step", "outcome", "values", "skipped"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance (DX-1).",
+      "type": "string"
+    },
+    "step": {
+      "description": "The step that the outcome closed (WF-1).",
+      "type": "string"
+    },
+    "outcome": {
+      "description": "The outcome that the actor chose (WF-2).",
+      "type": "string"
+    },
+    "comment": {
+      "description": "Why the actor chose it; absent when they wrote nothing.",
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "description": "On a group step, whether the actor decided. False when the directory closed the step after a person left it (AS-7).",
+      "type": "boolean"
+    },
+    "values": {
+      "$ref": "#/$defs/values"
+    },
+    "currentStep": {
+      "description": "The step that the instance entered (WF-1); absent when it is done.",
+      "type": "string"
+    },
+    "done": {
+      "description": "True when the instance is done: after its last step, or at once by an outcome.",
+      "const": true
+    },
+    "result": {
+      "description": "The result of an outcome that ended the instance (ADR 0018), for example rejected. Absent when the instance completed its last step.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+    },
+    "skipped": {
+      "description": "The steps that the route left out, in definition order (S05, WF-2).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/skippedStep"
+      }
+    },
+    "assignees": {
+      "description": "The resolved assignees of the step that the instance entered (I13, AS-4).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/assignee"
+      }
+    },
+    "queue": {
+      "description": "The Unroutable queue when every target of the entered step resolved to nobody (I10, AS-5).",
+      "type": "string"
+    },
+    "outbox": {
+      "description": "The side effects, committed with the state change (I2, SE-2): the emails to the next people, the owner alert of an unroutable step, or the message that tells the starter the result.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/outboxEntry"
+      }
+    }
+  },
+  "$defs": {
+    "values": {
+      "description": "The values that the form holds: one field key to one JSON value (FM-7).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/jsonValue"
+      }
+    },
+    "jsonValue": {
+      "description": "One JSON value: a string, number, boolean, null, array or object (FM-7, DF-1).",
+      "type": ["object", "array", "string", "number", "boolean", "null"]
+    },
+    "outboxEntry": {
+      "description": "One side effect (SE-1): the connector operation, the connector, and its payload.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "target", "payload"],
+      "properties": {
+        "operation": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    },
+    "skippedStep": {
+      "description": "One step that the route left out: a condition skipped it (S05), or the outcome named a later step (ADR 0018).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step"],
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "condition": {
+          "$ref": "#/$defs/jsonValue"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["condition"]
+        },
+        {
+          "required": ["outcome"]
+        }
+      ]
+    },
+    "assignee": {
+      "description": "One resolved assignee of a step, with the membership snapshot that resolution produced (I13, AS-4).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "target", "members"],
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "target": {
+      "description": "A task recipient: exactly one kind, per AS-1. Dynamic targets are starter, field and manager-of.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "user": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "starter": {
+          "type": "string"
+        },
+        "manager-of": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

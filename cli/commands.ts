@@ -27,8 +27,9 @@ import {
 import type { ActorId, OperationDeps } from '../engine/operation.js'
 import type { RunSources } from '../engine/run.js'
 import { loadSandbox } from '../engine/sandbox.js'
+import { transitionWarnings } from '../engine/transitions.js'
 import { versionDiff } from '../engine/version.js'
-import { runFlow } from '../engine/workflow.js'
+import { outcomeRoutes, runFlow } from '../engine/workflow.js'
 import { bootstrap } from '../server/bootstrap.js'
 import { type Config, configPath, loadConfig, writeConfig } from '../server/config.js'
 import { newEncryptionKey, validEncryptionKey } from '../server/crypto.js'
@@ -211,12 +212,19 @@ function flowInit(name: string | undefined, json: boolean, cwd: string): number 
 
 /**
  * `flow validate <file>`: parse the file and report the error when it is
- * invalid (DF-1). The command reads and changes nothing.
+ * invalid (DF-1), and warn about a `reject` that walks on (WF-2). The command
+ * reads and changes nothing.
  */
 function flowValidate(name: string | undefined, json: boolean, cwd: string): number {
   const file = required(name, 'flow validate <file>')
-  compileRules(validate(readFileSync(join(cwd, file), 'utf8')))
-  report(json, { ok: true, path: file }, `valid: ${file}`)
+  const definition = compileRules(validate(readFileSync(join(cwd, file), 'utf8')))
+  // A valid flow may still not mean what its words say (WF-2, ADR 0018).
+  const warnings = transitionWarnings(definition)
+  report(
+    json,
+    { ok: true, path: file, ...(warnings.length === 0 ? {} : { warnings }) },
+    [`valid: ${file}`, ...warnings.map((warning) => `warning: ${warning}`)].join('\n')
+  )
   return 0
 }
 
@@ -313,8 +321,18 @@ function flowDryRun(name: string | undefined, args: Args, json: boolean, cwd: st
   if (run.route.skipped.length > 0) {
     lines.push(`skipped: ${run.route.skipped.map((skip) => skip.step).join(', ')}`)
   }
+  const active = flow.draft.steps.filter((step) => run.route.active.includes(step.key))
+  const outcomes = outcomeRoutes(flow.draft, active, data)
+  for (const { step, outcome, to, back, end } of outcomes) {
+    const leads = to === undefined ? `ends as ${end}` : `${back === true ? 'back to' : 'to'} ${to}`
+    lines.push(`outcome: ${step} ${outcome} ${leads}`)
+  }
   lines.push(`intents: ${run.intents.length}`)
-  report(json, { ok: true, slug, actor, route: run.route, intents: run.intents }, lines.join('\n'))
+  report(
+    json,
+    { ok: true, slug, actor, route: run.route, outcomes, intents: run.intents },
+    lines.join('\n')
+  )
   return 0
 }
 

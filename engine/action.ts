@@ -25,11 +25,13 @@ import { type FieldError, validateField } from './fields.js'
 import { closeRound, currentRound, type Decision, enterRound } from './group.js'
 import { type Instance, recordAssignees } from './instance.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
-import { createOutboxOperation } from './outbox.js'
+import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { refreshLiveTargets } from './resolve.js'
 import { route, type TargetResolver } from './routing.js'
 import { evaluateRules, type StepRuleState } from './rules.js'
-import { assignmentEmails } from './submission.js'
+import { moveBack } from './sendBack.js'
+import { assignmentEmails, EMAIL_CONNECTOR } from './submission.js'
+import { destinationOf, transitionOf } from './transitions.js'
 import { routeAfter, routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a claim (S09, AS-2). */
@@ -37,6 +39,9 @@ export const STEP_CLAIMED = 'step.claimed@1'
 
 /** The versioned event type of a completion (S09, WF-2). */
 export const STEP_COMPLETED = 'step.completed@1'
+
+/** The connector operation that tells the starter how an outcome ended the instance (SE-2, ADR 0018). */
+export const ENDED_NOTIFICATION = 'send-ended'
 
 /**
  * The result of a claim or a completion (I5, AS-2, AC-4). `accepted` says
@@ -166,7 +171,9 @@ export function claim(
  * operation records the outcome and the captured values (FM-7, I14). When the
  * caller gives a
  * resolver, the engine also records the next step's resolved assignees (AS-4,
- * I13), exactly as a start records the first step's.
+ * I13), exactly as a start records the first step's. An outcome may lead
+ * elsewhere (WF-2, ADR 0018): to an end, to a named later step, or to an
+ * earlier one, which is a send back and captures no values.
  */
 export function complete(
   instance: Instance,
@@ -175,7 +182,8 @@ export function complete(
   values: Readonly<Record<string, JsonValue>>,
   expectedVersion: Version,
   context: CompletionContext,
-  deps: OperationDeps
+  deps: OperationDeps,
+  comment?: string
 ): ActionResult {
   const step = instance.currentStep
   if (step === undefined) {
@@ -213,6 +221,16 @@ export function complete(
       reason: `step ${step}: ${actor} lacks step.outcome:${outcome} (AC-4)`,
     }
   }
+  const said = comment?.trim() ?? ''
+  const unexplained = commentRefusal(context.definition, step, outcome, said)
+  if (unexplained !== undefined) return { accepted: false, instance, reason: unexplained }
+  const back = destinationOf(context.definition, step, outcome)
+  if (back.kind === 'back') {
+    return {
+      accepted: true,
+      ...moveBack(instance, step, actor, outcome, back.step.key, said, context, deps),
+    }
+  }
   const definitionStep = context.definition.steps.find((candidate) => candidate.key === step)
   const editable = definitionStep === undefined ? [] : editableKeys(actor, instance, definitionStep)
   const checked =
@@ -233,10 +251,29 @@ export function complete(
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
   const captured = capture(values, checked.captured)
   // A skip condition that gives no answer refuses the completion (#296).
-  const routing = routeOrRefusal(context.definition, step, { ...instance.values, ...captured })
+  const data = { ...instance.values, ...captured }
+  const routing = routeOrRefusal(context.definition, step, data, outcome)
   if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
-  const closed = closeStep(instance, step, actor, outcome, captured, context, deps)
+  const extra: Record<string, JsonValue> = said === '' ? {} : { comment: said }
+  const closed = closeStep(instance, step, actor, outcome, captured, context, deps, extra)
   return { accepted: true, ...closed }
+}
+
+/**
+ * Why an outcome needs a comment that it does not have (WF-2, WF-3, ADR 0018):
+ * the step requires one, or the outcome leads to an earlier step.
+ */
+export function commentRefusal(
+  definition: FlowDefinition,
+  step: string,
+  outcome: string,
+  comment: string
+): string | undefined {
+  if (comment !== '') return undefined
+  const from = definition.steps.find((candidate) => candidate.key === step)
+  const asks = transitionOf(from, outcome)?.comment === 'required'
+  if (!asks && destinationOf(definition, step, outcome).kind !== 'back') return undefined
+  return `step ${step}: ${outcome} needs a comment (WF-2)`
 }
 
 /**
@@ -262,7 +299,7 @@ export function closeStep(
   // The completion routes to the first later step whose skip condition is
   // false over the values the submission creates (WF-1, S05), and records the
   // steps it skipped with their conditions, exactly as a submit does.
-  const entry = routeAfter(context.definition, step, merged)
+  const entry = routeAfter(context.definition, step, merged, outcome)
   const next = entry.step
   // The engine routes the next step exactly as a submit routes the first one
   // (AS-4, I10, I13): a resolved step records its assignees, and a step whose
@@ -281,6 +318,7 @@ export function closeStep(
     holder: undefined,
     currentStep: next?.key,
     done: next === undefined,
+    ...(entry.result === undefined ? {} : { result: entry.result }),
     version: currentVersion(instance) + 1,
     // The queue of the step it left does not follow the instance (I10).
     queue: routed?.queue,
@@ -296,6 +334,7 @@ export function closeStep(
     // The route the completion decided (WF-1, I4): the step it entered, or
     // `done`, and the steps it skipped, so a read never recomputes it.
     ...(next === undefined ? { done: true } : { currentStep: next.key }),
+    ...(entry.result === undefined ? {} : { result: entry.result }),
     skipped: entry.skipped,
     ...(entered === undefined ? {} : { assignees: entered }),
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
@@ -303,8 +342,12 @@ export function closeStep(
   const definitionStep = context.definition.steps.find((candidate) => candidate.key === step)
   // The next step's people are told that the task is theirs (SE-2, I2): one
   // task-assigned email per resolved member rides in the same operation, and
-  // an unroutable step carries the owner alert instead (I10).
+  // an unroutable step carries the owner alert instead (I10). An outcome that
+  // ends the instance with a result tells the starter (ADR 0018).
   const outbox = [
+    ...(entry.result === undefined || instance.starter === undefined
+      ? []
+      : [endedEmail(instance.starter, entry.result, step, outcome, actor, extra.comment)]),
     ...(entered === undefined ? [] : assignmentEmails(entered)),
     ...(routed?.alert === undefined ? [] : [routed.alert]),
     ...(definitionStep === undefined
@@ -321,6 +364,20 @@ export function closeStep(
       ? createOperation(STEP_COMPLETED, change, deps, actor)
       : createOutboxOperation(STEP_COMPLETED, change, outbox, deps, actor)
   return { instance: completed, operation }
+}
+
+/** The message to the starter: how the instance ended, who ended it and why (SE-2). */
+function endedEmail(
+  to: ActorId,
+  result: string,
+  step: string,
+  outcome: string,
+  actor: ActorId,
+  comment: JsonValue | undefined
+): OutboxEntry {
+  const said = comment === undefined ? {} : { comment }
+  const payload = { to, step, outcome, result, actor, ...said }
+  return { operation: ENDED_NOTIFICATION, target: EMAIL_CONNECTOR, payload }
 }
 
 /** Why a claim or a completion of a draft is refused (ADR 0014): the starter submits it first. */

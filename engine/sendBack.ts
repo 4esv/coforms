@@ -32,12 +32,12 @@ import type { ActorId, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { route, type TargetResolver } from './routing.js'
 import { EMAIL_CONNECTOR } from './submission.js'
+import { SEND_BACK_OUTCOME } from './transitions.js'
 
 /** The versioned event type of a send back (S11, WF-3). */
 export const STEP_SENT_BACK = 'step.sent-back@1'
 
-/** The outcome that sends an instance back (WF-2, WF-3): `step.sent-back@1` carries it, not a completion. */
-export const SEND_BACK_OUTCOME = 'send_back'
+export { SEND_BACK_OUTCOME }
 
 /**
  * The connector operation that carries the note of a send back to the people
@@ -182,6 +182,30 @@ export function sendBack(
       refusal: 'outcome',
     }
   }
+  const moved = moveBack(instance, step, actor, SEND_BACK_OUTCOME, toStep, comment, context, deps)
+  return { accepted: true, ...moved }
+}
+
+/**
+ * Move an instance back from its current step to an earlier one (WF-3, I2, I4).
+ * The caller has authorized the outcome and checked the comment. A send back
+ * and an outcome that leads to an earlier step (ADR 0018) share this path; the
+ * event names the outcome when it is not `send_back`.
+ */
+export function moveBack(
+  instance: Instance,
+  step: string,
+  actor: ActorId,
+  outcome: string,
+  toStep: string,
+  comment: string,
+  context: SendBackContext,
+  deps: OperationDeps
+): {
+  readonly instance: Instance
+  readonly operation: Operation
+  readonly outbox: OutboxEntry
+} {
   const revision = revisionOf(instance, toStep) + 1
   const revisions = { ...(instance.revisions ?? {}), [toStep]: revision }
   // A send back to the request form makes the instance a draft again (ADR
@@ -199,12 +223,12 @@ export function sendBack(
   const entered = routed?.assignees
   const at = deps.clock()
   const moved: Instance = {
-    ...closeRound(instance, step, { actor, outcome: SEND_BACK_OUTCOME, comment, at }),
+    ...closeRound(instance, step, { actor, outcome, comment, at }),
     currentStep: toStep,
     holder: undefined,
     queue: routed?.queue,
     revisions,
-    version: version + 1,
+    version: currentVersion(instance) + 1,
     ...(draftAgain ? { submitted: false } : {}),
   }
   const sentBack =
@@ -213,6 +237,7 @@ export function sendBack(
     instanceId: instance.instanceId,
     from: step,
     to: toStep,
+    ...(outcome === SEND_BACK_OUTCOME ? {} : { outcome }),
     comment,
     revision,
     ...(entered === undefined ? {} : { assignees: entered }),
@@ -229,7 +254,7 @@ export function sendBack(
         }))
   const entries = routed?.alert === undefined ? notes : [...notes, routed.alert]
   const operation = createOutboxOperation(STEP_SENT_BACK, change, entries, deps, actor)
-  return { accepted: true, instance: sentBack, operation, outbox }
+  return { instance: sentBack, operation, outbox }
 }
 
 /** The version of the log that an instance view reflects (I5). An absent version is the empty log. */

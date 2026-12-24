@@ -70,6 +70,7 @@ import { DRAFT_EDITED, INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission
 import { claimTimeOf, STEP_TAKEN_OVER } from './takeover.js'
 import { teamMembership } from './teams.js'
 import { type TrackerStep, trackerOf } from './tracker.js'
+import type { Transitions } from './transitions.js'
 import {
   DEFAULT_UNDO_HOURS,
   EVENT_UNDONE,
@@ -125,6 +126,8 @@ export type InstanceView = {
   readonly instanceId: string
   /** The status line of the instance (VT-1, VT-2, S14), reused from status.ts. */
   readonly status: Status
+  /** How an outcome ended the instance (WF-2, ADR 0018); absent unless it gave a result. */
+  readonly ended?: Ending
   /**
    * The per-step tracker, one entry per definition step in definition order
    * (VT-2, S14, #244): the state of every step, the holder of the open step,
@@ -157,6 +160,11 @@ export type InstanceView = {
    * never shows a control the engine would refuse (A9, I8).
    */
   readonly allowedOutcomes: readonly string[]
+  /**
+   * Where the outcomes of the step lead (WF-2, ADR 0018), so the page can say
+   * it and ask for a comment. Absent when every outcome goes to the next step.
+   */
+  readonly transitions?: Transitions
   /**
    * The version of the instance that this read reflects (I5, #222). A client
    * sends it back with a completion or a claim, so a stale view is refused at
@@ -251,6 +259,20 @@ export type InstanceView = {
    * `always` and `never`, and while no holder has a claim.
    */
   readonly takeoverAvailableAt?: number
+}
+
+/**
+ * How an outcome ended an instance (ADR 0018): the result, who chose it, where
+ * and why. Everyone who may read the instance reads the comment, as they read
+ * the reason of a cancellation.
+ */
+export type Ending = {
+  readonly result: string
+  readonly step: string
+  readonly outcome: string
+  readonly by?: ActorId
+  readonly at: number
+  readonly comment?: string
 }
 
 /**
@@ -385,6 +407,7 @@ function viewForStep(
   return {
     instanceId: current.instanceId,
     status: status(current, context.definition, context.log),
+    ...endedView(current, context.log),
     tracker: readableTracker(actor, current, context),
     visible,
     editable,
@@ -394,6 +417,7 @@ function viewForStep(
     fields,
     outcomes,
     allowedOutcomes,
+    ...(formStep?.transitions === undefined ? {} : { transitions: formStep.transitions }),
     version: current.version ?? 0,
     previousSteps: stepsBefore(context.definition, current.currentStep),
     notes: visibleNotes(
@@ -420,6 +444,26 @@ function viewForStep(
     canDecide: canDecide(actor, current),
     ...undoableView(actor, current, context),
     ...reboundView(current, context.log),
+  }
+}
+
+/** The ending of the view (ADR 0018): the standing completion that gave the result. */
+function endedView(instance: ProjectedInstance, log: Log): { readonly ended?: Ending } {
+  const { result } = instance
+  if (result === undefined) return {}
+  const own = log.filter((event) => event.payload.instanceId === instance.instanceId)
+  const event = standingEvents(own).findLast((one) => one.type === STEP_COMPLETED)
+  if (event === undefined) return {}
+  const comment = optionalString(event.payload.comment)
+  return {
+    ended: {
+      result,
+      step: stringField(event.payload, 'step'),
+      outcome: stringField(event.payload, 'outcome'),
+      ...(event.actor === undefined ? {} : { by: event.actor }),
+      at: event.at,
+      ...(comment === undefined ? {} : { comment }),
+    },
   }
 }
 
@@ -675,6 +719,7 @@ function fold(
         holder: undefined,
         currentStep: next,
         done: next === undefined,
+        ...(typeof event.payload.result === 'string' ? { result: event.payload.result } : {}),
         queue: optionalString(event.payload.queue),
       })
       return entered === undefined
@@ -811,7 +856,11 @@ function sentBack(
   const entered = optionalAssignees(event.payload.assignees)
   const from = optionalString(event.payload.from) ?? ''
   const moved: ProjectedInstance = advanced({
-    ...closeRound(instance, from, decisionOf(event, SEND_BACK_OUTCOME)),
+    ...closeRound(
+      instance,
+      from,
+      decisionOf(event, optionalString(event.payload.outcome) ?? SEND_BACK_OUTCOME)
+    ),
     currentStep: to,
     holder: undefined,
     queue: optionalString(event.payload.queue),
