@@ -124,6 +124,9 @@ const scope = globalThis as unknown as Scope
 const config: Config = {
   ...defaultConfig,
   publicUrl: ORIGIN,
+  // As the demo of deploy/compose.demo.yaml has it.
+  organization: ORGANIZATION,
+  timeZone: 'America/New_York',
   identity: { ...defaultConfig.identity, provider: 'demo' },
   session: { ...defaultConfig.session, idleMinutes: 500_000, absoluteHours: 9_000 },
   mail: { smtpUrl: 'smtp://preview', from: 'no-reply@example.org' },
