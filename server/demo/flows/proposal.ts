@@ -1,7 +1,7 @@
 // Issue #295, DE-4, AS-7: an exhibit proposal ends with a committee.
 
 import type { Section } from '../../../engine/definition.js'
-import { DAY, type DemoFlow, keysOf, shownSection } from './parts.js'
+import { DAY, type DemoFlow, keysOf, REJECTION, shownSection } from './parts.js'
 
 /**
  * Whether the committee step needs every member (AS-7, #293). While it is
@@ -125,7 +125,8 @@ export const proposal: DemoFlow = {
           },
         ],
         editable: ['plan_fit', 'curator_note'],
-        outcomes: ['approve', 'send_back'],
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         rules: [hideHazards],
         reminderMinutes: 3 * DAY,
         deadlineMinutes: 7 * DAY,
@@ -200,6 +201,7 @@ export const proposal: DemoFlow = {
         ],
         editable: COMMITTEE_NEEDS_EVERYONE ? [] : ['decision_note'],
         outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         rules: [hideHazards],
         // An escalation would make the director one more person who must decide.
         ...(COMMITTEE_NEEDS_EVERYONE

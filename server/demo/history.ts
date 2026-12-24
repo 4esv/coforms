@@ -25,7 +25,12 @@ export type Act = { readonly at: Moment; readonly by?: PersonKey } & (
   | { readonly do: 'edit'; readonly values: Values }
   | { readonly do: 'submit'; readonly values?: Values }
   | { readonly do: 'claim' }
-  | { readonly do: 'complete'; readonly outcome: string; readonly values?: Values }
+  | {
+      readonly do: 'complete'
+      readonly outcome: string
+      readonly values?: Values
+      readonly comment?: string
+    }
   | { readonly do: 'decide'; readonly outcome: string; readonly comment: string }
   | { readonly do: 'send back'; readonly to: string; readonly comment: string }
   | { readonly do: 'take over'; readonly reason: string }
@@ -70,6 +75,11 @@ function decide(
   minutes = 6
 ): readonly Act[] {
   return [claim(by, at), finish(by, later(at, minutes), outcome, values)]
+}
+
+/** Take a task and choose an outcome that needs a reason, such as a rejection. */
+function because(by: PersonKey, at: Moment, outcome: string, comment: string): readonly Act[] {
+  return [claim(by, at), { do: 'complete', by, at: later(at, 14), outcome, comment }]
 }
 
 /** Take a task and send it back with a comment. */
@@ -256,15 +266,11 @@ const travel: readonly Story[] = [
     acts: [
       submit([13, '15:34']),
       ...decide('marcus', [12, '10:09'], 'approve', () => ({ absence_cover: 'Marcus' })),
-      ...decide(
+      ...because(
         'rosalind',
         [10, '16:48'],
         'reject',
-        () => ({
-          finance_note:
-            'Page 4 of the loan agreement says the borrower pays the courier. Ask them to book it in your name. If they refuse, come and see me before you answer.',
-        }),
-        31
+        'Page 4 of the loan agreement says the borrower pays the courier. Ask them to book it in your name. If they refuse, come and see me before you answer.'
       ),
     ],
   },
@@ -446,11 +452,12 @@ const leave: readonly Story[] = [
     }),
     acts: [
       submit([17, '14:34']),
-      ...decide('marcus', [15, '10:51'], 'reject', () => ({
-        balance_checked: true,
-        manager_note:
-          'The water lab opens that week and you are the only one who can reset the pumps. Any week after it is fine.',
-      })),
+      ...because(
+        'marcus',
+        [15, '10:51'],
+        'reject',
+        'The water lab opens that week and you are the only one who can reset the pumps. Any week after it is fine.'
+      ),
     ],
   },
   {
@@ -1071,16 +1078,70 @@ const purchases: readonly Story[] = [
         finance_note:
           'There is 7,200 left on this code until year end. The rest would have to come from the reserve.',
       })),
-      ...decide(
+      ...because(
         'ingrid',
         [13, '16:25'],
         'reject',
-        () => ({
-          director_note:
-            'Not from the reserve. Repair the two that do not close now, and put four new cases in next year’s budget. I will support it there.',
-        }),
-        12
+        'Not from the reserve. Repair the two that do not close now, and put four new cases in next year’s budget. I will support it there.'
       ),
+    ],
+  },
+  {
+    name: 'a second coffee machine',
+    flow: 'purchase',
+    by: 'owen',
+    at: [20, '08:55'],
+    values: (x) => ({
+      supplier: 'Brightwater Coffee Service',
+      supplier_email: 'orders@brightwater-coffee.example.org',
+      lines: [{ item: 'Two-group espresso machine, refurbished', quantity: 1, unit_price: 2190 }],
+      total: 2190,
+      needed_by: x.date(5),
+      why: 'The queue at the café reaches the cloakroom on Sundays.',
+      only_supplier: 'no',
+      quotes: 'brightwater-refurbished.pdf',
+    }),
+    acts: [
+      submit([20, '09:10']),
+      ...because(
+        'priyanka',
+        [19, '14:20'],
+        'reject',
+        'It is the till that is slow, not the machine. I stood there on Sunday and counted. The new till comes first, then we look again.'
+      ),
+    ],
+  },
+  {
+    name: 'finance asks the director about a drone',
+    flow: 'purchase',
+    by: 'leilani',
+    at: [12, '10:12'],
+    values: (x) => ({
+      supplier: 'Skyline Hobby',
+      supplier_email: 'shop@skyline-hobby.example.org',
+      lines: [
+        { item: 'Small camera drone', quantity: 1, unit_price: 690 },
+        { item: 'Spare battery', quantity: 2, unit_price: 55 },
+      ],
+      total: 800,
+      needed_by: x.date(12),
+      why: 'Pupils map the river bank from above and compare it with the 1890 plan.',
+      only_supplier: 'no',
+      quotes: 'drone-and-batteries.pdf',
+    }),
+    acts: [
+      submit([12, '10:26']),
+      ...decide('priyanka', [11, '09:14'], 'approve'),
+      ...because(
+        'rosalind',
+        [9, '11:32'],
+        'ask_director',
+        'The money is there. Do we want to fly anything over the building and the public?'
+      ),
+      ...decide('ingrid', [8, '15:05'], 'approve', () => ({
+        director_note:
+          'Yes, over the river bank only, with the school’s consent forms and never on an open day.',
+      })),
     ],
   },
   {

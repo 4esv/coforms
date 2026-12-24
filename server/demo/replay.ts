@@ -293,7 +293,12 @@ class World {
       case 'complete':
         return {
           type: STEP_COMPLETED,
-          payload: { version, outcome: act.outcome, values: values(act.values) },
+          payload: {
+            version,
+            outcome: act.outcome,
+            values: values(act.values),
+            ...(act.comment === undefined ? {} : { comment: act.comment }),
+          },
         }
       case 'decide':
         return {

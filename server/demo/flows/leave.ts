@@ -2,7 +2,7 @@
 // when the shifts need it, and the manager decides.
 
 import type { Section } from '../../../engine/definition.js'
-import { DAY, type DemoFlow, keysOf, shownSection } from './parts.js'
+import { DAY, type DemoFlow, keysOf, REJECTION, shownSection } from './parts.js'
 
 const dates: Section = {
   key: 'dates',
@@ -98,6 +98,7 @@ export const leave: DemoFlow = {
         ],
         editable: ['balance_checked', 'manager_note'],
         outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         rules: [{ when: noCover, effect: 'hide', targets: ['section:cover'] }],
         reminderMinutes: 2 * DAY,
         deadlineMinutes: 4 * DAY,
