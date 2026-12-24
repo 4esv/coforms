@@ -21,6 +21,15 @@ test('a person shows as the same initials and tint everywhere', () => {
   expect(initials('user:ana')).toBe('A')
   expect(initials('Jo van der Berg')).toBe('JB')
   expect(initials('')).toBe('?')
+  // Initials come from the name alone.
+  expect(initials('Eric Halvorsen (you)')).toBe('EH')
+  expect(initials('Dr. Ana Ruiz')).toBe('AR')
+  expect(initials('Martin Hale Jr.')).toBe('MH')
+  expect(initials('Martin Hale III, PhD')).toBe('MH')
+  expect(initials('Ludwig van der Meer (they/them)')).toBe('LM')
+  expect(initials('Cher')).toBe('C')
+  // A name that is only a suffix or a title stays a name.
+  expect([initials('Jr'), initials('Dr.'), initials('(you)')]).toEqual(['J', 'D', 'Y'])
   expect(stableIndex('user:ana', 6)).toBe(stableIndex('user:ana', 6))
 })
 

@@ -5,7 +5,8 @@ import { Avatar } from '@astryxdesign/core/Avatar'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
-import { type ReactNode, useSyncExternalStore } from 'react'
+import { type ComponentProps, type ReactNode, useSyncExternalStore } from 'react'
+import { givenName } from '../../app/format.js'
 import { useSession } from '../lib/session.js'
 import { currentTime } from '../lib/sources.js'
 import { dueWords, exactTime, type StatusWords, shortDate, type Tone } from '../lib/words.js'
@@ -62,6 +63,14 @@ export function StatusBadge({ status }: { readonly status: State }): ReactNode {
   )
 }
 
+/** The initials of a person, beside the name that a screen reader says: they come from the name alone. */
+export function Face(props: {
+  readonly name: string
+  readonly size: ComponentProps<typeof Avatar>['size']
+}): ReactNode {
+  return <Avatar name={givenName(props.name)} size={props.size} tooltip={false} alt="" />
+}
+
 /** A person: a small avatar and the name. The reader is "You". */
 export function Person(props: {
   readonly id?: string
@@ -69,15 +78,17 @@ export function Person(props: {
   /** The name alone, where the row has little room. */
   readonly bare?: boolean
   readonly strong?: boolean
+  /** In a list of everybody the reader stands with a name too: "Eric Halvorsen (you)". */
+  readonly named?: boolean
 }): ReactNode {
   const { me } = useSession()
   const you = props.id === me.id
-  const name = you ? 'You' : props.name
+  const name = !you ? props.name : props.named === true ? `${props.name} (you)` : 'You'
   if (props.bare === true) return <span className="truncate">{name}</span>
   return (
     <span className={css.person}>
       <span aria-hidden="true" className={css.avatar}>
-        <Avatar name={props.name} size={20} tooltip={false} alt="" />
+        <Face name={props.name} size={20} />
       </span>
       <span className="truncate" data-strong={props.strong === true ? '' : undefined}>
         {name}

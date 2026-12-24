@@ -1,7 +1,6 @@
 // The people of a demo server: the ones whose work shows the product first,
 // each with what they do, then everybody in the directory.
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -12,6 +11,7 @@ import type { SignInPerson } from '../../../client/client.js'
 import type { Problem } from '../../lib/errors.js'
 import { holds } from '../../shell/commands.js'
 import { EmptyState } from '../../ui/page.js'
+import { Face } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { Standalone } from './Standalone.js'
 import css from './sign-in.module.css'
@@ -66,7 +66,7 @@ export function PeopleToChoose(props: {
       disabled={chosen !== undefined}
       onClick={() => void choose(person.id)}
     >
-      <Avatar name={person.displayName} size={size} tooltip={false} alt="" />
+      <Face name={person.displayName} size={size} />
       {lines ?? person.displayName}
     </button>
   )

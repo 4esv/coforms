@@ -10,6 +10,7 @@ import { ResizeHandle, useResizable } from '@astryxdesign/core/Resizable'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import type { ReactNode } from 'react'
 import { valueAt } from '../../../../app/builder/merge.js'
+import { givenName } from '../../../../app/format.js'
 import { useBuilder } from '../state/builder.js'
 import { partName, partsOf, placeName, placeOf, placeOfPath, valueWords } from '../state/places.js'
 import css from './parts.module.css'
@@ -141,7 +142,12 @@ export function Here(props: { readonly place: string; readonly inside?: boolean 
       {here.map((person) => (
         <Tooltip key={person.id} content={`${person.displayName} is here`}>
           <span data-presence-flag={person.id}>
-            <Avatar name={person.displayName} size={16} tooltip={false} />
+            <Avatar
+              name={givenName(person.displayName)}
+              alt={person.displayName}
+              size={16}
+              tooltip={false}
+            />
           </span>
         </Tooltip>
       ))}

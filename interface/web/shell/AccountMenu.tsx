@@ -1,7 +1,6 @@
 // Who is signed in, and the choices that are theirs: the theme, the shortcuts,
 // the way out. On a demo server "View as" stands apart: it changes who acts.
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import {
   DropdownMenu,
   DropdownMenuDivider,
@@ -18,6 +17,7 @@ import { usePref } from '../lib/prefs.js'
 import { navigate, usePath } from '../lib/router.js'
 import { useSession } from '../lib/session.js'
 import { KeyboardIcon, SettingsIcon, SignOutIcon, SwitchIcon, ThemeIcon } from '../ui/icons.js'
+import { Face } from '../ui/status.js'
 import css from './shell.module.css'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
@@ -56,7 +56,7 @@ export function AccountMenu(props: {
           data-account=""
           aria-current={path.startsWith(to.preferences()) ? 'page' : undefined}
         >
-          <Avatar name={me.displayName} size={28} tooltip={false} alt="" />
+          <Face name={me.displayName} size={28} />
           {props.collapsed ? null : (
             <>
               <span className={css.who}>

@@ -3,6 +3,8 @@
 // decides nothing (A9); the pure functions take the time they compare with
 // (I6).
 
+import { givenName } from './format.js'
+
 /** What an element may contain; null, undefined and false render nothing. */
 export type Child = Node | string | number | null | undefined | false | readonly Child[]
 
@@ -183,7 +185,7 @@ export interface Person {
 
 /** One or two letters for a name: "Ana Ruiz" is AR, "user:ana" is A. */
 export function initials(name: string): string {
-  const words = name
+  const words = givenName(name)
     .replace(/^(user|group|team):/, '')
     .split(/[\s._-]+/)
     .filter((word) => /[\p{L}\p{N}]/u.test(word))

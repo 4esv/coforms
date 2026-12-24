@@ -1,7 +1,6 @@
 // The parts that people, groups, teams and roles share: the page of one of
 // them, a principal with its kind, and the fields that choose people.
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
@@ -15,7 +14,7 @@ import { useToast } from '../../lib/toast.js'
 import { type ViewTab, ViewTabs } from '../../ui/filters.js'
 import { GroupIcon, PeopleIcon } from '../../ui/icons.js'
 import { Page, type PageAct, PageHeader } from '../../ui/page.js'
-import { Person } from '../../ui/status.js'
+import { Face, Person } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import css from './people.module.css'
 
@@ -85,7 +84,7 @@ export function RecordPage(props: {
 /** The avatar beside the title of a person. */
 export const BigAvatar = ({ name }: { readonly name: string }): ReactNode => (
   <span aria-hidden="true">
-    <Avatar name={name} size={32} tooltip={false} alt="" />
+    <Face name={name} size={32} />
   </span>
 )
 

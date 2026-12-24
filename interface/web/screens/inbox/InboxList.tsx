@@ -1,7 +1,6 @@
 // The list of the inbox: two lines for each request, under headings by due.
 // One row holds the focus, as in a mail client: the arrows, J and K move it.
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
@@ -9,7 +8,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import type { InboxGroup, InboxRow } from '../../data/inbox.js'
 import { duration, humanize } from '../../lib/words.js'
 import { CommentIcon } from '../../ui/icons.js'
-import { Due, useNow } from '../../ui/status.js'
+import { Due, Face, useNow } from '../../ui/status.js'
 import css from './inbox.module.css'
 
 export function InboxList(props: {
@@ -122,7 +121,7 @@ function Row(props: {
         <span className={css.facts}>
           {person === undefined ? null : (
             <span aria-hidden="true" className={css.avatar}>
-              <Avatar name={person.displayName} size={16} tooltip={false} alt="" />
+              <Face name={person.displayName} size={16} />
             </span>
           )}
           <span className="truncate">

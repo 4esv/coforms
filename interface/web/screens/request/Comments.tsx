@@ -2,7 +2,6 @@
 // reads what and whom a comment may name; a comment that did not arrive stays
 // in the box with the reason (A4, I16).
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -20,7 +19,7 @@ import { useShortcut } from '../../lib/shortcuts.js'
 import { exactTime, humanize } from '../../lib/words.js'
 import { LockIcon } from '../../ui/icons.js'
 import { ErrorState, TextSkeleton } from '../../ui/page.js'
-import { Person, useNow, When } from '../../ui/status.js'
+import { Face, Person, useNow, When } from '../../ui/status.js'
 import css from './request.module.css'
 
 export function Comments(props: {
@@ -146,7 +145,7 @@ function Comment(props: {
       data-answer={comment.replyTo === undefined ? undefined : ''}
       data-private={comment.audience === 'deciders' ? '' : undefined}
     >
-      <Avatar name={name} size={24} tooltip={false} alt="" />
+      <Face name={name} size={24} />
       <div>
         <p className={css.commentHead}>
           <strong>

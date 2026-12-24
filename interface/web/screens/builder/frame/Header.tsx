@@ -15,6 +15,7 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { keyFrom } from '../../../../app/builder/edits.js'
+import { givenName } from '../../../../app/format.js'
 import { createFlow, writeDraft } from '../../../../client/client.js'
 import { to } from '../../../lib/addresses.js'
 import { type Problem, problemOf } from '../../../lib/errors.js'
@@ -267,7 +268,12 @@ function Others(): ReactNode {
             }
             onClick={() => follow(on ? undefined : person.id)}
           >
-            <Avatar name={person.displayName} size={24} tooltip={`${person.displayName}${at}`} />
+            <Avatar
+              name={givenName(person.displayName)}
+              alt={person.displayName}
+              size={24}
+              tooltip={`${person.displayName}${at}`}
+            />
           </button>
         )
       })}

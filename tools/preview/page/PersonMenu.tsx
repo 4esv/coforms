@@ -1,7 +1,6 @@
 // Whose eyes the product shows through: the people of the sign-in page by what they
 // do, and then everybody else of the university in the part that they mostly have.
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import {
   DropdownMenu,
   DropdownMenuGroup,
@@ -12,6 +11,7 @@ import {
 import { Icon } from '@astryxdesign/core/Icon'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useState } from 'react'
+import { Face } from '../../../interface/web/ui/status.js'
 import type { DemoPerson, Part } from '../worker.js'
 import { type Pane, switchTo, useHost } from './host.js'
 import css from './page.module.css'
@@ -97,7 +97,7 @@ export function PersonMenu({
             data-person-menu=""
           >
             {compact ? null : <span className={css.quiet}>View as</span>}
-            <Avatar name={now?.displayName ?? ''} size={20} tooltip={false} alt="" />
+            <Face name={now?.displayName ?? ''} size={20} />
             <span className={css.personName}>{now?.displayName}</span>
             {compact || now?.title === undefined ? null : (
               <span className={`${css.quiet} ${css.personTitle}`}>{now.title}</span>

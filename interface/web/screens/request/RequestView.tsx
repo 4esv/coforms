@@ -12,7 +12,7 @@ import { Link } from '@astryxdesign/core/Link'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { groupOf } from '../../../app/format.js'
+import { givenName, groupOf } from '../../../app/format.js'
 import { type InstanceView, instancePdfUrl, readInstance } from '../../../client/client.js'
 import { useQueue } from '../../data/inbox.js'
 import {
@@ -415,7 +415,12 @@ function Loaded(
                     >
                       <AvatarGroup size="sm">
                         {others.slice(0, 4).map((person) => (
-                          <Avatar key={person.id} name={person.displayName} />
+                          <Avatar
+                            key={person.id}
+                            name={givenName(person.displayName)}
+                            alt={person.displayName}
+                            tooltip={person.displayName}
+                          />
                         ))}
                       </AvatarGroup>
                     </span>

@@ -1,13 +1,13 @@
 // The email that the server would have sent, as a mail program shows it. A link
 // in a message opens its page as the person that the message went to.
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '../../../interface/web/ui/page.js'
+import { Face } from '../../../interface/web/ui/status.js'
 import { usePhone } from '../../../interface/web/ui/table.js'
 import { ORIGIN } from '../origin.js'
 import type { DemoPerson } from '../worker.js'
@@ -173,7 +173,7 @@ function Message(props: {
         )}
         <h2>{mail.message.subject}</h2>
         <div className={css.to}>
-          <Avatar name={to?.displayName ?? '?'} size={32} tooltip={false} alt="" />
+          <Face name={to?.displayName ?? '?'} size={32} />
           <div className={css.toWhom}>
             <span>
               To <strong>{to?.displayName ?? mail.message.to}</strong>

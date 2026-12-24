@@ -76,8 +76,7 @@ export function Several({ names }: { readonly names: readonly string[] }): React
 
 /** In a list of everybody the reader has a name too, or nobody finds the row. */
 function Name({ user }: { readonly user: DirectoryUser }): ReactNode {
-  const { me } = useSession()
-  return <Person name={user.id === me.id ? `${user.displayName} (you)` : user.displayName} strong />
+  return <Person id={user.id} name={user.displayName} named strong />
 }
 
 const COLUMNS: readonly DataColumn<PersonRow>[] = [

@@ -4,7 +4,6 @@
 // visible is what the read says, and a refusal of the engine stands at the
 // field it names (FM-3, FM-4, A9).
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
 import { DateInput } from '@astryxdesign/core/DateInput'
@@ -25,6 +24,7 @@ import { humanize, moneyValue } from '../../lib/words.js'
 import { AnswerValue } from '../answers.js'
 import { LockIcon } from '../icons.js'
 import { SignatureField } from '../signature.js'
+import { Face } from '../status.js'
 import { usePhone } from '../table.js'
 import { FileField } from './FileField.js'
 import css from './form.module.css'
@@ -452,7 +452,7 @@ export function PersonField(props: {
       renderItem={(item) => (
         <TypeaheadItem
           item={item}
-          icon={<Avatar name={item.label} size={24} tooltip={false} alt="" />}
+          icon={<Face name={item.label} size={24} />}
           {...(item.auxiliaryData?.title === undefined
             ? {}
             : { description: item.auxiliaryData.title })}

@@ -413,3 +413,20 @@ export function namesOr(
   const last = names.pop() ?? ''
   return names.length === 0 ? last : `${names.join(', ')} ${word} ${last}`
 }
+
+const SUFFIX = /^(jr|sr|ii|iii|iv|phd|md|esq)$/
+/**
+ * The name that gives a person their initials: without a remark in brackets, a
+ * title in front, and what follows a comma or names a generation.
+ */
+export function givenName(name: string): string {
+  const said = name
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/,.*$/, '')
+    .trim()
+  const words = said.replace(/^(dr|prof|mr|mrs|ms|mx)\.?\s+(?=\S)/i, '').split(/\s+/)
+  while (words.length > 1 && SUFFIX.test((words.at(-1) ?? '').replaceAll('.', '').toLowerCase())) {
+    words.pop()
+  }
+  return words.join(' ') || name
+}

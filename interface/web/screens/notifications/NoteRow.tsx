@@ -2,7 +2,6 @@
 // request, the newest event, the ones before it, and whether it was read, told
 // by a dot, the weight and a word.
 
-import { Avatar } from '@astryxdesign/core/Avatar'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { type ComponentType, type ReactNode, type SVGProps, useState } from 'react'
@@ -15,7 +14,7 @@ import {
 import { RouterLink } from '../../lib/router.js'
 import { count, exactTime, shortDate } from '../../lib/words.js'
 import { CommentIcon, InboxIcon, PersonIcon, UndoIcon } from '../../ui/icons.js'
-import { When } from '../../ui/status.js'
+import { Face, When } from '../../ui/status.js'
 import css from './notifications.module.css'
 
 /** A person who acted shows with their initials; what the product did by itself with a sign. */
@@ -60,7 +59,7 @@ export function NoteRow(props: {
         {note.actor === undefined || note.kind === 'assigned' ? (
           <Icon icon={(SIGNS[note.kind] ?? 'info') as 'check'} size="sm" color="secondary" />
         ) : (
-          <Avatar name={note.actor.displayName} size={24} tooltip={false} alt="" />
+          <Face name={note.actor.displayName} size={24} />
         )}
       </span>
       <div className={css.words}>
