@@ -42,7 +42,7 @@ From a second terminal:
 make seed
 ```
 
-This runs `coforms seed demo --profile organization`. It loads the Merrowbank Science Museum, which is made up: 13 people with managers, four teams, two directory groups, seven published flows and about fifty submissions from the last six weeks. It prints each address with its generated password, and the URL of each flow, once. CoForms stores no password; if you lose them, run `make seed-clear` and `make seed` again.
+This runs `coforms seed demo --profile organization`. It loads the Merrowbank Science Museum, which is made up: 13 people with managers, four teams, two directory groups, seven published flows and 58 submissions from the last six weeks. It prints each address with its generated password, and the URL of each flow, once. CoForms stores no password; if you lose them, run `make seed-clear` and `make seed` again.
 
 Sign in as one of these people, each in a private window, to see the same work from different sides:
 

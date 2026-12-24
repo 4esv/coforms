@@ -1,89 +1,103 @@
 # Act on work
 
-<!-- description: The inbox with its three tabs, the board of submissions, claiming and completing a task, sending back with a comment, takeover, release and reassign, withdrawing or cancelling a submission, and undoing an action within the flow's undo window. -->
+<!-- description: What a person does with a CoForms submission: send a form, decide, comment, send back, take over, hand on, withdraw, cancel and undo. Every action is attributed and stands in the history of the submission. -->
 
-Everything a person does to a submission is an attributed, versioned operation. Each one is visible in the timeline, and the actions on a task, a withdrawal and a cancellation can be undone within the flow's undo window.
+Every action on a submission names the person who took it and the time, and stands in the history of the submission. Most can be undone for a time that the form sets.
 
-## The inbox
+To do all of this once as other people, follow [the tour](tour.md).
 
-The inbox (`/?inbox=1`) has three tabs:
+## Find your work
+
+**Home** shows what needs you now, what you started with one small sheet for each step, and your drafts. A line names the form, who sent it, the step and when it is due, and says how many comments are new to you.
+
+The same work as three lists is at `/?inbox=1`:
 
 | Tab | Lists |
 |---|---|
-| My tasks | The tasks you hold. |
-| Available | The tasks you may claim: the open tasks of the steps whose targets resolve to you. |
-| Started by me | The submissions you started, with their status. |
+| My tasks | The tasks you hold, and the decisions that wait for you beside other people. |
+| Available | The tasks you may take, because a step goes to you or to your team. |
+| Started by me | What you sent, and where it stands. |
 
-A task shows the flow, the step, the holder or "unclaimed", the time it started, and its due time. The header shows the connection mode; see [Realtime and offline](realtime-offline.md).
+**Submissions** lists everything you may read, also what is done. See [The board](board.md).
 
-## Where every submission stands
+## Send a form
 
-The submissions page lists every submission you may read, and [the board](board.md) shows one flow by step and over time.
+Open **Forms** and choose one. The page names the steps and who they are for before you fill it in, and the button at the end names the next step, for example "Send to Manager".
 
-## Start and submit
+Each answer is saved on your device at once and then on the server. Until you send the form, only you can read it. If an answer is missing or wrong, the page says which one and takes you to it. If you may not start the form, the page says so and names the scope you need.
 
-Open a flow (`/?flow=<slug>`) and fill in the request form. Each edit is saved on your device at once and sent as it lands; the draft is private to you until you submit. **Submit** validates on the server and routes the submission to its first task. "Started by me" then shows where it is.
-
-If you may not start a flow, the server refuses the start and the page shows the refusal with the scope that would allow it.
-
-## Claim and complete
+## Decide
 
 <picture>
   <source srcset="assets/task-dark.webp" media="(prefers-color-scheme: dark)">
   <img src="assets/task-light.webp" alt="A travel request as the finance officer sees it on a desktop. The request and the manager sheets are done, and the finance sheet is open with the values of the form." width="1360" height="860">
 </picture>
 
-On a task page, **Claim** makes you the holder. The form of the step shows the fields the step makes visible, with the editable ones open. The outcome buttons are the outcomes your scopes allow: with only `step.outcome:send_back` on a step you see only Send back, and an API request to approve answers 403.
+Open the submission. The finished steps are closed sheets that you can open, and the step that waits is open, with the answers it shows you and the fields it asks you for. The buttons under it are the outcomes you may choose. Fill in the fields, add a comment if you want one, and press a button. One press takes the task and records your decision. The page then says where the submission went, offers **Undo**, and names the next task that waits for you.
 
-Choosing an outcome completes the step with the values you captured and a comment, and the engine routes the instance to the next step, skips the steps whose conditions hold, and shows the result in the status line. Some outcomes lead elsewhere: a rejection can end the submission at once, and the page then says who rejected it, on which step and why. The page asks for a comment when the outcome needs one. The person who chose the outcome can undo it within the undo period of the flow. See [Routing](routing.md).
+Some outcomes need a comment. Some lead elsewhere than to the next step: a rejection can end the submission, and its page then says who rejected it, on which step and why. See [Where an outcome leads](routing.md#where-an-outcome-leads).
 
-## Decide with others
+If you want the task now and will decide later, press **Claim**. The others then see that you have it.
 
-Some steps need the decision of several people. Nobody claims them. See [Group decisions](group-decisions.md).
+Some steps ask several people. Nobody claims them, and each person decides once. See [Group decisions](group-decisions.md).
+
+## Sign
+
+A step can ask for your signature. Draw it with a finger or type your name. It is recorded when you press the button of the step, with your account, the time and what you signed. See [Signatures](forms.md#signatures).
 
 ## Talk about it
 
-The conversation stands beside the sheets of a submission, or under them on a phone. Whoever may read the submission reads it and can write in it, also after the end. A comment changes nothing about the task: a decision you are making stays valid.
+The conversation stands beside the sheets of a submission, or under them on a phone. Whoever may read the submission can read it and write in it, also after the end. A comment changes nothing about the task, so a decision somebody is making stays valid.
 
-- **An answer.** The bubble next to an answer starts a comment about it, and the first line of what was said shows under that answer.
-- **A person.** Type `@` and choose somebody. Only people who may read the comment are offered, and each one you name gets an email.
-- **Only the people who decide.** An assignee, a holder of an outcome scope, or the flow owner can keep a comment to those people. The person who started the submission does not see it anywhere, and the PDF never holds it.
+- **About an answer.** The bubble next to an answer starts a comment about it.
+- **To a person.** Type `@` and choose somebody. The list offers only people who may read the comment, and the person you name gets an email.
+- **Only for the people who decide.** Somebody who acts on the submission, or a flow owner, can keep a comment to those people. The person who sent the submission does not see it anywhere, and the PDF does not hold it.
 - **A mistake.** You can correct your own comment for 15 minutes. The first text stays readable. Nobody can delete a comment.
 
-Home and the submissions list show how many comments are new to you, on the submissions you take part in. While a submission is back with its starter as a draft, only the starter reads and writes there; the others read it when it is submitted again.
+While a submission is back with the person who sent it, only that person reads and writes there. The others read it when it is sent again.
 
 ## Send back
 
-**Send back** returns the submission to an earlier step with a comment. The author sees the comment on the field or at the top of the form, corrects the submission and submits again. The tracker shows the step as sent back and the timeline keeps both rounds.
+**Send back** asks for a comment and the step to return to. From the request form, the person who sent it finds the submission on Home under **Needs you** as "Sent back to you", with the comment on it, corrects it and sends it again. Until then only that person can read it. The history keeps both rounds.
 
-## Takeover, release, reassign
+## Hand on, or take over
 
-- **Take over** a claimed task when the step allows it (always, after the holder has been idle for the set period, or never), with a reason. The previous holder is told.
-- **Release** a task you hold back to the pool, so another eligible person can claim it.
-- **Reassign** a task to a person, with a reason, when you are a flow owner (`task.reassign`). The Unroutable queue uses the same action.
+- **Release it to the others** gives back a task that you claimed.
+- **Give it to someone else** is for a flow owner, a person who holds `task.reassign`. It needs a reason. It is also the way out for a task that [reached nobody](routing.md#the-unroutable-queue).
+- **Take over** is for a colleague who may act on the same step. The step says when: always, after the holder has been idle for a time, or never. It needs a reason, and the holder gets an email.
 
-## Withdraw and cancel
+The first two are in the menu **More actions** at the top of the submission.
 
-A starter can **withdraw** their own submission with a reason. A holder of `instance.cancel` on the flow can **cancel** a submission with a reason. Both close the instance, cancel its timers in the same transaction, tell the holder, and show in "Started by me" and the timeline. Both can be undone within the window.
+## Withdraw or cancel
+
+The person who sent a submission can **withdraw** it. A person who holds `instance.cancel` on the form can **cancel** it. Both need a reason, end the submission and stop its reminders. If somebody held the task, that person gets an email.
 
 ## Undo
 
-The latest action on a submission can be undone within the flow's undo window: a claim, a release, a takeover, a reassignment, a completion or a send back. A withdrawal and a cancellation can be undone too. The task page offers **Undo** for the action you may undo. The engine adds a compensating event; nothing is deleted. A grant is not undone; revoke it. Nothing can be undone once the flow's final step is completed.
+You can undo the latest action on a submission while the undo time of the form runs, unless the final step is done. Undo stands beside the message after you act, and later in the **History** of the submission. It adds an event and deletes nothing, so the history shows both. An email that went out stays out: the history marks it "Already sent".
 
-An undo of a completed step restores the step and its holder. A side effect that already went out, such as an email the worker sent, is marked "Already sent" rather than pretended away.
+| Action | Who may undo it |
+|---|---|
+| claim, release, decision, send back, reassign | the person who did it, or a flow owner |
+| takeover | the same, and the person it took the task from |
+| withdraw, cancel | the person who did it |
 
-Who may undo an action: its actor, a flow owner, and for a takeover also the person it took the task from. A withdrawal or a cancellation is undone by the person who made it.
+A permission that you gave is not undone this way. Remove it in the builder.
 
-## Messages
+## Read what happened
 
-Below the timeline, the task page lists each email the engine recorded for the submission with the status the worker gave it: queued, sent, or failed with the last error. A flow owner sends one again with **Send again**; the log records who did. An administrator reads what each kind of message says, with its variables and a preview, on the Emails page.
+**History** on a submission holds every event in order. **Include configuration changes** adds what changed in the form itself. **Messages** lists each email of the submission as queued, sent or failed, and a flow owner can press **Send again**.
 
-A message names the form, who started the submission and what is asked, gives the few facts that help to decide, and holds one link. It never holds an answer from the form. Its templates read these variables:
+**Activity** shows the changes of all forms in sentences, the newest first, by form and by kind. **Event types** shows the type and the position of each entry, for a developer.
+
+## What an email says
+
+An email names the form, who sent it and what is asked, when it is due, and holds one link. It never holds an answer from the form. An administrator sees every kind of email with a preview on the **Emails** tab of Activity. The templates read these variables:
 
 | Variable | Is |
 |---|---|
 | `form`, `number` | The title of the form and the number of the submission. |
-| `starter` | Who started it. |
+| `starter` | Who sent it. |
 | `step` | The step that the message is about. |
 | `actor` | Who sent it back, took it over, closed it or undid it. |
 | `comment`, `reason` | What that person wrote. |
@@ -91,10 +105,6 @@ A message names the form, who started the submission and what is asked, gives th
 | `answers` | What the step may answer, such as Approve or Send back. |
 | `link` | The page of the submission. |
 
-## The timeline and the change feed
+## From a terminal
 
-Each instance has a timeline: every event in order, with the actor and the time, and a toggle that adds the changes to the flow's definition and configuration in the same order. The global change feed (`/?changes=1`) shows every attributed change across flows as sentences, newest first, by form and by kind. Profile reads and reminders fold into one line a day. **Event types** shows the versioned type and the position of each entry, for a developer, and finds one type. Both read the one log, so they never disagree with the status line or the tracker.
-
-## From the terminal
-
-The same actions are CLI commands: `coforms task list|show|claim|complete|decide|takeover|release|reassign`, `coforms instance start|edit|submit|show|timeline|withdraw|cancel|undo`, `coforms undo <event-seq>` and `coforms log`. See the [CLI reference](cli.md).
+`coforms task` and `coforms instance` do the same. See the [CLI](cli.md#tasks).
