@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { conditionText } from '../engine/cases.js'
 import { isTsNode, tsNodeText } from '../engine/condition.js'
 import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine/definition.js'
 import { minutesOfDuration } from '../engine/duration.js'
@@ -8,9 +9,12 @@ import { classifyChange } from '../engine/edit.js'
 import { versionDiff } from '../engine/version.js'
 import {
   createFlow,
+  type DirectoryUser,
+  type DryRunResult,
   deprovisionUser,
   dryRunFlow,
   listInstances,
+  listUsers,
   publishFlow,
   RequestRefused,
   readDraft,
@@ -78,7 +82,7 @@ const USAGE = {
   flowTypes: 'flow types <slug | flow file> [--version <v|draft>] [--out <file>]',
   flowDiff: 'flow diff <slug> --from <v|draft> --to <v|draft>',
   flowDryRun:
-    'flow dry-run <slug> --data <file> [--version <v|draft>] [--as <principal>] [--advance <P1D|PT4H>]',
+    'flow dry-run <slug> --data <file> [--version <v|draft>] [--as <person>] [--advance <P1D|PT4H>]',
 } as const
 
 /** The server of a command that needs one, or the message that says how to sign in. */
@@ -665,6 +669,60 @@ async function remoteSide(
   }
 }
 
+/** The id of a person, by id, full name or address. An unknown one goes to the server as it is. */
+function personOf(people: readonly DirectoryUser[], text: string): string {
+  const wanted = text.toLowerCase()
+  const found = people.find((one) =>
+    [one.id, one.displayName, one.email].some((name) => name?.toLowerCase() === wanted)
+  )
+  return found?.id ?? text
+}
+
+/** A dry run for a person to read: each step with who it goes to and why, then what is sent. */
+function dryRunLines(
+  slug: string,
+  result: DryRunResult,
+  nameOf: (id: string) => string
+): readonly string[] {
+  const { active, skipped } = result.route
+  const targetText = (target: object): string => {
+    const [[kind, name]] = Object.entries(target) as [string, string][]
+    return kind === 'starter' ? kind : `${kind}:${kind === 'user' ? nameOf(name) : name}`
+  }
+  const rows = active.flatMap((step) =>
+    result.assignees
+      .filter((entry) => entry.step === step)
+      .map((entry, index) => [
+        index === 0 ? step : '',
+        targetText(entry.target),
+        entry.members.map(nameOf).join(', ') || 'nobody (Unroutable)',
+      ])
+  )
+  const widths = [0, 1].map((column) =>
+    Math.max(...rows.map((row) => row[column].length), ...skipped.map((one) => one.step.length))
+  )
+  const version = result.version === 'draft' ? 'draft' : `version ${result.version}`
+  return [
+    `${slug} ${version}, as ${nameOf(result.actor)}`,
+    ...rows.map(
+      ([step, target, members]) =>
+        `  ${step.padEnd(widths[0])}  ${target.padEnd(widths[1])}  ${members}`
+    ),
+    ...skipped.map(
+      (one) =>
+        `  ${one.step.padEnd(widths[0])}  skipped when ${conditionText(one.condition as JsonValue)}`
+    ),
+    ...result.intents.map((intent) => {
+      const { to, step } = intent.payload as { to?: string; step?: string }
+      return `email: ${intent.operation.replace('send-', '')} to ${nameOf(to ?? '')} (${step ?? ''})`
+    }),
+    ...result.timers.map(
+      (timer) =>
+        `timer: ${timer.kind} at ${new Date(timer.fireAt).toISOString()}${timer.fired ? ' fired' : ''}`
+    ),
+  ]
+}
+
 /** Write the types of a flow to standard output, or to the file that `--out` names (DX-3). */
 export function writeTypes(
   args: Args,
@@ -717,7 +775,9 @@ export async function runRemoteFlow(
     try {
       draft = await readDraft(slug)
     } catch (error) {
-      if (!(error instanceof RequestRefused) || error.status !== 404) throw error
+      // A flow that does not exist answers 404, or 403 to a person without a scope
+      // on it. Then the creation says what is missing.
+      if (!(error instanceof RequestRefused) || ![403, 404].includes(error.status)) throw error
       draft = await createFlow({ slug })
     }
     const written = await (await import('../interface/client/client.js')).writeDraft(
@@ -755,42 +815,23 @@ export async function runRemoteFlow(
     if (!/^([1-9][0-9]*|draft)$/.test(version)) {
       throw new Error(`flow dry-run: --version is a version number or draft, not ${version}`)
     }
+    const people = await listUsers()
     const as = optionalFlag(args, '--as')
+    const person = as === undefined ? undefined : personOf(people, as)
     const advance = optionalFlag(args, '--advance')
     const result = await dryRunFlow(
       {
         version,
         data,
-        ...(as === undefined ? {} : { as }),
+        ...(person === undefined ? {} : { as: person }),
         ...(advance === undefined
           ? {}
           : { advanceMinutes: minutesOfDuration(advance, '--advance') }),
       },
       slug
     )
-    const lines = [
-      `${slug} ${result.version === 'draft' ? 'draft' : `v${result.version}`} as ${result.actor}`,
-      `active: ${result.route.active.join(', ') || 'none'}`,
-    ]
-    for (const skipped of result.route.skipped) {
-      lines.push(`skipped: ${skipped.step} (${conditionLine(skipped.condition)})`)
-    }
-    for (const assignee of result.assignees) {
-      lines.push(
-        `${assignee.step} -> ${JSON.stringify(assignee.target)} -> ${assignee.members.join(', ') || 'nobody (Unroutable)'}`
-      )
-    }
-    lines.push(`inbox: ${result.intents.length} email${result.intents.length === 1 ? '' : 's'}`)
-    for (const intent of result.intents) {
-      lines.push(
-        `  ${intent.operation} to ${String(intent.payload.to ?? '')} (${String(intent.payload.step ?? '')})`
-      )
-    }
-    for (const timer of result.timers) {
-      lines.push(
-        `timer: ${timer.kind} at ${new Date(timer.fireAt).toISOString()}${timer.fired ? ' fired' : ''}`
-      )
-    }
+    const names = new Map(people.map((one) => [one.id, one.displayName]))
+    const lines = dryRunLines(slug, result, (id) => names.get(id) ?? id)
     report(json, { ok: true, ...result }, lines.join('\n'))
     return 0
   }
