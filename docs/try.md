@@ -2,7 +2,7 @@
 
 <!-- description: Run CoForms on your machine with Docker, without Keycloak and without passwords. You choose a person of a made-up museum, act as them, and switch to see the other side of a form. -->
 
-The demo is a made-up museum: 13 people with managers and teams, seven forms, and about 50 submissions of the last six weeks. It has no passwords. You choose a person and act as them.
+The demo is a made-up museum: 13 people with managers and teams, seven forms, and 58 submissions of the last six weeks. It has no passwords. You choose a person and act as them.
 
 ## Start it
 

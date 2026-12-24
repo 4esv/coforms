@@ -19,15 +19,13 @@ Live resolution means that a person who joins a team while a task is open sees i
 
 ## Teams, groups and users
 
-The built-in directory is the default: administrators create users, groups and teams in CoForms, and users sign in against the local Keycloak user store. There is no self-signup. Users with the `org.teams` scope create and maintain teams at `/?groups=1`; a team change is an attributed operation like any other.
+The built-in directory is the default: administrators create users, groups and teams in CoForms, and users sign in against the local Keycloak user store. There is no self-signup. Users with the `org.teams` scope create and maintain teams at `/?teams=1`; a team change is an attributed operation like any other.
 
 Group membership synchronizes from the identity provider at sign-in and on a schedule. When a user is deprovisioned, every task they hold goes back to the pool and the log records it.
 
 ## Claiming and takeover
 
-The first eligible person to claim a task holds it. Each step sets when another eligible person may take it over: always, after an idle period (the default is one hour), or never. The person who takes over must give a reason; the previous holder is told, and either of them, or a flow owner, can undo it.
-
-A holder can **release** a task back to the pool. A flow owner (a holder of `task.reassign`) can **reassign** it to a person with a reason.
+The first eligible person to claim a task holds it. Each step sets when another eligible person may take it over: always, after an idle period (the default is one hour), or never. A flow owner, who holds `task.reassign`, can give a task to somebody else at any time. [Act on work](acting.md#hand-on-or-take-over) says what each person sees.
 
 ## Where an outcome leads
 
@@ -67,11 +65,11 @@ Each step can set a reminder interval and a deadline from the task's start. Remi
 
 Timers are durable jobs in PostgreSQL. The engine creates and cancels them in the same transaction as the task they belong to, so a task completed before the deadline cancels its timers atomically, and a worker that stops and restarts near the deadline fires the escalation exactly once.
 
-In a dry run the clock is simulated: "advance one day" fires the reminder and "advance three days" fires the escalation, and both show in the preview inbox. See [The builder](builder.md).
+In a dry run the clock is simulated: "advance one day" fires the reminder and "advance three days" fires the escalation, and both show in the preview inbox. See [Build a form](builder.md#dry-run).
 
 ## The Unroutable queue
 
-A task nobody can receive, because a field names a deprovisioned user, a team is empty, or the starter has no manager, goes to the Unroutable queue (`/?queue=1`) instead of waiting in silence. The flow owners get an email, the timeline gives the reason, and a flow owner reassigns the task from the queue. The step tracker shows the task as unroutable until then. An escalation that adds somebody to the step takes it off the queue too.
+A task nobody can receive, because a field names a deprovisioned user, a team is empty, or the starter has no manager, goes to the Unroutable queue instead of waiting in silence. The page calls it **Reaches nobody**, under Activity (`/?queue=1`). The flow owners get an email, the timeline gives the reason, and a flow owner reassigns the task from the queue. The step tracker shows the task as unroutable until then. An escalation that adds somebody to the step takes it off the queue too.
 
 ## Explaining a route
 
