@@ -219,6 +219,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       recipient: string | null
       attempts: number
       form: string | null
+      number: number | null
       starter: string | null
       actor: string | null
       closed: 'withdrawn' | 'cancelled' | null
@@ -226,7 +227,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       outcomes: readonly unknown[] | null
     }>(
       `select o.id, o.effect, o.payload, o.instance_id, o.flow_slug, o.attempts,
-              p.email as recipient, f.title as form, i.withdrawal as closed,
+              p.email as recipient, f.title as form, n.number, i.withdrawal as closed,
               nullif(s.display_name, '') as starter, nullif(a.display_name, '') as actor,
               (select max(t.fire_at) from timers t
                where t.kind = 'escalation' and t.cancelled_at is null
@@ -239,6 +240,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
        left join principals p on p.id = o.payload->>'to'
        left join instances i on i.id = o.instance_id
        left join flows f on f.slug = o.flow_slug
+       left join request_numbers n on n.instance_id = o.instance_id
        left join principals s on s.id = i.starter
        left join principals a on a.id = o.payload->>'actor'
        where o.status in ('queued', 'failed')
@@ -270,6 +272,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       ...(row.instance_id === null ? {} : { instanceId: row.instance_id }),
       ...(row.flow_slug === null ? {} : { flowSlug: row.flow_slug }),
       facts: {
+        ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
         ...(row.form === null ? {} : { form: row.form }),
         ...(row.starter === null ? {} : { starter: row.starter }),
         ...(row.actor === null ? {} : { actor: row.actor }),

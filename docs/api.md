@@ -58,6 +58,12 @@ console.log(status.state, status.currentStep, held.total)
 
 [`coforms flow types`](flow-files.md#types-for-the-values) writes the types of `values`.
 
+## Numbers and subjects
+
+Each request has a number, such as `REQ-1042`, and a subject, such as `Travel to Leeds`. A list, a request and an inbox item answer both. Where a path, the `instance` query or the payload of an operation takes an id, it takes the number too: `GET /api/v1/instances/REQ-1042`. Answers hold the id.
+
+The `title` of a [flow definition](flow-files.md) makes the subject from the answers. The subject holds only what the caller may read, so two people can see two subjects ([ADR 0026](adr/0026-request-number-and-subject.md)).
+
 ## Writes
 
 Every change is one operation that the server appends to the log. `type` names what you want, and the engine decides the rest: who may do it, whether the values are valid, where the submission goes.

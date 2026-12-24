@@ -185,6 +185,7 @@ import {
   RECHECK_MS,
   type Scope,
 } from './realtime.js'
+import { mountRequestNumbers, readNumbers, readRequests, requestId } from './requests.js'
 import { isRead, readSources, runRead } from './sources.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
@@ -256,6 +257,7 @@ type Auth =
 /** Build the HTTP application for one configuration and one pool. */
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
+  mountRequestNumbers(app, pool)
   mountGuard(app)
   if (isDemo(config)) {
     useDirectoryPool(config, pool)
@@ -1342,8 +1344,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // close marker and the closer, and the server adds the window so the page
     // knows when the Undo control stops being offered.
     const undoHours = published.definition.undoHours ?? DEFAULT_UNDO_HOURS
+    const requests = await readRequests(pool)
     return c.json({
       ...view,
+      number: requests.get(instanceId)?.number ?? instanceId,
+      subject: requests.subjectFor(auth.principal.id, instanceId),
       ...(view.closedAt === undefined ? {} : { undoUntil: view.closedAt + undoHours * HOUR_MS }),
       names: await displayNames(pool, view),
     })
@@ -1632,8 +1637,16 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const principals = (entry: TimelineEntry) =>
       [entry.actor, entry.person].filter((id): id is string => id !== undefined)
     const names = await readDisplayNames(pool, [...new Set(entries.flatMap(principals))])
+    const numbers = await readNumbers(
+      pool,
+      entries.flatMap((entry) => (entry.instance === undefined ? [] : [entry.instance]))
+    )
+    const numbered = entries.map((entry) => {
+      const number = entry.instance === undefined ? undefined : numbers.get(entry.instance)
+      return number === undefined ? entry : { ...entry, number }
+    })
     return c.json(
-      entries.map((entry) => {
+      numbered.map((entry) => {
         const known = principals(entry).flatMap((id) => {
           const name = names.get(id)
           return name === undefined ? [] : [[id, name]]
@@ -1660,6 +1673,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const items: InboxItem[] = []
     const read = new Map<string, CountedInstance>()
     const cleared = await clearedSeedIds(pool, 'instance')
+    const requests = await readRequests(pool)
     for (const row of await readInboxRows(pool, tab, auth.principal.id)) {
       if (cleared.has(row.instanceId)) continue
       const instance = instanceOf(log, row.instanceId)
@@ -1683,6 +1697,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       })
       items.push({
         instanceId: row.instanceId,
+        number: requests.get(row.instanceId)?.number ?? row.instanceId,
+        subject: requests.subjectFor(auth.principal.id, row.instanceId),
         flowSlug: row.flowSlug,
         step: row.step,
         state: inboxState(row.taskState, row.instanceStatus),
@@ -1713,10 +1729,16 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const grants = grantsFor(log, auth.principal)
     const allowed = authorize(grants, 'org.grants', 'org')
     const items = []
-    for (const row of await readUnroutableRows(pool)) {
+    const rows = await readUnroutableRows(pool)
+    const numbers = await readNumbers(
+      pool,
+      rows.map((row) => row.instanceId)
+    )
+    for (const row of rows) {
       if (!allowed && !authorize(grants, 'task.reassign', `flow:${row.flowSlug}`)) continue
       items.push({
         instanceId: row.instanceId,
+        number: numbers.get(row.instanceId) ?? row.instanceId,
         flowSlug: row.flowSlug,
         step: row.step,
         state: 'unroutable',
@@ -1789,7 +1811,10 @@ async function serveOperation(
   }
   // A device without a connection stamps what it queues, so the time may be
   // past. It is never ahead: an undo period and a deadline count from it.
-  const intent = { ...body, at: Math.min(Math.floor(body.at), Date.now()) }
+  const intent = await withRequestId(pool, {
+    ...body,
+    at: Math.min(Math.floor(body.at), Date.now()),
+  })
   const applied = await readEventByOperation(pool, body.id)
   if (applied !== undefined) return retried(c, applied, auth)
   let log = await readLog(pool)
@@ -1804,7 +1829,7 @@ async function serveOperation(
   // A claim refreshes only the groups the task names (AS-4, #267), never the
   // whole realm; a routing intent may reach any group of the definition.
   const groupMembers = claims
-    ? await directoryGroupMembers(config, claimedGroups(log, body))
+    ? await directoryGroupMembers(config, claimedGroups(log, intent))
     : routes
       ? await groupMembersFor(config)
       : new Map()
@@ -1812,17 +1837,17 @@ async function serveOperation(
   // starter from the directory (ID-5, AS-1, #267); a claim resolves no
   // dynamic target, so it reads no manager.
   const directory = routes
-    ? await directoryFor(config, log, routingStarters(log, body, auth.principal.id))
+    ? await directoryFor(config, log, routingStarters(log, intent, auth.principal.id))
     : {}
   // The reads that the intent's form names run before the engine judges it,
   // so a value is checked against what the connector answers now (FM-6).
-  const read = formOf(log, body)
+  const read = formOf(log, intent)
   const sources = await readSources(pool, config.connectorSecrets, read?.step, {
     user: auth.principal.id,
     instanceId: read?.instanceId,
   })
   const person = COMMENT_TYPES.has(String(body.type)) ? await personSource(pool, log) : undefined
-  const payload = isRecord(body.payload) ? body.payload : {}
+  const payload = isRecord(intent.payload) ? intent.payload : {}
   const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
   // The append lands only on the state the engine decided on (I5, ADR 0017).
   // When another action on the instance landed first, the engine decides
@@ -1864,6 +1889,20 @@ async function serveOperation(
     return c.json(event, 201)
   }
   return c.json({ error: 'the instance keeps changing, refresh and retry' }, 409)
+}
+
+/** The intent with the id of the request that it names by number (ADR 0026). A start names a new id. */
+async function withRequestId(
+  pool: Pool,
+  intent: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const { payload } = intent
+  if (intent.type === INSTANCE_STARTED || !isRecord(payload)) return intent
+  if (typeof payload.instanceId !== 'string') return intent
+  const instanceId = await requestId(pool, payload.instanceId)
+  return instanceId === payload.instanceId
+    ? intent
+    : { ...intent, payload: { ...payload, instanceId } }
 }
 
 /** The step whose form an intent captures, and the instance it acts on. */
@@ -2011,6 +2050,8 @@ async function displayNames(pool: Pool, view: InstanceView): Promise<Record<stri
 /** One inbox item as the API returns it (VT-1, VT-2, S14). */
 type InboxItem = {
   readonly instanceId: string
+  readonly number: string
+  readonly subject: string
   readonly flowSlug: string
   readonly step: string
   readonly state: string

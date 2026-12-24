@@ -10,6 +10,12 @@
     "schemaVersion": {
       "const": 2
     },
+    "title": {
+      "description": "What a request of this flow is about: text with field keys in braces, for example \"Travel to {destination}\" (VT-7, ADR 0026). Absent means the title of the form and the first text answer.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
     "anonymous": {
       "type": "boolean"
     },

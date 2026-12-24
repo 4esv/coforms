@@ -300,6 +300,10 @@ function asStartIntent(value: unknown): StartIntent | undefined {
   if (!INSTANCE_ID.test(change.instanceId)) {
     throw new Error('intent: an instanceId has 1 to 100 letters, digits, dots, colons and hyphens')
   }
+  // A number stands wherever an id does (ADR 0026), so no id may look like one.
+  if (/^req-\d+$/i.test(change.instanceId)) {
+    throw new Error('intent: an instanceId may not look like a request number, such as REQ-1042')
+  }
   if (typeof candidate.id !== 'string') throw new Error('intent: the id must be a string (I1)')
   if (typeof candidate.at !== 'number') throw new Error('intent: the at must be a number (I6)')
   if (typeof candidate.actor !== 'string') {

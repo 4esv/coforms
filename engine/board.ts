@@ -22,6 +22,8 @@ import { REJECTED } from './transitions.js'
 /** One instance as the board loads it: the projection, without its form values (VT-4). */
 export type BoardInstance = Instance & {
   readonly instanceId: string
+  /** Its number (ADR 0026); a store without one gives the short form of the id. */
+  readonly number?: string
   readonly flow: string
   /** When the starter first submitted it; absent for a draft. */
   readonly submittedAt?: number
@@ -164,7 +166,7 @@ export function boardRow(
   const dueAt = open ? current?.dueAt : undefined
   return {
     id: instance.instanceId,
-    number: submissionNumber(instance.instanceId),
+    number: instance.number ?? submissionNumber(instance.instanceId),
     flow: instance.flow,
     definitionVersion: instance.definitionVersion,
     ...(instance.starter === undefined ? {} : { starter: instance.starter }),
@@ -225,11 +227,17 @@ export function countRows(
   return counts as Record<BoardFilter | 'all', number>
 }
 
-/** Whether a row holds the search text: in its starter's name, its number or its id. */
-export function matchesText(row: BoardRow, text: string, starterName: string): boolean {
+/** Whether a row holds the search text: in its subject, its starter's name, its number or its id. */
+export function matchesText(
+  row: BoardRow,
+  text: string,
+  starterName: string,
+  subject = ''
+): boolean {
   const wanted = text.trim().toLowerCase()
   if (wanted === '') return true
   if (starterName.toLowerCase().includes(wanted)) return true
+  if (subject.toLowerCase().includes(wanted)) return true
   if (row.id.toLowerCase().startsWith(wanted)) return true
   // "No. 2C86EB" and "2c86eb" name the same submission.
   const number = wanted.replace(/^no\.\s*/, '')
@@ -362,7 +370,7 @@ export function bottleneckOf(steps: readonly BoardStep[]): FlowBoard['bottleneck
 }
 
 /**
- * The short number that people say for an instance. An id that ends in a
+ * The short form of an id, for a store that gives no number (ADR 0026). An id that ends in a
  * number gives that number; any other gives its first six characters, so the
  * number leads back to the id and claims no sequence. It is the rule of
  * `serialOf` in the interface kit. The id stays the key.

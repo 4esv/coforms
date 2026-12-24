@@ -52,6 +52,7 @@ export const equipment: DemoFlow = {
   owner: 'tomasz',
   definition: (cast) => ({
     schemaVersion: 2,
+    title: '{used_for}',
     steps: [
       {
         key: 'request',

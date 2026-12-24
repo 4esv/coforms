@@ -45,6 +45,8 @@ export type MailEntry = {
 
 /** What a message says about its submission (SE-2): names, a time and answers, never a form value. */
 export type MailFacts = {
+  /** The number of the submission (ADR 0026). */
+  readonly number?: string
   /** The title of the form. */
   readonly form?: string
   /** The display name of the person who started the submission (ID-4). */
@@ -115,7 +117,9 @@ export function renderMail(entry: MailEntry, publicUrl: string): RenderedMail {
   const link = linkOf(entry, publicUrl)
   const { subject, lead, quote, facts } = messageOf(entry)
   const action =
-    entry.instanceId === undefined ? 'Open CoForms' : `Open ${numberOf(entry.instanceId)}`
+    entry.instanceId === undefined
+      ? 'Open CoForms'
+      : `Open ${numberOf(entry.instanceId, entry.facts)}`
   const rows = facts.map(([label, value]) => `${label}: ${value}`)
   return {
     to,
@@ -192,7 +196,9 @@ function messageOf(entry: MailEntry): Message {
   const about = `${what}${facts.starter === undefined ? '' : ` from ${facts.starter}`}`
   const place = `${about}${stepName === undefined ? '' : ` (${stepName})`}`
   const which =
-    entry.instanceId === undefined ? what : `${form ?? 'Submission'} ${numberOf(entry.instanceId)}`
+    entry.instanceId === undefined
+      ? what
+      : `${form ?? 'Submission'} ${numberOf(entry.instanceId, facts)}`
   const at = stepName === undefined ? '' : ` at the ${stepName} step`
   const actor = facts.actor ?? 'Somebody'
   const from: Message['facts'] = facts.starter === undefined ? [] : [['From', facts.starter]]
@@ -304,8 +310,8 @@ function listed(items: readonly string[]): string {
 }
 
 /** The number that the interface prints for a submission (VT-7). */
-function numberOf(instanceId: string): string {
-  return `No. ${submissionNumber(instanceId)}`
+function numberOf(instanceId: string, facts: MailFacts = {}): string {
+  return facts.number ?? `No. ${submissionNumber(instanceId)}`
 }
 
 /** A time for a reader whose time zone the server does not know, so it says its own. */

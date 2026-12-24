@@ -47,6 +47,7 @@ import {
   readOpenTasks,
 } from './db.js'
 import { grantsFor } from './intents.js'
+import { type RequestIndex, readRequests } from './requests.js'
 
 /** Who reads the board, when, and how the directory answers a name that the cache lacks. */
 export type BoardReader = {
@@ -117,7 +118,7 @@ export function readBoardQuery(
 
 /** One page of the submissions that the principal may read (VT-7, I8). */
 export async function listSubmissions(pool: Pool, reader: BoardReader, query: BoardQuery) {
-  const { read, rows, names } = await filteredRows(pool, reader, query)
+  const { read, rows, names, requests } = await filteredRows(pool, reader, query)
   const matching = rows.filter((row) => matchesFilter(row, query.state))
   const page = pageRows(matching, query)
   const shown = await withHistory(pool, read, page.items, reader.now)
@@ -131,7 +132,10 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
   return {
     items: shown.map((row) => {
       const newComments = unseen.get(row.id)
-      const item = submissionOf(row, read.versions, names.of)
+      const item = {
+        ...submissionOf(row, read.versions, names.of),
+        subject: requests.subjectFor(reader.principal.id, row.id),
+      }
       return newComments === undefined ? item : { ...item, newComments }
     }),
     total: matching.length,
@@ -149,6 +153,7 @@ export async function filteredRows(
   const read = await readable(pool, reader, query.flow)
   const me = (id: string): string => (id === 'me' ? reader.principal.id : id)
   const names = nameSource(pool, reader)
+  const requests = await readRequests(pool)
   // The open rows need their events: the age and the due time decide the
   // counts and the order. The rest get theirs when a page shows them.
   const events = await readInstanceEvents(
@@ -170,9 +175,29 @@ export async function filteredRows(
   const text = query.q
   if (text !== undefined) {
     await names.load(rows.map((row) => row.starter ?? ''))
-    rows = rows.filter((row) => matchesText(row, text, names.of(row.starter ?? '')))
+    rows = rows.filter((row) => {
+      const starter = names.of(row.starter ?? '')
+      return (
+        matchesText(row, text, starter) ||
+        (maySubjectHold(requests, row.id, text) &&
+          matchesText(row, text, starter, requests.subjectFor(reader.principal.id, row.id)))
+      )
+    })
   }
-  return { read, rows, names }
+  return { read, rows, names, requests }
+}
+
+/**
+ * A first look at whether the subject of a request can hold a text, without its
+ * rules: each word of the text is in an answer, the title of the form or its
+ * template. The caller then reads the subject that the reader may see.
+ */
+export function maySubjectHold(requests: RequestIndex, id: string, text: string): boolean {
+  const entry = requests.get(id)
+  if (entry === undefined) return false
+  const fixed = requests.wordsOf(id)
+  const words = text.trim().toLowerCase().split(/\s+/)
+  return words.every((word) => entry.text.includes(word) || fixed.includes(word))
 }
 
 /** What each person has open across the flows (AS-2), for the administrator's list of people (ID-6). */

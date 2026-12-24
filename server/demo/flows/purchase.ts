@@ -66,6 +66,7 @@ export const purchase: DemoFlow = {
   owner: 'rosalind',
   definition: (cast) => ({
     schemaVersion: 2,
+    title: 'Purchase from {supplier}',
     steps: [
       {
         key: 'request',

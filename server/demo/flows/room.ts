@@ -52,6 +52,7 @@ export const room: DemoFlow = {
   owner: 'dilys',
   definition: () => ({
     schemaVersion: 2,
+    title: '{about}, {day}',
     steps: [
       {
         key: 'booking',
