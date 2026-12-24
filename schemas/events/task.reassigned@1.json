@@ -16,11 +16,11 @@
       "type": "string"
     },
     "from": {
-      "description": "The principal that held the task before; absent when nobody did.",
+      "description": "The principal that held the task before; absent when nobody did. On a group step it is the decider that the new one replaces (AS-7).",
       "type": "string"
     },
     "to": {
-      "description": "The principal that holds the task now (AS-2).",
+      "description": "The principal that holds the task now (AS-2). On a group step it is the decider that joined (AS-7).",
       "type": "string"
     },
     "reason": {

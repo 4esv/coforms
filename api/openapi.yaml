@@ -34,6 +34,9 @@ paths:
         emails through the engine (FM-4, SE-2); a
         completion intent (`CompletionIntent`) names the instance, the
         version it read, the outcome it chose and the values it captured. A
+        decision intent (`DecisionIntent`, `step.decided@1`) records the
+        decision of one decider of a group step (AS-7); the server appends a
+        `step.decided@1`, or the `step.completed@1` that closes the step. A
         claim (`step.claimed@1`) names the instance and the version it read as
         `expectedVersion`; the server applies it through the engine and
         records no `expectedVersion` on the log. A send-back intent
@@ -2092,9 +2095,90 @@ components:
               description: The instance version the client read (I5).
             to:
               $ref: '#/components/schemas/ActorId'
+            from:
+              description: >-
+                On a group step, the decider that `to` replaces (AS-7). They
+                must not have decided. Absent, `to` joins the deciders.
+              $ref: '#/components/schemas/ActorId'
             reason:
               type: string
               description: Why the owner reassigns the task (WF-5).
+    DecisionIntent:
+      type: object
+      description: >-
+        The decision of one decider on a group step (AS-7, ADR 0017). It
+        carries the operation ID (I1), the type `step.decided@1`, the actor,
+        the instance, the version read, the outcome and an optional comment.
+        There is no claim first. The server appends a `step.decided@1` when
+        the step still waits for others, and the `step.completed@1` that
+        closes the step when the outcome does not approve or the policy is
+        met. A send back stays a `SendBackIntent`. Any view of the current
+        round is current; a view from before it answers 409, as does a second
+        decision by the same person. An actor who is not a decider or lacks
+        the outcome's scope answers 403.
+      required: [id, type, at, actor, payload]
+      properties:
+        id:
+          $ref: '#/components/schemas/OperationId'
+        type:
+          type: string
+          description: The versioned event type, `step.decided@1`.
+          examples:
+            - step.decided@1
+        at:
+          type: number
+          description: Milliseconds since the epoch, from the injected clock (I6).
+        actor:
+          $ref: '#/components/schemas/ActorId'
+        payload:
+          type: object
+          required: [instanceId, version, outcome]
+          properties:
+            instanceId:
+              type: string
+              description: The ID of the instance (DX-1).
+            version:
+              type: integer
+              minimum: 0
+              description: The instance version the client read (I5).
+            outcome:
+              type: string
+              description: The outcome the decider chose (AC-4, WF-2).
+            comment:
+              type: string
+              description: What the decider wants to say with it.
+    Completion:
+      description: >-
+        The completion policy of a group step (AS-7): `all` deciders, or a
+        stated number of them. A step that its first claimant completes has
+        none.
+      oneOf:
+        - type: string
+          enum: [all]
+        - type: object
+          required: [count]
+          additionalProperties: false
+          properties:
+            count:
+              type: integer
+              minimum: 1
+    Decision:
+      type: object
+      description: >-
+        One decision on a group step (AS-7). The comment is absent when the
+        decider wrote none, and for a reader who may not read the notes of the
+        step (VT-3, I8).
+      required: [actor, outcome, at]
+      properties:
+        actor:
+          $ref: '#/components/schemas/ActorId'
+        outcome:
+          type: string
+        comment:
+          type: string
+        at:
+          type: integer
+          description: Milliseconds since the epoch, from the injected clock (I6).
     CompletionIntent:
       type: object
       description: >-
@@ -2555,6 +2639,11 @@ components:
           description: >-
             The step key that the payload carries, when it carries one (VT-5,
             VT-6). A send back names the step it reopens.
+        outcome:
+          type: string
+          description: >-
+            The outcome of a completion or of a decision on a group step
+            (WF-2, AS-7).
         comment:
           type: string
           description: >-
@@ -2691,6 +2780,7 @@ components:
         - canTakeOver
         - canRelease
         - canReassign
+        - canDecide
       properties:
         instanceId:
           type: string
@@ -2857,6 +2947,13 @@ components:
             AS-2): the holder, or a flow owner with `task.reassign` on the
             flow, while someone holds the task. The page uses it to show the
             control; the engine still authorizes the write (A9, I8).
+        canDecide:
+          type: boolean
+          description: >-
+            Whether the actor may record a decision now (AS-7): the current
+            step is a group step and they are one of the people it waits for.
+            The page offers `allowedOutcomes` to them with no claim first; the
+            engine still authorizes the write (A9, I8).
         canReassign:
           type: boolean
           description: >-
@@ -3012,8 +3109,30 @@ components:
           type: string
           description: >-
             The Unroutable queue of the current unopened step (I10, AS-5):
-            its targets resolved to nobody. Absent when the task resolved to
-            a person.
+            its targets resolved to nobody, or to fewer people than its policy
+            needs (AS-7). Absent when the task resolved to a person.
+        completion:
+          $ref: '#/components/schemas/Completion'
+        required:
+          type: integer
+          description: >-
+            How many approvals the group step needs (AS-7). Absent on any
+            other step and before the instance enters the step.
+        approves:
+          type: string
+          description: The outcome that counts toward `required` (AS-7).
+        decisions:
+          type: array
+          description: The decisions of the newest round, in log order (AS-7).
+          items:
+            $ref: '#/components/schemas/Decision'
+        pending:
+          type: array
+          description: >-
+            The deciders who have not decided (AS-7). Empty once the step is
+            closed.
+          items:
+            $ref: '#/components/schemas/ActorId'
     InstanceField:
       type: object
       description: >-
@@ -3654,6 +3773,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DryRunTimer'
+        completions:
+          type: array
+          description: >-
+            The policy of each active group step and who must decide (AS-7).
+          items:
+            $ref: '#/components/schemas/DryRunCompletion'
+    DryRunCompletion:
+      type: object
+      description: >-
+        One group step of a dry run (AS-7, I7): its policy, how many approvals
+        it needs, who decides, and whether too few people resolve, so that a
+        live run would put the task in the Unroutable queue (I10).
+      required: [step, completion, required, deciders, unroutable]
+      properties:
+        step:
+          type: string
+        completion:
+          $ref: '#/components/schemas/Completion'
+        required:
+          type: integer
+        deciders:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActorId'
+        unroutable:
+          type: boolean
     DryRunRoute:
       type: object
       description: >-
@@ -3877,6 +4022,12 @@ components:
             Milliseconds since the epoch, from the injected clock (I6): the
             time of the newest event on this instance, so a task that is
             opened shows how long it sits with its holder (VT-2, S14).
+        required:
+          type: integer
+          description: How many approvals a group step needs (AS-7); absent on any other step.
+        approvals:
+          type: integer
+          description: How many approvals a group step has (AS-7); absent on any other step.
         names:
           type: object
           description: >-

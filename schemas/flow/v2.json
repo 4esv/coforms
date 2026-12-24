@@ -84,6 +84,26 @@
             "minLength": 1
           }
         },
+        "completion": {
+          "description": "How many of the assignees must decide (AS-7, ADR 0017): first, the person who claims the task; all, every assignee; or a stated number of them. Absent means first. A step with all or a count takes one decision from each assignee and lists no editable fields, and the first step takes neither.",
+          "oneOf": [
+            {
+              "enum": ["first", "all"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["count"],
+              "properties": {
+                "count": {
+                  "description": "How many assignees must approve.",
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          ]
+        },
         "takeover": {
           "description": "When an assignee may take over a claimed task (AS-3, S10): always at once, after-idle after idleMinutes since the claim, or never. Absent means never.",
           "enum": ["always", "after-idle", "never"]
