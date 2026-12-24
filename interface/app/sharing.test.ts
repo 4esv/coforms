@@ -178,7 +178,7 @@ test('#294 AC-3 a grant reads as a person, a preset and a step, and a name leads
         scopes: ['flow.read', 'instance.start'],
         resource: 'flow:hall',
       },
-      { 'group:g-1': 'All Staff (group)' }
+      { 'group:g-1': 'All Staff' }
     )
   ).toBe('All Staff (group): can see how it is built, fill it in')
   expect(idOf('hana watabe', names)).toBe('u-1')

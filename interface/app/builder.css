@@ -1117,7 +1117,19 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 52px;
+  padding-block: 6px;
   border-bottom: 1px solid var(--line);
+}
+
+.b-below [data-diff-list] {
+  display: grid;
+  gap: 12px;
+  padding-left: 1.4em;
+}
+
+.b-below [data-diff-list] code {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .grants > li > span {

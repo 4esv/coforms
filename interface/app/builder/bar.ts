@@ -260,7 +260,7 @@ export function renderLines(builder: Builder): readonly (HTMLElement | null)[] {
     el(
       'p',
       {
-        class: 'b-line',
+        class: 'b-line small muted',
         key: 'published',
         hidden: builder.published === '',
         dataset: { published: '' },

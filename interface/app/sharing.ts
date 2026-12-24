@@ -173,7 +173,10 @@ const SCOPE_WORDS: Readonly<Record<string, string>> = {
 }
 
 function whoWords(principal: string, names: Readonly<Record<string, string>> = {}): string {
-  return names[principal] ?? principal.replace(/^(group|team):(.*)$/, '$2 ($1)')
+  const set = /^(group|team):(.*)$/.exec(principal)
+  return set === null
+    ? (names[principal] ?? principal)
+    : `${names[principal] ?? set[2]} (${set[1]})`
 }
 
 /** One grant as a person reads it, in one line. */
@@ -278,7 +281,7 @@ export async function mountSharing(options: SharingOptions): Promise<void> {
     : []
   const names = {
     ...options.names,
-    ...Object.fromEntries(groups.map((group) => [`group:${group.id}`, `${group.name} (group)`])),
+    ...Object.fromEntries(groups.map((group) => [`group:${group.id}`, group.name])),
   }
   const state: SharingState = { ...options, names, grants, steps }
   render(state, panel)

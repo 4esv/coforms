@@ -156,7 +156,7 @@ export async function publish(builder: Builder): Promise<void> {
     const published = await publishFlow({ version: sync.server().version }, builder.slug)
     builder.publishedVersion = published.version
     builder.published = `Published version ${published.version}, content ${published.contentHash.slice(0, 8)}`
-    say('Published')
+    say('')
     await sync.refresh()
     if (starter !== undefined && starter.value !== '') await addStarter(builder, starter.value)
     if (missing.length > 0 && give.checked) {

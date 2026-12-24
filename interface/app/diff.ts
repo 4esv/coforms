@@ -114,7 +114,16 @@ export async function mountDiff(options: DiffOptions): Promise<void> {
         item.dataset.diffPath = change.path
         item.dataset.diffClass = change.class
         if (change.actor !== undefined) item.dataset.diffActor = change.actor
-        item.textContent = describeChange(change, options.names)
+        // The sentence is for everyone; the path and the stored values are for a developer.
+        const by =
+          change.actor === undefined ? '' : `, by ${options.names?.[change.actor] ?? change.actor}`
+        const exact = document.createElement('code')
+        exact.className = 'muted small'
+        exact.textContent = describeChange(change, options.names)
+        item.append(
+          `${change.message.charAt(0).toUpperCase()}${change.message.slice(1)}${by}`,
+          exact
+        )
         list.appendChild(item)
       }
     } catch (error: unknown) {
