@@ -1,5 +1,5 @@
 # The commands of coforms. CONTRIBUTING.md describes them.
-.PHONY: setup browsers check lint typecheck test browser rules client invariants stories stack integration init seed seed-clear
+.PHONY: setup browsers check lint typecheck test browser smoke rules client invariants stories stack integration init seed seed-clear
 
 setup:
 	pnpm install --frozen-lockfile
@@ -31,6 +31,13 @@ test:
 browser:
 	pnpm build:web
 	pnpm exec vitest run --project browser
+
+# The smoke run (ADR 0025): every address of the interface in light, dark and on
+# a phone, with a picture of each in smoke/. It needs PostgreSQL, which
+# COFORMS_TEST_DATABASE_URL names.
+smoke:
+	pnpm build:web
+	node tools/ui/smoke.mjs --out smoke
 
 # The rules that CI runs next to `make check`: the document rule of STORIES.md
 # Coverage (the matrix of story, operator and mode) and the public API rule of

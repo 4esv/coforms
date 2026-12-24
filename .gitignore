@@ -163,3 +163,4 @@ preview-site/
 deploy/demo.env
 deploy/demo.env.new
 deploy/demo-backup.json*
+smoke/
