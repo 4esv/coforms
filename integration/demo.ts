@@ -21,6 +21,10 @@ export type DemoPerson = {
     body?: unknown
   ) => Promise<Response>
   readonly post: (type: string, payload: Record<string, unknown>) => Promise<Response>
+  /** Any read, whatever it answers. */
+  readonly read: (path: string) => Promise<Response>
+  /** The raw bytes of a file, as the interface sends them (ADR 0031). */
+  readonly upload: (path: string, content: string | Uint8Array) => Promise<Response>
 }
 
 export type Demo = {
@@ -105,5 +109,12 @@ async function signIn(origin: string, name: string): Promise<DemoPerson> {
     send,
     post: (type, payload) =>
       send('POST', '/operations', { id: randomUUID(), type, at: Date.now(), payload }),
+    read: (path) => fetch(`${origin}/api/v1${path}`, { headers: { cookie } }),
+    upload: (path, content) =>
+      fetch(`${origin}/api/v1${path}`, {
+        method: 'POST',
+        headers: { 'x-csrf-token': session.csrfToken, origin, cookie },
+        body: Buffer.from(content),
+      }),
   }
 }
