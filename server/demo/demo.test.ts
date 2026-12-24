@@ -347,7 +347,7 @@ test('DE-4 a list reads as an ordinary week, on every day that the demo is seede
     for (const item of open.slice(-50)) {
       counts.set(status(item), (counts.get(status(item)) ?? 0) + 1)
     }
-    expect(Math.max(...counts.values()), `one status on day ${day}`).toBeLessThanOrEqual(27)
+    expect(Math.max(...counts.values()), `one status on day ${day}`).toBeLessThanOrEqual(25)
     expect(new Set(open.map(status)).size).toBe(4)
 
     // Something happened today, and something is due today and tomorrow.

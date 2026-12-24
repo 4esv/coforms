@@ -1124,12 +1124,12 @@ const WAITING: readonly Waiting[] = [
     due: ['today', 'late', 'tomorrow'],
   },
   { flow: 'travel', step: 'manager_approval', count: 2, from: CIVIL, due: ['tomorrow'] },
-  { flow: 'travel', step: 'manager_approval', count: 3, held: ['first', 'first'] },
+  { flow: 'travel', step: 'manager_approval', count: 3, held: ['first', 'first', 'first'] },
   { flow: 'travel', step: 'export_control_review', count: 1, held: ['julia'] },
   { flow: 'travel', step: 'cost_review', count: 3, held: ['susan', 'grace'], due: ['tomorrow'] },
   { flow: 'vendor', step: 'vendor_screening', count: 2, held: ['grace'] },
   { flow: 'vendor', step: 'security_review', count: 2, held: ['priya'], due: ['today'] },
-  { flow: 'vendor', step: 'procurement_approval', count: 1 },
+  { flow: 'vendor', step: 'procurement_approval', count: 1, held: ['first'] },
   { flow: 'vendor', step: 'vendor_record', count: 2, held: ['susan'], due: ['tomorrow'] },
   { flow: 'position', step: 'manager_approval', count: 1, from: CIVIL, held: ['first'] },
   {
@@ -1146,7 +1146,7 @@ const WAITING: readonly Waiting[] = [
     flow: 'access',
     step: 'data_owner_approval',
     count: 3,
-    held: ['first'],
+    held: ['first', 'first'],
     due: ['later', 'late'],
   },
   {
@@ -1164,7 +1164,7 @@ const WAITING: readonly Waiting[] = [
     due: ['today'],
   },
   { flow: 'proposal', step: 'dean_of_engineering', count: 1, held: ['first'] },
-  { flow: 'proposal', step: 'compliance_review', count: 1, due: ['late'] },
+  { flow: 'proposal', step: 'compliance_review', count: 1, held: ['julia'], due: ['late'] },
   { flow: 'proposal', step: 'sponsored_programs_review', count: 2, held: ['samuel', 'emily'] },
   { flow: 'disclosure', step: 'manager_review', count: 1, held: ['first'] },
   { flow: 'disclosure', step: 'compliance_review', count: 2, held: ['julia'], due: ['tomorrow'] },
@@ -1191,7 +1191,7 @@ const WAITING: readonly Waiting[] = [
   { flow: 'facilities', step: 'confirmation', count: 2, from: ['monica'] },
   { flow: 'facilities', step: 'confirmation', count: 1, from: ['teresa'], due: ['late'] },
   { flow: 'exception', step: 'security_policy_review', count: 1, held: ['priya'] },
-  { flow: 'exception', step: 'executive_approval', count: 1, due: ['tomorrow'] },
+  { flow: 'exception', step: 'executive_approval', count: 1, held: ['first'], due: ['tomorrow'] },
 ]
 
 /** The deadline of every step in minutes, as its form sets it. */
@@ -1449,7 +1449,7 @@ function waits(
       if (waiting.returnedTo !== undefined && first !== undefined) {
         const to = waiting.returnedTo
         const comment = say('return', draft)
-        const took = at + chance.between(50, DAY)
+        const took = at + chance.between(50, DAY / 2)
         acts.push(take(first, took), {
           at: took + 18,
           make: (moment) => ({ do: 'send back', by: first, at: moment, to, comment }),
@@ -1472,7 +1472,9 @@ function waits(
       }
       break
     }
-    const passed = done({ ...stage, wait: stage.wait * 0.6 }, at, draft, chance, say)
+    // What came back went through its first steps quickly, so it stands with the new ones.
+    const wait = stage.wait * (waiting.returnedTo === undefined ? 0.6 : 0.15)
+    const passed = done({ ...stage, wait }, at, draft, chance, say)
     acts.push(...passed.acts)
     at = passed.at
   }
