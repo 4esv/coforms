@@ -17,7 +17,9 @@ import {
   type InboxRows,
   type InboxSort,
   type InboxTab,
+  leaveInbox,
   useInbox,
+  useLeft,
 } from '../../data/inbox.js'
 import { markRead, useNotifications } from '../../data/notifications.js'
 import { to } from '../../lib/addresses.js'
@@ -106,9 +108,6 @@ export default function InboxPage(_: ScreenProps): ReactNode {
   )
 }
 
-/** One turn of the reader at a request: when it comes back later, it is another one. */
-const turnOf = (row: InboxRow): string => `${row.currentStep} ${row.stepSince}`
-
 function Work(props: {
   readonly tab: InboxTab
   readonly all: InboxRows
@@ -130,13 +129,9 @@ function Work(props: {
     autoSaveId: 'coforms.inbox',
   })
 
-  // What this person decided here leaves at once; the server follows.
-  const [decided, setDecided] = useState<ReadonlyMap<string, string>>(new Map())
-  const present = useMemo(
-    () => all[tab].filter((row) => decided.get(row.id) !== turnOf(row)),
-    [all, tab, decided]
-  )
-  const steady = useSteadyRows(present)
+  // What this person decided left the rows at once (`leaveInbox`).
+  const decided = useLeft()
+  const steady = useSteadyRows(all[tab])
   // A selected request that somebody else moved stays until the next one is chosen.
   const last = useRef<InboxRow | undefined>(undefined)
   const found = steady.rows.find((row) => row.id === wanted || row.number === wanted)
@@ -210,7 +205,7 @@ function Work(props: {
     const id = done.instanceId
     const next = followingOf(order, id)
     const row = last.current?.id === id ? last.current : all[tab].find((one) => one.id === id)
-    if (row !== undefined) setDecided((held) => new Map(held).set(id, turnOf(row)))
+    if (row !== undefined) leaveInbox(row)
     if (next === undefined) select(undefined)
     else goTo(next)
     const title = `${done.past} “${done.subject}”`
@@ -228,7 +223,6 @@ function Work(props: {
                 setResult({ title: `${done.number} was not taken back`, detail: problem.message })
                 return
               }
-              setDecided((held) => new Map([...held].filter(([other]) => other !== id)))
               steady.admit(id)
               goTo(id)
               setResult({ title: `${done.number} is back with you`, detail: done.subject })

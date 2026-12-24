@@ -2,6 +2,7 @@
 // The server says what is theirs, what they may choose and how many there are
 // (GET /inbox/requests); this puts the rows under the tabs and groups them by due.
 
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { type InboxRequest, listInboxRequests } from '../../client/client.js'
 import { type Query, useQuery } from '../lib/query.js'
 import { useSession } from '../lib/session.js'
@@ -61,6 +62,52 @@ export interface Inbox {
   readonly more: boolean
 }
 
+/* ---- What the reader just decided ---------------------------------------- */
+
+/** One turn of the reader at a request: when it comes back later, it is another one. */
+const turnAt = (row: Pick<InboxRow, 'currentStep' | 'stepSince'>): string =>
+  `${row.currentStep} ${row.stepSince}`
+
+/** The requests that the reader decided here, by the turn they had: they leave at once, and the server follows. */
+type Left = ReadonlyMap<string, string>
+let left: Left = new Map()
+const watching = new Set<() => void>()
+const setLeft = (next: Left): void => {
+  left = next
+  for (const watch of watching) watch()
+}
+const watchLeft = (watch: () => void): (() => void) => {
+  watching.add(watch)
+  return () => watching.delete(watch)
+}
+/** The reader decided: the request leaves the list and every count of it in the same moment. */
+export const leaveInbox = (row: Pick<InboxRow, 'id' | 'currentStep' | 'stepSince'>): void =>
+  setLeft(new Map(left).set(row.id, turnAt(row)))
+/** The decision was undone. */
+export const returnToInbox = (id: string): void => {
+  if (left.has(id)) setLeft(new Map([...left].filter(([other]) => other !== id)))
+}
+export const useLeft = (): Left => useSyncExternalStore(watchLeft, () => left)
+
+/** The inbox without what left it, in the rows and in the counts. */
+export function withoutLeft(inbox: Inbox, gone: Left): Inbox {
+  const stays = (row: InboxRow): boolean => gone.get(row.id) !== turnAt(row)
+  const { assigned, unclaimed, returned, others } = inbox.rows
+  const went = assigned.filter((row) => !stays(row))
+  if (went.length === 0) return inbox
+  return {
+    ...inbox,
+    rows: {
+      assigned: assigned.filter(stays),
+      unclaimed: unclaimed.filter(stays),
+      returned: returned.filter(stays),
+      others,
+    },
+    total: inbox.total - went.length,
+    returned: inbox.returned - returned.filter((row) => !stays(row)).length,
+  }
+}
+
 /** The first page of one tab: the one place that knows the order of the arguments. */
 function page(tab: 'assigned' | 'started') {
   const none = undefined
@@ -69,7 +116,8 @@ function page(tab: 'assigned' | 'started') {
 
 export function useInbox(): Query<Inbox> {
   const { me } = useSession()
-  return useQuery(
+  const gone = useLeft()
+  const read = useQuery(
     ['inbox', 'rows'],
     async () => {
       const [assigned, started] = await Promise.all([page('assigned'), page('started')])
@@ -82,6 +130,17 @@ export function useInbox(): Query<Inbox> {
     },
     { pollMs: 30_000 }
   )
+  // Once the server answers without it, the server alone says whether it comes back.
+  useEffect(() => {
+    const held = read.data?.rows.assigned
+    if (held === undefined) return
+    for (const id of gone.keys()) if (!held.some((row) => row.id === id)) returnToInbox(id)
+  }, [read.data, gone])
+  const data = useMemo(
+    () => (read.data === undefined ? undefined : withoutLeft(read.data, gone)),
+    [read.data, gone]
+  )
+  return { ...read, data }
 }
 
 /** Everything that waits on the reader: the count of the navigation. */

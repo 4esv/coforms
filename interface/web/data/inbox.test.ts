@@ -1,6 +1,13 @@
 import { expect, test } from 'vitest'
 import type { InboxRequest } from '../../client/client.js'
-import { dueGroupOf, followingOf, groupInbox, type InboxRow, sortInbox } from './inbox.js'
+import {
+  dueGroupOf,
+  followingOf,
+  groupInbox,
+  type InboxRow,
+  sortInbox,
+  withoutLeft,
+} from './inbox.js'
 
 // VT-1, AS-2, AS-5: which tab a request stands under, and in which group.
 
@@ -99,4 +106,24 @@ test('VT-1 after a decision the next request follows, and at the end the one bef
   expect(followingOf(['a', 'b', 'c'], 'c')).toBe('b')
   expect(followingOf(['a'], 'a')).toBeUndefined()
   expect(followingOf(['a', 'b'], 'gone')).toBe('a')
+})
+
+test('VT-1 A4 a request that the reader decided leaves the list and the counts together', () => {
+  const back = { starter: { id: 'diane', displayName: 'Diane' }, state: 'draft', revisions: 1 }
+  const rows = sortInbox(
+    'diane',
+    [row('one', { stepSince: 5 }), row('two', { stepSince: 6 }), row('back', back)],
+    []
+  )
+  const inbox = { rows, total: 240, returned: 1, more: true }
+  const after = withoutLeft(inbox, new Map([['one', 'approval 5']]))
+  expect(after.rows.assigned.map(({ id }) => id)).toEqual(['two', 'back'])
+  expect(after).toMatchObject({ total: 239, returned: 1 })
+  expect(withoutLeft(inbox, new Map([['back', 'approval undefined']]))).toMatchObject({
+    total: 239,
+    returned: 0,
+  })
+  // It came back later: that is another turn. And the server may be ahead already.
+  expect(withoutLeft(inbox, new Map([['one', 'approval 4']]))).toBe(inbox)
+  expect(withoutLeft(inbox, new Map([['gone', 'approval 5']]))).toBe(inbox)
 })

@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- After a decision the request leaves the list, the tab and the number in the navigation in the same moment (VT-1, A4).
 - An undo from the history of a request says so in the line at its top, as the Undo button does, and covers nothing (S16).
 - The total of the rows of a table stands there once: when an amount of the same part of the form says it, the page, the form and the PDF show that one. An amount has its cents everywhere (FM-1, OU-1).
 - A request has one number of comments in the inbox, in the list and on its page: `comments` counts the ones that the reader may read, and `newComments` how many of them are new (VT-8).

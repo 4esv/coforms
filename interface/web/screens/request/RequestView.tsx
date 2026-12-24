@@ -19,7 +19,7 @@ import {
   readInstance,
   type TimelineEntry,
 } from '../../../client/client.js'
-import { useQueue } from '../../data/inbox.js'
+import { leaveInbox, returnToInbox, useQueue } from '../../data/inbox.js'
 import {
   type Answer,
   answersOf,
@@ -182,6 +182,9 @@ function Loaded(
     act: async (...intents) => {
       acted.current = true
       const refused = await posted.act(...intents)
+      if (refused === undefined && intents.some(({ type }) => type === INTENT.undone)) {
+        returnToInbox(view.instanceId)
+      }
       return refused === undefined ? undefined : plain(refused)
     },
   }
@@ -288,7 +291,10 @@ function Loaded(
               }),
     }
     if (props.onDecided !== undefined) props.onDecided(result)
-    else setDone(result)
+    else {
+      if (row !== undefined) leaveInbox({ ...row, id: view.instanceId })
+      setDone(result)
+    }
   }
 
   /** The undo stands, from the button or from the history: say so where the decision stood (S16). */
