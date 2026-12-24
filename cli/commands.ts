@@ -38,12 +38,15 @@ import {
   createPool,
   exportStore,
   importStore,
+  listFlowSummaries,
   migrationStatus,
+  readSeedRecords,
   rebuild,
   runMigrations,
   type StoreBackup,
 } from '../server/db.js'
 import { type SeedOrganizationResult, seedOrganization } from '../server/demo/organization.js'
+import { DEMO_ADMIN, resetDemo, restoreDemo } from '../server/demo/reset.js'
 import { checkIdentityProvider, claimStore, isDemo, storeRefusal } from '../server/directory.js'
 import { serveHttp } from '../server/http.js'
 import { checkMail } from '../server/mail.js'
@@ -126,7 +129,8 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   const json = argv.includes('--json')
   const args = argv.filter((arg) => arg !== '--json')
   try {
-    const rules = args[0] === 'seed' || (args[0] === 'flow' && RULE_COMMANDS.has(args[1]))
+    const rules =
+      args[0] === 'seed' || args[0] === 'demo' || (args[0] === 'flow' && RULE_COMMANDS.has(args[1]))
     if (rules) await loadSandbox()
     return await run(args, json, process.cwd())
   } catch (error) {
@@ -186,7 +190,16 @@ const REMOTE_FLOW_COMMANDS = new Set([
 ])
 
 /** The service commands that ADR 0011 gives the one `coforms` binary. */
-const SERVICE_COMMANDS = new Set(['init', 'serve', 'migrate', 'worker', 'admin', 'seed', 'doctor'])
+const SERVICE_COMMANDS = new Set([
+  'init',
+  'serve',
+  'migrate',
+  'worker',
+  'admin',
+  'seed',
+  'demo',
+  'doctor',
+])
 
 /** Dispatch the `flow` group, which is synchronous and file-backed. */
 function runFlowGroup(
@@ -514,6 +527,8 @@ function printHelp(): void {
       '            through the server (admin deprovision <user-id>; sign in first)',
       '            back up the store to a file (admin backup --out <file>) or restore one into an empty store (admin restore <file>)',
       '  seed      load a demo (seed demo [--profile story|organization]) or remove only its records (seed clear)',
+      '  demo      make a demo server ready (demo prepare), start it again from nothing (demo reset --yes)',
+      '            or replace what it holds with a backup (demo restore <file> --yes)',
       '  doctor    check the configuration, the database, the identity provider and email, and report the version',
       '  version   print the version',
       '  help      print this help',
@@ -548,6 +563,7 @@ function runServiceCommand(
   if (group === 'worker') return commandWorker(args)
   if (group === 'admin') return commandAdmin(action, args, json)
   if (group === 'seed') return commandSeed(action, args, json)
+  if (group === 'demo') return commandDemo(action, args, json)
   if (group === 'doctor') return commandDoctor(args, json)
   throw new Error(`unknown command: ${group}`)
 }
@@ -719,12 +735,9 @@ async function commandAdmin(
 async function commandBackup(args: Args, json: boolean): Promise<number> {
   const file = flag(args, '--out', 'coforms admin backup --out <file>')
   const config = loadConfig(args.flags)
-  if (isDemo(config)) {
-    throw new Error('the backup does not hold the demo directory; copy a demo with pg_dump')
-  }
   const pool = createPool(config.databaseUrl)
   try {
-    const backup = await exportStore(pool, VERSION, Date.now())
+    const backup = await exportStore(pool, VERSION, Date.now(), { demo: isDemo(config) })
     writeFileSync(file, `${JSON.stringify(backup)}\n`, { mode: 0o600 })
     report(
       json,
@@ -745,14 +758,14 @@ async function commandBackup(args: Args, json: boolean): Promise<number> {
 async function commandRestore(args: Args, json: boolean): Promise<number> {
   const file = required(args.positionals[2], 'coforms admin restore <file> [--database-url <url>]')
   const config = loadConfig(args.flags)
-  let backup: StoreBackup
-  try {
-    backup = JSON.parse(readFileSync(file, 'utf8')) as StoreBackup
-  } catch (error) {
-    throw new Error(`cannot read the backup ${file}: ${messageOf(error)}`)
-  }
-  if (backup.format !== 1 || !Array.isArray(backup.events)) {
-    throw new Error(`${file} is not a CoForms backup`)
+  const backup = readBackup(file)
+  // The ids on a log name people of one directory (ID-7).
+  if ((backup.demoDirectory !== undefined) !== isDemo(config)) {
+    throw new Error(
+      isDemo(config)
+        ? `${file} is the backup of an installation with Keycloak; a demo cannot take it`
+        : `${file} is the backup of a demo; set identity.provider to demo to restore it`
+    )
   }
   await createDatabaseIfMissing(config.databaseUrl)
   const pool = createPool(config.databaseUrl)
@@ -764,6 +777,68 @@ async function commandRestore(args: Args, json: boolean): Promise<number> {
       { ok: true, file, events, version: backup.version, takenAt: backup.takenAt },
       `restored ${events} event(s) from ${file} (taken by CoForms ${backup.version})`
     )
+    return 0
+  } finally {
+    await pool.end()
+  }
+}
+
+/** Read a backup file, or say why it is none. */
+function readBackup(file: string): StoreBackup {
+  let backup: StoreBackup
+  try {
+    backup = JSON.parse(readFileSync(file, 'utf8')) as StoreBackup
+  } catch (error) {
+    throw new Error(`cannot read the backup ${file}: ${messageOf(error)}`)
+  }
+  if (backup.format !== 1 || !Array.isArray(backup.events)) {
+    throw new Error(`${file} is not a CoForms backup`)
+  }
+  return backup
+}
+
+/**
+ * `coforms demo prepare|reset|restore` (ID-7): make a demo ready to serve at its
+ * first start and migrate it at a later one; start it again from nothing; or
+ * put a backup in its place. A reset and a restore run beside the server.
+ */
+async function commandDemo(action: string | undefined, args: Args, json: boolean): Promise<number> {
+  const config = loadConfig(args.flags)
+  if (!isDemo(config)) {
+    throw new Error('coforms demo needs a demo server: set COFORMS_IDENTITY_PROVIDER=demo')
+  }
+  if (action === 'prepare') {
+    const email = optionalFlag(args, '--admin-email') ?? DEMO_ADMIN
+    await bootstrap(config, { email, password: '' })
+  } else if (action !== 'reset' && action !== 'restore') {
+    throw new Error(`unknown demo command: ${action ?? ''}`.trim())
+  } else if (!has(args, '--yes')) {
+    throw new Error(`demo ${action} deletes everything in this demo; pass --yes`)
+  }
+  const pool = createPool(config.databaseUrl)
+  try {
+    if (action === 'prepare') {
+      // Only a store that never had a demo gets one, so what its owner removed stays away.
+      const known = await readSeedRecords(pool, 'demo')
+      const flows = await listFlowSummaries(pool)
+      const load = known.length === 0 && flows.length === 0 && !has(args, '--empty')
+      if (load) await seedOrganization(config, pool)
+      await syncDirectory(pool, config, Date.now())
+      report(json, { ok: true, seeded: load }, load ? 'loaded the demo' : 'the demo is ready')
+      return 0
+    }
+    const started = Date.now()
+    const { events } =
+      action === 'reset'
+        ? await resetDemo(config, pool)
+        : await restoreDemo(
+            config,
+            pool,
+            readBackup(required(args.positionals[2], 'coforms demo restore <file> --yes'))
+          )
+    const seconds = ((Date.now() - started) / 1000).toFixed(1)
+    const done = action === 'reset' ? 'started again' : 'holds the backup'
+    report(json, { ok: true, events }, `the demo ${done}: ${events} event(s) in ${seconds} s`)
     return 0
   } finally {
     await pool.end()
