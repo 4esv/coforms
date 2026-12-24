@@ -1,7 +1,9 @@
 import type { Pool } from 'pg'
 import { expect, test } from 'vitest'
 import { type Config, defaultConfig } from './config.js'
-import { MAX_BODY_BYTES } from './guard.js'
+import { createDirectoryUser } from './demoDirectory.js'
+import { useDirectoryPool } from './directory.js'
+import { DEMO_LOG_BYTES, MAX_BODY_BYTES } from './guard.js'
 import { createApp } from './http.js'
 
 // Issue #291, #224, ID-2, I8: what the server refuses before a route reads it.
@@ -81,4 +83,42 @@ test('I8 the page runs its own scripts only and talks to its own server only', a
   expect(rule('base-uri')).toBe("base-uri 'none'")
   // The page takes no server from its address: a link would send the answers of a form elsewhere.
   expect(await response.text()).not.toContain("get('baseUrl')")
+})
+
+test('ID-7 a demo whose log is full refuses writes, and still opens and reads', async () => {
+  const full = {
+    query: (text: string) =>
+      Promise.resolve({
+        rows: text.includes('pg_total_relation_size') ? [{ size: String(DEMO_LOG_BYTES) }] : [],
+      }),
+  } as unknown as Pool
+  const status = async (config: Config, method: string, path: string): Promise<number> =>
+    (await createApp(config, full).request(path, { method })).status
+  expect(await status(demo, 'POST', '/api/v1/operations')).toBe(507)
+  expect(await status(demo, 'PUT', '/api/v1/flows/trip/draft')).toBe(507)
+  expect(await status(demo, 'GET', '/api/v1/session')).toBe(401)
+  expect(await status(demo, 'POST', '/api/v1/auth/demo')).not.toBe(507)
+  // A real installation has no such limit.
+  expect(await status(defaultConfig, 'POST', '/api/v1/operations')).toBe(401)
+})
+
+test('ID-7 a person of a demo has an address that reaches nobody', async () => {
+  const inserted = { query: () => Promise.resolve({ rows: [], rowCount: 1 }) } as unknown as Pool
+  const config = { ...demo, databaseUrl: 'postgres://guard.test/x' }
+  useDirectoryPool(config, inserted)
+  const create = (email: string) => createDirectoryUser(config, { email, displayName: 'Ana' })
+  for (const email of ['ana@example.org', 'ana@mail.example.com', 'ana@demo.local', 'a@b.test']) {
+    expect((await create(email)).id).not.toBe('')
+  }
+  const wrong = [
+    'ana@gmail.com',
+    'ana@notexample.org',
+    'a@example.org@gmail.com',
+    'ana@gmail.com, b@example.org',
+    'ana@gmail.com\nb@example.org',
+    'ana',
+  ]
+  for (const email of wrong) {
+    await expect(create(email), email).rejects.toThrow('example domain')
+  }
 })

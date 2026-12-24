@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import type { Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import type { Pool } from 'pg'
 
 /** The largest body that a request may carry: a definition or the values of one form. */
 export const MAX_BODY_BYTES = 1024 * 1024
@@ -39,6 +40,28 @@ export function mountGuard(app: Hono): void {
         c.json({ error: `the body is larger than ${MAX_BODY_BYTES / 1024} KiB` }, 413),
     })
   )
+}
+
+/** How large the log of a demo may grow. The server holds the log in memory, and strangers write it. */
+export const DEMO_LOG_BYTES = 64 * 1024 * 1024
+const DEMO_SIZE_KEPT_MS = 10_000
+
+/** Refuse the writes of a demo whose log is full, so that visitors cannot fill the disk of its host (ID-7). */
+export function mountDemoLimit(app: Hono, pool: Pool): void {
+  let size = 0
+  let until = 0
+  app.use('/api/v1/*', async (c, next) => {
+    if (c.req.method === 'GET' || c.req.path.startsWith('/api/v1/auth/')) return next()
+    if (Date.now() >= until) {
+      until = Date.now() + DEMO_SIZE_KEPT_MS
+      const read = await pool.query<{ size: string }>(
+        "select pg_total_relation_size('events') as size"
+      )
+      size = Number(read.rows[0]?.size ?? 0)
+    }
+    if (size < DEMO_LOG_BYTES) return next()
+    return c.json({ error: 'this demo is full; its owner can start it again from nothing' }, 507)
+  })
 }
 
 /** The policy of the interface page: its inline module by its hash, and nothing from another host. */
