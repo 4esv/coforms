@@ -21,6 +21,7 @@ import {
   type StepItem,
   Steps,
 } from '../../ui/form/index.js'
+import { usePhone } from '../../ui/phone.js'
 import { type OpenDraft, WithDraft } from './DraftPage.js'
 import { Problems, RefusedLine } from './Form.js'
 import { aheadItems, FormBar, Frame, goesTo, useAhead } from './Frame.js'
@@ -37,6 +38,7 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
   const { session, now, state, asks, returned } = fill
   const { sync } = useSession()
   const online = useOnline()
+  const phone = usePhone()
   const submitted = useSubmitted(fill, session.instanceId)
   const { submit, running, problem } = useSubmit(fill, submitted)
   const [tried, setTried] = useState(0)
@@ -95,11 +97,13 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
             ) : steps[0] === undefined ? (
               'Nobody decides on it after you.'
             ) : (
-              <span>{`Goes to ${goesTo(String(steps[0].who))} for ${lower(steps[0].title)}`}</span>
+              <span>{`Goes to ${goesTo(String(steps[0].who))}`}</span>
             )
           }
         >
-          <Button label="Back to the form" onClick={() => toForm()} />
+          {phone && open !== undefined ? null : (
+            <Button label="Back to the form" onClick={() => toForm()} />
+          )}
           <Button
             label={returned ? 'Resubmit request' : 'Submit request'}
             variant={open === undefined ? 'primary' : 'secondary'}
@@ -193,8 +197,6 @@ function sectionsToShow(
     !(Array.isArray(value) && value.length === 0)
   return sections.filter((section) => section.answers.some((answer) => given(answer.value)))
 }
-
-const lower = (words: string): string => (words[0] ?? '').toLowerCase() + words.slice(1)
 
 /** Before anybody tries, the review names what is missing in the form and not the open signature. */
 const openOf = (

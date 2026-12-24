@@ -383,7 +383,12 @@ function FormTable(): ReactNode {
         onPage={(next) => change({ page: next === 1 ? null : String(next) })}
         phone={(row) => ({
           title: row.title,
-          fact: <StatusText status={row.state} />,
+          fact:
+            row.state.key === 'published' ? (
+              <span className={css.quiet}>{row.state.label}</span>
+            ) : (
+              <StatusText status={row.state} />
+            ),
           detail: (
             <>
               {row.work === undefined ? null : <span>{`${row.work.open} open`}</span>}
