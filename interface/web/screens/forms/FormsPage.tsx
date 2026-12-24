@@ -5,13 +5,13 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useForms } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
-import { useSearch } from '../../lib/router.js'
+import { navigate, useSearch } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
 import { duration } from '../../lib/words.js'
-import { FilterBar, ViewTabs } from '../../ui/filters.js'
+import { FilterBar } from '../../ui/filters.js'
 import { PlusIcon } from '../../ui/icons.js'
 import { EmptyState, Page, PageHeader } from '../../ui/page.js'
 import { None, Person, type State, StatusText, When } from '../../ui/status.js'
@@ -24,7 +24,6 @@ import {
   TableOptions,
   useTableSettings,
 } from '../../ui/table.js'
-import { Catalog } from './Catalog.js'
 import {
   type FormRow,
   type OpenWork,
@@ -40,26 +39,14 @@ import {
 import { DuplicateDialog, FormMenu, useMayChange, useMayCreate } from './FormActions.js'
 import css from './forms.module.css'
 
+/** Who runs no form chooses one to start a request, and that page is New request. */
 export default function FormsPage(): ReactNode {
   const { can } = useSession()
-  const [search, change] = useSearch()
   const runs = can('flow.build') || can('flow.edit')
-  if (!runs) return <Catalog />
-  // Who runs every form has one table. Who runs some also starts requests with the others.
-  if (can('flow.build', '*') || can('flow.edit', '*')) return <FormTable />
-  const tab = search.get('tab') === 'all' ? 'all' : 'managed'
-  const tabs = (
-    <ViewTabs
-      label="Forms"
-      value={tab}
-      onChange={(next) => change({ tab: next === 'all' ? 'all' : null, q: null, status: null })}
-      views={[
-        { key: 'managed', label: 'Managed by you' },
-        { key: 'all', label: 'All forms' },
-      ]}
-    />
-  )
-  return tab === 'all' ? <Catalog tabs={tabs} /> : <FormTable tabs={tabs} />
+  useEffect(() => {
+    if (!runs) navigate(to.newRequest(), { replace: true })
+  }, [runs])
+  return runs ? <FormTable /> : null
 }
 
 /** One row with every fact that came so far. */
@@ -113,7 +100,7 @@ export function sorted(rows: readonly Row[], key: SortKey, descending: boolean):
   })
 }
 
-function FormTable({ tabs }: { readonly tabs?: ReactNode }): ReactNode {
+function FormTable(): ReactNode {
   const [search, change] = useSearch()
   const session = useSession()
   const forms = useForms()
@@ -312,7 +299,6 @@ function FormTable({ tabs }: { readonly tabs?: ReactNode }): ReactNode {
       header={
         <PageHeader
           title="Forms"
-          tabs={tabs}
           actions={
             mayCreate ? (
               <Button
@@ -374,7 +360,7 @@ function FormTable({ tabs }: { readonly tabs?: ReactNode }): ReactNode {
             <NoResult what="forms" onClear={clear} />
           ) : (
             <EmptyState
-              title="No forms yet"
+              title="No forms"
               description="A form holds the questions of a request and the steps that it goes through."
               {...(mayCreate ? { action: <Button label="New form" href={to.newForm()} /> } : {})}
             />

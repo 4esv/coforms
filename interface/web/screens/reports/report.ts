@@ -105,7 +105,7 @@ const within = (at: number | undefined, period: Period): boolean =>
   at !== undefined && at >= period.from && at < period.to
 
 export const submittedIn = (rows: readonly Submission[], period: Period): readonly Submission[] =>
-  rows.filter((row) => row.state !== 'draft' && within(row.submittedAt, period))
+  rows.filter((row) => within(row.submittedAt, period))
 
 /** The requests that went to their end in the period, rejected ones too; not the withdrawn. */
 export const finishedIn = (rows: readonly Submission[], period: Period): readonly Submission[] =>
@@ -276,41 +276,30 @@ export function lateNowLine(rows: readonly StepRow<StepNumbers>[]): string {
 
 const placeOf = (row: StepRow<StepNumbers>): string => `${row.label} in ${row.form}`
 
-/** Where the time of one form goes (VT-9). */
+/** The step with the longest median: the longest bar of "Time by step" and the same figure. */
+export function longestStep(steps: readonly PerformanceStep[]): PerformanceStep | undefined {
+  return steps
+    .filter((step) => !step.form && step.time.medianMs !== undefined)
+    .sort((a, b) => (b.time.medianMs ?? 0) - (a.time.medianMs ?? 0))[0]
+}
+
+/** Where the time of one form goes (VT-9), in the figures of the chart below it. */
 export function waitLine(form: FormReport): string {
-  const { finding, totals, steps } = form.now
+  const { totals, steps } = form.now
   if (steps.length === 1)
     return 'This form has one step, so a request is done when it is submitted.'
-  // What the server found, unless it is a first impression from fewer than five.
-  const found = finding?.ms === undefined ? longestPart(steps) : { ...finding, ms: finding.ms }
-  if (found === undefined) {
+  const longest = longestStep(steps)
+  if (longest?.time.medianMs === undefined) {
     return totals.finished === 0
       ? 'No request finished in this period.'
       : `${count(totals.finished, 'request')} finished in this period, too few to say what is typical.`
   }
-  const name = nameOfStep(found.step, form.steps)
-  const start =
-    found.part === 'waiting'
-      ? `Requests wait longest at ${name}: a median of ${duration(found.ms)}`
-      : `${name} takes the most work: a median of ${duration(found.ms)}`
-  return found.ofMs === undefined
+  const ms = longest.time.medianMs
+  const whole = totals.endToEnd.medianMs
+  const start = `${nameOfStep(longest.key, form.steps)} takes longest: a median of ${duration(ms)}`
+  return whole === undefined || whole <= ms
     ? `${start}.`
-    : `${start}, of the ${duration(found.ofMs)} that a whole request takes.`
-}
-
-/** The longest wait or work among the steps that have a median. */
-function longestPart(
-  steps: readonly PerformanceStep[]
-): { step: string; part: 'waiting' | 'working'; ms: number; ofMs?: number } | undefined {
-  return steps
-    .filter((step) => !step.form)
-    .flatMap((step) =>
-      (['waiting', 'working'] as const).flatMap((part) => {
-        const ms = step[part].medianMs
-        return ms === undefined ? [] : [{ step: step.key, part, ms }]
-      })
-    )
-    .sort((a, b) => b.ms - a.ms)[0]
+    : `${start}. A whole request takes ${duration(whole)}.`
 }
 
 /** Where the requests of one form are late now. */

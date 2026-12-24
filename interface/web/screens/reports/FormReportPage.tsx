@@ -268,6 +268,9 @@ function Report(props: {
       note: rate(rejected, done.length, doneBefore.filter(wasRejected).length),
     },
   ]
+  // One or two requests on their way make no charts: the sentence and the counts say it all.
+  const early =
+    totals.finished === 0 && steps.every((row) => row.step.form || row.step.passes === 0)
   return (
     <>
       <div className={css.lead}>
@@ -294,16 +297,18 @@ function Report(props: {
           description="That is the requests that you submitted or work on, not all of this form."
         />
       ) : null}
-      <Figures figures={figures} />
-      {steps.every((row) => row.step.form || row.step.passes === 0) ? null : (
-        <StepTimes steps={steps} />
+      <Figures figures={early ? figures.slice(0, 2) : figures} />
+      {early ? null : (
+        <>
+          <StepTimes steps={steps} />
+          <StepTable steps={steps} />
+          <Weeks data={data} period={period} />
+          <Durations data={data} chosen={chosen} done={done} />
+          <Outcomes steps={steps} />
+          <Versions data={data} chosen={chosen} />
+          <OpenWork people={peopleOf(data)} />
+        </>
       )}
-      <StepTable steps={steps} />
-      <Weeks data={data} period={period} />
-      <Durations data={data} chosen={chosen} done={done} />
-      <Outcomes steps={steps} />
-      <Versions data={data} chosen={chosen} />
-      <OpenWork people={peopleOf(data)} />
       {data.cut ? (
         <p className={css.quiet}>
           {`The shares, the times of single requests and the lists cover the newest ${MOST_REQUESTS.toLocaleString()} requests.`}

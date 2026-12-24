@@ -53,7 +53,14 @@ const GROUPS: readonly NavGroup[] = [
   {
     title: 'Forms',
     entries: [
-      { label: 'Forms', href: to.forms(), icon: FormIcon, keywords: 'catalog builder' },
+      {
+        label: 'Forms',
+        href: to.forms(),
+        icon: FormIcon,
+        keywords: 'catalog builder',
+        // Who runs no form finds them all under New request.
+        show: (session) => session.can('flow.build') || session.can('flow.edit'),
+      },
       { label: 'Reports', href: to.reports(), icon: ReportIcon, keywords: 'insight performance' },
     ],
   },
