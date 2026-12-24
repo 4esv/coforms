@@ -254,8 +254,7 @@ const words = (key: string): string => key[0].toUpperCase() + key.slice(1).repla
 
 const WHOLE = new Intl.NumberFormat('en-US')
 const CENTS = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 })
-const money = (amount: number): string =>
-  `$${(amount % 1 === 0 ? WHOLE : CENTS).format(amount)}`
+const money = (amount: number): string => `$${(amount % 1 === 0 ? WHOLE : CENTS).format(amount)}`
 
 /** One page of A4 as PDF 1.4, with the fonts that every reader has. */
 function pdf(sheet: Sheet, date: string): Uint8Array {
