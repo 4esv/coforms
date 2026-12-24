@@ -545,9 +545,9 @@ export function stepResource(flow: string, key: string): string {
  * FM-4). A skipped field already dropped out of `captured`, so it is neither
  * validated nor required; a hidden field is neither validated nor required
  * either, because nobody can fill a field they cannot see. Every other
- * captured value is checked against its control through `validateField`, and a
- * required field whose value the step will hold is absent, null or an empty
- * string is an error. A required signature stands only while it is valid and
+ * captured value that is not blank is checked against its control through
+ * `validateField`, and a required field whose value the step will hold is
+ * absent, null or an empty string is an error. A required signature stands only while it is valid and
  * the actor's own (FM-8). The fields are read in definition order, so the
  * errors come out in one deterministic order (I6).
  */
@@ -565,7 +565,10 @@ function checkStep(
   for (const field of fieldsOf(step)) {
     const fieldState = state.fields[field.key]
     if (fieldState === undefined || fieldState.skipped) continue
-    if (fieldState.visible && isCaptured.has(field.key)) {
+    // A blank is no answer (FM-4): an optional field may hold one, which also
+    // clears an earlier answer, and a required one says below that it is required.
+    const blank = isEmpty(values[field.key]) && !UNANSWERED.has(field.control)
+    if (fieldState.visible && isCaptured.has(field.key) && !blank) {
       const error = validateField(field, values[field.key])
       if (error !== undefined) errors.push(error)
     }
@@ -583,6 +586,9 @@ function checkStep(
   }
   return errors
 }
+
+/** The controls that a person does not answer with a value: a blank is refused like any other. */
+const UNANSWERED: ReadonlySet<string> = new Set(['signature', 'static'])
 
 /**
  * Whether a required field's value counts as empty (FM-4): absent, null or an

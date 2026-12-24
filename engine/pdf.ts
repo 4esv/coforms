@@ -336,8 +336,7 @@ function line(document: PDFKit.PDFDocument, text: string): void {
 
 /** The printable form of one JSON value (FM-7). */
 function valueText(value: JsonValue | undefined): string {
-  if (value === undefined) return 'not filled'
-  if (value === null) return 'null'
+  if (value === undefined || value === null) return 'not filled'
   if (typeof value === 'string') return ascii(value === '' ? '(empty)' : value)
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (Array.isArray(value)) return value.map((entry) => valueText(entry)).join(', ')

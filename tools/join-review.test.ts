@@ -128,3 +128,21 @@ test('VT-9 WF-2 an outcome that leads back is counted by its own name', () => {
     { step: 'request' },
   ])
 })
+
+test('FM-4 a blank optional answer sends and clears an earlier one, a blank required one is only required', () => {
+  const fields = [
+    { key: 'total', control: 'number', required: true },
+    { key: 'email', control: 'email' },
+    { key: 'phone', control: 'phone' },
+    { key: 'code', control: 'radio', options: ['a', 'b'] },
+    { key: 'day', control: 'date' },
+  ]
+  const at = run(form({ fields, editable: fields.map(({ key }) => key) }), step('finance'))
+  at.start({ email: 'sam@example.org', day: '2027-03-01' })
+  expect(at.submit({ total: null })).toBe('step request: total is required (FM-4)')
+  expect(at.submit({ total: 1, email: 'sam' })).toBe(
+    'step request: email must be an email address (FM-4)'
+  )
+  expect(at.submit({ total: 1, email: '', phone: '', code: null, day: null })).toBeUndefined()
+  expect(at.instance().values).toEqual({ total: 1, email: '', phone: '', code: null, day: null })
+})
