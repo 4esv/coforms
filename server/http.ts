@@ -71,6 +71,7 @@ import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
 import { flowOf, isConfigChange, timeline, timelineFor } from '../engine/timeline.js'
 import { rebindDraft } from '../engine/version.js'
+import { type BoardReader, listSubmissions, readBoardQuery, readFlowBoard } from './board.js'
 import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
@@ -999,6 +1000,35 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     return c.json({ applied: log.map((event) => event.operationId), log })
   })
 
+  // Issue #292, VT-7, VT-4, I8: where every submission stands, as a list over
+  // the flows and as the numbers of one flow (server/board.ts).
+  app.get('/api/v1/instances', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    const query = readBoardQuery((name) => c.req.query(name))
+    if ('error' in query) return c.json({ error: query.error }, 400)
+    return c.json(await listSubmissions(pool, boardReader(config, auth), query))
+  })
+
+  app.get('/api/v1/flows/:slug/board', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    const slug = c.req.param('slug')
+    const read = (await isClearedSeedRecord(pool, 'flow', slug))
+      ? undefined
+      : await readFlowBoard(pool, boardReader(config, auth), slug)
+    if (read === undefined) {
+      return c.json({ error: `there is no published flow with the slug ${slug}` }, 404)
+    }
+    if (read.readable === 0 && !mayReadBoard(read.grants, slug)) {
+      return c.json(
+        { error: `reading the board requires flow.read or instance.read on flow:${slug}` },
+        403
+      )
+    }
+    return c.json(read.board)
+  })
+
   app.get('/api/v1/instances/:instanceId', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
@@ -1725,6 +1755,20 @@ function decryptStoredRefreshToken(config: Config, stored: string | null | undef
     return decryptToken(config.session.encryptionKey, stored)
   } catch {
     return undefined
+  }
+}
+
+/** Whether a principal may see the steps of a flow that has no submission for them yet (#292, I8). */
+function mayReadBoard(grants: readonly Grant[], slug: string): boolean {
+  return mayReadFlow(grants, slug) || authorize(grants, 'instance.read', `flow:${slug}`)
+}
+
+/** Who reads the board (#292): the session's principal, now, with the directory for a missing name. */
+function boardReader(config: Config, auth: Auth): BoardReader {
+  return {
+    principal: auth.principal,
+    now: Date.now(),
+    lookup: (id) => directoryUser(config, id),
   }
 }
 
