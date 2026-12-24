@@ -125,6 +125,7 @@ import {
   signInGroups,
   useDirectoryPool,
 } from './directory.js'
+import { mountGuard } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
@@ -188,6 +189,7 @@ type Auth =
 /** Build the HTTP application for one configuration and one pool. */
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
+  mountGuard(app)
   if (isDemo(config)) useDirectoryPool(config, pool)
   // A rule that gives no answer leaves no form to show (#296): the read, the
   // PDF and the dry run name the rule. A write is refused in the engine.
@@ -1833,11 +1835,17 @@ function callbackUrl(config: Config): string {
   return `${config.publicUrl}/api/v1/auth/callback`
 }
 
-/** Only a relative path may be a return target (ID-2). */
+/**
+ * Only a path of this server may be a return target (ID-2). A browser drops a
+ * tab and resolves `.` before it follows an address, so the path is read the
+ * way a browser reads it: `/\t/host` and `/.//host` both name another host.
+ */
 function safeReturnTo(value: string | undefined): string {
-  if (value === undefined || value === '') return '/'
-  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/'
-  return value
+  const here = 'http://local.invalid'
+  if (value?.startsWith('/') !== true || !URL.canParse(value, here)) return '/'
+  const url = new URL(value, here)
+  if (url.origin !== here || url.pathname.startsWith('//')) return '/'
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 /** The SHA-256 of an access token, so the session stores no token (ADR 0012). */
