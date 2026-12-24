@@ -57,3 +57,8 @@ export { unavailable as chmodSync, unavailable as mkdirSync, unavailable as writ
 
 /** `static.ts`: the page brings the interface itself. */
 export function mountInterface(): void {}
+
+/** `sql.ts`: a page opens no connection to a database, so a SQL connector fails and says why. */
+export async function runSql(): Promise<string> {
+  return 'a page reaches no database'
+}
