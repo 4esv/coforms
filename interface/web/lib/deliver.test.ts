@@ -38,3 +38,16 @@ test('RT-4 an act that finds no server for a minute fails, and a refusal fails a
   ).rejects.toThrow('409')
   expect(calm.waits).toEqual([])
 })
+
+test('RT-4 an act waits as long as the device has no connection, and goes out when it is back', async () => {
+  let online = false
+  const line = lineOf(() => online)
+  let tries = 0
+  const answer = await deliver(() => {
+    tries += 1
+    online = tries > 5
+    return tries < 8 ? lost() : Promise.resolve('stands')
+  }, line)
+  expect(answer).toBe('stands')
+  expect(line.now()).toBeGreaterThan(5 * 60_000)
+})

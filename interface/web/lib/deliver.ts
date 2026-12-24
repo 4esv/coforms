@@ -30,17 +30,27 @@ const browser: Line = {
   now: () => performance.now(),
 }
 
-/** Send until the server answers; an answer that refuses is an answer. */
+/**
+ * Send until the server answers; an answer that refuses is an answer. Only the
+ * time with a connection counts: a device without one waits for it, because "the
+ * server cannot be reached" would be wrong again the moment that it is back.
+ */
 export async function deliver<T>(send: () => Promise<T>, line: Line = browser): Promise<T> {
-  const until = line.now() + PATIENCE_MS
+  let until = line.now() + PATIENCE_MS
   for (let turn = 0; ; turn += 1) {
     try {
       return await send()
     } catch (error: unknown) {
       const left = until - line.now()
-      if (problemOf(error).kind !== 'offline' || left <= 0) throw error
+      if (problemOf(error).kind !== 'offline') throw error
+      if (!line.online()) {
+        await line.wait(PATIENCE_MS)
+        until = line.now() + PATIENCE_MS
+        continue
+      }
+      if (left <= 0) throw error
       const pause = PAUSES_MS[Math.min(turn, PAUSES_MS.length - 1)] ?? 0
-      await line.wait(Math.min(left, line.online() ? pause : left))
+      await line.wait(Math.min(left, pause))
     }
   }
 }
