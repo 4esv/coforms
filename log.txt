@@ -1,0 +1,34 @@
+build 0  12.33 kB
+interface/dist/assets/RequestView-Rf8PuB4m.js                         59.03 kB │ gzip:  18.76 kB
+interface/dist/assets/index-BkL_SYuf.js                               64.87 kB │ gzip:  19.78 kB
+interface/dist/assets/library-MgG9jCca.js                          1,593.42 kB │ gzip: 520.19 kB
+
+[32m✓ built in 838ms[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 0/?flow=conflict-disclosure
+  Contract review http://localhost:8090/?flow=contract-review
+  Facilities work request http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+49 people
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/sign-in?returnTo=%2Fclassic%2F%3Fforms%3D1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+g r leads to http://localhost:8090/requests dialogs 0
+g i leads to http://localhost:8090/inbox?request=4b6b74b5-eb8a-4265-8280-be34181b6467
+r opens 1 dialog
+menu leads to http://localhost:8090/requests/dc522194-0c8d-4fd8-892b-ed3685bcc89d
+console http://localhost:8090/sign-in Failed to load resource: the server responded with a status of 401 (Unauthorized)
+sign out leads to http://localhost:8090/sign-in Choose a person
+http://localhost:8091/sign-in?returnTo=%2Finbox
+key leads to http://localhost:8091/sign-in?returnTo=%2Finbox Choose a person
+then http://localhost:8091/inbox?request=f48a67aa-3f14-4526-9166-dd49dca93144
+http://localhost:8091/sign-in?returnTo=%2Finbox
+key leads to http://localhost:8091/sign-in?returnTo=%2Finbox Choose a person
+then http://localhost:8091/inbox
+done
