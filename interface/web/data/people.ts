@@ -89,6 +89,9 @@ async function readForms(): Promise<readonly FormRead[]> {
   return read.flat()
 }
 
+/** The forms that the reader may open, by slug; the list of requests shares the read. */
+export const useForms = () => useQuery(['forms'], listFlows, { staleMs: 60_000 })
+
 /** The published forms with their steps: what "Used in" and "Check access" need. */
 export const useFormSteps = (on = true): Query<readonly FormRead[]> =>
   useQuery(on ? ['forms', 'steps'] : null, readForms, { staleMs: 120_000 })
