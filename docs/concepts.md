@@ -34,7 +34,7 @@ The page of a submission shows its number, the sheets with who did what, and a *
 
 ## Scopes say who may do what
 
-What a person may do comes from **grants** alone. A grant gives a **principal** (a user, a group or a team) a set of **scopes** on a **resource**. A resource is the organization (`org`), a flow (`flow:course-overload`) or a step of a flow (`flow:course-overload/step:registrar`).
+What a person may do comes from **grants** alone. A grant gives a **principal** (a user, a group or a team) a set of **scopes** on a **resource**. A resource is the organization (`org`), a flow (`flow:travel-request`) or a step of a flow (`flow:travel-request/step:finance`).
 
 | Scope | Allows |
 |---|---|

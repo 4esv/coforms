@@ -30,7 +30,7 @@ If you may not start a flow, the server refuses the start and the page shows the
 
 <picture>
   <source srcset="assets/task-dark.webp" media="(prefers-color-scheme: dark)">
-  <img src="assets/task-light.webp" alt="A travel request as the finance officer sees it on a desktop. The request and the manager sheets are done, and the finance sheet is open with the values of the form." width="1200" height="780">
+  <img src="assets/task-light.webp" alt="A travel request as the finance officer sees it on a desktop. The request and the manager sheets are done, and the finance sheet is open with the values of the form." width="1360" height="860">
 </picture>
 
 On a task page, **Claim** makes you the holder. The form of the step shows the fields the step makes visible, with the editable ones open. The outcome buttons are the outcomes your scopes allow: with only `step.outcome:send_back` on a step you see only Send back, and an API request to approve answers 403.
