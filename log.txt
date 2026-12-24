@@ -1,0 +1,32 @@
+build 0 00 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 low=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+slow GET /api/v1/instances?state=draft&starter=me&limit=1
+slow GET /api/v1/instances?limit=1&zone=America%2FNew_York
+slow GET /api/v1/instances?starter=me&limit=1&zone=America%2FNew_York
+slow GET /api/v1/instances?limit=1&assignee=me&zone=America%2FNew_York
+slow GET /api/v1/instances?sort=updated&limit=50&order=desc&zone=America%2FNew_York
+fail GET /api/v1/instances?state=draft&starter=me&limit=1
+console http://localhost:8090/requests?status=done Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+fail GET /api/v1/instances?limit=1&zone=America%2FNew_York
+fail GET /api/v1/instances?starter=me&limit=1&zone=America%2FNew_York
+fail GET /api/v1/instances?limit=1&assignee=me&zone=America%2FNew_York
+fail GET /api/v1/instances?state=done&sort=updated&limit=50&order=desc&zone=America%2FNew_York
+console http://localhost:8090/requests?status=done Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+console http://localhost:8090/requests?status=done Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+console http://localhost:8090/requests?status=done Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+console http://localhost:8090/requests?status=done Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+long GET /api/v1/instances?state=draft&starter=me&limit=1
+long GET /api/v1/instances?limit=1&zone=America%2FNew_York
+long GET /api/v1/instances?starter=me&limit=1&zone=America%2FNew_York
+long GET /api/v1/instances?limit=1&assignee=me&zone=America%2FNew_York
+long GET /api/v1/instances?sort=updated&limit=50&order=desc&zone=America%2FNew_York
+cut s3-state-long.jpg {"Select all rows":18,"Sort ascendingNumber":18,"Sort ascendingSubject":18,"Sort ascendingForm":6,"Sort ascendingStatus":1}
+cut s4-state-long-wide.jpg {"Select all rows":18,"Sort ascendingNumber":18,"Sort ascendingSubject":18,"Sort ascendingForm":6,"Sort ascendingRequester":6,"Sort ascendingStatus":1,"Sort ascendingAssigned to":4}
+done
