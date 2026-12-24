@@ -2499,13 +2499,21 @@ a.sub-row:hover {
   margin: 0;
 }
 
-.signature-modes,
-.signature-tools {
+.signature-pad {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.signature-modes {
   display: flex;
   gap: 8px;
 }
 
+.signature-modes .btn {
+  padding-inline: 12px;
+}
+
 .signature-tools {
+  display: flex;
   margin-left: auto;
 }
 
@@ -2555,7 +2563,9 @@ a.sub-row:hover {
   overflow-wrap: anywhere;
 }
 
-input.signature-name {
+.signature-pad input.signature-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
   width: 100%;
   max-width: 480px;
   min-height: 60px;
