@@ -1,0 +1,13 @@
+send-assignment: Approval needed: REQ-1323 Records Specialist, due Jan 4
+send-reassigned: Assigned to you: REQ-1307 Confocal microscope service contract, due Jan 4
+send-sent-back: Returned for changes: REQ-1307 Confocal microscope service contract, due Jan 4
+send-ended: Rejected: REQ-1307 Confocal microscope service contract
+send-completed: Completed: REQ-1307 Confocal microscope service contract
+send-takeover: Taken over: REQ-1307 Confocal microscope service contract
+send-withdrawn-cancelled: Withdrawn: REQ-1323 Records Specialist
+send-undone: Undone: REQ-1307 Confocal microscope service contract
+send-reminder: Reminder: REQ-1323 Records Specialist, due Jan 4
+send-escalation: Overdue: REQ-1323 Records Specialist, due Dec 24
+send-unroutable: No assignee: REQ-1323 Records Specialist
+send-mention: Rebecca Stein mentioned you: REQ-1323 Records Specialist
+long: Assigned to you: REQ-1323 Confocal microscope service contract with a subject that is as long as…, due Jan 2
