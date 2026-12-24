@@ -9,7 +9,7 @@
 // directory and the given time, writes no event and sends nothing (A6).
 
 import type { ConditionData } from './condition.js'
-import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import type { FlowDefinition } from './definition.js'
 import { type GroupCompletion, isShort, openRound, pendingOf, requiredOf } from './group.js'
 import type { Assignee } from './instance.js'
 import type { ActorId } from './operation.js'
@@ -17,7 +17,7 @@ import type { OutboxEntry } from './outbox.js'
 import { type ScheduledTimer, timerEntriesFor, timersOfStep } from './reminders.js'
 import { resolveAssignees, type TargetResolver } from './routing.js'
 import { assignmentEmails } from './submission.js'
-import { isStepSkipped, type SkippedStep } from './workflow.js'
+import { type OutcomeRoute, outcomeRoutes, type SkippedStep, walk } from './workflow.js'
 
 /** What a dry run needs (DR-1): the definition, the data, who runs it, the directory and the clock. */
 export type DryRunOptions = {
@@ -56,6 +56,8 @@ export type DryRunResult = {
   readonly timers: readonly DryRunTimer[]
   /** The policy of each active group step (AS-7); absent when the flow has none. */
   readonly completions?: readonly DryRunCompletion[]
+  /** Where each outcome of each active step leads (WF-2, ADR 0018); absent when no step lists one. */
+  readonly outcomes?: readonly OutcomeRoute[]
 }
 
 /** The policy of one group step in a dry run, and who must decide (AS-7, I7). */
@@ -69,22 +71,10 @@ export type DryRunCompletion = {
   readonly unroutable: boolean
 }
 
-/** The value of a field as a condition reads it. */
-function dataOf(values: ConditionData): Record<string, JsonValue> {
-  return values as Record<string, JsonValue>
-}
-
 export function dryRun(options: DryRunOptions): DryRunResult {
   const { definition, data, resolve } = options
-  const active: FlowStep[] = []
-  const skipped: SkippedStep[] = []
-  for (const step of definition.steps) {
-    if (step.skipWhen !== undefined && isStepSkipped(step, dataOf(data))) {
-      skipped.push({ step: step.key, condition: step.skipWhen })
-      continue
-    }
-    active.push(step)
-  }
+  const { active, skipped } = walk(definition, data)
+  const outcomes = outcomeRoutes(definition, active, data)
   const assignees = active.flatMap((step) => resolveAssignees(step, resolve))
   const rounds = active.flatMap((step) => {
     const round = openRound(step, assignees, 0)
@@ -121,6 +111,7 @@ export function dryRun(options: DryRunOptions): DryRunResult {
     ...(next === undefined ? {} : { next: next.key }),
     intents,
     timers,
+    ...(outcomes.length === 0 ? {} : { outcomes }),
     ...(rounds.length === 0
       ? {}
       : {

@@ -11,6 +11,7 @@ import {
   type ActionResult,
   type CompletionContext,
   closeStep,
+  commentRefusal,
   DRAFT_REFUSAL,
   stepResource,
 } from './action.js'
@@ -30,7 +31,8 @@ import type { Instance } from './instance.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
 import { alertOwner, UNROUTABLE_QUEUE } from './routing.js'
-import { SEND_BACK_OUTCOME } from './sendBack.js'
+import { moveBack, SEND_BACK_OUTCOME } from './sendBack.js'
+import { destinationOf } from './transitions.js'
 import { routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a decision that leaves the step open (AS-7). */
@@ -84,11 +86,19 @@ export function decide(
   }
   const said = comment?.trim()
   const note: { comment?: string } = said === undefined || said === '' ? {} : { comment: said }
+  const unexplained = commentRefusal(context.definition, step, outcome, said ?? '')
+  if (unexplained !== undefined) return refuse(unexplained)
+  const destination = destinationOf(context.definition, step, outcome)
+  if (outcome !== round.approves && destination.kind === 'back') {
+    const to = destination.step.key
+    const moved = moveBack(instance, step, actor, outcome, to, said ?? '', context, deps)
+    return { accepted: true, ...moved }
+  }
   const at = deps.clock()
   const decision: Decision = { actor, outcome, ...note, at }
   const decided = withDecision(round, decision)
   if (outcome !== round.approves || isMet(decided)) {
-    const routing = routeOrRefusal(context.definition, step, instance.values ?? {})
+    const routing = routeOrRefusal(context.definition, step, instance.values ?? {}, outcome)
     if ('refusal' in routing) return refuse(routing.refusal)
     const extra = { ...(said ? { comment: said } : {}), decision: true }
     const closed = closeStep(instance, step, actor, outcome, {}, context, deps, extra, decision)
@@ -157,7 +167,8 @@ export function removeDecider(
   if (!isMet(left)) return { instance: removed, operations: [operation] }
   // A skip condition that gives no answer keeps the step open; the next
   // decision names the rule (#296).
-  if ('refusal' in routeOrRefusal(context.definition, step, removed.values ?? {})) {
+  const { definition } = context
+  if ('refusal' in routeOrRefusal(definition, step, removed.values ?? {}, round.approves)) {
     return { instance: removed, operations: [operation] }
   }
   const closed = closeStep(removed, step, actor, round.approves, {}, context, deps, {

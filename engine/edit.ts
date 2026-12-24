@@ -16,6 +16,7 @@
 // takeover and a flow setting are structural.
 
 import type { Field, FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import { transitionOf } from './transitions.js'
 
 /** The two classes of a definition change (DF-5, D2). */
 export type ChangeClass = 'edit' | 'structural'
@@ -123,7 +124,8 @@ function classifySteps(
 /**
  * Classify the change within one shared step: its targets, its outcomes, its
  * condition, its form (flat fields or sections), its visibility and
- * editability, its rules, its completion policy, its takeover and its timers.
+ * editability, its rules, its completion policy, its
+ * takeover, its timers and where its outcomes lead.
  */
 function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionChange[] {
   const path = `/steps/${next.key}`
@@ -165,6 +167,20 @@ function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionCh
         `the ${setting} of step ${next.key}`,
         previous[setting] as JsonValue | undefined,
         next[setting] as JsonValue | undefined
+      )
+    )
+  }
+  const outcomes = new Set([
+    ...Object.keys(previous.transitions ?? {}),
+    ...Object.keys(next.transitions ?? {}),
+  ])
+  for (const outcome of outcomes) {
+    changes.push(
+      ...classifyValue(
+        `${path}/transitions/${outcome}`,
+        `where the outcome ${outcome} of step ${next.key} leads`,
+        transitionOf(previous, outcome),
+        transitionOf(next, outcome)
       )
     )
   }

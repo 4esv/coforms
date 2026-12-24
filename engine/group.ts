@@ -10,6 +10,7 @@
 import type { FlowStep, StepCompletion } from './definition.js'
 import type { Assignee, Instance } from './instance.js'
 import type { ActorId } from './operation.js'
+import { mainOutcome } from './transitions.js'
 
 /** The policy of a group step (AS-7). A step that its first claimant completes has none. */
 export type GroupCompletion = Exclude<StepCompletion, 'first'>
@@ -43,8 +44,7 @@ export function groupCompletionOf(step: FlowStep | undefined): GroupCompletion |
 
 /** The outcome that approves (ADR 0017): `approve` when the step lists it, else the first one listed. */
 export function approvingOutcome(step: FlowStep): string {
-  const outcomes = step.outcomes ?? []
-  return outcomes.includes('approve') ? 'approve' : (outcomes[0] ?? 'approve')
+  return mainOutcome(step)
 }
 
 /** The people that the targets of one step resolved to, each once, in resolution order. */

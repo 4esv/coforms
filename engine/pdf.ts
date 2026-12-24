@@ -108,8 +108,16 @@ function writeHeader(document: PDFKit.PDFDocument, input: InstancePdfInput): voi
   line(document, `Date: ${dateText(input.now)}`)
   line(
     document,
-    `Status: ${input.view.status.state} (step ${input.view.status.step} of ${input.view.status.totalSteps})`
+    `Status: ${input.view.status.result ?? input.view.status.state} (step ${input.view.status.step} of ${input.view.status.totalSteps})`
   )
+  const { ended } = input.view
+  if (ended !== undefined) {
+    line(
+      document,
+      `Ended by: ${ended.by ?? 'unknown'} at ${ended.step}, ${timestampText(ended.at)}`
+    )
+    if (ended.comment !== undefined) line(document, `Comment: ${ended.comment}`)
+  }
   document.moveDown(0.75)
 }
 
@@ -172,6 +180,7 @@ function writeTrackerStep(document: PDFKit.PDFDocument, step: TrackerStep): void
   if (step.condition !== undefined) {
     line(document, `  Skipped when: ${conditionText(step.condition)}`)
   }
+  if (step.outcome !== undefined) line(document, `  Passed over by: ${step.outcome}`)
   if (step.comment !== undefined) line(document, `  Comment: ${ascii(step.comment)}`)
   if (step.decisions !== undefined && step.required !== undefined) {
     // The decisions of a group step (AS-7), each with its author.
@@ -198,6 +207,7 @@ function writeTimelineEntry(document: PDFKit.PDFDocument, entry: TimelineEntry):
     .text(`${timestampText(entry.at)} ${entry.type}${who}${step}`)
   document.fontSize(BODY_SIZE).fillColor('#333333')
   if (entry.outcome !== undefined) line(document, `  Outcome: ${ascii(entry.outcome)}`)
+  if (entry.result !== undefined) line(document, `  Result: ${entry.result}`)
   if (entry.comment !== undefined) line(document, `  Comment: ${ascii(entry.comment)}`)
   if (entry.call !== undefined) {
     line(
