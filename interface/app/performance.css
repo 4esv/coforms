@@ -1,0 +1,379 @@
+/* VT-9: a form over time (pages/performance.ts). The colours are the sheets of
+   the steps and ink; app.css holds the tokens. A pale field is a sheet that
+   waits, and its deep edge colour is a sheet that someone works on. */
+
+.perf {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  max-width: 1000px;
+}
+
+.perf[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.perf-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.perf-main,
+.perf-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.perf-main {
+  gap: 10px;
+}
+
+.perf-section {
+  margin-top: 22px;
+}
+
+.perf :is(h2, h3, p, ol, ul, dl, dd) {
+  margin: 0;
+}
+
+.perf :is(ol, ul, dl) {
+  padding: 0;
+  list-style: none;
+}
+
+.perf-finding {
+  max-width: 30em;
+  font-size: var(--large);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* The route: one bar, a segment for each step, as long as a typical pass. */
+.perf-route {
+  display: grid;
+  gap: 4px;
+}
+
+.perf-bar {
+  display: flex;
+  gap: 2px;
+  height: 40px;
+}
+
+.perf-part {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.perf-part > i {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.perf-waits {
+  background: var(--ply, var(--ply-1));
+  border: 1px solid var(--edge, var(--edge-1));
+}
+
+.perf-works {
+  background: var(--edge, var(--edge-1));
+}
+
+.perf-part > .perf-works {
+  min-width: 3px;
+}
+
+/* A size from a few passes is only an impression, so its field is striped. */
+.perf-few,
+.perf-part[data-few] > .perf-waits {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ply, var(--ply-1)) 0 5px,
+    var(--paper) 5px 8px
+  );
+}
+
+.perf-few {
+  border: 1px solid var(--edge, var(--edge-1));
+}
+
+.perf-name {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  padding-inline: 8px;
+  overflow: hidden;
+  font-size: var(--small);
+  line-height: 40px;
+  white-space: nowrap;
+}
+
+.perf-part[data-few] .perf-name > * {
+  align-self: start;
+}
+
+.perf-axis {
+  position: relative;
+  height: 24px;
+  overflow: hidden;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.perf-axis span {
+  position: absolute;
+  top: 0;
+  padding: 4px 0 0 4px;
+  white-space: nowrap;
+  border-left: 1px solid var(--line-strong);
+}
+
+.perf-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.perf-key > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.perf-key i {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+/* One row for each step: its times, and beside them what people chose. */
+.perf-step {
+  display: grid;
+  gap: 10px 32px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.perf-steps {
+  border-bottom: 1px solid var(--line);
+}
+
+.perf-times {
+  display: grid;
+  gap: 1px;
+}
+
+.perf-times h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+.perf-sheet {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: var(--small);
+  font-weight: 600;
+  background: var(--ply);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+}
+
+.perf-outcomes {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: var(--small);
+}
+
+.perf-outcomes > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.perf-outcomes dt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perf-outcomes dd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.perf-track {
+  flex: 1;
+  max-width: 220px;
+}
+
+.perf-track > i {
+  display: block;
+  min-width: 4px;
+  height: 14px;
+  background: var(--ply);
+  border: 1px solid var(--edge);
+  border-radius: 0 3px 3px 0;
+}
+
+.perf-outcomes b {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The weeks: a pair of columns for each, on a scale of whole submissions. */
+.perf-chart {
+  position: relative;
+  padding-left: 28px;
+  margin-top: 8px;
+}
+
+.perf-grid {
+  position: absolute;
+  inset: 0 0 24px 28px;
+}
+
+.perf-grid span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  line-height: 0;
+  color: var(--muted);
+  text-indent: -24px;
+  border-top: 1px solid var(--line);
+}
+
+.perf-columns {
+  position: relative;
+  display: flex;
+  height: 184px;
+  overflow-x: auto;
+}
+
+.perf-columns > li {
+  display: grid;
+  flex: 1 0 16px;
+  grid-template-rows: minmax(0, 1fr) 24px;
+  min-width: 0;
+}
+
+.perf-pair {
+  display: flex;
+  gap: 2px;
+  align-items: end;
+  justify-content: center;
+  padding-inline: 3px;
+}
+
+.perf-pair > i {
+  flex: 0 1 16px;
+  border-radius: 3px 3px 0 0;
+}
+
+.perf-sent {
+  background: var(--line-strong);
+}
+
+.perf-done {
+  background: var(--ink);
+}
+
+.perf-week {
+  overflow: visible;
+  font-size: var(--small);
+  line-height: 24px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.perf-people {
+  display: grid;
+  gap: 0 32px;
+}
+
+.perf-people > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.perf-table > summary {
+  min-height: 44px;
+  font-weight: 550;
+  line-height: 44px;
+  color: var(--action);
+  cursor: pointer;
+}
+
+.perf-numbers {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.perf-scroll {
+  overflow-x: auto;
+}
+
+.perf-scroll caption {
+  padding-bottom: 6px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.perf-scroll :is(th, td) {
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.perf-scroll td {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 700px) {
+  .perf-tools {
+    display: flex;
+  }
+
+  .perf-tools > select {
+    width: auto;
+    min-width: 170px;
+  }
+
+  .perf-tools > .btn {
+    margin-left: auto;
+  }
+
+  .perf-step {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .perf-people {
+    grid-template-columns: 1fr 1fr;
+  }
+}
