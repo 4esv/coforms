@@ -5,6 +5,12 @@
 
 import { configType } from './config.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
+import {
+  checkTransitions,
+  readTransitions,
+  type Transition,
+  type Transitions,
+} from './transitions.js'
 
 /**
  * One integer `schemaVersion` of the flow definition format (DF-1, MVP.md
@@ -168,6 +174,11 @@ export type FlowStep = {
    * `first`: the person who claims the task (AS-2).
    */
   readonly completion?: StepCompletion
+  /**
+   * Where each outcome leads (WF-2, ADR 0018). An outcome with no entry goes
+   * to the next step.
+   */
+  readonly transitions?: Transitions
   /**
    * When an assignee may take over a claimed task (AS-3, S10): `always` at
    * once, `after-idle` after `idleMinutes` since the claim, or `never`. An
@@ -362,6 +373,7 @@ function readV2Definition(body: unknown): FlowDefinition {
     steps: readonly FlowStep[]
   } = { schemaVersion: SCHEMA_VERSION, steps: body.steps.map(readV2Step) }
   refuseGroupRequest(definition.steps[0])
+  checkTransitions(definition.steps)
   const anonymous = readAnonymous(body.anonymous)
   if (anonymous !== undefined) definition.anonymous = anonymous
   const undoHours = readUndoHours(body.undoHours)
@@ -500,6 +512,7 @@ function readV2Step(body: unknown): FlowStep {
     editable?: readonly string[]
     outcomes?: readonly string[]
     completion?: StepCompletion
+    transitions?: Transitions
     takeover?: TakeoverSetting
     idleMinutes?: number
     reminderMinutes?: number
@@ -527,6 +540,8 @@ function readV2Step(body: unknown): FlowStep {
   if (outcomes !== undefined) step.outcomes = outcomes
   const completion = readCompletion(body.completion, body.key, editable)
   if (completion !== undefined) step.completion = completion
+  const transitions = readTransitions(body.transitions, body.key, outcomes)
+  if (transitions !== undefined) step.transitions = transitions
   const takeover = readTakeover(body.takeover)
   if (takeover !== undefined) step.takeover = takeover
   const idleMinutes = readIdleMinutes(body.idleMinutes)
@@ -874,8 +889,8 @@ function canonicalDefinition(definition: FlowDefinition): JsonValue {
 
 /**
  * The canonical value of one step: key, targets, then the optional flat
- * fields, sections, visible and editable keys, outcomes, completion policy, takeover setting,
- * idle period, reminder interval, deadline, escalation targets, skip
+ * fields, sections, visible and editable keys, outcomes, completion policy,
+ * transitions in the order of the outcomes, takeover setting, idle period, reminder interval, deadline, escalation targets, skip
  * condition and rules.
  */
 function canonicalStep(step: FlowStep): JsonValue {
@@ -892,6 +907,7 @@ function canonicalStep(step: FlowStep): JsonValue {
     canonical.completion =
       typeof step.completion === 'string' ? step.completion : { count: step.completion.count }
   }
+  if (step.transitions !== undefined) canonical.transitions = canonicalTransitions(step)
   if (step.takeover !== undefined) canonical.takeover = step.takeover
   if (step.idleMinutes !== undefined) canonical.idleMinutes = step.idleMinutes
   if (step.reminderMinutes !== undefined) canonical.reminderMinutes = step.reminderMinutes
@@ -902,6 +918,19 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.skipWhen !== undefined) canonical.skipWhen = canonicalJson(step.skipWhen)
   if (step.rules !== undefined) canonical.rules = step.rules.map(canonicalRule)
   return canonical
+}
+
+/** The canonical transitions of a step (WF-2): in the order of its outcomes, each with its comment last. */
+function canonicalTransitions(step: FlowStep): JsonValue {
+  const { transitions = {}, outcomes = [] } = step
+  const position = (outcome: string) => outcomes.indexOf(outcome)
+  const entries = Object.entries(transitions).sort(([a], [b]) => position(a) - position(b))
+  return Object.fromEntries(
+    entries.map(([outcome, { comment, ...leads }]: [string, Transition]) => [
+      outcome,
+      { ...leads, ...(comment === undefined ? {} : { comment }) },
+    ])
+  )
 }
 
 /** The canonical value of one section: key, fields, then the optional collapsed setting (FM-1). */

@@ -44,6 +44,8 @@ export type CompletionIntent = {
     readonly version: number
     readonly outcome: string
     readonly values: Readonly<Record<string, JsonValue>>
+    /** Why the actor chose the outcome (WF-2, ADR 0018). */
+    readonly comment?: string
   }
 }
 
@@ -111,7 +113,8 @@ export function resolveCompletion(
     // rather than overwriting a newer decision.
     intent.payload.version,
     { flow: instance.flow, definition: published.definition, grants, resolve, owner },
-    { clock: () => intent.at, ids: () => intent.id }
+    { clock: () => intent.at, ids: () => intent.id },
+    intent.payload.comment
   )
   if (!result.accepted || result.operation === undefined) {
     throw new CompletionRefused(result.reason ?? 'the completion was refused', result.errors ?? [])
@@ -152,6 +155,10 @@ function asCompletionIntent(value: unknown): CompletionIntent | undefined {
   if (typeof values !== 'object' || values === null || Array.isArray(values)) {
     throw new Error('intent: the values must be an object (FM-7)')
   }
+  const { comment } = change
+  if (comment !== undefined && typeof comment !== 'string') {
+    throw new Error('intent: the comment must be a string (WF-2)')
+  }
   return {
     id: candidate.id,
     type: STEP_COMPLETED,
@@ -162,6 +169,7 @@ function asCompletionIntent(value: unknown): CompletionIntent | undefined {
       version: change.version,
       outcome: change.outcome,
       values: values as Readonly<Record<string, JsonValue>>,
+      ...(comment === undefined ? {} : { comment }),
     },
   }
 }

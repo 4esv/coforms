@@ -14,6 +14,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   expect(catalog.map((template) => template.effect).sort()).toEqual(
     [
       'send-assignment',
+      'send-ended',
       'send-escalation',
       'send-reminder',
       'send-sent-back',

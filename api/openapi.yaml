@@ -2267,6 +2267,13 @@ components:
                 (FM-7). The engine refuses a key the current step does not
                 make editable (FM-3, FM-4).
               additionalProperties: true
+            comment:
+              type: string
+              description: >-
+                Why the actor chose the outcome (WF-2, ADR 0018). The engine
+                refuses an outcome that needs one without it: the step
+                requires it, or the outcome leads to an earlier step, which
+                the server records as a `step.sent-back@1`.
     SendBackIntent:
       type: object
       description: >-
@@ -2669,6 +2676,11 @@ components:
           description: >-
             The outcome of a completion or of a decision on a group step
             (WF-2, AS-7).
+        result:
+          type: string
+          description: >-
+            The result, when the outcome ended the instance (ADR 0018), for
+            example `rejected`.
         comment:
           type: string
           description: >-
@@ -2733,8 +2745,8 @@ components:
         step:
           type: integer
           description: >-
-            The 1-based position of the active step in the
-            definition (VT-1).
+            The 1-based position of the active step in the definition (VT-1),
+            or of the step whose outcome ended the instance (ADR 0018).
         totalSteps:
           type: integer
           description: >-
@@ -2752,6 +2764,12 @@ components:
             The state in plain language (VT-2, S14). A draft is an instance
             its starter has not submitted (ADR 0014).
           enum: [draft, waiting, in-progress, done, withdrawn, cancelled]
+        result:
+          type: string
+          description: >-
+            The result of the outcome that ended the instance (WF-2, ADR
+            0018). `rejected` is a refusal; any other word is the flow's own.
+            Absent when the instance runs or completed its last step.
         queue:
           type: string
           description: >-
@@ -2760,20 +2778,70 @@ components:
         skipped:
           type: array
           description: >-
-            The steps that a condition skipped, with the condition that
-            skipped them (S05).
+            The steps that a condition skipped (S05) or that an outcome passed
+            over (WF-2).
           items:
             type: object
             description: >-
-              One skipped step and the JSON Logic condition that
-              skipped it (S05, FM-5).
-            required: [step, condition]
+              One step that the route left out, with either the JSON Logic
+              condition that skipped it or the outcome that named a later step.
+            required: [step]
             properties:
               step:
                 type: string
               condition:
                 description: >-
                   The JSON Logic condition that skipped the step (FM-5).
+              outcome:
+                type: string
+                description: The outcome that passed over the step (ADR 0018).
+    Transitions:
+      type: object
+      description: >-
+        Where the outcomes of a step lead (WF-2, ADR 0018), by outcome. An
+        outcome with no entry goes to the next step.
+      additionalProperties:
+        $ref: '#/components/schemas/Transition'
+    Transition:
+      type: object
+      description: Where one outcome leads. Exactly one of `next`, `to` and `end` is present.
+      additionalProperties: false
+      properties:
+        next:
+          type: boolean
+          enum: [true]
+          description: The next step, said on purpose.
+        to:
+          type: string
+          description: The key of a later step, or of an earlier one, which makes the outcome a send back (WF-3).
+        end:
+          type: string
+          description: The result of the instance, which ends at once.
+        comment:
+          type: string
+          enum: [required]
+          description: The person who chooses the outcome must say why.
+    Ending:
+      type: object
+      description: >-
+        How an outcome ended an instance (WF-2, ADR 0018). Everyone who may
+        read the instance reads the comment.
+      required: [result, step, outcome, at]
+      properties:
+        result:
+          type: string
+        step:
+          type: string
+          description: The step that the outcome was chosen on.
+        outcome:
+          type: string
+        by:
+          $ref: '#/components/schemas/ActorId'
+        at:
+          type: integer
+          description: Milliseconds since the epoch.
+        comment:
+          type: string
     InstanceView:
       type: object
       description: >-
@@ -2819,6 +2887,8 @@ components:
             refused at once.
         status:
           $ref: '#/components/schemas/Status'
+        ended:
+          $ref: '#/components/schemas/Ending'
         tracker:
           type: array
           description: >-
@@ -2890,6 +2960,8 @@ components:
             alone, so a reviewer with `send_back` only sees Send back.
           items:
             type: string
+        transitions:
+          $ref: '#/components/schemas/Transitions'
         previousSteps:
           type: array
           description: >-
@@ -3093,6 +3165,11 @@ components:
           description: >-
             The JSON Logic condition that skipped the step (S05, WF-1); the
             VT-2 reason. It is absent for a step that was not skipped.
+        outcome:
+          type: string
+          description: >-
+            The outcome that passed over the step on the way to a later one
+            (WF-2, ADR 0018); a skipped step has this or `condition`.
         comment:
           type: string
           description: >-
@@ -3805,6 +3882,34 @@ components:
             The policy of each active group step and who must decide (AS-7).
           items:
             $ref: '#/components/schemas/DryRunCompletion'
+        outcomes:
+          type: array
+          description: >-
+            Where each outcome of each active step leads with this data (WF-2,
+            ADR 0018). `send_back` is absent, because the person names its step.
+          items:
+            $ref: '#/components/schemas/DryRunOutcome'
+    DryRunOutcome:
+      type: object
+      description: >-
+        Where one outcome leads: to the step `to`, or to an end. `end` is the
+        result, or `done` when the outcome completes the last step.
+      required: [step, outcome]
+      properties:
+        step:
+          type: string
+        outcome:
+          type: string
+        to:
+          type: string
+        back:
+          type: boolean
+          description: Whether `to` is an earlier step, so the outcome is a send back (WF-3).
+        end:
+          type: string
+        comment:
+          type: string
+          enum: [required]
     DryRunCompletion:
       type: object
       description: >-
@@ -3842,12 +3947,15 @@ components:
             $ref: '#/components/schemas/DryRunSkipped'
     DryRunSkipped:
       type: object
-      required: [step, condition]
+      required: [step]
       properties:
         step:
           type: string
         condition:
           description: The JSON expression that was true (FM-5).
+        outcome:
+          type: string
+          description: The outcome that passed over the step (ADR 0018).
     DryRunAssignee:
       type: object
       description: Who one active step resolves to, and through which target (S08, AS-1).
@@ -4063,8 +4171,10 @@ components:
             type: string
     SubmissionFilter:
       type: string
-      enum: [waiting, unclaimed, overdue, unroutable, done, withdrawn, cancelled, draft]
-      description: One kind of submission that the list shows (VT-7).
+      enum: [waiting, unclaimed, overdue, unroutable, done, rejected, withdrawn, cancelled, draft]
+      description: >-
+        One kind of submission that the list shows (VT-7). `rejected` is one
+        that an outcome ended as rejected (ADR 0018); `done` leaves it out.
     PersonRef:
       type: object
       description: A person, as a list shows one (ID-4).
@@ -4124,12 +4234,17 @@ components:
           type: string
           enum: [draft, waiting, in-progress, done, withdrawn, cancelled]
           description: The state of the status line (VT-2); `waiting` means nobody has opened the step.
+        result:
+          type: string
+          description: The result of the outcome that ended it (ADR 0018), for example `rejected`; absent otherwise.
         currentStep:
           type: string
           description: The key of the open step, or of the step that a close ended. Absent when done.
         stepIndex:
           type: integer
-          description: The position of that step in the definition, from 1; the last step when done.
+          description: >-
+            The position of that step in the definition, from 1. When done, the
+            step whose outcome ended it, or the last one.
         stepCount:
           type: integer
         steps:
@@ -4172,7 +4287,7 @@ components:
         The submissions of each kind under every filter but `state`. `all` is
         every one that is not a draft; `overdue`, `unclaimed` and `unroutable`
         are parts of `waiting`.
-      required: [all, waiting, unclaimed, overdue, unroutable, done, withdrawn, cancelled, draft]
+      required: [all, waiting, unclaimed, overdue, unroutable, done, rejected, withdrawn, cancelled, draft]
       properties:
         all:
           type: integer
@@ -4185,6 +4300,8 @@ components:
         unroutable:
           type: integer
         done:
+          type: integer
+        rejected:
           type: integer
         withdrawn:
           type: integer
@@ -4251,7 +4368,7 @@ components:
           enum: [overdue, slowest]
     BoardTotals:
       type: object
-      required: [waiting, overdue, doneThisWeek, done]
+      required: [waiting, overdue, doneThisWeek, done, rejected]
       properties:
         waiting:
           type: integer
@@ -4262,6 +4379,10 @@ components:
           description: How many finished in the last seven days.
         done:
           type: integer
+          description: How many finished and were not rejected.
+        rejected:
+          type: integer
+          description: How many an outcome ended as rejected (ADR 0018).
         medianMs:
           type: integer
           description: The median time from the first submit to the end.
