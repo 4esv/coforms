@@ -545,15 +545,20 @@ export function conditionText(condition: Condition, labels: ReadonlyMap<string, 
   }
 }
 
-/** The words for a TypeScript rule (#296): its label, or the first line of its source. */
-function ruleText(json: string): string | undefined {
-  let node: unknown
+/** The TypeScript rule that a JSON text holds (#296), with what else its node names. */
+export function scriptOf(json: string): (Definition & { readonly ts: string }) | undefined {
   try {
-    node = JSON.parse(json)
+    const node: unknown = JSON.parse(json)
+    return isRecord(node) && typeof node.ts === 'string' ? { ...node, ts: node.ts } : undefined
   } catch {
     return undefined
   }
-  if (!isRecord(node) || typeof node.ts !== 'string') return undefined
+}
+
+/** The words for a TypeScript rule (#296): its label, or the first line of its source. */
+function ruleText(json: string): string | undefined {
+  const node = scriptOf(json)
+  if (node === undefined) return undefined
   if (typeof node.label === 'string') return node.label
   const [first, ...rest] = node.ts.trim().split('\n')
   return rest.length === 0 ? first : `${first.trimEnd()} ...`

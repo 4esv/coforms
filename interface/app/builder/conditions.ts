@@ -12,6 +12,7 @@ import {
   type Literal,
   literalText,
   optionList,
+  scriptOf,
   splitList,
   treeOf,
 } from './model.js'
@@ -39,7 +40,9 @@ export type ConditionOptions = {
 export function renderCondition(builder: Builder, options: ConditionOptions): HTMLElement {
   const { condition, where, labels, set } = options
   const disabled = !builder.build
-  const kind = condition.kind === 'group' ? condition.op : condition.kind
+  const script = condition.kind === 'json' ? scriptOf(condition.text) : undefined
+  const kind =
+    script !== undefined ? 'ts' : condition.kind === 'group' ? condition.op : condition.kind
   return el(
     'div',
     {
@@ -59,6 +62,7 @@ export function renderCondition(builder: Builder, options: ConditionOptions): HT
           ['and', 'All of these'],
           ['or', 'Any of these'],
           ['not', 'The opposite of'],
+          ['ts', 'Written in TypeScript'],
           ['json', 'Written as JSON Logic'],
         ],
         onPick: (next) => set(conditionAs(next, condition, labels)),
@@ -67,7 +71,9 @@ export function renderCondition(builder: Builder, options: ConditionOptions): HT
     condition.kind === 'compare'
       ? renderCompare(builder, condition, options, disabled)
       : condition.kind === 'json'
-        ? renderJson(builder, condition, options)
+        ? script === undefined
+          ? renderJson(builder, condition, options)
+          : renderScript(builder, script, options)
         : condition.kind === 'not'
           ? renderCondition(builder, {
               ...options,
@@ -211,6 +217,36 @@ function renderGroup(
   )
 }
 
+/** A rule in TypeScript (#296): its source, without the JSON around it. */
+function renderScript(
+  builder: Builder,
+  script: NonNullable<ReturnType<typeof scriptOf>>,
+  options: ConditionOptions
+): HTMLElement {
+  return el(
+    'label',
+    { class: 'b-row' },
+    el('span', { class: 'b-row-label' }, 'TypeScript'),
+    el('textarea', {
+      value: script.ts,
+      rows: 5,
+      disabled: !builder.build,
+      spellcheck: false,
+      class: 'b-code',
+      dataset: { conditionScript: '', field: `${options.where}/script` },
+      onChange: (event) => {
+        const ts = (event.currentTarget as HTMLTextAreaElement).value
+        options.set({ kind: 'json', text: JSON.stringify({ ...script, ts }) })
+      },
+    }),
+    el(
+      'span',
+      { class: 'hint' },
+      'Returns true or false. “data” holds the answers, each under the name of its field.'
+    )
+  )
+}
+
 function renderJson(
   builder: Builder,
   condition: Extract<Condition, { kind: 'json' }>,
@@ -256,6 +292,7 @@ function conditionAs(
   if (kind === 'and' || kind === 'or')
     return { kind: 'group', op: kind, items: current.kind === 'group' ? current.items : [current] }
   if (kind === 'not') return { kind: 'not', item: current }
+  if (kind === 'ts') return { kind: 'json', text: JSON.stringify({ ts: 'return true' }) }
   if (kind === 'json') return { kind: 'json', text: JSON.stringify(treeOf(current)) }
   return current.kind === 'compare' ? current : defaultCondition(labels)
 }
