@@ -115,7 +115,7 @@ export default function DraftsPage(): ReactNode {
       header={
         <PageHeader
           title="Drafts"
-          description="Requests that you began. Nobody else sees them until you submit."
+          description="Requests that you began and did not submit."
           actions={
             phone ? undefined : (
               <Button
@@ -307,8 +307,8 @@ function Returned(props: { readonly row: Submission; readonly title: string }): 
           {step?.startAt === undefined ? null : (
             <>
               {note === undefined
-                ? '. Returned '
-                : `. Returned by ${nameOf(note.actor, view?.names)} `}
+                ? '. Returned on '
+                : `. Returned by ${nameOf(note.actor, view?.names)} on `}
               <When at={step.startAt} />
             </>
           )}

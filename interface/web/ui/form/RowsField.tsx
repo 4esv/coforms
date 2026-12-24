@@ -25,6 +25,7 @@ import css from './form.module.css'
 import {
   blankRow,
   columnsOf,
+  filledRows,
   labelledColumns,
   type Row,
   type RowColumn,
@@ -38,6 +39,8 @@ export interface RowsFieldProps {
   readonly value: JsonValue | undefined
   readonly onChange: (value: JsonValue | undefined) => void
   readonly error?: string | undefined
+  /** The section around it has the same title, so the label is for a screen reader only. */
+  readonly titled?: boolean
 }
 
 export function RowsField(props: RowsFieldProps): ReactNode {
@@ -46,12 +49,18 @@ export function RowsField(props: RowsFieldProps): ReactNode {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const { title } = labelledColumns(field)
-  const rows = rowsOf(props.value)
-  const columns = columnsOf(field, rows)
+  const held = rowsOf(props.value)
+  const columns = columnsOf(field, held)
+  // The first row stands ready. It is an answer only when somebody types in it.
+  const rows = held.length === 0 ? [blankRow(columns)] : held
   const totals = totalsOf(columns, rows)
 
   const write = (next: readonly Row[]): void =>
-    onChange(next.length === 0 ? undefined : (next as unknown as JsonValue))
+    onChange(
+      next.length === 0 || (next.length === 1 && filledRows(next).length === 0)
+        ? undefined
+        : (next as unknown as JsonValue)
+    )
   const focus = (row: number, column = 0): void => {
     requestAnimationFrame(() =>
       box.current?.querySelector<HTMLInputElement>(`[data-cell="${row}.${column}"] input`)?.focus()
@@ -147,6 +156,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
       label={title}
       inputID={id}
       isGroupLabel
+      isLabelHidden={props.titled === true}
       isRequired={field.required}
       isOptional={!field.required}
       statusVariant="detached"
@@ -155,9 +165,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
     >
       {/* biome-ignore lint/a11y/useSemanticElements: the shell draws the legend, so this is a group by role */}
       <div ref={box} id={id} role="group" aria-label={title} data-field={field.key}>
-        {rows.length === 0 ? (
-          <p className={css.empty}>No rows</p>
-        ) : phone ? (
+        {phone ? (
           <ol className={css.blocks}>
             {rows.map((row, at) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a row has no identity but its place
@@ -256,7 +264,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
             data-add-row={field.key}
             onClick={add}
           />
-          {totals === undefined || rows.length === 0 ? null : (
+          {totals === undefined || held.length === 0 ? null : (
             <output className={css.total} data-rows-total={field.key}>
               <span>Total of the rows</span>
               <span className="tnum">{moneyValue(totals.total)}</span>

@@ -86,7 +86,7 @@ export default function ChooseFormPage(): ReactNode {
   const group = (title: string, rows: ReactNode): ReactNode => (
     <section key={title} className={css.chooseGroup} aria-label={title}>
       <Heading level={2}>{title}</Heading>
-      <List hasDividers edge="outset" aria-label={title}>
+      <List hasDividers edge="flush" aria-label={title}>
         {rows}
       </List>
     </section>

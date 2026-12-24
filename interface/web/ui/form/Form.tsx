@@ -77,6 +77,7 @@ export function FormSections(props: FormSectionsProps): ReactNode {
             saved={props.saved?.[field.key]}
             mode={props.mode ?? 'edit'}
             names={props.names}
+            titled={section.title !== '' && labelOf(field) === section.title}
           />
           {props.under?.(field.key)}
         </div>
