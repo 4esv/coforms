@@ -11,13 +11,16 @@ import type { Hono } from 'hono'
 import type { Pool } from 'pg'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
 import type { Assignee } from '../engine/instance.js'
-import { answersText, requestNumber, requestOrdinal, subjectOf } from '../engine/request.js'
+import { requestNumber, requestOrdinal, subjectOf, subjectWords } from '../engine/request.js'
+import { fold } from '../engine/search.js'
 import { boardVersionKey, readBoardVersions } from './db.js'
 
 /** One request as the projections hold it. */
 export type RequestEntry = {
   readonly id: string
   readonly number: string
+  /** The digits of the number, for an order. */
+  readonly ordinal: number
   readonly flow: string
   readonly definitionVersion: string
   readonly starter?: string
@@ -26,9 +29,10 @@ export type RequestEntry = {
   readonly currentStep?: string
   readonly result?: string
   readonly values: Readonly<Record<string, JsonValue>>
-  /** Every answer in lower case, for a first look. It is never shown. */
-  readonly text: string
 }
+
+/** What the store knows of one person (ID-4). */
+export type Profile = { readonly id: string; readonly displayName: string; readonly email?: string }
 
 type Rows<T> = { rows: Map<string, T>; seq: number }
 
@@ -37,7 +41,12 @@ type Held = {
   /** The people that each task reached, by request and step. */
   tasks: Map<string, Map<string, readonly Assignee[]>>
   taskSeq: number
-  names: Rows<{ readonly displayName: string }>
+  names: Rows<Omit<Profile, 'id'>>
+  /** The words of each entry, as long as its row, its form and its requester keep their names. */
+  words: WeakMap<
+    RequestEntry,
+    { readonly form: string; readonly starter: string; readonly words: string }
+  >
   versions: Map<string, FlowDefinition>
   turn: Promise<unknown>
 }
@@ -49,9 +58,14 @@ export type RequestIndex = {
   /** The tasks that a request has reached, with the people of each. */
   readonly assignees: (id: string) => readonly Assignee[]
   readonly titleOf: (flow: string) => string
-  /** The fixed words that the subject of a request can have, in lower case: the form and its template. */
-  readonly wordsOf: (id: string) => string
+  /**
+   * Every word that a search can find a request by, folded, for any reader: its
+   * number, its requester and what its subject can hold. Never show it (I8).
+   */
+  readonly wordsOf: (entry: RequestEntry) => string
   readonly nameOf: (principal: string) => string | undefined
+  /** Everyone whose profile the store holds. */
+  readonly people: () => readonly Profile[]
   /** What the request is about, for one reader who may read it (I8). */
   readonly subjectFor: (reader: string, id: string) => string
 }
@@ -65,6 +79,7 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
     tasks: new Map(),
     taskSeq: -1,
     names: { rows: new Map(), seq: -1 },
+    words: new WeakMap(),
     versions: new Map(),
     turn: Promise.resolve(),
   }
@@ -80,13 +95,21 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
     all: () => rows.values(),
     assignees: (id) => [...(state.tasks.get(id)?.values() ?? [])].flat(),
     titleOf: (flow) => titles.get(flow) ?? flow,
-    wordsOf: (id) => {
-      const entry = rows.get(id)
-      if (entry === undefined) return ''
-      const version = boardVersionKey(entry.flow, entry.definitionVersion)
-      const template = state.versions.get(version)?.title ?? ''
-      return `${titles.get(entry.flow) ?? entry.flow}\n${template}`.toLowerCase()
+    wordsOf: (entry) => {
+      const form = titles.get(entry.flow) ?? entry.flow
+      const starter = state.names.rows.get(entry.starter ?? '')?.displayName ?? entry.starter ?? ''
+      const known = state.words.get(entry)
+      if (known?.form === form && known.starter === starter) return known.words
+      const definition = state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
+      const subject =
+        definition === undefined
+          ? form
+          : subjectWords({ definition, form, values: entry.values, nameOf: index.nameOf })
+      const words = fold(`${entry.number}\n${starter}\n${subject}`)
+      state.words.set(entry, { form, starter, words })
+      return words
     },
+    people: () => [...state.names.rows].map(([key, person]) => ({ id: key, ...person })),
     nameOf: (principal) => state.names.rows.get(principal)?.displayName,
     subjectFor: (reader, id) => {
       const entry = rows.get(id)
@@ -99,7 +122,7 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
         form,
         values: entry.values,
         reached: state.tasks.get(id)?.keys() ?? [],
-        nameOf: (person) => state.names.rows.get(person)?.displayName,
+        nameOf: index.nameOf,
       })
     },
   }
@@ -125,8 +148,8 @@ async function refresh(pool: Pool, state: Held): Promise<ReadonlyMap<string, str
     pool.query<{ requests: number }>('select count(*)::int as requests from instances'),
     readInstances(pool, state.requests.seq),
     readTasks(pool, state.taskSeq),
-    pool.query<{ id: string; display_name: string; seq: string }>(
-      'select id, display_name, seq from principals where seq > $1',
+    pool.query<{ id: string; display_name: string; email: string | null; seq: string }>(
+      'select id, display_name, email, seq from principals where seq > $1',
       [state.names.seq]
     ),
     pool.query<{ slug: string; title: string | null }>('select slug, title from flows'),
@@ -134,7 +157,10 @@ async function refresh(pool: Pool, state: Held): Promise<ReadonlyMap<string, str
   takeInstances(state, instances)
   takeTasks(state, tasks)
   for (const row of people.rows) {
-    state.names.rows.set(row.id, { displayName: row.display_name })
+    state.names.rows.set(row.id, {
+      displayName: row.display_name,
+      ...(row.email === null ? {} : { email: row.email }),
+    })
     state.names.seq = Math.max(state.names.seq, Number(row.seq))
   }
   // A demo that was cleared takes rows away and leaves no newer one (DE-4). An
@@ -174,6 +200,7 @@ function takeInstances(state: Held, rows: readonly InstanceRow[]): void {
     state.requests.rows.set(row.id, {
       id: row.id,
       number: row.number === null ? row.id : `REQ-${row.number}`,
+      ordinal: row.number ?? 0,
       flow: row.flow_slug,
       definitionVersion: row.definition_version,
       ...(row.starter === null ? {} : { starter: row.starter }),
@@ -182,7 +209,6 @@ function takeInstances(state: Held, rows: readonly InstanceRow[]): void {
       ...(row.current_step === null ? {} : { currentStep: row.current_step }),
       ...(row.result === null ? {} : { result: row.result }),
       values: row.values,
-      text: answersText(row.values),
     })
     state.requests.seq = Math.max(state.requests.seq, Number(row.seq))
   }

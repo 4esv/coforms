@@ -2094,6 +2094,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/search:
+    get:
+      operationId: search
+      summary: Find requests, forms and people
+      description: >-
+        At most eight results of each kind that hold every word of `q` (VT-10).
+        A request is found by its number, its subject and the name of its
+        requester, a form by its title and slug, a person by name and email. It
+        searches only what the caller may read (I8): the requests that the list
+        would show them, the forms that they may open, and people for a holder
+        of `org.grants` on the organization. The answer never says that
+        something else exists.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The words to find, at most 200 characters.
+          schema:
+            type: string
+            maxLength: 200
+        - name: kinds
+          in: query
+          required: false
+          description: A comma list of `requests`, `forms` and `people`; absent means all three.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: The results of each kind, 1 to 8.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 8
+            default: 8
+      responses:
+        '200':
+          description: What was found, the best fit first. A kind that was not asked for is empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+        '400':
+          description: The text is too long, or a kind or the limit is not one the search knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   parameters:
     CsrfToken:
@@ -5555,3 +5609,67 @@ components:
           $ref: '#/components/schemas/BoardTotals'
         bottleneck:
           $ref: '#/components/schemas/BoardBottleneck'
+    SearchResults:
+      type: object
+      required: [q, requests, forms, people]
+      properties:
+        q:
+          type: string
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/FoundRequest'
+        forms:
+          type: array
+          items:
+            $ref: '#/components/schemas/FoundForm'
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/FoundPerson'
+    FoundRequest:
+      type: object
+      required: [id, number, subject, flowSlug, flowTitle, requester, state]
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+        subject:
+          type: string
+          description: What the request is about, for this reader (ADR 0026).
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
+        requester:
+          $ref: '#/components/schemas/PersonRef'
+        state:
+          type: string
+          enum: [draft, waiting, in-progress, done, withdrawn, cancelled]
+        result:
+          type: string
+          description: The result of the outcome that ended it (ADR 0018), for example `rejected`.
+        currentStep:
+          type: string
+    FoundForm:
+      type: object
+      required: [slug, title, mayStart]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        mayStart:
+          type: boolean
+          description: Whether the caller may start a request on it now.
+    FoundPerson:
+      type: object
+      required: [id, displayName]
+      properties:
+        id:
+          $ref: '#/components/schemas/ActorId'
+        displayName:
+          type: string
+        email:
+          type: string

@@ -171,6 +171,7 @@ import {
   signInGroups,
   useDirectoryPool,
 } from './directory.js'
+import type { Door } from './door.js'
 import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
@@ -186,6 +187,7 @@ import {
   type Scope,
 } from './realtime.js'
 import { mountRequestNumbers, readNumbers, readRequests, requestId } from './requests.js'
+import { mountSearch } from './search.js'
 import { isRead, readSources, runRead } from './sources.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
@@ -1747,6 +1749,20 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     }
     return c.json(items)
   })
+
+  const door: Door = {
+    config,
+    pool,
+    enter: async (c, use) => {
+      const auth = await authenticate(c, pool, config)
+      if (auth === undefined) return { refusal: unauthorized(c) }
+      if (use === 'change' && !csrfOk(c, auth)) return { refusal: csrfRefused(c) }
+      return { caller: { principal: auth.principal } }
+    },
+    mayReadFlow,
+    body: readJsonObject,
+  }
+  mountSearch(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 

@@ -90,12 +90,22 @@ export function subjectOf(reader: ActorId, source: SubjectSource): string {
   return clip(text.replace(/\s+/g, ' ').trim(), MAX_SUBJECT)
 }
 
-/** Every answer as one text, for a first look before the rules run. It is never shown. */
-export function answersText(values: Readonly<Record<string, JsonValue>>): string {
-  return Object.values(values)
-    .map((value) => (typeof value === 'string' ? value : String(valueCell(value) ?? '')))
-    .join('\n')
-    .toLowerCase()
+/**
+ * The words that the subject of a request can have for any reader: the title of
+ * the form, the template and the raw answers that it names. It decides which
+ * requests are worth a closer look and is never shown, because it holds answers
+ * that a reader may not see (I8).
+ */
+export function subjectWords(
+  source: Pick<SubjectSource, 'definition' | 'form' | 'values' | 'nameOf'>
+) {
+  const { definition, form, values, nameOf } = source
+  const keys = definition.title === undefined ? undefined : new Set(titleKeys(definition.title))
+  const answers = definition.steps
+    .flatMap(fieldsOf)
+    .filter((field) => (keys === undefined ? isText(field) : keys.has(field.key)))
+    .map((field) => textOf(field, values[field.key], nameOf))
+  return [form, definition.title ?? '', ...answers].join('\n')
 }
 
 function isText(field: Field): boolean {

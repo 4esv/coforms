@@ -227,17 +227,11 @@ export function countRows(
   return counts as Record<BoardFilter | 'all', number>
 }
 
-/** Whether a row holds the search text: in its subject, its starter's name, its number or its id. */
-export function matchesText(
-  row: BoardRow,
-  text: string,
-  starterName: string,
-  subject = ''
-): boolean {
+/** Whether a row holds the search text: in its starter's name, its number or its id. */
+export function matchesText(row: BoardRow, text: string, starterName: string): boolean {
   const wanted = text.trim().toLowerCase()
   if (wanted === '') return true
   if (starterName.toLowerCase().includes(wanted)) return true
-  if (subject.toLowerCase().includes(wanted)) return true
   if (row.id.toLowerCase().startsWith(wanted)) return true
   // "No. 2C86EB" and "2c86eb" name the same submission.
   const number = wanted.replace(/^no\.\s*/, '')

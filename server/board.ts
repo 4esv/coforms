@@ -32,6 +32,7 @@ import type { Target } from '../engine/definition.js'
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
 import type { Log } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
+import { foldedHolds, holdsTerms, searchTerms } from '../engine/search.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
 import { type CountedInstance, unseenByInstance } from './comments.js'
 import {
@@ -47,7 +48,7 @@ import {
   readOpenTasks,
 } from './db.js'
 import { grantsFor } from './intents.js'
-import { type RequestIndex, readRequests } from './requests.js'
+import { readRequests } from './requests.js'
 
 /** Who reads the board, when, and how the directory answers a name that the cache lacks. */
 export type BoardReader = {
@@ -175,29 +176,17 @@ export async function filteredRows(
   const text = query.q
   if (text !== undefined) {
     await names.load(rows.map((row) => row.starter ?? ''))
+    const words = searchTerms(text)
     rows = rows.filter((row) => {
       const starter = names.of(row.starter ?? '')
-      return (
-        matchesText(row, text, starter) ||
-        (maySubjectHold(requests, row.id, text) &&
-          matchesText(row, text, starter, requests.subjectFor(reader.principal.id, row.id)))
-      )
+      if (matchesText(row, text, starter)) return true
+      // The subject of a reader takes the rules of the form, so a first look comes before it.
+      const entry = requests.get(row.id)
+      if (entry === undefined || !foldedHolds(words, requests.wordsOf(entry))) return false
+      return holdsTerms(words, [requests.subjectFor(reader.principal.id, row.id)])
     })
   }
   return { read, rows, names, requests }
-}
-
-/**
- * A first look at whether the subject of a request can hold a text, without its
- * rules: each word of the text is in an answer, the title of the form or its
- * template. The caller then reads the subject that the reader may see.
- */
-export function maySubjectHold(requests: RequestIndex, id: string, text: string): boolean {
-  const entry = requests.get(id)
-  if (entry === undefined) return false
-  const fixed = requests.wordsOf(id)
-  const words = text.trim().toLowerCase().split(/\s+/)
-  return words.every((word) => entry.text.includes(word) || fixed.includes(word))
 }
 
 /** What each person has open across the flows (AS-2), for the administrator's list of people (ID-6). */
@@ -257,14 +246,7 @@ export async function readable(pool: Pool, reader: BoardReader, flow?: string): 
   const teams = teamResolver(configuration)
   const instances = readableInstances(principal.id, candidates, {
     grants,
-    // Only the reader's own membership decides a read, and the session holds
-    // the groups of the reader (ID-5).
-    resolve: (target) =>
-      'group' in target
-        ? principal.groups.includes(target.group)
-          ? [principal.id]
-          : []
-        : teams(target),
+    resolve: readerResolver(principal, teams),
   })
   const versions = await readBoardVersions(pool, [
     ...new Set(instances.map((instance) => instance.definitionVersion)),
@@ -272,8 +254,21 @@ export async function readable(pool: Pool, reader: BoardReader, flow?: string): 
   return { grants, instances, versions, teams }
 }
 
+/**
+ * The live targets as a read needs them: only the reader's own membership
+ * decides it, and the session holds the groups of the reader (ID-5).
+ */
+export function readerResolver(principal: Principal, teams: TargetResolver): TargetResolver {
+  return (target) =>
+    'group' in target
+      ? principal.groups.includes(target.group)
+        ? [principal.id]
+        : []
+      : teams(target)
+}
+
 /** The members that a team holds now (AS-4). Any other target answers nobody. */
-function teamResolver(changes: Log): TargetResolver {
+export function teamResolver(changes: Log): TargetResolver {
   const members = new Map(teamsOf(changes).map((team) => [team.name, team.members]))
   return (target: Target) => ('team' in target ? (members.get(target.team) ?? []) : [])
 }

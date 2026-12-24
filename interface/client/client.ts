@@ -1398,6 +1398,37 @@ export interface FlowBoard {
   readonly bottleneck?: BoardBottleneck
 }
 
+export interface SearchResults {
+  readonly q: string
+  readonly requests: readonly FoundRequest[]
+  readonly forms: readonly FoundForm[]
+  readonly people: readonly FoundPerson[]
+}
+
+export interface FoundRequest {
+  readonly id: string
+  readonly number: string
+  readonly subject: string
+  readonly flowSlug: string
+  readonly flowTitle: string
+  readonly requester: PersonRef
+  readonly state: string
+  readonly result?: string
+  readonly currentStep?: string
+}
+
+export interface FoundForm {
+  readonly slug: string
+  readonly title: string
+  readonly mayStart: boolean
+}
+
+export interface FoundPerson {
+  readonly id: ActorId
+  readonly displayName: string
+  readonly email?: string
+}
+
 export interface ClientConfig {
   readonly baseUrl: string
   readonly token: string
@@ -1963,6 +1994,21 @@ export async function resendInstanceMail(instanceId: string, mailId: string): Pr
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as MailRow
+}
+
+export async function search(q: string, kinds?: string, limit?: number): Promise<SearchResults> {
+  const query = new URLSearchParams()
+  query.set('q', String(q))
+  if (kinds !== undefined) query.set('kinds', String(kinds))
+  if (limit !== undefined) query.set('limit', String(limit))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/search${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as SearchResults
 }
 
 export function streamEventsUrl(instance?: string, flow?: string): string {
