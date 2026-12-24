@@ -330,8 +330,11 @@ export default function AuditPage(): ReactNode {
               fact: <span className={`tnum ${css.quiet}`}>{auditTime(row.at, now)}</span>,
               detail: (
                 <>
-                  <span>{objectOf(row, names).label}</span>
                   <span>{row.actor?.displayName ?? 'System'}</span>
+                  {/* Who changed their own profile is not said twice. */}
+                  {objectOf(row, names).label === row.actor?.displayName ? null : (
+                    <span>{objectOf(row, names).label}</span>
+                  )}
                 </>
               ),
             })}

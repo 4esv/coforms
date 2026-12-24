@@ -560,7 +560,7 @@ function useFilters(
     },
     {
       key: 'assignee',
-      label: 'Assigned to',
+      label: 'Assignee',
       value: filter.assignee,
       options: [
         { value: 'me', label: 'Me' },

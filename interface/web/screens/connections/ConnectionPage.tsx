@@ -18,7 +18,7 @@ import { count, humanize } from '../../lib/words.js'
 import { CodeView } from '../../ui/code.js'
 import { Confirm, SideSheet } from '../../ui/dialogs.js'
 import { ViewTabs } from '../../ui/filters.js'
-import { InsetFrame } from '../../ui/inset.js'
+import { InsetFrame, InsetTable } from '../../ui/inset.js'
 import {
   EmptyState,
   ErrorState,
@@ -28,6 +28,7 @@ import {
   TextSkeleton,
 } from '../../ui/page.js'
 import { None, StatusBadge, StatusText, When } from '../../ui/status.js'
+import { pixel, proportional } from '../../ui/table.js'
 import {
   type Call,
   type Connection,
@@ -299,56 +300,55 @@ function Operations({ connection }: { readonly connection: Connection }): ReactN
     const operation = definition.operations.find((one) => one.name === name)
     return operation === undefined ? undefined : `${operation.method} ${operation.path}`
   }
+  const accessOf = (operation: OperationChoice): string =>
+    operation.access === 'read' ? 'Reads' : 'Sends'
+  const parametersOf = (operation: OperationChoice): ReactNode =>
+    operation.parameters.length === 0 ? <None /> : operation.parameters.map(humanize).join(', ')
+  const test = (operation: OperationChoice): ReactNode =>
+    operation.access === 'read' && demoPeople === undefined ? (
+      <Button
+        label="Test"
+        aria-label={`Test ${humanize(operation.name)}`}
+        size="sm"
+        onClick={() => setTested(operation)}
+      />
+    ) : null
   return (
     <PageSection
       title="Operations"
       note="A test runs an operation that reads. One that sends data cannot be tested here."
     >
-      <InsetFrame>
-        <table className={css.table}>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Access</th>
-              {definition?.kind === 'http' ? <th scope="col">Request</th> : null}
-              <th scope="col">Parameters</th>
-              <th scope="col">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {connection.operations.map((operation) => (
-              <tr key={operation.name} data-operation={operation.name}>
-                <td>{humanize(operation.name)}</td>
-                <td>{operation.access === 'read' ? 'Reads' : 'Sends'}</td>
-                {definition?.kind === 'http' ? (
-                  <td>
-                    <code>{requestOf(operation.name)}</code>
-                  </td>
-                ) : null}
-                <td>
-                  {operation.parameters.length === 0 ? (
-                    <None />
-                  ) : (
-                    operation.parameters.map(humanize).join(', ')
-                  )}
-                </td>
-                <td className={css.act}>
-                  {operation.access === 'read' && demoPeople === undefined ? (
-                    <Button
-                      label="Test"
-                      aria-label={`Test ${humanize(operation.name)}`}
-                      size="sm"
-                      onClick={() => setTested(operation)}
-                    />
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </InsetFrame>
+      <InsetTable
+        label="Operations"
+        rows={connection.operations}
+        rowKey={(operation) => operation.name}
+        columns={[
+          {
+            key: 'name',
+            label: 'Name',
+            width: proportional(1, { minWidth: 160 }),
+            cell: (operation) => humanize(operation.name),
+          },
+          { key: 'access', label: 'Access', width: pixel(96), cell: accessOf },
+          ...(definition?.kind === 'http'
+            ? [
+                {
+                  key: 'request',
+                  label: 'Request',
+                  width: proportional(2, { minWidth: 160 }),
+                  cell: (operation: OperationChoice) => <code>{requestOf(operation.name)}</code>,
+                },
+              ]
+            : []),
+          { key: 'parameters', label: 'Parameters', width: pixel(200), cell: parametersOf },
+          { key: 'test', label: '', width: pixel(72), align: 'end' as const, cell: test },
+        ]}
+        phone={(operation) => ({
+          title: humanize(operation.name),
+          detail: requestOf(operation.name) ?? accessOf(operation),
+          fact: test(operation),
+        })}
+      />
       {definition?.kind === 'sql'
         ? definition.operations.map((operation) => (
             <CodeView

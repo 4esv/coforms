@@ -71,7 +71,8 @@ describe('the room of a table', () => {
   it('left over goes to a cut column first, then to the flexible ones by share', () => {
     expect(at(620)).toEqual([200, 300, 120])
     expect(at(660)).toEqual([200, 300, 160])
-    expect(at(1060)).toEqual([300, 600, 160])
+    expect(at(720)).toEqual([210, 330, 180])
+    expect(at(1088)).toEqual([300, 600, 188])
   })
 
   it('missing comes from the flexible ones, down to the least of each', () => {

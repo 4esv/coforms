@@ -151,7 +151,7 @@ const COLUMNS: readonly RequestColumn[] = [
     label: 'Form',
     width: pixel(168),
     sort: 'form',
-    leaves: 1,
+    leaves: 2,
     cell: (row) => <span className="truncate">{formOf(row)}</span>,
     text: formOf,
   },

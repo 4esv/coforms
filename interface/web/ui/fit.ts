@@ -22,6 +22,7 @@ export interface FitColumn {
 type Widths = Readonly<Record<string, number>>
 export const NO_WIDTHS: Widths = {}
 const MOST = 264
+const AIR = 28
 
 /** What a heading needs to show whole, with its arrow; a longer one takes a second line. */
 const headingWidth = (column: Pick<FitColumn, 'label' | 'sort'>): number =>
@@ -70,7 +71,8 @@ export function columnsThatLeave(
 
 /**
  * The width of each column in a room. Room that is left goes first to a column
- * that its limit cut, then to the flexible ones by their share; room that lacks
+ * that its limit cut, then a little to each, then to the flexible ones by their
+ * share; room that lacks
  * comes from the flexible ones, down to the least of each.
  */
 export function layout(
@@ -93,6 +95,14 @@ export function layout(
     wish.set(key, now + more)
     spare -= more
   }
+  // Then every column gets some air, so the words of a short table do not crowd at one side.
+  const fixed = columns.filter(
+    ({ key, width }) => width.type === 'pixel' && dragged[key] === undefined
+  )
+  const air =
+    fixed.length === 0 ? 0 : Math.min(AIR, Math.max(0, spare) / (fixed.length + flexible.length))
+  for (const { key } of fixed) wish.set(key, (wish.get(key) ?? 0) + air)
+  spare -= air * fixed.length
   const shares = flexible.reduce((sum, { share }) => sum + share, 0)
   const slack = flexible.reduce((sum, { key, least }) => sum + (wish.get(key) ?? 0) - least, 0)
   for (const { key, share, least } of flexible) {

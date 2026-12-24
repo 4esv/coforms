@@ -616,7 +616,14 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
               data-row={rowKey(row)}
               align="first-line"
               label={<span className={css.phoneTitle}>{title}</span>}
-              description={<span className={css.phoneDetail}>{detail}</span>}
+              description={
+                <span
+                  className={css.phoneDetail}
+                  data-words={typeof detail === 'string' ? '' : undefined}
+                >
+                  {detail}
+                </span>
+              }
               endContent={fact}
             />
           )

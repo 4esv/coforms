@@ -80,7 +80,7 @@
 @media (width < 768px) {
   .bar {
     align-items: center;
-    padding-block: 0 var(--spacing-3);
+    padding-block: var(--spacing-2) var(--spacing-3);
   }
 
   .lead {
