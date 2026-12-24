@@ -1,0 +1,85 @@
+build 0   7.87 kB
+interface/dist/assets/RequestPage-DnV3c8Ye.js                         35.13 kB │ gzip:  11.52 kB
+interface/dist/assets/index-CHSKu_Fu.js                               73.02 kB │ gzip:  23.08 kB
+interface/dist/assets/library-Bis3HF5x.js                          1,593.41 kB │ gzip: 521.31 kB
+
+[32m✓ built in 1.07s[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 0/?flow=conflict-disclosure
+  Contract review http://localhost:8090/?flow=contract-review
+  Facilities work request http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+49 people
+CoForms Administrator Administrator admin=true 0 items
+Margaret Ellison President admin=false 0 items
+Daniel Okonkwo Provost and Vice President for Academic Affairs admin=false 3 items
+Catherine Brandt Vice President for Finance and Administration admin=false 3 items
+Robert Lindqvist Director of Finance admin=false 19 items
+Angela Whitfield Director of Procurement Services admin=false 11 items
+James Caldwell Senior Procurement Officer admin=false 14 items
+Nadia Rahman Procurement Officer admin=false 11 items
+Peter Kowalczyk Buyer admin=false 11 items
+Linda Prescott Contracts Specialist admin=false 0 items
+Thomas Reyes Accounts Payable Manager admin=false 4 items
+Susan Whitaker Accounts Payable Specialist admin=false 5 items
+Grace Adeleke Vendor Records Specialist admin=false 5 items
+Patricia Nolan Director of Human Resources admin=false 0 items
+Kevin Ostrowski Human Resources Business Partner admin=false 0 items
+Alicia Moreno Recruitment Coordinator admin=false 0 items
+Rebecca Stein Compensation Analyst admin=false 1 items
+Helen Marchetti Director of Research Administration admin=false 9 items
+Samuel Osei Sponsored Programs Officer admin=false 2 items
+Emily Vasquez Sponsored Programs Officer admin=false 2 items
+Julia Hartmann Research Compliance Manager admin=false 7 items
+Michael Tanaka Chief Information Security Officer admin=false 12 items
+Priya Natarajan Information Security Analyst admin=false 17 items
+Owen Fitzgerald Identity and Access Engineer admin=false 3 items
+Laura Jennings Director of Enterprise Applications admin=false 1 items
+Eric Halvorsen Workflow Platform Administrator admin=true 5 items
+Carlos Mendoza Director of Facilities Services admin=false 7 items
+Denise Holloway Work Control Coordinator admin=false 8 items
+Gary Petersen Building Trades Supervisor admin=false 11 items
+Anita Desai Environmental Health and Safety Specialist admin=false 0 items
+Barbara Lindgren University Registrar admin=false 1 items
+Steven Cho Associate Registrar admin=false 0 items
+Caroline Hargrove General Counsel admin=false 4 items
+Joel Abernathy Associate Counsel admin=false 3 items
+William Achterberg Dean, College of Engineering admin=false 3 items
+Diane Kaplan Chair, Department of Civil Engineering admin=false 14 items
+Rajesh Iyer Chair, Department of Electrical Engineering admin=false 0 items
+Monica Alvarez Department Administrator, Civil Engineering admin=false 3 items
+Christopher Dunn Department Administrator, Electrical Engineering admin=false 0 items
+Wei Zhang Associate Professor of Civil Engineering admin=false 0 items
+Sarah Lindholm Assistant Professor of Civil Engineering admin=false 0 items
+Hannah Brooks Laboratory Manager, Civil Engineering admin=false 0 items
+Vivian Osborne Dean, College of Arts and Sciences admin=false 1 items
+Marcus Delacroix Chair, Department of Chemistry admin=false 2 items
+Eleanor Whitcombe Chair, Department of History admin=false 1 items
+Teresa Nguyen Department Administrator, Chemistry admin=false 1 items
+Paul Jankowski Department Administrator, History admin=false 0 items
+Amara Diallo Professor of Chemistry admin=false 0 items
+Gregory Stone Assistant Professor of History admin=false 0 items
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests/199dac59-a277-44c7-8bdf-a00506357166 Failed to load resource: the server responded with a status of 409 (Conflict)
+console http://localhost:8090/requests/nothing-here Failed to load resource: the server responded with a status of 404 (Not Found)
+dev build 0 00 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done
