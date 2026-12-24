@@ -3,23 +3,20 @@
 // answers before and after (S15, I4), and the emails with their delivery (SE-1).
 
 import { Button } from '@astryxdesign/core/Button'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useState } from 'react'
-import { timelineLabel } from '../../../app/format.js'
 import {
   type InstanceView,
   type MailRow,
-  readInstanceTimeline,
   resendInstanceMail,
   type TimelineEntry,
 } from '../../../client/client.js'
 import type { RequestReads } from '../../data/request.js'
 import { problemOf } from '../../lib/errors.js'
 import { type Act, INTENT } from '../../lib/intents.js'
-import { invalidate, useQuery } from '../../lib/query.js'
+import { invalidate } from '../../lib/query.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { count, humanize, refuses, returns, type Tone } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
@@ -130,8 +127,7 @@ export function Activity(props: {
     return (
       <div className={css.activity} data-timeline-section="">
         {head}
-        <Audit id={id} view={view} form={reads.form} labelOf={props.labelOf} />
-        <FormChanges id={view.instanceId} who={who} />
+        <Audit view={view} form={reads.form} labelOf={props.labelOf} />
       </div>
     )
   }
@@ -259,44 +255,6 @@ export function Activity(props: {
 
 const recipient = (row: MailRow, nameOf: (id: string) => string): string =>
   row.to === undefined ? 'nobody' : row.to.includes('@') ? row.to : nameOf(row.to)
-
-/** The changes to the form while the request ran, for who may read them (VT-5, I8). */
-function FormChanges(props: {
-  readonly id: string
-  readonly who: (person: string | undefined) => string
-}): ReactNode {
-  const [open, setOpen] = useState(false)
-  const read = useQuery(open ? ['request', props.id, 'timeline', 'changes'] : null, () =>
-    readInstanceTimeline(props.id, '1')
-  )
-  const changes = (read.data ?? []).filter((entry) => entry.type.startsWith('config.'))
-  return (
-    <div className={css.formChanges}>
-      <CheckboxInput
-        label="Include changes to the form"
-        value={open}
-        onChange={setOpen}
-        data-timeline-changes=""
-      />
-      {!open ? null : read.problem !== undefined ? (
-        <p className={css.quiet}>{read.problem.message}</p>
-      ) : read.data === undefined ? (
-        <TextSkeleton lines={2} />
-      ) : changes.length === 0 ? (
-        <p className={css.quiet}>The form did not change.</p>
-      ) : (
-        <ul className={css.lines}>
-          {changes.map((entry) => (
-            <li key={entry.seq} data-timeline-seq={entry.seq} data-timeline-type={entry.type}>
-              <span>{`${props.who(entry.actor)} ${timelineLabel(entry.type)}`}</span>
-              <When at={entry.at} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
 
 const DELIVERY: Readonly<Record<string, string>> = {
   sent: 'Delivered',

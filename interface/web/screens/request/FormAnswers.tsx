@@ -15,7 +15,7 @@ import { Answers, answerWords } from '../../ui/answers.js'
 import { Field, Fields } from '../../ui/fields.js'
 import { labelledColumns } from '../../ui/form/rows.js'
 import { CommentIcon } from '../../ui/icons.js'
-import { PageSection } from '../../ui/page.js'
+import { EmptyState, PageSection } from '../../ui/page.js'
 import type { Change } from './history.js'
 import { stepName } from './names.js'
 import css from './request.module.css'
@@ -49,10 +49,14 @@ export function FormAnswers(props: {
   for (const { about: at } of props.comments) {
     if (at?.field !== undefined) about.set(at.field, (about.get(at.field) ?? 0) + 1)
   }
+  // The title of the page is this answer already, unless it is the only one there is.
+  const others = answers.some(
+    ({ key, control, value }) =>
+      control !== 'static' && !editable.has(key) && answered(value) && value !== view.subject
+  )
   const groups: { readonly step: string | undefined; readonly answers: Answer[] }[] = []
   for (const answer of answers) {
-    // The title of the page is this answer already.
-    if (editable.has(answer.key) || answer.value === view.subject) continue
+    if (editable.has(answer.key) || (others && answer.value === view.subject)) continue
     const group = groups.find((entry) => entry.step === answer.step)
     if (group === undefined) groups.push({ step: answer.step, answers: [answer] })
     else group.answers.push(answer)
@@ -125,49 +129,55 @@ export function FormAnswers(props: {
     current === -1
       ? []
       : view.tracker.slice(current + 1).filter((entry) => entry.state === 'not-reached')
+  // A step that nobody reached, or that ended without answers, has nothing to read.
+  const read = groups.filter(
+    (group) =>
+      group.step === undefined ||
+      group.step === view.tracker[0]?.key ||
+      group.answers.some((answer) => answered(answer.value))
+  )
   return (
     <>
-      {groups
-        // A step that nobody reached, or that ended without answers, has nothing to read.
-        .filter(
-          (group) =>
-            group.step === undefined ||
-            group.step === view.tracker[0]?.key ||
-            group.answers.some((answer) => answered(answer.value))
+      {read.length > 0 || decision.fields.length > 0 ? null : (
+        <EmptyState
+          compact
+          title="No answers to show"
+          description="The form does not share its answers with you at this step."
+        />
+      )}
+      {read.map((group) => {
+        const act = group.step === undefined ? undefined : props.acts.get(group.step)
+        return (
+          <PageSection
+            key={group.step ?? 'form'}
+            isTitleHidden={
+              props.narrow && (group.step === undefined || group.step === view.tracker[0]?.key)
+            }
+            title={group.step === undefined ? 'Request' : stepName(view, group.step)}
+            note={
+              act === undefined
+                ? undefined
+                : [
+                    act.actor === undefined
+                      ? ''
+                      : act.actor === me.id
+                        ? 'You'
+                        : nameOf(act.actor, view.names),
+                    exactTime(act.at),
+                  ]
+                    .filter(Boolean)
+                    .join(', ')
+            }
+          >
+            {partsOf(group.answers).map((part) => (
+              <div key={part.name ?? ''} className={css.part}>
+                {part.name === undefined ? null : <h3>{part.name}</h3>}
+                <Answers answers={entries(part.answers, part.name)} names={view.names} />
+              </div>
+            ))}
+          </PageSection>
         )
-        .map((group) => {
-          const act = group.step === undefined ? undefined : props.acts.get(group.step)
-          return (
-            <PageSection
-              key={group.step ?? 'form'}
-              isTitleHidden={
-                props.narrow && (group.step === undefined || group.step === view.tracker[0]?.key)
-              }
-              title={group.step === undefined ? 'Request' : stepName(view, group.step)}
-              note={
-                act === undefined
-                  ? undefined
-                  : [
-                      act.actor === undefined
-                        ? ''
-                        : act.actor === me.id
-                          ? 'You'
-                          : nameOf(act.actor, view.names),
-                      exactTime(act.at),
-                    ]
-                      .filter(Boolean)
-                      .join(', ')
-              }
-            >
-              {partsOf(group.answers).map((part) => (
-                <div key={part.name ?? ''} className={css.part}>
-                  {part.name === undefined ? null : <h3>{part.name}</h3>}
-                  <Answers answers={entries(part.answers, part.name)} names={view.names} />
-                </div>
-              ))}
-            </PageSection>
-          )
-        })}
+      })}
       {decision.fields.length === 0 ? null : (
         <PageSection
           title={`Your step: ${stepName(view, view.status.currentStep ?? '')}`}

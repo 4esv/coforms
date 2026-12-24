@@ -383,7 +383,10 @@ function Loaded(
           narrow ? undefined : (
             <div className={css.side}>
               {tabs}
-              <div className={css.sideBody}>{parts[panel]()}</div>
+              <div className={css.sideBody}>
+                <h2 className="sr-only">{PANEL_TITLE[panel]}</h2>
+                {parts[panel]()}
+              </div>
             </div>
           )
         }
@@ -418,11 +421,20 @@ function Loaded(
           </>
         }
       >
+        {narrow && panel !== 'request' ? <h2 className="sr-only">{PANEL_TITLE[panel]}</h2> : null}
         {narrow ? parts[panel]() : body}
         <div className={css.onPaper}>{parts.overview()}</div>
       </DetailLayout>
     </div>
   )
+}
+
+const PANEL_TITLE: Readonly<Record<PanelKey, string>> = {
+  request: 'Request',
+  overview: 'Overview',
+  comments: 'Comments',
+  activity: 'Activity',
+  files: 'Files',
 }
 
 /** Where the request stands in the list it was opened from, else in the reader's inbox. */

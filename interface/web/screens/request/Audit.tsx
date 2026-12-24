@@ -1,11 +1,18 @@
 // The audit log of a request (S15, I4): every event in the order of the log,
 // with the time to the second and its zone, and under each what it changed.
 
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Icon } from '@astryxdesign/core/Icon'
 import { type ReactNode, useState } from 'react'
-import type { InstanceView } from '../../../client/client.js'
+import { timelineLabel } from '../../../app/format.js'
+import {
+  type InstanceView,
+  readInstanceTimeline,
+  type TimelineEntry,
+} from '../../../client/client.js'
 import { type PublishedForm, useEvents } from '../../data/request.js'
 import { skipSentence } from '../../lib/conditions.js'
+import { useQuery } from '../../lib/query.js'
 import { usePeople } from '../../lib/session.js'
 import { outcomePast } from '../../lib/words.js'
 import { ErrorState, TextSkeleton } from '../../ui/page.js'
@@ -39,7 +46,6 @@ const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined
 
 export function Audit(props: {
-  readonly id: string
   readonly view: InstanceView
   readonly form: PublishedForm | undefined
   readonly labelOf: (field: string) => string
@@ -47,6 +53,11 @@ export function Audit(props: {
   const { view } = props
   const { nameOf } = usePeople()
   const events = useEvents(view.instanceId, true)
+  const [withForm, setWithForm] = useState(false)
+  // The changes to the form while the request ran, for who may read them (VT-5, I8).
+  const form = useQuery(withForm ? ['request', view.instanceId, 'timeline', 'changes'] : null, () =>
+    readInstanceTimeline(view.instanceId, '1')
+  )
   if (events.data === undefined) {
     return events.problem === undefined ? (
       <TextSkeleton lines={8} />
@@ -58,13 +69,13 @@ export function Audit(props: {
   const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
     .formatToParts(Date.now())
     .find((part) => part.type === 'timeZoneName')?.value
-  return (
-    <div className={css.audit}>
-      <p className={css.quiet}>
-        {`${events.data.length} events, newest first. Times are in ${zone ?? 'your time zone'}.`}
-      </p>
-      <ol>
-        {[...auditOf(events.data)].reverse().map((entry) => (
+  const changes = (form.data ?? []).filter((entry) => entry.type.startsWith('config.'))
+  // One order for the request and its form: the order of the log (I4).
+  const rows: readonly (readonly [number, ReactNode])[] = [
+    ...auditOf(events.data).map(
+      (entry) =>
+        [
+          entry.event.seq,
           <AuditRow
             key={entry.event.seq}
             entry={entry}
@@ -72,10 +83,58 @@ export function Audit(props: {
             form={props.form}
             labelOf={props.labelOf}
             nameOf={name}
-          />
-        ))}
-      </ol>
+          />,
+        ] as const
+    ),
+    ...changes.map(
+      (entry) =>
+        [
+          entry.seq,
+          <FormChange
+            key={entry.seq}
+            entry={entry}
+            who={entry.actor === undefined ? 'CoForms' : name(entry.actor)}
+          />,
+        ] as const
+    ),
+  ]
+  return (
+    <div className={css.audit}>
+      <CheckboxInput
+        label="Include changes to the form"
+        value={withForm}
+        onChange={setWithForm}
+        data-timeline-changes=""
+      />
+      {form.problem === undefined ? null : <p className={css.quiet}>{form.problem.message}</p>}
+      {form.data === undefined || changes.length > 0 ? null : (
+        <p className={css.quiet}>The form did not change.</p>
+      )}
+      <p className={css.quiet}>
+        {`${rows.length} events, newest first. Times are in ${zone ?? 'your time zone'}.`}
+      </p>
+      <ol>{[...rows].sort(([a], [b]) => b - a).map(([, row]) => row)}</ol>
     </div>
+  )
+}
+
+function FormChange(props: { readonly entry: TimelineEntry; readonly who: string }): ReactNode {
+  const { entry } = props
+  return (
+    <li
+      className={css.auditForm}
+      data-timeline-seq={entry.seq}
+      data-timeline-type={entry.type}
+      data-of-form=""
+    >
+      <span>
+        <strong>{props.who}</strong>
+        {` ${timelineLabel(entry.type)}`}
+      </span>
+      <time dateTime={new Date(entry.at).toISOString()} title={whole(entry.at)}>
+        {second(entry.at)}
+      </time>
+    </li>
   )
 }
 
