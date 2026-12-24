@@ -170,13 +170,13 @@ export function SideSheet(props: {
       onOpenChange={(next) => !next && props.onClose()}
       label={props.title}
       width={props.width ?? 440}
-      padding={5}
+      padding={0}
     >
       <DrawerHeader
         title={props.title}
         onOpenChange={(next: boolean) => !next && props.onClose()}
       />
-      {props.children}
+      <div className={css.sideBody}>{props.children}</div>
     </Drawer>
   )
 }
