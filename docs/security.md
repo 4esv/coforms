@@ -31,19 +31,27 @@ A target of a step may claim its tasks; the `step.outcome:` scopes decide which 
 
 A draft submission is private to its author until it is submitted. Others see activity status ("In progress by Sam, last active 2 minutes ago"), never the contents. On the author's device each edit is sealed with a session key (AES-256-GCM through Web Crypto) before it is stored, and thirty idle minutes or a sign-out destroy the key and every ciphertext.
 
+## Who sees which field
+
+A person sees the fields of their own steps. The starter has the request form, and a person has each step that they were an assignee, a holder or a decider of. A field is visible to them when one of those steps shows it. A holder of `instance.read` on the flow has every step ([ADR 0021](adr/0021-what-a-person-sees.md)).
+
+The engine has one function for this, and every read asks it: the submission, open or finished, the PDF, the signatures, the CSV file, the log, the timeline, the change feed, the state and the comments about a field. The PDF of a step that was never yours is refused. The comment of a send back or a decision reaches its author, the people who may decide on that step, and the starter when it is about the request form. The comment that ended a submission reaches everyone who reads it. Email never holds an answer from the form.
+
+Three things stay visible to everyone who may read the submission: who has or had a task, the outcomes, and the reason of a takeover, a reassignment or a close. A rule that shows a field because of a hidden one says something about the hidden one.
+
 ## Who reads a comment
 
-Whoever may read a submission reads its comments. A comment for the people who decide is absent for everybody else in the conversation, the timeline, the change feed, the log, the message list and the realtime channel, which does not even say that one was written. The person who started the submission never reads it, also when they are an administrator. No PDF holds one. A comment can name only a person who may read it; the server refuses any other name (VT-8, I8, ADR 0019).
+Whoever may read a submission reads its comments, except a comment about a field that they do not see. A comment for the people who decide is absent for everybody else in the conversation, the timeline, the change feed, the log, the message list and the realtime channel, which does not even say that one was written. The person who started the submission never reads it, also when they are an administrator. No PDF holds one. A comment can name only a person who may read it; the server refuses any other name (VT-8, I8, ADR 0019).
 
 ## The server does not trust the client
 
-Every rule and every validation runs again on the server at each submission. The read of a submission leaves out the fields that its open step does not show. That is a matter of layout and not of secrecy yet: whoever may read a submission can print the form of any of its steps and read its events, with their values and comments. A step completion records only the values of the fields the step made editable.
+Every rule and every validation runs again on the server at each submission. A step completion records only the values of the fields the step made editable.
 
 The interface page has a content security policy: it runs the scripts of its own server, talks to no other host and is shown in no frame. A return path after a sign-in never leaves the server, and a body holds at most 1 MiB.
 
 ## The log
 
-Every change is attributed, versioned and appended to one log in one global order. Nothing is edited in place and nothing is deleted: an undo adds a compensating event. The log is the audit record, and the timeline and the change feed are views of it. Reads of the log are authorized per event: a person reads the events of the instances they may read, the configuration changes of the flows they may follow, and everything with `org.grants`.
+Every change is attributed, versioned and appended to one log in one global order. Nothing is edited in place and nothing is deleted: an undo adds a compensating event. The log is the audit record, and the timeline and the change feed are views of it. Reads of the log are authorized per event: a person reads the events of the instances they may read, the configuration changes of the flows they may follow, and every event with `org.grants`. What an event says is what the person may see of the submission: `org.grants` without `instance.read` shows that a step was completed, and not the values. What somebody typed into a draft and did not send is in the log for them alone.
 
 The one exception the design reserves is **redaction**: a legal deletion is a redaction event that requires `org.redact`, is attributed, and is not reversible. The event type is defined; no command or route issues it yet.
 

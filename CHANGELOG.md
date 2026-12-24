@@ -142,6 +142,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `coforms flow test` reads the fields of a step as the person at that step, so a rule on `context.user` answers as on a server (DX-6, FM-2).
 - The answers of the later steps are still there after a send back to the request form and a new submit (FM-7, WF-3).
 - A completion with an outcome that the step does not list is refused, also when the person holds `step.outcome:*` (WF-2).
+- Whoever may read a submission no longer reads the fields of steps that were never theirs: not in the log, the timeline, the change feed, the state, the PDF of another step, a signature, the CSV file or a comment about such a field. The starter keeps reading their request while a later step is open. An administrator without `instance.read` sees that things happened, and not the answers (ADR 0021, VT-3, VT-4, I8).
+- The timeline and the log show the comment of a send back or a decision only to the people who read it on the submission (VT-3, I8).
 
 ## [0.1.0] - 2026-12-23
 

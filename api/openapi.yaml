@@ -159,8 +159,10 @@ paths:
         may read (its own, the ones it is assigned to, the flows it holds
         `instance.read` on; a draft stays private to its starter), the
         configuration changes of the flows it holds `instance.timeline` on,
-        and everything with `org.grants` on `org`. `instance` keeps one
-        instance's events and `limit` the newest ones (S16).
+        and every event with `org.grants` on `org`. An event leaves out the
+        values, the signatures, the comments and the side effects that the
+        read of the instance hides from the principal (ADR 0021). `instance`
+        keeps one instance's events and `limit` the newest ones (S16).
       parameters:
         - name: instance
           in: query
@@ -831,6 +833,8 @@ paths:
         the current step makes visible and editable (FM-3), the values the
         instance holds restricted to the visible keys, so a field the step
         does not make visible is absent from the response (FM-3 criterion 1),
+        and a principal who never had the current step reads the last step
+        that was theirs instead, such as the request form (ADR 0021),
         and the instance `version` that a client sends with a completion or a
         claim (I5). The session identifies the actor. `actor` stays as an
         optional harness compatibility seam; the production route authorizes
@@ -907,7 +911,9 @@ paths:
         outcome and never a response body (I13). The current step is the
         default; `step` renders the form of another step of the pinned
         definition with the same rules, while the history stays the
-        instance's. The response is a PDF with a filename that names the
+        instance's. A person prints the steps they have: the request form for
+        the starter, each step they were an assignee, a holder or a decider
+        of, and every step with `instance.read` on the flow (ADR 0021). The response is a PDF with a filename that names the
         instance and the step. A cleared or unknown instance answers 404 and
         an unknown step answers 404.
       parameters:
@@ -935,7 +941,9 @@ paths:
                 type: string
                 format: binary
         '403':
-          description: The principal may not read the instance (I8)
+          description: >-
+            The principal may not read the instance, or never had the step
+            that `step` names (I8, ADR 0021)
           content:
             application/json:
               schema:
