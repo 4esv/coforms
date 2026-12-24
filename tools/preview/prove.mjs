@@ -45,15 +45,14 @@ const ready = new Promise((resolve, reject) => {
     if (message.type === 'mail') mails.push(message.message)
   })
 })
-worker.postMessage({
-  message: {
-    type: 'boot',
-    wasm: file('postgres.wasm'),
-    data: file('postgres-files.wasm'),
-    snapshot: file('database.wasm'),
-    ahead: 0,
-  },
-})
+worker.postMessage({ message: { type: 'boot', build: 'proof', control: '', at: Date.now() } })
+for (const [name, from] of Object.entries({
+  postgres: 'postgres.wasm',
+  data: 'postgres-files.wasm',
+  snapshot: 'database.wasm',
+})) {
+  worker.postMessage({ message: { type: 'part', name, bytes: file(from) } })
+}
 const { people } = await ready
 const say = (text) => console.log(`${String(Date.now() - began).padStart(6)} ms  ${text}`)
 say(`the server is ready with ${people.length} people`)
