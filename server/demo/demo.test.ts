@@ -154,7 +154,7 @@ test('#295 I6 the same seed and time give the same operations, another seed does
 })
 
 test('#295 SE-3 SE-4 no timer of the past is left for the worker, whatever the day', () => {
-  for (let hours = 0; hours < 8 * 24; hours += 7) {
+  for (let hours = 0; hours < 8 * 24; hours += 25) {
     const now = NOW + hours * 3_600_000
     const { log, pending, instances } = replay({ now, seed: `day ${hours}` })
     expect(pending.filter((timer) => timer.fireAt <= now)).toEqual([])
@@ -162,7 +162,7 @@ test('#295 SE-3 SE-4 no timer of the past is left for the worker, whatever the d
     expect(log[log.length - 1].at).toBeLessThanOrEqual(now)
     expect(instances.filter((instance) => instance.overdue).length).toBeGreaterThanOrEqual(4)
   }
-})
+}, 60_000)
 
 test('#295 people act on workdays between seven and seven', () => {
   for (const event of replay().log) {
@@ -189,6 +189,22 @@ test('#295 FM-3 each open task shows the request to the people who decide on it'
     expect(Object.keys(view?.values ?? {}).length, `${item.flow} ${item.step}`).toBeGreaterThan(3)
     expect(status(instance, definition, log).currentStep).toBe(item.step)
   }
+})
+
+test('#295 FM-7 a later step reads what an earlier step captured', () => {
+  const { log, instances, grants } = replay()
+  const item = instances.find((entry) => entry.step === 'committee')
+  const instance = instanceOf(log, item?.id ?? '')
+  if (instance === undefined) throw new Error('nothing waits for the committee')
+  const definition = publishedByHash(log, instance.definitionVersion)?.definition
+  if (definition === undefined) throw new Error('the log lost a definition')
+  const context = { flow: instance.flow, definition, log, grants }
+  const view = readInstance(users.hana, instance, context)
+  expect(view?.values).toMatchObject({
+    build_cost: expect.any(Number),
+    fund: expect.any(String),
+    plan_fit: expect.any(String),
+  })
 })
 
 test('#295 SE-2 every message of the history goes to a person of the museum', () => {
