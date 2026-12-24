@@ -252,6 +252,11 @@ async function prove() {
   const value = await builder.ok('POST', `${files}?name=quotation.pdf`, paper.buffer)
   const { version } = await builder.ok('GET', `/api/v1/instances/${instanceId}`)
   await builder.act('instance.submitted@1', { instanceId, version, values: { paper: value } })
+  // An address in an email names the request by its number, and the server reads it again by its id.
+  const { items } = await builder.ok('GET', `/api/v1/instances?q=${instanceId}&limit=2`)
+  const { number } = items.find((item) => item.id === instanceId)
+  const named = await builder.ok('GET', `/api/v1/instances/${number}`)
+  assert.equal(named.instanceId, instanceId)
   say('the flow is published, and a request with a file is submitted')
 
   const watcher = builder.follow({ instance: instanceId })

@@ -364,6 +364,7 @@ await step('approve', async () => {
   await page.locator('[data-outbox]').click()
   await page.locator('[data-letter] a').first().click()
   await settled(page)
+  await main.locator('[data-decision]').waitFor({ timeout: 10_000 })
   await shot(page, 'desk-from-email')
   // The first two pages of the history are the start and the request.
   const now = await addressOf(page)
