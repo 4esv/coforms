@@ -22,7 +22,7 @@ make init
 
 This is the one documented bootstrap command. It starts PostgreSQL, Keycloak and Mailpit from `deploy/compose.yaml` when they are not reachable, then runs `coforms init`, which writes the configuration file, creates the database, applies the schema migrations, creates the first administrator and serves `http://localhost:8080` until you stop it.
 
-The defaults are development values. Each one is an `COFORMS_*` variable you can set before the command; the table is in [Deployment](deployment.md).
+The defaults are development values. Each one is a `COFORMS_*` variable you can set before the command; the table is in [Deployment](deployment.md).
 
 | What | Default |
 |---|---|

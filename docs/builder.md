@@ -6,7 +6,7 @@ The builder is where a flow is designed in the browser. It edits the draft of on
 
 ## Create a flow
 
-Choose **New flow** on the flows list (`/?new=1`), give it a slug and a title. The new flow has a draft with one request step. Its creator holds `flow.build` on it.
+Choose **New flow** on the flows list (`/?new=1`), give it a slug and a title. The new flow has a draft with one request step. Creating it needs `flow.build`.
 
 ## Steps
 

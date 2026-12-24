@@ -1,8 +1,8 @@
 # Acting on work
 
-<!-- description: The inbox with its three tabs, claiming and completing a task, sending back with a comment, takeover, release and reassign, withdrawing or cancelling a submission, and undoing any manual action within the flow's undo window. -->
+<!-- description: The inbox with its three tabs, claiming and completing a task, sending back with a comment, takeover, release and reassign, withdrawing or cancelling a submission, and undoing an action within the flow's undo window. -->
 
-Everything a person does to a submission is an attributed, versioned operation. Each one is visible in the timeline, and each manual one can be undone within the flow's undo window.
+Everything a person does to a submission is an attributed, versioned operation. Each one is visible in the timeline, and the actions on a task, a withdrawal and a cancellation can be undone within the flow's undo window.
 
 ## The inbox
 
@@ -40,15 +40,15 @@ Choosing an outcome completes the step with the values you captured and a commen
 
 ## Withdraw and cancel
 
-A starter can **withdraw** their own submission with a reason, when the flow allows it. A flow owner can **cancel** a submission with a reason. Both close the instance, cancel its timers in the same transaction, tell the holder, and show in "Started by me" and the timeline. Both can be undone within the window.
+A starter can **withdraw** their own submission with a reason. A holder of `instance.cancel` on the flow can **cancel** a submission with a reason. Both close the instance, cancel its timers in the same transaction, tell the holder, and show in "Started by me" and the timeline. Both can be undone within the window.
 
 ## Undo
 
-Any manual action can be undone within the flow's undo window: a claim, a completion, a send back, a takeover, a withdrawal, a cancellation, a grant change. The timeline offers **Undo** on each event you may undo, and the page shows a toast with Undo right after an action. The engine adds a compensating event; nothing is deleted.
+The latest action on a submission can be undone within the flow's undo window: a claim, a release, a takeover, a reassignment, a completion or a send back. A withdrawal and a cancellation can be undone too. The task page offers **Undo** for the action you may undo. The engine adds a compensating event; nothing is deleted. A grant is not undone; revoke it. Nothing can be undone once the flow's final step is completed.
 
 An undo of a completed step restores the step and its holder. A side effect that already went out, such as an email the worker sent, is marked "Already sent" rather than pretended away.
 
-Who may undo: the actor of the event, a flow owner, and for a takeover also the person it took the task from.
+Who may undo an action: its actor, a flow owner, and for a takeover also the person it took the task from. A withdrawal or a cancellation is undone by the person who made it.
 
 ## Messages
 

@@ -18,10 +18,10 @@ Every change is one operation appended to the log:
 POST /api/v1/operations
 Content-Type: application/json
 
-{ "operationId": "0b9d…", "type": "task.claim", "at": 1730800000000, "payload": { "instanceId": "…", "expectedVersion": 3 } }
+{ "id": "0b9d…", "type": "step.claimed@1", "at": 1730800000000, "payload": { "instanceId": "…", "expectedVersion": 3 } }
 ```
 
-The client chooses the operation ID. A retry with the same ID answers the event the server already applied, and the log does not grow. The server resolves the intent through the engine (routing, authorization, validation) and answers the event it appended, or `403` for a refusal, `409` for a stale version, `422` for invalid data.
+The client chooses the operation ID, and a retry with the same ID does not grow the log. The server resolves the intent through the engine (routing, authorization, validation) and answers `201` with the event it appended. An operation it cannot read answers `400`, a missing scope or CSRF token `403`, and a refusal by the engine, such as a stale version or an invalid value, `409`.
 
 ## Reads
 
@@ -35,16 +35,21 @@ The client chooses the operation ID. A retry with the same ID answers the event 
 | `GET /api/v1/flows/{slug}/draft` | The draft definition and its version. |
 | `PUT /api/v1/flows/{slug}/draft` | Writes the draft; needs the current version. Edits to different parts merge; a change to the same path answers `409` with the conflicting paths. |
 | `POST /api/v1/flows/{slug}/publish` | Publishes the draft as the next version. |
+| `GET /api/v1/flows/{slug}/diff?from=&to=` | The differences between two versions, or a version and the draft. |
 | `POST /api/v1/flows/{slug}/dry-run` | Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers. `as` needs `org.impersonate`. |
 | `GET /api/v1/flows/{slug}/grants` | The grants of the flow, as scopes. |
 | `GET /api/v1/instances/{id}` | The instance as the current step sees it: values, status line, tracker, outcomes. |
 | `GET /api/v1/instances/{id}/timeline?includeChanges=1` | The timeline, with the configuration changes when asked. |
 | `GET /api/v1/instances/{id}/pdf` | The instance as a PDF for the current step. |
+| `GET /api/v1/instances/{id}/mail` | The emails recorded for the instance, with their status. |
+| `POST /api/v1/instances/{id}/mail/{mailId}/resend` | Queues one email again. |
 | `GET /api/v1/inbox?tab=` | My tasks, Available, Started by me. |
 | `GET /api/v1/unroutable` | The Unroutable queue. |
 | `GET /api/v1/timeline?flow=&type=` | The global change feed. |
 | `GET /api/v1/teams` | The teams and their members. |
 | `GET`, `POST /api/v1/admin/users`, `GET /api/v1/admin/groups` | The built-in directory. |
+| `POST /api/v1/admin/users/{id}/deprovision` | Disables a directory user and returns their tasks to the pool. |
+| `GET /api/v1/admin/templates` | The email templates. |
 
 ## Realtime
 
@@ -57,7 +62,7 @@ The message schema is `schemas/realtime/v1.json`. The fallback order a client fo
 
 ## Event types
 
-Every event type carries a version suffix (`task.claimed@1`) and has a schema under `schemas/events/`. The engine never rewrites an event; a changed shape gets a new type version, and an upcaster converts old events when the engine reads them.
+Every event type carries a version suffix (`step.claimed@1`). The types the interface needs have a schema under `schemas/events/`. The engine never rewrites an event; a changed shape gets a new type version, and an upcaster converts old events when the engine reads them.
 
 ## Versioning
 

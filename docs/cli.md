@@ -86,7 +86,7 @@ coforms grant list flow:course-overload
 | `coforms instance show <id>` | The instance as the current step sees it: values, status line, tracker. |
 | `coforms instance timeline <id> [--with-changes]` | The timeline; `--with-changes` adds the configuration changes in order. |
 | `coforms instance withdraw <id> --reason <text>` | Withdraws your own submission. |
-| `coforms instance cancel <id> --reason <text>` | Cancels a submission as a flow owner. |
+| `coforms instance cancel <id> --reason <text>` | Cancels a submission; it needs `instance.cancel`. |
 | `coforms instance undo <id>` | Undoes the withdrawal or the cancellation of the instance, so it reopens at the step it was closed at. |
 
 ## Tasks
@@ -105,7 +105,7 @@ coforms grant list flow:course-overload
 
 | Command | Does |
 |---|---|
-| `coforms undo <event-seq> --instance <id> --reason <text>` | Undoes one event of an instance by its sequence number. |
+| `coforms undo <event-seq> --instance <id> --reason <text>` | Undoes the latest action of an instance, named by its sequence number. |
 | `coforms log [--instance <id>] [--limit <n>]` | The events you may read, in log order; filtered by instance, the newest `n`. |
 
 ## Exit codes and errors

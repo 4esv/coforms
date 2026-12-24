@@ -8,7 +8,7 @@ CoForms is a self-hosted system for forms with steps, approvals and routing. A p
 
 - **Forms with steps.** A flow is a sequence of steps. Each step shows a form, decides who may act, and offers outcomes such as approve, reject or send back.
 - **Routing to real people.** A step targets a user, a directory group, a team, the person named in a field, or the manager of the starter. Groups and teams resolve live, so a task reaches whoever is on the team today.
-- **Reversible actions.** Every manual action is an attributed, versioned operation in one append-only log. A claim, an approval, a takeover or a grant can be undone, and the undo is itself logged.
+- **Reversible actions.** Every manual action is an attributed, versioned operation in one append-only log. A claim, an approval or a takeover can be undone and a grant can be revoked, and both are logged.
 - **Nobody blocks anybody.** Two people edit one flow at the same time with presence. A draft form is private to its author until submission, and the author keeps working without a connection.
 - **Dry runs.** Any version of a flow runs against sample data without side effects: the route, the assignees, the emails and the timers show in a preview, with a simulated clock.
 - **One engine, three clients.** The web interface, the CLI and the API share one generated client of one OpenAPI document. Correctness and authorization live in the engine only.

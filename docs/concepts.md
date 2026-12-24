@@ -31,6 +31,8 @@ Authorization is a pure function of **grants**. A grant gives a **principal** (a
 | `instance.start` | Start a submission of the flow. |
 | `instance.read`, `instance.timeline` | Read instances and their timelines, with the configuration changes. |
 | `step.outcome:<name>` | Choose that outcome on that step, such as `step.outcome:approve`. |
+| `instance.cancel` | Cancel a submission of the flow. No preset includes it. |
+| `flow.grant` | Add and remove grants on the flow. |
 | `task.reassign` | Reassign and release tasks of the flow, and act on its Unroutable queue. Holders of it are the flow owners. |
 | `flow.edit` | Edit labels, help text, option lists and email copy of the flow. |
 | `flow.build` | Any change to the flow, including structure. |
@@ -50,7 +52,7 @@ Each instance has a **status line** in plain language ("Waiting for the registra
 
 ## The log
 
-Every change is an **operation**: a client-chosen ID, a versioned event type (`task.claimed@1`), the actor, the time and a payload. The server appends operations to one **append-only log** in one global order. Everything else, the flows, the instances, the inbox, the grants, the teams, is a **projection** folded out of the log, and `coforms admin rebuild` folds it again from scratch.
+Every change is an **operation**: a client-chosen ID, a versioned event type (`step.claimed@1`), the actor, the time and a payload. The server appends operations to one **append-only log** in one global order. Everything else, the flows, the instances, the inbox, the grants, the teams, is a **projection** folded out of the log, and `coforms admin rebuild` folds it again from scratch.
 
 The log is why CoForms can promise "no mysteries": every page and every command reads the same ordered record, the retry of an operation appends nothing the second time, and an undo adds a compensating event rather than deleting anything.
 

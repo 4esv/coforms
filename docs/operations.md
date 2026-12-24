@@ -99,4 +99,4 @@ The worker synchronizes every known account with the identity provider every `CO
 
 ## Logs
 
-The server and the worker log to stderr, one line per event, at the level `COFORMS_LOG_LEVEL` sets. Under systemd the journal keeps them; under Compose the container runtime does.
+The server and the worker log to stderr, one line per event. Under systemd the journal keeps them; under Compose the container runtime does.
