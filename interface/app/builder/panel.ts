@@ -37,7 +37,6 @@ import {
   isBuilderControl,
   isRuleEffect,
   isTakeover,
-  ROUTES,
   type RuleEffect,
   splitList,
   type Transition,
@@ -442,7 +441,7 @@ function renderOutcomes(
                 })
               : null
           ),
-          ROUTES && index > 0 && outcome !== 'send_back'
+          index > 0 && outcome !== 'send_back'
             ? renderWay(builder, step, index, outcome, disabled)
             : el('span', { class: 'hint' }, outcomeWords(builder.model, step, outcome))
         )
