@@ -3380,6 +3380,9 @@ components:
         statement:
           type: string
           description: What the person signed, for example "I approve this purchase".
+        outcome:
+          type: string
+          description: The outcome that the person chose with it; absent for a submit.
         definitionVersion:
           type: string
           description: The content hash of the form version that was signed (DF-2).

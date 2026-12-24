@@ -36,7 +36,7 @@ A person signs a `signature` field by typing their name or drawing with a finger
 { "key": "approval", "control": "signature", "label": "Signature", "statement": "I approve this purchase", "required": true }
 ```
 
-The signature is made when the person sends the step. The server, not the page, records the signed-in person, its own time, the statement, and a SHA-256 hash over the form version and every value the person could see at that moment. A client sends only the mark, `{ "typed": "Ingrid Soto" }` or `{ "drawn": [[x, y, x, y, ...]] }` with whole numbers in a box of 600 by 200, and any other key is refused.
+The signature is made when the person sends the step. The server, not the page, records the signed-in person, its own time, the statement, the outcome they chose, and a SHA-256 hash over the form version and every value the person could see at that moment. A client sends only the mark, `{ "typed": "Ingrid Soto" }` or `{ "drawn": [[x, y, x, y, ...]] }` with whole numbers in a box of 600 by 200, and any other key is refused.
 
 Each read checks the signature again. It is **valid**, or it says **changed after signing** and names the fields. After a send back and a change, a required signature must be made again. So must one that another person made: a takeover or a reassignment never carries a signature over. Undoing the completion removes its signature. The signatures stand in the instance read under `signatures` and not under `values`, on the submission page and in the PDF.
 
