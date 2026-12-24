@@ -134,10 +134,14 @@ const dayOf = (at: number): number => new Date(at).setHours(0, 0, 0, 0)
 const clock = (at: number): string =>
   new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
-/** The date of a table: the time within a day, "24 Dec" this year, the year with another one. */
+/** So far away a date needs its year: nobody asks which January comes after December. */
+const FAR = 183 * DAY
+
+/** The date of a table: the time of today, "24 Dec", and the year when the date is far away. */
 export function shortDate(at: number, now: number): string {
   if (Math.abs(now - at) < DAY && dayOf(at) === dayOf(now)) return clock(at)
-  const other = new Date(at).getFullYear() !== new Date(now).getFullYear()
+  const other =
+    new Date(at).getFullYear() !== new Date(now).getFullYear() && Math.abs(now - at) > FAR
   return new Date(at).toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
