@@ -44,6 +44,8 @@ A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000
 | `GET /api/v1/flows/{slug}/board` | Each step of a flow with the count waiting, the oldest, the median time and the number overdue, over what the caller may read. |
 | `GET /api/v1/instances/{id}` | The instance as the current step sees it: values, signatures with their check, status line, tracker, outcomes. |
 | `GET /api/v1/instances/{id}/timeline?includeChanges=1` | The timeline, with the configuration changes when asked. |
+| `GET /api/v1/instances/{id}/comments` | The conversation the caller may read, and how many comments are new to them. `PUT .../comments/seen` moves their mark. Write one with a `comment.added@1` operation. |
+| `GET /api/v1/instances/{id}/readers` | The people a comment may name. |
 | `GET /api/v1/instances/{id}/pdf` | The instance as a PDF for the current step. |
 | `GET /api/v1/instances/{id}/mail` | The emails recorded for the instance, with their status. |
 | `POST /api/v1/instances/{id}/mail/{mailId}/resend` | Queues one email again. |
