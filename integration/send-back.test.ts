@@ -358,7 +358,12 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
     }),
     'GET the instance as Sam'
   )
-  expect(samRead.notes).toContainEqual({ step: 'request', actor: okafor.id, comment: COMMENT })
+  expect(samRead.notes).toContainEqual({
+    step: 'request',
+    from: 'advisor',
+    actor: okafor.id,
+    comment: COMMENT,
+  })
 
   // The projection records the target step's revision (WF-3), and a rebuild
   // folds the same event back into it (I4): the instance stays at the
@@ -382,6 +387,7 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
   expect(samAfterRebuild.previousSteps).toEqual(['request', 'advisor', 'chair'])
   expect(samAfterRebuild.notes).toContainEqual({
     step: 'request',
+    from: 'advisor',
     actor: okafor.id,
     comment: COMMENT,
   })
