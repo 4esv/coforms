@@ -74,6 +74,7 @@
   background: none;
   color: var(--color-text-accent);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 

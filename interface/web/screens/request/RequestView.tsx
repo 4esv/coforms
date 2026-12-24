@@ -13,6 +13,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Link } from '@astryxdesign/core/Link'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type InstanceView, instancePdfUrl, readInstance } from '../../../client/client.js'
 import {
@@ -36,7 +37,7 @@ import { humanize, statusOfView } from '../../lib/words.js'
 import { DetailLayout, useWidth } from '../../ui/detail.js'
 import { PanelIcon, PrintIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, TextSkeleton, usePageTitle } from '../../ui/page.js'
-import { Due, Person, StatusBadge, useNow, When } from '../../ui/status.js'
+import { Person, StatusBadge, useNow, When } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { Activity } from './Activity.js'
 import { actsOf, turnOf, turnWords } from './acts.js'
@@ -44,6 +45,7 @@ import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
 import { DecidedBar } from './DecidedBar.js'
+import { DueWords } from './DueWords.js'
 import { type Decided, detailOf, titleOf } from './decided.js'
 import { FormAnswers } from './FormAnswers.js'
 import { earlierOf, revisionsOf } from './history.js'
@@ -124,6 +126,7 @@ function Loaded(
   const { me } = useSession()
   const { nameOf } = usePeople()
   const now = useNow()
+  const toast = useToast()
   const phone = usePhone()
   const [box, width = 1200] = useWidth()
   const narrow = phone || width < TWO_COLUMNS
@@ -134,10 +137,24 @@ function Loaded(
   const posted = useIntent(view.instanceId)
   const plain = (problem: Problem): Problem =>
     plainRefusal(problem, (who) => nameOf(who, view.names))
+  // The control that the reader pressed may be gone after the act; the focus then goes on.
+  const acted = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new version is what an act leaves behind
+  useEffect(() => {
+    if (!acted.current) return
+    acted.current = false
+    requestAnimationFrame(() => {
+      if (document.activeElement !== null && document.activeElement !== document.body) return
+      const bar = document.querySelector<HTMLElement>('[data-decision] [data-outcome]')
+      const title = document.querySelector<HTMLElement>('[data-request-title]')
+      ;(bar ?? title)?.focus({ preventScroll: true })
+    })
+  }, [view.version])
   const intent: Act = {
     ...posted,
     problem: posted.problem === undefined ? undefined : plain(posted.problem),
     act: async (...intents) => {
+      acted.current = true
       const refused = await posted.act(...intents)
       return refused === undefined ? undefined : plain(refused)
     },
@@ -214,6 +231,7 @@ function Loaded(
       view={view}
       answers={answers}
       acts={acts}
+      narrow={narrow}
       decision={decision}
       act={intent}
       earlier={earlier}
@@ -349,7 +367,9 @@ function Loaded(
             </div>
             <div className={css.titleLine}>
               <Heading level={page ? 1 : 2}>
-                <span title={subject}>{subject}</span>
+                <span title={subject} tabIndex={-1} data-request-title="">
+                  {subject}
+                </span>
               </Heading>
               <StatusBadge status={statusOfView(view)} />
             </div>
@@ -376,9 +396,7 @@ function Loaded(
                 undoable={undoable}
                 onUndone={() => {
                   setDone(undefined)
-                  requestAnimationFrame(() =>
-                    document.querySelector<HTMLElement>('[data-decision] button')?.focus()
-                  )
+                  toast({ body: `${number}: your decision was undone` })
                 }}
               />
             )}
@@ -488,7 +506,7 @@ function Facts(props: {
           )}
         </>
       )}
-      {open ? (
+      {open && !phone ? (
         <span>{`Step ${view.status.step} of ${view.status.totalSteps}: ${humanize(step)}`}</span>
       ) : null}
       {!open || turn.ids.length === 0 ? null : (
@@ -498,7 +516,7 @@ function Facts(props: {
       )}
       {open && tracker?.dueAt !== undefined ? (
         <span>
-          Due <Due inline at={tracker.dueAt} />
+          <DueWords at={tracker.dueAt} />
         </span>
       ) : null}
     </p>

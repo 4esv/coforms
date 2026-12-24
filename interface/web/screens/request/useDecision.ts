@@ -130,7 +130,7 @@ export function useDecision(
     outcomes: view.allowedOutcomes.filter((outcome) => !returns(outcome)),
     mayReturn: acts && (holds || direct || view.canDecide) && returnSteps.length > 0,
     returnSteps,
-    mayClaim: !draft && free && (!complete || named),
+    mayClaim: !draft && free && view.status.queue === undefined && (!complete || named),
     holds,
     fields,
     values,

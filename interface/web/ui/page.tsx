@@ -79,11 +79,15 @@ export function PageSection(props: {
   readonly actions?: ReactNode
   readonly children: ReactNode
   readonly id?: string
+  /** What stands around it says the title already; a screen reader still hears it. */
+  readonly isTitleHidden?: boolean
 }): ReactNode {
   return (
     <section className={css.section} id={props.id} aria-label={props.title}>
       <div className={css.sectionHead}>
-        <Heading level={2}>{props.title}</Heading>
+        <span className={props.isTitleHidden === true ? 'sr-only' : undefined}>
+          <Heading level={2}>{props.title}</Heading>
+        </span>
         {props.note === undefined ? null : <span className={css.note}>{props.note}</span>}
         {props.actions === undefined ? null : <div className={css.actions}>{props.actions}</div>}
       </div>

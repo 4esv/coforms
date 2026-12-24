@@ -9,6 +9,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { mentionAt, namedIn, newOnes, peopleMatching, threadsOf } from '../../../app/comments.js'
 import type { Conversation, InstanceComment, InstanceReader } from '../../../client/client.js'
 import { markSeen, useReaders } from '../../data/request.js'
@@ -309,14 +310,15 @@ function Composer(props: {
   const at = Math.min(picked, Math.max(0, found.length - 1))
   const pick = (person: InstanceReader | undefined): void => {
     if (mention === undefined || person === undefined) return
-    setText(`${text.slice(0, mention.from)}@${person.displayName} ${text.slice(caret)}`)
     const next = mention.from + person.displayName.length + 2
-    setCaret(next)
-    setPicked(0)
-    requestAnimationFrame(() => {
-      box.current?.focus()
-      box.current?.setSelectionRange(next, next)
+    // At once, so the next key that somebody types lands after the name.
+    flushSync(() => {
+      setText(`${text.slice(0, mention.from)}@${person.displayName} ${text.slice(caret)}`)
+      setCaret(next)
+      setPicked(0)
     })
+    box.current?.focus()
+    box.current?.setSelectionRange(next, next)
   }
   const send = async (): Promise<void> => {
     const words = text.trim()
