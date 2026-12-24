@@ -1,9 +1,9 @@
 // Issue #294, WF-1, AS-1, AS-7, S05: the flow as a row of sheets, one for each
 // step in its colour: who acts, what they can answer, when it is skipped and
 // who must decide. Between two sheets a step can be added; a sheet moves by
-// its handle or by its buttons.
+// dragging it, or by the commands of its step.
 
-import { icon, ply } from '../ui.js'
+import { ply } from '../ui.js'
 import { el, press } from './dom.js'
 import { startDrag } from './drag.js'
 import { addStep, fieldLabels, moveStep, stepName, wordsOf } from './edits.js'
@@ -26,12 +26,9 @@ export function renderStrip(builder: Builder): HTMLElement {
       class: 'b-strip',
       key: 'strip',
       dataset: { strip: '', place: 'strip' },
-      aria: { label: 'Steps of the flow' },
+      aria: { label: 'Steps' },
     },
-    steps.map((step, index) => [
-      insertPoint(builder, index),
-      renderSheet(builder, step, index, steps.length),
-    ]),
+    steps.map((step, index) => [insertPoint(builder, index), renderSheet(builder, step, index)]),
     el(
       'li',
       { class: 'b-add', key: 'add step' },
@@ -70,23 +67,22 @@ function insertPoint(builder: Builder, at: number): HTMLElement | null {
   )
 }
 
-function renderSheet(
-  builder: Builder,
-  step: BuilderStep,
-  index: number,
-  count: number
-): HTMLElement {
+/** Move a step one place; the focus stays on the control that moved it. */
+export function moveBy(builder: Builder, key: string, by: -1 | 1, focus: string): void {
+  const at = builder.model.steps.findIndex((step) => step.key === key) + by
+  if (at < 0 || at >= builder.model.steps.length) return
+  builder.edit(`move ${key}`, (model) => moveStep(model, key, at))
+  builder.focus = focus
+  builder.render()
+}
+
+function renderSheet(builder: Builder, step: BuilderStep, index: number): HTMLElement {
   const place = placeOf(step.key)
   const current = step.key === builder.step
   const conflicts = builder.sync
     .conflicts()
     .filter((conflict) => conflict.path.startsWith(`/steps/${step.key}/`)).length
   const outcomes = splitList(step.outcomes).map(wordsOf).join(', ')
-  const move = (by: -1 | 1): void => {
-    builder.edit(`move ${step.key}`, (model) => moveStep(model, step.key, index + by))
-    builder.focus = `move/${step.key}/${by}`
-    builder.render()
-  }
   return el(
     'li',
     {
@@ -101,6 +97,27 @@ function renderSheet(
         class: 'b-sheet-open',
         dataset: { selectStep: String(index), field: `sheet/${step.key}` },
         aria: { pressed: current },
+        // A sheet moves by dragging it with a mouse; a thumb scrolls the row, and the
+        // commands of the step move it (canvas.ts).
+        onPointerdown: (event) => {
+          if (event.pointerType !== 'mouse' || !builder.build) return
+          startDrag(event, {
+            axis: 'x',
+            rows: () => [...builder.root.querySelectorAll<HTMLElement>('[data-sheet]')],
+            onDrop: (key, before) =>
+              builder.edit(`move ${key}`, (model) => {
+                const others = model.steps.filter((entry) => entry.key !== key)
+                const to = others.findIndex((entry) => entry.key === before)
+                moveStep(model, key, to === -1 ? others.length : to)
+              }),
+          })
+        },
+        onKeydown: (event) => {
+          const by = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+          if (by === 0 || !event.altKey || !builder.build) return
+          event.preventDefault()
+          moveBy(builder, step.key, by, `sheet/${step.key}`)
+        },
         onClick: () => builder.select(step.key, undefined, 'step'),
       },
       el('span', { class: 'b-sheet-name' }, `${index + 1}. ${stepName(step)}`),
@@ -118,58 +135,6 @@ function renderSheet(
         ? null
         : el('span', { class: 'chip chip-warn' }, 'Needs your choice')
     ),
-    current && builder.build
-      ? el(
-          'span',
-          { class: 'b-sheet-tools', key: 'tools' },
-          el(
-            'button',
-            {
-              type: 'button',
-              class: 'btn btn-quiet btn-icon b-grip',
-              title: 'Drag to move this step',
-              dataset: { grip: step.key },
-              aria: { label: `Move ${stepName(step)}. Use the arrow keys.` },
-              onPointerdown: (event) =>
-                startDrag(event, {
-                  axis: 'x',
-                  rows: () => [...builder.root.querySelectorAll<HTMLElement>('[data-sheet]')],
-                  onDrop: (key, before) =>
-                    builder.edit(`move ${key}`, (model) => {
-                      const others = model.steps.filter((entry) => entry.key !== key)
-                      const to = others.findIndex((entry) => entry.key === before)
-                      moveStep(model, key, to === -1 ? others.length : to)
-                    }),
-                }),
-              onKeydown: (event) => {
-                if (event.key === 'ArrowLeft' && index > 0) move(-1)
-                else if (event.key === 'ArrowRight' && index < count - 1) move(1)
-                else return
-                event.preventDefault()
-              },
-            },
-            icon('grip')
-          ),
-          press({
-            label: 'Move earlier',
-            icon: 'left',
-            iconOnly: true,
-            kind: 'quiet',
-            disabled: index === 0,
-            dataset: { moveStep: '-1', field: `move/${step.key}/-1` },
-            onClick: () => move(-1),
-          }),
-          press({
-            label: 'Move later',
-            icon: 'right',
-            iconOnly: true,
-            kind: 'quiet',
-            disabled: index === count - 1,
-            dataset: { moveStep: '1', field: `move/${step.key}/1` },
-            onClick: () => move(1),
-          })
-        )
-      : null,
     flags(builder, place, true),
     glow(builder, place)
   )

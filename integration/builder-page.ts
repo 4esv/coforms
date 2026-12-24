@@ -21,7 +21,7 @@ export async function openFlowSettings(page: Page): Promise<void> {
   await page.click('[data-panel-tab="flow"]')
 }
 
-/** Open one closed group of the settings: targets, timing, rules or grants. */
+/** Open one closed group of the settings: targets (the step as text), timing, rules or grants. */
 export async function openGroup(page: Page, key: string): Promise<void> {
   const group = page.locator(`[data-group="${key}"]`)
   if ((await group.getAttribute('open')) === null) await group.locator('summary').first().click()
@@ -32,6 +32,25 @@ export async function setTargets(page: Page, targets: string): Promise<void> {
   await openGroup(page, 'targets')
   await page.fill('[data-target="0"]', targets)
   await blur(page)
+}
+
+/** Name the answers of the step on the canvas, as the engine stores them. */
+export async function setOutcomes(page: Page, outcomes: string): Promise<void> {
+  await openGroup(page, 'targets')
+  await page.fill('[data-outcomes]', outcomes)
+  await blur(page)
+}
+
+/** Make a form from its title, with an address of its own (DF-1). */
+export async function createForm(
+  page: Page,
+  form: { readonly slug: string; readonly title: string },
+  button = 'Create form'
+): Promise<void> {
+  await page.click('[data-edit-address]')
+  await page.fill('#flow-slug', form.slug)
+  await page.fill('#flow-title', form.title)
+  await page.getByRole('button', { name: button }).click()
 }
 
 /** Add a field from the palette to the step on the canvas, with its key and its label. */

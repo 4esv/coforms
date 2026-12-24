@@ -182,6 +182,8 @@ function morphChildren(host: Element, next: readonly Node[], mine: boolean): voi
 }
 
 function morphNode(from: Node, to: Node, mine: boolean): void {
+  // A part with listeners of its own stays as it is; its key names what it shows.
+  if (from instanceof HTMLElement && from.dataset.keep !== undefined) return
   if (!(from instanceof Element) || !(to instanceof Element)) {
     if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue
     return

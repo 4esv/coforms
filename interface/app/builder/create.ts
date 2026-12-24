@@ -127,6 +127,7 @@ export function renderCreate(options: CreateOptions): void {
     placeholder: 'Course overload request',
     onInput: (value) => {
       if (!named) slug.value = slugOf(value, taken)
+      showAddress()
     },
   })
   title.id = 'flow-title'
@@ -139,12 +140,44 @@ export function renderCreate(options: CreateOptions): void {
     dataset: {},
     onInput: (value) => {
       named = value.trim() !== ''
+      showAddress()
     },
   })
   slug.id = 'flow-slug'
   slug.name = 'slug'
-  slug.required = true
-  const label = options.first ? 'Create your first flow' : 'Create flow'
+  // The title gives the address. A person who wants another one opens it, once, before the form exists.
+  const shown = el('span', { class: 'b-code', dataset: { address: '' } })
+  const own = el(
+    'label',
+    { hidden: true },
+    'Address',
+    el(
+      'span',
+      { class: 'hint' },
+      'Small letters, digits and dashes. It stays once the form exists.'
+    ),
+    slug
+  )
+  const change = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-quiet',
+      dataset: { editAddress: '' },
+      onClick: () => {
+        own.hidden = false
+        address.hidden = true
+        slug.focus()
+      },
+    },
+    'Change'
+  )
+  const address = el('p', { class: 'b-address small muted' }, 'Its link ends in ', shown, change)
+  const showAddress = (): void => {
+    shown.textContent = slug.value.trim() === '' ? 'the title' : slug.value.trim()
+  }
+  showAddress()
+  const label = options.first ? 'Create your first form' : 'Create form'
   const submit = el('button', { type: 'submit', class: 'btn btn-primary' }, label)
   const create = async (form: HTMLFormElement): Promise<void> => {
     const chosen = new FormData(form).get('shape')
@@ -180,7 +213,7 @@ export function renderCreate(options: CreateOptions): void {
     }
   }
   options.root.append(
-    el('h1', {}, options.first ? 'Build your first flow' : 'Create a flow'),
+    el('h1', {}, options.first ? 'Build your first form' : 'New form'),
     el(
       'form',
       {
@@ -191,6 +224,8 @@ export function renderCreate(options: CreateOptions): void {
         },
       },
       el('label', {}, 'Title', title),
+      address,
+      own,
       el(
         'fieldset',
         { class: 'b-shapes' },
@@ -220,13 +255,6 @@ export function renderCreate(options: CreateOptions): void {
             )
           )
         )
-      ),
-      el(
-        'label',
-        {},
-        'Address',
-        el('span', { class: 'hint' }, 'The end of its link. It cannot change later.'),
-        slug
       ),
       status,
       submit

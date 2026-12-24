@@ -4,16 +4,19 @@
 
 import { controlKind } from '../form.js'
 import { button, type IconName, icon, ply } from '../ui.js'
+import { deleteField, duplicateField, duplicateStep } from './commands.js'
 import { el, press } from './dom.js'
 import { startDrag } from './drag.js'
 import {
   addField,
   fieldName,
+  fieldOf,
   fieldsInOrder,
+  keyFrom,
   lists,
   moveField,
+  outcomeWords,
   placeField,
-  removeField,
   settleKey,
   stepName,
   stepOf,
@@ -29,7 +32,17 @@ import {
   optionList,
   splitList,
 } from './model.js'
-import { type Builder, conflictBoxes, flags, glow, input, placeOf, whoActs } from './state.js'
+import {
+  type Builder,
+  check,
+  conflictBoxes,
+  flags,
+  glow,
+  input,
+  placeOf,
+  whoActs,
+} from './state.js'
+import { moveBy } from './strip.js'
 
 /** The words of each control, in the order the palette shows them (FM-1). */
 export const CONTROL_WORDS: Readonly<Record<BuilderControl, string>> = {
@@ -51,6 +64,9 @@ export const CONTROL_WORDS: Readonly<Record<BuilderControl, string>> = {
   repeating: 'Repeating rows',
 }
 
+/** What an empty question asks its author for. */
+const ASK = ['Write the question', 'Write the text'] as const
+
 export function renderCanvas(builder: Builder, step: BuilderStep, index: number): HTMLElement {
   const fields = fieldsInOrder(step)
   const rowOf = (field: BuilderField): HTMLElement =>
@@ -68,15 +84,13 @@ export function renderCanvas(builder: Builder, step: BuilderStep, index: number)
       el(
         'header',
         { class: 'b-page-head', key: 'head' },
-        el('h2', {}, stepName(step)),
-        el('p', { class: 'small muted' }, whoActs(builder, step)),
-        press({
-          label: 'Step settings',
-          kind: 'quiet',
-          class: 'b-narrow',
-          dataset: { openStep: '' },
-          onClick: () => builder.select(step.key, undefined, 'step'),
-        })
+        el(
+          'div',
+          { class: 'b-page-title' },
+          el('h2', {}, stepName(step)),
+          el('p', { class: 'small muted' }, whoActs(builder, step))
+        ),
+        renderStepTools(builder, step, index)
       ),
       conflictBoxes(builder, placeOf(step.key)),
       fields.length === 0
@@ -110,10 +124,68 @@ export function renderCanvas(builder: Builder, step: BuilderStep, index: number)
         'footer',
         { class: 'b-answers', key: 'answers', attributes: { inert: true } },
         splitList(step.outcomes).map((outcome, at) =>
-          button({ label: wordsOf(outcome), ...(at === 0 ? { kind: 'primary' as const } : {}) })
+          el(
+            'div',
+            { class: 'b-answer-way', key: outcome },
+            button({ label: wordsOf(outcome), ...(at === 0 ? { kind: 'primary' as const } : {}) }),
+            el('span', { class: 'small muted' }, outcomeWords(builder.model, step, outcome))
+          )
         )
       )
     )
+  )
+}
+
+/** What can be done with the whole step; a phone reaches its settings here. */
+function renderStepTools(builder: Builder, step: BuilderStep, index: number): HTMLElement {
+  const place = placeOf(step.key)
+  const last = builder.model.steps.length - 1
+  return el(
+    'div',
+    { class: 'b-step-tools', role: 'group', aria: { label: `Step ${stepName(step)}` } },
+    press({
+      label: 'Step settings',
+      icon: 'settings',
+      kind: 'quiet',
+      class: 'b-narrow',
+      dataset: { openStep: '' },
+      onClick: () => {
+        builder.sheet = true
+        builder.select(step.key, undefined, 'step')
+      },
+    }),
+    builder.build && last > 0
+      ? press({
+          label: 'Move earlier',
+          icon: 'left',
+          iconOnly: true,
+          kind: 'quiet',
+          disabled: index === 0,
+          dataset: { moveStep: '-1', field: `${place}/earlier` },
+          onClick: () => moveBy(builder, step.key, -1, `${place}/earlier`),
+        })
+      : null,
+    builder.build && last > 0
+      ? press({
+          label: 'Move later',
+          icon: 'right',
+          iconOnly: true,
+          kind: 'quiet',
+          disabled: index === last,
+          dataset: { moveStep: '1', field: `${place}/later` },
+          onClick: () => moveBy(builder, step.key, 1, `${place}/later`),
+        })
+      : null,
+    builder.build
+      ? press({
+          label: 'Duplicate step',
+          icon: 'copy',
+          iconOnly: true,
+          kind: 'quiet',
+          dataset: { copyStep: '' },
+          onClick: () => duplicateStep(builder),
+        })
+      : null
   )
 }
 
@@ -166,13 +238,13 @@ function renderAdd(builder: Builder, step: BuilderStep, index: number): HTMLElem
       ? el(
           'ul',
           { class: 'b-palette', key: 'palette', dataset: { palette: '' } },
-          BUILDER_CONTROLS.map((control) =>
+          BUILDER_CONTROLS.map((control, at) =>
             el(
               'li',
               { key: control },
               press({
                 label: CONTROL_WORDS[control],
-                dataset: { addControl: control },
+                dataset: { addControl: control, ...(at === 0 ? { field: 'palette' } : {}) },
                 onClick: () => add(control),
               })
             )
@@ -200,21 +272,24 @@ function renderSection(
     {
       class: 'b-section',
       key: `section ${builder.identity.get(where) ?? section.key}`,
-      dataset: { sectionIndex: String(index) },
+      dataset: { sectionIndex: String(index), name: section.key },
     },
     el(
       'header',
       { class: 'b-section-head', key: 'head' },
       input({
-        value: section.key,
+        value: wordsOf(section.key),
         where: `${where}/key`,
         class: 'b-inline',
         label: 'Name of the section',
         dataset: { sectionKey: '' },
         disabled: !builder.build,
         onCommit: (value) => {
-          const key = value.trim()
-          if (key === '' || step.sections.some((entry) => entry.key === key))
+          const key = keyFrom(
+            value,
+            step.sections.map((entry) => entry.key).filter((entry) => entry !== section.key)
+          )
+          if (key === '' || key === section.key || value.trim() === wordsOf(section.key))
             return builder.render()
           builder.identity.set(
             `${placeOf(step.key)}/section:${key}`,
@@ -232,21 +307,21 @@ function renderSection(
         },
       }),
       builder.build
-        ? press({
-            label: section.collapsed ? 'Starts closed' : 'Starts open',
-            kind: 'quiet',
-            pressed: section.collapsed,
-            dataset: { sectionCollapsed: '', field: `${where}/collapsed` },
-            onClick: () =>
+        ? check({
+            checked: section.collapsed,
+            label: 'Folded at first',
+            where: `${where}/collapsed`,
+            dataset: { sectionCollapsed: '' },
+            onPick: (on) =>
               change('collapsed', (held) => {
                 const entry = held.sections.find((candidate) => candidate.key === section.key)
-                if (entry !== undefined) entry.collapsed = !entry.collapsed
+                if (entry !== undefined) entry.collapsed = on
               }),
           })
         : null,
       builder.build
         ? press({
-            label: `Remove the section ${section.key}, keep its fields`,
+            label: `Remove the section ${wordsOf(section.key)}, keep its fields`,
             icon: 'trash',
             iconOnly: true,
             kind: 'quiet',
@@ -295,12 +370,14 @@ function renderField(
   ): HTMLElement =>
     press({ label, icon: glyph, iconOnly: true, kind: 'quiet', dataset, disabled, onClick })
   const hidden = !lists(step.visible, field.key)
+  const staticText = field.control === 'static'
   return el(
     'li',
     {
       class: `b-field${selected ? ' is-selected' : ''}${builder.recent.has(place) ? ' is-recent' : ''}`,
       key: builder.identity.get(place) ?? place,
-      dataset: { fieldIndex: String(index), name: field.key, place },
+      dataset: { fieldIndex: String(index), name: field.key, place, field: place },
+      attributes: { tabindex: '-1' },
       onClick: () => {
         if (!selected) builder.select(step.key, field.key, 'field')
       },
@@ -342,34 +419,48 @@ function renderField(
       el(
         'div',
         { class: 'b-field-label' },
-        input({
-          value: field.label,
-          where: `${place}/label`,
-          class: 'b-inline',
-          label: field.control === 'static' ? 'Text to read' : 'Question',
-          placeholder: field.control === 'static' ? 'Write the text' : 'Write the question',
-          dataset: { fieldLabel: '' },
-          onInput: (value) =>
-            builder.edit(
-              `${place}/label`,
-              (model) => {
-                const held = stepOf(model, step.key)?.fields.find(
-                  (entry) => entry.key === field.key
-                )
-                if (held !== undefined) held.label = value
-              },
-              true
-            ),
-          onCommit: () => {
-            if (!builder.build) return
-            builder.edit(`${place}/label`, (model) => {
-              const key = settleKey(model, step.key, field.key)
-              if (key === field.key) return
-              builder.identity.set(placeOf(step.key, key), builder.identity.get(place) ?? place)
-              if (builder.field === field.key) builder.field = key
-            })
-          },
-        }),
+        // The mirror gives the box the height and the width of its words, so a long
+        // question wraps and the star stands beside it.
+        el(
+          'span',
+          { class: 'b-grow', dataset: { words: field.label || ASK[staticText ? 1 : 0] } },
+          el('textarea', {
+            value: field.label,
+            rows: 1,
+            class: 'b-inline',
+            placeholder: ASK[staticText ? 1 : 0],
+            aria: { label: staticText ? 'Text to read' : 'Question' },
+            dataset: { fieldLabel: '', field: `${place}/label` },
+            onKeydown: (event) => {
+              if (event.key !== 'Enter' || (event.shiftKey && staticText)) return
+              event.preventDefault()
+              ;(event.currentTarget as HTMLElement).blur()
+            },
+            onInput: (event) => {
+              const { value } = event.currentTarget as HTMLTextAreaElement
+              builder.edit(
+                `${place}/label`,
+                (model) => {
+                  const held = stepOf(model, step.key)?.fields.find(
+                    (entry) => entry.key === field.key
+                  )
+                  if (held !== undefined)
+                    held.label = staticText ? value : value.replace(/\n/g, ' ')
+                },
+                true
+              )
+            },
+            onChange: () => {
+              if (!builder.build) return
+              builder.edit(`${place}/label`, (model) => {
+                const key = settleKey(model, step.key, field.key)
+                if (key === field.key) return
+                builder.identity.set(placeOf(step.key, key), builder.identity.get(place) ?? place)
+                if (builder.field === field.key) builder.field = key
+              })
+            },
+          })
+        ),
         field.required ? el('span', { class: 'b-star', title: 'Required' }, '*') : null
       ),
       renderAnswer(field),
@@ -394,6 +485,9 @@ function renderField(
             index === count - 1,
             () => move(1, 'down')
           ),
+          tool('Duplicate field', 'copy', { copyField: field.key }, false, () =>
+            duplicateField(builder)
+          ),
           press({
             label: 'Settings',
             kind: 'quiet',
@@ -404,15 +498,23 @@ function renderField(
               builder.render()
             },
           }),
-          tool('Remove field', 'trash', { removeField: String(index) }, false, () => {
-            builder.field = undefined
-            builder.edit(`remove ${field.key}`, (model) => {
-              const held = stepOf(model, step.key)
-              if (held !== undefined) removeField(held, field.key)
-            })
-            builder.message = `Removed “${name}”.`
-            builder.render()
-          })
+          field.control === 'static'
+            ? null
+            : press({
+                label: 'Required',
+                kind: 'quiet',
+                pressed: field.required,
+                class: 'b-toggle',
+                dataset: { toggleRequired: '' },
+                onClick: () =>
+                  builder.edit(`${place}/required`, (model) => {
+                    const held = fieldOf(stepOf(model, step.key), field.key)
+                    if (held !== undefined) held.required = !held.required
+                  }),
+              }),
+          tool('Remove field', 'trash', { removeField: String(index) }, false, () =>
+            deleteField(builder)
+          )
         )
       : null,
     flags(builder, place),

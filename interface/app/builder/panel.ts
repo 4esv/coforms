@@ -13,12 +13,17 @@ import {
   fieldName,
   fieldOf,
   lists,
+  outcomeFrom,
+  outcomeWords,
+  removeOutcome,
   removeStep,
   renameField,
+  renameOutcome,
   renameStep,
   setListed,
   stepName,
   stepOf,
+  wordsOf,
 } from './edits.js'
 import { grantOutcome, grantsOfStep } from './grants.js'
 import {
@@ -32,8 +37,10 @@ import {
   isBuilderControl,
   isRuleEffect,
   isTakeover,
+  ROUTES,
   type RuleEffect,
   splitList,
+  type Transition,
 } from './model.js'
 import {
   type Builder,
@@ -243,7 +250,7 @@ function renderFieldTab(builder: Builder, step: BuilderStep, field: BuilderField
             where: `${place}/section`,
             dataset: { fieldSection: '' },
             disabled,
-            choices: step.sections.map((section) => [section.key, section.key] as const),
+            choices: step.sections.map((section) => [section.key, wordsOf(section.key)] as const),
             onPick: (value) => change('section', (held) => (held.section = value)),
           })
         ),
@@ -265,7 +272,7 @@ function renderFieldTab(builder: Builder, step: BuilderStep, field: BuilderField
             builder.field = key
           }),
       }),
-      'The name of the value in the API, the rules and the files.'
+      'What the API, the rules and the exported files call the answer.'
     )
   )
 }
@@ -287,40 +294,66 @@ function renderStepTab(builder: Builder, step: BuilderStep, index: number): HTML
     row(
       'Name',
       input({
-        value: step.key,
+        value: stepName(step),
         where: at('key'),
         dataset: { stepKey: '' },
         disabled,
-        onCommit: (text) =>
+        onCommit: (text) => {
+          if (text.trim() === stepName(step)) return builder.render()
           builder.edit(at('key'), (model) => {
-            const key = renameStep(model, step.key, text)
+            const key = renameStep(model, step.key, text.toLowerCase())
             // The page keeps the elements of a renamed step, so a click that ends the typing lands.
             for (const field of [undefined, ...step.fields.map((entry) => entry.key)]) {
               const old = placeOf(step.key, field)
               builder.identity.set(placeOf(key, field), builder.identity.get(old) ?? old)
             }
             builder.step = key
-          }),
+          })
+        },
       }),
-      'One or two words, such as “chair review”.'
+      'One or two words, such as “Chair review”.'
     ),
     renderWho(builder, step, index, disabled),
-    row(
-      'Buttons, separated by commas',
-      input({
-        value: step.outcomes,
-        where: at('outcomes'),
-        dataset: { outcomes: '' },
-        disabled,
-        placeholder: index === 0 ? 'submit' : 'approve, reject, send_back',
-        onInput: (text) =>
-          changeStep(builder, step, 'outcomes', (held) => (held.outcomes = text), true),
-      })
-    ),
+    renderOutcomes(builder, step, index, disabled),
     renderSkip(builder, step, labels),
     renderTiming(builder, step, disabled),
     renderRules(builder, step, labels),
     renderGrants(builder, step, index),
+    group(
+      'targets',
+      'As text, for developers',
+      '',
+      false,
+      row(
+        'Who acts',
+        input({
+          value: step.targets.filter((target) => target !== '').join(', '),
+          where: `${place}/target:0`,
+          class: 'b-code',
+          dataset: { target: '0' },
+          disabled,
+          onCommit: (text) =>
+            changeStep(builder, step, 'targets', (held) => {
+              held.targets = splitList(text)
+            }),
+        }),
+        'starter, user:<id>, group:<id>, team:<name>, field:<key> or manager-of:starter'
+      ),
+      row(
+        'Answers',
+        input({
+          value: step.outcomes,
+          where: at('outcomes'),
+          class: 'b-code',
+          dataset: { outcomes: '' },
+          disabled,
+          placeholder: index === 0 ? 'submit' : 'approve, reject, send_back',
+          onInput: (text) =>
+            changeStep(builder, step, 'outcomes', (held) => (held.outcomes = text), true),
+        }),
+        'The names that the API and the permissions use.'
+      )
+    ),
     press({
       label: 'Remove this step',
       icon: 'trash',
@@ -336,6 +369,164 @@ function renderStepTab(builder: Builder, step: BuilderStep, index: number): HTML
         builder.message = `Removed “${name}”.`
         builder.render()
       },
+    })
+  )
+}
+
+/** The answers a new one is picked from, after the first step. */
+const COMMON = ['approve', 'reject', 'send_back'] as const
+
+/** What the person of the step can answer, each with where it leads (WF-2). */
+function renderOutcomes(
+  builder: Builder,
+  step: BuilderStep,
+  index: number,
+  disabled: boolean
+): HTMLElement {
+  const place = placeOf(step.key)
+  const held = splitList(step.outcomes)
+  const change = (what: string, mutate: (entry: BuilderStep) => void): void =>
+    changeStep(builder, step, `outcomes ${what}`, mutate)
+  const add = (outcome: string): void => {
+    change(`add ${outcome}`, (entry) => {
+      entry.outcomes = [...splitList(entry.outcomes), outcome].join(', ')
+    })
+  }
+  return el(
+    'fieldset',
+    { class: 'b-outcomes', key: 'outcomes', dataset: { outcomeList: '' } },
+    el('legend', {}, index === 0 ? 'The button that sends it' : 'What they can answer'),
+    el(
+      'ul',
+      {},
+      held.map((outcome) =>
+        el(
+          'li',
+          { key: outcome, dataset: { outcomeChip: outcome } },
+          el(
+            'div',
+            { class: 'b-outcome-name' },
+            input({
+              value: wordsOf(outcome),
+              where: `${place}/outcome:${outcome}`,
+              label: 'Words on the button',
+              dataset: { outcomeName: outcome },
+              disabled,
+              onCommit: (text) => change(outcome, (entry) => renameOutcome(entry, outcome, text)),
+            }),
+            held.length > 1
+              ? press({
+                  label: `Remove ${wordsOf(outcome)}`,
+                  icon: 'close',
+                  iconOnly: true,
+                  kind: 'quiet',
+                  disabled,
+                  dataset: { removeOutcome: outcome },
+                  onClick: () => change('remove', (entry) => removeOutcome(entry, outcome)),
+                })
+              : null
+          ),
+          ROUTES && index > 0 && outcome !== 'send_back'
+            ? renderWay(builder, step, index, outcome, disabled)
+            : el('span', { class: 'hint' }, outcomeWords(builder.model, step, outcome))
+        )
+      )
+    ),
+    disabled
+      ? null
+      : el(
+          'div',
+          { class: 'b-actions' },
+          index === 0
+            ? null
+            : COMMON.filter((outcome) => !held.includes(outcome)).map((outcome) =>
+                press({
+                  label: wordsOf(outcome),
+                  icon: 'plus',
+                  kind: 'quiet',
+                  key: `add ${outcome}`,
+                  dataset: { addOutcome: outcome },
+                  onClick: () => add(outcome),
+                })
+              ),
+          press({
+            label: 'Another',
+            icon: 'plus',
+            kind: 'quiet',
+            key: 'add another',
+            dataset: { addOutcome: 'other' },
+            onClick: () => {
+              const key = outcomeFrom('answer', held)
+              builder.focus = `${place}/outcome:${key}`
+              add(key)
+            },
+          })
+        )
+  )
+}
+
+/** Where one answer leads: the next step, another one, or the end (WF-2). */
+function renderWay(
+  builder: Builder,
+  step: BuilderStep,
+  index: number,
+  outcome: string,
+  disabled: boolean
+): HTMLElement {
+  const way = step.transitions[outcome]
+  const next = builder.model.steps[index + 1]
+  const value = way?.end !== undefined ? 'end' : way?.to !== undefined ? `to:${way.to}` : ''
+  const set = (
+    what: string,
+    make: (held: Transition | undefined) => Transition | undefined
+  ): void =>
+    changeStep(builder, step, `transitions/${outcome}/${what}`, (held) => {
+      const made = make(held.transitions[outcome])
+      if (made === undefined) delete held.transitions[outcome]
+      else held.transitions[outcome] = made
+    })
+  return el(
+    'div',
+    { class: 'b-way', key: `way ${outcome}` },
+    select({
+      value,
+      where: `${placeOf(step.key)}/way:${outcome}`,
+      dataset: { way: outcome },
+      disabled,
+      choices: [
+        ['', next === undefined ? 'Then it is finished' : `Then ${stepName(next)}`],
+        ['end', way?.end === undefined ? 'Then it ends' : `Then it ends as “${wordsOf(way.end)}”`],
+        ...builder.model.steps
+          .filter((entry, at) => entry !== step && at !== index + 1)
+          .map(
+            (entry) =>
+              [
+                `to:${entry.key}`,
+                `Then ${builder.model.steps.indexOf(entry) < index ? 'back to' : 'straight to'} ${stepName(entry)}`,
+              ] as const
+          ),
+      ],
+      onPick: (picked) =>
+        set('to', (held) => {
+          const comment = held?.comment === undefined ? {} : { comment: held.comment }
+          if (picked === 'end')
+            return { end: outcome === 'reject' ? 'rejected' : outcome, ...comment }
+          if (picked.startsWith('to:')) return { to: picked.slice(3), ...comment }
+          return held?.comment === undefined ? undefined : { next: true, ...comment }
+        }),
+    }),
+    check({
+      checked: way?.comment === 'required',
+      label: 'Needs a comment',
+      where: `${placeOf(step.key)}/way:${outcome}/comment`,
+      dataset: { wayComment: outcome },
+      disabled,
+      onPick: (on) =>
+        set('comment', (held) => {
+          const { comment: _, ...rest } = held ?? { next: true as const }
+          if (on) return { ...rest, comment: 'required' }
+          return rest.end === undefined && rest.to === undefined ? undefined : rest
+        }),
     })
   )
 }
@@ -420,23 +611,7 @@ function renderWho(
         targets.some((target) => /^(group|team):/.test(target)) ||
         step.completion !== '')
       ? renderCompletion(builder, step, disabled)
-      : null,
-    group(
-      'targets',
-      'Write it yourself',
-      '',
-      false,
-      input({
-        value: targets.join(', '),
-        where: `${placeOf(step.key)}/target:0`,
-        class: 'b-code',
-        label: 'Targets',
-        dataset: { target: '0' },
-        disabled,
-        onCommit: (text) => set(splitList(text)),
-      }),
-      el('span', { class: 'hint' }, 'starter, user:<id>, group:<id>, team:<name> or field:<key>')
-    )
+      : null
   )
 }
 
@@ -629,7 +804,7 @@ function renderRules(
   const names: readonly (readonly [string, string])[] = [
     ...step.fields.map((field) => [field.key, fieldName(field)] as const),
     ...step.sections.map(
-      (section) => [`section:${section.key}`, `Section ${section.key}`] as const
+      (section) => [`section:${section.key}`, `Section ${wordsOf(section.key)}`] as const
     ),
   ]
   const change = (what: string, mutate: (held: BuilderStep) => void, typing = false): void =>
@@ -770,7 +945,7 @@ function renderGrants(builder: Builder, step: BuilderStep, index: number): HTMLE
                   builder.grants.set(keyOf(pair), checked)
                 },
               }),
-              `${pair.outcome}: ${targetWords(builder, pair.target === 'starter' && builder.starters.length > 0 ? pair.principal : pair.target)}`
+              `${wordsOf(pair.outcome)}: ${targetWords(builder, pair.target === 'starter' && builder.starters.length > 0 ? pair.principal : pair.target)}`
             )
           )
         ),
@@ -801,7 +976,7 @@ function renderFlowTab(builder: Builder): HTMLElement {
         { dataset: { anonymousLabel: '' } },
         model.anonymous
           ? 'Anonymous access: on. Anyone with the link can start without signing in.'
-          : 'Anonymous access: off. A starter signs in first.'
+          : 'Anonymous access: off. A person signs in to start.'
       ),
       where: 'settings/anonymous',
       dataset: { anonymous: '' },

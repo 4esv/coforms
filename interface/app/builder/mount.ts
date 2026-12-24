@@ -21,14 +21,16 @@ import type { Changed, Mode, Pointer, Present, Realtime } from '../realtime.js'
 import { toast } from '../ui.js'
 import { renderBar, renderLines } from './bar.js'
 import { renderCanvas } from './canvas.js'
-import { el, isHalfTyped, morphInto } from './dom.js'
+import { onCopy, onKey, onPaste } from './commands.js'
+import { el, morphInto } from './dom.js'
 import { renderDryRun } from './dryrun.js'
 import { fieldOf, wordsOf } from './edits.js'
 import { createHistory } from './history.js'
 import { type Definition, isRecord } from './merge.js'
 import { applyEdit, canBuild, readModel, startersOf } from './model.js'
 import { renderPanel } from './panel.js'
-import { followPointers, outline, type Pointers } from './presence.js'
+import { followPointers, goTo, outline, type Pointers } from './presence.js'
+import { renderPeopleOfSteps, renderPreview } from './preview.js'
 import { renderStarters } from './starters.js'
 import { type Builder, type Directory, nameOf, placeName, placeOf, placeOfPath } from './state.js'
 import { renderStrip } from './strip.js'
@@ -100,6 +102,7 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
   let pointers: Pointers | undefined
   let where: string | undefined
   let stepIndex = 0
+  let followed: string | undefined
   const history = createHistory()
 
   const sync = createSync(serverDraft(draft), {
@@ -161,8 +164,13 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
       result: undefined,
       error: undefined,
     },
+    more: false,
+    preview: undefined,
+    answers: new Map(),
+    following: undefined,
     directory: { users: [], groups: [], teams: [] },
     names: new Map(),
+    members: new Map(),
     message: '',
     published: '',
     starterMessage: '',
@@ -180,19 +188,22 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
       const next = applyEdit(before, mutate)
       if (next !== before) {
         history.record(before, next, place, Date.now())
+        builder.following = undefined
         apply(next)
       }
       render(typing)
     },
     select: (step, field, tab) => {
       const other = step !== builder.step
+      builder.following = undefined
+      builder.dry.open = false
       builder.step = step
       builder.field = field
       if (other) builder.palette = false
       builder.tab = tab ?? (field === undefined ? 'step' : 'field')
       // On a phone the settings of a step open at a tap on its sheet; a field
       // is edited in place first, and its settings open with a button.
-      if (tab === 'step' && !other) builder.sheet = true
+      if (tab === 'step' && !other && builder.preview === undefined) builder.sheet = true
       render()
     },
     render: (mine) => render(mine),
@@ -239,10 +250,15 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
         el(
           'section',
           { class: 'b-work', key: 'work', dataset: { stepIndex: String(stepIndex) } },
-          renderCanvas(builder, step, stepIndex),
-          renderPanel(builder, step, stepIndex)
+          builder.preview === undefined
+            ? renderCanvas(builder, step, stepIndex)
+            : renderPreview(builder, step, stepIndex),
+          builder.dry.open
+            ? renderDryRun(builder)
+            : builder.preview === undefined
+              ? renderPanel(builder, step, stepIndex)
+              : renderPeopleOfSteps(builder)
         ),
-        builder.dry.open ? renderDryRun(builder) : null,
         renderStarters(builder),
       ].filter((node) => node !== null)
       morphInto(host, nodes, mine)
@@ -319,22 +335,26 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
   const onFocus = (): void => tellWhere()
   // A finished input shows the draft's own form of its value.
   const onBlur = (): void => queueMicrotask(() => render())
-  const onKey = (event: KeyboardEvent): void => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return
-    const key = event.key.toLowerCase()
-    if (key !== 'z' && key !== 'y') return
-    const target = event.target instanceof Element ? event.target : document.body
-    if (target !== document.body && !host.contains(target)) return
-    // The browser undoes words that are not in the draft yet.
-    if (isHalfTyped(target)) return
-    event.preventDefault()
-    if (key === 'y' || event.shiftKey) builder.redo()
-    else builder.undo()
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || document.querySelector('dialog[open]') !== null) return
+    if (onKey(builder, event)) event.preventDefault()
+  }
+  const copy = (event: ClipboardEvent): void => onCopy(builder, event)
+  const paste = (event: ClipboardEvent): void => onPaste(builder, event)
+  // A press outside the menu closes it.
+  const onPress = (event: Event): void => {
+    if (!builder.more) return
+    if (event.target instanceof Element && event.target.closest('[data-more]') !== null) return
+    builder.more = false
+    render()
   }
   const onOnline = (): void => void sync.refresh().then(() => sync.flush())
   host.addEventListener('focusin', onFocus)
   host.addEventListener('focusout', onBlur)
-  document.addEventListener('keydown', onKey)
+  document.addEventListener('keydown', onKeydown)
+  document.addEventListener('copy', copy)
+  document.addEventListener('paste', paste)
+  document.addEventListener('pointerdown', onPress, true)
   window.addEventListener('online', onOnline)
   const onHide = (): void => void sync.flush()
   window.addEventListener('pagehide', onHide)
@@ -344,7 +364,10 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
     sync.close()
     closed = true
     pointers?.close()
-    document.removeEventListener('keydown', onKey)
+    document.removeEventListener('keydown', onKeydown)
+    document.removeEventListener('copy', copy)
+    document.removeEventListener('paste', paste)
+    document.removeEventListener('pointerdown', onPress, true)
     window.removeEventListener('online', onOnline)
     window.removeEventListener('pagehide', onHide)
   }
@@ -373,7 +396,12 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
       )
       builder.people = [...others.values()]
       pointers?.keep(new Set(others.keys()))
-      render()
+      const { following } = builder
+      const place = following === undefined ? undefined : others.get(following)?.where
+      if (following !== undefined && !others.has(following)) builder.following = undefined
+      if (place !== undefined && place !== followed) goTo(builder, place)
+      else render()
+      followed = place
     },
     onPointer: (pointer) => {
       if (pointer.person.id !== actor) pointers?.show(pointer)
@@ -385,8 +413,9 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
     where = undefined
     tellWhere()
   }
-  void readDirectory().then(({ directory, names }) => {
+  void readDirectory().then(({ directory, names, members }) => {
     builder.directory = directory
+    for (const [team, held] of members) builder.members.set(team, held)
     for (const [id, name] of names) builder.names.set(id, name)
     render()
   })
@@ -425,6 +454,7 @@ function hasCompletion(definition: Definition): boolean {
 async function readDirectory(): Promise<{
   readonly directory: Directory
   readonly names: ReadonlyMap<string, string>
+  readonly members: ReadonlyMap<string, readonly string[]>
 }> {
   const [users, groups, teams] = await Promise.all([
     listUsers().catch(() => []),
@@ -453,6 +483,7 @@ async function readDirectory(): Promise<{
       })),
     },
     names,
+    members: new Map(teams.map((team) => [`team:${team.name}`, team.members])),
   }
 }
 

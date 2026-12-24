@@ -8,9 +8,10 @@ import { avatar, type Child } from '../ui.js'
 import { el } from './dom.js'
 import { avatarTint, type Builder, partsOf, placeName } from './state.js'
 
-/** The people here, except the one who looks. */
+/** The people here, except the one who looks. A press goes to a person and stays with them. */
 export function renderPeople(builder: Builder): HTMLElement {
   const { people } = builder
+  const followed = people.find((person) => person.id === builder.following)
   return el(
     'div',
     {
@@ -24,35 +25,61 @@ export function renderPeople(builder: Builder): HTMLElement {
     people.map((person): Child => {
       const place = person.where ?? ''
       const at = place === '' ? '' : `, at ${placeName(builder, place)}`
+      const following = person.id === builder.following
       return el(
         'button',
         {
           type: 'button',
-          class: 'b-person',
+          class: `b-person peer-${avatarTint(person.id)}${following ? ' is-followed' : ''}`,
           key: person.id,
-          title: `${person.displayName}${at}. Go there.`,
+          title: following
+            ? `Stop following ${person.displayName}`
+            : `${person.displayName}${at}. Go there and follow.`,
           dataset: { person: person.id, where: person.where },
-          onClick: () => goTo(builder, place),
+          aria: { pressed: following },
+          onClick: () => follow(builder, following ? undefined : person.id),
         },
         avatar(person),
         el('span', { class: 'b-person-name' }, person.displayName)
       )
-    })
+    }),
+    el(
+      'span',
+      { class: 'b-people-line small muted', key: 'line', dataset: { following: followed?.id } },
+      followed !== undefined
+        ? `Following ${followed.displayName}`
+        : people.length === 1 && people[0]?.where !== undefined
+          ? `${people[0].displayName} is at ${placeName(builder, people[0].where)}`
+          : ''
+    )
   )
+}
+
+/** Keep this screen where a person is, until one's own next edit or choice. */
+export function follow(builder: Builder, id: string | undefined): void {
+  builder.following = id
+  const place = builder.people.find((person) => person.id === id)?.where
+  if (place === undefined) builder.render()
+  else goTo(builder, place)
 }
 
 /** Show the step and the field that a place names. */
 export function goTo(builder: Builder, place: string): void {
   const { step, field } = partsOf(place)
+  const { following } = builder
   if (step === undefined || !builder.model.steps.some((entry) => entry.key === step)) return
   builder.select(step, field, field === undefined ? 'step' : 'field')
   builder.sheet = false
+  // The move itself is not a choice of this person.
+  builder.following = following
   builder.render()
   const selector =
     field === undefined
       ? `[data-sheet="${CSS.escape(step)}"]`
       : `[data-place="${CSS.escape(`step:${step}/field:${field}`)}"]`
-  builder.root.querySelector(selector)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  builder.root
+    .querySelector(selector)
+    ?.scrollIntoView?.({ block: field === undefined ? 'nearest' : 'center', behavior: 'smooth' })
 }
 
 /** Outline the exact control that each person is in, after a render. */
