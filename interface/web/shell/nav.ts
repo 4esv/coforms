@@ -105,6 +105,22 @@ const GROUPS: readonly NavGroup[] = [
   },
 ]
 
+/**
+ * The one entry that a page belongs to. A page that starts or fills in a request
+ * belongs to "New request", which stands above the groups, and has none here.
+ */
+export function entryOf(path: string, groups: readonly NavGroup[]): string | undefined {
+  if (startsRequest(path)) return undefined
+  return groups
+    .flatMap((group) => group.entries.map((entry) => entry.href))
+    .filter((href) => path === href || path.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0]
+}
+
+/** Whether a page chooses or fills in a form for a new request. */
+export const startsRequest = (path: string): boolean =>
+  path === to.newRequest() || path.startsWith(`${to.newRequest()}/`)
+
 /** The groups that this session sees; a group without an entry is absent. */
 export function navFor(session: SessionValue): readonly NavGroup[] {
   return GROUPS.map((group) => ({

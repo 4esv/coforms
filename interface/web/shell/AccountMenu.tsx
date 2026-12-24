@@ -15,7 +15,7 @@ import type { ReactNode } from 'react'
 import { to } from '../lib/addresses.js'
 import { useLiveMode, useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
-import { navigate } from '../lib/router.js'
+import { navigate, usePath } from '../lib/router.js'
 import { useSession } from '../lib/session.js'
 import { KeyboardIcon, SettingsIcon, SignOutIcon, SwitchIcon, ThemeIcon } from '../ui/icons.js'
 import css from './shell.module.css'
@@ -40,6 +40,7 @@ export function AccountMenu(props: {
   const [theme, setTheme] = useThemeChoice()
   const mode = useLiveMode()
   const online = useOnline()
+  const path = usePath()
   // The line has room for one of them; the menu says both.
   const about = session.title ?? session.role
   return (
@@ -53,6 +54,7 @@ export function AccountMenu(props: {
           className={css.account}
           aria-label={`Account: ${me.displayName}`}
           data-account=""
+          aria-current={path.startsWith(to.preferences()) ? 'page' : undefined}
         >
           <Avatar name={me.displayName} size={28} tooltip={false} alt="" />
           {props.collapsed ? null : (

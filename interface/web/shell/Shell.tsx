@@ -24,14 +24,20 @@ import { usePhone } from '../ui/table.js'
 import { AccountMenu } from './AccountMenu.js'
 import { CommandMenu } from './CommandMenu.js'
 import { Notifications } from './Notifications.js'
-import { navFor } from './nav.js'
+import { entryOf, navFor, startsRequest } from './nav.js'
 import { ShortcutsDialog } from './ShortcutsDialog.js'
 import css from './shell.module.css'
 
 /** Whose installation this is; the product stands there when nobody named it. */
 const organizationOf = ({ session }: SessionValue): string => session.organization || 'CoForms'
 
-const OWN_BAR = ['/requests/:id', '/requests/new/:form', '/drafts/:id', '/drafts/:id/review']
+const OWN_BAR = [
+  '/requests/:id',
+  '/requests/new/:form',
+  '/drafts/:id',
+  '/drafts/:id/review',
+  '/forms/:form/edit/:tab',
+]
 const hasOwnBar = (path: string): boolean =>
   path !== to.newRequest() && OWN_BAR.some((pattern) => match(pattern, path) !== undefined)
 
@@ -51,6 +57,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   const showKeys = useCallback(() => setKeys(true), [])
   const groups = useMemo(() => navFor(session), [session])
   const drafts = useDraftCount()
+  const current = entryOf(path, groups)
   // The page and the last reads stay on the device, so it opens without a connection (RT-4).
   useEffect(keepOffline, [])
 
@@ -82,7 +89,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
             label={entry.label}
             href={entry.href}
             icon={entry.icon}
-            isSelected={path === entry.href || path.startsWith(`${entry.href}/`)}
+            isSelected={entry.href === current}
             size="sm"
             onClick={() => setDrawer(false)}
             {...(count === undefined || count === 0
@@ -113,6 +120,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
       width="100%"
       icon={<Icon icon={PlusIcon} size="sm" />}
       isIconOnly={collapsed && !phone}
+      {...(startsRequest(path) ? { 'aria-current': 'page' as const } : {})}
     />
   )
   const head = (
@@ -229,8 +237,12 @@ function BottomBar(props: {
   readonly onSearch: () => void
   readonly onMenu: () => void
 }): ReactNode {
-  const at = (href: string): 'page' | undefined =>
-    props.path === href || props.path.startsWith(`${href}/`) ? 'page' : undefined
+  const { path } = props
+  const place = startsRequest(path)
+    ? 'new'
+    : ([to.inbox(), to.requests()].find((href) => path === href || path.startsWith(`${href}/`)) ??
+      'more')
+  const at = (key: string): 'page' | undefined => (place === key ? 'page' : undefined)
   return (
     <nav className={css.bottom} aria-label="Main">
       <RouterLink href={to.inbox()} aria-current={at(to.inbox())}>
@@ -238,14 +250,11 @@ function BottomBar(props: {
         Inbox
         {props.count === 0 ? null : <span className={css.bottomCount}>{props.count}</span>}
       </RouterLink>
-      <RouterLink
-        href={to.requests()}
-        aria-current={props.path === to.newRequest() ? undefined : at(to.requests())}
-      >
+      <RouterLink href={to.requests()} aria-current={at(to.requests())}>
         <Icon icon={RequestsIcon} size="md" color="inherit" />
         Requests
       </RouterLink>
-      <RouterLink href={to.newRequest()} aria-current={at(to.newRequest())}>
+      <RouterLink href={to.newRequest()} aria-current={at('new')}>
         <Icon icon={PlusIcon} size="md" color="inherit" />
         New
       </RouterLink>
@@ -253,7 +262,7 @@ function BottomBar(props: {
         <Icon icon="search" size="md" color="inherit" />
         Search
       </button>
-      <button type="button" onClick={props.onMenu}>
+      <button type="button" onClick={props.onMenu} aria-current={at('more')}>
         <Icon icon="menu" size="md" color="inherit" />
         More
       </button>
