@@ -95,11 +95,10 @@
   box-shadow: inset 0 -1px 0 var(--color-border);
 }
 
+/* The words of a button that looks like text begin where the words of the column do. */
 .stepHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-1);
+  display: block;
+  margin-inline-start: calc(-1 * var(--spacing-2));
 }
 
 .name {

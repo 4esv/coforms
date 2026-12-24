@@ -110,17 +110,19 @@ export default function RolePage({ params }: ScreenProps): ReactNode {
           <>
             {mine.length > 8 ? (
               <div className={css.tools}>
-                <TextInput
-                  type="search"
-                  label="Search holder or form"
-                  isLabelHidden
-                  placeholder="Search holder or form"
-                  size="sm"
-                  startIcon="search"
-                  hasClear
-                  value={q}
-                  onChange={(text) => change({ q: text })}
-                />
+                <div className={css.find}>
+                  <TextInput
+                    type="search"
+                    label="Search holder or form"
+                    isLabelHidden
+                    placeholder="Search holder or form"
+                    size="sm"
+                    startIcon="search"
+                    hasClear
+                    value={q}
+                    onChange={(text) => change({ q: text })}
+                  />
+                </div>
               </div>
             ) : null}
             {rows.length === 0 ? (

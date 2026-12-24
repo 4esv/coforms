@@ -63,7 +63,9 @@ export function AccessTable(props: {
   // An administrator also sees who has the same on every form.
   const all = useMemo(() => {
     if (grants.data === undefined) return undefined
-    const wide = grantsOf(roles ?? []).filter((grant) => ['*', 'flow:*'].includes(grant.resource))
+    const wide = grantsOf(roles ?? []).filter((grant) =>
+      ['org', '*', 'flow:*'].includes(grant.resource)
+    )
     const known = new Set(grants.data.map((grant) => `${grant.principal} ${grant.resource}`))
     return [
       ...grants.data,
@@ -162,9 +164,11 @@ export function AccessTable(props: {
     {
       key: 'decide',
       label: 'Decide',
-      width: pixel(176),
+      width: pixel(200),
       cell: (row) => (
-        <Decide row={row} steps={deciding} slug={slug} grants={all ?? NONE} onChange={change} />
+        <span className={css.cell}>
+          <Decide row={row} steps={deciding} slug={slug} grants={all ?? NONE} onChange={change} />
+        </span>
       ),
     },
     ...ABILITIES.map(

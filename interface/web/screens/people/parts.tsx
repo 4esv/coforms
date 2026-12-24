@@ -207,7 +207,7 @@ export function RecordTable<T extends object>(props: {
   })
   if (phone) {
     return (
-      <List hasDividers density="balanced" aria-label={props.label}>
+      <List hasDividers density="balanced" aria-label={props.label} className={css.table}>
         {data.map((row) => {
           const { title, detail, fact, href } = props.phone(row)
           return (

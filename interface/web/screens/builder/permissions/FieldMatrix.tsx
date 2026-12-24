@@ -208,12 +208,11 @@ function Matrix(props: {
     getIsIndeterminate: () => many > 0 && many < rows.length,
     getRowLabel: (row) => fieldName(row.field),
   })
-  const firstOf = new Map(steps.map((step) => [step.key, stepName(step)]))
   const columns: TableColumn<Row>[] = [
     {
       key: 'field',
       header: 'Field',
-      width: proportional(1, { minWidth: 260 }),
+      width: proportional(1, { minWidth: 230 }),
       renderCell: (row) => (
         <span className={css.name} data-field-check={row.key}>
           <span className="truncate" title={fieldName(row.field)}>
@@ -221,12 +220,6 @@ function Matrix(props: {
           </span>
         </span>
       ),
-    },
-    {
-      key: 'asked',
-      header: 'Asked at',
-      width: pixel(160),
-      renderCell: (row) => <span className={css.quiet}>{firstOf.get(row.step) ?? row.step}</span>,
     },
     ...steps.map(
       (step): TableColumn<Row> => ({
@@ -240,7 +233,7 @@ function Matrix(props: {
             onSet={props.onSet}
           />
         ),
-        width: pixel(156),
+        width: pixel(178),
         renderCell: (row) => {
           const access = accessOf(step, row.key)
           const cell = `${step.key} ${row.key}`
@@ -301,7 +294,7 @@ function StepHead(props: {
   const keys = picked.length === 0 ? all : picked
   const which = picked.length === 0 ? 'all fields' : count(picked.length, 'field')
   return (
-    <span data-step-head={step.key}>
+    <span className={css.stepHead} title={name} data-step-head={step.key}>
       <DropdownMenu
         button={{ label: name, size: 'sm', variant: 'ghost' }}
         menuWidth={220}

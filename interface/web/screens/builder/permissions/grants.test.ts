@@ -12,6 +12,7 @@ const directory: Directory = {
 }
 const grants = [
   { principal: 'p1', resource: 'flow:*', scopes: ['flow.build', 'instance.read'] },
+  { principal: 'p1', resource: 'org', scopes: ['org.grants'] },
   { principal: 'p2', resource: 'flow:other', scopes: ['flow.build'] },
   { principal: 'p2', resource: 'flow:travel', scopes: ['flow.read', 'flow.build', 'flow.edit'] },
   { principal: 'team:finance', resource: 'flow:travel', scopes: ['instance.start', 'flow.read'] },
@@ -33,6 +34,7 @@ describe('who has access to a form', () => {
   it('tells what the form gives from what every form gives', () => {
     expect(abilityAt(row('Ben Okoro'), ability('build'))).toBe('own')
     expect(abilityAt(row('Ana Ruiz'), ability('build'))).toBe('wide')
+    expect(abilityAt(row('Ana Ruiz'), ability('access'))).toBe('wide')
     expect(abilityAt(row('Finance'), ability('build'))).toBeUndefined()
   })
 
