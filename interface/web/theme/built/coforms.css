@@ -499,8 +499,13 @@
   }
 
   .astryx-button[data-variant="destructive"] {
-    background-color: var(--color-error-muted);
-    color: var(--color-on-error-muted);
+    background-color: var(--color-error);
+    color: var(--color-on-error);
+  }
+
+  .astryx-button[data-variant="secondary"] {
+    background-color: var(--color-background-surface);
+    box-shadow: inset 0 0 0 1px var(--color-border-emphasized);
   }
 
   .astryx-badge[data-variant="neutral"] {
@@ -699,6 +704,40 @@
 
   .astryx-section {
     --astryx-section-padding: var(--spacing-3);
+  }
+
+  .astryx-field-status {
+    background-color: transparent;
+    font-size: var(--text-supporting-size);
+    line-height: 16px;
+    padding-inline: 0;
+    padding-block: 0;
+    margin-block-start: var(--spacing-1);
+  }
+
+  .astryx-field-status[data-type="error"] {
+    color: var(--color-text-error);
+  }
+
+  .astryx-field-status[data-type="warning"] {
+    color: var(--color-text-warning);
+  }
+
+  .astryx-field-status[data-type="success"] {
+    color: var(--color-text-success);
+  }
+
+  .astryx-field-status-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .astryx-input-status-icon {
+    display: none;
+  }
+
+  .astryx-tab-scroll-button {
+    display: none;
   }
 
   .astryx-popover {

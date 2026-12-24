@@ -4,6 +4,7 @@
 
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
+import { FieldStatus } from '@astryxdesign/core/FieldStatus'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type PointerEvent, type ReactNode, useRef, useState } from 'react'
@@ -132,9 +133,12 @@ export function SignatureField(props: {
           Your name, the time and these answers are recorded with the signature.
         </p>
       ) : (
-        <p className={css.error} data-error-for={field.key}>
-          {props.error}
-        </p>
+        <FieldStatus
+          type="error"
+          variant="detached"
+          message={props.error}
+          data-error-for={field.key}
+        />
       )}
     </fieldset>
   )

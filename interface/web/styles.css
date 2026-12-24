@@ -39,6 +39,27 @@ table {
   min-inline-size: 0;
 }
 
+/* The words of a refusal under a field have a small mark, so colour is not alone. */
+.astryx-field-status[data-variant="attached"] {
+  display: flex;
+  gap: var(--spacing-1);
+}
+
+.astryx-field-status[data-variant="attached"]::before {
+  content: "!";
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-block-start: 1px;
+  border: 1.5px solid currentcolor;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 11px;
+  text-align: center;
+}
+
 @media print {
   body {
     overflow: visible;
