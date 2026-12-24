@@ -1,0 +1,281 @@
+/* The browser edition: the page around the devices. The tokens, buttons, tabs
+   and dialogs come from the interface's own stylesheet (app.css). */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.preview-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-tabs {
+  display: flex;
+  margin-right: auto;
+}
+
+.preview-bar > .btn {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.preview-bar > .btn[aria-pressed="true"] {
+  color: var(--action);
+}
+
+.clock {
+  flex: none;
+  padding: 0 8px;
+  font-size: var(--small);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .clock {
+    padding: 0 2px;
+  }
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.device {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.device + .device {
+  border-top: 2px solid var(--line-strong);
+}
+
+.device-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The two screens carry two sheet colours, as the copies of one form do. */
+.device[data-device="left"] .device-head {
+  background: var(--ply-1);
+}
+
+.device[data-device="right"] .device-head {
+  background: var(--ply-2);
+}
+
+.device-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+
+.device-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-who select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.device-who option {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.device-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--paper);
+}
+
+.device-body iframe {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.chooser,
+.mailbox {
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.chooser ul {
+  padding: 0;
+  margin: 16px 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.chooser li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.mail {
+  max-width: 640px;
+  padding: 16px 0;
+  margin: 0 auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.mail h2 {
+  margin: 0;
+  font-size: var(--body);
+}
+
+.mail p {
+  margin: 4px 0;
+}
+
+.mail-text {
+  white-space: pre-line;
+}
+
+.loading {
+  width: min(420px, 100%);
+  padding: 24px;
+  margin: auto;
+}
+
+.loading h1 {
+  margin: 24px 0 4px;
+}
+
+.loading-line {
+  margin: 0 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.loading progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--action);
+}
+
+.loading-error {
+  max-height: 30vh;
+  padding: 8px;
+  overflow: auto;
+  font-size: var(--small);
+  white-space: pre-wrap;
+  background: var(--error-soft);
+}
+
+/* A set of carbonless copies, one behind the other. */
+.loading-sheets {
+  position: relative;
+  height: 132px;
+}
+
+.loading-sheets i {
+  position: absolute;
+  width: 92px;
+  height: 116px;
+  background: var(--ply);
+  border: 1px solid var(--edge);
+}
+
+.loading-sheets i:nth-child(1) {
+  left: 24px;
+}
+.loading-sheets i:nth-child(2) {
+  top: 5px;
+  left: 16px;
+}
+.loading-sheets i:nth-child(3) {
+  top: 10px;
+  left: 8px;
+}
+.loading-sheets i:nth-child(4) {
+  top: 15px;
+  left: 0;
+}
+
+@media (min-width: 900px) {
+  .stage {
+    flex-direction: row;
+  }
+
+  .device + .device {
+    border-top: 0;
+    border-left: 2px solid var(--line-strong);
+  }
+
+  .loading {
+    margin-top: 16vh;
+  }
+}
+
+.dialog-pdf {
+  width: min(760px, 100vw - 16px);
+}
+
+.pdf {
+  min-height: 40vh;
+}
+
+.pdf canvas {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+}
