@@ -55,9 +55,14 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - A field takes its option list and its default from a connector `read` operation with `optionsFrom` and `valueFrom`. The server checks a value against what the read answers, and records each call. An operation that writes never runs for a form (#79, FM-6, I7, I13).
 - A dry run makes the connector reads and uses their answers, and shows each write as "Would have sent" with the operation and the values. It makes no write (#88, DR-2, I7).
 - Emails and printed requests look and read like the product. The subject line of an email says what is needed, the number, the subject and the due day; the message says who asks or acted, quotes the comment, has one button with its address, and says why it came and where to change that. It works in light and dark, on a phone and as plain text. A PDF has the sections and columns of the request page, rows as tables with totals, the approvals, the signatures, the comments and page numbers, in a type face that prints names of many scripts. `organization` and `timeZone` in the configuration (`COFORMS_ORGANIZATION`, `COFORMS_TIME_ZONE`) name the organization and the zone of every time. An email now holds the subject of the request as its reader sees it, and `emailFields` in a definition names other answers that it may hold (SE-2, OU-1, DE-2, DF-1, I8, ADR 0034).
+- A requester copies a rejected or ended request to a new one with its answers, from its page or its menu; files and signatures stay behind (S06, WF-2).
 
 ### Fixed
 
+- A decision that was on its way when the connection dropped goes out again with the same id, so it stands once and the page says so; before, it said that the server cannot be reached although the decision stood (RT-4, I2).
+- The builder adds no outcome to a step that names none, so a form that nobody changed has nothing to publish (DF-6).
+- A form that was published a moment ago opens in its new version, and a change of one's own access shows in the open page (FM-5, AC-3).
+- A comment with a decision says who reads it, a vote that comes too late is told that the step is decided, and a returned request asks for its changes in place of calling itself a draft (ADR 0021, AS-7, S11).
 - A draft opens when a question that a rule of the form reads has no answer yet; a decision still needs that answer (FM-2, FM-6).
 - An optional answer that a person took back no longer stops a submit: a null is no answer, so its form is not checked, and a required field still says that it is required (FM-4).
 - A person who has decided a step for several people is no longer one of those that the request waits for: the list and the inbox count the same work (AS-2, AS-7, VT-7).
