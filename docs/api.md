@@ -42,6 +42,9 @@ A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000
 | `GET /api/v1/flows/{slug}/grants` | The grants of the flow, as scopes. |
 | `GET /api/v1/instances?flow=&step=&state=&holder=&starter=&q=&sort=&limit=&cursor=` | The submissions the caller may read, with the step, who it waits on, the age and the due time, in pages, and the count of each state. |
 | `GET /api/v1/flows/{slug}/board` | Each step of a flow with the count waiting, the oldest, the median time and the number overdue, over what the caller may read. |
+| `GET /api/v1/flows/{slug}/performance?from=&to=&version=` | A flow over a period: started, finished and ended each week, the time in each step split into waiting and working, sent back, taken over and late, the outcomes chosen, and the open tasks of each person. See [A form over time](acting.md#a-form-over-time). |
+| `GET /api/v1/flows/{slug}/export.csv?from=&to=&version=&state=&step=&holder=&starter=&q=` | The submissions behind those numbers as CSV, a row each. |
+| `GET /api/v1/instances/export.csv?flow=&step=&state=&holder=&starter=&q=` | The submission list as CSV, with the filters of the list. |
 | `GET /api/v1/instances/{id}` | The instance as the current step sees it: values, signatures with their check, status line, tracker, outcomes. |
 | `GET /api/v1/instances/{id}/timeline?includeChanges=1` | The timeline, with the configuration changes when asked. |
 | `GET /api/v1/instances/{id}/comments` | The conversation the caller may read, and how many comments are new to them. `PUT .../comments/seen` moves their mark. Write one with a `comment.added@1` operation. |
