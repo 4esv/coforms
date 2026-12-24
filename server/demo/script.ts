@@ -60,7 +60,7 @@ export type Story = {
   readonly acts: readonly Act[]
 }
 
-/** When the administrator set the forms up, and when the travel limit went from 1500 to 2500. */
+/** When the administrator set the forms up, and when the travel limit went from 1000 to 2000. */
 export const SET_UP: Moment = [136, '08:05']
 export const SECOND_VERSION: Moment = [62, '07:40']
 

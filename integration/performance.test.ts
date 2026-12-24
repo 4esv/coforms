@@ -94,7 +94,9 @@ test('VT-9 the owner of a form reads where the time goes', async () => {
     step: 'cost_review',
     part: 'waiting',
   })
-  expect(whole.finding?.ms).toBeLessThanOrEqual(whole.finding?.ofMs ?? 0)
+  // Most trips stay below the limit and skip the step, so it is no part of the typical whole.
+  expect(whole.finding?.ms).toBeGreaterThan(0)
+  expect(whole.finding?.ofMs).toBeUndefined()
   const sum = (part: 'started' | 'finished') =>
     whole.weeks.reduce((total, week) => total + week[part], 0)
   expect(sum('started')).toBe(whole.totals.started)

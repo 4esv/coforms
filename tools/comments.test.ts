@@ -145,12 +145,12 @@ class Desk {
 test('VT-8 a comment is attributed, in log order, on the server clock, and changes no version (I5)', () => {
   const desk = new Desk()
   const before = desk.instance()
-  desk.say(OKAFOR, '  Which museum is this?  ', { about: { field: 'cost' } })
+  desk.say(OKAFOR, '  Which site is this?  ', { about: { field: 'cost' } })
   desk.say(SAM, 'The science one.')
   const [first, second] = commentsOf(desk.state.log, 'trip')
   expect(first).toMatchObject({
     actor: OKAFOR,
-    text: 'Which museum is this?',
+    text: 'Which site is this?',
     at: START + 60_000,
     about: { field: 'cost' },
     audience: 'everyone',

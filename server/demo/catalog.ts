@@ -1138,16 +1138,6 @@ export const TRIPS: readonly TripRow[] = [
     0,
   ],
   [
-    'paul',
-    'Digital collections training',
-    'Granger',
-    'In state',
-    'Cataloging standard for the digitized newspaper collection.',
-    2,
-    85,
-    310,
-  ],
-  [
     'eleanor',
     'Council of humanities chairs',
     'Fairmont',

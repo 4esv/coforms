@@ -13,8 +13,7 @@ A coordinator builds a form in the browser. A developer can edit the same form a
 
 ## Start
 
-- [Try it](try.md): a museum with 13 people and 58 submissions on your machine. It needs Docker.
-- [Ten minutes through the demo](tour.md): ask, approve, send back, decide with others, sign and build, as the people of that museum. A phone is enough.
+- [Try it](try.md): a university with 48 people and about 385 submissions on your machine. It needs Docker.
 - [Concepts](concepts.md): the words that every page here uses, in one travel request.
 
 ## What you can do

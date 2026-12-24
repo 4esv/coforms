@@ -47,38 +47,38 @@ const PICTURES = [
   { name: 'people', person: undefined, on: PHONE, open: async () => {} },
   {
     name: 'request',
-    person: 'Arjun Pillai',
+    person: 'Monica Alvarez',
     on: PHONE,
-    open: (page) => page.goto(`${url}/?flow=travel-request`),
+    open: (page) => page.goto(`${url}/?flow=travel-authorization`),
   },
   {
     name: 'committee',
-    person: 'Hana Watabe',
+    person: 'Michael Tanaka',
     on: PHONE,
     open: async (page) => {
-      await submissionOf(page, 'exhibit-proposal', 'committee')
+      await submissionOf(page, 'contract-review', 'review_committee')
       await toOpenStep(page, 170)
     },
   },
   {
     name: 'board',
-    person: 'Dilys Morgan',
+    person: 'Eric Halvorsen',
     on: DESK,
-    open: (page) => page.goto(`${url}/?submissions=1&flow=travel-request&view=board`),
+    open: (page) => page.goto(`${url}/?submissions=1&flow=travel-authorization&view=board`),
   },
   {
     name: 'task',
-    person: 'Beatriz Navarro',
+    person: 'Susan Whitaker',
     on: DESK,
-    open: (page) => submissionOf(page, 'travel-request', 'finance'),
+    open: (page) => submissionOf(page, 'travel-authorization', 'cost_review'),
   },
   {
     name: 'builder',
-    person: 'Dilys Morgan',
+    person: 'Eric Halvorsen',
     on: DESK,
     open: async (page) => {
-      await page.goto(`${url}/?flow=travel-request&builder=1`)
-      await page.locator('main').getByText('3. Finance').click()
+      await page.goto(`${url}/?flow=travel-authorization&builder=1`)
+      await page.locator('main').getByText('4. Cost review').click()
     },
   },
 ]

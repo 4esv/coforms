@@ -31,7 +31,6 @@ const PARTS = [
     [
       ['index.md', '', 'What it is'],
       ['try.md', 'try/', 'Try it'],
-      ['tour.md', 'tour/', 'Ten minutes through the demo'],
       ['concepts.md', 'concepts/', 'Concepts'],
     ],
   ],

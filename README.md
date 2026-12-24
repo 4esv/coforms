@@ -9,7 +9,7 @@ CoForms is a self-hosted system for forms that go through several people: a requ
 
 ## Try it
 
-The demo needs Docker. It is a made-up museum with 13 people, seven forms and 58 submissions, and it has no passwords: you choose a person and act as them.
+The demo needs Docker. It is a made-up university with 48 people, ten forms and about 385 submissions, and it has no passwords: you choose a person and act as them.
 
 ```sh
 git clone https://github.com/4esv/coforms.git
@@ -18,7 +18,7 @@ docker build -f deploy/Dockerfile -t coforms:local .
 docker compose -f deploy/compose.demo.yaml up -d --wait
 ```
 
-Open `http://localhost:8080`. [Try it](docs/try.md) says the rest, and [Ten minutes through the demo](docs/tour.md) is a path through it that works on a phone.
+Open `http://localhost:8080`. [Try it](docs/try.md) says the rest, and what to do first.
 
 ## A form is a file
 

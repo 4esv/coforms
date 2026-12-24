@@ -1080,23 +1080,16 @@ export function generated(now: number): readonly Story[] {
   const order = [...WAITING.filter((each) => each.from), ...WAITING.filter((each) => !each.from)]
   for (const waiting of order) {
     for (let turn = 0; turn < waiting.count; turn += 1) {
-      const index = pool.findIndex(
+      const fits = pool.filter(
         (draft) =>
           draft.flow === waiting.flow &&
           (waiting.from === undefined || waiting.from.includes(draft.by)) &&
-          draft.stages({ travel: TRAVEL_LIMIT }).some((stage) => stage.step === waiting.step) &&
-          chance.next() < 0.34
+          draft.stages({ travel: TRAVEL_LIMIT }).some((stage) => stage.step === waiting.step)
       )
-      const found =
-        index >= 0
-          ? index
-          : pool.findIndex(
-              (draft) =>
-                draft.flow === waiting.flow &&
-                (waiting.from === undefined || waiting.from.includes(draft.by)) &&
-                draft.stages({ travel: TRAVEL_LIMIT }).some((stage) => stage.step === waiting.step)
-            )
-      if (found < 0) throw new Error(`demo history: nothing can wait at ${waiting.step}`)
+      if (fits.length === 0) {
+        throw new Error(`demo history: nothing can wait at ${waiting.step}`)
+      }
+      const found = pool.indexOf(chance.pick(fits))
       const [draft] = pool.splice(found, 1)
       // Most of it came in this week; every fifth one is late.
       const age = turn % 5 === 3 ? chance.between(9, 17) : chance.between(0, 4) + chance.next()

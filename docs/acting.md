@@ -4,7 +4,7 @@
 
 Every action on a submission names the person who took it and the time, and stands in the history of the submission. Most can be undone for a time that the form sets.
 
-To do all of this once as other people, follow [the tour](tour.md).
+To do all of this once as other people, [try the demo](try.md).
 
 ## Find your work
 

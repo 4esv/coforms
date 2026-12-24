@@ -159,7 +159,7 @@ test('FM-8 the server records the signer and its own time, and refuses a made-up
   expect(accepted.status, await accepted.clone().text()).toBe(201)
 
   const view = await catherine.view(instanceId)
-  const [signature] = view.signatures ?? []
+  const signature = view.signatures?.find((entry) => entry.field === 'executive_signature')
   expect(signature).toMatchObject({
     field: 'executive_signature',
     signer: catherine.id,
@@ -225,7 +225,7 @@ test('FM-8 a budget that changed after the dean signed says so and needs a new s
 })
 
 test('FM-8 I4 a value that somebody edits in the store shows at the next read', async () => {
-  const catherine = await person('Catherine Brandt')
+  const robert = await person('Robert Lindqvist')
   const [row] = queryDatabase(
     databaseUrl,
     `select payload->>'instanceId' from events
@@ -233,13 +233,14 @@ test('FM-8 I4 a value that somebody edits in the store shows at the next read', 
      order by seq limit 1`
   )
   const instanceId = String(row).trim()
-  expect((await catherine.view(instanceId)).signatures?.[0]?.state).toBe('valid')
+  expect((await robert.view(instanceId)).signatures?.[0]?.state).toBe('valid')
   queryDatabase(
     databaseUrl,
     `update events set payload = jsonb_set(payload, '{values,total}', '1')
-     where type = 'instance.submitted@1' and payload->>'instanceId' = '${instanceId}'`
+     where type in ('instance.started@1', 'instance.submitted@1')
+       and payload->>'instanceId' = '${instanceId}'`
   )
-  expect((await catherine.view(instanceId)).signatures?.[0]).toMatchObject({
+  expect((await robert.view(instanceId)).signatures?.[0]).toMatchObject({
     state: 'changed',
     changed: [{ key: 'total' }],
   })
