@@ -23,7 +23,7 @@ Each step of a flow shows a form. The form is part of the flow definition, so it
 | `file` | A file, with its content ([Files](#files)). |
 | `user` | A person from the directory. A step can target the person chosen here (`field:<key>`). |
 | `static` | Text the form shows and does not capture. |
-| `repeating` | A section the author can repeat: a list of rows with the same fields. |
+| `repeating` | A section the author can repeat: a list of rows with the same fields. Its `currency` is that of the prices and values in the rows. |
 | `signature` | A signature, typed or drawn, with who signed, when and what they signed ([Signatures](#signatures)). |
 
 A value has a longest size: 2,000 characters on one line, 50,000 for `long-text`, and 200,000 for all the rows of a `repeating` section together. A longer one is refused when the person submits, with the field and the limit.

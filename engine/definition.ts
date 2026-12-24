@@ -146,7 +146,7 @@ export type Field = {
   readonly label?: string
   /** One line that helps to fill the field in (ADR 0032). */
   readonly help?: string
-  /** What the number of a `money` field counts, as a code of ISO 4217 (ADR 0033). */
+  /** What the number of a `money` field counts, or the amounts in the rows of a `repeating` one, as a code of ISO 4217 (ADR 0033). */
   readonly currency?: string
   readonly statement?: string
   readonly options?: readonly string[]

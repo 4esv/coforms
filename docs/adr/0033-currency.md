@@ -12,7 +12,7 @@ A `money` field held a number. A page showed `12500` with no currency, or guesse
 
 ## Decision
 
-**`currency` is a setting of a `money` field**: a code of ISO 4217, such as `USD`. The value on the log stays the number, so a rule compares it as before, an older request reads as before, and the setting is a compatible addition to schema version 2. No other control takes it, and an unknown code is refused at the push.
+**`currency` is a setting of a `money` field**: a code of ISO 4217, such as `USD`. The value on the log stays the number, so a rule compares it as before, an older request reads as before, and the setting is a compatible addition to schema version 2. A `repeating` field takes it too, for the prices and the values in its rows. No other control does, and an unknown code is refused at the push.
 
 **Changing it is structural** (DF-5). The same number means something else afterwards, so it needs `flow.build`. A request keeps the currency of the version that it was sent on.
 

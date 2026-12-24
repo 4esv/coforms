@@ -133,7 +133,7 @@ export const PURCHASES: readonly PurchaseRow[] = [
   ],
   [
     'monica',
-    'Meeting catering for the accreditation visit',
+    'Printed reports for the accreditation visit',
     'fennimore',
     SERVICES,
     [
@@ -3176,7 +3176,7 @@ export const DISCLOSURES: readonly DisclosureRow[] = [
     'Equity in a catalyst start-up',
     'Petrossian Catalysis Consulting',
     'Equity ownership',
-    0,
+    8500,
     'yes',
     'The company licenses a patent from the University.',
   ],

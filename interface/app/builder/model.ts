@@ -329,8 +329,8 @@ function writeField(field: BuilderField): Record<string, unknown> {
   )
   setOrDelete(body, 'options', CHOICE_CONTROLS.has(field.control) ? optionList(field) : undefined)
   setOrDelete(body, 'required', field.required ? true : undefined)
-  // Only an amount has a currency (ADR 0033).
-  if (field.control !== 'money') delete body.currency
+  // Only what holds amounts has a currency (ADR 0033).
+  if (field.control !== 'money' && field.control !== 'repeating') delete body.currency
   return body
 }
 

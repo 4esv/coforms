@@ -1518,7 +1518,7 @@ const disclosures: readonly Story[] = [
         {
           organization: 'Spanwise Analytics',
           relationship: 'Founder, 40 percent equity',
-          yearly_value: 0,
+          yearly_value: 24000,
         },
       ],
       relationship: ['Equity ownership', 'Intellectual property'],

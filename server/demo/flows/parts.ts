@@ -114,7 +114,9 @@ const field = (
   key,
   control,
   label,
-  ...(control === 'money' ? { currency: 'USD' } : {}),
+  ...(control === 'money' || (control === 'repeating' && /price|cost|value/.test(label))
+    ? { currency: 'USD' }
+    : {}),
   ...more,
 })
 

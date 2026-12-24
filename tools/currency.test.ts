@@ -21,6 +21,10 @@ test('DF-4 I9 the currency goes through the file, and the schema agrees with the
     JSON.parse(readFileSync(join(import.meta.dirname, '..', 'schemas', 'flow', 'v2.json'), 'utf8'))
   )
   expect(valid(file(MONEY))).toBe(true)
+  // The rows of a table hold prices, so they say their currency too.
+  const rows = { ...MONEY, control: 'repeating', label: 'Lines: item and price' }
+  expect(valid(file(rows))).toBe(true)
+  expect(serialize(read(rows))).toBe(`${JSON.stringify(file(rows), null, 2)}\n`)
   for (const wrong of [
     { ...MONEY, currency: 'eur' },
     { ...MONEY, control: 'number' },

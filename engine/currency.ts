@@ -12,11 +12,16 @@ const CODES: ReadonlySet<string> = new Set(
   VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG`.split(/\s+/)
 )
 
-/** Read the optional currency of a money field (FM-1); no other control has one. */
+/** The controls that hold amounts: a money field, and the rows of a table with a price or a value in them. */
+const HOLDS_AMOUNTS: ReadonlySet<unknown> = new Set(['money', 'repeating'])
+
+/** Read the optional currency of a field that holds amounts (FM-1); no other control has one. */
 export function readCurrency(body: unknown, key: string, control: unknown): string | undefined {
   if (body === undefined) return undefined
-  if (control !== 'money') {
-    throw new Error(`flow definition: only a money field has a currency, and ${key} is none (FM-1)`)
+  if (!HOLDS_AMOUNTS.has(control)) {
+    throw new Error(
+      `flow definition: only a money field and the rows of a table have a currency, and ${key} is neither (FM-1)`
+    )
   }
   if (typeof body !== 'string' || !CODES.has(body)) {
     throw new Error(

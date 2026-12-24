@@ -176,9 +176,9 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
           />
         )}
         <TypeSelector field={field} isDisabled={!may.build || copy} />
-        {field.control === 'money' ? (
+        {field.control === 'money' || field.control === 'repeating' ? (
           <Selector
-            label="Currency"
+            label={field.control === 'money' ? 'Currency' : 'Currency of its amounts'}
             width="100%"
             hasSearch
             isDisabled={!may.build}
