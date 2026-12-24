@@ -14,6 +14,8 @@ const REPO = join(import.meta.dirname, '..')
 /** One signed-in person: their reads, their changes and their intents. */
 export type DemoPerson = {
   readonly id: string
+  /** The session cookie, for a request that leaves something else out. */
+  readonly cookie: string
   readonly get: <T = Record<string, unknown>>(path: string, status?: number) => Promise<T>
   readonly send: (
     method: 'POST' | 'PUT' | 'DELETE',
@@ -99,6 +101,7 @@ async function signIn(origin: string, name: string): Promise<DemoPerson> {
     })
   return {
     id: session.principal.id,
+    cookie,
     get: async <T>(path: string, status = 200): Promise<T> => {
       const answer = await fetch(`${origin}/api/v1${path}`, { headers: { cookie } })
       if (answer.status !== status) {

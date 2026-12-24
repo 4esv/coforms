@@ -4,6 +4,7 @@
 import type { Context } from 'hono'
 import type { Pool } from 'pg'
 import type { Grant } from '../engine/authorize.js'
+import { RuleFailed } from '../engine/condition.js'
 import type { FlowDefinition } from '../engine/definition.js'
 import type { ProjectedInstance } from '../engine/instances.js'
 import type { Log } from '../engine/operation.js'
@@ -56,4 +57,27 @@ export type Door = {
   readonly reader: (principal: Principal) => BoardReader
   /** The JSON object of a body, or undefined. */
   readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
+}
+
+/**
+ * What PostgreSQL answers to a value that no column holds: a NUL or half a
+ * character in a text, and a number that is no whole one or out of its range.
+ */
+const STORAGE_REFUSALS: ReadonlySet<string> = new Set(['22P05', '22P02', '22021', '22003'])
+
+/** What a client reads of an error that its own request caused; undefined for a fault of the server. */
+export function refusalOf(error: unknown):
+  | {
+      readonly status: 400 | 422
+      readonly body: { readonly error: string; readonly code?: string }
+    }
+  | undefined {
+  if (error instanceof RuleFailed) {
+    return { status: 422, body: { error: error.message, code: 'rule-failed' } }
+  }
+  if (STORAGE_REFUSALS.has((error as { code?: string } | undefined)?.code ?? '')) {
+    const said = 'the request holds a character or a number that is not stored'
+    return { status: 400, body: { error: said } }
+  }
+  return undefined
 }

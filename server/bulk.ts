@@ -15,7 +15,7 @@ import { mayRead } from '../engine/status.js'
 import { DRAFT_EDITED } from '../engine/submission.js'
 import { TASK_REASSIGNED, TASK_RELEASED } from '../engine/undo.js'
 import { isClearedSeedRecord, type Principal, readEventByOperation, readLog } from './db.js'
-import type { Door } from './door.js'
+import { type Door, refusalOf } from './door.js'
 import { readerOf } from './reader.js'
 import { readNumbers, requestId } from './requests.js'
 
@@ -58,8 +58,7 @@ export function mountBulk(app: Hono, door: Door): void {
     const results: Result[] = []
     // One after the other: the order of the answers is the order on the log.
     for (const request of bulk.requests) {
-      const id = await requestId(pool, principal, request)
-      results.push({ request, ...(await one(id, bulk, principal)) })
+      results.push({ request, ...(await alone(request, bulk, principal)) })
     }
     const numbers = await readNumbers(
       pool,
@@ -73,6 +72,25 @@ export function mountBulk(app: Hono, door: Door): void {
       applied: results.filter((result) => result.ok).length,
       refused: results.filter((result) => !result.ok).length,
     })
+
+    /** One that fails takes nothing from the others: some of them are on the log already. */
+    async function alone(
+      request: string,
+      action: Bulk,
+      caller: Principal
+    ): Promise<Omit<Result, 'request'>> {
+      try {
+        return await one(await requestId(pool, caller, request), action, caller)
+      } catch (failure) {
+        const refusal = refusalOf(failure)
+        if (refusal !== undefined) {
+          return { ok: false, status: refusal.status, error: refusal.body.error }
+        }
+        console.error(failure)
+        const error = 'the server could not do this one; try it again'
+        return { ok: false, status: 500, error }
+      }
+    }
 
     async function one(
       instanceId: string,

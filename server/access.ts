@@ -49,8 +49,10 @@ export function mountAccess(app: Hono, door: Door): void {
     if (!id || !slug) return c.json({ error: 'name a person and a flow' }, 400)
     const wanted = id === 'me' ? principal.id : id
     const log = await readLog(pool)
+    const own = grantsFor(log, principal)
+    const administers = authorize(own, 'org.grants', 'org')
     // Everybody may ask it about themselves.
-    if (wanted !== principal.id && !authorize(grantsFor(log, principal), 'org.grants', 'org')) {
+    if (wanted !== principal.id && !administers) {
       return c.json({ error: 'the access of another person requires org.grants on org' }, 403)
     }
     const person = await personOf(wanted)
@@ -66,6 +68,14 @@ export function mountAccess(app: Hono, door: Door): void {
       publishedFlow(log, slug)?.definition,
       grantsFor(log, person)
     )
+    // A form that the caller neither reads nor works on is not there for them (I8).
+    const known =
+      administers ||
+      access.abilities.some(({ allowed }) => allowed) ||
+      access.steps.some(
+        ({ assigned, outcomes }) => assigned === 'yes' || outcomes.some(({ allowed }) => allowed)
+      )
+    if (!known) return c.json({ error: 'there is no such person or no such form' }, 404)
     const groups = await listDirectoryGroups(config).catch(() => [])
     const names = new Map(groups.map((group) => [group.id, group.name]))
     const named = (sources: (typeof access.abilities)[number]['sources']) =>

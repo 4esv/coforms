@@ -43,7 +43,6 @@ import {
   readableOf,
 } from '../engine/comments.js'
 import { compileRules } from '../engine/compile.js'
-import { RuleFailed } from '../engine/condition.js'
 import { STEP_DECIDED } from '../engine/decide.js'
 import { type FlowDefinition, type FlowStep, type JsonValue, parse } from '../engine/definition.js'
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
@@ -198,7 +197,7 @@ import {
   signInGroups,
   useDirectoryPool,
 } from './directory.js'
-import type { Door } from './door.js'
+import { type Door, refusalOf } from './door.js'
 import { maxFileBytes, mountFiles, readStoredFiles } from './files.js'
 import { readFont } from './fonts.js'
 import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
@@ -268,12 +267,6 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
   TASK_REMINDED,
 ])
 
-/**
- * What PostgreSQL answers to a value that no column holds: a NUL or half a
- * character in a text, and a number that is no whole one or out of its range.
- */
-const STORAGE_REFUSALS: ReadonlySet<string> = new Set(['22P05', '22P02', '22021', '22003'])
-
 /** The intents of the conversation (VT-8). */
 const COMMENT_TYPES: ReadonlySet<string> = new Set([COMMENT_ADDED, COMMENT_CORRECTED])
 
@@ -309,12 +302,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // A rule that gives no answer leaves no form to show (#296): the read, the
   // PDF and the dry run name the rule. A write is refused in the engine.
   app.onError((error, c) => {
-    if (error instanceof RuleFailed)
-      return c.json({ error: error.message, code: 'rule-failed' }, 422)
     if (error instanceof HTTPException) return error.getResponse()
-    if (STORAGE_REFUSALS.has((error as { code?: string }).code ?? '')) {
-      return c.json({ error: 'the request holds a character or a number that is not stored' }, 400)
-    }
+    const refusal = refusalOf(error)
+    if (refusal !== undefined) return c.json(refusal.body, refusal.status)
     console.error(error)
     return c.text('Internal Server Error', 500)
   })
@@ -1701,6 +1691,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   })
 
   app.post('/api/v1/instances/:instanceId/mail/:mailId/resend', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    if (!csrfOk(c, auth)) return csrfRefused(c)
     const instanceId = c.req.param('instanceId')
     const mailId = c.req.param('mailId')
     const checked = await openInstance(c, instanceId)
