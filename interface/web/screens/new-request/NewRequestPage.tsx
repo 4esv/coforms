@@ -35,7 +35,9 @@ export default function NewRequestPage({ params }: ScreenProps): ReactNode {
         />
       )
     }
-    return <ErrorState problem={form.problem} what="This form" onRetry={() => void form.reload()} />
+    return (
+      <ErrorState problem={form.problem} what="This form" page onRetry={() => void form.reload()} />
+    )
   }
   // One form for the life of the page: a form published meanwhile moves the draft, not the page.
   return <Begin key={slug} form={form.data} title={title} />

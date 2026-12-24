@@ -282,7 +282,6 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
         <KeyInput field={field} />
         <CodeBlock
           code={JSON.stringify({ ...field.raw, key: field.key }, null, 2)}
-          language="json"
           size="sm"
           width="100%"
           maxHeight={240}

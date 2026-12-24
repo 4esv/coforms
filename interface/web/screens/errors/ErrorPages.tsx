@@ -23,6 +23,7 @@ export function NotFoundPage(): ReactNode {
       title="Page not found"
       description={`There is no page at ${path}. The address is wrong, or the page moved.`}
       action={<Button label="Go to Inbox" href={to.inbox()} />}
+      page
     />
   )
 }

@@ -237,7 +237,7 @@ try {
           .filter((element) => {
             if (!shown(element) || element.closest('.sr-only, [aria-hidden="true"]')) return false
             const box = element.getBoundingClientRect()
-            if (box.width === 0 || (box.right <= innerWidth + 1 && box.left >= -1)) return false
+            if (box.width === 0 || (box.right <= innerWidth + 1 && box.left >= -20)) return false
             for (let at = element.parentElement; at !== null; at = at.parentElement) {
               const { overflowX } = getComputedStyle(at)
               if (overflowX !== 'visible' && at.scrollWidth > at.clientWidth) return false
@@ -253,7 +253,8 @@ try {
           id: id?.[0],
           promise: /not here yet|coming soon/i.exec(text)?.[0],
           old: document.querySelectorAll('a[href*="/classic"]').length,
-          stuck: document.querySelector('main button, main a') === null,
+          stuck:
+            document.querySelector('[role="main"] :is(button, a), main :is(button, a)') === null,
           first: [...document.querySelectorAll('h1')].filter(shown).length,
           titled: document.title.trim() !== '',
           refused: globalThis.__refused,

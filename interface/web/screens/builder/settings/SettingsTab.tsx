@@ -182,7 +182,6 @@ export default function SettingsTab(): ReactNode {
         >
           <CodeBlock
             code={JSON.stringify(builder.definition, null, 2)}
-            language="json"
             title={`${slug}.json`}
             width="100%"
             maxHeight={420}

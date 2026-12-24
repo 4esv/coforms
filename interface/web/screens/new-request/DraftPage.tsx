@@ -94,6 +94,7 @@ export function WithDraft(props: {
       <ErrorState
         problem={problem}
         what="This draft"
+        page
         onRetry={() => {
           void drafts.reload()
           void view.reload()

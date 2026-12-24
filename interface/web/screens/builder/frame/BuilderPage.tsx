@@ -20,7 +20,9 @@ export default function BuilderPage({ params }: ScreenProps): ReactNode {
       key={slug}
       slug={slug}
       waiting={<Waiting />}
-      failed={(problem, again) => <ErrorState problem={problem} what="This form" onRetry={again} />}
+      failed={(problem, again) => (
+        <ErrorState problem={problem} page what="This form" onRetry={again} />
+      )}
     >
       <Frame tab={tab} />
     </BuilderProvider>

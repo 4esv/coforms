@@ -102,12 +102,14 @@ export function EmptyState(props: {
   readonly description?: string
   readonly action?: ReactNode
   readonly compact?: boolean
+  /** It is the whole page, so its title is the first heading. */
+  readonly page?: boolean
 }): ReactNode {
   return (
     <div className={css.empty}>
       <AstryxEmptyState
         title={props.title}
-        headingLevel={2}
+        headingLevel={props.page === true ? 1 : 2}
         isCompact={props.compact === true}
         {...(props.description === undefined ? {} : { description: props.description })}
         {...(props.action === undefined ? {} : { actions: props.action })}
@@ -123,15 +125,19 @@ export function ErrorState(props: {
   readonly what?: string
   readonly onRetry?: () => void
   readonly compact?: boolean
+  /** Nothing else stands on the page. */
+  readonly page?: boolean
 }): ReactNode {
-  const { problem, what = 'This page', compact = false } = props
-  if (problem.kind === 'no-access') return <NoAccess reason={problem.message} compact={compact} />
+  const { problem, what = 'This page', compact = false, page = false } = props
+  if (problem.kind === 'no-access')
+    return <NoAccess reason={problem.message} compact={compact} page={page} />
   if (problem.kind === 'not-found') {
     return (
       <EmptyState
         title={`${what} does not exist, or you do not have access to it`}
         action={<Button label="Go to Inbox" href={to.inbox()} />}
         compact={compact}
+        page={page}
       />
     )
   }
@@ -145,6 +151,7 @@ export function ErrorState(props: {
         ? {}
         : { action: <Button label="Try again" onClick={props.onRetry} /> })}
       compact={compact}
+      page={page}
     />
   )
 }
@@ -153,6 +160,7 @@ export function ErrorState(props: {
 export function NoAccess(props: {
   readonly reason?: string
   readonly compact?: boolean
+  readonly page?: boolean
 }): ReactNode {
   return (
     <EmptyState
@@ -160,6 +168,7 @@ export function NoAccess(props: {
       description={props.reason ?? 'An administrator can give you access.'}
       action={<Button label="Go to Inbox" href={to.inbox()} />}
       compact={props.compact === true}
+      page={props.page === true}
     />
   )
 }

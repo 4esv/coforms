@@ -81,7 +81,13 @@ export function requestsScreen(page: Page, origin: string) {
       await dialog(page).getByRole('textbox', { name: 'Name' }).fill(name)
       await act(page, 'Save view')
     },
-    exportAddress: () => page.getByRole('link', { name: 'Export' }).getAttribute('href'),
+    /** The address of the file with every answer, from the menu "Export". */
+    exportAddress: async () => {
+      const menu = await openMenu(page, 'Export')
+      const href = await menu.locator('a[href*="export.csv"]').first().getAttribute('href')
+      await page.keyboard.press('Escape')
+      return href
+    },
     noMatch: page.getByRole('heading', { name: 'No requests match these filters' }),
     offline: page.getByText(/^You are offline/),
     /** The page and its reads are on the device (RT-4). */

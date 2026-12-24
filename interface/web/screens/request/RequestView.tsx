@@ -96,7 +96,12 @@ export function RequestView(props: RequestViewProps): ReactNode {
       )
     }
     return (
-      <ErrorState problem={view.problem} what="This request" onRetry={() => void view.reload()} />
+      <ErrorState
+        problem={view.problem}
+        what="This request"
+        page={props.place !== 'pane'}
+        onRetry={() => void view.reload()}
+      />
     )
   }
   return (
