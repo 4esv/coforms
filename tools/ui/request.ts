@@ -20,7 +20,10 @@ export function requestScreen(page: Page, origin: string) {
   const facts = page.locator('[data-status-line]')
 
   const show = async (panel: Panel): Promise<void> => {
-    await page.locator(`[data-tab-value="${panel}"]`).first().click()
+    await page
+      .getByRole('navigation', { name: 'Parts of the request' })
+      .locator(`[data-tab-value="${panel}"]`)
+      .click()
   }
   /** Choose an entry of "More actions", give the reason in its dialog and do it. */
   const more = async (what: keyof typeof ACTIONS, reason: string): Promise<void> => {

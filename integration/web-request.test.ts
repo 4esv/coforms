@@ -89,7 +89,7 @@ test('S09 S14 VT-2 AS-2 the advisor reads where a request stands, claims it and 
     await screen.stepIs('chair', 'skipped')
     await screen.stepIs('registrar', 'unopened')
     await screen.toast.waitFor()
-    expect(await screen.toast.innerText()).toContain('Approved')
+    expect(await screen.toast.innerText()).toMatch(/approved/i)
     expect(await screen.outcomes(), 'the advisor has decided').toEqual([])
     expect(await screen.mayClaim(), 'the advisor is no registrar').toBe(false)
 

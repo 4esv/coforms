@@ -19,7 +19,7 @@ export function inboxScreen(page: Page, origin: string) {
       await page.goto(`${origin}/inbox${query}`)
       await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: SHOWS })
     },
-    tab: (key: InboxTab) => page.locator(`[data-tab-value="${key}"]`).first().click(),
+    tab: (key: InboxTab) => page.locator(`[data-tab-value="${key}"]:visible`).first().click(),
     ids: () =>
       list
         .locator('[data-row]')
