@@ -10,11 +10,16 @@ import {
   CONNECTOR_CHANGE_TYPE,
   type Connector,
   connectorsOf,
+  type HttpConnector,
   type HttpOperation,
   parseCallName,
+  type SqlConnector,
+  type SqlOperation,
 } from '../engine/connector.js'
+import { compileSql } from '../engine/sql.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
 import type { ConnectorSecret } from './config.js'
+import { runSql } from './sql.js'
 
 export type ConnectorSecrets = Readonly<Record<string, ConnectorSecret>>
 
@@ -34,12 +39,55 @@ export async function callConnector(
 ): Promise<string> {
   const named = parseCallName(request.name)
   const connector = named === undefined ? undefined : connectors.get(named.connector)
+  if (connector?.kind === 'sql') {
+    const query = connector.operations.find((candidate) => candidate.name === named?.operation)
+    if (query === undefined) return 'the operation is not configured'
+    return callSql(connector, query, secrets, request)
+  }
   const operation = connector?.operations.find((candidate) => candidate.name === named?.operation)
   if (connector === undefined || operation === undefined) return 'the operation is not configured'
+  return callHttp(connector, operation, secrets, request)
+}
+
+/** Run a named query with its parameters bound (SE-7). */
+async function callSql(
+  connector: SqlConnector,
+  operation: SqlOperation,
+  secrets: ConnectorSecrets,
+  request: ConnectorRequest
+): Promise<string> {
+  const secret = secrets[connector.secret]
+  if (secret === undefined) return 'the secret is not configured'
+  const protocols = connector.dialect === 'postgres' ? ['postgres:', 'postgresql:'] : ['sqlserver:']
+  if (!('url' in secret) || !protocols.includes(new URL(secret.url).protocol)) {
+    return 'the secret is not for this destination'
+  }
+  const sql = compileSql(operation.query, connector.dialect)
+  // `:idempotency_key` lets a write refuse to happen twice (I3).
+  const params = { ...request.params, idempotency_key: request.idempotencyKey }
+  if (!sql.params.every((name) => Object.hasOwn(params, name))) return 'a parameter is missing'
+  const failed = await runSql({
+    dialect: connector.dialect,
+    url: secret.url,
+    text: sql.text,
+    values: sql.params.map((name) => params[name as keyof typeof params]),
+    access: operation.access,
+    timeoutMs: operation.timeoutMs,
+  })
+  return failed ?? SENT_OUTCOME
+}
+
+async function callHttp(
+  connector: HttpConnector,
+  operation: HttpOperation,
+  secrets: ConnectorSecrets,
+  request: ConnectorRequest
+): Promise<string> {
   const headers = new Headers({ 'idempotency-key': request.idempotencyKey })
   if (connector.secret !== undefined) {
     const secret = secrets[connector.secret]
     if (secret === undefined) return 'the secret is not configured'
+    if (!('origin' in secret)) return 'the secret is not for this destination'
     // The installation names the one origin a secret may go to, so changing a
     // connector's URL cannot send the secret somewhere else (ADR 0015).
     if (new URL(connector.url).origin !== new URL(secret.origin).origin) {
@@ -55,7 +103,7 @@ export async function callConnector(
 }
 
 async function send(
-  connector: Connector,
+  connector: HttpConnector,
   operation: HttpOperation,
   headers: Headers,
   params: Readonly<Record<string, unknown>>

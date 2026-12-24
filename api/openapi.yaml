@@ -1752,6 +1752,10 @@ components:
             definition:
               $ref: '#/components/schemas/ConnectorDefinition'
     ConnectorDefinition:
+      oneOf:
+        - $ref: '#/components/schemas/HttpConnectorDefinition'
+        - $ref: '#/components/schemas/SqlConnectorDefinition'
+    HttpConnectorDefinition:
       type: object
       additionalProperties: false
       required: [kind, url, operations]
@@ -1786,6 +1790,46 @@ components:
                 enum: [GET, POST, PUT, PATCH, DELETE]
               path:
                 type: string
+              timeoutMs:
+                type: integer
+                minimum: 1
+                maximum: 60000
+                default: 10000
+    SqlConnectorDefinition:
+      type: object
+      additionalProperties: false
+      required: [kind, dialect, secret, operations]
+      properties:
+        kind:
+          type: string
+          enum: [sql]
+        dialect:
+          type: string
+          enum: [postgres, sqlserver]
+        secret:
+          type: string
+          description: >-
+            The name of the secret that holds the database URL, never its value
+            (ADR 0015).
+        operations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, query]
+            properties:
+              name:
+                type: string
+              access:
+                type: string
+                enum: [read, write]
+                default: write
+              query:
+                type: string
+                description: >-
+                  SQL with a `:name` placeholder for each parameter. A value is
+                  always bound, never written into the text.
               timeoutMs:
                 type: integer
                 minimum: 1

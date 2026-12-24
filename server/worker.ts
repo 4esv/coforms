@@ -227,6 +227,10 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
          and o.attempts < $1
          and o.next_attempt_at <= $2
          and ($4 or o.effect like 'connector:%')
+         -- An undone event makes no call that has not run yet (A2, S16).
+         and not (o.effect like 'connector:%' and exists (
+           select 1 from events u
+           where u.type = 'event.undone@1' and u.payload->>'eventId' = o.seq::text))
        order by o.created_at, o.seq, o.id
        limit $3
        for update of o skip locked`,

@@ -191,3 +191,59 @@ test('#84 SE-6 I3 I13 a failing write is retried with the same key and each call
   expect(stderr).not.toContain('integration-secret')
   expect(service.stderr()).not.toContain('integration-secret')
 })
+
+test('#85 SE-7 S16 A2 the worker makes no call that an undo cancelled', async () => {
+  const [instanceId] = queryDatabase(databaseUrl, 'select id from instances limit 1')
+  const undone = randomUUID()
+  const standing = randomUUID()
+  const pool = createPool(databaseUrl)
+  try {
+    for (const id of [undone, standing]) {
+      await appendOperation(
+        pool,
+        createOutboxOperation(
+          'test.connector-requested@1',
+          { instanceId },
+          [{ operation: 'connector:sis.enroll', target: 'sis', payload: { step: 'request' } }],
+          { clock: () => Date.now(), ids: () => id }
+        )
+      )
+    }
+    // The compensating event names the first request. It goes straight to the
+    // log, so that no projection needs a real action to fold out.
+    await pool.query(
+      `insert into events (operation_id, type, at, payload)
+       select $1, 'event.undone@1', $2, jsonb_build_object('eventId', seq)
+         from outbox where id = $3`,
+      [randomUUID(), Date.now(), `${undone}:0`]
+    )
+  } finally {
+    await pool.end()
+  }
+  const before = calls.length
+  const worker = spawn(
+    process.execPath,
+    ['--experimental-strip-types', join(REPO, 'cli', 'main.ts'), 'worker', '--config', configPath],
+    {
+      cwd: REPO,
+      stdio: 'ignore',
+      env: {
+        ...process.env,
+        COFORMS_CONNECTOR_SECRETS: JSON.stringify({
+          sis: { authorization: SECRET, origin: otherOrigin },
+        }),
+      },
+    }
+  )
+  const row = (id: string) =>
+    queryDatabase(databaseUrl, `select status, attempts from outbox where id = '${id}:0'`)[0]
+  try {
+    for (let tries = 0; tries < 120 && row(standing) !== 'sent\t1'; tries += 1) await delay(250)
+  } finally {
+    worker.kill('SIGTERM')
+    await once(worker, 'exit')
+  }
+  expect(row(standing)).toBe('sent\t1')
+  expect(row(undone)).toBe('queued\t0')
+  expect(calls.slice(before).map((call) => call.key)).toEqual([`${standing}:0`])
+})

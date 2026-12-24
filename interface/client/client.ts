@@ -137,10 +137,19 @@ export interface ConnectorIntent {
   readonly payload: Record<string, unknown>
 }
 
-export interface ConnectorDefinition {
+export type ConnectorDefinition = Record<string, unknown>
+
+export interface HttpConnectorDefinition {
   readonly kind: string
   readonly url: string
   readonly secret?: string
+  readonly operations: readonly Record<string, unknown>[]
+}
+
+export interface SqlConnectorDefinition {
+  readonly kind: string
+  readonly dialect: string
+  readonly secret: string
   readonly operations: readonly Record<string, unknown>[]
 }
 

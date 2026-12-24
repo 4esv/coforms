@@ -157,6 +157,7 @@ function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionCh
     'reminderMinutes',
     'deadlineMinutes',
     'escalationTargets',
+    'calls',
   ] as const) {
     changes.push(
       ...classifyValue(

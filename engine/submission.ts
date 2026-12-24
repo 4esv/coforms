@@ -26,6 +26,7 @@ import { validateStep } from './action.js'
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import type { ConditionData } from './condition.js'
+import { callEntries } from './connector.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import type { FieldError } from './fields.js'
 import { type Flow, publishedByHash, publishedFlow } from './flow.js'
@@ -369,6 +370,7 @@ export function submitInstance(
   const outbox = [
     ...(assignees === undefined ? [] : assignmentEmails(assignees)),
     ...(routed?.alert === undefined ? [] : [routed.alert]),
+    ...callEntries(request, { instanceId: instance.instanceId, values: merged, user: actor }),
   ]
   const operation =
     outbox.length === 0

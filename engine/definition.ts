@@ -136,6 +136,17 @@ export type Section = {
 }
 
 /**
+ * One call of a connector operation (SE-7): its name as
+ * `connector.operation`, a JSON Logic expression for each parameter, and the
+ * step outcomes that make the call. Absent outcomes mean every completion.
+ */
+export type StepCall = {
+  readonly operation: string
+  readonly params?: Readonly<Record<string, JsonValue>>
+  readonly outcomes?: readonly string[]
+}
+
+/**
  * One stage of a flow (MVP.md 3, WF-1, WF-2). `targets` are the recipients of
  * the task that the step creates. A step shows its form either as flat
  * `fields` or as `sections`, never both (FM-1). `visible` and `editable` name
@@ -150,6 +161,8 @@ export type Section = {
  * the targets that the escalation adds (SE-4).
  */
 export type FlowStep = {
+  /** The named connector queries that the step's completion calls (SE-7). */
+  readonly calls?: readonly StepCall[]
   readonly key: string
   readonly targets: readonly Target[]
   readonly fields?: readonly Field[]
@@ -424,6 +437,7 @@ export function canView(definition: FlowDefinition, actor: ActorId | undefined):
 function readV1Step(body: unknown): FlowStep {
   if (!isRecord(body)) throw new Error('flow definition: a step is not an object')
   if (typeof body.key !== 'string') throw new Error('flow definition: a step has no key')
+  refuseSql(body, `steps.${body.key}`)
   const step: {
     key: string
     targets: readonly Target[]
@@ -474,6 +488,7 @@ function readV1Field(body: unknown): Field {
 function readV2Step(body: unknown): FlowStep {
   if (!isRecord(body)) throw new Error('flow definition: a step is not an object')
   if (typeof body.key !== 'string') throw new Error('flow definition: a step has no key')
+  refuseSql(body, `steps.${body.key}`)
   const fields = readV2Fields(body.fields)
   const sections = readSections(body.sections)
   if (fields !== undefined && sections !== undefined) {
@@ -494,6 +509,7 @@ function readV2Step(body: unknown): FlowStep {
     escalationTargets?: readonly Target[]
     skipWhen?: JsonValue
     rules?: readonly Rule[]
+    calls?: readonly StepCall[]
   } = { key: body.key, targets: readTargets(body.targets) }
   if (fields !== undefined) step.fields = fields
   if (sections !== undefined) step.sections = sections
@@ -525,8 +541,61 @@ function readV2Step(body: unknown): FlowStep {
   if (body.skipWhen !== undefined) step.skipWhen = body.skipWhen as JsonValue
   const rules = readRules(body.rules, fieldKeys, sectionKeys)
   if (rules !== undefined) step.rules = rules
+  const calls = readCalls(body.calls, `steps.${body.key}.calls`, outcomes ?? [])
+  if (calls !== undefined) step.calls = calls
   return step
 }
+
+/** A flow definition never holds SQL: a query belongs to a connector (SE-7). */
+function refuseSql(body: Record<string, unknown>, path: string): void {
+  const key = ['sql', 'query'].find((candidate) => body[candidate] !== undefined)
+  if (key !== undefined) {
+    throw new Error(
+      `flow definition: ${path}.${key}: a flow holds no SQL; call a named query of a connector (SE-7)`
+    )
+  }
+}
+
+/** Read the connector calls of a step. The keys are closed. */
+function readCalls(
+  body: unknown,
+  path: string,
+  stepOutcomes: readonly string[]
+): readonly StepCall[] | undefined {
+  if (body === undefined) return undefined
+  if (!Array.isArray(body)) throw new Error(`flow definition: ${path} must be an array`)
+  return body.map((entry, index) => {
+    const at = `${path}[${index}]`
+    if (!isRecord(entry)) throw new Error(`flow definition: ${at} is not an object`)
+    refuseSql(entry, at)
+    const unknown = Object.keys(entry).find(
+      (key) => !['operation', 'params', 'outcomes'].includes(key)
+    )
+    if (unknown !== undefined) {
+      throw new Error(`flow definition: ${at}.${unknown}: the key is not part of a call`)
+    }
+    const { operation, params, outcomes } = entry
+    if (typeof operation !== 'string' || !CALL_OPERATION.test(operation)) {
+      throw new Error(`flow definition: ${at}.operation: name it as connector.operation (SE-7)`)
+    }
+    if (params !== undefined && !isRecord(params)) {
+      throw new Error(`flow definition: ${at}.params must be an object`)
+    }
+    if (
+      outcomes !== undefined &&
+      !(Array.isArray(outcomes) && outcomes.every((outcome) => stepOutcomes.includes(outcome)))
+    ) {
+      throw new Error(`flow definition: ${at}.outcomes: name outcomes of the step`)
+    }
+    return {
+      operation,
+      ...(params === undefined ? {} : { params: params as Readonly<Record<string, JsonValue>> }),
+      ...(outcomes === undefined ? {} : { outcomes: outcomes as readonly string[] }),
+    }
+  })
+}
+
+const CALL_OPERATION = /^[a-z][a-z0-9-]{0,62}\.[a-z][a-z0-9_-]{0,62}$/
 
 /** Read the targets of a step. */
 function readTargets(body: unknown): readonly Target[] {
@@ -849,7 +918,17 @@ function canonicalStep(step: FlowStep): JsonValue {
   }
   if (step.skipWhen !== undefined) canonical.skipWhen = canonicalJson(step.skipWhen)
   if (step.rules !== undefined) canonical.rules = step.rules.map(canonicalRule)
+  if (step.calls !== undefined) canonical.calls = step.calls.map(canonicalCall)
   return canonical
+}
+
+/** The canonical value of one call: operation, params, then outcomes (SE-7). */
+function canonicalCall(call: StepCall): JsonValue {
+  return {
+    operation: call.operation,
+    ...(call.params === undefined ? {} : { params: canonicalJson(call.params) }),
+    ...(call.outcomes === undefined ? {} : { outcomes: [...call.outcomes] }),
+  }
 }
 
 /** The canonical value of one section: key, fields, then the optional collapsed setting (FM-1). */

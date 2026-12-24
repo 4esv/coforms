@@ -7,8 +7,12 @@
 // (server/connectors.ts) does the calls.
 
 import { authorize, type Grant } from './authorize.js'
+import { type ConditionData, evaluate } from './condition.js'
 import { configOperation, configType } from './config.js'
+import type { FlowStep } from './definition.js'
 import type { ActorId, Log, Operation, OperationDeps } from './operation.js'
+import type { OutboxEntry } from './outbox.js'
+import { compileSql, isPlainSelect, SQL_DIALECTS, type SqlDialect } from './sql.js'
 
 /** The event type of a connector configuration change (I14). */
 export const CONNECTOR_CHANGE_TYPE = configType('connector')
@@ -40,7 +44,16 @@ export type HttpOperation = {
   readonly timeoutMs: number
 }
 
-export type Connector = {
+export type SqlOperation = {
+  readonly name: string
+  /** `write` unless the definition declares `read` (D4). */
+  readonly access: Access
+  /** The SQL, with a `:name` placeholder for each parameter (SE-7). */
+  readonly query: string
+  readonly timeoutMs: number
+}
+
+export type HttpConnector = {
   readonly name: string
   readonly kind: 'http'
   readonly url: string
@@ -48,6 +61,17 @@ export type Connector = {
   readonly secret?: string
   readonly operations: readonly HttpOperation[]
 }
+
+export type SqlConnector = {
+  readonly name: string
+  readonly kind: 'sql'
+  readonly dialect: SqlDialect
+  /** The secret that holds the database URL, with its user and password. */
+  readonly secret: string
+  readonly operations: readonly SqlOperation[]
+}
+
+export type Connector = HttpConnector | SqlConnector
 
 /** A refused connector definition. The message names the path and never echoes a value. */
 export class ConnectorRefused extends Error {
@@ -71,24 +95,15 @@ export function parseConnector(name: unknown, value: unknown): Connector {
   if (typeof name !== 'string' || !CONNECTOR_NAME.test(name)) {
     throw new ConnectorRefused('connector: a name is lower-case letters, digits and hyphens')
   }
+  const kind = (value as { readonly kind?: unknown } | null | undefined)?.kind
+  if (kind === 'sql') return parseSqlConnector(name, value)
   const source = closed(value, 'definition', ['kind', 'url', 'secret', 'operations'])
   if (source.kind !== 'http') {
-    throw new ConnectorRefused("definition.kind: the kind must be 'http'")
+    throw new ConnectorRefused("definition.kind: the kind must be 'http' or 'sql'")
   }
   const url = parseUrl(source.url)
-  const secret = source.secret
-  if (secret !== undefined && (typeof secret !== 'string' || !CONNECTOR_NAME.test(secret))) {
-    throw new ConnectorRefused('definition.secret: name a secret of the installation configuration')
-  }
-  if (!Array.isArray(source.operations) || source.operations.length === 0) {
-    throw new ConnectorRefused('definition.operations: a connector needs at least one operation')
-  }
-  const operations = source.operations.map((operation, index) =>
-    parseHttpOperation(operation, `definition.operations[${index}]`)
-  )
-  if (new Set(operations.map((operation) => operation.name)).size !== operations.length) {
-    throw new ConnectorRefused('definition.operations: two operations have the same name')
-  }
+  const secret = source.secret === undefined ? undefined : parseSecretName(source.secret)
+  const operations = parseOperations(source.operations, parseHttpOperation)
   return {
     name,
     kind: 'http',
@@ -96,6 +111,44 @@ export function parseConnector(name: unknown, value: unknown): Connector {
     ...(secret === undefined ? {} : { secret }),
     operations,
   }
+}
+
+function parseSqlConnector(name: string, value: unknown): SqlConnector {
+  const source = closed(value, 'definition', ['kind', 'dialect', 'secret', 'operations'])
+  const dialect = SQL_DIALECTS.find((candidate) => candidate === source.dialect)
+  if (dialect === undefined) {
+    throw new ConnectorRefused(
+      `definition.dialect: the dialect is one of ${SQL_DIALECTS.join(', ')}`
+    )
+  }
+  const secret = parseSecretName(source.secret)
+  const operations = parseOperations(source.operations, (operation, path) =>
+    parseSqlOperation(operation, path, dialect)
+  )
+  return { name, kind: 'sql', dialect, secret, operations }
+}
+
+function parseSecretName(value: unknown): string {
+  if (typeof value !== 'string' || !CONNECTOR_NAME.test(value)) {
+    throw new ConnectorRefused('definition.secret: name a secret of the installation configuration')
+  }
+  return value
+}
+
+function parseOperations<T extends { readonly name: string }>(
+  value: unknown,
+  parseOne: (operation: unknown, path: string) => T
+): readonly T[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new ConnectorRefused('definition.operations: a connector needs at least one operation')
+  }
+  const operations = value.map((operation, index) =>
+    parseOne(operation, `definition.operations[${index}]`)
+  )
+  if (new Set(operations.map((operation) => operation.name)).size !== operations.length) {
+    throw new ConnectorRefused('definition.operations: two operations have the same name')
+  }
+  return operations
 }
 
 function parseUrl(value: unknown): string {
@@ -113,6 +166,42 @@ function parseUrl(value: unknown): string {
 
 function parseHttpOperation(value: unknown, path: string): HttpOperation {
   const source = closed(value, path, ['name', 'access', 'method', 'path', 'timeoutMs'])
+  const { name, access, timeoutMs } = parseOperation(source, path)
+  const method = HTTP_METHODS.find((candidate) => candidate === source.method)
+  if (method === undefined) {
+    throw new ConnectorRefused(`${path}.method: the method is one of ${HTTP_METHODS.join(', ')}`)
+  }
+  const route = source.path
+  if (typeof route !== 'string' || !route.startsWith('/') || /[?#\s\\]/.test(route)) {
+    throw new ConnectorRefused(`${path}.path: a path starts with / and holds no query or fragment`)
+  }
+  return { name, access, method, path: route, timeoutMs }
+}
+
+function parseSqlOperation(value: unknown, path: string, dialect: SqlDialect): SqlOperation {
+  const source = closed(value, path, ['name', 'access', 'query', 'timeoutMs'])
+  const { name, access, timeoutMs } = parseOperation(source, path)
+  const query = source.query
+  if (typeof query !== 'string' || query.trim() === '') {
+    throw new ConnectorRefused(`${path}.query: a query is required`)
+  }
+  let compiled: ReturnType<typeof compileSql>
+  try {
+    compiled = compileSql(query, dialect)
+  } catch (error) {
+    throw new ConnectorRefused(`${path}.query: ${(error as Error).message}`)
+  }
+  if (access === 'read' && dialect === 'sqlserver' && !isPlainSelect(compiled)) {
+    throw new ConnectorRefused(`${path}.query: a read query is one SELECT that changes nothing`)
+  }
+  return { name, access, query, timeoutMs }
+}
+
+/** The parts that every operation has: its name, its access and its timeout. */
+function parseOperation(
+  source: Record<string, unknown>,
+  path: string
+): { readonly name: string; readonly access: Access; readonly timeoutMs: number } {
   const name = source.name
   if (typeof name !== 'string' || !OPERATION_NAME.test(name)) {
     throw new ConnectorRefused(`${path}.name: a name is lower-case letters, digits, _ and -`)
@@ -121,14 +210,6 @@ function parseHttpOperation(value: unknown, path: string): HttpOperation {
   const access = source.access ?? 'write'
   if (access !== 'read' && access !== 'write') {
     throw new ConnectorRefused(`${path}.access: the access is 'read' or 'write'`)
-  }
-  const method = HTTP_METHODS.find((candidate) => candidate === source.method)
-  if (method === undefined) {
-    throw new ConnectorRefused(`${path}.method: the method is one of ${HTTP_METHODS.join(', ')}`)
-  }
-  const route = source.path
-  if (typeof route !== 'string' || !route.startsWith('/') || /[?#\s\\]/.test(route)) {
-    throw new ConnectorRefused(`${path}.path: a path starts with / and holds no query or fragment`)
   }
   const timeoutMs = source.timeoutMs ?? DEFAULT_TIMEOUT_MS
   if (
@@ -139,7 +220,7 @@ function parseHttpOperation(value: unknown, path: string): HttpOperation {
   ) {
     throw new ConnectorRefused(`${path}.timeoutMs: a timeout is 1 to ${MAX_TIMEOUT_MS} ms`)
   }
-  return { name, access, method, path: route, timeoutMs }
+  return { name, access, timeoutMs }
 }
 
 function closed(value: unknown, path: string, keys: readonly string[]): Record<string, unknown> {
@@ -220,6 +301,47 @@ export function parseCallName(
   const [connector, operation, ...rest] = name.slice(OUTBOX_PREFIX.length).split('.')
   if (!connector || !operation || rest.length > 0) return undefined
   return { connector, operation }
+}
+
+/**
+ * The outbox entries of the calls that a step makes when it completes (SE-7,
+ * I2). Each parameter is a JSON Logic expression over the instance's values and
+ * the `context` root. A parameter that reads data the instance does not have is
+ * left out, so the call records that it is missing and no person's step fails.
+ */
+export function callEntries(
+  step: FlowStep,
+  context: {
+    readonly instanceId: string | undefined
+    readonly values: ConditionData
+    readonly user: ActorId
+    readonly outcome?: string
+  }
+): readonly OutboxEntry[] {
+  const { instanceId, values, user, outcome } = context
+  const data = { ...values, context: { step: step.key, user } }
+  return (step.calls ?? [])
+    .filter(
+      (call) =>
+        call.outcomes === undefined || (outcome !== undefined && call.outcomes.includes(outcome))
+    )
+    .map((call) => ({
+      operation: `${OUTBOX_PREFIX}${call.operation}`,
+      target: call.operation.split('.')[0] as string,
+      payload: {
+        ...(instanceId === undefined ? {} : { instanceId }),
+        step: step.key,
+        params: Object.fromEntries(
+          Object.entries(call.params ?? {}).flatMap(([name, expression]) => {
+            try {
+              return [[name, evaluate(expression, data)]]
+            } catch {
+              return []
+            }
+          })
+        ),
+      },
+    }))
 }
 
 /** The record of one call (I13): the operation, the time and the outcome, never a body. */

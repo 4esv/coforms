@@ -17,6 +17,7 @@
 
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
+import { callEntries } from './connector.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import { editableKeys } from './editable.js'
 import { type FieldError, validateField } from './fields.js'
@@ -256,6 +257,14 @@ export function complete(
   const outbox = [
     ...(entered === undefined ? [] : assignmentEmails(entered)),
     ...(routed?.alert === undefined ? [] : [routed.alert]),
+    ...(definitionStep === undefined
+      ? []
+      : callEntries(definitionStep, {
+          instanceId: instance.instanceId,
+          values: merged,
+          user: actor,
+          outcome,
+        })),
   ]
   const operation =
     outbox.length === 0

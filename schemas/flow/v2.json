@@ -119,6 +119,13 @@
           "items": {
             "$ref": "#/$defs/rule"
           }
+        },
+        "calls": {
+          "description": "The connector operations that the step's completion calls (SE-7). A flow holds no SQL: the query belongs to the connector.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/call"
+          }
         }
       }
     },
@@ -239,6 +246,31 @@
     "jsonLogic": {
       "description": "A JSON Logic expression tree (FM-5, ADR 0008), also the shape of any field default (FM-6).",
       "type": ["object", "array", "string", "number", "boolean", "null"]
+    },
+    "call": {
+      "description": "One call of a connector operation (SE-7): `connector.operation`, a JSON Logic expression for each parameter, and the outcomes of the step that make the call. Absent outcomes mean every completion.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation"],
+      "properties": {
+        "operation": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}\\.[a-z][a-z0-9_-]{0,62}$"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonLogic"
+          }
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     },
     "rule": {
       "description": "One condition with one effect on the fields and sections it targets (FM-2, FM-5). The condition reads the instance's values plus the reserved `context` root (`context.step`, `context.user`); `skip` drops a target from the step's capture and `hide` changes presentation only.",

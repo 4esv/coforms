@@ -60,15 +60,21 @@ export type DirectoryConfig = {
 }
 
 /**
- * One connector secret (SE-6, ADR 0015). A connector on the log names it; the
- * value stays in the configuration. It goes only to `origin`.
+ * One connector secret (SE-6, SE-7, ADR 0015). A connector on the log names
+ * it; the value stays in the configuration. An HTTP secret goes only to
+ * `origin`; a SQL secret is the database URL itself.
  */
-export type ConnectorSecret = {
-  /** The whole `Authorization` header value, for example `Bearer ...`. */
-  readonly authorization: string
-  /** The scheme, host and port that may receive it. */
-  readonly origin: string
-}
+export type ConnectorSecret =
+  | {
+      /** The whole `Authorization` header value, for example `Bearer ...`. */
+      readonly authorization: string
+      /** The scheme, host and port that may receive it. */
+      readonly origin: string
+    }
+  | {
+      /** `postgres://` or `sqlserver://` with the user, password and database. */
+      readonly url: string
+    }
 
 /** The configuration that `serve`, `migrate`, `worker`, `admin` and `doctor` read. */
 export type Config = {
@@ -473,7 +479,16 @@ function finalize(draft: Draft): Config {
 
 /** One connector secret, or an error that names it and never its value. */
 function secretOf(name: string, value: unknown): ConnectorSecret {
-  const { authorization, origin } = section(value) ?? {}
+  const { authorization, origin, url } = section(value) ?? {}
+  if (url !== undefined) {
+    if (typeof url !== 'string' || !/^(postgres|postgresql|sqlserver):/.test(url)) {
+      throw new Error(`invalid connectorSecrets.${name}: url is a postgres or sqlserver URL`)
+    }
+    if (!URL.canParse(url) || authorization !== undefined || origin !== undefined) {
+      throw new Error(`invalid connectorSecrets.${name}: a url secret holds only one valid url`)
+    }
+    return { url }
+  }
   if (typeof authorization !== 'string' || typeof origin !== 'string' || !URL.canParse(origin)) {
     throw new Error(`invalid connectorSecrets.${name}: it needs authorization and an origin URL`)
   }
