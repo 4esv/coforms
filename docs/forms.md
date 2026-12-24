@@ -93,6 +93,7 @@ A rule runs in a sandbox (ADR 0008, [Security](security.md#rules)). It has the p
 | Limit | Value |
 |---|---|
 | Source | 16,384 characters |
+| Rules | 40 TypeScript rules in one definition |
 | Work | 20 million steps of the sandbox, about 600,000 turns of a simple loop |
 | Memory | 4 MiB |
 | Stack | 128 KiB |

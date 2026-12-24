@@ -10,7 +10,7 @@ import { type Config, type IdentityProvider, issuerUrl } from './config.js'
 import * as demo from './demoDirectory.js'
 import * as keycloak from './keycloak.js'
 
-export { releaseDirectoryPool, useDirectoryPool } from './demoDirectory.js'
+export { DirectoryAddressRefused, releaseDirectoryPool, useDirectoryPool } from './demoDirectory.js'
 export {
   type AdministratorInput,
   type CreateDirectoryUserInput,

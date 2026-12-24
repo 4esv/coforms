@@ -124,6 +124,7 @@ import {
   checkIdentityProvider,
   claimStore,
   createDirectoryUser,
+  DirectoryAddressRefused,
   DirectoryUserExistsError,
   directoryGroupMembers,
   directoryUser,
@@ -135,7 +136,7 @@ import {
   signInGroups,
   useDirectoryPool,
 } from './directory.js'
-import { mountGuard, ownOrigin } from './guard.js'
+import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
@@ -214,7 +215,10 @@ type Auth =
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
   mountGuard(app)
-  if (isDemo(config)) useDirectoryPool(config, pool)
+  if (isDemo(config)) {
+    useDirectoryPool(config, pool)
+    mountDemoLimit(app, pool)
+  }
   // A rule that gives no answer leaves no form to show (#296): the read, the
   // PDF and the dry run name the rule. A write is refused in the engine.
   app.onError((error, c) => {
@@ -616,6 +620,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         201
       )
     } catch (error) {
+      if (error instanceof DirectoryAddressRefused) {
+        return c.json({ error: error.message, code: 'invalid-user' }, 400)
+      }
       if (error instanceof DirectoryUserExistsError) {
         return c.json(
           { error: `the directory already holds ${input.email}`, code: 'email-exists' },
