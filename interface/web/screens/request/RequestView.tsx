@@ -420,6 +420,7 @@ function Loaded(
                 decision={decision}
                 number={number}
                 acting={intent.acting}
+                waits={reads.rowLoading}
                 problem={intent.problem}
                 row={row}
                 acts={acts}
