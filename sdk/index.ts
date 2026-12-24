@@ -61,7 +61,7 @@ export type ValueOf<S extends FieldSpec> = S['control'] extends 'multi-select'
 
 type KeyOf<F> = Extract<keyof F, string>
 type ValueKey<F extends FieldSpecs> = {
-  [K in KeyOf<F>]: F[K]['control'] extends 'static' ? never : K
+  [K in KeyOf<F>]: F[K]['control'] extends 'static' | 'signature' ? never : K
 }[KeyOf<F>]
 type RequiredKey<F extends FieldSpecs> = {
   [K in ValueKey<F>]: F[K] extends { readonly required: true } ? K : never

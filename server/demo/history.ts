@@ -1405,6 +1405,7 @@ const purchases: readonly Story[] = [
       ...decide('ingrid', [8, '15:05'], 'approve', () => ({
         director_note:
           'Yes, over the river bank only, with the school’s consent forms and never on an open day.',
+        director_signature: MARKS.ingrid,
       })),
     ],
   },

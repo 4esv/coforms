@@ -993,7 +993,7 @@ function moveByKeys(ctx: SubmissionsContext, host: HTMLElement, find?: () => voi
       const step = event.key === 'j' ? 1 : event.key === 'k' ? -1 : 0
       if (step === 0) return
       const links = [...host.querySelectorAll<HTMLElement>('a[data-submission]')]
-      const at = links.findIndex((link) => link === document.activeElement)
+      const at = links.indexOf(document.activeElement as HTMLElement)
       const next = links[at === -1 ? (step === 1 ? 0 : links.length - 1) : at + step]
       if (next === undefined) return
       event.preventDefault()
