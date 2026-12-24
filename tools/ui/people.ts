@@ -26,7 +26,9 @@ export function peopleScreen(page: Page, origin: string) {
       page.getByRole('searchbox', { name: 'Filter people by name, email or title' }).fill(text),
     /** Find a person in the list and open their page. */
     follow: async (name: string) => {
-      await page.getByRole('searchbox', { name: 'Filter people by name, email or title' }).fill(name)
+      await page
+        .getByRole('searchbox', { name: 'Filter people by name, email or title' })
+        .fill(name)
       await page.getByRole('main').getByRole('link', { name, exact: true }).first().click()
       await page.getByRole('heading', { level: 1, name }).waitFor({ timeout: SHOWS })
     },
