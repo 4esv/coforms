@@ -3,6 +3,7 @@ import { slugOf } from './create.js'
 import {
   addField,
   addStep,
+  buttonWords,
   copyFields,
   copyStep,
   fieldsInOrder,
@@ -329,4 +330,18 @@ test('#294 WF-1 a skip condition names the fields a person may leave empty', () 
   expect(reads()).toEqual(['credits'])
   if (field !== undefined) field.required = true
   expect(reads()).toEqual([])
+})
+
+test('the first step says the words that the form puts on its button', () => {
+  const words = (...steps: Definition[]): string => {
+    const model = readModel({ schemaVersion: 2, steps })
+    const first = model.steps[0]
+    return first === undefined ? '' : buttonWords(model, first, 'approve')
+  }
+  const request = { key: 'request', outcomes: ['approve'] }
+  const chair = { key: 'cs_chair', outcomes: ['approve'] }
+  expect(words(request, chair)).toBe('Send to Cs chair')
+  expect(words(request, { ...chair, skipWhen: { '==': [{ var: 'cost' }, 1] } })).toBe('Send')
+  expect(words(request)).toBe('Finish')
+  expect(words({ ...request, outcomes: ['approve', 'hold'] }, chair)).toBe('Approve')
 })

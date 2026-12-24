@@ -221,6 +221,14 @@ export function outcomeWords(model: BuilderModel, step: BuilderStep, outcome: st
   return next === undefined ? 'Finishes it' : `Goes on to ${stepName(next)}`
 }
 
+/** The words on a button. The form writes the only button of the first step itself (pages/start.ts). */
+export function buttonWords(model: BuilderModel, step: BuilderStep, outcome: string): string {
+  if (model.steps[0] !== step || splitList(step.outcomes).length !== 1) return wordsOf(outcome)
+  const next = model.steps[1]
+  if (next === undefined) return 'Finish'
+  return next.skipWhen === undefined ? `Send to ${stepName(next)}` : 'Send'
+}
+
 /** Give a step a new key, and the final step with it. Returns the key it has now. */
 export function renameStep(model: BuilderModel, key: string, text: string): string {
   const step = stepOf(model, key)

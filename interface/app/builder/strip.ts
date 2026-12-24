@@ -6,7 +6,7 @@
 import { ply } from '../ui.js'
 import { el, press } from './dom.js'
 import { startDrag } from './drag.js'
-import { addStep, fieldLabels, moveStep, stepName, wordsOf } from './edits.js'
+import { addStep, buttonWords, fieldLabels, moveStep, stepName } from './edits.js'
 import { type BuilderStep, conditionText, splitList } from './model.js'
 import {
   type Builder,
@@ -82,7 +82,9 @@ function renderSheet(builder: Builder, step: BuilderStep, index: number): HTMLEl
   const conflicts = builder.sync
     .conflicts()
     .filter((conflict) => conflict.path.startsWith(`/steps/${step.key}/`)).length
-  const outcomes = splitList(step.outcomes).map(wordsOf).join(', ')
+  const outcomes = splitList(step.outcomes)
+    .map((outcome) => buttonWords(builder.model, step, outcome))
+    .join(', ')
   return el(
     'li',
     {

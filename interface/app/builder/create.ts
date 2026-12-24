@@ -174,9 +174,12 @@ export function renderCreate(options: CreateOptions): void {
     },
     'Change'
   )
-  const address = el('p', { class: 'b-address small muted' }, 'Its link ends in ', shown, change)
+  const words = el('span', {})
+  const address = el('p', { class: 'b-address small muted' }, words, shown, change)
   const showAddress = (): void => {
-    shown.textContent = slug.value.trim() === '' ? 'the title' : slug.value.trim()
+    const own = slug.value.trim()
+    words.textContent = own === '' ? 'Its link comes from the title.' : 'Its link ends in '
+    shown.textContent = own
   }
   showAddress()
   const label = options.first ? 'Create your first form' : 'Create form'

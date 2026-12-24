@@ -56,11 +56,12 @@
 }
 
 .b-heading h1 {
+  display: -webkit-box;
   overflow: hidden;
   font-size: var(--large);
   line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .b-state {
@@ -376,7 +377,7 @@
 }
 
 .b-star {
-  margin-left: -14px;
+  margin-left: -7px;
   padding-top: 8px;
   font-weight: 650;
   color: var(--error);
@@ -416,7 +417,6 @@
 }
 
 .b-grow::after {
-  padding-right: 8px;
   content: attr(data-words) " ";
   visibility: hidden;
 }
@@ -486,12 +486,12 @@
 
 .b-section-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
 }
 
-.b-section-head .b-inline {
-  flex: 1 1 160px;
+.builder .b-section-head .b-inline {
+  flex: 1 1 90px;
+  min-width: 0;
   font-size: var(--large);
   font-weight: 650;
 }

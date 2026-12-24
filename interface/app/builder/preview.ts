@@ -7,7 +7,7 @@ import { buildForm } from '../controls.js'
 import { formModel, type JsonValue } from '../form.js'
 import { button, ply } from '../ui.js'
 import { el, press } from './dom.js'
-import { lists, outcomeWords, stepName, wordsOf } from './edits.js'
+import { buttonWords, lists, outcomeWords, stepName, wordsOf } from './edits.js'
 import {
   type BuilderStep,
   type Condition,
@@ -227,7 +227,7 @@ export function renderPreview(builder: Builder, step: BuilderStep, index: number
                 'div',
                 { class: 'b-answer-way', key: outcome },
                 button({
-                  label: wordsOf(outcome),
+                  label: buttonWords(builder.model, step, outcome),
                   ...(at === 0 ? { kind: 'primary' as const } : {}),
                   onClick: () => {
                     const next = builder.model.steps[index + 1]
@@ -299,7 +299,9 @@ export function renderPeopleOfSteps(builder: Builder): HTMLElement {
                         ? ''
                         : `Reads ${count(open.visible.length)}`
                       : `Fills in ${count(open.editable.length)}`,
-                    splitList(step.outcomes).map(wordsOf).join(', '),
+                    splitList(step.outcomes)
+                      .map((outcome) => buttonWords(builder.model, step, outcome))
+                      .join(', '),
                   ]
                     .filter((part) => part !== '')
                     .join('. ')

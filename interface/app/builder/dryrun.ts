@@ -199,6 +199,10 @@ async function run(builder: Builder): Promise<void> {
     dry.error = messageOf(error)
   }
   builder.render()
+  // The answer stands below the button, so a small screen brings it up.
+  builder.root
+    .querySelector('[data-dry-result], [data-dry-status]:not(:empty)')
+    ?.scrollIntoView?.({ block: 'nearest' })
 }
 
 /** An answer for a field that must have one. */

@@ -8,6 +8,7 @@ import { CONTROL_WORDS } from './canvas.js'
 import { renderCondition } from './conditions.js'
 import { el, press } from './dom.js'
 import {
+  buttonWords,
   defaultCondition,
   fieldLabels,
   fieldName,
@@ -408,6 +409,18 @@ function renderOutcomes(
       entry.outcomes = [...splitList(entry.outcomes), outcome].join(', ')
     })
   }
+  const only = index === 0 && held.length === 1 ? held[0] : undefined
+  if (only !== undefined)
+    return el(
+      'fieldset',
+      { class: 'b-outcomes', key: 'outcomes', dataset: { outcomeList: '' } },
+      el('legend', {}, 'The button that sends it'),
+      el(
+        'p',
+        { dataset: { outcomeChip: only } },
+        `“${buttonWords(builder.model, step, only)}”. It takes its words from the step after this one.`
+      )
+    )
   return el(
     'fieldset',
     { class: 'b-outcomes', key: 'outcomes', dataset: { outcomeList: '' } },
@@ -707,7 +720,7 @@ function renderSkip(
           el(
             'p',
             {},
-            `Without an answer to ${unsure.map((field) => `“${fieldName(field)}”`).join(' and ')} the form cannot be sent on.`
+            `Without an answer to ${[...new Set(unsure.map((field) => `“${fieldName(field)}”`))].join(' and ')} the form cannot be sent on.`
           ),
           press({
             label: 'Require it',
@@ -775,7 +788,9 @@ function renderTiming(builder: Builder, step: BuilderStep, disabled: boolean): H
       minutesWords(step[what])
     )
   const summary = [
-    step.reminderMinutes === '' ? '' : `reminder every ${minutesWords(step.reminderMinutes)}`,
+    step.reminderMinutes === ''
+      ? ''
+      : `reminder every ${minutesWords(step.reminderMinutes).replace(/^1 /, '')}`,
     step.deadlineMinutes === '' ? '' : `due in ${minutesWords(step.deadlineMinutes)}`,
     step.takeover === 'always' ? 'anyone may take over' : '',
     step.takeover === 'after-idle' ? 'takeover when idle' : '',

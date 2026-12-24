@@ -9,6 +9,7 @@ import { el, press } from './dom.js'
 import { startDrag } from './drag.js'
 import {
   addField,
+  buttonWords,
   fieldName,
   fieldOf,
   fieldsInOrder,
@@ -128,7 +129,10 @@ export function renderCanvas(builder: Builder, step: BuilderStep, index: number)
           el(
             'div',
             { class: 'b-answer-way', key: outcome },
-            button({ label: wordsOf(outcome), ...(at === 0 ? { kind: 'primary' as const } : {}) }),
+            button({
+              label: buttonWords(builder.model, step, outcome),
+              ...(at === 0 ? { kind: 'primary' as const } : {}),
+            }),
             el('span', { class: 'small muted' }, outcomeWords(builder.model, step, outcome))
           )
         )
