@@ -1071,7 +1071,7 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.visible !== undefined) canonical.visible = [...step.visible]
   if (step.editable !== undefined) canonical.editable = [...step.editable]
   if (step.outcomes !== undefined) canonical.outcomes = [...step.outcomes]
-  if (step.outcomeLabels !== undefined) canonical.outcomeLabels = { ...step.outcomeLabels }
+  if (step.outcomeLabels !== undefined) canonical.outcomeLabels = canonicalOutcomeLabels(step)
   if (step.completion !== undefined) {
     canonical.completion =
       typeof step.completion === 'string' ? step.completion : { count: step.completion.count }
@@ -1109,6 +1109,15 @@ function canonicalTransitions(step: FlowStep): JsonValue {
       outcome,
       { ...leads, ...(comment === undefined ? {} : { comment }) },
     ])
+  )
+}
+
+/** The canonical labels of the outcomes (ADR 0032): in the order of the outcomes, like the transitions. */
+function canonicalOutcomeLabels(step: FlowStep): JsonValue {
+  const { outcomeLabels = {}, outcomes = [] } = step
+  const position = (outcome: string) => outcomes.indexOf(outcome)
+  return Object.fromEntries(
+    Object.entries(outcomeLabels).sort(([a], [b]) => position(a) - position(b))
   )
 }
 

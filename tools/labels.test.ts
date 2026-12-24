@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { expect, test } from 'vitest'
-import { parse, serialize } from '../engine/definition.js'
+import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
+import { contentHash } from '../engine/instance.js'
 import { keyWords, outcomeName, stepName } from '../engine/labels.js'
 import { FLOWS, type FlowKey } from '../server/demo/flows/index.js'
 import { labelled } from '../server/demo/labels.js'
@@ -120,16 +121,17 @@ test('SE-2 an email names the step and the answers as the form does', () => {
   expect(text).toContain('Approve or Return for changes')
 })
 
+const names = Object.fromEntries(PEOPLE.map((person) => [person.key, person.key]))
+const CAST = {
+  user: (key: string) => names[key],
+  team: (key: string) => key,
+  group: (key: string) => key,
+} as unknown as Cast
+
 test('DE-4 the forms of the demo have a label everywhere and help where it helps', () => {
-  const names = Object.fromEntries(PEOPLE.map((person) => [person.key, person.key]))
-  const cast = {
-    user: (key: string) => names[key],
-    team: (key: string) => key,
-    group: (key: string) => key,
-  } as unknown as Cast
   let helps = 0
   for (const [key, flow] of Object.entries(FLOWS)) {
-    const definition = labelled(key as FlowKey, flow.definition(cast))
+    const definition = labelled(key as FlowKey, flow.definition(CAST))
     expect(valid(definition), `${key} ${JSON.stringify(valid.errors)}`).toBe(true)
     const read = parse(JSON.stringify(definition))
     expect(read.category, key).toBeDefined()
@@ -145,4 +147,22 @@ test('DE-4 the forms of the demo have a label everywhere and help where it helps
     helps += helped.length
   }
   expect(helps).toBeGreaterThan(9)
+})
+
+test('DF-2 the hash of a version is the same after a database put its keys in another order', () => {
+  // PostgreSQL keeps `jsonb` with its keys sorted by length, so a version that
+  // is read back has another order than the version that was published.
+  const reordered = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(reordered)
+    if (typeof value !== 'object' || value === null) return value
+    const entries = Object.entries(value).sort(
+      ([a], [b]) => a.length - b.length || (a < b ? -1 : 1)
+    )
+    return Object.fromEntries(entries.map(([key, each]) => [key, reordered(each)]))
+  }
+  for (const [key, flow] of Object.entries(FLOWS)) {
+    const definition = labelled(key as FlowKey, flow.definition(CAST))
+    const back = reordered(definition) as FlowDefinition
+    expect(contentHash(back), key).toBe(contentHash(definition))
+  }
 })
