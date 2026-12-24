@@ -23,7 +23,7 @@ export interface FeedLine {
   readonly entries: readonly TimelineEntry[]
 }
 
-/** The entries of one day, newest first. */
+/** The entries of one day, newest first, with what CoForms did by itself at the end. */
 export interface FeedDay {
   readonly label: string
   readonly lines: readonly FeedLine[]
@@ -206,8 +206,11 @@ export function daysOf(entries: readonly TimelineEntry[], now: number): readonly
     if (line === undefined) day.lines.set(key, [entry])
     else line.push(entry)
   }
-  return [...days.values()].map(({ label, lines }) => ({
-    label,
-    lines: [...lines].map(([key, held]) => ({ key, entries: held })),
-  }))
+  return [...days.values()].map(({ label, lines }) => {
+    const all = [...lines].map(([key, held]) => ({ key, entries: held }))
+    // What people did comes first; what CoForms did by itself closes the day.
+    const byItself = (line: FeedLine): boolean =>
+      line.key === 'profiles' || line.key === 'reminders'
+    return { label, lines: [...all.filter((line) => !byItself(line)), ...all.filter(byItself)] }
+  })
 }

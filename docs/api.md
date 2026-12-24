@@ -49,7 +49,7 @@ A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000
 | `POST /api/v1/instances/{id}/mail/{mailId}/resend` | Queues one email again. |
 | `GET /api/v1/inbox?tab=` | My tasks, Available, Started by me. |
 | `GET /api/v1/unroutable` | The Unroutable queue. |
-| `GET /api/v1/timeline?flow=&type=` | The global change feed. |
+| `GET /api/v1/timeline?flow=&type=&kind=&order=&before=&limit=` | The global change feed. `order=desc&limit=50` reads the newest entries; `before` is the last `seq` of a page. |
 | `GET /api/v1/teams` | The teams and their members. |
 | `GET`, `POST /api/v1/admin/users`, `GET /api/v1/admin/groups` | The built-in directory. |
 | `POST /api/v1/admin/users/{id}/deprovision` | Disables a directory user and returns their tasks to the pool. |

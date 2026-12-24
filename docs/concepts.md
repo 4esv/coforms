@@ -70,8 +70,8 @@ The engine runs **live** and **dry** on one code path. Live, side effects (email
 | A flow (`/?flow=<slug>`) | The request form of its published version. |
 | An instance (`/?flow=<slug>&instance=<id>`) | The task page: the route as one sheet per step, the form and the outcomes on the open one, the timeline. |
 | The builder (`/?flow=<slug>&builder=1`) | The draft, its sharing, its dry run, its versions. |
-| Changes (`/?changes=1`) | The global change feed, filtered by flow and by type. |
-| Unroutable (`/?queue=1`) | The tasks nobody can receive. |
-| Users and groups (`/?users=1`, `/?groups=1`) | The built-in directory. |
+| Activity (`/?changes=1`) | The global change feed as sentences, newest first, by form and by kind. |
+| Reaches nobody (`/?queue=1`) | The Unroutable queue: the tasks nobody can receive. |
+| Users and groups (`/?users=1`, `/?groups=1`) | The directory: each person's title, teams and open tasks. |
 | Teams (`/?teams=1`) | The teams and their members; a holder of `org.teams` maintains them. |
-| Templates (`/?templates=1`) | The email templates with their variables and a preview, for an administrator. |
+| Emails (`/?templates=1`) | The email templates with their variables and a preview, for an administrator. |

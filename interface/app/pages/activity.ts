@@ -46,7 +46,7 @@ const items = [
   },
   {
     key: 'templates',
-    label: 'Email templates',
+    label: 'Emails',
     href: '/?templates=1',
     show: (can: Can) => can('org.grants'),
   },
@@ -154,7 +154,7 @@ async function renderChanges(ctx: PageContext): Promise<void> {
     )
     rawFilter.replaceChildren(
       button({
-        label: raw ? 'Hide event types' : 'Show event types',
+        label: raw ? 'Hide types' : 'Event types',
         kind: 'quiet',
         dataset: { changeRaw: '' },
         onClick: () => {
@@ -428,11 +428,7 @@ async function renderUnroutable(ctx: PageContext): Promise<void> {
                     { class: 'row-facts' },
                     `Its ${humanize(item.step)} step reaches nobody, or too few people. Sent there ${relativeTime(item.lastActivityAt, ctx.now())}.`
                   ),
-                  h(
-                    'span',
-                    { class: 'row-facts' },
-                    'Open it and reassign the task, or give the person it looks for a place in a team.'
-                  )
+                  h('span', { class: 'row-facts' }, 'Open it to choose who takes it.')
                 )
               )
             )

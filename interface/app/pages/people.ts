@@ -471,7 +471,7 @@ async function renderTeams(ctx: PageContext): Promise<void> {
           },
         },
         picker.element,
-        button({ label: 'Add', type: 'submit', dataset: { teamAdd: '' } })
+        button({ label: 'Add', type: 'submit', kind: 'quiet', dataset: { teamAdd: '' } })
       )
     }
 

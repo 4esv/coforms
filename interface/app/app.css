@@ -1971,6 +1971,7 @@ q.quote {
 
 .feed-tools > select {
   flex: 0 1 260px;
+  min-width: 0;
 }
 
 .feed-raw,
@@ -2065,10 +2066,7 @@ q.quote {
 .person-work {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 0 12px;
-  max-width: 45%;
   font-size: var(--small);
   font-variant-numeric: tabular-nums;
 }
@@ -2076,6 +2074,8 @@ q.quote {
 .person-body {
   display: grid;
   flex: 1 1 200px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -2151,7 +2151,12 @@ q.quote {
   border-radius: 4px;
 }
 
+.picker-list > li > span {
+  flex: none;
+}
+
 .picker-list > li > .muted {
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2406,8 +2411,8 @@ a.sub-row:hover {
   .sub-row {
     grid-template-areas: "number title from where waits age due";
     grid-template-columns:
-      104px minmax(0, 1fr) minmax(0, 0.8fr) minmax(150px, 1fr)
-      minmax(0, 1.5fr) 72px 116px;
+      104px minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(150px, 0.9fr)
+      minmax(0, 1.4fr) 72px 116px;
     gap: 16px;
     min-height: 48px;
     padding-block: 6px;
@@ -2415,6 +2420,12 @@ a.sub-row:hover {
 
   .sub-from {
     font-size: inherit;
+    white-space: normal;
+  }
+
+  /* A finished one has no due time, so its age takes the room. */
+  .sub-row:not([data-state="waiting"], [data-state="in-progress"]) > .sub-age {
+    grid-column: age-start / due-end;
   }
 
   .sub-where {
@@ -2648,6 +2659,24 @@ a.sub-row:hover {
   .sub-keys,
   .board-extra {
     display: none;
+  }
+
+  /* The menu of the row copies the address. */
+  .users .person-body > [data-user-email-address] {
+    display: none;
+  }
+
+  .person-work {
+    flex-direction: column;
+    align-items: end;
+  }
+
+  .feed-tools {
+    flex-wrap: nowrap;
+  }
+
+  .feed-tools:has(.feed-raw input) {
+    flex-wrap: wrap;
   }
 
   .page:has(> .sub-body > .board) {
