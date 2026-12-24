@@ -26,6 +26,10 @@ A `file` field kept the name of a file and nothing else. The person who approves
 
 **PostgreSQL holds the bytes**, one row for each file. An installation has one thing to back up, an upload and its row land together, and the browser edition works as it is. The limit is 20 MB for each file, by `files.maxMegabytes`.
 
+**One person does not fill the disk.** A person uploads at most 1,000 MB in 24 hours, by `files.dailyMegabytes`, whichever drafts they open for it. A request holds at most 200 files.
+
+**The digest is checked.** A download whose bytes do not have the digest of the log answers an error and not the bytes, so a content that somebody changed in the database is found out by the first reader.
+
 **What nobody sent goes.** The worker removes a file a day after its upload when the request does not hold it and no submit and no completion ever did. A file that somebody decided on stays, also when a later one took its place.
 
 **A redaction takes the content for good.** `file.redacted@1` needs `org.redact` and a reason (D5). The bytes go in the same transaction. The name, the digest and the signatures stay, and the file answers `410`.

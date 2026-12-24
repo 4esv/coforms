@@ -51,6 +51,9 @@ export function postgresFiles(pool: Pool): FileStore {
 /** The most files that one request may have uploaded and not yet thrown away. */
 const MAX_FILES = 200
 
+/** The time that the limit of one person counts over. */
+const QUOTA_MS = 24 * 3_600_000
+
 /** How long a file waits for a draft or a step that holds it. */
 export const UNHELD_MS = 24 * 3_600_000
 
@@ -160,22 +163,40 @@ export function mountFiles(
       name,
       size: bytes.length,
       type: kind.type,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
+      sha256: sha256(bytes),
       instanceId: instance.instanceId,
       field,
     }
+    const now = Date.now()
     const kept = await transaction(pool, async (client) => {
-      const count = await client.query<{ files: number }>(
-        `select count(*)::int as files from files f join file_contents using (id)
-         where f.instance_id = $1`,
-        [instance.instanceId]
+      // One upload of a person counts after the other, or many at once pass each limit.
+      await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `coforms.files ${principal.id}`,
+      ])
+      const count = await client.query<{ files: number; bytes: string }>(
+        `select (select count(*)::int from files f join file_contents using (id)
+                 where f.instance_id = $1) as files,
+                (select coalesce(sum(size), 0) from files
+                 where uploaded_by = $2 and uploaded_at > $3) as bytes`,
+        [instance.instanceId, principal.id, now - QUOTA_MS]
       )
-      if ((count.rows[0]?.files ?? 0) >= MAX_FILES) return false
-      await insertFile(client, file, principal.id, Date.now())
+      const [held] = count.rows
+      if ((held?.files ?? 0) >= MAX_FILES) return 'files'
+      if (Number(held?.bytes ?? 0) + bytes.length > config.files.dailyMegabytes * 1024 * 1024) {
+        return 'bytes'
+      }
+      await insertFile(client, file, principal.id, now)
       await store.put(client, file.id, bytes)
-      return true
+      return 'kept'
     })
-    if (!kept) return c.json({ error: `a request holds at most ${MAX_FILES} files` }, 409)
+    if (kept === 'files') {
+      return c.json({ error: `a request holds at most ${MAX_FILES} files` }, 409)
+    }
+    if (kept === 'bytes') {
+      const most = config.files.dailyMegabytes
+      const error = `one person uploads at most ${most} MB in a day; try again tomorrow`
+      return c.json({ error, code: 'upload-limit' }, 429)
+    }
     return c.json(fileValueOf(file), 201)
   })
 
@@ -229,6 +250,11 @@ export function mountFiles(
     if (bytes === undefined) {
       return c.json({ error: 'the content of the file was removed', code: 'file-removed' }, 410)
     }
+    // The log and the signatures name the digest, so nobody opens another content as this file.
+    if (sha256(bytes) !== file.sha256) {
+      console.error(`the content of the file ${file.id} is not what the log says`)
+      return c.json({ error: 'the content of the file is damaged', code: 'file-damaged' }, 500)
+    }
     const inline = c.req.query('inline') === 'true' && mayShowInline(file.type)
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': file.type,
@@ -251,6 +277,10 @@ function contentPolicy(type: string): string {
     "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   if (type !== 'application/pdf') return `${closed}; sandbox`
   return "script-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex')
 }
 
 /** The value of the field, without what only the store needs. */

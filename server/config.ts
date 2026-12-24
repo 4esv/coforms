@@ -127,6 +127,8 @@ export type DirectoryConfig = {
 export type FilesConfig = {
   /** The largest file, in megabytes. A proxy in front of the server needs the same limit. */
   readonly maxMegabytes: number
+  /** The most that one person may upload in a day, in megabytes, so that nobody fills the disk alone. */
+  readonly dailyMegabytes: number
 }
 
 /**
@@ -226,6 +228,7 @@ export const defaultConfig: Config = {
   },
   files: {
     maxMegabytes: 20,
+    dailyMegabytes: 1000,
   },
   connectorSecrets: {},
   logLevel: 'info',
@@ -257,6 +260,7 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
   '--mail-from': ['mail', 'from'],
   '--directory-sync-seconds': ['directory', 'syncSeconds'],
   '--files-max-megabytes': ['files', 'maxMegabytes'],
+  '--files-daily-megabytes': ['files', 'dailyMegabytes'],
 }
 
 /** The environment variables that name a configuration value, and the key they set. */
@@ -291,6 +295,7 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_TRUSTED_PROXIES: ['limits', 'trustedProxies'],
   COFORMS_CONNECTOR_PRIVATE_HOSTS: ['connectors', 'privateHosts'],
   COFORMS_FILES_MAX_MEGABYTES: ['files', 'maxMegabytes'],
+  COFORMS_FILES_DAILY_MEGABYTES: ['files', 'dailyMegabytes'],
 }
 
 /** The deprecated OIDC names that an existing Compose file and unit may still carry. */
@@ -349,6 +354,7 @@ type Draft = {
   }
   files: {
     maxMegabytes: number
+    dailyMegabytes: number
   }
   connectorSecrets: Record<string, unknown>
 }
@@ -580,6 +586,7 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
   const files = section(values.files)
   if (files !== undefined) {
     draft.files.maxMegabytes = numberValue(files.maxMegabytes, draft.files.maxMegabytes)
+    draft.files.dailyMegabytes = numberValue(files.dailyMegabytes, draft.files.dailyMegabytes)
   }
 
   // A later source replaces a secret of the same name as a whole, so a header
@@ -682,6 +689,7 @@ function finalize(draft: Draft): Config {
     connectors: { privateHosts: [...draft.connectors.privateHosts] },
     files: {
       maxMegabytes: positiveNumber(draft.files.maxMegabytes, 'files.maxMegabytes'),
+      dailyMegabytes: positiveNumber(draft.files.dailyMegabytes, 'files.dailyMegabytes'),
     },
     connectorSecrets: Object.fromEntries(
       Object.entries(draft.connectorSecrets).map(([name, value]) => [name, secretOf(name, value)])
