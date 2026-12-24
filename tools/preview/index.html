@@ -4,25 +4,45 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>CoForms</title>
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#171a1f" media="(prefers-color-scheme: dark)" />
-    <link rel="stylesheet" href="app.css" />
-    <link rel="stylesheet" href="page.css" />
+    <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+    <!-- The same link as in interface/web/index.html. -->
+    <link id="astryx-layer-slide-rules" rel="stylesheet" href="/assets/layers.css" />
+    <link rel="stylesheet" href="./loading.css" />
   </head>
   <body>
-    <div class="loading">
-      <div class="loading-sheets" aria-hidden="true">
-        <i class="ply-3"></i><i class="ply-2"></i><i class="ply-1"></i><i class="ply-0"></i>
+    <div id="page"></div>
+    <!-- The outline of the product while it starts (page/loading.ts). -->
+    <div id="loading">
+      <div class="o-top">
+        <strong>Evaluation workspace</strong>
+        <span class="o-line" data-loading-line role="status">Starting the workspace</span>
+        <i class="o-meter" data-loading-meter></i>
       </div>
-      <h1>CoForms</h1>
-      <p>Forms that go from person to person, and a place to see where each one is.</p>
-      <p class="loading-line muted small" role="status">Downloading</p>
-      <progress max="1" value="0" aria-label="Starting CoForms"></progress>
-      <p class="muted small">
-        The whole server runs inside this page, with an invented university in it. Nothing you type
-        leaves your device.
-      </p>
+      <div class="o-app" aria-hidden="true">
+        <div class="o-nav">
+          <div class="o-brand"><img src="/assets/icon.svg" alt="" width="24" height="24" /><b></b></div>
+          <i class="o-button"></i>
+          <i></i><i></i><i></i><i class="o-group"></i><i></i><i></i><i class="o-group"></i><i></i><i></i><i></i>
+        </div>
+        <div class="o-main">
+          <div class="o-bar"><img src="/assets/icon.svg" alt="" width="22" height="22" /><i></i></div>
+          <div class="o-head"><i class="o-title"></i><i class="o-tabs"></i><i class="o-search"></i></div>
+          <div class="o-rows">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+        </div>
+      </div>
+      <div class="o-problem" data-loading-problem role="alert" hidden>
+        <h1>The workspace did not start in this browser</h1>
+        <p>It needs Safari 16.4, Chrome 111 or Firefox 114, or a later version of one of them.</p>
+        <pre data-loading-reason></pre>
+        <button type="button" data-loading-again>Try again</button>
+      </div>
+      <noscript>This workspace runs in the browser and needs JavaScript.</noscript>
     </div>
-    <script src="index.js"></script>
+    <script type="module" src="./page/start.ts"></script>
   </body>
 </html>

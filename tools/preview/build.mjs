@@ -15,7 +15,6 @@
 
 import { createHash } from 'node:crypto'
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -97,8 +96,6 @@ const virtual = {
     )
   )}`,
   rules: rules(),
-  // The script of the interface's own page is the start of the interface here too.
-  interface: script(readFileSync(join(root, 'interface/app/index.html'), 'utf8')),
 }
 
 /** The sandbox of the TypeScript rules (#296) with its WebAssembly, or nothing before it exists. */
@@ -108,13 +105,6 @@ function rules() {
   const wasm = createRequire(sandbox).resolve('@jitl/quickjs-wasmfile-release-sync/wasm')
   const packed = gzipSync(readFileSync(wasm), { level: 9 }).toString('base64')
   return `export const wasm = "${packed}"\nexport { loadSandbox } from ${JSON.stringify(sandbox)}`
-}
-
-/** The one inline script of a page. */
-function script(html) {
-  const found = /<script type="module">([\s\S]*?)<\/script>/.exec(html)
-  if (found === null) throw new Error('preview: interface/app/index.html has no inline script')
-  return found[1]
 }
 
 /** Put the shims in place of what a page does not have. */
@@ -133,9 +123,6 @@ const page = {
     if (id === './egress.js' && importer?.startsWith(join(root, 'server'))) {
       return shim('egress.ts')
     }
-    if (id.startsWith('/app/') || id.startsWith('/client/')) {
-      return join(root, 'interface', id.replace(/\.js$/, '.ts'))
-    }
     return null
   },
   load(id) {
@@ -149,6 +136,28 @@ const page = {
     if (!code.includes('import.meta.url')) return null
     const url = id.startsWith(root) ? `file:///coforms/${relative(root, id)}` : 'file:///pglite/'
     return code.replaceAll('import.meta.url', JSON.stringify(url))
+  },
+}
+
+/** The interface as it is, in a frame that keeps its own address. */
+const device = {
+  name: 'coforms-device',
+  enforce: 'pre',
+  resolveId(id) {
+    if (id === 'virtual:interface') return join(root, 'interface/web/main.tsx')
+    return id.startsWith('virtual:') ? `\0${id}` : null
+  },
+  load(id) {
+    if (id === '\0virtual:libraries') {
+      return "import 'react-dom/client'\nimport '@astryxdesign/core/theme'"
+    }
+    return id.startsWith('\0virtual:') ? virtual[id.slice('\0virtual:'.length)] : null
+  },
+  transform(code, id) {
+    if (!id.startsWith(join(root, 'interface'))) return null
+    return code
+      .replaceAll(/\b(?:window|globalThis)\.location\b/g, 'location')
+      .replaceAll(/(["'])\/assets\//g, '$1./assets/')
   },
 }
 
@@ -189,20 +198,6 @@ await bundle('worker.ts', 'server.js', {
   ...bound(shim('node.ts'), ['process']),
   ...bound(shim('response.ts'), ['Response']),
 })
-await bundle('device.ts', 'device.js', {
-  ...bound(join(here, 'frame.ts'), [
-    'Date',
-    'EventSource',
-    'WebSocket',
-    'fetch',
-    'history',
-    'indexedDB',
-    'localStorage',
-    'location',
-    'navigator',
-    'sessionStorage',
-  ]),
-})
 
 const packed = values['binary-type'] === 'text'
 const hash = createHash('sha256')
@@ -225,11 +220,55 @@ const site = {
   snapshot: binary('database', small(demo.snapshot)),
 }
 virtual.site = `export const at = ${demo.at}, control = ${JSON.stringify(demo.control)}
+export const organization = ${JSON.stringify(demo.organization)}
 export const build = ${JSON.stringify(hash.digest('hex').slice(0, 12))}
 export const version = ${JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)}
 export default ${JSON.stringify(site)}`
-await bundle('index.ts', 'index.js')
 await bundle('pdf.ts', 'pdf.js')
+await pages()
+
+/**
+ * The two pages, as interface/web/vite.config.ts builds the interface: index.html
+ * is the page around the devices, and app.html is the interface in one of them
+ * (device.ts). They share the files of the library.
+ */
+async function pages() {
+  const web = join(root, 'interface/web')
+  await build({
+    root: here,
+    base: './',
+    publicDir: join(web, 'public'),
+    configFile: false,
+    logLevel: 'warn',
+    oxc: { jsx: { runtime: 'automatic' } },
+    define: { __DEV_PAGES__: 'false' },
+    plugins: [device],
+    build: {
+      outDir: out,
+      emptyOutDir: false,
+      assetsInlineLimit: 0,
+      minify: !values['no-minify'],
+      target: 'es2022',
+      modulePreload: { polyfill: false },
+      chunkSizeWarningLimit: 4000,
+      reportCompressedSize: false,
+      rolldownOptions: {
+        input: [join(here, 'index.html'), join(here, 'app.html')],
+        // `location` is the one global that frame.ts cannot replace in the window.
+        transform: { inject: { location: [join(here, 'frame.ts'), 'location'] } },
+        onwarn: (warning, warn) => {
+          if (warning.code !== 'MODULE_LEVEL_DIRECTIVE') warn(warning)
+        },
+        output: {
+          manualChunks: (id) => {
+            if (!id.includes('node_modules')) return undefined
+            return /\/node_modules\/(?:react|react-dom|scheduler)\//.test(id) ? 'react' : 'library'
+          },
+        },
+      },
+    },
+  })
+}
 
 /**
  * PostgreSQL's own files without what only `initdb`, a text search, an ICU
@@ -281,24 +320,15 @@ async function demoDatabase() {
   })
 }
 
-const appHtml = readFileSync(join(root, 'interface/app/index.html'), 'utf8')
-const base = values.base === undefined ? '' : `<head>\n    <base href="${values.base}" />`
-const write = (name, html) =>
-  writeFileSync(join(out, name), base === '' ? html : html.replace('<head>', base))
-write(
-  'app.html',
-  appHtml
-    .replace(/<script type="module">[\s\S]*?<\/script>/, '<script src="device.js"></script>')
-    .replaceAll('"/app/', '"')
-    .replace('</head>', '  <link rel="stylesheet" href="frame.css" />\n  </head>')
-)
-// Every file that the interface's page names, such as its stylesheets, keeps its name.
-for (const [, file] of appHtml.matchAll(/(?:href|src)="\/app\/([^"]+)"/g)) {
-  mkdirSync(dirname(join(out, file)), { recursive: true })
-  copyFileSync(join(root, 'interface/app', file), join(out, file))
+if (values.base !== undefined) {
+  for (const name of ['index.html', 'app.html']) {
+    const html = readFileSync(join(out, name), 'utf8')
+    writeFileSync(
+      join(out, name),
+      html.replace('<head>', `<head>\n    <base href="${values.base}" />`)
+    )
+  }
 }
-write('index.html', readFileSync(join(here, 'index.html'), 'utf8'))
-for (const file of ['page.css', 'frame.css']) copyFileSync(join(here, file), join(out, file))
 
 let total = 0
 for (const name of readdirSync(out, { recursive: true })) {
@@ -308,4 +338,4 @@ for (const name of readdirSync(out, { recursive: true })) {
 }
 console.log(`${String(total).padStart(9)}  ${out}`)
 const first = Object.values(site).reduce((sum, file) => sum + file.bytes, 0)
-console.log(`${String(first).padStart(9)}  to download before the first page`)
+console.log(`${String(first).padStart(9)}  for the server, before the first page`)

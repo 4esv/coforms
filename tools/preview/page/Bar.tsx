@@ -1,0 +1,174 @@
+// The one line that is not the product: what this is, whose eyes it shows
+// through, and the tools of the evaluation.
+
+import { Button } from '@astryxdesign/core/Button'
+import {
+  DropdownMenu,
+  DropdownMenuDivider,
+  DropdownMenuItem,
+} from '@astryxdesign/core/DropdownMenu'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
+import { Icon } from '@astryxdesign/core/Icon'
+import { type ReactNode, useState } from 'react'
+import { Confirm } from '../../../interface/web/ui/dialogs.js'
+import { AuditIcon, MailIcon, PanelIcon, UndoIcon } from '../../../interface/web/ui/icons.js'
+import { usePhone } from '../../../interface/web/ui/table.js'
+import type { Keeping } from '../worker.js'
+import { AboutDialog } from './AboutDialog.js'
+import {
+  ABOUT,
+  closeSecond,
+  nextDay,
+  openSecond,
+  reset,
+  type State,
+  show,
+  showTasks,
+  useHost,
+} from './host.js'
+import { PersonMenu } from './PersonMenu.js'
+import css from './page.module.css'
+
+/** Where the work of the visitor is, in the words of the bar. */
+export const KEPT: Readonly<Record<Keeping, string>> = {
+  saving: 'Data is invented and stays in this browser',
+  saved: 'Data is invented and stays in this browser',
+  nowhere: 'Data is invented and is gone when this page closes',
+  elsewhere: 'Open in another tab, which saves its own work',
+}
+
+export function Bar(): ReactNode {
+  const state = useHost()
+  const { panes, view, mails, keeping, tasks } = state
+  const phone = usePhone()
+  const wide = useMediaQuery('(width >= 1100px)')
+  const [asking, setAsking] = useState(false)
+  const [about, setAbout] = useState(false)
+  const unread = mails.filter((mail) => mail.unread).length
+  const two = panes.length === 2
+  const [main] = panes
+  return (
+    <header className={css.bar} data-workspace-bar="">
+      {phone ? null : (
+        <p className={css.what}>
+          <strong>Evaluation workspace</strong>
+          <span className={css.organization}>{ABOUT.organization}</span>
+          <span className={css.data} data-keeping={keeping}>
+            {KEPT[keeping]}
+          </span>
+        </p>
+      )}
+      {two ? null : <PersonMenu pane={main} compact={phone} />}
+      <div className={css.tools}>
+        {wide ? (
+          <Button
+            label={two ? 'One person' : 'Second person'}
+            icon={<Icon icon={PanelIcon} size="sm" />}
+            variant="ghost"
+            size="sm"
+            tooltip={two ? 'Close the second person' : 'Show a second person beside this one'}
+            onClick={() => (two ? closeSecond() : openSecond())}
+            data-second=""
+          />
+        ) : null}
+        <Button
+          label={unread === 0 ? 'Email outbox' : `Email outbox, ${unread} unread`}
+          isIconOnly={phone}
+          icon={
+            <span className={css.mailIcon} data-unread={unread === 0 ? undefined : ''}>
+              <Icon icon={MailIcon} size="sm" />
+            </span>
+          }
+          variant="ghost"
+          size="sm"
+          aria-pressed={view === 'outbox'}
+          onClick={() => show(view === 'outbox' ? 'product' : 'outbox')}
+          data-outbox=""
+        >
+          Email outbox
+          {unread === 0 ? null : <span className={css.count}>{unread}</span>}
+        </Button>
+        {phone ? null : (
+          <Button
+            label="Tasks"
+            icon={<Icon icon="checkDouble" size="sm" />}
+            variant="ghost"
+            size="sm"
+            aria-pressed={tasks}
+            onClick={() => showTasks(!tasks || view !== 'product')}
+            data-tasks=""
+          />
+        )}
+        <Tools
+          state={state}
+          phone={phone}
+          onReset={() => setAsking(true)}
+          onAbout={() => setAbout(true)}
+        />
+      </div>
+      <Confirm
+        open={asking}
+        title="Reset the workspace?"
+        description="Every form, request and email that you made here is removed, and the workspace starts again with its original data."
+        actionLabel="Reset workspace"
+        onAction={reset}
+        onClose={() => setAsking(false)}
+      />
+      <AboutDialog open={about} onClose={() => setAbout(false)} />
+    </header>
+  )
+}
+
+function Tools(props: {
+  readonly state: State
+  readonly phone: boolean
+  readonly onReset: () => void
+  readonly onAbout: () => void
+}): ReactNode {
+  return (
+    <DropdownMenu
+      placement="below"
+      alignment="end"
+      menuWidth={280}
+      button={{
+        label: 'Workspace menu',
+        icon: <Icon icon="moreHorizontal" size="sm" />,
+        isIconOnly: true,
+        variant: 'ghost',
+        size: 'sm',
+      }}
+      hasChevron={false}
+    >
+      {props.phone ? (
+        <div className={css.menuAbout}>
+          <strong>Evaluation workspace</strong>
+          <span>{ABOUT.organization}</span>
+          <span>{KEPT[props.state.keeping]}</span>
+        </div>
+      ) : null}
+      {props.phone ? <DropdownMenuDivider /> : null}
+      {props.phone ? (
+        <DropdownMenuItem
+          label="Tasks to start with"
+          icon="checkDouble"
+          onClick={() => showTasks(true)}
+        />
+      ) : null}
+      <DropdownMenuItem
+        label="Move the clock on one day"
+        description="Reminders and escalations that are due then are sent"
+        icon={AuditIcon}
+        onClick={nextDay}
+      />
+      <DropdownMenuItem label="About this workspace" icon="info" onClick={props.onAbout} />
+      <DropdownMenuDivider />
+      <DropdownMenuItem
+        label="Reset workspace"
+        icon={UndoIcon}
+        variant="destructive"
+        onClick={props.onReset}
+        data-reset=""
+      />
+    </DropdownMenu>
+  )
+}

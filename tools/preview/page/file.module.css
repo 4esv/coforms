@@ -1,0 +1,50 @@
+.file {
+  padding-block-start: var(--spacing-3);
+}
+
+.pdf canvas {
+  display: block;
+  inline-size: 100%;
+  margin-block-end: var(--spacing-3);
+  border: 1px solid var(--color-border);
+  box-sizing: border-box;
+  background: #fff;
+}
+
+.file img {
+  display: block;
+  max-inline-size: 100%;
+  margin-inline: auto;
+}
+
+.file pre {
+  margin: 0;
+  padding: var(--spacing-3);
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-element);
+  font-family: var(--font-family-code);
+  font-size: var(--text-code-size);
+}
+
+.file:has(table) {
+  overflow: auto;
+}
+
+.file table {
+  border-collapse: collapse;
+  font-size: var(--text-supporting-size);
+  white-space: nowrap;
+}
+
+.file th,
+.file td {
+  padding: var(--spacing-1-5) var(--spacing-3);
+  border: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.file th {
+  background: var(--color-background-muted);
+  font-weight: var(--font-weight-medium);
+}
