@@ -205,7 +205,12 @@ async function pdfText(pdf: Buffer): Promise<string> {
   for (let index = 1; index <= document.numPages; index += 1) {
     const page = await document.getPage(index)
     const content = await page.getTextContent()
-    pages.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' '))
+    pages.push(
+      content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+    )
   }
   return pages.join('\n')
 }
@@ -318,36 +323,29 @@ test('#OU-1 a reader gets the form of the current step and the step history as a
   const response = await getPdf(readerToken, instance.id, 'request')
   expect(response.status, 'the reader may read the instance').toBe(200)
   expect(response.headers.get('content-type'), 'the response is a PDF').toContain('application/pdf')
-  expect(response.headers.get('content-disposition'), 'the filename names the instance').toContain(
-    instance.id
-  )
-  expect(response.headers.get('content-disposition'), 'the filename names the step').toContain(
-    'request.pdf'
-  )
+  expect(
+    response.headers.get('content-disposition'),
+    'the filename names the request and the step'
+  ).toMatch(/filename="REQ-\d{4}-request\.pdf"/)
 
   const body = await pdfBody(response)
   expect(body.subarray(0, 5).toString(), 'the body starts with the PDF header').toBe('%PDF-')
   const text = await pdfText(body)
 
-  expect(text, 'the flow title is in the header').toContain(requireSetup().seed.flow?.title ?? '')
-  expect(text, 'the flow slug is in the header').toContain(flowSlug())
-  expect(text, 'the instance id is in the header').toContain(instance.id)
-  expect(text, 'the named step is in the header').toContain('Step: request')
-  expect(text, 'the header names the requesting actor').toContain(`Actor: ${reader.id}`)
-  expect(text, 'the visible label is rendered').toContain('Field: Summary (summary)')
-  expect(text, 'the second visible label is rendered').toContain(
-    'Field: Overload credits (credits)'
-  )
-  expect(text, 'the visible value is rendered').toContain(
-    'Three extra credits for a graduating student'
-  )
-  expect(text, 'the numeric visible value is rendered').toContain('Value: 2')
-  expect(text, 'the start is history').toContain('instance.started@1')
-  expect(text, 'the submit is history').toContain('instance.submitted@1')
-  expect(text, 'the claim is history').toContain('step.claimed@1')
-  expect(text, 'the completion is history').toContain('step.completed@1')
-  expect(text, 'the history names the actor').toContain(starter.id)
-  expect(text, 'the footer is on the page').toContain('coforms - page 1 of 1')
+  expect(text, 'the title of the form').toContain(requireSetup().seed.flow?.title ?? '')
+  expect(text, 'the number').toMatch(/REQ-\d{4}/)
+  expect(text, 'the named step').toContain('Shows the form of the step Request.')
+  expect(text, 'who prints it').toContain(`Printed by ${reader.displayName} on `)
+  expect(text).toContain('Summary Three extra credits for a graduating student')
+  expect(text).toContain('Overload credits 2')
+  // The starter never signed in here, so the store has no name for the id (ID-4).
+  expect(text, 'who submitted').toContain('Request Unknown person Submitted')
+  expect(text, 'who decided').toMatch(/Advisor .+ Approved/)
+  expect(text, 'the footer is on the page').toContain('Page 1 of 1')
+  // A paper holds words, and no id, key or event type.
+  for (const raw of [instance.id, starter.id, reader.id, flowSlug(), '@1']) {
+    expect(text).not.toContain(raw)
+  }
   expect(publicUrl, 'the test reads the served URL').toContain('http')
 })
 
@@ -356,7 +354,7 @@ test('#OU-1 a hidden field, a hidden value and a hidden step form are absent', a
   const hidden = await getPdf(requireSetup().adminToken, requireSetup().hiddenInstance)
   expect(hidden.status, 'the administrator may read the custom instance').toBe(200)
   const hiddenText = await pdfText(await pdfBody(hidden))
-  expect(hiddenText, 'the visible field is rendered').toContain('Field: Shown field (shown)')
+  expect(hiddenText, 'the visible field is rendered').toContain('Shown field Visible value')
   expect(hiddenText, 'the visible value is rendered').toContain('Visible value')
   expect(hiddenText, 'the hidden field is absent').not.toContain('Secret field')
   expect(hiddenText, 'the hidden value is absent').not.toContain('Hidden value')
@@ -365,10 +363,10 @@ test('#OU-1 a hidden field, a hidden value and a hidden step form are absent', a
   const currentStep = await getPdf(readerToken, registrar.id)
   expect(currentStep.status).toBe(200)
   const currentText = await pdfText(await pdfBody(currentStep))
-  expect(currentText, 'the registrar step shows no request field').not.toContain('Field: Summary')
-  expect(currentText, 'the hidden value is absent from the registrar form').not.toContain(
-    'Three extra credits for a graduating student'
-  )
+  expect(currentText, 'the registrar step shows no request field').not.toContain('Overload credits')
+  expect(currentText).toContain('This step shows no answers.')
+  // The reader reads every step, so the page still says what the request is about (ADR 0026).
+  expect(currentText).toContain('Course Overload: Three extra credits')
 })
 
 test('#OU-1 an unknown step answers 404 and the step query renders a named step', async () => {
@@ -379,7 +377,7 @@ test('#OU-1 an unknown step answers 404 and the step query renders a named step'
 
   const request = await getPdf(readerToken, registrar.id, 'request')
   expect(request.status, 'the past request step is readable').toBe(200)
-  expect(await pdfText(await pdfBody(request))).toContain('Field: Summary (summary)')
+  expect(await pdfText(await pdfBody(request))).toContain('Overload credits 2')
 })
 
 test('#OU-1 coforms admin rebuild leaves the PDF content the same', async () => {

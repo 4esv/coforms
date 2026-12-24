@@ -65,12 +65,16 @@ const SAMPLES: readonly Sample[] = [
     key: 'send-reassigned',
     eventType: TASK_REASSIGNED,
     label: 'Request reassigned',
-    variables: [...TASK, 'actor', 'reason'],
+    variables: [...TASK, 'fields', 'actor', 'reason'],
     facts: {
       ...purchase,
       step: 'Procurement review',
       dueAt: DUE,
       outcomes: approve,
+      answers: [
+        ['Total including tax and freight', '$48,600.00'],
+        ['Department', 'Chemistry'],
+      ],
       actor: 'Angela Whitfield',
       reason: 'James is out until January 6 and the vendor holds the price until the 8th.',
     },

@@ -8,7 +8,7 @@ import { ASSIGNMENT_EMAIL } from '../engine/submission.js'
 import { TAKEOVER_NOTIFICATION } from '../engine/takeover.js'
 import { UNDO_NOTIFICATION } from '../engine/undo.js'
 import { WITHDRAW_CANCEL_NOTIFICATION } from '../engine/withdraw.js'
-import { defaultConfig } from './config.js'
+import { defaultConfig, loadConfig } from './config.js'
 import { checkMail, type MailEntry, type MailFacts, type MailSite, renderMail } from './mail.js'
 
 // Issue #240, SE-2, I6, I8: a message is a pure function of its outbox row, the
@@ -183,6 +183,13 @@ test('#290 SE-2 a message without facts still names the form and the step, and l
 test('#240 SE-1 a row without a resolved email address is refused', () => {
   const row = { id: 'op-4:0', effect: ASSIGNMENT_EMAIL, payload: { step: 'request' } }
   expect(() => renderMail(row, SITE)).toThrow(/no email address/)
+})
+
+test('DE-2 the configuration takes the time zone of the organization, and refuses an unknown one', () => {
+  const load = (COFORMS_TIME_ZONE: string) =>
+    loadConfig(new Map([['--config', ['/nowhere/coforms.toml']]]), { COFORMS_TIME_ZONE })
+  expect(load('Europe/Zurich').timeZone).toBe('Europe/Zurich')
+  expect(() => load('Mars/Olympus')).toThrow(/invalid timeZone: Mars\/Olympus/)
 })
 
 test('#240 SE-1 doctor reports a missing SMTP configuration as optional', async () => {

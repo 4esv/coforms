@@ -80,6 +80,11 @@ type MailpitMessage = {
   readonly To: readonly { readonly Address: string }[]
 }
 
+/** Whether a message asks one person to act (SE-2). */
+const isTask = (message: MailpitMessage, address: string): boolean =>
+  /^(Approval|Action) needed: /.test(message.Subject) &&
+  message.To.some((to) => to.Address === address)
+
 /** One message in Mailpit's detail response. */
 type MailpitMessageDetail = MailpitMessage & {
   readonly Text: string
@@ -298,6 +303,16 @@ async function mailpitMessages(): Promise<readonly MailpitMessage[]> {
   return body.messages
 }
 
+/** The address of a request that an email holds: its number, never its id (ADR 0026). */
+function linkOf(instanceId: string): string {
+  const { databaseUrl, publicUrl } = requireSetup()
+  const [number] = queryDatabase(
+    databaseUrl,
+    `select number from request_numbers where instance_id = '${instanceId}'`
+  )
+  return `${publicUrl}/requests/REQ-${number}`
+}
+
 /** One Mailpit message with its bodies. */
 async function mailpitMessage(id: string): Promise<MailpitMessageDetail> {
   const { config } = requireSetup()
@@ -382,7 +397,7 @@ test('#240 I2 I4 the submit projects one queued assignment row with the recipien
 })
 
 test('#240 SE-1 SE-2 the worker sends the assignment email through Mailpit', async () => {
-  const { configPath, publicUrl, seed } = requireSetup()
+  const { configPath } = requireSetup()
   const advisor = castMember('advisor')
   const worker = startWorker(configPath)
   try {
@@ -394,18 +409,20 @@ test('#240 SE-1 SE-2 the worker sends the assignment email through Mailpit', asy
     // the advisor step; the one for the instance waiting at advisor carries
     // that instance's link.
     const instanceId = seededInstance('advisor').id
-    const link = `${publicUrl}/app/?flow=${encodeURIComponent(seed.flow?.slug ?? '')}&instance=${instanceId}`
+    const link = linkOf(instanceId)
     const detail = await waitFor('the assignment email of the advisor instance', async () => {
       for (const candidate of await mailpitMessages()) {
-        if (!/^Your turn: .*\(Advisor\)$/.test(candidate.Subject)) continue
+        if (!isTask(candidate, advisor.email)) continue
         const read = await mailpitMessage(candidate.ID)
         if (read.Text.includes(link)) return read
       }
       return undefined
     })
     expect(detail.To.map((to) => to.Address)).toContain(advisor.email)
-    expect(detail.Text, 'the template carries no form value').not.toContain('Three extra credits')
-    expect(detail.HTML).toContain(link.replace(/&/g, '&amp;'))
+    expect(detail.Text).toContain('needs your approval at Advisor.')
+    // The step shows the advisor no field, so not even the subject holds an answer (I8, ADR 0034).
+    expect(detail.Text).not.toContain('Three extra credits')
+    expect(detail.HTML).toContain(link)
   } finally {
     await worker.stop()
   }
@@ -425,7 +442,7 @@ test('#240 I3 I4 a rebuild keeps the delivery status and a second pass sends no 
   // emails, one per row (SE-2); the worker delivered every assignment row.
   const advisorRows = assignmentRows('advisor')
   const countBefore = (await mailpitMessages()).filter((message) =>
-    /^Your turn: .*\(Advisor\)$/.test(message.Subject)
+    isTask(message, castMember('advisor').email)
   ).length
   expect(countBefore).toBe(advisorRows.length)
 
@@ -433,7 +450,7 @@ test('#240 I3 I4 a rebuild keeps the delivery status and a second pass sends no 
   await delay(2_500)
   await worker.stop()
   const countAfter = (await mailpitMessages()).filter((message) =>
-    /^Your turn: .*\(Advisor\)$/.test(message.Subject)
+    isTask(message, castMember('advisor').email)
   ).length
   expect(countAfter, 'the sent rows are not delivered again (I3)').toBe(advisorRows.length)
   expect(outboxRow('send-assignment').status).toBe('sent')
@@ -443,7 +460,7 @@ test('#240 I3 I4 a rebuild keeps the delivery status and a second pass sends no 
 })
 
 test('#240 SE-2 a send back delivers its own template', async () => {
-  const { configPath, publicUrl, seed } = requireSetup()
+  const { configPath, seed } = requireSetup()
   const starter = castMember('starter')
   const advisor = castMember('advisor')
   const advisorToken = await signIn(advisor)
@@ -481,21 +498,19 @@ test('#240 SE-2 a send back delivers its own template', async () => {
   try {
     await waitForStatus('send-sent-back', 'sent')
     const message = await waitForMail('the sent-back email', (candidate) =>
-      /^Sent back to you: .*\(Request\)$/.test(candidate.Subject)
+      candidate.Subject.startsWith('Returned for changes: ')
     )
     expect(message.To.map((to) => to.Address)).toContain(starter.email)
     const detail = await mailpitMessage(message.ID)
     expect(detail.Text).toContain('Attach your degree audit')
-    expect(detail.Text).toContain(
-      `${publicUrl}/app/?flow=${encodeURIComponent(seed.flow?.slug ?? '')}&instance=${instanceId}`
-    )
+    expect(detail.Text).toContain(linkOf(instanceId))
   } finally {
     await worker.stop()
   }
 })
 
 test('#240 SE-2 a withdrawal delivers the withdrawn-or-cancelled template', async () => {
-  const { configPath, publicUrl, seed } = requireSetup()
+  const { configPath } = requireSetup()
   const starter = castMember('starter')
   const starterToken = await signIn(starter)
   // The request instance is Sam's unsubmitted draft (ADR 0014); withdrawing
@@ -514,14 +529,12 @@ test('#240 SE-2 a withdrawal delivers the withdrawn-or-cancelled template', asyn
   try {
     await waitForStatus('send-withdrawn-cancelled', 'sent')
     const message = await waitForMail('the withdrawn email', (candidate) =>
-      /^Withdrawn: .*\(Request\)$/.test(candidate.Subject)
+      candidate.Subject.startsWith('Withdrawn: ')
     )
     expect(message.To.map((to) => to.Address)).toContain(starter.email)
     const detail = await mailpitMessage(message.ID)
     expect(detail.Text).toContain('Dropped a class')
-    expect(detail.Text).toContain(
-      `${publicUrl}/app/?flow=${encodeURIComponent(seed.flow?.slug ?? '')}&instance=${instanceId}`
-    )
+    expect(detail.Text).toContain(linkOf(instanceId))
   } finally {
     await worker.stop()
   }
@@ -646,7 +659,7 @@ test('#269 SE-1 a flow owner sends a delivered message again, and the page shows
     })
     await waitFor('a second assignment email', async () => {
       const count = (await mailpitMessages()).filter((message) =>
-        /^Your turn: .*\(Registrar\)$/.test(message.Subject)
+        isTask(message, castMember('registrar').email)
       ).length
       return count > before ? count : undefined
     })
@@ -704,7 +717,7 @@ test('#269 SE-2 the templates page shows each event type with its variables and 
   }[]
   expect(templates.length).toBeGreaterThanOrEqual(8)
   const assignment = templates.find((template) => template.effect === 'send-assignment')
-  expect(assignment?.preview.subject).toContain('Your turn: ')
+  expect(assignment?.preview.subject).toContain('Approval needed: REQ-')
   expect(assignment?.preview.text).toContain(publicUrl)
 
   const browser = await chromium.launch()
@@ -724,7 +737,7 @@ test('#269 SE-2 the templates page shows each event type with its variables and 
     expect(await page.locator('[data-template]').count()).toBeGreaterThanOrEqual(8)
     expect(
       await page.locator('[data-template="send-assignment"] [data-template-subject]').textContent()
-    ).toContain('Your turn: ')
+    ).toContain('Approval needed: REQ-')
   } finally {
     await browser.close()
   }

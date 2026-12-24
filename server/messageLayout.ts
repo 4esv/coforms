@@ -33,7 +33,7 @@ const TABLE = 'role="presentation" border="0" cellpadding="0" cellspacing="0"'
 const DARK = `
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 @media (max-width:480px){.edge{padding-left:20px!important;padding-right:20px!important}.outer{padding:0!important}.card{border-left:0!important;border-right:0!important;border-radius:0!important}}
-@media (prefers-color-scheme:dark){.outer{background:#0f1113!important}.card{background:#16181b!important;border-color:#2a2e33!important}.line{border-color:#2a2e33!important}.bar{border-color:#3b4047!important}.text{color:#e8eaed!important}.soft{color:#a3aab4!important}.link{color:#8fb2f7!important}.act{background:#3a6fd8!important}}
+@media (prefers-color-scheme:dark){.page,.outer{background:#0f1113!important}.card{background:#16181b!important;border-color:#2a2e33!important}.line{border-color:#2a2e33!important}.bar{border-color:#3b4047!important}.text{color:#e8eaed!important}.soft{color:#a3aab4!important}.link{color:#8fb2f7!important}.act{background:#3a6fd8!important}}
 [data-ogsc] .text{color:#e8eaed!important}[data-ogsc] .soft{color:#a3aab4!important}[data-ogsc] .link{color:#8fb2f7!important}`
 
 /** The message as a page. Every value is escaped. */
@@ -86,14 +86,14 @@ export function htmlOf(page: Page): string {
       24
     ),
     `<tr><td class="edge" style="padding:12px 32px 24px"><p class="soft" style="margin:0;${SMALL};${BREAK}">Or open <a class="link" href="${url}" style="${LINK}">${url}</a></p></td></tr>`,
-    `<tr><td class="edge line" style="padding:16px 32px 20px;border-top:1px solid #e3e5e9"><p class="soft" style="margin:0;${SMALL};${BREAK}">${escapeHtml(whyOf(page))} <a class="link" href="${escapeHtml(page.preferences)}" style="${LINK}">Choose which emails you get</a>.</p></td></tr>`,
+    `<tr><td class="edge line" style="padding:16px 32px 20px;border-top:1px solid #e3e5e9"><p class="soft" style="margin:0;${SMALL};${BREAK}">${escapeHtml(whyOf(page))}<br><a class="link" href="${escapeHtml(page.preferences)}" style="${LINK}">Choose which emails you get</a></p></td></tr>`,
   ].join('')
   return [
     '<!doctype html><html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">',
     `<title>${escapeHtml(page.subject)}</title><style>${DARK}</style></head>`,
-    '<body style="margin:0;padding:0;background:#f6f7f8">',
+    '<body class="page" style="margin:0;padding:0;background:#f6f7f8">',
     // The line that an inbox shows after the subject.
     `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escapeHtml(page.lead)}</div>`,
     `<table ${TABLE} width="100%" class="outer" bgcolor="#f6f7f8" style="background:#f6f7f8;padding:24px 0"><tr><td align="center">`,
