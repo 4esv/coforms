@@ -12,7 +12,8 @@ export interface Shortcut {
   readonly group?: string
 }
 
-const live = new Map<Shortcut, () => void>()
+/** Every live key with what it does; none for a key that an editor handles itself. */
+const live = new Map<Shortcut, (() => void) | undefined>()
 let listed: readonly Shortcut[] = []
 const listeners = new Set<() => void>()
 const relist = (): void => {
@@ -30,6 +31,9 @@ export function useShortcutList(): readonly Shortcut[] {
     () => listed
   )
 }
+
+/** Whether a menu can do what a shortcut does. */
+export const canRun = (shortcut: Shortcut): boolean => live.get(shortcut) !== undefined
 
 /** Do what a shortcut of the list does, from a menu that names it. */
 export const runShortcut = (shortcut: Shortcut): void => live.get(shortcut)?.()
@@ -106,7 +110,7 @@ export function useShortcut(
 /** List keys that a screen handles itself, as an editor does with its own focus. */
 export function useListedShortcuts(shortcuts: readonly Shortcut[]): void {
   useEffect(() => {
-    for (const entry of shortcuts) live.add(entry)
+    for (const entry of shortcuts) live.set(entry, undefined)
     relist()
     return () => {
       for (const entry of shortcuts) live.delete(entry)

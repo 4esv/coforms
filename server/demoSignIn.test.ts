@@ -2,12 +2,11 @@ import type { Pool } from 'pg'
 import { expect, test } from 'vitest'
 import { type Config, defaultConfig } from './config.js'
 import {
-  chooserPage,
   demoKeyProof,
   demoPersonNamed,
-  demoSections,
   sameOrigin,
   sameSecret,
+  signInPeople,
   splitKey,
 } from './demoSignIn.js'
 import { type DirectoryUser, storeRefusal } from './directory.js'
@@ -29,17 +28,28 @@ const people = [
   user('gone', 'Gone Person', { status: 'disabled' }),
 ]
 
-test('#291 the chooser lists each active person once, under the first group that holds them', () => {
-  const member = (id: string) => ({ id, displayName: id, email: '' })
-  const sections = demoSections(people, [
-    { id: 'g1', name: 'Registrar', members: [member('ana'), member('gone')] },
-    { id: 'g2', name: 'Chairs', members: [member('lee'), member('ana')] },
-    { id: 'g3', name: 'Empty', members: [] },
+test('#291 the sign-in page names each active person once, the main ones first and by what they do', () => {
+  const listed = signInPeople([
+    ...people,
+    user('robert', 'Robert Lindqvist', { title: 'Director of Finance' }),
+    user('monica', 'Monica Alvarez', { title: 'Department Administrator, Civil Engineering' }),
+    user('other', 'Diane Kaplan', { title: 'Student' }),
   ])
-  expect(sections.map((s) => [s.name, s.people.map((p) => p.id)])).toEqual([
-    [undefined, ['sam']],
-    ['Registrar', ['ana']],
-    ['Chairs', ['lee']],
+  expect(listed.map((person) => person.id)).toEqual([
+    'monica',
+    'robert',
+    'ana',
+    'other',
+    'lee',
+    'sam',
+  ])
+  expect(listed.map((person) => person.does !== undefined)).toEqual([
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
   ])
 })
 
@@ -49,20 +59,6 @@ test('#291 an id, an address or a full name names a person; a shared name and a 
   expect(demoPersonNamed(people, ' lee park ')?.id).toBe('lee')
   expect(demoPersonNamed(people, 'gone')).toBeUndefined()
   expect(demoPersonNamed([...people, user('ana-2', 'Ana Ruiz')], 'Ana Ruiz')).toBeUndefined()
-})
-
-test('#291 the page escapes what the directory holds and marks the current person', () => {
-  const html = chooserPage([{ people: [{ id: 'x"', displayName: '<b>X</b>', title: 'A & B' }] }], {
-    returnTo: '/?a="',
-    current: 'x"',
-    csrfToken: 'token-1',
-  })
-  expect(html).not.toContain('<b>X')
-  expect(html).toContain('A &amp; B')
-  expect(html).toContain('value="/?a=&quot;"')
-  expect(html).toContain('aria-current="true"')
-  expect(html).toContain('name="csrfToken" value="token-1"')
-  expect(chooserPage([], { returnTo: '/' })).toContain('coforms seed demo')
 })
 
 test('#291 only a page of this server may post a choice', () => {
@@ -115,4 +111,26 @@ test('#291 a Keycloak server has no demo route', async () => {
   })
   expect(answer.status).toBe(404)
   expect(answer.headers.get('set-cookie')).toBeNull()
+})
+
+test('#291 a demo with a key names nobody before the key, and sends the visitor to the page', async () => {
+  const app = createApp(
+    { ...demo, identity: { provider: 'demo', demoKey: 'sesame' } },
+    store('demo', true)
+  )
+  const options = await app.request('/api/v1/auth/options')
+  expect(await options.json()).toEqual({ provider: 'demo', organization: '', needsKey: true })
+  const wrong = await app.request('/api/v1/auth/login?returnTo=/requests&key=guess')
+  expect(wrong.status).toBe(303)
+  expect(wrong.headers.get('location')).toBe('/sign-in?returnTo=%2Frequests&problem=key')
+  expect(wrong.headers.get('set-cookie')).toBeNull()
+})
+
+test('ID-2 another installation says that it signs in with its provider', async () => {
+  const app = createApp(defaultConfig, store('keycloak', true))
+  const options = await app.request('/api/v1/auth/options')
+  expect(await options.json()).toEqual({ provider: 'sso', organization: '' })
+  const back = await app.request('/api/v1/auth/callback', { headers: { accept: 'text/html' } })
+  expect(back.headers.get('location')).toBe('/sign-in?problem=failed')
+  expect((await app.request('/api/v1/auth/callback')).status).toBe(400)
 })

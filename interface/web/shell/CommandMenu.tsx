@@ -18,7 +18,7 @@ import { to } from '../lib/addresses.js'
 import { readOnce } from '../lib/query.js'
 import { navigate, usePath, useSearch } from '../lib/router.js'
 import { useSession } from '../lib/session.js'
-import { runShortcut, type Shortcut, useShortcutList } from '../lib/shortcuts.js'
+import { canRun, runShortcut, type Shortcut, useShortcutList } from '../lib/shortcuts.js'
 import { humanize, STATUS, type StatusWords, statusOfView } from '../lib/words.js'
 import { Confirm } from '../ui/dialogs.js'
 import {
@@ -160,7 +160,7 @@ export function CommandMenu(props: {
     ]
     /** What the page can do now; a decision names its request and asks once more. */
     const own = async (): Promise<readonly Item[]> => {
-      const actions = actionsOf(shortcuts)
+      const actions = actionsOf(shortcuts.filter(canRun))
       if (actions.length === 0) return []
       const view = here === undefined ? undefined : await viewOf(here)
       return actions.map((shortcut) => ({

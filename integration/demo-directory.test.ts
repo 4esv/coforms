@@ -118,14 +118,15 @@ afterAll(async () => {
 })
 
 test('#291 the page asks for the key, and a wrong key opens nothing', async () => {
-  const first = await fetch(`${origin}/api/v1/auth/login?returnTo=/`)
-  expect(first.status).toBe(401)
-  const asked = await first.text()
-  expect(asked).toContain('name="key"')
-  expect(asked).not.toContain('name="principal"')
+  const first = await fetch(`${origin}/api/v1/auth/login?returnTo=/`, { redirect: 'manual' })
+  expect(first.status).toBe(303)
+  expect(first.headers.get('location')).toBe('/sign-in?returnTo=%2F')
+  const asked = await fetch(`${origin}/api/v1/auth/options`)
+  expect(await asked.json()).toMatchObject({ provider: 'demo', needsKey: true })
 
   const wrong = await postForm({ key: 'wrong', returnTo: '/' })
-  expect(wrong.status).toBe(401)
+  expect(wrong.status).toBe(303)
+  expect(wrong.headers.get('location')).toContain('problem=key')
   expect(wrong.headers.getSetCookie()).toEqual([])
 
   const refused = await choose({ principal: 'admin@demo.local', key: 'wrong' })
@@ -147,11 +148,9 @@ test('#291 a link with the key leads to the people, and one tap signs in', async
   expect(proof).not.toBe('')
   expect(proof).not.toContain(KEY)
 
-  const page = await fetch(new URL(next, origin), { headers: { cookie: proof } })
-  expect(page.status).toBe(200)
-  const html = await page.text()
-  expect(html).toContain('CoForms Administrator')
-  expect(html).not.toContain('<script')
+  const options = await fetch(`${origin}/api/v1/auth/options`, { headers: { cookie: proof } })
+  const { people } = (await options.json()) as { people: { displayName: string }[] }
+  expect(people.map((person) => person.displayName)).toContain('CoForms Administrator')
 
   const id = queryDatabase(
     databaseUrl,

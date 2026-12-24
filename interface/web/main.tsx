@@ -19,10 +19,17 @@ import { problemOf } from './lib/errors.js'
 import { match, navigate, RouterLink, type ScreenProps, usePath } from './lib/router.js'
 import { SessionProvider } from './lib/session.js'
 import { ROUTES } from './routes.js'
+import {
+  BrokenPage,
+  NotFoundPage,
+  ServerErrorPage,
+  SignedOutPage,
+  UnreachablePage,
+} from './screens/errors/ErrorPages.js'
+import { SignInPage } from './screens/sign-in/SignInPage.js'
 import { useThemeChoice } from './shell/AccountMenu.js'
 import { Shell } from './shell/Shell.js'
 import { coformsTheme } from './theme/built/coforms.js'
-import { EmptyState, ErrorState } from './ui/page.js'
 import './styles.css'
 
 const screens = new Map<string, ComponentType<ScreenProps>>()
@@ -47,12 +54,7 @@ function Screen(): ReactNode {
       </Fence>
     )
   }
-  return (
-    <EmptyState
-      title="This page does not exist"
-      description="Check the address, or go on from the navigation."
-    />
-  )
+  return <NotFoundPage />
 }
 
 /** A mistake in one screen leaves the shell and the other screens alone. */
@@ -63,9 +65,7 @@ class Fence extends Component<{ readonly children: ReactNode }, { readonly error
   }
   override render(): ReactNode {
     if (this.state.error === undefined) return this.props.children
-    return (
-      <ErrorState problem={problemOf(this.state.error)} onRetry={() => window.location.reload()} />
-    )
+    return <BrokenPage problem={problemOf(this.state.error)} />
   }
 }
 
@@ -80,18 +80,28 @@ function App(): ReactNode {
     <Theme theme={coformsTheme} mode={theme}>
       <LinkProvider component={RouterLink}>
         <LayerProvider>
-          <SessionProvider
-            waiting={null}
-            failed={(problem, again) => (
-              <ErrorState problem={problem} what="CoForms" onRetry={again} />
-            )}
-          >
-            {moved === undefined ? (
-              <Shell>
-                <Screen />
-              </Shell>
-            ) : null}
-          </SessionProvider>
+          {path === '/sign-in' ? (
+            <SignInPage />
+          ) : path === '/signed-out' ? (
+            <SignedOutPage />
+          ) : (
+            <SessionProvider
+              waiting={null}
+              failed={(problem, again) =>
+                problem.kind === 'offline' ? (
+                  <UnreachablePage onRetry={again} />
+                ) : (
+                  <ServerErrorPage problem={problem} onRetry={again} />
+                )
+              }
+            >
+              {moved === undefined ? (
+                <Shell>
+                  <Screen />
+                </Shell>
+              ) : null}
+            </SessionProvider>
+          )}
         </LayerProvider>
       </LinkProvider>
     </Theme>
