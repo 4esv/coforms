@@ -132,3 +132,62 @@ test('AS-1 FM-7 the person a completion names receives the next step', () => {
   })
   expect(members(state, 'final')).toEqual([ANA])
 })
+
+const prefilled = parse(`{
+  "schemaVersion": 2,
+  "steps": [
+    {
+      "key": "request",
+      "targets": [{ "starter": "starter" }],
+      "fields": [
+        { "key": "summary", "control": "text" },
+        { "key": "department", "control": "text" }
+      ],
+      "editable": ["summary"]
+    },
+    { "key": "review", "targets": [{ "user": "user:lee" }], "outcomes": ["approve"] }
+  ]
+}
+`)
+
+test('FM-3 FM-6 a read-only request field keeps what the server set, never what a client sent', () => {
+  // What the server supplied at the start is on the draft and stays.
+  const pushed = push(createFlow('f'), prefilled, deps('push'), 'user:dana')
+  const released = publish(pushed.flow, deps('publish'), 'user:dana')
+  const published = apply(released.operation, apply(pushed.operation, emptyState))
+  const grants: readonly Grant[] = [
+    { principal: SAM, scopes: ['instance.start'], resource: 'flow:f' },
+  ]
+  const supplied = startInstance(
+    released.flow,
+    'inst-1',
+    { department: 'Physics' },
+    SAM,
+    deps('start'),
+    () => [],
+    grants
+  )
+  const state = post(apply(supplied.operation, published), SAM, grants, {
+    id: 'submit',
+    type: 'instance.submitted@1',
+    at: 2,
+    payload: { instanceId: 'inst-1', version: 0, values: {} },
+  })
+  expect(instanceOf(state.log, 'inst-1')?.values).toEqual({ department: 'Physics' })
+
+  // A client's start and draft edit cannot write it.
+  const started = post(published, SAM, grants, {
+    id: 'start-2',
+    type: 'instance.started@1',
+    at: 2,
+    payload: { flow: 'f', instanceId: 'inst-2', values: { summary: 'a', department: 'Mine' } },
+  })
+  expect(instanceOf(started.log, 'inst-2')?.values).toEqual({ summary: 'a' })
+  const edited = post(started, SAM, grants, {
+    id: 'edit-2',
+    type: 'draft.edited@1',
+    at: 3,
+    payload: { instanceId: 'inst-2', values: { summary: 'b', department: 'Mine' } },
+  })
+  expect(instanceOf(edited.log, 'inst-2')?.values).toEqual({ summary: 'b' })
+})

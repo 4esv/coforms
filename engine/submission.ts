@@ -252,7 +252,7 @@ export function resolveIntent(
     // A read supplies the default of a field the start did not set (FM-6).
     {
       ...sourcedDefaults(requestStep(startableDefinition(flow)), sources),
-      ...intent.payload.values,
+      ...writable(startableDefinition(flow), intent.payload.values),
     },
     intent.actor,
     { clock: () => intent.at, ids: () => intent.id },
@@ -335,7 +335,15 @@ export function submitInstance(
   // rest is checked like the submitted values (FM-3, FM-4).
   const editable = requestEditable(request)
   const { drafted, data } = draftValues(context.definition, instance.values)
-  const held = mergeValues(drafted, values)
+  // A read-only field of the form keeps what the server set on it (FM-6); no
+  // client writes one.
+  const fixed = Object.fromEntries(
+    Object.entries(drafted).filter(([key]) => !editable.includes(key))
+  )
+  const written = Object.fromEntries(
+    Object.entries(drafted).filter(([key]) => editable.includes(key))
+  )
+  const held = mergeValues(written, values)
   const checked = validateStep(request, actor, { ...instance, values: data }, held, editable)
   if (checked.errors !== undefined) {
     return {
@@ -350,7 +358,7 @@ export function submitInstance(
   }
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
   const kept = Object.fromEntries(checked.captured.map((key) => [key, held[key]]))
-  const merged = mergeValues(data, kept)
+  const merged = mergeValues({ ...data, ...fixed }, kept)
   const entry = routeAfter(context.definition, request.key, merged)
   const routed =
     entry.step === undefined
@@ -493,7 +501,10 @@ export function resolveDraftEditIntent(log: Log, value: unknown): Operation | un
   if (instance === undefined) {
     throw new Error(`draft edit: the log holds no instance ${payload.instanceId} (DX-1)`)
   }
-  const result = editDraft(instance, value.actor, payload.values as Record<string, JsonValue>, {
+  const published = publishedByHash(log, instance.definitionVersion)
+  const sent = payload.values as Record<string, JsonValue>
+  const values = published === undefined ? sent : writable(published.definition, sent)
+  const result = editDraft(instance, value.actor, values, {
     clock: () => value.at as number,
     ids: () => value.id as string,
   })
@@ -561,9 +572,27 @@ function requestStep(definition: FlowDefinition): FlowStep {
 }
 
 /**
- * What a submit keeps of a draft (FM-3): the values of the fields the request
- * form may write, and data that no step declares as a field, for the
- * conditions that read it. A field of a later step is in neither.
+ * A client's values without the request form's read-only fields (FM-3): a
+ * start and a draft edit write none of them.
+ */
+function writable<Value>(
+  definition: FlowDefinition,
+  values: Readonly<Record<string, Value>>
+): Readonly<Record<string, Value>> {
+  const request = requestStep(definition)
+  const editable = requestEditable(request)
+  const locked = new Set(
+    fieldsOf(request)
+      .map((field) => field.key)
+      .filter((key) => !editable.includes(key))
+  )
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !locked.has(key)))
+}
+
+/**
+ * What a submit keeps of a draft (FM-3): the values of the request form's
+ * fields, and data that no step declares as a field, for the conditions that
+ * read it. A field of a later step is in neither.
  */
 export function draftValues(
   definition: FlowDefinition,
@@ -572,13 +601,13 @@ export function draftValues(
   readonly drafted: Readonly<Record<string, JsonValue>>
   readonly data: Readonly<Record<string, JsonValue>>
 } {
-  const editable = requestEditable(requestStep(definition))
+  const form = new Set(fieldsOf(requestStep(definition)).map((field) => field.key))
   const declared = new Set(
     definition.steps.flatMap((step) => fieldsOf(step).map((field) => field.key))
   )
   const entries = Object.entries(held ?? {})
   return {
-    drafted: Object.fromEntries(entries.filter(([key]) => editable.includes(key))),
+    drafted: Object.fromEntries(entries.filter(([key]) => form.has(key))),
     data: Object.fromEntries(entries.filter(([key]) => !declared.has(key))),
   }
 }
