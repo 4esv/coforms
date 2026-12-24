@@ -229,6 +229,8 @@ export function FilterBar(props: {
   readonly extra?: ReactNode
   /** Whether that one is set. */
   readonly extraSet?: boolean
+  /** How many rows the filters leave, for the button of the sheet: "Show 9 requests". */
+  readonly showing?: string | undefined
   /** On a phone, in the place of the search field: the views. The search is then behind its icon. */
   readonly lead?: ReactNode
   /** On a phone, after the filters. */
@@ -236,6 +238,7 @@ export function FilterBar(props: {
 }): ReactNode {
   const { filters } = props
   const phone = usePhone()
+  const [width, measure] = useRoom()
   const [open, setOpen] = useState(false)
   const [more, setMore] = useState(false)
   const [searching, setSearching] = useState(props.search.value !== '')
@@ -311,7 +314,7 @@ export function FilterBar(props: {
           open={open}
           title="Filters"
           onClose={() => setOpen(false)}
-          action={{ label: 'Show', onAction: () => setOpen(false) }}
+          action={{ label: props.showing ?? 'Show', onAction: () => setOpen(false) }}
           cancelLabel="Clear"
           onCancel={props.onClear}
         >
@@ -321,16 +324,23 @@ export function FilterBar(props: {
       </search>
     )
   }
-  const behind = possible.filter((filter) => filter.more === true)
+  // One line always: what is set comes first, and what does not fit is behind "More filters".
+  const on = possible.filter((filter) => filter.value !== '')
+  const off = possible.filter((filter) => filter.value === '')
+  let room = width - on.reduce((sum, filter) => sum + chipWidth(filter), 0)
+  const beside = off.filter((filter) => {
+    if (filter.more === true) return false
+    room -= chipWidth(filter)
+    return room >= 0
+  })
+  const behind = off.filter((filter) => !beside.includes(filter))
   return (
     <search ref={bar} className={css.bar}>
-      <div className={css.chips}>
+      <div ref={measure} className={css.chips}>
         <div className={css.search}>
           <SearchField {...props.search} size="sm" />
         </div>
-        {possible
-          .filter((filter) => filter.more !== true || filter.value !== '')
-          .map((filter) => control(filter, 'chip'))}
+        {[...on, ...beside].map((filter) => control(filter, 'chip'))}
         {props.extra}
         {behind.length === 0 ? null : (
           <Popover
@@ -353,6 +363,34 @@ export function FilterBar(props: {
       <span className={css.end}>{props.end}</span>
     </search>
   )
+}
+
+/** What the search, "More filters" and "Clear" take of the line. */
+const FIXED = 248 + 104 + 66
+/** About how wide a chip is, from its words. */
+function chipWidth(filter: ChoiceFilter): number {
+  if (filter.value === '') return Math.ceil(filter.label.length * 7.2) + 56
+  const words = filter.many
+    ? listOf(filter.value)
+        .map((value) => filter.options.find((option) => option.value === value)?.label ?? value)
+        .join(', ')
+    : (filter.options.find((option) => option.value === filter.value)?.label ?? filter.value)
+  return Math.min(268, Math.ceil((filter.label.length + 2 + words.length) * 7.2) + 82)
+}
+
+/** The room for chips, as the window changes. */
+function useRoom(): readonly [number, (element: HTMLElement | null) => void] {
+  const [room, setRoom] = useState(() => Math.max(0, window.innerWidth - 400 - FIXED))
+  const observer = useRef<ResizeObserver | undefined>(undefined)
+  const measure = useRef((element: HTMLElement | null): void => {
+    observer.current?.disconnect()
+    if (element === null) return
+    const read = (): void => setRoom(element.clientWidth - FIXED)
+    read()
+    observer.current = new ResizeObserver(read)
+    observer.current.observe(element)
+  }).current
+  return [room, measure]
 }
 
 /** A search that writes the address after a pause, and at once on Enter. `/` goes to it. */
