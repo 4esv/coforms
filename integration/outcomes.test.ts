@@ -13,7 +13,7 @@ import { type CoformsProcess, startCoforms } from './server.js'
 // suite needs no identity provider.
 
 const REPO = join(import.meta.dirname, '..')
-const SLUG = 'purchase-over-250'
+const SLUG = 'purchase-requisition'
 const databaseUrl = databaseUrlForRun(testDatabaseUrl())
 const dir = mkdtempSync(join(tmpdir(), 'coforms-outcomes-'))
 let origin = ''
@@ -103,33 +103,35 @@ async function post(who: Reader, type: string, payload: Record<string, unknown>)
   return { status: response.status, body }
 }
 
-test('S18 a rejection ends the purchase at finance, an undo opens it, and finance can ask the director', async () => {
-  const rosalind = await as('Rosalind Pike')
+test('S18 a rejection ends the purchase at procurement, an undo opens it, and procurement can ask finance', async () => {
+  const angela = await as('Angela Whitfield')
   const instanceId = one(
     `select i.id from instances i join tasks t on t.instance_id = i.id and t.step = i.current_step
-     where i.flow_slug = '${SLUG}' and i.current_step = 'finance' and not i.done
-     order by (i.holder = '${rosalind.id}') desc nulls last limit 1`
+     where i.flow_slug = '${SLUG}' and i.current_step = 'procurement_review' and not i.done
+       and i.holder is null and (i.values->>'total')::numeric <= 10000
+     order by (i.holder = '${angela.id}') desc nulls last limit 1`
   )
   const starter = await as(one(`select starter from instances where id = '${instanceId}'`))
-  let view = await read(rosalind, instanceId)
+  let view = await read(angela, instanceId)
   if (one(`select coalesce(holder, '') from instances where id = '${instanceId}'`) === '') {
     const claim = { instanceId, expectedVersion: view.version }
-    expect((await post(rosalind, 'step.claimed@1', claim)).status).toBe(201)
-    view = await read(rosalind, instanceId)
+    expect((await post(angela, 'step.claimed@1', claim)).status).toBe(201)
+    view = await read(angela, instanceId)
   }
   expect(view.transitions).toEqual({
     reject: { end: 'rejected', comment: 'required' },
-    ask_director: { to: 'director', comment: 'required' },
+    escalate: { to: 'finance_approval', comment: 'required' },
   })
   const before = await get<{ counts: { rejected: number; done: number } }>(
-    rosalind,
+    angela,
     `/api/v1/instances?flow=${SLUG}`
   )
 
+  const values = { commodity_code: '1200 Laboratory supplies' }
   const choose = async (outcome: string, comment?: string) => {
-    const { version } = await read(rosalind, instanceId)
-    const intent = { instanceId, version, outcome, values: {}, comment }
-    return post(rosalind, 'step.completed@1', intent)
+    const { version } = await read(angela, instanceId)
+    const intent = { instanceId, version, outcome, values, comment }
+    return post(angela, 'step.completed@1', intent)
   }
   const bare = await choose('reject')
   expect(bare.status).toBe(409)
@@ -142,14 +144,14 @@ test('S18 a rejection ends the purchase at finance, an undo opens it, and financ
   expect(seen.status).toMatchObject({ state: 'done', result: 'rejected' })
   expect(seen.ended).toMatchObject({
     result: 'rejected',
-    step: 'finance',
-    by: rosalind.id,
+    step: 'procurement_review',
+    by: angela.id,
     comment: 'The budget is spent',
   })
   const list = await get<{
     items: readonly { id: string; result?: string }[]
     counts: { rejected: number; done: number }
-  }>(rosalind, `/api/v1/instances?flow=${SLUG}&state=rejected`)
+  }>(angela, `/api/v1/instances?flow=${SLUG}&state=rejected`)
   expect(list.items.find((item) => item.id === instanceId)?.result).toBe('rejected')
   expect(list.counts.rejected).toBe(before.counts.rejected + 1)
   expect(list.counts.done).toBe(before.counts.done)
@@ -161,18 +163,18 @@ test('S18 a rejection ends the purchase at finance, an undo opens it, and financ
   const undo = {
     instanceId,
     eventId: rejected.body.seq,
-    version: (await read(rosalind, instanceId)).version,
+    version: (await read(angela, instanceId)).version,
     reason: 'There is money in the reserve',
   }
-  expect((await post(rosalind, 'event.undone@1', undo)).status).toBe(201)
+  expect((await post(angela, 'event.undone@1', undo)).status).toBe(201)
   const again = await read(starter, instanceId)
-  expect(again.status).toMatchObject({ state: 'in-progress', currentStep: 'finance' })
+  expect(again.status).toMatchObject({ state: 'in-progress', currentStep: 'procurement_review' })
   expect(again.ended).toBeUndefined()
 
-  // The director is skipped for a small purchase, unless finance asks.
-  const asked = await choose('ask_director', 'It would come out of the reserve')
-  expect(asked.body.payload).toMatchObject({ currentStep: 'director' })
-  expect((await read(starter, instanceId)).status.currentStep).toBe('director')
+  // Finance is skipped for a small purchase, unless procurement asks.
+  const asked = await choose('escalate', 'It would come out of the reserve')
+  expect(asked.body.payload).toMatchObject({ currentStep: 'finance_approval' })
+  expect((await read(starter, instanceId)).status.currentStep).toBe('finance_approval')
 }, 60_000)
 
 test('S18 a rebuild from the log gives the same rows (I4)', () => {
