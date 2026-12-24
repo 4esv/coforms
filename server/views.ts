@@ -109,7 +109,7 @@ export function mountViews(app: Hono, door: Door): void {
 
 /** Read a view that a client sent, or say why the list would not understand it. */
 function readView(body: Record<string, unknown> | undefined): ViewDraft | string {
-  const { name, query = {}, columns = [], sort, order, team } = body ?? {}
+  const { name, query = {}, columns = [], sort, order, density, team } = body ?? {}
   if (typeof name !== 'string' || name.trim() === '' || name.trim().length > MAX_NAME) {
     return `a view needs a name of 1 to ${MAX_NAME} characters`
   }
@@ -129,6 +129,9 @@ function readView(body: Record<string, unknown> | undefined): ViewDraft | string
     return `columns is a list of at most ${MAX_COLUMNS} names`
   }
   if (order !== undefined && order !== 'asc' && order !== 'desc') return 'order is asc or desc'
+  if (density !== undefined && density !== 'compact' && density !== 'balanced') {
+    return 'density is compact or balanced'
+  }
   if (sort !== undefined && typeof sort !== 'string') return 'sort is the name of a column'
   if (team !== undefined && (typeof team !== 'string' || team === '')) return 'team is a name'
   const values: Record<string, string | undefined> = { ...query, sort, order }
@@ -140,6 +143,7 @@ function readView(body: Record<string, unknown> | undefined): ViewDraft | string
     columns: [...new Set(columns as string[])],
     ...(sort === undefined ? {} : { sort }),
     ...(order === undefined ? {} : { order }),
+    ...(density === undefined ? {} : { density }),
     ...(team === undefined ? {} : { team }),
   }
 }

@@ -860,10 +860,10 @@ paths:
           in: query
           required: false
           description: >-
-            Only one kind, as `listInstances` names them. Absent means every
-            submission that is not a draft.
+            One kind or several with commas between them, as `listInstances`
+            names them. Absent means every submission that is not a draft.
           schema:
-            $ref: '#/components/schemas/SubmissionFilter'
+            type: string
         - name: holder
           in: query
           required: false
@@ -885,6 +885,70 @@ paths:
           required: false
           description: >-
             Text to find in the subject, the starter's name, the number or the id.
+          schema:
+            type: string
+        - name: assignee
+          in: query
+          required: false
+          description: >-
+            Only the submissions whose open step waits for this principal, as `listInstances` takes it.
+          schema:
+            type: string
+        - name: dueFrom
+          in: query
+          required: false
+          description: >-
+            The first due day.
+          schema:
+            type: string
+        - name: dueTo
+          in: query
+          required: false
+          description: >-
+            The last due day.
+          schema:
+            type: string
+        - name: updatedFrom
+          in: query
+          required: false
+          description: >-
+            The first day of the newest event.
+          schema:
+            type: string
+        - name: updatedTo
+          in: query
+          required: false
+          description: >-
+            The last day of the newest event.
+          schema:
+            type: string
+        - name: submittedFrom
+          in: query
+          required: false
+          description: >-
+            The first day that a submission was sent on.
+          schema:
+            type: string
+        - name: submittedTo
+          in: query
+          required: false
+          description: >-
+            The last day that a submission was sent on.
+          schema:
+            type: string
+        - name: returned
+          in: query
+          required: false
+          description: >-
+            `1` keeps the submissions that a step sent back at least once.
+          schema:
+            type: string
+            enum: ['1']
+        - name: zone
+          in: query
+          required: false
+          description: >-
+            The time zone that the days are counted in; UTC without it.
           schema:
             type: string
       responses:
@@ -7642,6 +7706,10 @@ components:
         order:
           type: string
           enum: [asc, desc]
+        density:
+          type: string
+          enum: [compact, balanced]
+          description: How close the rows stand. Absent leaves it to the reader.
         team:
           type: string
           description: The team that sees the view; absent keeps it private.
@@ -7666,6 +7734,10 @@ components:
         order:
           type: string
           enum: [asc, desc]
+        density:
+          type: string
+          enum: [compact, balanced]
+          description: How close the rows stand. Absent leaves it to the reader.
         team:
           type: string
         owner:

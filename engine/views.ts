@@ -19,6 +19,8 @@ export type ViewDraft = {
   readonly columns: readonly string[]
   readonly sort?: string
   readonly order?: 'asc' | 'desc'
+  /** How close the rows stand; absent leaves it to the reader. */
+  readonly density?: 'compact' | 'balanced'
   /** The team that sees it; absent keeps it private. */
   readonly team?: string
 }
@@ -50,7 +52,7 @@ export function viewsOf(log: Log): readonly SavedView[] {
       views.delete(id)
       continue
     }
-    const { name, query, columns, sort, order, team } = payload as unknown as ViewDraft
+    const { name, query, columns, sort, order, density, team } = payload as unknown as ViewDraft
     views.set(id, {
       id,
       name,
@@ -58,6 +60,7 @@ export function viewsOf(log: Log): readonly SavedView[] {
       columns,
       ...(sort === undefined ? {} : { sort }),
       ...(order === undefined ? {} : { order }),
+      ...(density === undefined ? {} : { density }),
       ...(team === undefined ? {} : { team }),
       owner: views.get(id)?.owner ?? actor ?? '',
       updatedAt: at,
