@@ -19,16 +19,21 @@ import {
   boardRow,
   countRows,
   flowBoard,
+  isAssigned,
   isOpen,
   matchesFilter,
+  matchesFilters,
   matchesText,
   openWork,
   pageRows,
   passesOf,
   readableInstances,
   readCursor,
+  type SortCell,
+  type SortOrder,
 } from '../engine/board.js'
-import type { Target } from '../engine/definition.js'
+import { type ControlType, fieldsOf, type JsonValue, type Target } from '../engine/definition.js'
+import { valueCell } from '../engine/export.js'
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
 import type { Log } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
@@ -43,12 +48,13 @@ import {
   readBoardVersions,
   readDisplayNames,
   readEventsOfTypes,
+  readHead,
   readInstanceEvents,
   readNewestVersion,
   readOpenTasks,
 } from './db.js'
 import { grantsFor } from './intents.js'
-import { readRequests } from './requests.js'
+import { type RequestIndex, readRequests } from './requests.js'
 
 /** Who reads the board, when, and how the directory answers a name that the cache lacks. */
 export type BoardReader = {
@@ -57,15 +63,43 @@ export type BoardReader = {
   readonly lookup: (id: string) => Promise<{ readonly displayName: string } | undefined>
 }
 
-/** The filters of the list, as `readBoardQuery` accepted them. */
-export type BoardQuery = {
+/** A range of time, with both ends inside it. */
+type Range = { readonly from?: number; readonly to?: number }
+
+/** The filters of the list. */
+export type BoardFilters = {
   readonly flow?: string
   readonly step?: string
-  readonly state?: BoardFilter
+  /** Any of these kinds. */
+  readonly states?: readonly BoardFilter[]
   readonly holder?: string
   readonly starter?: string
+  /** Who the open step waits for: a person, `me`, or `unassigned`. */
+  readonly assignee?: string
+  readonly due?: Range
+  readonly updated?: Range
   readonly q?: string
-  readonly sort: BoardSort
+}
+
+/** The columns that the list sorts by beside the orders of the engine. */
+const COLUMN_SORTS = [
+  'number',
+  'subject',
+  'form',
+  'requester',
+  'state',
+  'step',
+  'assignee',
+  'updated',
+] as const
+type ColumnSort = (typeof COLUMN_SORTS)[number]
+
+/** The query of the list, as `readBoardQuery` accepted it. */
+export type BoardQuery = BoardFilters & {
+  readonly sort: BoardSort | ColumnSort | { readonly field: string }
+  readonly order?: SortOrder
+  /** The form fields that each row shows; they need `flow`. */
+  readonly fields: readonly string[]
   readonly limit: number
   readonly after?: BoardCursor
 }
@@ -74,9 +108,24 @@ export type BoardQuery = {
 const SHOWN_ASSIGNEES = 8
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
+const MAX_FIELDS = 20
+const DAY_MS = 24 * 3_600_000
 
 /** The parameters of the list that a saved view can hold (VT-12). */
-export const VIEW_FILTERS: readonly string[] = ['flow', 'step', 'state', 'holder', 'starter', 'q']
+export const VIEW_FILTERS: readonly string[] = [
+  'flow',
+  'step',
+  'state',
+  'assignee',
+  'holder',
+  'starter',
+  'q',
+  'dueFrom',
+  'dueTo',
+  'updatedFrom',
+  'updatedTo',
+  'fields',
+]
 
 /** Read the query of `GET /api/v1/instances`, or the reason it is refused. */
 export function readBoardQuery(
@@ -86,13 +135,34 @@ export function readBoardQuery(
     const value = read(name)?.trim()
     return value === undefined || value === '' ? undefined : value
   }
-  const state = text('state')
-  if (state !== undefined && !BOARD_FILTERS.includes(state as BoardFilter)) {
-    return { error: `state is one of ${BOARD_FILTERS.join(', ')}` }
+  const list = (name: string): readonly string[] => [
+    ...new Set((text(name) ?? '').split(',').flatMap((part) => part.trim() || [])),
+  ]
+  const states = list('state')
+  if (!states.every((state) => BOARD_FILTERS.includes(state as BoardFilter))) {
+    return { error: `state is one or more of ${BOARD_FILTERS.join(', ')}` }
   }
-  const sort = text('sort') ?? 'age'
-  if (!BOARD_SORTS.includes(sort as BoardSort)) {
-    return { error: `sort is one of ${BOARD_SORTS.join(', ')}` }
+  const named = text('sort') ?? 'age'
+  const field = named.startsWith('field:') ? named.slice('field:'.length) : undefined
+  const sorts: readonly string[] = [...BOARD_SORTS, ...COLUMN_SORTS]
+  if (field === undefined ? !sorts.includes(named) : field === '') {
+    return { error: `sort is one of ${sorts.join(', ')}, or field: and the key of a field` }
+  }
+  const order = text('order')
+  if (order !== undefined && order !== 'asc' && order !== 'desc') {
+    return { error: 'order is asc or desc' }
+  }
+  const fields = list('fields')
+  if (fields.length > MAX_FIELDS) return { error: `fields names at most ${MAX_FIELDS} fields` }
+  if ((fields.length > 0 || field !== undefined) && text('flow') === undefined) {
+    return { error: 'the fields of a form need flow' }
+  }
+  const due = rangeOf(text('dueFrom'), text('dueTo'))
+  const updated = rangeOf(text('updatedFrom'), text('updatedTo'))
+  if (due === null || updated === null) {
+    return {
+      error: 'a time is a day, as YYYY-MM-DD, or milliseconds, and a range ends after it starts',
+    }
   }
   const limit = Number(text('limit') ?? DEFAULT_LIMIT)
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
@@ -103,7 +173,7 @@ export function readBoardQuery(
   if (cursor !== undefined && after === undefined) {
     return { error: 'the cursor is not one that this list answered' }
   }
-  const only = (name: 'flow' | 'step' | 'holder' | 'starter' | 'q') => {
+  const only = (name: 'flow' | 'step' | 'holder' | 'starter' | 'assignee' | 'q') => {
     const value = text(name)
     return value === undefined ? {} : { [name]: value }
   }
@@ -112,19 +182,60 @@ export function readBoardQuery(
     ...only('step'),
     ...only('holder'),
     ...only('starter'),
+    ...only('assignee'),
     ...only('q'),
-    ...(state === undefined ? {} : { state: state as BoardFilter }),
-    sort: sort as BoardSort,
+    ...(states.length === 0 ? {} : { states: states as BoardFilter[] }),
+    ...(due === undefined ? {} : { due }),
+    ...(updated === undefined ? {} : { updated }),
+    sort: field === undefined ? (named as BoardSort | ColumnSort) : { field },
+    ...(order === undefined ? {} : { order }),
+    fields,
     limit,
     ...(after === undefined ? {} : { after }),
   }
 }
 
+/** Two ends of a range: whole days in UTC or exact times. Null when it is not one. */
+function rangeOf(first: string | undefined, last: string | undefined): Range | undefined | null {
+  if (first === undefined && last === undefined) return undefined
+  const time = (text: string, end: boolean): number => {
+    if (/^\d{10,15}$/.test(text)) return Number(text)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return Number.NaN
+    return Date.parse(`${text}T00:00:00Z`) + (end ? DAY_MS - 1 : 0)
+  }
+  const from = first === undefined ? undefined : time(first, false)
+  const to = last === undefined ? undefined : time(last, true)
+  if (Number.isNaN(from) || Number.isNaN(to) || (from ?? -Infinity) > (to ?? Infinity)) return null
+  return { ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }
+}
+
+function within(at: number | undefined, range: Range): boolean {
+  return at !== undefined && at >= (range.from ?? -Infinity) && at <= (range.to ?? Infinity)
+}
+
 /** One page of the submissions that the principal may read (VT-7, I8). */
 export async function listSubmissions(pool: Pool, reader: BoardReader, query: BoardQuery) {
+  // The position comes first: what lands during the read counts as unseen (I5).
+  const seq = await readHead(pool)
   const { read, rows, names, requests } = await filteredRows(pool, reader, query)
-  const matching = rows.filter((row) => matchesFilter(row, query.state))
-  const page = pageRows(matching, query)
+  const matching = rows.filter((row) => matchesFilters(row, query.states))
+  const me = reader.principal.id
+  const controls = controlsOf(read)
+  const cellOf = async (): Promise<BoardSort | SortCell> => {
+    const { sort } = query
+    if (BOARD_SORTS.includes(sort as BoardSort)) return sort as BoardSort
+    if (typeof sort === 'object') {
+      return (row) => {
+        const value = requests.valuesFor(me, row.id)[sort.field]
+        if (typeof value === 'number') return value
+        const text = String(valueCell(value) ?? '')
+        return controls.get(sort.field) === 'user' ? (requests.nameOf(text) ?? text) : text
+      }
+    }
+    if (sort === 'requester' || sort === 'assignee') await names.load(matching.flatMap(peopleOf))
+    return (row) => columnOf(row, sort as ColumnSort, names.of, requests, me)
+  }
+  const page = pageRows(matching, { ...query, order: orderOf(query), sort: await cellOf() })
   const shown = await withHistory(pool, read, page.items, reader.now)
   await names.load(shown.flatMap(peopleOf))
   const unseen = await unseenByInstance(
@@ -138,22 +249,89 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
       const newComments = unseen.get(row.id)
       const item = {
         ...submissionOf(row, read.versions, names.of),
-        subject: requests.subjectFor(reader.principal.id, row.id),
+        subject: requests.subjectFor(me, row.id),
+        ...(query.fields.length === 0
+          ? {}
+          : {
+              fields: shownFields(query.fields, requests.valuesFor(me, row.id), controls, requests),
+            }),
       }
       return newComments === undefined ? item : { ...item, newComments }
     }),
     total: matching.length,
     counts: countRows(rows),
+    seq,
     ...(page.next === undefined ? {} : { nextCursor: encodeCursor(page.next) }),
   }
 }
 
+/** The newest number and the newest change come first; every other column starts at its beginning. */
+function orderOf({ sort, order }: BoardQuery): SortOrder | undefined {
+  return order ?? (sort === 'number' || sort === 'updated' ? 'desc' : undefined)
+}
+
+/** The states in the order of a request's life. */
+const STATES = ['draft', 'waiting', 'in-progress', 'done', 'rejected', 'withdrawn', 'cancelled']
+
+/** What a row shows in one column, as the list sorts it. */
+function columnOf(
+  row: BoardRow,
+  column: ColumnSort,
+  nameOf: (id: string) => string,
+  requests: RequestIndex,
+  reader: string
+): string | number | undefined {
+  switch (column) {
+    case 'number':
+      return requests.get(row.id)?.ordinal
+    case 'subject':
+      return requests.subjectFor(reader, row.id)
+    case 'form':
+      return requests.titleOf(row.flow)
+    case 'requester':
+      return nameOf(row.starter ?? '')
+    case 'state':
+      return STATES.indexOf(row.result === 'rejected' ? 'rejected' : row.state)
+    case 'step':
+      return matchesFilter(row, 'waiting') ? row.currentStep : undefined
+    case 'assignee': {
+      const person = row.holder ?? row.assignees[0]
+      return person === undefined ? undefined : nameOf(person)
+    }
+    case 'updated':
+      return row.updatedAt
+  }
+}
+
+/** The control of each field in the versions that the rows run on. */
+function controlsOf(read: Readable): ReadonlyMap<string, ControlType> {
+  return new Map(
+    [...read.versions.values()]
+      .flatMap((version) => version.definition.steps.flatMap(fieldsOf))
+      .map((field) => [field.key, field.control])
+  )
+}
+
+/** The chosen answers of one row, as a table shows them: a person with their name, and no signature. */
+function shownFields(
+  keys: readonly string[],
+  values: Readonly<Record<string, JsonValue>>,
+  controls: ReadonlyMap<string, ControlType>,
+  requests: RequestIndex
+): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const value = values[key]
+      const control = controls.get(key)
+      if (value === undefined || value === null || control === 'signature') return []
+      if (control !== 'user' || typeof value !== 'string') return [[key, value]]
+      return [[key, { id: value, displayName: requests.nameOf(value) ?? value }]]
+    })
+  )
+}
+
 /** The rows that the principal may read, narrowed by every filter but the state (VT-7, VT-9, I8). */
-export async function filteredRows(
-  pool: Pool,
-  reader: BoardReader,
-  query: Pick<BoardQuery, 'flow' | 'step' | 'holder' | 'starter' | 'q'>
-) {
+export async function filteredRows(pool: Pool, reader: BoardReader, query: BoardFilters) {
   const read = await readable(pool, reader, query.flow)
   const me = (id: string): string => (id === 'me' ? reader.principal.id : id)
   const names = nameSource(pool, reader)
@@ -176,6 +354,13 @@ export async function filteredRows(
     const starter = me(query.starter)
     rows = rows.filter((row) => row.starter === starter)
   }
+  if (query.assignee !== undefined) {
+    const person = query.assignee === 'unassigned' ? undefined : me(query.assignee)
+    rows = rows.filter((row) => isAssigned(row, person))
+  }
+  const { due, updated } = query
+  if (due !== undefined) rows = rows.filter((row) => within(row.dueAt, due))
+  if (updated !== undefined) rows = rows.filter((row) => within(row.updatedAt, updated))
   const text = query.q
   if (text !== undefined) {
     await names.load(rows.map((row) => row.starter ?? ''))

@@ -422,8 +422,9 @@ paths:
         engine authorizes every row before it counts, filters or pages, so a
         count never tells of a submission that the principal may not read. A
         draft is private to its starter (VT-4): it is absent unless `state` is
-        `draft`, and then the caller reads only their own. A row holds no form
-        value.
+        `draft`, and then the caller reads only their own. A row holds the form
+        values that `fields` names, and only the ones that the caller may read
+        (FM-3).
       parameters:
         - name: flow
           in: query
@@ -441,14 +442,14 @@ paths:
           in: query
           required: false
           description: >-
-            Only one kind: `waiting` (a step is open, claimed or not),
+            One kind, or several with commas between them: `waiting` (a step is open, claimed or not),
             `unclaimed` (a step is open and nobody holds it), `overdue` (the
             open step is past its due time), `unroutable` (the open step
             resolved to nobody, I10), `done`, `withdrawn`, `cancelled`, or
             `draft` (the caller's own drafts). Absent means every submission
             that is not a draft.
           schema:
-            $ref: '#/components/schemas/SubmissionFilter'
+            type: string
         - name: holder
           in: query
           required: false
@@ -473,10 +474,12 @@ paths:
           description: >-
             `age` puts the submission that waited longest at its open step
             first, then the finished ones, newest first. `submitted` puts the
-            newest submission first. `due` puts the nearest due time first.
+            newest submission first. `due` puts the nearest due time first. The
+            other columns are `number`, `subject`, `form`, `requester`, `state`,
+            `step`, `assignee` and `updated`, and `field:<key>` sorts by an
+            answer and needs `flow`. A row without a value comes last.
           schema:
             type: string
-            enum: [age, submitted, due]
             default: age
         - name: limit
           in: query
@@ -490,7 +493,57 @@ paths:
         - name: cursor
           in: query
           required: false
-          description: The `nextCursor` of the page before this one.
+          description: The `nextCursor` of the page before this one, with the same sort and order.
+          schema:
+            type: string
+        - name: order
+          in: query
+          required: false
+          description: >-
+            `asc` or `desc`. Absent means the longest wait first for `age`, the newest first for `number`, `submitted` and `updated`, and `asc` for the rest.
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: assignee
+          in: query
+          required: false
+          description: >-
+            Only the submissions whose open step waits for this principal, because they hold it or may take it; `me` is the caller, and `unassigned` keeps the ones that nobody holds.
+          schema:
+            type: string
+        - name: dueFrom
+          in: query
+          required: false
+          description: >-
+            The first due time, as a day in UTC (YYYY-MM-DD) or in milliseconds.
+          schema:
+            type: string
+        - name: dueTo
+          in: query
+          required: false
+          description: >-
+            The last due time; a day counts to its end.
+          schema:
+            type: string
+        - name: updatedFrom
+          in: query
+          required: false
+          description: >-
+            The first time of the newest event of a submission.
+          schema:
+            type: string
+        - name: updatedTo
+          in: query
+          required: false
+          description: >-
+            The last time of the newest event of a submission.
+          schema:
+            type: string
+        - name: fields
+          in: query
+          required: false
+          description: >-
+            The keys of at most 20 form fields, with commas between them, that each row shows in `fields`; they need `flow`.
           schema:
             type: string
       responses:
@@ -5551,7 +5604,7 @@ components:
           enum: [not-reached, unopened, opened, completed, skipped, sent-back]
     Submission:
       type: object
-      description: Where one submission stands (VT-7). It holds no form value (VT-4).
+      description: Where one submission stands (VT-7).
       required:
         - id
         - number
@@ -5640,6 +5693,15 @@ components:
         doneAt:
           type: integer
           description: When it finished, or was withdrawn or cancelled.
+        updatedAt:
+          type: integer
+          description: The time of its newest event.
+        fields:
+          type: object
+          description: >-
+            The answers that the `fields` parameter names, by key. An answer
+            that the reader may not see is absent (FM-3, I8). A person is a
+            `PersonRef`.
         revisions:
           type: integer
           description: How many times a step sent it back (WF-3).
@@ -5679,7 +5741,7 @@ components:
           type: integer
     SubmissionList:
       type: object
-      required: [items, total, counts]
+      required: [items, total, counts, seq]
       properties:
         items:
           type: array
@@ -5690,6 +5752,9 @@ components:
           description: How many submissions match, over every page.
         counts:
           $ref: '#/components/schemas/SubmissionCounts'
+        seq:
+          type: integer
+          description: The position of the log that the list stands for; send it with a bulk action (I5).
         nextCursor:
           type: string
           description: The cursor of the next page; absent on the last.

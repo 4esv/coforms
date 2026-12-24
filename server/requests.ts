@@ -11,6 +11,7 @@ import type { Hono } from 'hono'
 import type { Pool } from 'pg'
 import type { BoardInstance } from '../engine/board.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
+import { exportedValues } from '../engine/export.js'
 import type { Assignee } from '../engine/instance.js'
 import { requestNumber, requestOrdinal, subjectOf, subjectWords } from '../engine/request.js'
 import { fold } from '../engine/search.js'
@@ -67,6 +68,8 @@ export type RequestIndex = {
   readonly nameOf: (principal: string) => string | undefined
   /** Everyone whose profile the store holds. */
   readonly people: () => readonly Profile[]
+  /** The answers that one reader may see in the steps that the request has reached (FM-3, I8). */
+  readonly valuesFor: (reader: string, id: string) => Readonly<Record<string, JsonValue>>
   /** What the request is about, for one reader who may read it (I8). */
   readonly subjectFor: (reader: string, id: string) => string
 }
@@ -112,6 +115,19 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
     },
     people: () => [...state.names.rows].map(([key, person]) => ({ id: key, ...person })),
     nameOf: (principal) => state.names.rows.get(principal)?.displayName,
+    valuesFor: (reader, id) => {
+      const entry = rows.get(id)
+      const definition =
+        entry === undefined
+          ? undefined
+          : state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
+      if (entry === undefined || definition === undefined) return {}
+      const reached = new Set([
+        definition.steps[0]?.key ?? '',
+        ...(state.tasks.get(id)?.keys() ?? []),
+      ])
+      return exportedValues(reader, definition, entry.values, reached)
+    },
     subjectFor: (reader, id) => {
       const entry = rows.get(id)
       if (entry === undefined) return ''

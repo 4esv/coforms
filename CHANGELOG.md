@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- The request list sorts by every column in both directions, and by an answer of one form. It takes several states at once, an assignee (`me`, a person or `unassigned`), and ranges of the due time and of the last change. `fields` adds answers of one form to each row, less the ones that the reader may not see (VT-7, FM-3, I8).
 - A person can remind the people that a request waits for: a `task.reminded@1` intent sends each of them the reminder email with an optional comment. The requester and the owner of the form may, once in four hours for each step (VT-13, SE-2, ADR 0029).
 - `POST /api/v1/bulk` applies one action, `claim`, `release`, `approve`, `reassign` or `remind`, to up to 100 requests. Each is authorized, decided and answered on its own, and an approval of a free task claims and answers it in one write or does neither (VT-13, I1, I2, I5, I8, ADR 0029).
 - Saved views of the request list on the server: `GET`, `POST`, `PUT` and `DELETE /api/v1/views` keep a name, filters, columns and an order, private or shared with a team. Each change is attributed on the log, and a view shows each person only what they may read (VT-12, I8, I14, ADR 0028).

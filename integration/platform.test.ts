@@ -479,3 +479,81 @@ test('VT-13 the requester reminds the people that a request waits for, once in a
     )
   ).toEqual(['1'])
 })
+
+test('VT-7 FM-3 I8 the list sorts by every column and shows the answers of one form', async () => {
+  type Listed = Row & {
+    updatedAt: number
+    dueAt?: number
+    state: string
+    fields?: Record<string, unknown>
+  }
+  type Page = { items: Listed[]; total: number; seq: number; nextCursor?: string }
+  const admin = await museum.as('admin@demo.local')
+  const list = (query: string, reader = admin) => reader.get<Page>(`/instances?${query}`)
+  const { total, seq } = await list('limit=1')
+  expect(total).toBeGreaterThan(40)
+  expect(seq).toBeGreaterThan(100)
+  for (const sort of 'age submitted due number subject form requester state step assignee updated'
+    .split(' ')
+    .concat('field:total&flow=travel-request')) {
+    for (const order of ['asc', 'desc']) {
+      const all = await list(`sort=${sort}&order=${order}&limit=200`)
+      const half = await list(`sort=${sort}&order=${order}&limit=7`)
+      const next = await list(`sort=${sort}&order=${order}&limit=7&cursor=${half.nextCursor}`)
+      const ids = [...half.items, ...next.items].map((item) => item.id)
+      expect(ids, `${sort} ${order}`).toEqual(all.items.slice(0, 14).map((item) => item.id))
+    }
+  }
+  const numbers = (await list('sort=number&limit=5')).items.map((item) =>
+    Number(item.number.slice(4))
+  )
+  expect(numbers).toEqual([...numbers].sort((a, b) => b - a))
+
+  const trips = await list(
+    'flow=travel-request&fields=total,destination,finance_note,nothing&sort=field:total&order=desc&limit=200'
+  )
+  const totals = trips.items.map((item) => Number(item.fields?.total ?? 0))
+  expect(totals).toEqual([...totals].sort((a, b) => b - a))
+  expect(trips.items.every((item) => !('nothing' in (item.fields ?? {})))).toBe(true)
+  const his = await list('flow=travel-request&fields=destination&limit=200', arjun)
+  expect(his.items.length).toBeLessThan(trips.items.length)
+
+  const states = await list('state=done,rejected&limit=200')
+  expect(new Set(states.items.map((item) => item.state))).toEqual(new Set(['done']))
+  const both =
+    (await list('state=done&limit=1')).total + (await list('state=rejected&limit=1')).total
+  expect(states.total).toBe(both)
+  const mine = await list('assignee=me&limit=200', owen)
+  const inbox = [
+    ...(await owen.get<View[]>('/inbox?tab=my')),
+    ...(await owen.get<View[]>('/inbox?tab=available')),
+  ]
+  expect(new Set(mine.items.map((item) => item.id))).toEqual(
+    new Set(inbox.map((item) => item.instanceId))
+  )
+  expect((await list('assignee=unassigned&limit=200')).total).toBe(
+    (await list('state=unclaimed&limit=1')).total
+  )
+  const today = new Date().toISOString().slice(0, 10)
+  const fresh = await list(`updatedFrom=${today}&limit=200`)
+  expect(fresh.total).toBeGreaterThan(0)
+  expect(fresh.total).toBeLessThan(total)
+  const due = await list(`dueTo=${today}&limit=200`)
+  expect(due.items.every((item) => (item.dueAt ?? Infinity) <= Date.parse(today) + 864e5)).toBe(
+    true
+  )
+  for (const query of [
+    'sort=smell',
+    'order=up',
+    'state=done,lost',
+    'fields=total',
+    'sort=field:total',
+    'dueFrom=soon',
+    'dueFrom=2027-02-02&dueTo=2027-02-01',
+  ]) {
+    expect((await admin.call('GET', `/instances?${query}`)).status, query).toBe(400)
+  }
+  // The export takes the same filters.
+  const csv = await admin.call<string>('GET', '/instances/export.csv?state=done,rejected')
+  expect(csv.body.trim().split('\r\n')).toHaveLength(both + 1)
+})

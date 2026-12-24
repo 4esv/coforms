@@ -29,6 +29,8 @@ export type BoardInstance = Instance & {
   readonly submittedAt?: number
   /** When it finished, or was withdrawn or cancelled. */
   readonly endedAt?: number
+  /** The time of its newest event. */
+  readonly updatedAt?: number
 }
 
 /** The kinds of submission that the list filters by (VT-7). */
@@ -48,6 +50,19 @@ export type BoardFilter = (typeof BOARD_FILTERS)[number]
 /** The orders of the list (VT-7). */
 export const BOARD_SORTS = ['age', 'submitted', 'due'] as const
 export type BoardSort = (typeof BOARD_SORTS)[number]
+
+/** Which way an order runs. */
+export type SortOrder = 'asc' | 'desc'
+
+/** The way that each of these orders runs when nobody says: the longest wait, the newest, the nearest. */
+const NATURAL: Readonly<Record<BoardSort, SortOrder>> = {
+  age: 'desc',
+  submitted: 'desc',
+  due: 'asc',
+}
+
+/** What a row shows in a column that the list sorts by; undefined for an empty cell. */
+export type SortCell = (row: BoardRow) => string | number | undefined
 
 /** Where one submission stands (VT-7). It holds ids, not names, and no form value. */
 export type BoardRow = {
@@ -72,6 +87,8 @@ export type BoardRow = {
   readonly dueAt?: number
   readonly overdue: boolean
   readonly doneAt?: number
+  /** When anything last happened to it. */
+  readonly updatedAt?: number
   readonly revisions: number
 }
 
@@ -184,6 +201,7 @@ export function boardRow(
     ...(dueAt === undefined ? {} : { dueAt }),
     overdue: dueAt !== undefined && dueAt < now,
     ...(instance.endedAt === undefined ? {} : { doneAt: instance.endedAt }),
+    ...(instance.updatedAt === undefined ? {} : { updatedAt: instance.updatedAt }),
     revisions: Object.values(instance.revisions ?? {}).reduce(
       (sum, revision) => sum + Math.max(0, revision - 1),
       0
@@ -212,6 +230,20 @@ export function matchesFilter(row: BoardRow, filter: BoardFilter | undefined): b
     default:
       return row.state === filter
   }
+}
+
+/** Whether a row is of one of some kinds; without any, every row but a draft is. */
+export function matchesFilters(row: BoardRow, filters: readonly BoardFilter[] = []): boolean {
+  return filters.length === 0
+    ? matchesFilter(row, undefined)
+    : filters.some((filter) => matchesFilter(row, filter))
+}
+
+/** Whether a row waits for one person: they hold its open step, or they may take it (AS-2). */
+export function isAssigned(row: BoardRow, person: ActorId | undefined): boolean {
+  if (!matchesFilter(row, 'waiting')) return false
+  if (person === undefined) return row.holder === undefined
+  return row.holder === undefined ? row.assignees.includes(person) : row.holder === person
 }
 
 /** How many rows are of each kind; `all` counts every row but the drafts. */
@@ -250,29 +282,46 @@ export function sortRows(rows: readonly BoardRow[], sort: BoardSort): readonly B
  */
 export function pageRows(
   rows: readonly BoardRow[],
-  options: { readonly sort: BoardSort; readonly limit: number; readonly after?: BoardCursor }
+  options: {
+    readonly sort: BoardSort | SortCell
+    readonly order?: SortOrder
+    readonly limit: number
+    readonly after?: BoardCursor
+  }
 ): { readonly items: readonly BoardRow[]; readonly next?: BoardCursor } {
-  const sorted = sortRows(rows, options.sort)
-  const { after } = options
+  const { sort, after } = options
+  const natural = typeof sort === 'function' ? 'asc' : NATURAL[sort]
+  const back = options.order !== undefined && options.order !== natural
+  const key = (row: BoardRow): BoardCursor => {
+    if (typeof sort !== 'function') return cursorOf(row, sort)
+    const cell = sort(row)
+    // An empty cell comes last, whichever way the order runs.
+    return cell === undefined || cell === '' ? [1, 0, row.id] : [0, cell, row.id]
+  }
+  const sorted = rows
+    .map((row) => ({ row, key: key(row) }))
+    .sort((a, b) => compareCursors(a.key, b.key, back))
   const rest =
     after === undefined
       ? sorted
-      : sorted.filter((row) => compareCursors(cursorOf(row, options.sort), after) > 0)
+      : sorted.filter((entry) => compareCursors(entry.key, after, back) > 0)
   const items = rest.slice(0, options.limit)
   const last = items[items.length - 1]
   return rest.length > items.length && last !== undefined
-    ? { items, next: cursorOf(last, options.sort) }
-    : { items }
+    ? { items: items.map(({ row }) => row), next: last.key }
+    : { items: items.map(({ row }) => row) }
 }
 
-/** The sort keys of one row: the group, the time inside it, and the id. */
-export type BoardCursor = readonly [number, number, string]
+/** The sort keys of one row: the group, the cell or the time inside it, and the id. */
+export type BoardCursor = readonly [number, number | string, string]
 
 /** Read a cursor that a client sent back, or undefined when it is not one. */
 export function readCursor(value: unknown): BoardCursor | undefined {
   if (!Array.isArray(value) || value.length !== 3) return undefined
   const [group, key, id] = value
-  return typeof group === 'number' && typeof key === 'number' && typeof id === 'string'
+  return typeof group === 'number' &&
+    (typeof key === 'number' || typeof key === 'string') &&
+    typeof id === 'string'
     ? [group, key, id]
     : undefined
 }
@@ -455,8 +504,18 @@ function compareRows(a: BoardRow, b: BoardRow, sort: BoardSort): number {
   return compareCursors(cursorOf(a, sort), cursorOf(b, sort))
 }
 
-function compareCursors(a: BoardCursor, b: BoardCursor): number {
+/** `back` turns the cells around and leaves the groups and the ids, so an empty cell stays last. */
+function compareCursors(a: BoardCursor, b: BoardCursor, back = false): number {
   if (a[0] !== b[0]) return a[0] - b[0]
-  if (a[1] !== b[1]) return a[1] - b[1]
+  const cells = compareCells(a[1], b[1])
+  if (cells !== 0) return back ? -cells : cells
   return a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0
+}
+
+/** Text as people sort it, in one fixed language, so that every server agrees (I6). */
+const WORDS = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
+
+function compareCells(a: number | string, b: number | string): number {
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  return WORDS.compare(String(a), String(b))
 }

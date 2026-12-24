@@ -5,13 +5,13 @@
 
 import type { Pool } from 'pg'
 import { authorize, type Grant } from '../engine/authorize.js'
-import { type BoardRow, matchesFilter, sortRows } from '../engine/board.js'
+import { type BoardRow, matchesFilter, matchesFilters, sortRows } from '../engine/board.js'
 import { fieldsOf, type JsonValue } from '../engine/definition.js'
 import { type Cell, csvLine, exportedValues, valueCell } from '../engine/export.js'
 import { flowPerformance } from '../engine/performance.js'
 import { type Stay, staysOf } from '../engine/stays.js'
 import {
-  type BoardQuery,
+  type BoardFilters,
   type BoardReader,
   filteredRows,
   nameSource,
@@ -143,8 +143,7 @@ const CHUNK = 500
 /** Spreadsheets read a file as UTF-8 when it starts with this mark. */
 const BYTE_ORDER_MARK = '\uFEFF'
 
-export type ExportQuery = PeriodQuery &
-  Pick<BoardQuery, 'flow' | 'step' | 'state' | 'holder' | 'starter' | 'q'>
+export type ExportQuery = PeriodQuery & BoardFilters
 
 /**
  * The submissions of a filter as CSV (VT-9, I8), one row each, newest first.
@@ -161,7 +160,7 @@ export async function exportSubmissions(pool: Pool, reader: BoardReader, query: 
   const chosen = sortRows(
     rows.filter(
       (row) =>
-        matchesFilter(row, query.state) &&
+        matchesFilters(row, query.states) &&
         (query.version === undefined || versionOfRow(row)?.version === query.version) &&
         (query.to === undefined || (row.submittedAt ?? 0) < query.to) &&
         (query.from === undefined || (row.doneAt ?? Infinity) >= query.from)

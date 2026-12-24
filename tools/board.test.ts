@@ -5,7 +5,9 @@ import {
   boardRow,
   countRows,
   flowBoard,
+  isAssigned,
   matchesFilter,
+  matchesFilters,
   matchesText,
   median,
   openWork,
@@ -328,4 +330,41 @@ test('#290 AS-2 AS-7 a person holds a task, may take one, or has yet to decide o
   expect(work.get('user:ana')).toEqual({ holding: 1, waiting: 1 })
   expect(work.get('user:okafor')).toEqual({ holding: 0, waiting: 2 })
   expect(work.has('user:gone'), 'a team answers with its members now (AS-4)').toBe(false)
+})
+
+test('VT-7 the list sorts by any column both ways, and an empty cell stays last', () => {
+  const subjects: Record<string, string> = { a: 'plan 10', b: 'Plan 9', d: 'éclair' }
+  const rows = ['a', 'b', 'c', 'd'].map((id) => row(id))
+  const sort = (one: BoardRow) => subjects[one.id]
+  const ids = (order?: 'asc' | 'desc') =>
+    pageRows(rows, { sort, limit: 9, ...(order === undefined ? {} : { order }) }).items.map(
+      ({ id }) => id
+    )
+  expect(ids()).toEqual(['d', 'b', 'a', 'c'])
+  expect(ids('desc')).toEqual(['a', 'b', 'd', 'c'])
+  // A page goes on where the one before it stopped, in either direction.
+  const first = pageRows(rows, { sort, order: 'desc', limit: 2 })
+  const after = readCursor(JSON.parse(JSON.stringify(first.next)))
+  const second = pageRows(rows, { sort, order: 'desc', limit: 2, ...(after ? { after } : {}) })
+  expect([...first.items, ...second.items].map(({ id }) => id)).toEqual(ids('desc'))
+  const waits = [row('new', { stepSince: 9 }), row('old', { stepSince: 1 })]
+  const age = (order: 'asc' | 'desc') =>
+    pageRows(waits, { sort: 'age', order, limit: 9 }).items.map(({ id }) => id)
+  expect([age('desc'), age('asc')]).toEqual([
+    ['old', 'new'],
+    ['new', 'old'],
+  ])
+})
+
+test('VT-7 AS-2 any of several states, and the person that a step waits for', () => {
+  const open = row('one', { assignees: ['ana', 'lee'] })
+  const held = row('two', { assignees: ['ana', 'lee'], holder: 'lee', state: 'in-progress' })
+  const done = row('three', { state: 'done' })
+  const kept = (...states: Parameters<typeof matchesFilters>[1] & object) =>
+    [open, held, done].filter((one) => matchesFilters(one, states)).map(({ id }) => id)
+  expect(kept('done', 'unclaimed')).toEqual(['one', 'three'])
+  expect(kept()).toEqual(['one', 'two', 'three'])
+  const waitsFor = (person?: string) =>
+    [open, held, done].filter((one) => isAssigned(one, person)).map(({ id }) => id)
+  expect([waitsFor('ana'), waitsFor('lee'), waitsFor()]).toEqual([['one'], ['one', 'two'], ['one']])
 })

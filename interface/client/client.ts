@@ -1206,7 +1206,7 @@ export interface SubmissionStep {
 }
 
 /**
- * Where one submission stands (VT-7). It holds no form value (VT-4).
+ * Where one submission stands (VT-7).
  */
 export interface Submission {
   readonly id: string
@@ -1231,6 +1231,8 @@ export interface Submission {
   readonly dueAt?: number
   readonly overdue: boolean
   readonly doneAt?: number
+  readonly updatedAt?: number
+  readonly fields?: Record<string, unknown>
   readonly revisions: number
   readonly newComments?: number
 }
@@ -1256,6 +1258,7 @@ export interface SubmissionList {
   readonly items: readonly Submission[]
   readonly total: number
   readonly counts: SubmissionCounts
+  readonly seq: number
   readonly nextCursor?: string
 }
 
@@ -1826,13 +1829,20 @@ export async function listInstanceReaders(instanceId: string): Promise<readonly 
 export async function listInstances(
   flow?: string,
   step?: string,
-  state?: SubmissionFilter,
+  state?: string,
   holder?: string,
   starter?: string,
   q?: string,
   sort?: string,
   limit?: number,
-  cursor?: string
+  cursor?: string,
+  order?: string,
+  assignee?: string,
+  dueFrom?: string,
+  dueTo?: string,
+  updatedFrom?: string,
+  updatedTo?: string,
+  fields?: string
 ): Promise<SubmissionList> {
   const query = new URLSearchParams()
   if (flow !== undefined) query.set('flow', String(flow))
@@ -1844,6 +1854,13 @@ export async function listInstances(
   if (sort !== undefined) query.set('sort', String(sort))
   if (limit !== undefined) query.set('limit', String(limit))
   if (cursor !== undefined) query.set('cursor', String(cursor))
+  if (order !== undefined) query.set('order', String(order))
+  if (assignee !== undefined) query.set('assignee', String(assignee))
+  if (dueFrom !== undefined) query.set('dueFrom', String(dueFrom))
+  if (dueTo !== undefined) query.set('dueTo', String(dueTo))
+  if (updatedFrom !== undefined) query.set('updatedFrom', String(updatedFrom))
+  if (updatedTo !== undefined) query.set('updatedTo', String(updatedTo))
+  if (fields !== undefined) query.set('fields', String(fields))
   const search = query.size === 0 ? '' : `?${query}`
   const url = `${configured().baseUrl}/api/v1/instances${search}`
   const response = await fetch(url, {
