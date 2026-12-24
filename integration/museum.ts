@@ -87,7 +87,7 @@ export async function openMuseum(name: string): Promise<Museum> {
   }
 }
 
-async function signIn(origin: string, person: string): Promise<Visitor> {
+export async function signIn(origin: string, person: string): Promise<Visitor> {
   const answer = await fetch(`${origin}/api/v1/auth/demo`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin },
