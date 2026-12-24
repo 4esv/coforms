@@ -1785,6 +1785,8 @@ async function publishDraft(state: BuilderState): Promise<void> {
   const status = statusOf(state)
   try {
     const published = await publishFlow({ version: state.draftVersion }, state.slug)
+    // Set before the message shows: a dry run opened from here on offers it.
+    state.publishedVersion = published.version
     status.textContent = 'Published'
     const element = state.root.querySelector<HTMLElement>('[data-published]')
     if (element !== null) {
@@ -1795,7 +1797,6 @@ async function publishDraft(state: BuilderState): Promise<void> {
     const fresh = await readDraft(state.slug)
     state.draftVersion = fresh.version
     state.draftHash = fresh.draftHash
-    state.publishedVersion = published.version
     state.dirty = false
   } catch (error: unknown) {
     await showWriteError(state, error, status)

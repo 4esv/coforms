@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A dry run opened right after a publish offers the version just published (DR-1, DF-2).
 - A team cannot take a name that reads as a user or group id, and a team already so named grants its members nothing (AS-6, AC-1, ID-4).
 - A deprovision signs the person out: their open browser sessions are revoked (ID-5).
 - The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).

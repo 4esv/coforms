@@ -393,7 +393,19 @@ test('#264 S01 S05 S08 S12 Dana builds the flow with its settings, sections, con
     'a dry run writes no instance event'
   ).toBe(false)
 
-  // Dana publishes; the dry run then offers version 1 (DF-2, DR-1).
+  // Dana publishes; the dry run then offers version 1 (DF-2, DR-1), also while
+  // the builder is still reading the next draft.
+  // The slow read runs in the page: a route does not see what the service
+  // worker forwards.
+  await page.evaluate((path) => {
+    const real = window.fetch.bind(window)
+    window.fetch = async (input, init) => {
+      if (String(input).endsWith(path) && init?.method === 'GET') {
+        await new Promise((resolve) => setTimeout(resolve, 3_000))
+      }
+      return real(input, init)
+    }
+  }, `/api/v1/flows/${SLUG}/draft`)
   await page.click('[data-publish]')
   await page.waitForFunction(() =>
     document.querySelector('[data-published]')?.textContent?.includes('Published version 1')
