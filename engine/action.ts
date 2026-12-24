@@ -279,7 +279,8 @@ export function closeStep(
     currentStep: next?.key,
     done: next === undefined,
     version: currentVersion(instance) + 1,
-    ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
+    // The queue of the step it left does not follow the instance (I10).
+    queue: routed?.queue,
   }
   const completed =
     entered === undefined ? advanced : enterRound(recordAssignees(advanced, entered), next)
