@@ -54,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `GET /api/v1/timeline` reads in pages from the newest entry (`order`, `before`, `limit`), keeps one `kind` (`submissions`, `forms` or `people`), filters the submissions of a form with it, and names the submission, the team and the people of an entry. `GET /api/v1/admin/users` says how many open tasks each person holds and may take (#290, VT-6, ID-6, AS-2).
 - A person saves a view of the submissions list under a name, and moves through the list with `j`, `k`, Enter and `/` (#292, VT-7).
 - A person joins a team by name from a picker, and a removal offers Undo (#290, AS-6).
+- A submission has a conversation. Whoever may read it can comment, answer, point at one answer of the form and name a person with `@`, who gets one email. The people who decide can write to each other without the starter reading it in the page, the timeline, the log, the messages, the realtime channel or the PDF. An author corrects a comment for 15 minutes and the first text stays readable. A comment changes no version, so it never makes a decision stale. Home and the list show what is new to you. `GET /api/v1/instances/{id}/comments` and `/readers`, `coforms instance comment` and `coforms instance comments` serve it (VT-8, I4, I5, I8, ADR 0019).
 
 ### Changed
 

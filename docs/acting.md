@@ -40,6 +40,17 @@ Choosing an outcome completes the step with the values you captured and a commen
 
 Some steps need the decision of several people. The task is in **My tasks** of each person until that person decides, and there is no Claim. The tracker shows who decided, what they chose and who is still to decide. While the step is open you can undo your own decision and decide again; the decisions of the others stay. See [Routing](routing.md).
 
+## Talk about it
+
+The conversation stands beside the sheets of a submission, or under them on a phone. Whoever may read the submission reads it and can write in it, also after the end. A comment changes nothing about the task: a decision you are making stays valid.
+
+- **An answer.** The bubble next to an answer starts a comment about it, and the first line of what was said shows under that answer.
+- **A person.** Type `@` and choose somebody. Only people who may read the comment are offered, and each one you name gets an email.
+- **Only the people who decide.** An assignee, a holder of an outcome scope, or the flow owner can keep a comment to those people. The person who started the submission does not see it anywhere, and the PDF never holds it.
+- **A mistake.** You can correct your own comment for 15 minutes. The first text stays readable. Nobody can delete a comment.
+
+Home and the submissions list show how many comments are new to you, on the submissions you take part in. While a submission is back with its starter as a draft, only the starter reads and writes there; the others read it when it is submitted again.
+
 ## Send back
 
 **Send back** returns the submission to an earlier step with a comment. The author sees the comment on the field or at the top of the form, corrects the submission and submits again. The tracker shows the step as sent back and the timeline keeps both rounds.
