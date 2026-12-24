@@ -16,8 +16,8 @@ import {
   trackerLabel,
 } from '../format.js'
 import { when } from '../parts.js'
-import { actorName, sentence } from '../timeline.js'
 import { signaturesOf } from '../signature.js'
+import { actorName, sentence } from '../timeline.js'
 import { avatar, type Child, h, icon, ply, relativeTime } from '../ui.js'
 import type { Desk, Facts } from './desk.js'
 import { endingOf } from './outcomes.js'
