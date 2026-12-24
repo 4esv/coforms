@@ -29,7 +29,7 @@ import { refreshLiveTargets } from './resolve.js'
 import { route, type TargetResolver } from './routing.js'
 import { evaluateRules, type StepRuleState } from './rules.js'
 import { assignmentEmails } from './submission.js'
-import { routeOrRefusal } from './workflow.js'
+import { routeAfter, routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a claim (S09, AS-2). */
 export const STEP_CLAIMED = 'step.claimed@1'
@@ -228,12 +228,16 @@ export function complete(
     return { accepted: false, instance, reason: `step ${step}: ${checked.reason}` }
   }
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
+  const captured = capture(values, checked.captured)
+  // A skip condition that gives no answer refuses the completion (#296).
+  const routing = routeOrRefusal(context.definition, step, { ...instance.values, ...captured })
+  if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
   const closed = closeStep(
     instance,
     step,
     actor,
     outcome,
-    capture(values, checked.captured),
+    captured,
     context,
     deps
   )
@@ -245,7 +249,8 @@ export function complete(
  * WF-2, I2, I4). The caller has authorized the outcome. A holder's completion
  * and the decision that closes a group step (decide.ts) share this path.
  * `extra` adds keys to the event's payload, and `last` is the decision that
- * closes the round.
+ * closes the round. A skip condition that gives no answer throws `RuleFailed`,
+ * so a caller asks `routeOrRefusal` first (#296).
  */
 export function closeStep(
   instance: Instance,
@@ -262,9 +267,7 @@ export function closeStep(
   // The completion routes to the first later step whose skip condition is
   // false over the values the submission creates (WF-1, S05), and records the
   // steps it skipped with their conditions, exactly as a submit does.
-  const routing = routeOrRefusal(context.definition, step, merged)
-  if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
-  const { entry } = routing
+  const entry = routeAfter(context.definition, step, merged)
   const next = entry.step
   // The engine routes the next step exactly as a submit routes the first one
   // (AS-4, I10, I13): a resolved step records its assignees, and a step whose

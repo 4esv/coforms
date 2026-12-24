@@ -511,8 +511,22 @@ export function conditionText(condition: Condition, labels: ReadonlyMap<string, 
     case 'not':
       return `not (${conditionText(condition.item, labels)})`
     case 'json':
-      return condition.text
+      return ruleText(condition.text) ?? condition.text
   }
+}
+
+/** The words for a TypeScript rule (#296): its label, or the first line of its source. */
+function ruleText(json: string): string | undefined {
+  let node: unknown
+  try {
+    node = JSON.parse(json)
+  } catch {
+    return undefined
+  }
+  if (!isRecord(node) || typeof node.ts !== 'string') return undefined
+  if (typeof node.label === 'string') return node.label
+  const [first, ...rest] = node.ts.trim().split('\n')
+  return rest.length === 0 ? first : `${first.trimEnd()} ...`
 }
 
 /** The label of a value a condition reads: a field label, or Step and User for the context (FM-2). */
