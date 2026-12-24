@@ -1,10 +1,11 @@
 // Issue #240, SE-1, SE-2, I3, I13, ADR 0003: the mail transport and the
 // templates of the outbox. The worker is the only caller: it renders one
 // message per outbox row from the row's own payload (recipient, step, reason,
-// comment) and the flow/instance link, so a template never reads a form value
-// and never leaks a restricted value. The templates are deterministic (I6);
-// the only variable outside the row is the public URL that `coforms init`
-// wrote.
+// comment), the facts that name the submission (its form, its number, who
+// started it, the due time, what the step may answer) and the flow/instance
+// link, so a template never reads a form value and never leaks a restricted
+// value. The templates are deterministic (I6); the only variable outside the
+// row and its facts is the public URL that `coforms init` wrote.
 //
 // A missing SMTP URL is not an error (SE-1): the worker reports the queued
 // work and sends nothing, so a small installation runs without a mail server.
@@ -13,6 +14,7 @@
 
 import { createTransport, type Transporter } from 'nodemailer'
 import { ENDED_NOTIFICATION } from '../engine/action.js'
+import { submissionNumber } from '../engine/board.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
@@ -36,6 +38,24 @@ export type MailEntry = {
   readonly recipient?: string
   readonly instanceId?: string
   readonly flowSlug?: string
+  /** What the projections say about the submission; the worker reads it at send time. */
+  readonly facts?: MailFacts
+}
+
+/** What a message says about its submission (SE-2): names, a time and answers, never a form value. */
+export type MailFacts = {
+  /** The title of the form. */
+  readonly form?: string
+  /** The display name of the person who started the submission (ID-4). */
+  readonly starter?: string
+  /** The display name of the person whose action sent the message (ID-4). */
+  readonly actor?: string
+  /** Whether the submission was withdrawn or cancelled (WF-4, WF-5). */
+  readonly closed?: 'withdrawn' | 'cancelled'
+  /** When the step of the message is due (SE-4). */
+  readonly dueAt?: number
+  /** What the step may answer (WF-2). */
+  readonly outcomes?: readonly string[]
 }
 
 /** One rendered email: the subject and the two bodies that the transport sends. */
@@ -82,27 +102,45 @@ export function createMailer(config: Config): Mailer | undefined {
 }
 
 /**
- * Render one outbox row into an email (SE-2). The body uses only the row's
- * payload and the absolute flow/instance link; it carries no form value. The
- * HTML body escapes every value.
+ * Render one outbox row into an email (SE-2): what happened, the few facts that
+ * help the reader decide, and one link. It carries no form value. The HTML body
+ * escapes every value.
  */
 export function renderMail(entry: MailEntry, publicUrl: string): RenderedMail {
   const to = textOf(entry.recipient)
   if (to === undefined) {
     throw new Error(`mail: ${entry.effect} has no email address for its recipient`)
   }
-  const step = textOf(entry.payload.step)
   const link = linkOf(entry, publicUrl)
-  const template = templateOf(entry)
+  const { subject, lead, quote, facts } = messageOf(entry)
+  const action =
+    entry.instanceId === undefined ? 'Open CoForms' : `Open ${numberOf(entry.instanceId)}`
+  const rows = facts.map(([label, value]) => `${label}: ${value}`)
   return {
     to,
-    subject: template.subject(step),
-    text: [...template.lines(step), `Open the task: ${link}`, '', 'coforms'].join('\n'),
+    subject,
+    text: [
+      lead,
+      ...(quote === undefined ? [] : ['', ...quote.split('\n').map((line) => `> ${line}`)]),
+      ...(rows.length === 0 ? [] : ['', ...rows]),
+      '',
+      `${action}: ${link}`,
+    ].join('\n'),
     html: [
-      '<!doctype html><html><body>',
-      ...template.lines(step).map((line) => `<p>${escapeHtml(line)}</p>`),
-      `<p><a href="${escapeHtml(link)}">Open the task</a></p>`,
-      '<p>coforms</p>',
+      '<!doctype html><html><body style="font:16px/1.5 system-ui,sans-serif;max-width:560px">',
+      `<p>${escapeHtml(lead)}</p>`,
+      quote === undefined
+        ? ''
+        : `<blockquote style="margin:0 0 16px;padding-left:12px;border-left:3px solid #9aa0ab;white-space:pre-line">${escapeHtml(quote)}</blockquote>`,
+      facts.length === 0
+        ? ''
+        : `<table style="border-collapse:collapse">${facts
+            .map(
+              ([label, value]) =>
+                `<tr><td style="padding:2px 16px 2px 0;opacity:.7">${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`
+            )
+            .join('')}</table>`,
+      `<p style="margin-top:20px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;color:#fff;background:#1f4fd8;border-radius:6px;text-decoration:none">${escapeHtml(action)}</a></p>`,
       '</body></html>',
     ].join(''),
   }
@@ -124,109 +162,151 @@ export async function checkMail(config: Config): Promise<{ ok: boolean; detail: 
     await mailer.verify()
     return { ok: true, detail: `${redactUrl(smtpUrl)} as ${config.mail.from}` }
   } catch (error) {
-    return { ok: false, detail: messageOf(error) }
+    return { ok: false, detail: errorText(error) }
   } finally {
     mailer.close()
   }
 }
 
-/** One template: a subject and the body lines that it builds from the row. */
-type Template = {
-  readonly subject: (step: string | undefined) => string
-  readonly lines: (step: string | undefined) => readonly string[]
+/** What one message says before its link: the subject, one sentence, words of a person, and facts. */
+type Message = {
+  readonly subject: string
+  readonly lead: string
+  readonly quote?: string
+  readonly facts: readonly (readonly [label: string, value: string])[]
 }
 
 /**
- * The template of one connector operation (SE-2). Each event type that SE-2
- * names has a template; an unknown operation gets a generic
- * notification that carries no payload value.
+ * The message of one connector operation (SE-2). The event types that SE-2
+ * names each have a template; an unknown operation gets a generic notification
+ * that carries no payload value.
  */
-function templateOf(entry: MailEntry): Template {
-  const stepSuffix = (step: string | undefined): string => (step === undefined ? '' : ` (${step})`)
-  if (entry.effect === ASSIGNMENT_EMAIL) {
-    return {
-      subject: (step) => `coforms: task assigned${stepSuffix(step)}`,
-      lines: (step) => [
-        `A task is waiting for you${step === undefined ? '' : ` at the ${step} step`}.`,
-      ],
+function messageOf(entry: MailEntry): Message {
+  const { facts = {}, payload } = entry
+  const step = textOf(payload.step)
+  const stepName = step === undefined ? undefined : words(step)
+  const form = facts.form ?? (entry.flowSlug === undefined ? undefined : words(entry.flowSlug))
+  const what = form ?? 'A submission'
+  // "Travel request from Arjun Pillai (Manager)": the form, the person, the step.
+  const about = `${what}${facts.starter === undefined ? '' : ` from ${facts.starter}`}`
+  const place = `${about}${stepName === undefined ? '' : ` (${stepName})`}`
+  const which =
+    entry.instanceId === undefined ? what : `${form ?? 'Submission'} ${numberOf(entry.instanceId)}`
+  const at = stepName === undefined ? '' : ` at the ${stepName} step`
+  const actor = facts.actor ?? 'Somebody'
+  const from: Message['facts'] = facts.starter === undefined ? [] : [['From', facts.starter]]
+  const due: Message['facts'] = facts.dueAt === undefined ? [] : [['Due', dayAndTime(facts.dueAt)]]
+  const answers = (facts.outcomes ?? []).filter((outcome) => outcome !== 'submit').map(words)
+  const answer: Message['facts'] = answers.length === 0 ? [] : [['Your answer', listed(answers)]]
+  const quoted = (key: string): Pick<Message, 'quote'> => {
+    const value = textOf(payload[key])
+    return value === undefined ? {} : { quote: value }
+  }
+  switch (entry.effect) {
+    case ASSIGNMENT_EMAIL:
+      return {
+        subject: `Your turn: ${place}`,
+        lead: `${which} waits for you${at}.`,
+        facts: [...from, ...due, ...answer],
+      }
+    case SENT_BACK_NOTIFICATION:
+      return {
+        subject: `Sent back to you: ${place}`,
+        lead: `${actor} sent ${which} back to you${at}.`,
+        ...quoted('comment'),
+        facts: due,
+      }
+    case ENDED_NOTIFICATION: {
+      const result = textOf(payload.result) ?? 'done'
+      const how = result === REJECTED ? 'was rejected' : `ended: ${words(result).toLowerCase()}`
+      return {
+        subject: `Your request ${how}: ${what}`,
+        lead: `${actor} ended ${which}${at}. ${result === REJECTED ? 'It was rejected' : `The result is ${words(result).toLowerCase()}`}.`,
+        ...quoted('comment'),
+        facts: [],
+      }
     }
-  }
-  if (entry.effect === SENT_BACK_NOTIFICATION) {
-    return {
-      subject: (step) => `coforms: task sent back${stepSuffix(step)}`,
-      lines: (step) => [
-        `A task was sent back to you${step === undefined ? '' : ` at the ${step} step`}.`,
-        ...reasonLine(entry, 'comment'),
-        ...actorLine(entry),
-      ],
+    case TAKEOVER_NOTIFICATION:
+      return {
+        subject: `Taken over: ${place}`,
+        lead: `${actor} took over ${which} from you${at}. You have nothing left to do on it.`,
+        ...quoted('reason'),
+        facts: from,
+      }
+    case WITHDRAW_CANCEL_NOTIFICATION: {
+      const how = facts.closed ?? 'withdrawn or cancelled'
+      return {
+        subject: `${words(how)}: ${place}`,
+        lead:
+          facts.actor === undefined
+            ? `${which} was ${how}${at}. You have nothing left to do on it.`
+            : `${actor} ${facts.closed === undefined ? 'withdrew or cancelled' : facts.closed === 'withdrawn' ? 'withdrew' : 'cancelled'} ${which}${at}. You have nothing left to do on it.`,
+        ...quoted('reason'),
+        facts: from,
+      }
     }
+    case UNDO_NOTIFICATION:
+      return {
+        subject: `Undone: ${place}`,
+        lead: `${actor} undid an action on ${which} that you got a message about.`,
+        ...quoted('reason'),
+        facts: from,
+      }
+    case REMINDER_EMAIL:
+      return {
+        subject: `Reminder: ${place}`,
+        lead: `${which} still waits for you${at}.`,
+        facts: [...from, ...due, ...answer],
+      }
+    case ESCALATION_EMAIL:
+      return {
+        subject: `Past its deadline: ${place}`,
+        lead: `${which} reached its deadline${at} and is not finished.`,
+        facts: [...from, ...due, ...answer],
+      }
+    case UNROUTABLE_ALERT:
+      return {
+        subject: `Nobody can act: ${place}`,
+        lead: `${which} reached nobody, or too few people,${at}. It waits in the Unroutable queue. Open it and choose who acts on it.`,
+        facts: from,
+      }
+    default:
+      return {
+        subject: `Notification: ${place}`,
+        lead: `CoForms recorded the notification ${entry.effect} for you.`,
+        facts: [],
+      }
   }
-  if (entry.effect === ENDED_NOTIFICATION) {
-    const result = textOf(entry.payload.result) ?? 'done'
-    const said = result === REJECTED ? 'Your request was rejected' : `Your request ended: ${result}`
-    return {
-      subject: () => `coforms: ${said.charAt(0).toLowerCase()}${said.slice(1)}`,
-      lines: (step) => [
-        `${said}${step === undefined ? '' : ` at the ${step} step`}.`,
-        ...reasonLine(entry, 'comment'),
-        ...actorLine(entry),
-      ],
-    }
-  }
-  if (entry.effect === TAKEOVER_NOTIFICATION) {
-    return {
-      subject: (step) => `coforms: task taken over${stepSuffix(step)}`,
-      lines: (step) => [
-        `Your task${step === undefined ? '' : ` at the ${step} step`} was taken over.`,
-        ...reasonLine(entry, 'reason'),
-        ...actorLine(entry),
-      ],
-    }
-  }
-  if (entry.effect === WITHDRAW_CANCEL_NOTIFICATION) {
-    return {
-      subject: (step) => `coforms: task withdrawn or cancelled${stepSuffix(step)}`,
-      lines: (step) => [
-        `A task${step === undefined ? '' : ` at the ${step} step`} was withdrawn or cancelled.`,
-        ...reasonLine(entry, 'reason'),
-        ...actorLine(entry),
-      ],
-    }
-  }
-  if (entry.effect === UNDO_NOTIFICATION) {
-    return {
-      subject: () => 'coforms: change undone',
-      lines: () => ['A change that reached you was undone.', ...reasonLine(entry, 'reason')],
-    }
-  }
-  if (entry.effect === REMINDER_EMAIL) {
-    return {
-      subject: (step) => `coforms: reminder${stepSuffix(step)}`,
-      lines: (step) => [
-        `A task is still waiting${step === undefined ? '' : ` at the ${step} step`}.`,
-      ],
-    }
-  }
-  if (entry.effect === ESCALATION_EMAIL) {
-    return {
-      subject: (step) => `coforms: escalation${stepSuffix(step)}`,
-      lines: (step) => [
-        `A task${step === undefined ? '' : ` at the ${step} step`} reached its deadline.`,
-      ],
-    }
-  }
-  if (entry.effect === UNROUTABLE_ALERT) {
-    return {
-      subject: (step) => `coforms: task is unroutable${stepSuffix(step)}`,
-      lines: (step) => [
-        `A task${step === undefined ? '' : ` at the ${step} step`} has nobody, or too few people, to act on it and is in the Unroutable queue.`,
-      ],
-    }
-  }
-  return {
-    subject: (step) => `coforms: notification${stepSuffix(step)}`,
-    lines: () => [`coforms recorded the notification ${entry.effect} for you.`],
-  }
+}
+
+/** A key as people read it: "dept-chair" is "Dept chair". */
+function words(key: string): string {
+  const text = key.replace(/[-_.]+/g, ' ').trim()
+  return text === '' ? key : text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** "Approve", "Approve or Reject", "Approve, Reject or Send back". */
+function listed(items: readonly string[]): string {
+  return items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`
+}
+
+/** The number that the interface prints for a submission (VT-7). */
+function numberOf(instanceId: string): string {
+  return `No. ${submissionNumber(instanceId)}`
+}
+
+/** A time for a reader whose time zone the server does not know, so it says its own. */
+function dayAndTime(at: number): string {
+  const date = new Date(at)
+  const day = date.toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  })
+  return `${day}, ${date.toISOString().slice(11, 16)} UTC`
 }
 
 /** The absolute flow and instance link that every template carries (SE-2). */
@@ -235,18 +315,6 @@ function linkOf(entry: MailEntry, publicUrl: string): string {
   if (entry.flowSlug === undefined || entry.instanceId === undefined) return `${base}/app/`
   const query = `flow=${encodeURIComponent(entry.flowSlug)}&instance=${encodeURIComponent(entry.instanceId)}`
   return `${base}/app/?${query}`
-}
-
-/** The reason or comment of one row as one body line, when the row carries one. */
-function reasonLine(entry: MailEntry, key: string): readonly string[] {
-  const value = textOf(entry.payload[key])
-  return value === undefined ? [] : [`Reason: ${value}`]
-}
-
-/** The actor of one row as one body line, when the row carries one. */
-function actorLine(entry: MailEntry): readonly string[] {
-  const actor = textOf(entry.payload.actor)
-  return actor === undefined ? [] : [`By: ${actor}`]
 }
 
 /** Read one non-empty string field, or undefined. */
@@ -277,7 +345,7 @@ function redactUrl(value: string): string {
 }
 
 /** The message of an unknown error. */
-function messageOf(error: unknown): string {
+function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
@@ -289,38 +357,40 @@ export type MailTemplate = {
   readonly preview: { readonly subject: string; readonly text: string; readonly html: string }
 }
 
-/** The effects that SE-2 names, each with its label and the variables its template reads. */
+/** What every message about a submission names. */
+const COMMON = ['form', 'number', 'starter', 'step', 'link'] as const
+
+/** The nine effects that SE-2 names, each with its label and the variables its template reads. */
 const TEMPLATE_CATALOG: readonly {
   readonly effect: string
   readonly label: string
   readonly variables: readonly string[]
 }[] = [
-  { effect: ASSIGNMENT_EMAIL, label: 'Task assigned', variables: ['step', 'link'] },
+  { effect: ASSIGNMENT_EMAIL, label: 'Task assigned', variables: [...COMMON, 'due', 'answers'] },
   {
     effect: SENT_BACK_NOTIFICATION,
     label: 'Sent back',
-    variables: ['step', 'comment', 'actor', 'link'],
+    variables: [...COMMON, 'actor', 'comment', 'due'],
   },
   {
     effect: ENDED_NOTIFICATION,
     label: 'Ended by an outcome',
-    variables: ['step', 'result', 'comment', 'actor', 'link'],
+    variables: [...COMMON, 'actor', 'result', 'comment'],
   },
-  {
-    effect: TAKEOVER_NOTIFICATION,
-    label: 'Taken over',
-    variables: ['step', 'reason', 'actor', 'link'],
-  },
+  { effect: TAKEOVER_NOTIFICATION, label: 'Taken over', variables: [...COMMON, 'actor', 'reason'] },
   {
     effect: WITHDRAW_CANCEL_NOTIFICATION,
     label: 'Withdrawn or cancelled',
-    variables: ['step', 'reason', 'actor', 'link'],
+    variables: [...COMMON, 'actor', 'reason'],
   },
-  { effect: UNDO_NOTIFICATION, label: 'Undone', variables: ['step', 'reason', 'link'] },
-  { effect: REMINDER_EMAIL, label: 'Reminder', variables: ['step', 'link'] },
-  { effect: ESCALATION_EMAIL, label: 'Escalation', variables: ['step', 'link'] },
-  { effect: UNROUTABLE_ALERT, label: 'Unroutable', variables: ['step', 'link'] },
+  { effect: UNDO_NOTIFICATION, label: 'Undone', variables: [...COMMON, 'actor', 'reason'] },
+  { effect: REMINDER_EMAIL, label: 'Reminder', variables: [...COMMON, 'due', 'answers'] },
+  { effect: ESCALATION_EMAIL, label: 'Escalation', variables: [...COMMON, 'due', 'answers'] },
+  { effect: UNROUTABLE_ALERT, label: 'Unroutable', variables: COMMON },
 ]
+
+/** A due time for the previews: a fixed one, so two reads agree (I6). */
+const SAMPLE_DUE = Date.UTC(2027, 0, 15, 17)
 
 /**
  * The catalog of the templates, one per event type that SE-2 names (#269):
@@ -331,18 +401,27 @@ const TEMPLATE_CATALOG: readonly {
  */
 export function templateCatalog(publicUrl: string): readonly MailTemplate[] {
   return TEMPLATE_CATALOG.map(({ effect, label, variables }) => {
+    const reads = (name: string): boolean => variables.includes(name)
     const sample: MailEntry = {
       id: 'sample',
       effect,
       recipient: 'you@example.test',
-      instanceId: 'sample-instance',
-      flowSlug: 'sample-flow',
+      instanceId: '1ae97e20-sample',
+      flowSlug: 'equipment-request',
       payload: {
-        step: 'review',
-        ...(variables.includes('result') ? { result: REJECTED } : {}),
-        ...(variables.includes('comment') ? { comment: 'Please add the missing attachment.' } : {}),
-        ...(variables.includes('reason') ? { reason: 'A sample reason.' } : {}),
-        ...(variables.includes('actor') ? { actor: 'user:sample' } : {}),
+        // An undo names no step.
+        ...(effect === UNDO_NOTIFICATION ? {} : { step: 'review' }),
+        ...(reads('result') ? { result: REJECTED } : {}),
+        ...(reads('comment') ? { comment: 'Please add the missing attachment.' } : {}),
+        ...(reads('reason') ? { reason: 'We agreed on it by phone.' } : {}),
+      },
+      facts: {
+        form: 'Equipment request',
+        starter: 'Sam Rivera',
+        ...(reads('actor') ? { actor: 'Lee Okafor' } : {}),
+        ...(reads('due') ? { dueAt: SAMPLE_DUE } : {}),
+        ...(reads('answers') ? { outcomes: ['approve', 'send_back'] } : {}),
+        ...(effect === WITHDRAW_CANCEL_NOTIFICATION ? { closed: 'cancelled' as const } : {}),
       },
     }
     const rendered = renderMail(sample, publicUrl)

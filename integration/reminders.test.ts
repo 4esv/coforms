@@ -38,6 +38,8 @@ const ADMIN_PASSWORD = 'reminders-admin-password'
 const REPO = join(import.meta.dirname, '..')
 const SLUG = `reminders-${RUN}`
 const STEP = 'wait'
+/** How a subject ends that names the step (SE-2). */
+const STEP_NAME = '(Wait)'
 const MINUTE = 60_000
 const REMINDER = 'send-reminder'
 const ESCALATION = 'send-escalation'
@@ -621,11 +623,14 @@ test('#248 SE-3 SE-4 the worker sends the reminder and the escalation once', asy
   const okaforToken = await passwordToken(config, okafor.email, okafor.password)
   const worker = startWorker()
   try {
-    const reminder = await waitForMail('the reminder email', (message) =>
-      message.Subject.includes(`reminder (${STEP})`)
+    const reminder = await waitForMail(
+      'the reminder email',
+      (message) => message.Subject.startsWith('Reminder: ') && message.Subject.endsWith(STEP_NAME)
     )
-    const escalation = await waitForMail('the escalation email', (message) =>
-      message.Subject.includes(`escalation (${STEP})`)
+    const escalation = await waitForMail(
+      'the escalation email',
+      (message) =>
+        message.Subject.startsWith('Past its deadline: ') && message.Subject.endsWith(STEP_NAME)
     )
 
     // The reminder and the escalation name the assignee, the step and the
@@ -636,7 +641,7 @@ test('#248 SE-3 SE-4 the worker sends the reminder and the escalation once', asy
         'the assignee receives it'
       ).toContain(ADMIN_EMAIL)
       const detail = await mailpitMessage(message.ID)
-      expect(detail.Text).toContain(`the ${STEP} step`)
+      expect(detail.Text).toContain('the Wait step')
       expect(detail.Text).toContain(linkOf(reminderId))
     }
 
@@ -694,8 +699,14 @@ test('#248 SE-3 SE-4 the worker sends the reminder and the escalation once', asy
   await delay(2_500)
   await second.stop()
   const subjects = (await mailpitMessages()).map((message) => message.Subject)
-  expect(subjects.filter((subject) => subject.includes(`reminder (${STEP})`))).toHaveLength(1)
-  expect(subjects.filter((subject) => subject.includes(`escalation (${STEP})`))).toHaveLength(1)
+  expect(
+    subjects.filter((subject) => subject.startsWith('Reminder: ') && subject.endsWith(STEP_NAME))
+  ).toHaveLength(1)
+  expect(
+    subjects.filter(
+      (subject) => subject.startsWith('Past its deadline: ') && subject.endsWith(STEP_NAME)
+    )
+  ).toHaveLength(1)
   expect(timersOf(reminderId).map((timer) => timer.firedAt !== null)).toEqual([true, true])
 })
 
@@ -788,10 +799,10 @@ test('#248 SE-5 I3 the cancelled instance sends no email and a rebuild keeps the
   // message carries the open instance's link, never the cancelled one.
   const link = linkOf(cancelledId)
   for (const message of await mailpitMessages()) {
-    if (!message.Subject.includes(`(${STEP})`)) continue
+    if (!message.Subject.endsWith(STEP_NAME)) continue
     // The submit's task-assigned email names the step too (SE-2); only a
     // reminder or an escalation would be a timer firing.
-    if (message.Subject.includes('task assigned')) continue
+    if (message.Subject.startsWith('Your turn: ')) continue
     const detail = await mailpitMessage(message.ID)
     expect(detail.Text, 'the cancelled instance sends no email').not.toContain(link)
   }

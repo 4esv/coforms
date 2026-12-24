@@ -488,7 +488,7 @@ test('#252 S08 I10 an empty group routes to the Unroutable queue and alerts the 
   try {
     const message = await waitFor('the unroutable email', async () => {
       const messages = await mailpitMessages()
-      return messages.find((candidate) => candidate.Subject.includes('task is unroutable'))
+      return messages.find((candidate) => candidate.Subject.startsWith('Nobody can act: '))
     })
     expect(
       message.To.map((to) => to.Address),
@@ -541,7 +541,9 @@ test('#252 SE-4 a group escalation adds its members at the firing and keeps the 
   try {
     await waitFor('the escalation email', async () => {
       const messages = await mailpitMessages()
-      return messages.find((candidate) => candidate.Subject.includes('escalation (review)'))
+      return messages.find((candidate) =>
+        /^Past its deadline: .*\(Review\)$/.test(candidate.Subject)
+      )
     })
     const addedInbox = await waitFor('the added member inbox', async () => {
       const items = await inbox(added.token, 'available')

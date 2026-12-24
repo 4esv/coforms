@@ -556,7 +556,7 @@ test('#242 S10 Lee takes over Ana’s registrar task after the idle period, is r
     const messages = await mailpitMessages()
     return messages.find(
       (candidate) =>
-        candidate.Subject.includes('task taken over (registrar)') &&
+        /^Taken over: .*\(Registrar\)$/.test(candidate.Subject) &&
         candidate.To.some((to) => to.Address === ana.email)
     )
   })
