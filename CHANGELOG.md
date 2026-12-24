@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- The browser edition (`tools/preview`): the whole server and the demo organization run inside a page that any static host serves, also under a path such as `/demo/`. What a visitor does stays in their browser across a reload and a newer build, or the page says that it does not. Three things to try set up the people and the pages, a phone swipes between two screens, and mail opens as the person it went to (#291, DE-4, ID-7).
 - Connectors: a holder of `org.connectors` configures an HTTP connector through one `config.connector.changed@1` operation, and each operation is `read` or `write`, `write` when it declares neither. The worker delivers a connector side effect with a timeout and an idempotency key, retries it with the same key, and records `connector.called@1` for each attempt. A secret lives in the installation configuration (`connectorSecrets`, `COFORMS_CONNECTOR_SECRETS`) with the one origin that may receive it, never on the log. The first administrator of a new installation holds `org.connectors` (#84, SE-6, I3, I7, I13, D4, ADR 0015).
 - A Home page: what needs you now, what you started with one small sheet per step, and your drafts. A form names its steps and who they are for before you fill it in, and the button that sends it names the next step (#290, VT-1, VT-2, S06, A4).
 - A demo server shows a "Demo" strip on every page and a switch that makes you another person on the page you are on (#290, ID-7).
