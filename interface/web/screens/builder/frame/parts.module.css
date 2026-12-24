@@ -1,0 +1,123 @@
+.split {
+  flex: 1;
+  display: flex;
+  min-block-size: 0;
+}
+
+.side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  background: var(--color-background-surface);
+}
+
+.middle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.inspector {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.inspectorHead {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.inspectorTitle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--spacing-1);
+}
+
+.note {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  font-weight: var(--font-weight-normal);
+}
+
+.inspectorBody {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-block-size: 0;
+  padding-block-end: var(--spacing-8);
+}
+
+.group {
+  padding: var(--spacing-3) var(--spacing-4);
+}
+
+.group + .group {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.groupTitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+  font-weight: var(--font-weight-semibold);
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding-block-start: var(--spacing-3);
+}
+
+.here {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.conflict {
+  padding: var(--spacing-3) var(--spacing-4) 0;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-3);
+  margin: 0;
+}
+
+.versions > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-inline-size: 0;
+}
+
+.versions dt {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.versions dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.versions dd:last-child {
+  margin-block-start: auto;
+}
