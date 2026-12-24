@@ -1,0 +1,45 @@
+build 0  14.25 kB
+interface/dist/assets/FieldsTab-CDPlB6wv.js                           50.38 kB │ gzip:  15.38 kB
+interface/dist/assets/index-0n2uo3lM.js                               76.60 kB │ gzip:  24.34 kB
+interface/dist/assets/library-BMcS290a.js                          1,799.76 kB │ gzip: 588.40 kB
+
+[32m✓ built in 756ms[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 0/?flow=conflict-disclosure
+  Contract review http://localhost:8090/?flow=contract-review
+  Facilities work request http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+eric 5f58ff77-09cd-4601-830d-65a0a9962e55 angela 01ffba4c-2596-44d1-874e-3afbce615709 monica 3e34fc47-14b3-4fb3-9f29-817ab63d52ef
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/forms/purchase-requisition/edit/workflow Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/forms/purchase-requisition/edit/workflow Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/forms/purchase-requisition/edit/workflow?view=table Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/forms/purchase-requisition/edit/workflow?view=table Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/forms/purchase-requisition/edit/test Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/forms/purchase-requisition/edit/test Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/forms/purchase-requisition/edit/versions Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/forms/purchase-requisition/edit/versions Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/forms/purchase-requisition/edit/workflow Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)
+amount now 8,000.00
+small: The request goes through 3 steps and starts with Department approval. Draft, submitted by you at Dec 24, 2026, 5:40 PM. // no change
+amount now 75,000.00
+large: The request goes through 5 steps and starts with Department approval. Draft, submitted by you at Dec 24, 2026, 5:41 PM. // Compared with the test before: also goes through Finance approval and Budget committee.
+console http://localhost:8090/forms/purchase-requisition/edit/versions?from=1&to=2 Applying inline style violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Vl/kHOsgXXVOoitwAJzC/UrsYDjtwG+Tw8C3Z9det8U='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'style-src' was not
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+file Quotations or price sheet
+Attach one quotation up to 10,000 and three quotations above 10,000. A purchase on a University contract needs the contract price sheet.
+price-sheet.pdf
+14 B
+Saved
+submitted http://localhost:8090/requests/34438e7f-9b20-4af5-b032-89682f165d73
+route [["request","completed"],["department_approval","unopened"],["procurement_review","not-reached"],["finance_approval","not-reached"],["budget_committee","not-reached"],["executive_approval","not-reached"],["purchase_order","not-reached"]]
+done
