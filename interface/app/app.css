@@ -2489,3 +2489,112 @@ a.sub-row:hover {
     min-height: 34px;
   }
 }
+
+/* ---- Signatures (FM-8) -------------------------------------------------- */
+
+.signature-pad,
+.signature,
+.signature figcaption {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.signature-modes,
+.signature-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.signature-tools {
+  justify-content: flex-end;
+}
+
+.signature-modes [aria-pressed="true"] {
+  color: var(--action);
+  background: var(--action-soft);
+  border-color: var(--action);
+}
+
+.signature-statement {
+  font-weight: 550;
+}
+
+.signature-draw {
+  max-width: 480px;
+}
+
+/* The line to sign on sits at three quarters, where a pen would find it. */
+.signature-surface {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 50% 76% / 88% 1px no-repeat var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.signature-drawing path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.signature-name {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+input.signature-name {
+  width: 100%;
+  max-width: 480px;
+  min-height: 60px;
+}
+
+.signature {
+  padding: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.signature > .signature-drawing {
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 3;
+}
+
+.signature figcaption {
+  gap: 2px;
+  padding-top: 8px;
+  font-size: var(--small);
+  border-top: 1px solid var(--line);
+}
+
+.signature-state {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--good);
+}
+
+.signature-state.warn {
+  color: var(--warn);
+}
+
+.signature-state .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}

@@ -65,13 +65,15 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
     if (carried.refusal !== undefined) fail(carried.refusal)
   }
   let touched = carried !== undefined
+  // A signature is no edit, and it moves to the next paint with the answers (FM-8).
+  const answered = (): Record<string, JsonValue> => ({ ...form.read(), ...form.marks() })
   form.form.addEventListener('input', () => {
     touched = true
   })
   let refused: unknown = carried?.refusal
   desk.work = () =>
-    touched || refused !== undefined
-      ? { step: stepKey, values: form.read(), comment: comment.value, refusal: refused }
+    touched || refused !== undefined || Object.keys(form.marks()).length > 0
+      ? { step: stepKey, values: answered(), comment: comment.value, refusal: refused }
       : undefined
 
   // The claim of a direct decision stands even when the decision is refused
@@ -99,7 +101,7 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
         payload: {
           version: claimed ? version : version + 1,
           outcome,
-          values: form.read(),
+          values: answered(),
           ...said,
         },
       })

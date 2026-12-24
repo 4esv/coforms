@@ -138,6 +138,7 @@ test('#181 the form model maps each FM-1 control to what the DOM needs', () => {
     user: 'person',
     static: 'static',
     repeating: 'repeating',
+    signature: 'signature',
   }
   for (const [control, kind] of Object.entries(kinds)) {
     expect(controlKind(control as Control), control).toBe(kind)

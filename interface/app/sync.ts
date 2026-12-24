@@ -348,7 +348,7 @@ export function localFirst(options: {
           type: INSTANCE_SUBMITTED,
           at: clock(),
           actor,
-          payload: { instanceId, version: draft.version, values: {} },
+          payload: { instanceId, version: draft.version, values: view.marks() },
         })
       })()
     },
