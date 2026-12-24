@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/step.decider-removed@1.json",
+  "title": "coforms step.decider-removed@1 event payload",
+  "description": "The payload of a step.decider-removed@1 event (#293, AS-7, ID-5, ADR 0017). A person who had to decide on a group step was deprovisioned and left its set of deciders. A decision they already made stands.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "step", "decider", "reason"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance (DX-1).",
+      "type": "string"
+    },
+    "step": {
+      "description": "The step whose set of deciders changed (WF-1).",
+      "type": "string"
+    },
+    "decider": {
+      "description": "The principal that left the set (ID-4).",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Why they left (A8).",
+      "type": "string",
+      "minLength": 1
+    },
+    "queue": {
+      "description": "The Unroutable queue, when too few people remain to meet the policy (I10); absent otherwise.",
+      "type": "string"
+    },
+    "outbox": {
+      "description": "The alert to the flow owner when the task became unroutable (I10, SE-2).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operation", "target", "payload"],
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

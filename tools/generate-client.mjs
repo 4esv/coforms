@@ -72,6 +72,7 @@ function declaration(name, schema) {
 // without properties becomes a JSON record.
 function typeOf(schema) {
   if (schema.$ref !== undefined) return refName(schema.$ref)
+  if (schema.oneOf !== undefined) return schema.oneOf.map(variantOf).join(' | ')
   switch (schema.type) {
     case 'string':
       return 'string'
@@ -94,6 +95,18 @@ function typeOf(schema) {
       }
       return 'Record<string, unknown>'
   }
+}
+
+// One alternative of a `oneOf` (#293): the literals of an enum, the fields of
+// a small object, or the type that the schema has anywhere else.
+function variantOf(schema) {
+  if (schema.enum !== undefined) return schema.enum.map((value) => `'${value}'`).join(' | ')
+  if (schema.type !== 'object' || schema.properties === undefined) return typeOf(schema)
+  const fields = Object.keys(schema.properties).map((key) => {
+    const optional = (schema.required ?? []).includes(key) ? '' : '?'
+    return `readonly ${key}${optional}: ${typeOf(schema.properties[key])}`
+  })
+  return `{ ${fields.join('; ')} }`
 }
 
 // The configuration surface and the two helpers that the operations share.
