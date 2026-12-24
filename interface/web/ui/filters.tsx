@@ -67,7 +67,9 @@ export function ViewTabs(props: {
           />
         ))}
       </TabList>
-      {props.end}
+      {props.end === undefined || props.end === null ? null : (
+        <span className={css.viewsEnd}>{props.end}</span>
+      )}
     </div>
   )
 }
@@ -214,6 +216,8 @@ function DaysDialog(props: {
 export function FilterBar(props: {
   readonly search: {
     readonly label: string
+    /** Shorter words inside the field, where the label is too long for it. */
+    readonly placeholder?: string
     readonly value: string
     readonly onChange: (text: string) => void
   }
@@ -320,30 +324,32 @@ export function FilterBar(props: {
   const behind = possible.filter((filter) => filter.more === true)
   return (
     <search ref={bar} className={css.bar}>
-      <div className={css.search}>
-        <SearchField {...props.search} size="sm" />
+      <div className={css.chips}>
+        <div className={css.search}>
+          <SearchField {...props.search} size="sm" />
+        </div>
+        {possible
+          .filter((filter) => filter.more !== true || filter.value !== '')
+          .map((filter) => control(filter, 'chip'))}
+        {props.extra}
+        {behind.length === 0 ? null : (
+          <Popover
+            label="More filters"
+            isOpen={more}
+            onOpenChange={setMore}
+            width={300}
+            padding={4}
+            content={
+              <div className={css.more}>{behind.map((filter) => control(filter, 'field'))}</div>
+            }
+          >
+            <Button label="More filters" size="sm" variant="secondary" data-more-filters="" />
+          </Popover>
+        )}
+        {set === 0 && props.search.value === '' ? null : (
+          <Button label="Clear" size="sm" variant="ghost" onClick={props.onClear} />
+        )}
       </div>
-      {possible
-        .filter((filter) => filter.more !== true || filter.value !== '')
-        .map((filter) => control(filter, 'chip'))}
-      {props.extra}
-      {behind.length === 0 ? null : (
-        <Popover
-          label="More filters"
-          isOpen={more}
-          onOpenChange={setMore}
-          width={300}
-          padding={4}
-          content={
-            <div className={css.more}>{behind.map((filter) => control(filter, 'field'))}</div>
-          }
-        >
-          <Button label="More filters" size="sm" variant="secondary" data-more-filters="" />
-        </Popover>
-      )}
-      {set === 0 && props.search.value === '' ? null : (
-        <Button label="Clear" size="sm" variant="ghost" onClick={props.onClear} />
-      )}
       <span className={css.end}>{props.end}</span>
     </search>
   )
@@ -354,6 +360,7 @@ function SearchField(props: {
   readonly size: 'sm' | 'md'
   /** It has the focus when it comes, because somebody asked for it. */
   readonly focused?: boolean
+  readonly placeholder?: string
   readonly label: string
   readonly value: string
   readonly onChange: (text: string) => void
@@ -390,7 +397,7 @@ function SearchField(props: {
       type="search"
       label={props.label}
       isLabelHidden
-      placeholder={props.size === 'md' ? 'Search' : props.label}
+      placeholder={props.size === 'md' ? 'Search' : (props.placeholder ?? props.label)}
       size={props.size}
       startIcon="search"
       hasClear

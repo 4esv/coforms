@@ -1,10 +1,18 @@
 .bar {
   flex: none;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--spacing-2);
   padding: var(--spacing-2) var(--gutter, var(--spacing-6));
+}
+
+/* What does not fit goes to a second line; what changes the table stays at the end of the first. */
+.chips {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  min-inline-size: 0;
 }
 
 /* One line around every control of the page, as around the search above it. */
@@ -49,13 +57,20 @@
   min-inline-size: 0;
 }
 
+.viewsEnd {
+  flex: none;
+  display: flex;
+  gap: var(--spacing-2);
+  margin-inline-start: auto;
+}
+
 .viewPhone {
   padding-block-end: var(--spacing-2);
 }
 
 @media (width < 768px) {
   .bar {
-    flex-wrap: nowrap;
+    align-items: center;
     padding-block: 0 var(--spacing-3);
   }
 

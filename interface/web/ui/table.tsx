@@ -64,6 +64,8 @@ export interface DataColumn<T> {
   readonly label: string
   readonly cell: (row: T) => ReactNode
   readonly width: ColumnWidth
+  /** The room that the flexible column wants before another one leaves; its `minWidth` is the least. */
+  readonly wants?: number
   readonly align?: 'start' | 'end'
   /** The name of this order on the server; absent where it cannot sort by it. */
   readonly sort?: string
@@ -261,11 +263,13 @@ export function TableOptions<T>(props: {
 
 const least = (column: DataColumn<never>, widths: Readonly<Record<string, number>>): number =>
   widths[column.key] ??
-  (column.width.type === 'pixel' ? column.width.value : (column.width.minWidth ?? 120))
+  (column.width.type === 'pixel'
+    ? column.width.value
+    : (column.wants ?? column.width.minWidth ?? 120))
 
 /** The columns that leave a room of so many pixels, the least important first. */
 export function columnsThatLeave(
-  columns: readonly Pick<DataColumn<never>, 'key' | 'width' | 'leaves'>[],
+  columns: readonly Pick<DataColumn<never>, 'key' | 'width' | 'leaves' | 'wants'>[],
   room: number,
   widths: Readonly<Record<string, number>> = {},
   kept: ReadonlySet<string> = new Set()
@@ -335,7 +339,8 @@ export interface DataTableProps<T extends object> {
 /** A click on a control inside a row is that control's, never the row's. */
 const CONTROLS =
   'a, button, input, label, select, textarea, [role=menu], [role=menuitem], [role=separator], dialog'
-const SELECT_WIDTH = 40
+/** The checkbox begins where the title of the page does. */
+const SELECT_WIDTH = 44
 const LEAST_WIDTH = 64
 
 /** How wide an element is, as it changes. */
@@ -515,6 +520,10 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
                 },
               },
             },
+      transformColumns: (all) =>
+        all.map((column, index) =>
+          index === 0 && onSelect !== undefined ? { ...column, width: pixel(SELECT_WIDTH) } : column
+        ),
       transformBodyRow: (row, item) => ({
         ...row,
         htmlProps: {
@@ -536,7 +545,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
         },
       }),
     }),
-    [rowKey, previewed, onPreview]
+    [rowKey, previewed, onPreview, onSelect]
   )
 
   // The keyboard moves the focus itself, from the link of one row to the next,
@@ -770,6 +779,7 @@ export function SelectionBar(props: {
   readonly onClear: () => void
   readonly children: ReactNode
 }): ReactNode {
+  const phone = usePhone()
   return (
     <div className={css.selection} role="toolbar" aria-label="Actions on the selected rows">
       <span className={css.selected} data-selected={props.count}>
@@ -777,7 +787,16 @@ export function SelectionBar(props: {
       </span>
       {props.children}
       <span className={css.pages}>
-        <Button label="Clear selection" size="sm" variant="ghost" onClick={props.onClear} />
+        {phone ? (
+          <IconButton
+            label="Clear selection"
+            variant="ghost"
+            icon={<Icon icon="close" size="sm" />}
+            onClick={props.onClear}
+          />
+        ) : (
+          <Button label="Clear selection" size="sm" variant="ghost" onClick={props.onClear} />
+        )}
       </span>
     </div>
   )
