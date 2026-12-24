@@ -2507,7 +2507,7 @@ a.sub-row:hover {
 }
 
 .signature-tools {
-  justify-content: flex-end;
+  margin-left: auto;
 }
 
 .signature-modes [aria-pressed="true"] {
@@ -2516,11 +2516,12 @@ a.sub-row:hover {
   border-color: var(--action);
 }
 
-.signature-statement {
+.signature figcaption .signature-statement {
   font-weight: 550;
 }
 
-.signature-draw {
+.signature-draw,
+.signature-modes {
   max-width: 480px;
 }
 

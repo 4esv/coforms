@@ -210,7 +210,10 @@ export async function render(ctx: PageContext): Promise<void> {
   await paint()
 }
 
-/** Run now when no control of the page has the focus, else after it loses it (A4, RT-3). */
+/**
+ * Run now when no control of the page has the focus and no signature waits to
+ * be sent, else after that (A4, RT-3, FM-8).
+ */
 function whenIdle(host: HTMLElement, run: () => void): void {
   const active = document.activeElement
   if (
@@ -218,7 +221,12 @@ function whenIdle(host: HTMLElement, run: () => void): void {
     host.contains(active) &&
     active.matches('input, textarea, select')
   ) {
-    active.addEventListener('focusout', () => run(), { once: true })
+    active.addEventListener('focusout', () => whenIdle(host, run), { once: true })
+    return
+  }
+  const signature = host.querySelector('[data-unsent]')
+  if (signature !== null) {
+    signature.addEventListener('unsent', () => run(), { once: true })
     return
   }
   run()
