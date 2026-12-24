@@ -33,6 +33,7 @@ import {
 import type { Pool } from 'pg'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
+import { STEP_DECIDED } from '../engine/decide.js'
 import { type FlowDefinition, type FlowStep, type JsonValue, parse } from '../engine/definition.js'
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
 import { dryRun } from '../engine/dryrun.js'
@@ -50,6 +51,7 @@ import {
 } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
 import {
+  type InstanceView,
   instanceOf,
   type ProjectedInstance,
   readInstance,
@@ -57,12 +59,7 @@ import {
 } from '../engine/instances.js'
 import { readableLog } from '../engine/logRead.js'
 import { definitionByHash, mergeDefinitions } from '../engine/merge.js'
-import {
-  createOperation,
-  type Log,
-  type Operation,
-  type OperationDeps,
-} from '../engine/operation.js'
+import { createOperation, type Log, type OperationDeps } from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
@@ -78,6 +75,7 @@ import { readConnectors } from './connectors.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
   appendOperation,
+  basisOf,
   clearedSeedIds,
   createBrowserSession,
   createOidcAttempt,
@@ -89,6 +87,7 @@ import {
   type InboxTab,
   isClearedSeedRecord,
   listFlowSummaries,
+  listPrincipals,
   type Principal,
   principalById,
   readEventByOperation,
@@ -101,6 +100,7 @@ import {
   requeueMail,
   revokeSession,
   type SessionRow,
+  StaleBasis,
   sessionById,
   takeOidcAttempt,
   touchSession,
@@ -156,7 +156,7 @@ const FLOW_READ_SCOPES = ['flow.read', 'flow.edit', 'flow.build', 'instance.star
 
 /**
  * The intents whose resolution routes a step and so reads the directory
- * (AS-1, AS-4): a submit, a completion and a send back resolve the entered
+ * (AS-1, AS-4): a submit, a completion, a decision and a send back resolve the entered
  * step's targets; a start resolves the starter only.
  */
 const ROUTING_INTENTS: ReadonlySet<string> = new Set([
@@ -164,7 +164,11 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
   STEP_COMPLETED,
   STEP_SENT_BACK,
   STEP_CLAIMED,
+  STEP_DECIDED,
 ])
+
+/** How often one request decides again after another action on the instance landed first (I5). */
+const MAX_APPEND_ATTEMPTS = 25
 
 /** The running HTTP server and the way to drain it (DE-3). */
 /** The public client of the realm that the CLI signs in with (#258, DX-3): deploy/keycloak/realms. */
@@ -451,7 +455,10 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (user !== undefined) await disableDirectoryUser(config, id)
     try {
       return c.json(
-        await deprovisionPrincipal(pool, id, Date.now(), { actor: auth.principal.id, grants })
+        await deprovisionPrincipal(pool, config, id, Date.now(), {
+          actor: auth.principal.id,
+          grants,
+        })
       )
     } catch (error) {
       if (error instanceof DeprovisionRefused) return c.json({ error: error.message }, 403)
@@ -1164,11 +1171,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // close marker and the closer, and the server adds the window so the page
     // knows when the Undo control stops being offered.
     const undoHours = published.definition.undoHours ?? DEFAULT_UNDO_HOURS
-    return c.json(
-      view.closedAt === undefined
-        ? view
-        : { ...view, undoUntil: view.closedAt + undoHours * HOUR_MS }
-    )
+    return c.json({
+      ...view,
+      ...(view.closedAt === undefined ? {} : { undoUntil: view.closedAt + undoHours * HOUR_MS }),
+      names: await displayNames(pool, view),
+    })
   })
 
   // Issue OU-1, FM-3, VT-2, VT-5, I4, I8, I12, I13, ADR 0009: the instance
@@ -1449,6 +1456,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         state: inboxState(row.taskState, row.instanceStatus),
         ...(row.holder === null ? {} : { holder: row.holder }),
         ...(row.dueAt === null ? {} : { dueAt: row.dueAt }),
+        ...(row.required === null ? {} : { required: row.required }),
+        ...(row.approvals === null ? {} : { approvals: row.approvals }),
         lastActivityAt: row.lastActivityAt,
       })
     }
@@ -1505,7 +1514,7 @@ async function serveOperation(
     const applied = await readEventByOperation(pool, body.id)
     if (applied !== undefined) return c.json(applied, 201)
   }
-  const log = await readLog(pool)
+  let log = await readLog(pool)
   // The directory is read once per request (AS-4, #252), and only for an
   // intent that routes a step or claims one (#267): the team projection and
   // the Keycloak groups, so every resolution in this request reads one
@@ -1534,24 +1543,47 @@ async function serveOperation(
     user: auth.principal.id,
     instanceId: read?.instanceId,
   })
-  const resolved = resolveClientOperation(
-    {
-      sources,
-      log,
-      principal: auth.principal,
-      grants: grantsFor(log, auth.principal),
-      resolver: (starter, data) => resolverFor(starter, data, teamMembers, groupMembers, directory),
-      now: () => Date.now(),
-    },
-    body
-  )
-  if ('error' in resolved) {
-    return c.json(
-      { error: resolved.error, ...('errors' in resolved ? { errors: resolved.errors } : {}) },
-      resolved.status
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
+  // The append lands only on the state the engine decided on (I5, ADR 0017).
+  // When another action on the instance landed first, the engine decides
+  // again: two decisions on a group step both land, and a second claim is
+  // refused as stale. Each round appends one of the competing operations.
+  for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      log = await readLog(pool)
+      const landed = log.find((event) => event.operationId === body.id)
+      if (landed !== undefined) return c.json(landed, 201)
+    }
+    const resolved = resolveClientOperation(
+      {
+        sources,
+        log,
+        principal: auth.principal,
+        grants: grantsFor(log, auth.principal),
+        resolver: (starter, data) =>
+          resolverFor(starter, data, teamMembers, groupMembers, directory),
+        now: () => Date.now(),
+      },
+      body
     )
+    if ('error' in resolved) {
+      return c.json(
+        { error: resolved.error, ...('errors' in resolved ? { errors: resolved.errors } : {}) },
+        resolved.status
+      )
+    }
+    try {
+      await appendOperation(pool, resolved.operation, basisOf(log, acted))
+    } catch (error) {
+      if (error instanceof StaleBasis) continue
+      throw error
+    }
+    const event = await readEventByOperation(pool, resolved.operation.id)
+    if (event === undefined) throw new Error('the appended event is missing from the log (I4)')
+    return c.json(event, 201)
   }
-  return appendAndAnswer(c, pool, resolved.operation)
+  return c.json({ error: 'the instance keeps changing, refresh and retry' }, 409)
 }
 
 /** The step whose form an intent captures, and the instance it acts on. */
@@ -1577,14 +1609,6 @@ function formOf(
       ? steps?.[0]
       : steps?.find((candidate) => candidate.key === instance.currentStep)
   return { step, instanceId }
-}
-
-/** Append one resolved operation and answer the event that the log holds (I1, I4). */
-async function appendAndAnswer(c: Context, pool: Pool, operation: Operation) {
-  await appendOperation(pool, operation)
-  const event = await readEventByOperation(pool, operation.id)
-  if (event === undefined) throw new Error('the appended event is missing from the log (I4)')
-  return c.json(event, 201)
 }
 
 /**
@@ -1670,6 +1694,32 @@ function _stringValue(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
+/**
+ * The display names of the principals a read names (ID-4, VT-3), from the
+ * profile cache: the status and tracker holders, the deciders of each group
+ * step (AS-7), the note authors, the closer and the actor of an undoable
+ * action. A principal the cache does not hold is absent.
+ */
+async function displayNames(pool: Pool, view: InstanceView): Promise<Record<string, string>> {
+  const named = new Set<string | undefined>([
+    view.status.holder,
+    view.closedBy,
+    view.undoable?.actor,
+    ...view.notes.map((note) => note.actor),
+    ...view.tracker.flatMap((step) => [
+      step.holder,
+      ...(step.decisions ?? []).map((decision) => decision.actor),
+      ...(step.pending ?? []),
+    ]),
+  ])
+  const known = await listPrincipals(pool)
+  return Object.fromEntries(
+    known
+      .filter((principal) => named.has(principal.id))
+      .map((principal) => [principal.id, principal.displayName])
+  )
+}
+
 /** One inbox item as the API returns it (VT-1, VT-2, S14). */
 type InboxItem = {
   readonly instanceId: string
@@ -1679,6 +1729,9 @@ type InboxItem = {
   readonly holder?: string
   /** The deadline of the task, from its escalation timer (VT-1, VT-2, SE-4); absent when the step sets none. */
   readonly dueAt?: number
+  /** How many approvals a group step needs and has (AS-7); absent on any other step. */
+  readonly required?: number
+  readonly approvals?: number
   readonly lastActivityAt: number
 }
 

@@ -16,6 +16,7 @@ import { Client, escapeIdentifier, Pool, type PoolClient } from 'pg'
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import type { Grant } from '../engine/authorize.js'
 import type { BoardInstance } from '../engine/board.js'
+import { DECIDER_REMOVED, STEP_DECIDED } from '../engine/decide.js'
 import {
   DEFINITION_CHANGED,
   type FlowDefinition,
@@ -24,21 +25,35 @@ import {
 } from '../engine/definition.js'
 import { DEFINITION_PUBLISHED, FLOW_TITLE, type Flow, publishedByHash } from '../engine/flow.js'
 import { GRANT_CHANGE_TYPE, grantsOf } from '../engine/grants.js'
+import {
+  approvalsOf,
+  currentRound,
+  groupCompletionOf,
+  pendingOf,
+  requiredOf,
+} from '../engine/group.js'
 import type { Assignee } from '../engine/instance.js'
 import { contentHash, mergeAssignees } from '../engine/instance.js'
 import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
-import type { Event, Operation } from '../engine/operation.js'
-import { outboxOfEvent } from '../engine/outbox.js'
+import type { Event, Log, Operation } from '../engine/operation.js'
+import { type OutboxEntry, outboxOfEvent } from '../engine/outbox.js'
 import {
   assigneesAddedBy,
   escalationAddsOfEvent,
   escalationAssigneesOfEvent,
   MINUTE_MS,
   TIMER_FIRED,
+  timerEntriesFor,
 } from '../engine/reminders.js'
 import { UNROUTABLE_QUEUE } from '../engine/routing.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
-import { DRAFT_EDITED, INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
+import {
+  assignmentEmails,
+  DRAFT_EDITED,
+  EMAIL_CONNECTOR,
+  INSTANCE_STARTED,
+  INSTANCE_SUBMITTED,
+} from '../engine/submission.js'
 import { STEP_TAKEN_OVER } from '../engine/takeover.js'
 import { TEAM_CHANGE_TYPE, teamMembership } from '../engine/teams.js'
 import { trackerOf } from '../engine/tracker.js'
@@ -50,6 +65,7 @@ import {
   cancelStepTimers,
   scheduleNextReminder,
   scheduleStepTimers,
+  timerEntry,
   timerFiredOperation,
   timerRecipient,
 } from './timers.js'
@@ -99,6 +115,9 @@ export type InboxRow = {
   readonly instanceStatus: string
   readonly holder: string | null
   readonly dueAt: number | null
+  /** How many approvals a group step needs and has (AS-7); null on any other step. */
+  readonly required: number | null
+  readonly approvals: number | null
   readonly lastActivityAt: number
 }
 
@@ -116,6 +135,25 @@ export type SessionRow = {
 
 /** The result of appending one operation: whether it was new, and its sequence. */
 export type AppendResult = { readonly inserted: boolean; readonly seq: number | null }
+
+/**
+ * What an operation was decided on (I5, ADR 0017): each instance it acts on,
+ * and the newest event of that instance the engine read.
+ */
+export type AppendBasis = ReadonlyMap<string, number>
+
+/** An instance moved on after the engine decided, so nothing was appended (I5): read the log and decide again. */
+export class StaleBasis extends Error {}
+
+/** The basis of an operation on some instances, from the log the engine decided on. */
+export function basisOf(log: Log, instanceIds: readonly string[]): AppendBasis {
+  return new Map(
+    instanceIds.map((id) => [
+      id,
+      log.findLast((event) => event.payload.instanceId === id)?.seq ?? 0,
+    ])
+  )
+}
 
 /** The event that records a seed profile clear (DE-4, I14). It is internal: no interface reads it. */
 export const SEED_CLEARED_TYPE = 'seed.cleared@1'
@@ -234,15 +272,44 @@ export async function migrationStatus(
  * transaction (I2). A second append of the same operation ID writes nothing
  * (I1). The event keeps the operation's ID, time and actor (I4, I14).
  */
-export async function appendOperation(pool: Pool, operation: Operation): Promise<AppendResult> {
+export async function appendOperation(
+  pool: Pool,
+  operation: Operation,
+  basis?: AppendBasis
+): Promise<AppendResult> {
+  const [result] = await appendOperations(pool, [operation], basis)
+  if (result === undefined) throw new Error('events: the append answered nothing')
+  return result
+}
+
+/**
+ * Append several operations in one transaction, in order (I2, I4, #267): a
+ * deprovision releases every held task and records the account together, so
+ * a crash leaves either all of them or none on the log. Each operation keeps
+ * its own id, so a second append of the same ids writes nothing (I1). With a
+ * basis, an instance that has a newer event throws `StaleBasis` and nothing is
+ * appended (I5).
+ */
+export async function appendOperations(
+  pool: Pool,
+  operations: readonly Operation[],
+  basis: AppendBasis = new Map()
+): Promise<readonly AppendResult[]> {
   const client = await pool.connect()
   try {
     await client.query('begin')
-    const result = await appendOperationIn(client, operation)
+    await assertBasis(client, basis)
+    const results: AppendResult[] = []
+    for (const operation of operations) results.push(await appendOperationIn(client, operation))
     await client.query('commit')
-    return result
+    return results
   } catch (error) {
     await client.query('rollback')
+    // Two appends that PostgreSQL found waiting for each other: one goes on,
+    // and this one starts again.
+    if (basis.size > 0 && (error as { code?: string }).code === '40P01') {
+      throw new StaleBasis('the append met another one, retry')
+    }
     throw error
   } finally {
     client.release()
@@ -250,27 +317,19 @@ export async function appendOperation(pool: Pool, operation: Operation): Promise
 }
 
 /**
- * Append several operations in one transaction, in order (I2, I4, #267): a
- * deprovision releases every held task and records the account together, so
- * a crash leaves either all of them or none on the log. Each operation keeps
- * its own id, so a second append of the same ids writes nothing (I1).
+ * Check that no instance moved on since the engine decided (I5). The row lock
+ * lasts for this append, which updates the row anyway; no person holds it.
  */
-export async function appendOperations(
-  pool: Pool,
-  operations: readonly Operation[]
-): Promise<readonly AppendResult[]> {
-  const client = await pool.connect()
-  try {
-    await client.query('begin')
-    const results: AppendResult[] = []
-    for (const operation of operations) results.push(await appendOperationIn(client, operation))
-    await client.query('commit')
-    return results
-  } catch (error) {
-    await client.query('rollback')
-    throw error
-  } finally {
-    client.release()
+async function assertBasis(client: PoolClient, basis: AppendBasis): Promise<void> {
+  for (const [instanceId, seq] of [...basis].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    await client.query('select id from instances where id = $1 for update', [instanceId])
+    const newer = await client.query(
+      `select 1 from events where payload->>'instanceId' = $1 and seq > $2 limit 1`,
+      [instanceId, seq]
+    )
+    if (newer.rows.length > 0) {
+      throw new StaleBasis(`the instance ${instanceId} changed, read it again`)
+    }
   }
 }
 
@@ -361,7 +420,8 @@ export async function fireDueTimers(
         step: row.step,
         payload: row.payload,
       }
-      await appendOperationIn(client, timerFiredOperation(timer, now, added))
+      const outbox = await timerEmails(client, row, timerEntry(timer), added)
+      await appendOperationIn(client, timerFiredOperation(timer, now, added, outbox))
     }
     await client.query('commit')
     return due.rows.length
@@ -371,6 +431,32 @@ export async function fireDueTimers(
   } finally {
     client.release()
   }
+}
+
+/**
+ * The emails of one timer (SE-3, SE-4). On a group step each person it waits
+ * for at this moment gets their own, and the people an escalation adds get
+ * the assignment (AS-7); on any other step it is the one entry.
+ */
+async function timerEmails(
+  client: PoolClient,
+  task: { readonly instance_id: string; readonly step: string },
+  entry: OutboxEntry,
+  added: readonly Assignee[]
+): Promise<readonly OutboxEntry[]> {
+  const result = await client.query<{
+    completion: { pending: readonly string[]; deciders: readonly string[] } | null
+  }>('select completion from tasks where instance_id = $1 and step = $2', [
+    task.instance_id,
+    task.step,
+  ])
+  const round = result.rows[0]?.completion
+  if (round === null || round === undefined) return [entry]
+  const joining = added.map((assignee) => ({
+    ...assignee,
+    members: assignee.members.filter((member) => !round.deciders.includes(member)),
+  }))
+  return [...timerEntriesFor(entry, round.pending), ...assignmentEmails(joining)]
 }
 
 /**
@@ -843,11 +929,14 @@ export async function readInboxRows(
     query = `select t.instance_id, i.flow_slug, t.step, t.state as task_state,
                     i.status as instance_status, t.holder,
                     ${dueAt} as due_at,
+                    (t.completion->>'required')::int as required,
+                    (t.completion->>'approvals')::int as approvals,
                     ${lastActivity} as last_activity_at
              from tasks t
              join instances i on i.id = t.instance_id
              where t.state = 'available'
                and t.holder is null
+               and t.completion is null
                and i.current_step = t.step
                and ${open}
                and exists (
@@ -860,6 +949,8 @@ export async function readInboxRows(
     query = `select i.id as instance_id, i.flow_slug, i.current_step as step,
                     t.state as task_state, i.status as instance_status, t.holder,
                     ${dueAt} as due_at,
+                    (t.completion->>'required')::int as required,
+                    (t.completion->>'approvals')::int as approvals,
                     ${lastActivity} as last_activity_at
              from instances i
              left join tasks t on t.instance_id = i.id and t.step = i.current_step
@@ -868,13 +959,16 @@ export async function readInboxRows(
              order by last_activity_at desc, i.id asc`
     values = [actor]
   } else {
+    // A task the principal holds, or a group step that waits for their decision (AS-7).
     query = `select t.instance_id, i.flow_slug, t.step, t.state as task_state,
                     i.status as instance_status, t.holder,
                     ${dueAt} as due_at,
+                    (t.completion->>'required')::int as required,
+                    (t.completion->>'approvals')::int as approvals,
                     ${lastActivity} as last_activity_at
              from tasks t
              join instances i on i.id = t.instance_id
-             where t.holder = $1
+             where (t.holder = $1 or t.completion->'pending' ? $1)
                and i.current_step = t.step
                and ${open}
              order by last_activity_at desc, t.instance_id asc`
@@ -888,6 +982,8 @@ export async function readInboxRows(
     instance_status: string
     holder: string | null
     due_at: string | null
+    required: number | null
+    approvals: number | null
     last_activity_at: string
   }>(query, values)
   return result.rows.map((row) => ({
@@ -898,6 +994,8 @@ export async function readInboxRows(
     instanceStatus: row.instance_status,
     holder: row.holder,
     dueAt: row.due_at === null ? null : Number(row.due_at),
+    required: row.required ?? null,
+    approvals: row.approvals ?? null,
     lastActivityAt: Number(row.last_activity_at),
   }))
 }
@@ -1283,13 +1381,19 @@ export async function listPrincipals(pool: Pool): Promise<readonly Principal[]> 
 }
 
 /**
- * The ids of the instances whose open task one principal holds (ID-5, #267),
- * from the instance projection, in id order. A deprovision releases each of
- * them through the engine, which reads the instance back from the log.
+ * The ids of the instances whose open task one principal holds, or whose open
+ * group step they decide on (ID-5, AS-7, #267), from the projections, in id
+ * order. A deprovision takes the person out of each through the engine, which
+ * reads the instance back from the log.
  */
 export async function instancesHeldBy(pool: Pool, principal: string): Promise<readonly string[]> {
   const result = await pool.query<{ id: string }>(
-    'select id from instances where holder = $1 order by id',
+    `select i.id from instances i
+     where i.holder = $1
+        or exists (select 1 from tasks t
+                   where t.instance_id = i.id and t.step = i.current_step
+                     and t.completion->'deciders' ? $1)
+     order by i.id`,
     [principal]
   )
   return result.rows.map((row) => row.id)
@@ -1518,6 +1622,101 @@ async function restoreOutboxDelivery(
  * outbox row in the same transaction (I2, I4).
  */
 async function projectEvent(client: PoolClient, event: Event): Promise<void> {
+  await projectRows(client, event)
+  if (ROUND_TYPES.has(event.type)) await projectRound(client, event)
+}
+
+/** The events that can open, change or restore the round of a group step (AS-7). */
+const ROUND_TYPES: ReadonlySet<string> = new Set([
+  INSTANCE_SUBMITTED,
+  STEP_COMPLETED,
+  STEP_SENT_BACK,
+  STEP_DECIDED,
+  DECIDER_REMOVED,
+  TASK_REASSIGNED,
+  TIMER_FIRED,
+  INSTANCE_UNDONE,
+  EVENT_UNDONE,
+])
+
+/**
+ * Project the open round of a group step (AS-7, I4). The engine folds it from
+ * the instance's own events, so the row, a read and a rebuild agree. Nothing
+ * happens when the current step takes one person.
+ */
+async function projectRound(client: PoolClient, event: Event): Promise<void> {
+  const instanceId = event.payload.instanceId
+  if (typeof instanceId !== 'string') return
+  const current = await client.query<{ current_step: string | null }>(
+    'select current_step from instances where id = $1',
+    [instanceId]
+  )
+  const step = current.rows[0]?.current_step
+  if (step === null || step === undefined) return
+  if (groupCompletionOf(await stepOfInstance(client, instanceId, step)) === undefined) return
+  const instance = instanceOf(await readInstanceLog(client, instanceId, event.seq), instanceId)
+  const round = instance === undefined ? undefined : currentRound(instance)
+  if (instance === undefined || round === undefined) return
+  await client.query(
+    `update instances set holder = null, status = $2, queue = $3, version = $4, seq = $5
+     where id = $1`,
+    [instanceId, instanceStatus(instance), instance.queue ?? null, instance.version ?? 0, event.seq]
+  )
+  await client.query(
+    `update tasks
+     set holder = null, state = $3, assignees = $4::jsonb, queue = $5, completion = $6::jsonb,
+         last_activity_at = case when $7 then last_activity_at else $8 end, seq = $9
+     where instance_id = $1 and step = $2`,
+    [
+      instanceId,
+      step,
+      round.decisions.length === 0 ? 'available' : 'opened',
+      JSON.stringify(instance.assignees.filter((assignee) => assignee.step === step)),
+      instance.queue ?? null,
+      JSON.stringify({
+        required: requiredOf(round),
+        approvals: approvalsOf(round),
+        deciders: round.deciders,
+        pending: pendingOf(round),
+      }),
+      event.type === TIMER_FIRED,
+      event.at,
+      event.seq,
+    ]
+  )
+}
+
+/** The events that the engine folds one instance from (I4): its own, the publications and the teams. */
+async function readInstanceLog(
+  client: PoolClient,
+  instanceId: string,
+  upTo: number
+): Promise<readonly Event[]> {
+  const result = await client.query<{
+    seq: string
+    operation_id: string
+    type: string
+    at: string
+    actor: string | null
+    payload: Record<string, unknown>
+  }>(
+    `select seq, operation_id, type, at, actor, payload from events
+     where seq <= $1 and (payload->>'instanceId' = $2 or type = any($3::text[]))
+     order by seq`,
+    [upTo, instanceId, [DEFINITION_PUBLISHED, TEAM_CHANGE_TYPE]]
+  )
+  return result.rows.map((row) => ({
+    seq: Number(row.seq),
+    operationId: row.operation_id,
+    type: row.type,
+    at: Number(row.at),
+    actor: row.actor ?? undefined,
+    payload: row.payload,
+  }))
+}
+
+/** Project the rows that one event type changes; projectRound corrects them for a group step. */
+async function projectRows(client: PoolClient, event: Event): Promise<void> {
   await projectOutbox(client, event)
   if (event.type === DEFINITION_CHANGED) {
     const change = readDefinitionChange(event)
@@ -1763,7 +1962,7 @@ async function projectEvent(client: PoolClient, event: Event): Promise<void> {
       ]
     )
     await client.query(
-      `update tasks set state = 'completed', last_activity_at = $3, seq = $4
+      `update tasks set state = 'completed', completion = null, last_activity_at = $3, seq = $4
        where instance_id = $1 and step = $2`,
       [completion.instanceId, completion.step, event.at, event.seq]
     )
@@ -1941,7 +2140,7 @@ async function projectEvent(client: PoolClient, event: Event): Promise<void> {
     // longer open, so it leaves the inbox without deleting a row (I4).
     await client.query(
       `update tasks
-       set holder = null, state = 'sent-back', last_activity_at = $3, seq = $4
+       set holder = null, state = 'sent-back', completion = null, last_activity_at = $3, seq = $4
        where instance_id = $1 and step = $2`,
       [sentBack.instanceId, sentBack.from, event.at, event.seq]
     )
@@ -2077,8 +2276,15 @@ async function projectEvent(client: PoolClient, event: Event): Promise<void> {
     // I4): the projection folds the instance again from the log up to this
     // event, with the undone action folded out, and writes the instance row,
     // the task rows from the tracker, and the timers of the restored step.
+    // An undone decision leaves its step open, so its timers run on and
+    // projectRound does the rest (AS-7).
     const instanceId = event.payload.instanceId
-    if (typeof instanceId === 'string') await reprojectInstance(client, instanceId, event)
+    const undone = await client.query<{ type: string }>('select type from events where seq = $1', [
+      event.payload.eventId,
+    ])
+    if (typeof instanceId === 'string' && undone.rows[0]?.type !== STEP_DECIDED) {
+      await reprojectInstance(client, instanceId, event)
+    }
     return
   }
   if (event.type === TIMER_FIRED) {
