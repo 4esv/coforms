@@ -43,7 +43,17 @@ async function approve({ people, first, as }: Cast): Promise<readonly Scene[] | 
   const open = items
     .filter((row) => row.state === 'waiting' && known.has(row.starter?.id ?? ''))
     .sort((a, b) => rank(a) - rank(b))
-  for (const row of open) {
+  // A small sum ends with the manager. The largest one goes on to somebody, who gets a mail.
+  const best = open.filter((row) => rank(row) === rank(open[0]))
+  const sums = new Map<Row, number>()
+  for (const row of best.slice(0, 6)) {
+    const { values } = (await read(`/api/v1/instances/${row.id}`)) as {
+      values?: { total?: unknown }
+    }
+    sums.set(row, Number(values?.total ?? 0))
+  }
+  best.sort((a, b) => (sums.get(b) ?? 0) - (sums.get(a) ?? 0))
+  for (const row of [...best, ...open]) {
     const decider =
       row.assignees.find((each) => each.id === first.id) ??
       row.assignees.find((each) => known.has(each.id))
