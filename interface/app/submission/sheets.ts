@@ -17,6 +17,7 @@ import {
 } from '../format.js'
 import { when } from '../parts.js'
 import { actorName, sentence } from '../timeline.js'
+import { signaturesOf } from '../signature.js'
 import { avatar, type Child, h, icon, ply, relativeTime } from '../ui.js'
 import type { Desk, Facts } from './desk.js'
 import { endingOf } from './outcomes.js'
@@ -146,7 +147,8 @@ function finished(desk: Desk, facts: Facts, step: TrackerStep, index: number): H
       'div',
       { class: 'sheet-more' },
       facing.length === 0 ? null : h('p', { class: 'sheet-times' }, facing),
-      group === undefined ? null : deciders(facts, group, now)
+      group === undefined ? null : deciders(facts, group, now),
+      signaturesOf(facts.view, step.key, names)
     )
   )
 }
@@ -195,6 +197,7 @@ function blank(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
           `Passed over: “${humanize(passed)}” led to a later step`
         ),
     notesOf(facts, step),
+    signaturesOf(view, step.key, facts.names),
     step.startAt === undefined
       ? null
       : h(
