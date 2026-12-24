@@ -261,15 +261,19 @@ export function TableOptions<T>(props: {
   )
 }
 
+/** What a heading needs to show whole, with its arrow; a question as a heading may still be cut. */
+const headingWidth = (column: Pick<DataColumn<never>, 'label' | 'sort'>): number =>
+  Math.min(232, Math.ceil(column.label.length * 6.6) + 16 + (column.sort === undefined ? 0 : 22))
+
 const least = (column: DataColumn<never>, widths: Readonly<Record<string, number>>): number =>
   widths[column.key] ??
   (column.width.type === 'pixel'
-    ? column.width.value
+    ? Math.max(column.width.value, headingWidth(column))
     : (column.wants ?? column.width.minWidth ?? 120))
 
 /** The columns that leave a room of so many pixels, the least important first. */
 export function columnsThatLeave(
-  columns: readonly Pick<DataColumn<never>, 'key' | 'width' | 'leaves' | 'wants'>[],
+  columns: readonly Pick<DataColumn<never>, 'key' | 'label' | 'width' | 'leaves' | 'wants'>[],
   room: number,
   widths: Readonly<Record<string, number>> = {},
   kept: ReadonlySet<string> = new Set()
@@ -341,6 +345,8 @@ const CONTROLS =
   'a, button, input, label, select, textarea, [role=menu], [role=menuitem], [role=separator], dialog'
 /** The checkbox begins where the title of the page does. */
 const SELECT_WIDTH = 44
+const MENU_WIDTH = 40
+const NO_WIDTHS: Readonly<Record<string, number>> = {}
 const LEAST_WIDTH = 64
 
 /** How wide an element is, as it changes. */
@@ -377,7 +383,10 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
     () => shown.flatMap((key) => props.columns.find((column) => column.key === key) ?? []),
     [props.columns, shown]
   )
-  const room = width - (onSelect === undefined ? 0 : SELECT_WIDTH)
+  const room =
+    width -
+    (onSelect === undefined ? 0 : SELECT_WIDTH) -
+    (props.menu === undefined ? 0 : MENU_WIDTH)
   // The column that orders the rows stays: without it nobody can read the order.
   const stays = useMemo(() => {
     const sorted = wanted.find((column) => column.sort !== undefined && column.sort === sort?.key)
@@ -399,25 +408,27 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
         return {
           key: column.key,
           header: column.label,
-          width: own === undefined || column.width.type !== 'pixel' ? column.width : pixel(own),
+          width:
+            column.width.type === 'pixel'
+              ? pixel(own ?? least(column as DataColumn<never>, NO_WIDTHS))
+              : column.width,
           align: column.align ?? ('start' as const),
           ...(column.sort === undefined ? {} : { sortable: { sortKey: column.sort } }),
           renderCell: (row: T) => column.cell(row),
         }
       })
-    const last = shownColumns.at(-1)
-    if (!hasMenu || last === undefined) return shownColumns
-    // The menu of a row lies over the end of its last cell, so it takes no column.
+    if (!hasMenu) return shownColumns
     return [
-      ...shownColumns.slice(0, -1),
+      ...shownColumns,
       {
-        ...last,
+        key: 'menu',
+        header: <span className="sr-only">Actions</span>,
+        width: pixel(MENU_WIDTH),
+        align: 'end' as const,
+        resizable: false,
         renderCell: (row: T) => (
-          <span className={css.last}>
-            {last.renderCell(row)}
-            <span className={css.menu} data-row-menu="">
-              {latestMenu.current?.(row)}
-            </span>
+          <span className={css.menu} data-row-menu="">
+            {latestMenu.current?.(row)}
           </span>
         ),
       },

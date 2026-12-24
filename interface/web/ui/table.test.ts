@@ -3,12 +3,12 @@ import { rangeWords } from './filters.js'
 import { columnsThatLeave, pixel, proportional } from './table.js'
 
 const COLUMNS = [
-  { key: 'number', width: pixel(100) },
-  { key: 'subject', width: proportional(1, { minWidth: 240 }) },
-  { key: 'form', width: pixel(150), leaves: 1 },
-  { key: 'requester', width: pixel(120), leaves: 2 },
-  { key: 'updated', width: pixel(80), leaves: 3 },
-  { key: 'due', width: pixel(110) },
+  { key: 'number', label: 'No', width: pixel(100) },
+  { key: 'subject', label: 'No', width: proportional(1, { minWidth: 240 }) },
+  { key: 'form', label: 'No', width: pixel(150), leaves: 1 },
+  { key: 'requester', label: 'No', width: pixel(120), leaves: 2 },
+  { key: 'updated', label: 'No', width: pixel(80), leaves: 3 },
+  { key: 'due', label: 'No', width: pixel(110) },
 ]
 
 describe('the columns of a narrow window', () => {
@@ -22,6 +22,16 @@ describe('the columns of a narrow window', () => {
   it('stay when a person turned them on, and count the width that a person dragged', () => {
     expect(columnsThatLeave(COLUMNS, 700, {}, new Set(['updated']))).toEqual(['requester'])
     expect(columnsThatLeave(COLUMNS, 800, { due: 200 })).toEqual(['updated', 'requester'])
+  })
+})
+
+describe('a heading', () => {
+  it('has the room that its words need', () => {
+    const narrow = [
+      { key: 'waiting', label: 'Waiting for', sort: 'age', width: pixel(40), leaves: 1 },
+    ]
+    expect(columnsThatLeave(narrow, 100)).toEqual(['waiting'])
+    expect(columnsThatLeave(narrow, 112)).toEqual([])
   })
 })
 
