@@ -197,3 +197,90 @@ test('#260 DX-2 a reload answer reaches the page, so it can load a newer interfa
   socket.receive({ type: 'reload', supported: [2], reason: 'the server speaks protocol version 2' })
   expect(supported).toEqual([2])
 })
+
+// Issue #294, RT-1, RT-2, A4: the pointer of a person on a draft, sent at most
+// twenty times a second with the last position kept, and a dropped channel
+// that climbs back to Live when the server answers again.
+
+test('#294 RT-2 a pointer is throttled, keeps its last position and is relayed', async () => {
+  const socket = socketDouble()
+  const clock = timers()
+  const seen: unknown[] = []
+  const realtime = openRealtime({
+    scope: { flow: 'overload' },
+    seq: 1,
+    onMode: () => undefined,
+    onChanged: () => undefined,
+    onPointer: (pointer) => seen.push(pointer),
+    sockets: () => socket,
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+  })
+  socket.open()
+  socket.receive({ type: 'welcome', protocol: 1, principal: { id: 'u', displayName: 'U' }, seq: 1 })
+  socket.receive({ type: 'subscribed', flow: 'overload', seq: 1 })
+  const before = socket.sent.length
+  realtime.pointer({ at: 'canvas', x: 0, y: 0 })
+  realtime.pointer({ at: 'canvas', x: 0.1, y: 0 })
+  realtime.pointer({ at: 'canvas', x: 0.2, y: 0 })
+  expect(socket.sent.length).toBe(before + 1)
+  clock.fire()
+  expect(socket.sent.length).toBe(before + 2)
+  expect(JSON.parse(socket.sent.at(-1) ?? '{}')).toEqual({
+    type: 'pointer',
+    flow: 'overload',
+    at: 'canvas',
+    x: 0.2,
+    y: 0,
+  })
+  const person = { id: 'lee', displayName: 'Lee' }
+  socket.receive({ type: 'pointer', flow: 'overload', person, at: 'canvas', x: 1, y: 1 })
+  socket.receive({ type: 'pointer', flow: 'overload', person })
+  expect(seen).toEqual([{ person, at: 'canvas', x: 1, y: 1 }, { person }])
+  realtime.close()
+})
+
+test('#294 RT-1 a live channel that dropped becomes live again when the server is back', async () => {
+  const sockets = [socketDouble(), socketDouble(), socketDouble()]
+  const opened: number[] = []
+  const modes: string[] = []
+  const clock = timers()
+  const realtime = openRealtime({
+    scope: { flow: 'overload' },
+    seq: 1,
+    onMode: (mode) => modes.push(mode),
+    onChanged: () => undefined,
+    sockets: () => {
+      const next = sockets[opened.length]
+      opened.push(opened.length)
+      return next
+    },
+    readLog: async () => [],
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+  })
+  const live = (socket: ReturnType<typeof socketDouble>): void => {
+    socket.open()
+    socket.receive({
+      type: 'welcome',
+      protocol: 1,
+      principal: { id: 'u', displayName: 'U' },
+      seq: 1,
+    })
+    socket.receive({ type: 'subscribed', flow: 'overload', seq: 1 })
+  }
+  live(sockets[0])
+  sockets[0].drop()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(modes).toEqual(['live', 'polling'])
+  // The next interval tries the socket: it fails, so polling goes on.
+  clock.fire()
+  expect(opened).toHaveLength(2)
+  sockets[1].drop()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(modes).toEqual(['live', 'polling'])
+  clock.fire()
+  live(sockets[2])
+  expect(modes).toEqual(['live', 'polling', 'live'])
+  realtime.close()
+})

@@ -47,6 +47,13 @@ export type HubDeps = {
 /** One message the server sends (schemas/realtime/v1.json). */
 export type ServerMessage = Record<string, unknown> & { readonly type: string }
 
+/** How many pointer updates one connection may send in a burst, and how many a second after it (#294). */
+const POINTER_BURST = 10
+const POINTER_PER_SECOND = 25
+
+/** The longest name of an element that a presence or a pointer may carry (#294). */
+const MAX_ELEMENT_NAME = 200
+
 /** One listener of a scope: an SSE stream or a WebSocket connection. */
 type Listener = (message: ServerMessage) => void
 
@@ -55,6 +62,18 @@ type Presence = { readonly person: Person; readonly where?: string }
 
 /** One person as presence shows it (RT-2). */
 type Shown = { readonly id: string; readonly displayName: string; readonly where?: string }
+
+/** A pointer position (schemas/realtime/v1.json), `null` for nowhere, or undefined when it is malformed (#294). */
+function pointerOf(
+  message: Record<string, unknown>
+): { readonly at: string; readonly x: number; readonly y: number } | null | undefined {
+  const { at, x, y } = message
+  if (at === undefined && x === undefined && y === undefined) return null
+  const inside = (value: unknown): value is number =>
+    typeof value === 'number' && value >= 0 && value <= 1
+  if (typeof at !== 'string' || at === '' || at.length > MAX_ELEMENT_NAME) return undefined
+  return inside(x) && inside(y) ? { at, x, y } : undefined
+}
 
 /** The key of a scope in the registries. */
 function keyOf(scope: Scope): string {
@@ -110,6 +129,9 @@ export function createHub(): Hub {
   let deps: HubDeps | undefined
   const listeners = new Map<string, Set<Listener>>()
   const presence = new Map<string, Map<object, Presence>>()
+  // The WebSocket subscribers of a scope by connection: a pointer goes to
+  // them, not to the SSE streams and not back to its sender (#294, I8).
+  const pointers = new Map<string, Map<object, Listener>>()
   let open = 0
 
   const required = (): HubDeps => {
@@ -154,6 +176,13 @@ export function createHub(): Hub {
     broadcast(scope, presenceMessage(scope))
   }
 
+  const point = (owner: object, scope: Scope, person: Person, position: object): void => {
+    const message = { type: 'pointer', ...scope, person: shown(person), ...position }
+    for (const [connection, listener] of pointers.get(keyOf(scope)) ?? []) {
+      if (connection !== owner) listener(message)
+    }
+  }
+
   const publish = (event: Pick<Event, 'seq' | 'type' | 'payload'>): void => {
     for (const scope of scopesOfEvent(event)) broadcast(scope, changedMessage(event, scope))
   }
@@ -165,6 +194,30 @@ export function createHub(): Hub {
     let greeted = false
     const send = (message: ServerMessage): void => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
+    }
+    // A token bucket for the pointer (#294): what exceeds it is dropped.
+    let tokens = POINTER_BURST
+    let refilled = Date.now()
+    const allowed = (): boolean => {
+      const now = Date.now()
+      tokens = Math.min(POINTER_BURST, tokens + ((now - refilled) / 1000) * POINTER_PER_SECOND)
+      refilled = now
+      if (tokens < 1) return false
+      tokens -= 1
+      return true
+    }
+    /** Listen to a scope: its changes and presence, and the pointers of the others. */
+    const join = (scope: Scope): (() => void) => {
+      const off = subscribe(scope, send)
+      const key = keyOf(scope)
+      const others = pointers.get(key) ?? new Map<object, Listener>()
+      others.set(owner, send)
+      pointers.set(key, others)
+      return () => {
+        off()
+        others.delete(owner)
+        if (others.size === 0) pointers.delete(key)
+      }
     }
     const refuse = (reason: string, scope?: Scope): void =>
       send({ type: 'refused', ...(scope ?? {}), reason })
@@ -241,8 +294,7 @@ export function createHub(): Hub {
             refuse(decision === 'missing' ? 'not found' : 'not readable', scope)
             return
           }
-          if (!subscriptions.has(key))
-            subscriptions.set(key, { scope, off: subscribe(scope, send) })
+          if (!subscriptions.has(key)) subscriptions.set(key, { scope, off: join(scope) })
           send({ type: 'subscribed', ...scope, seq: await required().head() })
           return
         }
@@ -256,8 +308,30 @@ export function createHub(): Hub {
             refuse('subscribe before you say where you are', scope)
             return
           }
-          const where = typeof message.where === 'string' ? message.where : undefined
+          const where =
+            typeof message.where === 'string' ? message.where.slice(0, MAX_ELEMENT_NAME) : undefined
           setPresence(owner, scope, { person, ...(where === undefined ? {} : { where }) })
+          return
+        }
+        if (message.type === 'pointer') {
+          const scope = scopeOf(message)
+          if (scope === undefined) {
+            refuse('a pointer names one instance or one flow')
+            return
+          }
+          // The subscription was authorized when it was opened (I8).
+          if (!subscriptions.has(keyOf(scope))) {
+            refuse('subscribe before you point', scope)
+            return
+          }
+          const position = pointerOf(message)
+          if (position === undefined) {
+            refuse('a pointer names an element and a position from 0 to 1 inside it', scope)
+            return
+          }
+          // Leaving always passes, so no pointer stays behind on a screen.
+          if (position === null) point(owner, scope, person, {})
+          else if (allowed()) point(owner, scope, person, position)
           return
         }
         refuse(`unknown message type ${String(message.type)}`)
