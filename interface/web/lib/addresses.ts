@@ -25,8 +25,11 @@ export const to = {
   notifications: (): string => '/notifications',
   search: (q: string): string => `/search?q=${part(q)}`,
   people: (id?: string): string => (id === undefined ? '/people' : `/people/${part(id)}`),
-  groups: (): string => '/groups',
+  groups: (id?: string): string => (id === undefined ? '/groups' : `/groups/${part(id)}`),
   access: (): string => '/access',
+  role: (key: string): string => `/access/roles/${part(key)}`,
+  checkAccess: (query: Readonly<Record<string, string>> = {}): string =>
+    `/access/check?${new URLSearchParams(query)}`,
   connections: (): string => '/connections',
   email: (): string => '/email',
   audit: (): string => '/audit',
