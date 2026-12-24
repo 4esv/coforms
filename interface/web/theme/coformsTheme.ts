@@ -21,7 +21,7 @@ export const coformsTheme = defineTheme({
         value: {
           typography: { scale: { base: 16, ratio: 1.12 } },
           tokens: {
-            '--size-element-sm': '36px',
+            '--size-element-sm': '44px',
             '--size-element-md': '44px',
             '--size-element-lg': '48px',
           },
