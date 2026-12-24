@@ -10,6 +10,7 @@
 }
 
 .builder [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: a hidden element stays hidden whatever display its class sets */
   display: none !important;
 }
 
