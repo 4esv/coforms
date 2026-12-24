@@ -43,6 +43,8 @@ next.steps.push({
   targets: [{ user: 'u2' }],
   outcomes: ['approve'],
   skipWhen: { '<=': [{ var: 'total' }, 50000] },
+  deadlineMinutes: 4320,
+  escalationTargets: [{ user: 'u1' }],
 })
 
 // What the server answers for these two (engine/edit.ts).
@@ -125,7 +127,7 @@ describe('the changes between two versions', () => {
     expect(words).toContain('Finance is now skipped when Total cost is under 500.00')
     expect(words).toContain('“Reject” in Finance now requires a comment')
     expect(words).toContain(
-      'Committee is a new step after Finance, for Bo. It is skipped when Total cost is at most 50,000.00'
+      'Committee is a new step after Finance, for Bo. It is skipped when Total cost is at most 50,000.00. It is due after 3 days, and then also goes to Ada'
     )
     expect(said.every((entry) => entry.actor === 'me')).toBe(true)
   })

@@ -291,6 +291,8 @@ function ofStep(
   }
   const who = (side: typeof step): string =>
     listed(side === undefined ? [] : targetsOf(side).map(words), 'or')
+  const late = (text: string): string =>
+    text === '' ? 'Nobody' : listed(text.split(',').map((target) => words(target.trim())))
   if (part === undefined) {
     if (step === undefined) {
       return {
@@ -304,7 +306,15 @@ function ofStep(
       step.skipWhen === undefined ? undefined : conditionWords(step.raw?.skipWhen, now.fields)
     return {
       ...base,
-      words: `${name} is a new step${before === undefined ? '' : ` after ${stepName(before)}`}, for ${who(step) || 'nobody yet'}${skip === undefined ? '' : `. It is skipped when ${skip}`}`,
+      words: [
+        `${name} is a new step${before === undefined ? '' : ` after ${stepName(before)}`}, for ${who(step) || 'nobody yet'}`,
+        ...(skip === undefined ? [] : [`It is skipped when ${skip}`]),
+        ...(step.deadlineMinutes === ''
+          ? []
+          : [
+              `It is due after ${lengthOf(Number(step.deadlineMinutes))}${step.escalationTargets === '' ? '' : `, and then also goes to ${late(step.escalationTargets)}`}`,
+            ]),
+      ].join('. '),
     }
   }
   if (step === undefined || held === undefined) return undefined
@@ -387,9 +397,7 @@ function ofStep(
         before: minutes(held.reminderMinutes),
         after: minutes(step.reminderMinutes),
       }
-    case 'escalationTargets': {
-      const late = (text: string): string =>
-        text === '' ? 'Nobody' : listed(text.split(',').map((target) => words(target.trim())))
+    case 'escalationTargets':
       return {
         ...base,
         words:
@@ -399,7 +407,6 @@ function ofStep(
         before: late(held.escalationTargets),
         after: late(step.escalationTargets),
       }
-    }
     case 'takeover':
     case 'idleMinutes':
       return {
