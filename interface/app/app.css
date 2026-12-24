@@ -1645,6 +1645,10 @@ q.quote {
   gap: 8px;
 }
 
+.feed-raw > .btn {
+  white-space: nowrap;
+}
+
 .feed summary {
   cursor: pointer;
 }
@@ -2019,7 +2023,6 @@ a.sub-row:hover {
   font-size: var(--small);
 }
 
-.sub-from,
 .sub-step {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2086,7 +2089,6 @@ a.sub-row:hover {
 
   .sub-from {
     font-size: inherit;
-    white-space: normal;
   }
 
   /* A finished one has no due time, so its age takes the room. */

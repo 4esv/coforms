@@ -831,7 +831,9 @@ paths:
         a flow owner reads it and a requester without the scope answers 403
         (I8). An entry carries its actor (I14), the flow when the event names
         one, the step and the comment when the payload carries them, and the
-        operation, time and outcome of a connector call (I13). Without
+        operation, time and outcome of a connector call (I13). The entries of
+        a submission that was never sent show to its starter alone (VT-4).
+        Without
         `limit` it answers every entry; a page reads the newest ones with
         `order=desc` and `limit`, and goes on with `before`.
       parameters:

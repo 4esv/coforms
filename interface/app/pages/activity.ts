@@ -27,7 +27,17 @@ import { rowLink } from '../parts.js'
 import { rewrite } from '../router.js'
 import { readTitles } from '../rows.js'
 import type { PageContext } from '../shell.js'
-import { avatar, button, type Child, empty, h, relativeTime, serial, tabs } from '../ui.js'
+import {
+  avatar,
+  button,
+  type Child,
+  empty,
+  h,
+  linkButton,
+  relativeTime,
+  serial,
+  tabs,
+} from '../ui.js'
 
 type Can = PageContext['can']
 
@@ -101,6 +111,17 @@ async function renderChanges(ctx: PageContext): Promise<void> {
   const choices = [...forms]
     .filter(([slug]) => all || ctx.can('instance.timeline', slug))
     .sort((one, other) => one[1].localeCompare(other[1]))
+  if (!all && choices.length === 0) {
+    ctx.host.append(
+      empty({
+        title: 'You run no form',
+        body: 'Whoever runs a form sees here what happens to it. Your own submissions tell their story on their pages.',
+        action: linkButton({ label: 'Show my submissions', href: '/?submissions=1&who=starter' }),
+        dataset: { changesRefused: '' },
+      })
+    )
+    return
+  }
   // A flow owner reads one form at a time; the whole feed is an administrator's (I8).
   let flow = searchParams.get('flow') ?? (all ? undefined : choices[0]?.[0])
   let kind = KINDS.find((entry) => entry.key === searchParams.get('kind'))?.key

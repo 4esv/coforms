@@ -106,6 +106,11 @@ export type TimelineFilter = {
   readonly before?: number
   /** The most entries to answer. */
   readonly limit?: number
+  /**
+   * Who reads the feed. A submission that was never sent is a private draft, so
+   * its entries show to its starter alone (VT-4). Absent keeps every entry.
+   */
+  readonly reader?: ActorId
   /** `desc` answers the newest entry first; the default is the log order (I4). */
   readonly order?: 'asc' | 'desc'
 }
@@ -132,10 +137,12 @@ export function timeline(log: Log): readonly TimelineEntry[] {
 export function timelineFor(log: Log, filter: TimelineFilter): readonly TimelineEntry[] {
   const undone = undoneSeqs(log)
   const flows = new Map<string, string>()
+  const drafts = filter.reader === undefined ? new Set() : draftsOfOthers(log, filter.reader)
   const kept: Event[] = []
   for (const event of log) {
     const { instanceId, flow } = event.payload
     if (typeof instanceId === 'string' && typeof flow === 'string') flows.set(instanceId, flow)
+    if (drafts.has(instanceId)) continue
     if (filter.type !== undefined && event.type !== filter.type) continue
     if (filter.kind !== undefined && kindOf(event.type) !== filter.kind) continue
     if (filter.before !== undefined && event.seq >= filter.before) continue
@@ -147,6 +154,17 @@ export function timelineFor(log: Log, filter: TimelineFilter): readonly Timeline
     const flow = feedFlow(event, flows)
     return { ...entryOf(event, undone), ...(flow === undefined ? {} : { flow }), ...aboutOf(event) }
   })
+}
+
+/** The submissions that somebody else started and never sent (VT-4, ADR 0014). */
+function draftsOfOthers(log: Log, reader: ActorId): ReadonlySet<unknown> {
+  const drafts = new Set<unknown>()
+  for (const event of log) {
+    if (event.type === 'instance.started@1' && event.actor !== reader) {
+      drafts.add(event.payload.instanceId)
+    } else if (event.type === 'instance.submitted@1') drafts.delete(event.payload.instanceId)
+  }
+  return drafts
 }
 
 /** The flow of an event on the change feed: the one it names, else the one its submission runs. */
