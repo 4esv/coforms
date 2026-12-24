@@ -105,20 +105,9 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
   const sync = createSync(serverDraft(draft), {
     read: async () => serverDraft(await readDraft(slug)),
     write: async (input) => {
-      try {
-        const answer = serverDraft(await writeDraft(input, slug))
-        if (hasCompletion(input.definition) && !hasCompletion(answer.definition)) dropCompletion()
-        return answer
-      } catch (error: unknown) {
-        if (
-          error instanceof RequestRefused &&
-          error.status === 422 &&
-          /completion/i.test(error.error) &&
-          hasCompletion(input.definition)
-        )
-          queueMicrotask(dropCompletion)
-        throw error
-      }
+      const answer = serverDraft(await writeDraft(input, slug))
+      if (hasCompletion(input.definition) && !hasCompletion(answer.definition)) dropCompletion()
+      return answer
     },
     // A draft kept on this device merges in before the builder exists.
     onState: () => {
