@@ -38,6 +38,8 @@ export function outcomeWords(outcome: string): { readonly text: string; readonly
     'the secret is not for this destination': 'Its secret is for another address',
     'the secret is not a header value': 'Its secret does not fit in a header',
     'the operation is not configured': 'This connection no longer exists',
+    'the address is private; the installation can allow it in connectors.privateHosts':
+      'Its address is inside the network, and the server does not allow that one',
     'a parameter is missing': 'A value it needs was empty',
     'the answer is not JSON of at most 1 MB': 'The answer was not JSON of at most 1 MB',
   }

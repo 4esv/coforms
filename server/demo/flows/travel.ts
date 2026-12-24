@@ -103,6 +103,26 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
         ],
         editable: ['absence_cover'],
         outcomes: ['approve', 'reject', 'send_back'],
+        calls: [
+          {
+            operation: 'chat.message',
+            outcomes: ['approve'],
+            params: {
+              text: {
+                cat: [
+                  'Trip to ',
+                  { var: 'destination' },
+                  ' from ',
+                  { var: 'leaves' },
+                  ' is approved. No. ',
+                  { var: 'context.number' },
+                  '\n',
+                  { var: 'context.link' },
+                ],
+              },
+            },
+          },
+        ],
         transitions: REJECTION,
         reminderMinutes: 2 * DAY,
         deadlineMinutes: 5 * DAY,

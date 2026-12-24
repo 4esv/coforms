@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { authorize } from '../../engine/authorize.js'
+import { connectorsOf } from '../../engine/connector.js'
 import { CONTROL_TYPES, fieldsOf, parse, RULE_EFFECTS, serialize } from '../../engine/definition.js'
 import { publishedByHash } from '../../engine/flow.js'
 import { instanceOf, readInstance } from '../../engine/instances.js'
@@ -224,9 +225,28 @@ test('#295 SE-2 every message of the history goes to a person of the museum', ()
     // A reminder of a task that nobody has names nobody; the owner got the alert (I10).
     if (event.type === 'timer.fired@1' && event.payload.instanceId === lost) continue
     for (const entry of outboxOfEvent(event)) {
+      if (entry.operation.startsWith('connector:')) continue
       expect(people, `${event.type} ${entry.operation}`).toContain(entry.payload.to)
     }
   }
+})
+
+test('SE-7 an approved trip and an approved purchase are told to a system that does not exist', () => {
+  const { log } = replay()
+  const configured = connectorsOf(log)
+  expect([...configured.keys()].sort()).toEqual(['accounting', 'chat'])
+  for (const connector of configured.values())
+    expect(connector.kind === 'http' && new URL(connector.url).hostname).toMatch(/\.example$/)
+  const calls = log
+    .flatMap((event) => outboxOfEvent(event))
+    .filter((entry) => entry.operation.startsWith('connector:'))
+  expect(new Set(calls.map((entry) => entry.operation))).toEqual(
+    new Set(['connector:accounting.book-purchase', 'connector:chat.message'])
+  )
+  const said = calls.find((entry) => entry.operation === 'connector:chat.message')
+  expect(JSON.stringify(said?.payload.params)).toMatch(
+    /Trip to \S.* is approved\. No\. \w+\\ncoforms:\/\?flow=travel-request&instance=/
+  )
 })
 
 test('FM-8 the history has signatures that hold, and one that something changed after', () => {
