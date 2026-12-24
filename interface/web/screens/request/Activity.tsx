@@ -84,7 +84,9 @@ export function Activity(props: {
   const { nameOf } = usePeople()
   const now = useNow()
   const toast = useToast()
-  const [mode, setMode] = useState<Mode>(revisions.length > 0 ? 'changes' : 'summary')
+  const [chosen, setMode] = useState<Mode | undefined>(undefined)
+  // The changes come with the timeline, a moment after the page.
+  const mode = chosen ?? (revisions.length > 0 ? 'changes' : 'summary')
   const [undoing, setUndoing] = useState<TimelineEntry | undefined>(undefined)
   const [reason, setReason] = useState('')
   const { timeline, mail } = reads
