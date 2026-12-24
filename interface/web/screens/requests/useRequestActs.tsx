@@ -120,7 +120,13 @@ export function useRequestActs(options: {
     return undefined
   }
   const left = (rest: Plan): readonly Refused[] =>
-    rest.left.map(({ row, reason }) => ({ row, reason: LEFT[reason] }))
+    rest.left.map(({ row, reason }) => ({
+      row,
+      reason:
+        reason === 'no-approval'
+          ? `${stepOf(row) ?? 'The step'} has no approval. Open the request to decide.`
+          : LEFT[reason],
+    }))
   /** One call for all of them: the server answers each and says why it refused one. */
   const run = async (
     kind: Exclude<ActKind, 'cancel'>,
@@ -326,12 +332,14 @@ function Subjects({ rows }: { readonly rows: readonly RequestRow[] }): ReactNode
     <ul className={css.about}>
       {shown.map((row) => (
         <li key={row.id}>
-          <span className="tnum">{row.number}</span>
+          {phone ? null : <span className="tnum">{row.number}</span>}
           <span className="truncate" title={row.subject}>
             {row.subject}
           </span>
-          {phone || row.currentStep === undefined ? null : (
-            <span className={css.quiet}>{stepOf(row)}</span>
+          {row.currentStep === undefined ? null : (
+            <span className={css.quiet}>
+              {phone ? `${row.number} · ${stepOf(row)}` : stepOf(row)}
+            </span>
           )}
         </li>
       ))}

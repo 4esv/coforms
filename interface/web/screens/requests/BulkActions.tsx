@@ -38,25 +38,22 @@ export function BulkActions(props: {
   const mayEver = (kind: ActKind): boolean =>
     acts.plan(kind, rows).left.some(({ reason }) => reason !== 'no-right') ||
     acts.plan(kind, rows).can.length > 0
-  const button = (kind: ActKind): ReactNode => {
-    const reason = why(kind)
-    return (
-      <Button
-        key={kind}
-        label={LABEL[kind]}
-        size={phone ? 'md' : 'sm'}
-        variant="secondary"
-        isDisabled={reason !== undefined}
-        {...(reason === undefined ? {} : { tooltip: reason })}
-        onClick={() => acts.start(kind, rows)}
-        data-bulk={kind}
-      />
-    )
-  }
-  const shown = (phone ? ['approve'] : ['approve', 'claim', 'remind', 'reassign']).filter((kind) =>
-    mayEver(kind as ActKind)
-  ) as ActKind[]
-  const rest = (['claim', 'remind', 'release', 'cancel'] as const).filter(
+  const button = (kind: ActKind): ReactNode => (
+    <Button
+      key={kind}
+      label={LABEL[kind]}
+      size={phone ? 'md' : 'sm'}
+      variant="secondary"
+      onClick={() => acts.start(kind, rows)}
+      data-bulk={kind}
+    />
+  )
+  // What can be done stands in the bar; what cannot is in the menu, with the reason.
+  const possible = (['approve', 'claim', 'reassign', 'remind'] as const).filter(
+    (kind) => why(kind) === undefined
+  )
+  const shown: readonly ActKind[] = phone ? possible.slice(0, 1) : possible
+  const rest = (['approve', 'claim', 'reassign', 'remind', 'release', 'cancel'] as const).filter(
     (kind) => !shown.includes(kind) && mayEver(kind)
   )
   return (
