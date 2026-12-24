@@ -3,10 +3,12 @@
 // change; this says it in words, puts what can surprise people first, and says
 // once what the definition repeats on every step that shows a field.
 
-import { stepName, wordsOf } from '../../../../app/builder/edits.js'
+import { fieldName, stepName, wordsOf } from '../../../../app/builder/edits.js'
 import { split } from '../../../../app/builder/merge.js'
 import {
   type BuilderModel,
+  emailFieldsOf,
+  fieldsForEmail,
   isBuilderControl,
   readModel,
   splitList,
@@ -133,6 +135,19 @@ function ofForm(change: AttributedChange, parts: readonly string[], now: Side): 
       return undefined
     case 'title':
       return { ...base, words: 'Requests are named another way', ...both }
+    case 'emailFields': {
+      const names = (emailFieldsOf(now.model) ?? []).map((key) => {
+        const field = fieldsForEmail(now.model).find((entry) => entry.key === key)
+        return field === undefined ? key : fieldName(field)
+      })
+      return {
+        ...base,
+        words:
+          names.length === 0
+            ? 'Emails include no answers'
+            : `Emails include the answers to ${names.join(', ')}`,
+      }
+    }
     case 'anonymous':
       return now.model.anonymous
         ? {

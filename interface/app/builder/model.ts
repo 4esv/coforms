@@ -172,8 +172,31 @@ export function writeDefinition(model: BuilderModel): Record<string, unknown> {
   setOrDelete(flow, 'anonymous', model.anonymous ? true : undefined)
   setOrDelete(flow, 'undoHours', positiveMinutes(model.undoHours))
   setOrDelete(flow, 'finalStep', nonEmpty(model.finalStep))
+  setOrDelete(flow, 'emailFields', emailFieldsOf(model))
   flow.steps = model.steps.map(writeStep)
   return flow
+}
+
+/** The most answers that an email holds. */
+export const MAX_EMAIL_FIELDS = 6
+/** The controls whose answers no email holds (SE-2, ADR 0034). */
+const NOT_IN_EMAIL: ReadonlySet<string> = new Set(['static', 'file', 'repeating', 'signature'])
+
+/** The fields whose answers an email may hold. */
+export function fieldsForEmail(model: BuilderModel): readonly BuilderField[] {
+  const fields = model.steps.flatMap((step) => step.fields)
+  return [...new Map(fields.map((field) => [field.key, field])).values()].filter(
+    (field) => !NOT_IN_EMAIL.has(field.control)
+  )
+}
+
+/** The chosen ones, as long as the form has them: a removed field leaves the emails too. */
+export function emailFieldsOf(model: BuilderModel): readonly string[] | undefined {
+  const held = model.raw?.emailFields
+  if (!Array.isArray(held)) return undefined
+  const usable = new Set(fieldsForEmail(model).map((field) => field.key))
+  const kept = held.filter((key) => usable.has(key))
+  return kept.length === 0 ? undefined : kept
 }
 
 export function writeStep(step: BuilderStep): Record<string, unknown> {

@@ -33,7 +33,7 @@ type Sample = Pick<MailEntry, 'effect' | 'eventType'> & {
 }
 
 const ABOUT = ['number', 'subject', 'form', 'starter', 'link']
-const TASK = [...ABOUT, 'step', 'due', 'answers']
+const TASK = [...ABOUT, 'step', 'due', 'answers', 'fields']
 
 /** A fixed time for the previews, so that two reads agree (I6): 24 December 2026, 10:12 in New York. */
 const NOW = Date.UTC(2026, 11, 24, 15, 12)
@@ -41,16 +41,22 @@ const DUE = Date.UTC(2027, 0, 4, 22)
 
 const position: MailFacts = {
   number: 'REQ-1323',
-  subject: 'Records Specialist',
+  subject: 'New position: Records Specialist',
   form: 'Position request',
   starter: 'Steven Cho',
 }
 const purchase: MailFacts = {
   number: 'REQ-1307',
-  subject: 'Confocal microscope service contract',
+  subject: 'Purchase: Confocal microscope service contract',
   form: 'Purchase requisition',
   starter: 'Monica Alvarez',
 }
+/** What the forms of the demo send along (`emailFields`). */
+const HIRES: MailFacts['answers'] = [['Department', 'Registrar']]
+const BUYS: MailFacts['answers'] = [
+  ['Total', '$48,600.00'],
+  ['Department', 'Chemistry'],
+]
 const approve = ['approve', 'reject', 'send_back']
 
 const SAMPLES: readonly Sample[] = [
@@ -58,7 +64,7 @@ const SAMPLES: readonly Sample[] = [
     effect: ASSIGNMENT_EMAIL,
     label: 'Request assigned',
     variables: TASK,
-    facts: { ...position, step: 'Position control', dueAt: DUE, outcomes: approve },
+    facts: { ...position, step: 'Position control', dueAt: DUE, outcomes: approve, answers: HIRES },
   },
   {
     effect: ASSIGNMENT_EMAIL,
@@ -68,13 +74,10 @@ const SAMPLES: readonly Sample[] = [
     variables: [...TASK, 'fields', 'actor', 'reason'],
     facts: {
       ...purchase,
-      step: 'Procurement review',
+      step: 'Procurement',
       dueAt: DUE,
       outcomes: approve,
-      answers: [
-        ['Total including tax and freight', '$48,600.00'],
-        ['Department', 'Chemistry'],
-      ],
+      answers: BUYS,
       actor: 'Angela Whitfield',
       reason: 'James is out until January 6 and the vendor holds the price until the 8th.',
     },
@@ -89,7 +92,7 @@ const SAMPLES: readonly Sample[] = [
     facts: {
       ...purchase,
       own: true,
-      from: 'Procurement review',
+      from: 'Procurement',
       actor: 'James Caldwell',
       dueAt: DUE,
     },
@@ -103,7 +106,7 @@ const SAMPLES: readonly Sample[] = [
       outcome: 'reject',
       comment: 'The department has no budget for this in the fiscal year. Submit it again in July.',
     },
-    facts: { ...purchase, own: true, step: 'Finance approval', actor: 'Robert Lindqvist' },
+    facts: { ...purchase, own: true, step: 'Finance', actor: 'Robert Lindqvist' },
   },
   {
     effect: COMPLETED_NOTIFICATION,
@@ -117,7 +120,7 @@ const SAMPLES: readonly Sample[] = [
     label: 'Request taken over',
     variables: [...ABOUT, 'step', 'actor', 'reason'],
     payload: { reason: 'You are away this week and the vendor waits for an answer.' },
-    facts: { ...purchase, step: 'Procurement review', actor: 'Nadia Rahman' },
+    facts: { ...purchase, step: 'Procurement', actor: 'Nadia Rahman' },
   },
   {
     effect: WITHDRAW_CANCEL_NOTIFICATION,
@@ -136,13 +139,13 @@ const SAMPLES: readonly Sample[] = [
     label: 'Action undone',
     variables: [...ABOUT, 'actor', 'reason', 'undone'],
     payload: { reason: 'I approved the wrong request.' },
-    facts: { ...purchase, actor: 'Robert Lindqvist', undone: 'Approved at Finance approval' },
+    facts: { ...purchase, actor: 'Robert Lindqvist', undone: 'Approved at Finance' },
   },
   {
     effect: REMINDER_EMAIL,
     label: 'Reminder',
     variables: TASK,
-    facts: { ...position, step: 'Position control', dueAt: DUE, outcomes: approve },
+    facts: { ...position, step: 'Position control', dueAt: DUE, outcomes: approve, answers: HIRES },
   },
   {
     effect: ESCALATION_EMAIL,
@@ -153,6 +156,7 @@ const SAMPLES: readonly Sample[] = [
       step: 'Position control',
       dueAt: NOW - 3 * 3_600_000,
       outcomes: approve,
+      answers: HIRES,
     },
   },
   {

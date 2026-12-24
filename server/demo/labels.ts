@@ -2,7 +2,12 @@
 // forms: what each one is for, where it stands in the catalog, and what people
 // read for the steps, the outcomes, the sections and the fields that need help.
 
-import type { Field, FlowDefinition, FlowStep } from '../../engine/definition.js'
+import {
+  type Field,
+  type FlowDefinition,
+  type FlowStep,
+  fieldsOf,
+} from '../../engine/definition.js'
 import { keyWords } from '../../engine/labels.js'
 import type { FlowKey } from './flows/index.js'
 
@@ -230,6 +235,9 @@ const OUTCOMES: Readonly<Record<string, string>> = {
   reopen: 'Reopen',
 }
 
+/** The answers that an email about a request may hold (SE-2, ADR 0034): what it costs and whose it is. */
+const IN_EMAILS = ['total', 'value', 'annual_spend', 'direct_costs', 'department']
+
 /** A flow of the demo with the words that its people read. */
 export function labelled(key: FlowKey, definition: FlowDefinition): FlowDefinition {
   const { category, description, title, steps, sections = {}, under = {}, help = {} } = WORDS[key]
@@ -245,9 +253,11 @@ export function labelled(key: FlowKey, definition: FlowDefinition): FlowDefiniti
         return text === undefined ? field : { ...field, help: text }
       })
   }
+  const asked = new Set(definition.steps.flatMap(fieldsOf).map((field) => field.key))
   return {
     ...definition,
     title,
+    emailFields: IN_EMAILS.filter((name) => asked.has(name)),
     description,
     category,
     steps: definition.steps.map((step, index): FlowStep => {

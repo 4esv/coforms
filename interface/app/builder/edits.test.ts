@@ -28,7 +28,7 @@ import {
 } from './edits.js'
 import { missingGrants } from './grants.js'
 import type { Definition } from './merge.js'
-import { applyEdit, optionList, readModel, writeDefinition } from './model.js'
+import { applyEdit, fieldsForEmail, optionList, readModel, writeDefinition } from './model.js'
 
 // Issue #294, DF-1, DF-4, FM-1, FM-2, FM-3, AS-7, AC-4: the edits of the
 // builder's model. Each one leaves a definition that the engine reads: the
@@ -403,4 +403,36 @@ test('ADR 0032 a label is what people read, and the key stays', () => {
   expect((writeDefinition(model).steps as Record<string, unknown>[])[0]).toMatchObject({
     outcomeLabels: { approve: 'Agree' },
   })
+})
+
+test('SE-2 the answers in an email follow a renamed field, and a removed one leaves them', () => {
+  const model = readModel({
+    schemaVersion: 2,
+    emailFields: ['total', 'department'],
+    steps: [
+      {
+        key: 'request',
+        targets: [],
+        sections: [
+          {
+            key: 'main',
+            fields: [
+              { key: 'total', control: 'money', label: 'Total' },
+              { key: 'department', control: 'text', label: 'Department' },
+              { key: 'quote', control: 'file', label: 'Quote' },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  expect(fieldsForEmail(model).map((field) => field.key)).toEqual(['total', 'department'])
+  renameField(model, 'request', 'total', 'Amount')
+  expect(writeDefinition(model).emailFields).toEqual(['Amount', 'department'])
+  const step = stepOf(model, 'request')
+  if (step === undefined) throw new Error('no step')
+  removeField(step, 'Amount')
+  expect(writeDefinition(model).emailFields).toEqual(['department'])
+  removeField(step, 'department')
+  expect(writeDefinition(model)).not.toHaveProperty('emailFields')
 })

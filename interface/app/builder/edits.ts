@@ -393,6 +393,11 @@ export function renameField(
   )
   if (step === undefined || field === undefined || next === '' || next === key) return key
   swapKey(step, model.steps, key, next)
+  const inEmails = model.raw?.emailFields
+  if (Array.isArray(inEmails)) {
+    const emailFields = inEmails.map((entry) => (entry === key ? next : entry))
+    model.raw = { ...model.raw, emailFields }
+  }
   return next
 }
 

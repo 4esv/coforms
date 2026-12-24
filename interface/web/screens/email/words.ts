@@ -31,6 +31,11 @@ const TEMPLATES: Readonly<Record<string, TemplateWords>> = {
     when: 'A request reaches a step',
     to: 'Everyone who can act on the step',
   },
+  'send-reassigned': {
+    name: 'Request reassigned',
+    when: 'Somebody assigns an open step to another person',
+    to: 'The person who has it now',
+  },
   'send-sent-back': {
     name: 'Request returned',
     when: 'A request is returned for changes',
@@ -39,6 +44,11 @@ const TEMPLATES: Readonly<Record<string, TemplateWords>> = {
   'send-ended': {
     name: 'Request ended by an outcome',
     when: 'An outcome ends the request, as a rejection does',
+    to: 'The requester',
+  },
+  'send-completed': {
+    name: 'Request completed',
+    when: 'The last step is completed',
     to: 'The requester',
   },
   'send-takeover': {
@@ -85,15 +95,19 @@ export const templateWords = (effect: string, label?: string): TemplateWords =>
 export const VARIABLES: Readonly<Record<string, readonly [string, string]>> = {
   form: ['Form', 'The title of the form'],
   number: ['Number', 'The number of the request'],
+  subject: ['Subject', 'What the request is about, as the reader sees it'],
   starter: ['Requester', 'The name of the person who submitted it'],
   step: ['Step', 'The name of the step'],
   link: ['Link', 'The address of the request'],
   due: ['Due', 'The due time of the step, when it has one'],
   answers: ['Outcomes', 'What the reader can choose'],
+  fields: ['Answers', 'The answers that the form includes in emails'],
   actor: ['Person', 'Who did what the email is about'],
   comment: ['Comment', 'What that person wrote'],
   reason: ['Reason', 'What that person gave as the reason'],
   result: ['Result', 'What the request ended as'],
+  outcome: ['Outcome', 'What the last person chose'],
+  undone: ['Undone action', 'The action that somebody took back'],
 }
 export const variableWords = (name: string): readonly [string, string] =>
   VARIABLES[name] ?? [humanize(name), '']

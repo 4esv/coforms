@@ -3,12 +3,18 @@
 import { Button } from '@astryxdesign/core/Button'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { MultiSelector } from '@astryxdesign/core/MultiSelector'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { fieldName, stepName } from '../../../../app/builder/edits.js'
-import type { BuilderField } from '../../../../app/builder/model.js'
+import {
+  type BuilderField,
+  emailFieldsOf,
+  fieldsForEmail,
+  MAX_EMAIL_FIELDS,
+} from '../../../../app/builder/model.js'
 import type { JsonValue } from '../../../../app/form.js'
 import { listInstances, renameFlow } from '../../../../client/client.js'
 import { to } from '../../../lib/addresses.js'
@@ -125,6 +131,7 @@ export default function SettingsTab(): ReactNode {
         </Group>
         <Group title="Requests">
           <Subject />
+          <InEmails isDisabled={!settingsMay} />
           <Row
             label="Undo period"
             note="How long after a withdrawal or a cancellation it can be taken back. Without a number, 24 hours."
@@ -256,6 +263,43 @@ function Row(props: {
       </div>
       <div className={css.control}>{props.children}</div>
     </div>
+  )
+}
+
+/** The answers that leave in an email (SE-2, ADR 0034). The mailbox keeps them, so the form names each one. */
+function InEmails(props: { readonly isDisabled: boolean }): ReactNode {
+  const { model, edit } = useBuilder()
+  const chosen = emailFieldsOf(model) ?? []
+  const full = chosen.length >= MAX_EMAIL_FIELDS
+  return (
+    <Row
+      label="Include in emails"
+      note={`An email about a request also shows these answers, up to ${MAX_EMAIL_FIELDS}, to a reader who may see them in the request.`}
+    >
+      <MultiSelector
+        label="Include in emails"
+        isLabelHidden
+        placeholder="No answers"
+        triggerDisplay="labels"
+        hasClear
+        isDisabled={props.isDisabled}
+        data-input="email-fields"
+        options={fieldsForEmail(model).map((field) => ({
+          value: field.key,
+          label: fieldName(field),
+          ...(full && !chosen.includes(field.key) ? { disabled: true } : {}),
+        }))}
+        value={[...chosen]}
+        onChange={(keys: readonly string[]) =>
+          edit('settings/emailFields', (held) => {
+            const raw = { ...held.raw }
+            if (keys.length === 0) delete raw.emailFields
+            else raw.emailFields = keys.slice(0, MAX_EMAIL_FIELDS)
+            held.raw = raw
+          })
+        }
+      />
+    </Row>
   )
 }
 
