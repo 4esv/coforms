@@ -159,3 +159,7 @@ vite.config.ts.timestamp-*
 site/
 # The browser edition (tools/preview/build.mjs)
 preview-site/
+# The settings, the key and the backup of deploy/demo.sh
+deploy/demo.env
+deploy/demo.env.new
+deploy/demo-backup.json*
