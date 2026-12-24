@@ -52,6 +52,7 @@ import {
   type IconName,
   icon,
   linkButton,
+  type MenuItem,
   menu,
   type Person,
   toast,
@@ -238,7 +239,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
   })
   const showIdle = (): void => {
     connection.dataset.mode = navigator.onLine === false ? 'offline' : 'none'
-    connection.textContent = navigator.onLine === false ? 'Offline' : 'Online'
+    connection.replaceChildren(h('span', null, navigator.onLine === false ? 'Offline' : 'Online'))
   }
   showIdle()
 
@@ -291,58 +292,74 @@ export async function mountApp(options: AppOptions): Promise<void> {
       })
   )
 
-  const account =
-    session === undefined
-      ? h('span', { class: 'principal' }, me.displayName)
-      : menu(
-          h(
-            'button',
-            { type: 'button', class: 'account', title: me.displayName },
-            avatar(me),
-            h('span', { class: 'principal' }, me.displayName)
-          ),
-          [
-            {
-              label: 'Sign out',
-              icon: 'out',
-              dataset: { logout: '' },
-              onSelect: () => void signOut().catch((error: unknown) => toast(reasonOf(error))),
-            },
-          ]
-        )
+  const signOutItem: MenuItem = {
+    label: 'Sign out',
+    icon: 'out',
+    dataset: { logout: '' },
+    onSelect: () => void signOut().catch((error: unknown) => toast(reasonOf(error))),
+  }
+  const account = (): HTMLElement =>
+    menu(
+      h(
+        'button',
+        { type: 'button', class: 'account', title: me.displayName },
+        avatar(me),
+        h('span', { class: 'principal' }, me.displayName)
+      ),
+      [signOutItem]
+    )
+  // On a demo directory the name is the switch: one control says who acts and
+  // changes it (ID-7), and the header says that this is a demo.
+  const acting = (people: readonly DemoPerson[]): HTMLElement =>
+    menu(
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'account',
+          title: `You act as ${me.displayName}. Switch person`,
+          dataset: { demoSwitch: '' },
+        },
+        avatar(me),
+        h('span', { class: 'principal' }, me.displayName),
+        icon('swap')
+      ),
+      [
+        ...people.map((person) => ({
+          label:
+            person.title === undefined
+              ? person.displayName
+              : `${person.displayName}, ${person.title}`,
+          current: person.id === actor,
+          dataset: { demoPerson: person.id },
+          onSelect: () => {
+            if (person.id === actor) return
+            void switchTo(person).catch((error: unknown) => toast(reasonOf(error)))
+          },
+        })),
+        signOutItem,
+      ]
+    )
   const header = h(
     'header',
-    { class: 'app-header' },
-    h('a', { class: 'brand', href: '/' }, mark(), 'CoForms'),
-    connection,
-    account
-  )
-  const strip =
+    { class: `app-header${demo === undefined ? '' : ' app-demo'}` },
+    h('a', { class: 'brand', href: '/' }, mark(), h('span', null, 'CoForms')),
     demo === undefined
       ? null
       : h(
-          'aside',
-          { class: 'demo-strip', dataset: { demo: '' }, aria: { label: 'Demo' } },
-          h('strong', null, 'Demo'),
-          h('span', { class: 'demo-as' }, `Acting as ${me.displayName}`),
-          menu(
-            button({ label: 'Switch person', icon: 'swap', dataset: { demoSwitch: '' } }),
-            demo.people.map((person) => ({
-              label:
-                person.title === undefined
-                  ? person.displayName
-                  : `${person.displayName}, ${person.title}`,
-              current: person.id === actor,
-              dataset: { demoPerson: person.id },
-              onSelect: () => {
-                if (person.id === actor) return
-                void switchTo(person).catch((error: unknown) => toast(reasonOf(error)))
-              },
-            }))
-          )
-        )
+          'span',
+          { class: 'demo-word', dataset: { demo: '' }, title: 'Nothing here reaches anyone' },
+          'Demo'
+        ),
+    connection,
+    session === undefined
+      ? h('span', { class: 'principal' }, me.displayName)
+      : demo === undefined
+        ? account()
+        : acting(demo.people)
+  )
   const main = h('main', { id: 'content', attributes: { tabindex: '-1' } })
-  root.append(h('div', { class: 'app' }, strip, header, nav, main))
+  root.append(h('div', { class: 'app' }, header, nav, main))
   keepOffline()
 
   // One realtime subscription per page (#260, RT-1, RT-2, I8): the server
@@ -387,7 +404,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
         onMode: (mode) => {
           if (live !== undefined && live.key !== key) return
           connection.dataset.mode = mode
-          connection.textContent = modeLabel(mode)
+          connection.replaceChildren(h('span', null, modeLabel(mode)))
           if (mode !== 'offline') void sync.flush()
           heardNow()?.more?.onMode?.(mode)
         },

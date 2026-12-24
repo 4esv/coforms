@@ -2,44 +2,7 @@
 // words. Pure functions: the caller passes the time and the names (I6), and
 // the server already decided everything a sentence states (A9).
 
-import { type InstanceView, RequestRefused } from '../client/client.js'
-
-/**
- * The status line of an instance in plain language (VT-3, S14, #269): where
- * the request is, whether the step waits to be opened or is in progress and
- * by whom, a close with its reason, or done. The engine's status decides;
- * the page only phrases it, with the display name when the read carries one.
- */
-export function statusLine(view: InstanceView): string {
-  const { status } = view
-  const total = status.totalSteps
-  const position = `Step ${status.step} of ${total}`
-  if (status.state === 'draft') return 'Draft, not submitted yet.'
-  if (status.state === 'done') {
-    const { ended } = view
-    if (ended === undefined) return `Done: all ${total} steps completed.`
-    const who = ended.by === undefined ? '' : ` by ${nameOf(ended.by, view.names)}`
-    return `${resultLabel(ended.result)}${who} at ${humanize(ended.step)}.`
-  }
-  if (status.state === 'withdrawn' || status.state === 'cancelled') {
-    const who = view.closedBy === undefined ? '' : ` by ${nameOf(view.closedBy, view.names)}`
-    const label = status.state === 'withdrawn' ? 'Withdrawn' : 'Cancelled'
-    const reason =
-      view.closeReason === undefined || view.closeReason === '' ? '' : `: ${view.closeReason}`
-    return `${label}${who}${reason}`
-  }
-  const step = status.currentStep ?? 'the next step'
-  if (status.queue !== undefined) {
-    return `${position}: ${step} is unroutable, waiting in the Unroutable queue.`
-  }
-  // A group step has deciders and no holder (AS-7).
-  const group = groupOf(view.tracker.find((entry) => entry.key === status.currentStep))
-  if (group !== undefined) {
-    return `${position}: ${step} has ${group.approvals} of ${group.required} approvals.`
-  }
-  if (status.holder === undefined) return `${position}: ${step} is waiting to be opened.`
-  return `${position}: ${step} is opened, in progress by ${nameOf(status.holder, view.names)}.`
-}
+import { RequestRefused } from '../client/client.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -78,36 +41,67 @@ export function outcomeLabel(outcome: string): string {
   if (outcome === 'approve') return 'Approved'
   if (outcome === 'reject') return 'Rejected'
   if (outcome === 'send_back') return 'Sent back'
-  return `Completed: ${outcome}`
+  return `Completed: ${humanize(outcome)}`
+}
+
+/** The options of a locale format; `locale` is the reader's own unless a test names one. */
+type Style = Intl.DateTimeFormatOptions
+
+const clock = (at: number, style: Style, locale?: string): string =>
+  new Date(at).toLocaleString(locale, style)
+
+/** A date as people write it: "Dec 14", with the year only when it is another one. */
+export function shortDate(at: number, now: number, locale?: string): string {
+  const other = new Date(at).getFullYear() !== new Date(now).getFullYear()
+  return clock(
+    at,
+    { month: 'short', day: 'numeric', ...(other ? { year: 'numeric' } : {}) },
+    locale
+  )
+}
+
+/** The exact time in the reader's own zone, for a tooltip or a tap. */
+export function exactTime(at: number, locale?: string): string {
+  return clock(at, { dateStyle: 'medium', timeStyle: 'short' }, locale)
+}
+
+/** A stored day (`2026-12-29`) as people write it; any other text stays as it is. */
+export function dateValue(value: string, now: number, locale?: string): string {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (day === null) return value
+  return shortDate(
+    new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getTime(),
+    now,
+    locale
+  )
+}
+
+/** An amount with its two decimals and the reader's own separators. */
+export function moneyValue(value: number, locale?: string): string {
+  return value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 /**
  * A time as a day in plain words (VT-2, S12): "today", "tomorrow", the
- * weekday within a week, else the date. The absolute time stays in the
- * element's `datetime` and tooltip.
+ * weekday within the next week, else the date, all in the reader's zone. The
+ * absolute time stays in the element's `datetime` and tooltip.
  */
-export function dayLabel(at: number, now: number): string {
-  const day = 86_400_000
-  const startOf = (time: number): number => {
-    const date = new Date(time)
-    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-  }
-  const days = Math.round((startOf(at) - startOf(now)) / day)
+export function dayLabel(at: number, now: number, locale?: string): string {
+  const startOf = (time: number): number => new Date(time).setHours(0, 0, 0, 0)
+  const days = Math.round((startOf(at) - startOf(now)) / 86_400_000)
   if (days === 0) return 'today'
   if (days === 1) return 'tomorrow'
   if (days === -1) return 'yesterday'
-  const weekday = new Date(at).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
-  if (days > 1 && days < 7) return weekday
-  if (days < -1 && days > -7) return `last ${weekday}`
-  return new Date(at).toISOString().slice(0, 10)
+  if (days > 1 && days < 7) return clock(at, { weekday: 'long' }, locale)
+  return shortDate(at, now, locale)
 }
 
 /** The plain-language label of one tracker state (VT-2, S14). */
 const TRACKER_STATES: Readonly<Record<string, string>> = {
-  'not-reached': 'not reached',
-  unopened: 'waiting to be opened',
-  opened: 'opened',
-  completed: 'completed',
+  'not-reached': 'not reached yet',
+  unopened: 'waiting',
+  opened: 'in progress',
+  completed: 'done',
   skipped: 'skipped',
   'sent-back': 'sent back',
 }
@@ -127,6 +121,18 @@ export function relativeDue(dueAt: number, now: number): string {
   const delta = dueAt - now
   const label = durationLabel(Math.abs(delta))
   return delta < 0 ? `overdue by ${label}` : `due in ${label}`
+}
+
+/**
+ * How late a finished step was done (VT-2): "2 days late". A step that was
+ * done in time says nothing, and so does one whose end is not known.
+ */
+export function lateness(
+  dueAt: number | undefined,
+  doneAt: number | undefined
+): string | undefined {
+  if (dueAt === undefined || doneAt === undefined || doneAt <= dueAt) return undefined
+  return `${durationLabel(doneAt - dueAt)} late`
 }
 
 /** A coarse duration in plain words: seconds, minutes, hours or days. */
@@ -150,21 +156,21 @@ function durationUnit(value: number, noun: string): string {
 const TIMELINE_TYPES: Readonly<Record<string, string>> = {
   'instance.started@1': 'started a draft',
   'draft.edited@1': 'edited the draft',
-  'instance.submitted@1': 'submitted',
-  'step.claimed@1': 'claimed',
+  'instance.submitted@1': 'sent it',
+  'step.claimed@1': 'claimed it',
   'step.decided@1': 'decided',
-  'step.completed@1': 'completed',
-  'step.sent-back@1': 'sent back',
-  'step.skipped@1': 'skipped',
+  'step.completed@1': 'finished',
+  'step.sent-back@1': 'sent it back',
+  'step.skipped@1': 'skipped a step',
   'step.taken-over@1': 'took over',
-  'task.released@1': 'released',
-  'task.reassigned@1': 'reassigned',
-  'timer.fired@1': 'timer fired',
-  'instance.withdrawn@1': 'withdrew',
-  'instance.cancelled@1': 'cancelled',
-  'instance.undone@1': 'reopened',
+  'task.released@1': 'gave it back',
+  'task.reassigned@1': 'gave it to someone else',
+  'timer.fired@1': 'sent a reminder',
+  'instance.withdrawn@1': 'withdrew it',
+  'instance.cancelled@1': 'cancelled it',
+  'instance.undone@1': 'reopened it',
   'event.undone@1': 'undid an action',
-  'connector.called@1': 'connector called',
+  'connector.called@1': 'called a connector',
   'config.definition.changed@1': 'changed the form',
   'config.definition.published@1': 'published the form',
   'config.flow.title@1': 'changed the title',
@@ -299,4 +305,96 @@ export function groupOf(step: object | undefined): GroupStep | undefined {
     approvals: made.filter((entry) => approves === undefined || entry.outcome === approves).length,
     pending: (Array.isArray(pending) ? pending : []) as readonly string[],
   }
+}
+
+/** What a condition names: the label of each field and its control, by key. */
+export type FieldWords = ReadonlyMap<string, { readonly label: string; readonly control?: string }>
+
+/** The labels and controls of every field a definition holds. */
+export function fieldWords(
+  definition: Readonly<Record<string, unknown>> | undefined
+): Map<string, { label: string; control?: string }> {
+  const words = new Map<string, { label: string; control?: string }>()
+  const steps = Array.isArray(definition?.steps) ? definition.steps.filter(isRecord) : []
+  for (const step of steps) {
+    const groups = Array.isArray(step.sections) ? step.sections.filter(isRecord) : [step]
+    for (const field of groups.flatMap((group) =>
+      Array.isArray(group.fields) ? group.fields.filter(isRecord) : []
+    )) {
+      const key = String(field.key)
+      words.set(key, {
+        label: typeof field.label === 'string' ? field.label : humanize(key),
+        ...(typeof field.control === 'string' ? { control: field.control } : {}),
+      })
+    }
+  }
+  return words
+}
+
+const COMPARED: Readonly<Record<string, string>> = {
+  '==': 'is',
+  '===': 'is',
+  '!=': 'is not',
+  '!==': 'is not',
+  '<': 'is under',
+  '<=': 'is at most',
+  '>': 'is over',
+  '>=': 'is at least',
+  in: 'is one of',
+}
+
+/** A condition (FM-5) as a person says it: "Hands on is No and Total is at most 5,000.00". */
+export function conditionWords(tree: unknown, fields: FieldWords, locale?: string): string {
+  if (!isRecord(tree)) return 'its condition applied'
+  if (typeof tree.ts === 'string') {
+    return typeof tree.label === 'string' ? tree.label : 'its rule said so'
+  }
+  const [op, body] = Object.entries(tree)[0] ?? ['', undefined]
+  const items = Array.isArray(body) ? body : [body]
+  if (op === 'and' || op === 'or') {
+    return items
+      .map((item) => {
+        const words = conditionWords(item, fields, locale)
+        return items.length > 1 && isRecord(item) && ('and' in item || 'or' in item)
+          ? `(${words})`
+          : words
+      })
+      .join(` ${op} `)
+  }
+  if (op === '!') return `not (${conditionWords(items[0], fields, locale)})`
+  const verb = COMPARED[op]
+  const [left, right] = items
+  const key = isRecord(left) && typeof left.var === 'string' ? left.var : undefined
+  if (verb === undefined || key === undefined) return 'its condition applied'
+  const field = fields.get(key)
+  const control = field?.control
+  const said = (value: unknown): string => {
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+    if (typeof value === 'number') {
+      return control === 'money' ? moneyValue(value, locale) : value.toLocaleString(locale)
+    }
+    if (value === 'yes' || value === 'no') return humanize(value)
+    return Array.isArray(value) ? value.map(said).join(', ') : String(value)
+  }
+  return `${field?.label ?? humanize(key)} ${verb} ${said(right)}`
+}
+
+/** Names as a list in a sentence, the reader last: "Owen Trask or you". */
+export function namesOr(
+  people: readonly { readonly id: string; readonly displayName: string }[],
+  reader: string,
+  more = 0,
+  word = 'or'
+): string {
+  const names = people.filter((person) => person.id !== reader).map((person) => person.displayName)
+  if (names.length < people.length) names.push('you')
+  if (names.length + more > 3) {
+    // The reader is what the reader looks for, so "you" stays in a long list.
+    const kept = names.includes('you') ? ['you'] : names.slice(0, 1)
+    const rest = names.length + more - kept.length
+    return `${kept.join(', ')} ${word} ${rest} others`
+  }
+  if (more > 0) names.push(`${more} other${more === 1 ? '' : 's'}`)
+  const last = names.pop() ?? ''
+  return names.length === 0 ? last : `${names.join(', ')} ${word} ${last}`
 }

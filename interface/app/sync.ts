@@ -201,6 +201,11 @@ export function localFirst(options: {
       }
     },
   })
+  /** Good news needs no line of its own on a phone: the fields say it too. */
+  const calm = (text: string): void => {
+    status.textContent = text
+    status.dataset.calm = ''
+  }
   /** How many operations wait for the server (A4, I15), readable on the status line. */
   const showQueued = async (): Promise<void> => {
     status.dataset.queued = String(store === undefined ? 0 : (await store.pending()).length)
@@ -210,7 +215,7 @@ export function localFirst(options: {
       try {
         await appendOperation(operation)
         view.mark(key, 'synced')
-        status.textContent = 'Synced'
+        calm('Synced')
         if (submitting) {
           submitting = false
           options.submitted()
@@ -235,6 +240,7 @@ export function localFirst(options: {
     }
     if (!flushed) {
       view.mark(key, 'saved')
+      delete status.dataset.calm
       status.textContent = submitting
         ? 'Will submit when you are back online'
         : 'Saved on this device'
@@ -243,7 +249,7 @@ export function localFirst(options: {
     // The server acknowledged this field's edit (I15, I16): only it, and only
     // now, shows Synced.
     view.mark(key, 'synced')
-    status.textContent = 'Synced'
+    calm('Synced')
   }
   const startIntent = (values: Record<string, JsonValue>): Operation => ({
     id: ids(),
@@ -267,7 +273,7 @@ export function localFirst(options: {
     await store?.saveDraft(instanceId, values, 'saved', draft.version)
     await store?.rememberDraft(slug, instanceId)
     view.mark(key, 'saved')
-    status.textContent = 'Saved on this device'
+    calm('Saved on this device')
     if (!draft.started) {
       draft.started = true
       await send(startIntent(values), key)

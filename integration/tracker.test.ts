@@ -332,7 +332,7 @@ test('#244 VT-2 the demo request instance shows the tracker in Chromium', async 
       .locator('[data-tracker-step="chair"] .tracker-condition')
       .textContent()
     expect(reason, 'the skipped step shows its condition').toContain('credits')
-    expect(reason).toContain('<=')
+    expect(reason).toContain('at most')
   } finally {
     await context.close()
   }
@@ -463,11 +463,18 @@ test('#250 VT-2 the tracker and the inbox show the relative due label in Chromiu
     const page = await context.newPage()
     await signIn(page, publicUrl, sam.email, sam.password)
 
-    // The done instance entered the registrar step, which sets a two minute
-    // deadline, so the tracker carries the relative label and keeps the
-    // absolute time for the tooltip and the datetime attribute (VT-2).
+    // A finished step says nothing of its due time unless it was late (#290).
     await page.goto(
       `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(done.id)}`
+    )
+    await page.locator('[data-done]').waitFor({ timeout: 30_000 })
+    expect(await page.locator('[data-tracker-due]').count()).toBe(0)
+
+    // The open registrar step sets a two minute deadline, so the tracker
+    // carries the relative label and keeps the absolute time for the datetime
+    // attribute (VT-2).
+    await page.goto(
+      `${publicUrl}/?flow=${encodeURIComponent(flowSlug())}&instance=${encodeURIComponent(registrar.id)}`
     )
     const trackerDue = page.locator('[data-tracker-step="registrar"] [data-tracker-due]')
     await trackerDue.waitFor({ timeout: 30_000 })
@@ -478,7 +485,9 @@ test('#250 VT-2 the tracker and the inbox show the relative due label in Chromiu
     expect(trackerAbsolute, 'the absolute time stays on the datetime attribute').toMatch(
       /^\d{4}-\d{2}-\d{2}T/
     )
-    expect(await trackerDue.getAttribute('title')).toBe(trackerAbsolute)
+    expect(await trackerDue.getAttribute('title'), 'the exact time is the tooltip').toMatch(
+      /\d:\d\d/
+    )
 
     // The open registrar instance is in the starter's Started tab, and the
     // inbox item shows the same relative label (VT-1, VT-2).
@@ -487,12 +496,12 @@ test('#250 VT-2 the tracker and the inbox show the relative due label in Chromiu
     await item.waitFor({ timeout: 30_000 })
     const inboxDue = item.locator('[data-inbox-due]')
     await inboxDue.waitFor({ timeout: 30_000 })
-    expect(await inboxDue.textContent()).toMatch(/^(due in|overdue by) /)
+    expect(await inboxDue.textContent()).toMatch(/^(Due in|Overdue by) /)
     const inboxAbsolute = await inboxDue.getAttribute('datetime')
     expect(inboxAbsolute, 'the absolute time stays on the datetime attribute').toMatch(
       /^\d{4}-\d{2}-\d{2}T/
     )
-    expect(await inboxDue.getAttribute('title')).toBe(inboxAbsolute)
+    expect(await inboxDue.getAttribute('title'), 'the exact time is the tooltip').toMatch(/\d:\d\d/)
   } finally {
     await context.close()
   }

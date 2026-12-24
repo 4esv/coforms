@@ -321,6 +321,7 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   // Approve it. Only the holder sees the outcome controls, and the done
   // instance shows Done with no form (VT-1, FM-3).
   await page.goto(taskUrl)
+  await page.locator('[data-claim]').waitFor({ state: 'detached', timeout: 30_000 })
   await page.locator('[data-outcome="approve"]').waitFor({ timeout: 30_000 })
   expect(await page.locator('[data-claim]').count(), 'the holder needs no claim').toBe(0)
   await page.click('[data-outcome="approve"]')

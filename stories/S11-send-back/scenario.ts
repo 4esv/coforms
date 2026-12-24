@@ -390,6 +390,7 @@ export const guiGolden = scenario({
       // Dr. Okafor selects the step and writes the note.
       instance: INSTANCE_ID,
       actions: [
+        { click: '[data-open="send-back"]' },
         { type: { selector: '[data-send-back-comment]', text: COMMENT } },
         { click: '[data-send-back]' },
         { expectSelector: '[data-not-readable]' },
@@ -421,6 +422,7 @@ export const guiGolden = scenario({
       instance: INSTANCE_ID,
       actions: [
         { expectText: { selector: '[data-outcome-count]', text: '0' } },
+        { click: '[data-open="send-back"]' },
         { fill: { field: 'to', value: ADVISOR_STEP } },
         { type: { selector: '[data-send-back-comment]', text: JORDAN_COMMENT } },
         { click: '[data-send-back]' },

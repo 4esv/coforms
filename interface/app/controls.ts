@@ -5,8 +5,8 @@
 
 import { RequestRefused } from '../client/client.js'
 import { controlKind, type FormField, type JsonValue, type StepForm } from './form.js'
-import { humanize, reasonOf } from './format.js'
-import { h, type Person } from './ui.js'
+import { dateValue, humanize, moneyValue, reasonOf } from './format.js'
+import { button, h, type Person } from './ui.js'
 
 /** One rendered form: the element, its readers and its rows by field key. */
 export interface FormView {
@@ -28,9 +28,10 @@ export function buildForm(
   people: readonly Person[] = []
 ): FormView {
   const readers = new Map<string, () => JsonValue | undefined>()
+  const writers = new Map<string, (value: unknown) => void>()
   const rows = new Map<string, HTMLElement>()
   const row = (field: FormField): HTMLElement => {
-    const control = renderControl(field, readers, reads(field), people)
+    const control = renderControl(field, readers, writers, reads(field), people)
     const id = `input-${field.key}`
     const single = control.matches('input, select, textarea')
     if (single) control.id = id
@@ -47,7 +48,14 @@ export function buildForm(
         'label',
         { id: `${id}-label`, attributes: { for: single ? id : undefined } },
         field.label ?? humanize(field.key),
-        field.required ? h('span', { class: 'required' }, ' (required)') : null
+        field.required
+          ? h(
+              'span',
+              { class: 'required', title: 'Needs an answer' },
+              h('span', { aria: { hidden: 'true' } }, ' *'),
+              h('span', { class: 'sr-only' }, ' (required)')
+            )
+          : null
       ),
       control,
       // Empty until the field changed (I15).
@@ -81,7 +89,11 @@ export function buildForm(
       return values
     },
     set: (values) => {
-      for (const [key, value] of Object.entries(values)) setControls(form, key, value)
+      for (const [key, value] of Object.entries(values)) {
+        const write = writers.get(key)
+        if (write === undefined) setControls(form, key, value)
+        else write(value)
+      }
     },
     mark: (key, state) => {
       for (const each of key === undefined ? [...rows.values()] : [rows.get(key)]) {
@@ -95,23 +107,135 @@ export function buildForm(
   }
 }
 
-/** Fields the reader may not change, as answers rather than as disabled controls (FM-3). */
+/**
+ * Fields the reader may not change, as answers rather than as disabled
+ * controls (FM-3). A short answer takes half a row, and what nobody answered
+ * is one line at the end.
+ */
 export function answers(
   fields: readonly FormField[],
-  names: Readonly<Record<string, string>> = {}
+  names: Readonly<Record<string, string>> = {},
+  now = 0
 ): HTMLElement {
+  const said = fields.filter((field) => field.control !== 'static' && !isBlank(field.value))
+  const blank = fields.filter((field) => field.control !== 'static' && isBlank(field.value))
+  const label = (field: FormField): string => field.label ?? humanize(field.key)
   return h(
-    'dl',
-    { class: 'answers' },
-    fields.map((field) => {
-      const text = answerText(field.value, names)
-      return h(
-        'div',
-        { dataset: { fieldRow: field.key } },
-        h('dt', null, field.label ?? humanize(field.key)),
-        h('dd', { class: text === '' ? 'muted' : '' }, text === '' ? 'No answer' : text)
+    'div',
+    { class: 'answers-part' },
+    said.length === 0
+      ? null
+      : h(
+          'dl',
+          { class: 'answers' },
+          said.map((field) => {
+            const body = answerOf(field, names, now)
+            const long =
+              typeof body !== 'string' ||
+              body.length > 24 ||
+              label(field).length > 40 ||
+              field.control === 'long-text'
+            return h(
+              'div',
+              { class: long ? 'answer-long' : '', dataset: { fieldRow: field.key } },
+              h('dt', null, label(field)),
+              h('dd', null, body)
+            )
+          })
+        ),
+    blank.length === 0
+      ? null
+      : h(
+          'p',
+          { class: 'small muted' },
+          'Left blank: ',
+          blank.flatMap((field, index) => [
+            index === 0 ? null : ', ',
+            h('span', { dataset: { fieldRow: field.key } }, label(field)),
+          ])
+        )
+  )
+}
+
+const isBlank = (value: JsonValue | undefined): boolean =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  (Array.isArray(value) && value.length === 0)
+
+/**
+ * How each control shows its stored value. A control with an answer of its
+ * own, such as a signature, adds one entry here; any other shows as text.
+ */
+const ANSWERS: Partial<
+  Record<
+    FormField['control'],
+    (value: JsonValue, names: Readonly<Record<string, string>>, now: number) => string | HTMLElement
+  >
+> = {
+  money: (value) => (typeof value === 'number' ? moneyValue(value) : answerText(value)),
+  number: (value) => (typeof value === 'number' ? value.toLocaleString() : answerText(value)),
+  date: (value, _names, now) => dateValue(String(value), now),
+  'yes-no': (value) => humanize(String(value)),
+  email: (value) => h('a', { href: `mailto:${encodeURI(String(value))}` }, String(value)),
+  phone: (value) => h('a', { href: `tel:${String(value).replace(/[^\d+]/g, '')}` }, String(value)),
+  repeating: (value, names) => rowsTable(value, names),
+}
+
+function answerOf(
+  field: FormField,
+  names: Readonly<Record<string, string>>,
+  now: number
+): string | HTMLElement {
+  const value = field.value ?? null
+  return ANSWERS[field.control]?.(value, names, now) ?? answerText(value, names)
+}
+
+/** The rows of a repeating section: a table when they share their columns, else lines. */
+function rowsTable(
+  value: JsonValue,
+  names: Readonly<Record<string, string>>
+): string | HTMLElement {
+  const rows = Array.isArray(value) ? value.filter(isJsonObject) : []
+  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))]
+  if (!Array.isArray(value) || rows.length < value.length || columns.length === 0) {
+    return answerText(value, names)
+  }
+  if (columns.length === 1) {
+    const only = columns[0] ?? ''
+    return h(
+      'ul',
+      { class: 'answer-rows' },
+      rows.map((row) => h('li', null, answerText(row[only], names)))
+    )
+  }
+  const cell = (entry: JsonValue | undefined): string =>
+    typeof entry === 'number' ? entry.toLocaleString() : answerText(entry, names)
+  const numeric = (column: string): string =>
+    rows.every((row) => typeof row[column] === 'number') ? 'number' : ''
+  return h(
+    'table',
+    { class: 'answer-table' },
+    h(
+      'thead',
+      null,
+      h(
+        'tr',
+        null,
+        columns.map((column) => h('th', { class: numeric(column) }, humanize(column)))
       )
-    })
+    ),
+    h(
+      'tbody',
+      null,
+      rows.map((row) =>
+        h(
+          'tr',
+          null,
+          columns.map((column) => h('td', { class: numeric(column) }, cell(row[column])))
+        )
+      )
+    )
   )
 }
 
@@ -171,6 +295,7 @@ export function showRefusal(
   row: (path: string) => HTMLElement | undefined = () => undefined
 ): void {
   clearErrors(form)
+  delete status.dataset.calm
   if (error instanceof RequestRefused && error.errors.length > 0) {
     status.textContent = reasonOf(error)
     for (const failure of error.errors) {
@@ -187,6 +312,8 @@ export function showRefusal(
 function renderControl(
   field: FormField,
   readers: Map<string, () => JsonValue | undefined>,
+  /** A control that is not one named input puts a stored value back itself. */
+  writers: Map<string, (value: unknown) => void>,
   readValue: boolean,
   people: readonly Person[]
 ): HTMLElement {
@@ -244,7 +371,11 @@ function renderControl(
     case 'number': {
       const input = document.createElement('input')
       input.type = 'number'
-      if (field.control === 'money') input.step = '0.01'
+      input.inputMode = 'decimal'
+      if (field.control === 'money') {
+        input.step = '0.01'
+        input.placeholder = '0.00'
+      }
       input.name = field.key
       input.disabled = !field.editable
       if (typeof field.value === 'number') input.value = String(field.value)
@@ -305,7 +436,9 @@ function renderControl(
         if (field.value === option) radio.checked = true
         const optionLabel = document.createElement('label')
         optionLabel.appendChild(radio)
-        optionLabel.appendChild(document.createTextNode(option))
+        optionLabel.appendChild(
+          document.createTextNode(field.control === 'yes-no' ? humanize(option) : option)
+        )
         group.appendChild(optionLabel)
         radios.push(radio)
       }
@@ -365,63 +498,153 @@ function renderControl(
       return text
     }
     case 'repeating': {
-      const fieldset = document.createElement('fieldset')
-      fieldset.className = 'repeating'
-      fieldset.dataset.field = field.key
-      const rows: HTMLTextAreaElement[] = []
-      const list = document.createElement('div')
-      const add = document.createElement('input')
-      add.type = 'button'
-      add.value = 'Add row'
-      add.dataset.addRow = field.key
-      const addRow = (text: string): void => {
-        const row = document.createElement('div')
-        row.className = 'repeating-row'
-        const textarea = document.createElement('textarea')
-        textarea.name = field.key
-        textarea.disabled = !field.editable
-        textarea.value = text
-        rows.push(textarea)
-        const remove = document.createElement('input')
-        remove.type = 'button'
-        remove.value = 'Remove'
-        remove.dataset.removeRow = field.key
-        remove.addEventListener('click', () => {
-          const index = rows.indexOf(textarea)
-          if (index >= 0) rows.splice(index, 1)
-          row.remove()
-        })
-        row.appendChild(textarea)
-        row.appendChild(remove)
-        list.appendChild(row)
-      }
-      add.addEventListener('click', () => addRow(''))
-      fieldset.appendChild(list)
-      fieldset.appendChild(add)
-      if (Array.isArray(field.value)) {
-        for (const record of field.value) addRow(JSON.stringify(record))
-      }
-      keep(() => {
-        const records: JsonValue[] = []
-        for (const row of rows) {
-          const text = row.value.trim()
-          if (text === '') continue
-          let parsed: unknown
-          try {
-            parsed = JSON.parse(text)
-          } catch {
-            records.push(text)
-            continue
-          }
-          // A row that is not a JSON object contributes its raw text, so the
-          // server refuses it by field path (FM-4); the shell decides nothing.
-          records.push(isJsonObject(parsed) ? parsed : text)
-        }
-        return records.length === 0 ? undefined : records
-      })
-      return fieldset
+      const { element, read, set } = repeatingRows(field)
+      keep(read)
+      writers.set(field.key, set)
+      return element
     }
   }
+}
+
+/** The one column of a row that a person typed as plain words. */
+const TEXT_COLUMN = 'text'
+
+/**
+ * The rows of a repeating section (FM-1). A row that holds named columns shows
+ * one input for each, and a row added below it starts with the same columns. A
+ * row of plain words is a record with one column; JSON typed into it stays the
+ * record it says.
+ */
+function repeatingRows(field: FormField): {
+  readonly element: HTMLElement
+  readonly read: () => JsonValue | undefined
+  readonly set: (value: unknown) => void
+} {
+  type Column = { readonly name: string; readonly number: boolean }
+  type Entry = { readonly read: () => JsonValue | undefined; readonly columns: readonly Column[] }
+  const entries: Entry[] = []
+  const list = h('div')
+  const addRow = (
+    record: Readonly<Record<string, JsonValue>>,
+    columns: readonly Column[],
+    focus = false
+  ): void => {
+    const plain = columns.every(({ name }) => name === TEXT_COLUMN)
+    let entry: Entry
+    let body: HTMLElement
+    if (plain) {
+      const held = record[TEXT_COLUMN]
+      const area = h('textarea', {
+        name: field.key,
+        rows: 1,
+        disabled: !field.editable,
+        value: held === undefined ? '' : String(held),
+        aria: { label: `Row ${entries.length + 1}` },
+      })
+      entry = { columns: [], read: () => rowOfText(area.value) }
+      body = area
+    } else {
+      const inputs = columns.map(({ name, number }) => {
+        const value = record[name]
+        const input = h('input', {
+          type: 'text',
+          disabled: !field.editable,
+          value: value === undefined || value === null ? '' : answerText(value),
+          attributes: { inputmode: number ? 'decimal' : undefined },
+        })
+        return { column: name, input, number }
+      })
+      entry = {
+        columns,
+        read: () => {
+          if (inputs.every(({ input }) => input.value.trim() === '')) return undefined
+          return Object.fromEntries(
+            inputs.map(({ column, input, number }) => {
+              const text = input.value.trim()
+              const amount = Number(text)
+              return [column, number && text !== '' && !Number.isNaN(amount) ? amount : text]
+            })
+          )
+        },
+      }
+      body = h(
+        'div',
+        { class: 'repeating-columns' },
+        inputs.map(({ column, input }) => h('label', null, humanize(column), input))
+      )
+    }
+    entries.push(entry)
+    const row = h(
+      'div',
+      { class: 'repeating-row' },
+      body,
+      button({
+        label: 'Remove this row',
+        icon: 'trash',
+        iconOnly: true,
+        kind: 'quiet',
+        disabled: !field.editable,
+        dataset: { removeRow: field.key },
+        onClick: () => {
+          entries.splice(entries.indexOf(entry), 1)
+          row.remove()
+          element.dispatchEvent(new Event('change', { bubbles: true }))
+        },
+      })
+    )
+    list.append(row)
+    if (focus) row.querySelector<HTMLElement>('textarea, input')?.focus()
+  }
+  const element = h(
+    'fieldset',
+    { class: 'repeating', dataset: { field: field.key } },
+    list,
+    button({
+      label: 'Add a row',
+      icon: 'plus',
+      disabled: !field.editable,
+      dataset: { addRow: field.key },
+      onClick: () => {
+        addRow({}, entries.at(-1)?.columns ?? [], true)
+      },
+    })
+  )
+  const set = (value: unknown): void => {
+    entries.length = 0
+    list.replaceChildren()
+    for (const each of (Array.isArray(value) ? value : []) as readonly JsonValue[]) {
+      const record = isJsonObject(each) ? each : { [TEXT_COLUMN]: answerText(each) }
+      addRow(
+        record,
+        Object.entries(record).map(([name, held]) => ({ name, number: typeof held === 'number' }))
+      )
+    }
+  }
+  set(field.value)
+  return {
+    element,
+    set,
+    read: () => {
+      const records = entries.flatMap((entry) => {
+        const record = entry.read()
+        return record === undefined ? [] : [record]
+      })
+      return records.length === 0 ? undefined : records
+    },
+  }
+}
+
+/** What a row of words stores: the record its JSON says, else the words in one column. */
+export function rowOfText(text: string): JsonValue | undefined {
+  const words = text.trim()
+  if (words === '') return undefined
+  try {
+    const parsed: unknown = JSON.parse(words)
+    if (isJsonObject(parsed)) return parsed
+  } catch {
+    // Not JSON: the person wrote words.
+  }
+  return { [TEXT_COLUMN]: words }
 }
 
 /** A JSON object: not null and not an array. */
