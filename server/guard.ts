@@ -11,6 +11,18 @@ import { bodyLimit } from 'hono/body-limit'
 /** The largest body that a request may carry: a definition or the values of one form. */
 export const MAX_BODY_BYTES = 1024 * 1024
 
+/**
+ * Whether the page that a request names as its origin is a page of this
+ * server. A browser names the origin of every post and WebSocket; a client
+ * that is not a browser names none.
+ */
+export function ownOrigin(headers: Headers, publicUrl: string): boolean {
+  const origin = headers.get('origin')
+  if (origin === null) return true
+  if (!URL.canParse(origin)) return false
+  return origin === new URL(publicUrl).origin || new URL(origin).host === headers.get('host')
+}
+
 /** Mount the limits in front of every route. */
 export function mountGuard(app: Hono): void {
   app.use('*', async (c, next) => {
