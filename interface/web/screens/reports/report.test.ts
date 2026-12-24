@@ -155,7 +155,7 @@ describe('the sentences', () => {
     expect(line(1, 0)).toBe('1 of 18 open requests is overdue. It waits at manager in Travel.')
     expect(line(0, 0)).toBe('All 18 open requests are within their due time.')
   })
-  it('says where a request waits, and claims nothing from a few', () => {
+  it('says where a request waits, and takes no first impression for it', () => {
     const finding = { step: 'finance', part: 'waiting' as const, passes: 10 }
     const say = (change: object): string =>
       waitLine(form(performance([step('manager'), step('finance')], change)))
@@ -163,7 +163,7 @@ describe('the sentences', () => {
       'Requests wait longest at finance: a median of 2 d, of the 5 d that a whole request takes.'
     )
     expect(say({ finding: { ...finding, passes: 3 } })).toBe(
-      '3 requests went through finance, too few to say what is typical.'
+      'Requests wait longest at manager: a median of 2 d.'
     )
   })
   it('names the step that is late most often', () => {

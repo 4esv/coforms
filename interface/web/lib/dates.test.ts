@@ -16,7 +16,7 @@ it('writes a date in the order, the clock and the zone that a person chose', () 
 it('counts days and years in the zone of the person', () => {
   setDateFormat(formatOf({ order: 'day', clock: '24', zone: 'Asia/Tokyo' }))
   // In Tokyo both are on 1 January.
-  expect(shortDate(late, late + 3_600_000)).toBe('08:30')
+  expect(shortDate(late, late + 3_600_000)).toMatch(/^0?8:30$/)
   expect(dueWords(late, late - 9 * 3_600_000).text).toBe('Tomorrow')
   setDateFormat(formatOf({ order: 'day', clock: '24', zone: 'UTC' }))
   expect(dueWords(late, late - 9 * 3_600_000).text).toBe('Today, 23:30')

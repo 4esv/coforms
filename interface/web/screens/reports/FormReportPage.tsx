@@ -37,6 +37,7 @@ import {
   fewWords,
   finishedIn,
   firstRequest,
+  lateHereLine,
   lateStepLine,
   medianOf,
   monthMedians,
@@ -198,7 +199,7 @@ function Report(props: {
       ? `${part} of ${whole} finished`
       : `${part} of ${whole} finished, ${shareChange(share, shareOld)}`
   }
-  const late = lateStepLine(steps)
+  const late = [lateHereLine(steps), lateStepLine(steps)].filter((line) => line !== undefined)
   const { endToEnd } = totals
   const figures: readonly Figure[] = [
     {
@@ -267,9 +268,9 @@ function Report(props: {
         <p className={css.finding} data-finding="">
           {waitLine(data)}
         </p>
-        {late === undefined ? null : (
+        {late.length === 0 ? null : (
           <p className={css.second} data-late-line="">
-            {late}
+            {late.join(' ')}
           </p>
         )}
         {gap === 'part' && first !== undefined ? (

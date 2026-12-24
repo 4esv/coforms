@@ -257,22 +257,48 @@ export function waitLine(form: FormReport): string {
   const { finding, totals, steps } = form.now
   if (steps.length === 1)
     return 'This form has one step, so a request is done when it is submitted.'
-  if (finding === undefined) {
+  // What the server found, unless it is a first impression from fewer than five.
+  const found = finding?.ms === undefined ? longestPart(steps) : { ...finding, ms: finding.ms }
+  if (found === undefined) {
     return totals.finished === 0
       ? 'No request finished in this period.'
       : `${count(totals.finished, 'request')} finished in this period, too few to say what is typical.`
   }
-  const name = nameOfStep(finding.step, form.steps)
-  const waits = finding.part === 'waiting'
-  if (finding.ms === undefined) {
-    return `${count(finding.passes, 'request')} went through ${name}, too few to say what is typical.`
-  }
-  const start = waits
-    ? `Requests wait longest at ${name}: a median of ${duration(finding.ms)}`
-    : `${name} takes the most work: a median of ${duration(finding.ms)}`
-  return finding.ofMs === undefined
+  const name = nameOfStep(found.step, form.steps)
+  const start =
+    found.part === 'waiting'
+      ? `Requests wait longest at ${name}: a median of ${duration(found.ms)}`
+      : `${name} takes the most work: a median of ${duration(found.ms)}`
+  return found.ofMs === undefined
     ? `${start}.`
-    : `${start}, of the ${duration(finding.ofMs)} that a whole request takes.`
+    : `${start}, of the ${duration(found.ofMs)} that a whole request takes.`
+}
+
+/** The longest wait or work among the steps that have a median. */
+function longestPart(
+  steps: readonly PerformanceStep[]
+): { step: string; part: 'waiting' | 'working'; ms: number; ofMs?: number } | undefined {
+  return steps
+    .filter((step) => !step.form)
+    .flatMap((step) =>
+      (['waiting', 'working'] as const).flatMap((part) => {
+        const ms = step[part].medianMs
+        return ms === undefined ? [] : [{ step: step.key, part, ms }]
+      })
+    )
+    .sort((a, b) => b.ms - a.ms)[0]
+}
+
+/** Where the requests of one form are late now. */
+export function lateHereLine(rows: readonly StepRow[]): string | undefined {
+  const overdue = totalOf(rows, 'overdue')
+  if (overdue === 0) return undefined
+  const [most] = [...rows].sort((a, b) => b.step.overdue - a.step.overdue)
+  if (most === undefined) return undefined
+  const { step, label } = most
+  return step.overdue === overdue
+    ? `${count(overdue, 'request')} ${overdue === 1 ? 'is' : 'are'} overdue now, ${overdue === 1 ? '' : 'all '}at ${label}.`
+    : `${count(overdue, 'request')} are overdue now, ${step.overdue} of them at ${label}.`
 }
 
 /** Which step finishes after its due time most often. */
