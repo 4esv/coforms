@@ -501,12 +501,17 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.get('/api/v1/auth/callback', async (c) => {
     const code = c.req.query('code')
     const state = c.req.query('state')
+    // A person who comes back from the provider reads a page, a client a reason.
+    const reads = c.req.header('accept')?.includes('text/html') === true
+    const refuse = (problem: 'failed' | 'expired', error: string, status: 400 | 401) =>
+      reads ? c.redirect(`/sign-in?problem=${problem}`, 303) : c.json({ error }, status)
     if (code === undefined || state === undefined) {
-      return c.json({ error: 'the callback carries no code or state' }, 400)
+      return refuse('failed', 'the callback carries no code or state', 400)
     }
     const attempt = await takeOidcAttempt(pool, state)
-    if (attempt === undefined)
-      return c.json({ error: 'the sign-in attempt is unknown or expired' }, 401)
+    if (attempt === undefined) {
+      return refuse('expired', 'the sign-in attempt is unknown or expired', 401)
+    }
     try {
       const configuration = await oidcConfiguration(config)
       // #224: the authorization response carries parameters beyond code and
@@ -559,7 +564,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       })
       return c.redirect(attempt.returnTo)
     } catch (error) {
-      return c.json({ error: `the sign-in could not be completed: ${messageOf(error)}` }, 401)
+      return refuse('failed', `the sign-in could not be completed: ${messageOf(error)}`, 401)
     }
   })
 

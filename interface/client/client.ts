@@ -822,6 +822,26 @@ export interface DemoPerson {
 }
 
 /**
+ * How a person signs in, for the page before a session (ID-2, ID-7).
+ */
+export interface SignInOptions {
+  readonly provider: string
+  readonly organization: string
+  readonly needsKey?: boolean
+  readonly people?: readonly SignInPerson[]
+}
+
+/**
+ * One person of the sign-in page of a demo server (ID-7).
+ */
+export interface SignInPerson {
+  readonly id: ActorId
+  readonly displayName: string
+  readonly title?: string
+  readonly does?: string
+}
+
+/**
  * The demo person to become (ID-7, ADR 0016).
  */
 export interface DemoSignIn {
@@ -2191,6 +2211,16 @@ export async function readSession(): Promise<Session> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as Session
+}
+
+export async function readSignInOptions(): Promise<SignInOptions> {
+  const url = `${configured().baseUrl}/api/v1/auth/options`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as SignInOptions
 }
 
 export async function readState(): Promise<State> {

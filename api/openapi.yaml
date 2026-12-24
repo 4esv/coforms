@@ -1383,10 +1383,10 @@ paths:
         the relative path that the visitor came from, so the sign-in puts the
         browser back on the same location (ID-2).
 
-        A server on the demo directory (ID-7, ADR 0016) answers 200 with a page
-        that lists the demo people instead. A visitor chooses one and becomes
-        that person. A server with a demo key answers 401 with a page that asks
-        for it, until the visit carries it once.
+        A server on the demo directory (ID-7, ADR 0016) answers 303 to the page
+        `/sign-in` of the interface instead, which lists the demo people. A
+        visitor chooses one and becomes that person. A server with a demo key
+        asks for it there, until the visit carries it once.
       security: []
       parameters:
         - name: returnTo
@@ -1408,10 +1408,11 @@ paths:
           schema:
             type: string
       responses:
-        '200':
-          description: The page that lists the demo people (ID-7).
-          content:
-            text/html:
+        '303':
+          description: Redirect to the sign-in page of a demo server (ID-7).
+          headers:
+            Location:
+              description: The page `/sign-in` with the `returnTo`.
               schema:
                 type: string
         '302':
@@ -1425,6 +1426,23 @@ paths:
                 The identity provider's authorization endpoint (ADR 0012).
               schema:
                 type: string
+  /api/v1/auth/options:
+    get:
+      operationId: readSignInOptions
+      summary: How a person signs in to this installation
+      description: >-
+        What the sign-in page shows before anybody has a session (ID-2, ID-7,
+        ADR 0025): the kind of sign-in, the name of the organization and, on a
+        demo server, the people to choose from. A demo server with a key names
+        nobody until the visit carries the key.
+      security: []
+      responses:
+        '200':
+          description: How to sign in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInOptions'
   /api/v1/auth/callback:
     get:
       operationId: authCallback
@@ -1436,7 +1454,8 @@ paths:
         the expiry, creates the session row in PostgreSQL, rotates the session
         id and sets the `coforms_session` cookie, then answers 302 to the
         `returnTo` that the attempt recorded (ID-1, ID-2, ADR 0012). A failed
-        exchange answers 401 and creates no session.
+        exchange creates no session: it answers 401, or 303 to the page
+        `/sign-in` with the problem when the request accepts HTML.
       security: []
       parameters:
         - name: code
@@ -4809,6 +4828,46 @@ components:
         title:
           type: string
           description: The job title, when the directory holds one.
+    SignInOptions:
+      type: object
+      description: >-
+        How a person signs in, for the page before a session (ID-2, ID-7).
+      required: [provider, organization]
+      properties:
+        provider:
+          type: string
+          enum: [sso, demo]
+          description: >-
+            `sso` is the identity provider of the installation; `demo` lists
+            people to choose from.
+        organization:
+          type: string
+          description: The name of the organization, or empty when there is none.
+        needsKey:
+          type: boolean
+          description: The demo asks for its key first, so `people` is absent.
+        people:
+          type: array
+          description: >-
+            The demo people: the ones that a visitor starts as first, each with
+            `does`, then everybody by name.
+          items:
+            $ref: '#/components/schemas/SignInPerson'
+    SignInPerson:
+      type: object
+      description: One person of the sign-in page of a demo server (ID-7).
+      required: [id, displayName]
+      properties:
+        id:
+          $ref: '#/components/schemas/ActorId'
+        displayName:
+          type: string
+        title:
+          type: string
+          description: The job title, when the directory holds one.
+        does:
+          type: string
+          description: What this person does here, on the people that a visitor starts as.
     DemoSignIn:
       type: object
       description: The demo person to become (ID-7, ADR 0016).

@@ -165,7 +165,7 @@ class PortSocket extends EventTarget {
 /** Load the document of a URL: the sign-in is the page's, a file is shown, the rest starts again. */
 function load(href: string | URL): void {
   const to = new URL(href, url)
-  if (to.pathname === '/api/v1/auth/login') {
+  if (['/api/v1/auth/login', '/sign-in', '/signed-out'].includes(to.pathname)) {
     tell({ type: 'signed-out', returnTo: to.searchParams.get('returnTo') ?? '/' })
   } else if (to.pathname.startsWith('/api/')) void openFile(to)
   else {

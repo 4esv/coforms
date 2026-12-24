@@ -1,19 +1,28 @@
 // Who is signed in and what their session opens. The scopes decide only what
 // the navigation offers; the server authorizes every read and write (A9, I8).
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { chooseDemoPerson, demoOf } from '../../app/demo.js'
 import { openSync, type Sync } from '../../app/sync.js'
 import {
   type DemoPerson,
   listUsers,
-  loginUrl,
   logout,
   type Principal,
   readSession,
   type Session,
   setClient,
 } from '../../client/client.js'
+import { SessionEnded } from '../screens/errors/ErrorPages.js'
 import type { Problem } from './errors.js'
 import { forgetAll, onSignedOut, useQuery } from './query.js'
 
@@ -51,7 +60,8 @@ export function useSession(): SessionValue {
 }
 
 export function goToSignIn(): void {
-  window.location.assign(loginUrl(window.location.pathname + window.location.search))
+  const returnTo = window.location.pathname + window.location.search
+  window.location.assign(`/sign-in?${new URLSearchParams({ returnTo })}`)
 }
 
 async function open(): Promise<{ readonly session: Session; readonly sync: Sync }> {
@@ -67,14 +77,23 @@ export function SessionProvider(props: {
   readonly failed: (problem: Problem, again: () => void) => ReactNode
 }): ReactNode {
   const opened = useQuery(['session'], open, { staleMs: Number.POSITIVE_INFINITY })
-  useEffect(() => onSignedOut(goToSignIn), [])
+  // A person who works keeps the page and what they wrote on it; a first visit goes on at once.
+  const [ended, setEnded] = useState(false)
+  const working = useRef(false)
+  working.current = opened.data !== undefined
+  useEffect(() => onSignedOut(() => (working.current ? setEnded(true) : goToSignIn())), [])
   const value = useMemo(
     () =>
       opened.data === undefined ? undefined : sessionValue(opened.data.session, opened.data.sync),
     [opened.data]
   )
   if (value !== undefined) {
-    return <SessionContext value={value}>{props.children}</SessionContext>
+    return (
+      <SessionContext value={value}>
+        {props.children}
+        {ended ? <SessionEnded onSignIn={goToSignIn} /> : null}
+      </SessionContext>
+    )
   }
   if (opened.problem === undefined || opened.problem.kind === 'signed-out') return props.waiting
   return props.failed(opened.problem, () => void opened.reload())
@@ -114,7 +133,8 @@ function sessionValue(session: Session, sync: Sync): SessionValue {
       await sync.destroy()
       await logout()
       forgetAll()
-      window.location.assign('/')
+      // A demo goes back to its people, for the next one to choose.
+      window.location.assign(demo === undefined ? '/signed-out' : '/sign-in')
     },
   }
 }

@@ -1,8 +1,8 @@
-// Issue #291, ID-7, ADR 0016: the sign-in of a demo server. In place of the
-// identity provider it serves a page that lists the demo people, and one tap
-// opens a session as that person. The page needs no script. An optional key
-// keeps a public address from being open to everyone; the server never logs it
-// and the cookie holds only a proof of it.
+// Issue #291, ID-7, ADR 0016, ADR 0025: the sign-in of a demo server. In place
+// of the identity provider it sends the visitor to the page `/sign-in` of the
+// interface, which lists the demo people, and one press opens a session as that
+// person. An optional key keeps a public address from being open to everyone;
+// the server never logs it and the cookie holds only a proof of it.
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import type { Context, Hono } from 'hono'
@@ -10,14 +10,8 @@ import { setCookie } from 'hono/cookie'
 import type { Pool } from 'pg'
 import type { Config } from './config.js'
 import { createBrowserSession, revokeSession, type SessionRow, upsertPrincipal } from './db.js'
-import {
-  type DirectoryGroup,
-  type DirectoryUser,
-  isDemo,
-  listDirectoryGroups,
-  listDirectoryUsers,
-  signInGroups,
-} from './directory.js'
+import { MAIN_PEOPLE, ORGANIZATION, PEOPLE } from './demo/people.js'
+import { type DirectoryUser, isDemo, listDirectoryUsers, signInGroups } from './directory.js'
 import { ownOrigin } from './guard.js'
 
 /** One demo person as the chooser and the session show them (ID-7). */
@@ -27,8 +21,18 @@ export type DemoPerson = {
   readonly title?: string
 }
 
-/** One part of the chooser: the people without a group, or one group. */
-export type DemoSection = { readonly name?: string; readonly people: readonly DemoPerson[] }
+/** One person as the sign-in page shows them: `does` on the few that a visitor starts as. */
+export type SignInPerson = DemoPerson & { readonly does?: string }
+
+/** What the sign-in page needs before anybody has a session (`GET /api/v1/auth/options`). */
+export type SignInOptions = {
+  readonly provider: 'sso' | 'demo'
+  /** The name of the organization, or empty when the installation has none. */
+  readonly organization: string
+  /** The demo asks for its key first, so it names nobody yet. */
+  readonly needsKey?: boolean
+  readonly people?: readonly SignInPerson[]
+}
 
 /** What the routes of the server lend to this one. */
 type Lent = {
@@ -57,28 +61,31 @@ function personOf(user: DirectoryUser): DemoPerson {
   }
 }
 
-/**
- * The chooser's sections: people without a group first, then each group with
- * the people whose first group it is, so nobody is listed twice.
- */
-export function demoSections(
-  users: readonly DirectoryUser[],
-  groups: readonly DirectoryGroup[]
-): readonly DemoSection[] {
-  const active = users.filter(isActive)
-  const groupOf = new Map<string, string>()
-  for (const group of groups) {
-    for (const member of group.members) {
-      if (!groupOf.has(member.id)) groupOf.set(member.id, group.id)
-    }
-  }
-  return [
-    { people: active.filter((user) => !groupOf.has(user.id)).map(personOf) },
-    ...groups.map((group) => ({
-      name: group.name,
-      people: active.filter((user) => groupOf.get(user.id) === group.id).map(personOf),
-    })),
-  ].filter((section) => section.people.length > 0)
+/** What each main person of the demo organization does, by name and title. */
+const DOES: ReadonlyMap<string, string> = new Map(
+  MAIN_PEOPLE.flatMap(({ key, does }) => {
+    const person = PEOPLE.find((one) => one.key === key)
+    return person === undefined ? [] : [[`${person.displayName}, ${person.title}`, does] as const]
+  })
+)
+
+/** The people of the sign-in page: the ones that a visitor starts as first, then everybody by name. */
+export function signInPeople(users: readonly DirectoryUser[]): readonly SignInPerson[] {
+  const order = [...DOES.keys()]
+  const nameOf = (person: DemoPerson): string => `${person.displayName}, ${person.title}`
+  return users
+    .filter(isActive)
+    .map(personOf)
+    .map((person) => {
+      const does = DOES.get(nameOf(person))
+      return does === undefined ? person : { ...person, does }
+    })
+    .sort((a, b) => {
+      const [first, second] = [order.indexOf(nameOf(a)), order.indexOf(nameOf(b))]
+      if (first >= 0 && second >= 0) return first - second
+      if (first >= 0 || second >= 0) return second - first
+      return a.displayName.localeCompare(b.displayName)
+    })
 }
 
 /** The person that an id, an address or a full name names. Two people with one name match nobody. */
@@ -126,7 +133,7 @@ export function splitKey(returnTo: string): { readonly key?: string; readonly re
   return { key, returnTo: `${url.pathname}${url.search}${url.hash}` }
 }
 
-/** Serve the chooser and the choice (ID-7). A server with Keycloak passes every route on. */
+/** Serve the choice of a person (ID-7). A server with Keycloak passes every sign-in route on. */
 export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Lent): void {
   const keyCookie = `${config.session.cookieName}_demo_key`
   const { demoKey } = config.identity
@@ -147,34 +154,39 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
     if (demoKey === '') return
     setCookie(c, keyCookie, demoKeyProof(demoKey), { ...cookie, maxAge: KEY_COOKIE_SECONDS })
   }
-  const chooser = (returnTo: string): string =>
-    `/api/v1/auth/login?returnTo=${encodeURIComponent(returnTo)}`
+  /** The sign-in page of the interface, which reads what it shows from `auth/options`. */
+  const signInPage = (returnTo: string, problem?: 'key'): string =>
+    `/sign-in?${new URLSearchParams({ returnTo, ...(problem === undefined ? {} : { problem }) })}`
+
+  app.get('/api/v1/auth/options', async (c) => {
+    c.header('cache-control', 'no-store')
+    const organization = ''
+    if (!isDemo(config)) {
+      return c.json({ provider: 'sso', organization } satisfies SignInOptions)
+    }
+    if ((await lent.session(c)) === undefined && !keyOk(c, undefined)) {
+      return c.json({ provider: 'demo', organization, needsKey: true } satisfies SignInOptions)
+    }
+    const people = signInPeople(await listDirectoryUsers(config))
+    // The demo organization names itself where its people are.
+    const seeded = people.some((person) => person.does !== undefined)
+    return c.json({
+      provider: 'demo',
+      organization: seeded ? ORGANIZATION : organization,
+      people,
+    } satisfies SignInOptions)
+  })
 
   app.get('/api/v1/auth/login', async (c, next) => {
     if (!isDemo(config)) return next()
     const target = splitKey(lent.returnTo(c.req.query('returnTo')))
     const key = c.req.query('key') ?? target.key
-    if (key !== undefined && keyOk(c, key)) {
-      // The key leaves the address at once, so no history or link keeps it.
-      keepKey(c)
-      return c.redirect(chooser(target.returnTo), 303)
-    }
-    const session = await lent.session(c)
-    if (session === undefined && !keyOk(c, undefined)) {
-      return page(c, keyPage(target.returnTo, key !== undefined), 401)
-    }
-    const [users, groups] = await Promise.all([
-      listDirectoryUsers(config),
-      listDirectoryGroups(config),
-    ])
-    return page(
-      c,
-      chooserPage(demoSections(users, groups), {
-        returnTo: target.returnTo,
-        ...(session === undefined
-          ? {}
-          : { current: session.principalId, csrfToken: session.csrfToken }),
-      })
+    // The key leaves the address at once, so no history or link keeps it.
+    const right = key !== undefined && keyOk(c, key)
+    if (right) keepKey(c)
+    return c.redirect(
+      signInPage(target.returnTo, key !== undefined && !right ? 'key' : undefined),
+      303
     )
   })
 
@@ -198,24 +210,24 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
     const returnTo = lent.returnTo(body.returnTo)
     const session = await lent.session(c)
     if (session === undefined && !keyOk(c, body.key)) {
-      if (form) return page(c, keyPage(returnTo, true), 401)
+      if (form) return c.redirect(signInPage(returnTo, 'key'), 303)
       return c.json({ error: 'the demo key is missing or wrong', code: 'demo-key' }, 403)
     }
     if (body.principal === undefined) {
       if (!form) return c.json({ error: 'the body names no principal' }, 400)
-      // The key page posts only the key; the chooser follows.
+      // The form of the key posts only the key; the people follow.
       if (session === undefined) keepKey(c)
-      return c.redirect(chooser(returnTo), 303)
+      return c.redirect(signInPage(returnTo), 303)
     }
     const csrfToken = c.req.header('x-csrf-token') ?? body.csrfToken
     if (session !== undefined && csrfToken !== session.csrfToken) {
       // An old tab holds the token of the previous person. It gets a fresh page.
-      if (form) return c.redirect(chooser(returnTo), 303)
+      if (form) return c.redirect(signInPage(returnTo), 303)
       return c.json({ error: 'the CSRF token is missing or invalid' }, 403)
     }
     const person = demoPersonNamed(await listDirectoryUsers(config), body.principal)
     if (person === undefined) {
-      if (form) return c.redirect(chooser(returnTo), 303)
+      if (form) return c.redirect(signInPage(returnTo), 303)
       return c.json({ error: `the demo directory holds no active person ${body.principal}` }, 404)
     }
     await upsertPrincipal(pool, {
@@ -264,118 +276,3 @@ function cookieOf(header: string | undefined, name: string): string | undefined 
     .find((part) => part.startsWith(`${name}=`))
     ?.slice(name.length + 1)
 }
-
-/** Answer one page. It runs no script, loads nothing and is not framed or cached. */
-function page(c: Context, html: string, status: 200 | 401 = 200): Response {
-  c.header(
-    'content-security-policy',
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
-  )
-  c.header('referrer-policy', 'same-origin')
-  c.header('cache-control', 'no-store')
-  return c.html(html, status)
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-}
-
-/** The page that lists the demo people. */
-export function chooserPage(
-  sections: readonly DemoSection[],
-  options: {
-    readonly returnTo: string
-    readonly current?: string
-    readonly csrfToken?: string
-  }
-): string {
-  const row = (person: DemoPerson): string => {
-    const now = person.id === options.current
-    return `<li><button name="principal" value="${escapeHtml(person.id)}"${now ? ' aria-current="true"' : ''}>
-<span class="name">${escapeHtml(person.displayName)}</span>
-${person.title === undefined ? '' : `<span class="title">${escapeHtml(person.title)}</span>`}${now ? '\n<span class="now">Acting as</span>' : ''}
-</button></li>`
-  }
-  const list = sections
-    .map(
-      (section) =>
-        `${section.name === undefined ? '' : `<h2>${escapeHtml(section.name)}</h2>\n`}<ul>${section.people.map(row).join('\n')}</ul>`
-    )
-    .join('\n')
-  const body =
-    sections.length === 0
-      ? '<p>The demo has no people yet. Run <code>coforms seed demo</code>, then reload this page.</p>'
-      : `<form method="post" action="/api/v1/auth/demo">
-<input type="hidden" name="returnTo" value="${escapeHtml(options.returnTo)}">
-${options.csrfToken === undefined ? '' : `<input type="hidden" name="csrfToken" value="${escapeHtml(options.csrfToken)}">\n`}${list}
-</form>`
-  return layout(
-    'Choose who to act as',
-    `<p>These people are invented. Switch between them at any time to see each side of a form.</p>
-${body}`
-  )
-}
-
-/** The page that asks for the demo key. */
-export function keyPage(returnTo: string, wrong: boolean): string {
-  return layout(
-    'Enter the demo key',
-    `<form method="post" action="/api/v1/auth/demo">
-<input type="hidden" name="returnTo" value="${escapeHtml(returnTo)}">
-<label for="key">Key</label>
-<input id="key" name="key" type="password" autocomplete="off" required autofocus${wrong ? ' aria-invalid="true" aria-describedby="wrong"' : ''}>
-${wrong ? '<p id="wrong" class="error">That key is not right. Ask the person who sent you the link.</p>\n' : ''}<button class="go">Continue</button>
-</form>`
-  )
-}
-
-function layout(title: string, body: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>${title} - CoForms demo</title>
-<style>${STYLE}</style>
-</head>
-<body>
-<main>
-<p class="demo">CoForms demo</p>
-<h1>${title}</h1>
-${body}
-</main>
-</body>
-</html>`
-}
-
-/** The look of the interface (interface/app/app.css), in the little these pages need. */
-const STYLE = `
-:root{color-scheme:light dark;--ground:#fff;--ink:#16181d;--quiet:#5a606b;--rule:#d9dce1;--action:#1f4fd8;--on-action:#fff;--tab:#fdf3a7;--on-tab:#16181d;--error:#b3261e}
-@media (prefers-color-scheme:dark){:root{--ground:#121419;--ink:#eceef2;--quiet:#a2a8b4;--rule:#2f343d;--action:#8fb0ff;--on-action:#121419;--tab:#4a4317;--on-tab:#f6efc4;--error:#ffb4ab}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-main{max-width:34rem;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:24px;line-height:1.25;margin:12px 0 8px}
-h2{font-size:13px;font-weight:600;color:var(--quiet);margin:24px 0 4px}
-p{margin:0 0 16px}
-.demo{display:inline-block;margin:0;padding:2px 8px;background:var(--tab);color:var(--on-tab);font-size:13px}
-ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
-li{border-bottom:1px solid var(--rule)}
-button{font:inherit;color:inherit;cursor:pointer}
-li button{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center;width:100%;min-height:56px;padding:8px;border:0;background:none;text-align:left}
-li button:hover{background:color-mix(in srgb,var(--action) 8%,transparent)}
-:focus-visible{outline:2px solid var(--action);outline-offset:-2px}
-.name{font-weight:600}
-.title{grid-column:1;color:var(--quiet);font-size:13px}
-.now{grid-column:2;grid-row:1/3;color:var(--quiet);font-size:13px}
-label{display:block;font-weight:600;margin-bottom:4px}
-input[type=password]{display:block;width:100%;min-height:44px;padding:8px 12px;margin-bottom:12px;border:1px solid var(--quiet);border-radius:6px;background:var(--ground);color:var(--ink);font:inherit;font-size:16px}
-.go{min-height:44px;padding:8px 16px;border:0;border-radius:6px;background:var(--action);color:var(--on-action);font-weight:600}
-.error{color:var(--error)}
-code{font-family:ui-monospace,monospace;font-size:13px}
-`
