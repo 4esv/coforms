@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { InstanceView } from '../../../client/client.js'
+import type { InstanceView, TimelineEntry } from '../../../client/client.js'
 import { Problem } from '../../lib/errors.js'
-import { detailOf, titleOf } from './decided.js'
+import { detailOf, overtakenWords, shortOf, standsFrom, type Turn, titleOf } from './decided.js'
 import { plainRefusal } from './refusal.js'
 
 const view = (change: Record<string, unknown>): InstanceView =>
@@ -15,23 +15,27 @@ const name = (id: string): string => ({ a: 'Ann Lee', b: 'Bo Marsh' })[id] ?? id
 
 describe('the words after a decision', () => {
   it('says what the reader decided', () => {
-    expect(titleOf(view({}), 'approve')).toBe('Budget check: approved')
-    expect(titleOf(view({}), 'approve_with_conditions')).toBe(
-      'Budget check: approved with conditions'
-    )
-    expect(titleOf(view({}), 'needs_quote')).toBe('Budget check: chose “Needs quote”')
-    expect(titleOf(view({}), 'reject')).toBe('REQ-1: rejected')
-    expect(titleOf(view({}), 'send_back', 'request')).toBe('REQ-1: returned for changes to Request')
+    expect(titleOf(view({}), 'approve')).toBe('You approved this')
+    expect(shortOf(view({}), 'approve')).toBe('Approved')
+    expect(titleOf(view({}), 'approve_with_conditions')).toBe('You approved this with conditions')
+    expect(titleOf(view({}), 'needs_quote')).toBe('You chose “Needs quote”')
+    expect(titleOf(view({}), 'reject')).toBe('You rejected this')
+    expect(titleOf(view({}), 'send_back')).toBe('You returned this for changes')
   })
 
   it('says where the request went', () => {
-    expect(detailOf(view({ ended: { result: 'rejected' } }), name)).toBe('This ended the request.')
-    expect(detailOf(view({ status: { state: 'done' } }), name)).toBe('The request is completed.')
-    expect(detailOf(view({}), name)).toBe('Next step: Budget check.')
-    const held = { currentStep: 'budget_check', state: 'in-progress', holder: 'a' }
-    expect(detailOf(view({ status: held }), name)).toBe(
-      'Next step: Budget check, assigned to Ann Lee.'
+    const at = Date.UTC(2026, 11, 1, 12)
+    const said = (change: Record<string, unknown>, turn?: Turn): string | undefined =>
+      detailOf(view(change), name, turn, at)
+    expect(said({ ended: { result: 'rejected' } })).toBe('This ended the request.')
+    expect(said({ status: { state: 'done' } })).toBe('The request is completed.')
+    expect(said({})).toBe('Next: Budget check.')
+    expect(said({}, { names: ['Ann Lee'], more: 0 })).toBe('Now with Ann Lee.')
+    expect(said({}, { names: ['Ann Lee', 'Bo Marsh'], more: 3 })).toBe(
+      'Now with Ann Lee or 4 others.'
     )
+    const held = { currentStep: 'budget_check', state: 'in-progress', holder: 'a' }
+    expect(said({ status: held })).toBe('Now with Ann Lee.')
     const group = {
       key: 'budget_check',
       state: 'opened',
@@ -40,9 +44,55 @@ describe('the words after a decision', () => {
       decisions: [{ actor: 'a', outcome: 'approve', at: 1 }],
       pending: ['b'],
     }
-    expect(detailOf(view({ tracker: [group] }), name)).toBe(
-      'Budget check: 1 of 3 approvals, waiting for Bo Marsh.'
+    expect(said({ tracker: [group] })).toBe('1 of 3 approved, waiting on Bo Marsh.')
+  })
+
+  it('says who was faster, and that the decision of the reader does not count (AS-7, A4)', () => {
+    const over = {
+      status: { currentStep: 'record', state: 'waiting', step: 3, totalSteps: 3, skipped: [] },
+      tracker: [
+        {
+          key: 'budget_check',
+          state: 'completed',
+          required: 2,
+          approves: 'approve',
+          decisions: [
+            { actor: 'a', outcome: 'approve', at: 1 },
+            { actor: 'b', outcome: 'approve', at: 2 },
+          ],
+          pending: [],
+        },
+        { key: 'record', state: 'unopened' },
+      ],
+    }
+    const words = (me: string, change = over, timeline: readonly TimelineEntry[] = []) =>
+      overtakenWords({
+        view: view(change),
+        timeline,
+        step: 'budget_check',
+        me,
+        nameOf: name,
+        tried: true,
+      })
+    expect(words('me')).toEqual({
+      who: 'Ann Lee and Bo Marsh approved this.',
+      mine: 'Your decision came after that, so it was not needed and does not count.',
+    })
+    // The reader is one of them, so nobody was faster; and an open step is over for nobody.
+    expect(words('a')).toBeUndefined()
+    expect(words('me', view({}) as unknown as typeof over)).toBeUndefined()
+    // One person decides: the history says who.
+    const alone = { ...over, tracker: [{ key: 'budget_check', state: 'completed' }] }
+    const entry = (more: object): TimelineEntry =>
+      ({ seq: 7, at: 7, type: 'step.completed@1', step: 'budget_check', ...more }) as TimelineEntry
+    const change = alone as unknown as typeof over
+    expect(words('me', change, [entry({ actor: 'b', outcome: 'reject' })])?.who).toBe(
+      'Bo Marsh rejected this.'
     )
+    expect(words('me', change)).toBeUndefined()
+    expect(standsFrom(view(over), [], 'a', 'budget_check', 0)).toBe(true)
+    expect(standsFrom(view(alone), [entry({ actor: 'me' })], 'me', 'budget_check', 6)).toBe(true)
+    expect(standsFrom(view(alone), [entry({ actor: 'me' })], 'me', 'budget_check', 7)).toBe(false)
   })
 
   it('says a refusal for people: names for ids, and what to do after another change', () => {

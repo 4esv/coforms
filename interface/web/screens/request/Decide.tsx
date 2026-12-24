@@ -60,6 +60,8 @@ export function Decide(props: {
   readonly problem: Problem | undefined
   /** Who finished each step last. */
   readonly acts: ReadonlyMap<string, TimelineEntry>
+  /** Who ended the step that the reader had open: "Ann Lee approved this." */
+  readonly overtaken: string | undefined
   /** The fields stand in another tab of a narrow view. */
   readonly onShowForm: () => void
   /** After a decision stood: the outcome, and the step that the request went back to. */
@@ -121,7 +123,10 @@ export function Decide(props: {
         note={
           <>
             <strong>
-              {left ? `${nameOf(holder, view.names)} has this request now` : 'This step is decided'}
+              {props.overtaken ??
+                (left
+                  ? `${nameOf(holder, view.names)} has this request now.`
+                  : 'Somebody else decided this.')}
             </strong>
             <span>Your comment was not sent.</span>
           </>
@@ -135,7 +140,7 @@ export function Decide(props: {
         <Button label="Discard" variant="ghost" onClick={decision.dropLeftover} />
         <Button
           label="Post as a comment"
-          tooltip="Only people who handle this request see it"
+          tooltip="Only the people who decide on this request read it"
           onClick={() => void decision.postLeftover()}
         />
       </DecisionBar>
@@ -144,7 +149,7 @@ export function Decide(props: {
   if (!decision.acts) {
     if (!decision.mayClaim || props.waits) return null
     return (
-      <DecisionBar note={<strong>{`${step}: nobody has claimed it`}</strong>}>
+      <DecisionBar note={<strong>{`Nobody has claimed ${step}`}</strong>}>
         <Button
           label="Claim"
           variant="primary"
@@ -156,6 +161,8 @@ export function Decide(props: {
     )
   }
 
+  // Nobody else can take it, so a claim would ask a question that nobody has.
+  const alone = row?.assigneeCount === 1
   const phone = width < PHONE
   // "Forward to compliance" and "Return for changes" do not fit beside each other on a phone.
   const long = phone && primary !== undefined && outcomeName(view, primary).length > 14
@@ -185,7 +192,7 @@ export function Decide(props: {
       onClick: () => choose(outcome),
     })),
     ...(tight && !writes ? [{ label: 'Add comment', onClick: () => setCommenting(true) }] : []),
-    ...(tight && !decision.holds && decision.mayClaim
+    ...(tight && !decision.holds && decision.mayClaim && !alone
       ? [{ label: 'Claim', onClick: () => void decision.claim() }]
       : []),
   ]
@@ -216,9 +223,10 @@ export function Decide(props: {
       <DecisionBar
         note={
           <>
-            <strong className="truncate" title={`Your decision on ${step}`}>
-              {phone ? step : `Your decision on ${step}`}
+            <strong className="truncate" title={step}>
+              {step}
             </strong>
+            {acting && !online ? <span>Sent when the connection is back</span> : null}
             {wanted.length > 0 ? (
               <button
                 type="button"
@@ -239,7 +247,7 @@ export function Decide(props: {
         above={
           problem === undefined || refused.length > 0 ? (
             writes ? (
-              <DecisionComment decision={decision} focus={commenting} step={step} />
+              <DecisionComment decision={decision} focus={commenting} view={view} />
             ) : null
           ) : (
             <>
@@ -247,7 +255,7 @@ export function Decide(props: {
                 <Banner status="error" title={problem.message} />
               </div>
               {writes ? (
-                <DecisionComment decision={decision} focus={commenting} step={step} />
+                <DecisionComment decision={decision} focus={commenting} view={view} />
               ) : null}
             </>
           )
@@ -263,7 +271,7 @@ export function Decide(props: {
             onClick={() => setCommenting(true)}
           />
         )}
-        {tight || decision.holds || !decision.mayClaim ? null : (
+        {tight || decision.holds || !decision.mayClaim || alone ? null : (
           <Button
             label="Claim"
             variant="ghost"
@@ -351,6 +359,7 @@ export function Decide(props: {
         )}
         <TextArea
           label="What must change"
+          description={readBy(view)}
           isRequired
           rows={4}
           value={words}
@@ -385,9 +394,9 @@ export function Decide(props: {
             }
             isRequired={decision.needsComment(asking)}
             isOptional={!decision.needsComment(asking)}
-            {...(refuses(asking) || view.transitions?.[asking]?.end !== undefined
-              ? {}
-              : { description: readBy(step) })}
+            description={
+              view.transitions?.[asking]?.end === undefined ? readBy(view) : readBy(undefined)
+            }
             rows={4}
             hasAutoFocus
             value={words}
@@ -415,19 +424,21 @@ function whatFollows(person: string | undefined, first: boolean, last: boolean):
     : `${who} ${verb} asked to decide again. After that it goes through the next steps again.`
 }
 
-/** Who reads the words of a decision that does not end the request (ADR 0021). */
-const readBy = (step: string): string =>
-  `Only people who decide at ${step} read this. Write a comment to tell everyone on the request.`
+/** Who reads the words of a decision (ADR 0021). The ones that end a request are for everybody. */
+const readBy = (view: InstanceView | undefined): string =>
+  view?.commentReaders === 'deciders'
+    ? 'Only the people who decide on this step can read this.'
+    : 'Everyone on this request can read this.'
 
 function DecisionComment(props: {
-  readonly step: string
+  readonly view: InstanceView
   readonly decision: Decision
   readonly focus: boolean
 }): ReactNode {
   return (
     <TextArea
       label="Comment with your decision"
-      description={readBy(props.step)}
+      description={readBy(props.view)}
       rows={2}
       value={props.decision.comment}
       onChange={props.decision.setComment}

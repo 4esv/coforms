@@ -110,8 +110,9 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       diane,
       'learns that it stands',
       () => again(),
-      () => inbox.result.getByText(`${number} approved`).waitFor({ timeout: SHOWS })
+      () => inbox.result.getByText(`Approved: ${second.title}`).waitFor({ timeout: SHOWS })
     )
+    expect(await page.getByText(/cannot be reached/).count(), 'nothing false is left').toBe(0)
 
     /* ---- Both are decided once ---- */
 

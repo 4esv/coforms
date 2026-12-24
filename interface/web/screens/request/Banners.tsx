@@ -3,7 +3,8 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import type { ReactNode } from 'react'
-import type { InstanceView } from '../../../client/client.js'
+import type { InstanceView, TimelineEntry } from '../../../client/client.js'
+import type { RequestRow } from '../../data/requests.js'
 import { list } from '../../lib/conditions.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { usePeople, useSession } from '../../lib/session.js'
@@ -22,9 +23,16 @@ export function Banners(props: {
   readonly onShow: (panel: PanelKey) => void
   /** The form again with these answers, for the person who asked. */
   readonly again: string | undefined
+  /** Who finished each step last. */
+  readonly acts: ReadonlyMap<string, TimelineEntry>
+  /** The newest return for changes. */
+  readonly back: TimelineEntry | undefined
+  readonly form: RequestRow | undefined
+  /** Name a person for the open step. */
+  readonly onAssign: () => void
 }): ReactNode {
   const { view, act, revisions } = props
-  const { me } = useSession()
+  const { me, can } = useSession()
   const { nameOf } = usePeople()
   const now = useNow()
   const phone = usePhone()
@@ -39,7 +47,7 @@ export function Banners(props: {
         key="ended"
         container="section"
         status={ended.result === 'rejected' ? 'error' : 'info'}
-        title={`${words}${ended.by === undefined ? '' : `, decided by ${who(ended.by)}`} at ${stepName(view, ended.step)}, ${exactTime(ended.at)}`}
+        title={`${words}${ended.by === undefined ? '' : ` by ${who(ended.by)}`}, ${exactTime(ended.at)}`}
         {...(ended.comment === undefined ? {} : { description: ended.comment })}
         {...(props.again === undefined || ended.result !== 'rejected'
           ? {}
@@ -87,29 +95,63 @@ export function Banners(props: {
       />
     )
   }
+  // An administrator who may give rights away gives this one to themselves in the same step.
+  const assigns = view.canReassign || (props.form !== undefined && can('org.grants'))
   if (status.queue !== undefined) {
     banners.push(
       <Banner
         key="nobody"
         container="section"
         status="error"
-        title={`No assignee for ${stepName(view, status.currentStep ?? 'this step')}`}
+        title="Nobody is assigned"
         description={
-          view.canReassign
-            ? 'Choose Reassign under More actions to name a person.'
+          assigns
+            ? `${stepName(view, status.currentStep ?? '')} waits until a person is assigned to it.`
             : 'The owner of the form was told by email and can assign it.'
         }
+        {...(assigns
+          ? {
+              endContent: (
+                <Button
+                  label={view.canReassign ? 'Assign' : 'Give me access and assign'}
+                  size="sm"
+                  variant="primary"
+                  data-assign=""
+                  onClick={props.onAssign}
+                />
+              ),
+            }
+          : {})}
       />
     )
   }
+  const returned = props.back
   if (step?.state === 'sent-back' && step.comment !== undefined) {
     banners.push(
       <Banner
         key="returned"
         container="section"
         status="warning"
-        title="Returned for changes"
+        title={
+          returned?.actor === undefined
+            ? 'Returned for changes'
+            : `${sentenceStart(who(returned.actor))} returned this for changes, ${exactTime(returned.at)}`
+        }
         description={step.comment}
+      />
+    )
+  }
+  // "Approved with conditions" binds whoever reads it, so the conditions stand on the page (ADR 0021).
+  for (const [key, act] of props.acts) {
+    if (act.comment === undefined || !(act.outcome ?? '').includes('condition')) continue
+    banners.push(
+      <Banner
+        key={`conditions ${key}`}
+        container="section"
+        status="info"
+        title={`${act.actor === undefined ? 'Approved' : `${sentenceStart(who(act.actor))} approved this`} with conditions`}
+        description={act.comment}
+        data-conditions={key}
       />
     )
   }
@@ -133,5 +175,7 @@ export function Banners(props: {
       />
     )
   }
-  return banners.slice(0, 2)
+  return banners.slice(0, 3)
 }
+
+const sentenceStart = (name: string): string => (name === 'you' ? 'You' : name)

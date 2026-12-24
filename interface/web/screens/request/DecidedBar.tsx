@@ -1,5 +1,6 @@
-// The place of the decision after the decision (S16): what happened, a way to
-// take it back, and the next request that waits for the reader.
+// After a decision (S16): the line at the top of the page says what happened and
+// where the request is now, with the way back, and the bar at the end holds the
+// next request that waits for the reader.
 
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -10,22 +11,21 @@ import { count } from '../../lib/words.js'
 import css from './decide.module.css'
 import type { Decided } from './decided.js'
 
-export function DecidedBar(props: {
+export function DecidedLine(props: {
   readonly done: Decided
   /** The read offers an undo of it still. */
   readonly undoable: boolean
   readonly onUndone: () => void
 }): ReactNode {
   const { done } = props
-  const bar = useRef<HTMLElement>(null)
-  const next = useNextTask(done.instanceId)
+  const line = useRef<HTMLElement>(null)
   const [refused, setRefused] = useState<string | undefined>(undefined)
   // The buttons that the reader pressed are gone, so the focus goes to what replaced them.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new result takes the focus again
-  useEffect(() => bar.current?.focus({ preventScroll: true }), [done])
+  useEffect(() => line.current?.focus({ preventScroll: true }), [done])
   return (
     <section
-      ref={bar}
+      ref={line}
       tabIndex={-1}
       className={css.decided}
       aria-label="Your decision is saved"
@@ -34,34 +34,59 @@ export function DecidedBar(props: {
       <span className={css.decidedMark} aria-hidden="true">
         <Icon icon="check" size="sm" color="inherit" />
       </span>
-      <div className={css.decidedWords} role="status">
-        <strong>{done.title}</strong>
-        <span>{refused ?? done.detail}</span>
-      </div>
-      <div className={css.decidedActions}>
-        {done.undo === undefined || !props.undoable ? null : (
+      <p className={css.decidedWords} role="status">
+        <strong>{`${done.title}.`}</strong> {refused ?? done.detail}
+      </p>
+      {done.undo === undefined || !props.undoable ? null : (
+        <Button
+          label="Undo"
+          size="sm"
+          data-undo-decision=""
+          clickAction={async () => {
+            const problem = await done.undo?.()
+            if (problem === undefined) props.onUndone()
+            else setRefused(problem.message)
+          }}
+        />
+      )}
+    </section>
+  )
+}
+
+/** Somebody else decided the step while the reader had it open (A4). */
+export function OvertakenLine(props: { readonly who: string; readonly mine: string }): ReactNode {
+  return (
+    <section className={css.decided} data-overtaken="" aria-label="Decided by somebody else">
+      <p className={css.decidedWords} role="status">
+        <strong>{props.who}</strong> {props.mine}
+      </p>
+    </section>
+  )
+}
+
+/** The next request that waits for the reader, by what it is about. */
+export function NextBar({ after }: { readonly after: string }): ReactNode {
+  const next = useNextTask(after)
+  if (next === undefined) return null
+  return (
+    <section className={css.next} aria-label="Next request">
+      <span className={css.nextCount}>
+        {next.left === 0
+          ? 'Nothing else is waiting on you.'
+          : `${count(next.left, 'request')} waiting on you`}
+      </span>
+      {next.item === undefined ? (
+        <Button label="Go to Inbox" href={to.inbox()} data-next="" />
+      ) : (
+        <span className={css.nextButton}>
           <Button
-            label="Undo"
-            data-undo-decision=""
-            clickAction={async () => {
-              const problem = await done.undo?.()
-              if (problem === undefined) props.onUndone()
-              else setRefused(problem.message)
-            }}
-          />
-        )}
-        {next === undefined ? null : next.item === undefined ? (
-          <Button label="Go to Inbox" href={to.inbox()} data-next="" />
-        ) : (
-          <Button
-            label={`Next: ${next.item.number}`}
+            label={`Next: ${next.item.subject}`}
             variant="primary"
             href={to.request(next.item.number)}
-            tooltip={`${next.item.subject}. ${count(next.left, 'request')} assigned to you.`}
             data-next={next.item.number}
           />
-        )}
-      </div>
+        </span>
+      )}
     </section>
   )
 }

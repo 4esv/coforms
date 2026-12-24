@@ -100,9 +100,9 @@ test('S04 FM-5 two people change a form together, and an open request keeps its 
 
     const diane = await enter('Diane Kaplan')
     const inbox = inboxScreen(diane.page, origin)
-    for (const [what, next] of [
-      [before, STEP.procurement],
-      [after, 'Budget check'],
+    for (const [what, next, who] of [
+      [before, STEP.procurement, 'James Caldwell'],
+      [after, 'Budget check', 'Linda Prescott'],
     ] as const) {
       await inbox.about(what.title).click()
       await diane.page.getByText(what.title).first().waitFor()
@@ -110,7 +110,7 @@ test('S04 FM-5 two people change a form together, and an open request keeps its 
         diane,
         `approves and it goes to ${next}`,
         () => inbox.request.decide('approve'),
-        () => inbox.result.getByText(new RegExp(`Next step: ${next}`)).waitFor()
+        () => inbox.result.getByText(new RegExp(`Now with .*${who}`)).waitFor()
       )
     }
     const linda = await enter('Linda Prescott')
@@ -120,7 +120,7 @@ test('S04 FM-5 two people change a form together, and an open request keeps its 
       linda,
       'approves at the new step',
       () => desk.request.decide('approve'),
-      () => desk.result.getByText(new RegExp(`Next step: ${STEP.procurement}`)).waitFor()
+      () => desk.result.getByText(/Now with .*James Caldwell/).waitFor()
     )
     expect(await desk.about(before.title).count(), 'the older request never came to her').toBe(0)
     // The page of the newer request shows the step between the two others.

@@ -1,14 +1,16 @@
-/* The result stands where the decision stood, so its height does not jump. */
+/* The result stands at the top, where the reader looks for whose turn it is. */
 .decided {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-3);
-  padding: var(--spacing-3) var(--gutter);
-  padding-block-end: max(var(--spacing-3), env(safe-area-inset-bottom));
-  border-block-start: 1px solid var(--color-border-emphasized);
-  background: var(--color-background-surface);
+  gap: var(--spacing-2);
+  min-block-size: 40px;
+  padding: var(--spacing-1-5) var(--gutter, var(--spacing-6));
+  background: var(--color-success-muted);
+}
+
+.decided[data-overtaken] {
+  background: var(--color-background-muted);
 }
 
 .decided:focus {
@@ -17,28 +19,59 @@
 
 .decidedMark {
   display: inline-flex;
+  flex: none;
   color: var(--color-icon-success);
 }
 
 .decidedWords {
-  flex: 1 1 200px;
-  display: flex;
-  flex-direction: column;
+  flex: 1;
   min-inline-size: 0;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
 .decidedWords strong {
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
 }
 
-.decidedWords span {
+/* What to do next stands where the decision stood, so its place does not jump. */
+.next {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--gutter);
+  padding-block-end: max(var(--spacing-3), env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--color-border-emphasized);
+  background: var(--color-background-surface);
+}
+
+.nextCount {
+  flex: none;
   color: var(--color-text-secondary);
 }
 
-.decidedActions {
+/* A subject may be long: it ends in the button, and the page behind it has it whole. */
+.nextButton {
   display: flex;
-  gap: var(--spacing-2);
+  min-inline-size: 0;
+}
+
+.nextButton > * {
+  max-inline-size: 100%;
+}
+
+@container (width < 560px) {
+  .next {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-2);
+  }
+
+  .nextButton > * {
+    flex: 1;
+  }
 }
 
 .missing {

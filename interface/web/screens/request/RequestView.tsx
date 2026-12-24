@@ -11,23 +11,34 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Link } from '@astryxdesign/core/Link'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
-import { type InstanceView, instancePdfUrl, readInstance } from '../../../client/client.js'
+import {
+  type InstanceView,
+  instancePdfUrl,
+  listInstances,
+  readInstance,
+} from '../../../client/client.js'
 import { useQueue } from '../../data/inbox.js'
-import { answersOf, type RequestReads, useEvents, useRequest } from '../../data/request.js'
+import {
+  type Answer,
+  answersOf,
+  type RequestReads,
+  useEvents,
+  useRequest,
+} from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import type { Problem } from '../../lib/errors.js'
-import { type Act, changedRequest, INTENT, useIntent } from '../../lib/intents.js'
+import { type Act, changedRequest, INTENT } from '../../lib/intents.js'
 import { useLive } from '../../lib/live.js'
 import { usePref } from '../../lib/prefs.js'
 import { navigate, useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
+import { closeToastsAbout, useToast } from '../../lib/toast.js'
 import { readTrail } from '../../lib/trail.js'
-import { count, dueInSentence, humanize, statusOfView } from '../../lib/words.js'
+import { amount, count, dueInSentence, humanize, statusOfView } from '../../lib/words.js'
 import { DetailLayout, useWidth } from '../../ui/detail.js'
 import { FilesOf } from '../../ui/form/files.js'
 import { PanelIcon, PrintIcon } from '../../ui/icons.js'
@@ -39,16 +50,17 @@ import { actsOf, turnOf, turnWords } from './acts.js'
 import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
-import { DecidedBar } from './DecidedBar.js'
-import { type Decided, detailOf, titleOf } from './decided.js'
+import { DecidedLine, NextBar, OvertakenLine } from './DecidedBar.js'
+import { type Decided, detailOf, overtakenWords, shortOf, titleOf } from './decided.js'
 import { FormAnswers } from './FormAnswers.js'
 import { earlierOf, revisionsOf } from './history.js'
 import { stepName } from './names.js'
 import { Files, Overview } from './Overview.js'
-import { RequestActions } from './RequestActions.js'
+import { type Asking, RequestActions } from './RequestActions.js'
 import { plainRefusal } from './refusal.js'
 import css from './request.module.css'
 import { useDecision } from './useDecision.js'
+import { useSettledAct } from './useSettledAct.js'
 
 export type { Decided } from './decided.js'
 
@@ -80,6 +92,9 @@ export function RequestView(props: RequestViewProps): ReactNode {
     if (known.current !== undefined && view.problem.kind === 'no-access') {
       return (
         <div className={css.gone}>
+          {done === undefined ? null : (
+            <DecidedLine done={done} undoable={false} onUndone={() => setDone(undefined)} />
+          )}
           <EmptyState
             title={`You no longer have access to ${known.current}`}
             description={done === undefined ? 'Its access changed.' : 'Your decision was saved.'}
@@ -87,9 +102,7 @@ export function RequestView(props: RequestViewProps): ReactNode {
               ? { action: <Button label="Go to Inbox" href={to.inbox()} /> }
               : {})}
           />
-          {done === undefined ? null : (
-            <DecidedBar done={done} undoable={false} onUndone={() => setDone(undefined)} />
-          )}
+          {done === undefined ? null : <NextBar after={done.instanceId} />}
         </div>
       )
     }
@@ -138,9 +151,10 @@ function Loaded(
   const [local, setLocal] = useState<PanelKey | undefined>(undefined)
   const [about, setAbout] = useState<About | undefined>(undefined)
   const [open, setOpen] = usePref('request.panel', true)
-  const posted = useIntent(view.instanceId)
-  const plain = (problem: Problem): Problem =>
-    plainRefusal(problem, (who) => nameOf(who, view.names))
+  const [asking, setAsking] = useState<Asking | undefined>(undefined)
+  const who = (person: string): string => nameOf(person, view.names)
+  const posted = useSettledAct(view, reads, who, (choice) => void decided(choice.outcome))
+  const plain = (problem: Problem): Problem => plainRefusal(problem, who)
   // The control that the reader pressed may be gone after the act; the focus then goes on.
   const acted = useRef(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new version is what an act leaves behind
@@ -164,6 +178,27 @@ function Loaded(
     },
   }
   const decision = useDecision(view, row, intent.act)
+  // A step that was the reader's turn, and that somebody else ended while it stood open here.
+  const turn = useRef<string | undefined>(undefined)
+  if (decision.acts) turn.current = view.status.currentStep
+  const overtaken =
+    decision.acts || turn.current === undefined || done !== undefined || posted.acting
+      ? undefined
+      : overtakenWords({
+          view,
+          timeline: reads.timeline.data,
+          step: turn.current,
+          me: me.id,
+          nameOf: who,
+          tried: posted.tooLate === turn.current,
+        })
+  // What a line said about the request before this change is not true any more.
+  const version = useRef(view.version)
+  useEffect(() => {
+    if (version.current === view.version) return
+    version.current = view.version
+    closeToastsAbout(view.instanceId)
+  }, [view.version, view.instanceId])
   const { number, subject } = view
   const { present, say } = useLive({ instance: view.instanceId }, () => changedRequest())
   const step = view.status.currentStep
@@ -211,8 +246,14 @@ function Loaded(
   const others = present.filter((person) => person.id !== me.id)
 
   /** The decision stands: read the request again and say where it went. */
-  const decided = async (outcome: string, target?: string): Promise<void> => {
-    const after = await readInstance(view.instanceId).catch(() => undefined)
+  async function decided(outcome: string): Promise<void> {
+    const none = undefined
+    const [after, next] = await Promise.all([
+      readInstance(view.instanceId).catch(() => undefined),
+      listInstances(none, none, none, none, none, view.instanceId, none, 2)
+        .then((found) => found.items.find((one) => one.id === view.instanceId))
+        .catch(() => undefined),
+    ])
     const undoable = after?.undoable
     const mine = undoable?.actor === me.id ? undoable : undefined
     const result: Decided = {
@@ -220,8 +261,22 @@ function Loaded(
       number,
       subject,
       outcome,
-      title: titleOf(view, outcome, target),
-      detail: after === undefined ? undefined : detailOf(after, (who) => nameOf(who, after.names)),
+      title: titleOf(view, outcome),
+      past: shortOf(view, outcome),
+      detail:
+        after === undefined
+          ? undefined
+          : detailOf(
+              after,
+              (one) => nameOf(one, after.names),
+              next === undefined
+                ? undefined
+                : {
+                    names: next.assignees.map((one) => one.displayName),
+                    more: Math.max(0, next.assigneeCount - next.assignees.length),
+                  },
+              now
+            ),
       undo:
         after === undefined || mine === undefined
           ? undefined
@@ -318,7 +373,20 @@ function Loaded(
       <DetailLayout
         header={
           <>
-            {page ? <Turn view={view} row={row} /> : null}
+            {done !== undefined ? (
+              <DecidedLine
+                done={done}
+                undoable={undoable}
+                onUndone={() => {
+                  setDone(undefined)
+                  toast({ body: `${number}: your decision was undone` })
+                }}
+              />
+            ) : overtaken !== undefined ? (
+              <OvertakenLine {...overtaken} />
+            ) : page ? (
+              <Turn view={view} row={row} />
+            ) : null}
             <PageHeader
               title={subject}
               documentTitle={`${number} ${subject}`}
@@ -370,10 +438,26 @@ function Loaded(
                       onClick={() => setOpen(!open)}
                     />
                   )}
-                  <RequestActions view={view} number={number} act={intent.act} again={again} />
+                  <RequestActions
+                    view={view}
+                    number={number}
+                    act={intent.act}
+                    again={again}
+                    form={row}
+                    asking={asking}
+                    onAsk={setAsking}
+                  />
                 </>
               }
-              description={<Facts view={view} row={row} phone={phone} page={page} />}
+              description={
+                <Facts
+                  view={view}
+                  row={row}
+                  phone={phone}
+                  said={page && done === undefined && overtaken === undefined}
+                  worth={worthOf(answers)}
+                />
+              }
               {...(narrow ? { tabs } : {})}
             />
           </>
@@ -386,6 +470,12 @@ function Loaded(
             labelOf={labelOf}
             onShow={show}
             again={again}
+            acts={acts}
+            back={reads.timeline.data?.findLast(
+              (entry) => entry.type === 'step.sent-back@1' && entry.undone !== true
+            )}
+            form={row}
+            onAssign={() => setAsking('reassign')}
           />
         }
         side={
@@ -403,16 +493,9 @@ function Loaded(
         sideOpen={open}
         bar={
           <>
-            {done === undefined ? null : (
-              <DecidedBar
-                done={done}
-                undoable={undoable}
-                onUndone={() => {
-                  setDone(undefined)
-                  toast({ body: `${number}: your decision was undone` })
-                }}
-              />
-            )}
+            {page && !decision.acts && (done !== undefined || overtaken !== undefined) ? (
+              <NextBar after={view.instanceId} />
+            ) : null}
             {/* On a phone a comment has a box of its own at the end of the screen. */}
             {phone && panel === 'comments' ? null : (
               <Decide
@@ -424,8 +507,9 @@ function Loaded(
                 problem={intent.problem}
                 row={row}
                 acts={acts}
+                overtaken={overtaken?.who}
                 onShowForm={() => narrow && show('request')}
-                onDone={(outcome, target) => void decided(outcome, target)}
+                onDone={(outcome) => void decided(outcome)}
               />
             )}
           </>
@@ -533,9 +617,12 @@ function Facts(props: {
   readonly view: InstanceView
   readonly row: RequestRow | undefined
   readonly phone: boolean
-  readonly page: boolean
+  /** The line at the top of the page says whose turn it is. */
+  readonly said: boolean
+  /** What the request is worth, in words. */
+  readonly worth: string | undefined
 }): ReactNode {
-  const { view, row, phone } = props
+  const { view, row, phone, worth } = props
   const { nameOf } = usePeople()
   const step = view.status.currentStep
   const formTitle = row === undefined ? '' : (row.flowTitle ?? humanize(row.flowSlug))
@@ -544,14 +631,18 @@ function Facts(props: {
   const { me } = useSession()
   const turn = turnOf(view, row)
   const mine = turn.ids.includes(me.id)
-  // The line at the top of a page says so already.
-  const said = mine && props.page
+  const said = mine && props.said
   return (
     <p className={facts} data-status-line="">
       {row === undefined ? (
         <Skeleton width={320} height={14} />
       ) : (
         <>
+          {worth === undefined ? null : (
+            <span className={`tnum ${css.worth}`} data-worth="">
+              {worth}
+            </span>
+          )}
           {/* A phone keeps the facts that decide; the rest stands under Approvals. */}
           {phone || formTitle === view.subject ? null : <span>{formTitle}</span>}
           <span>
@@ -579,6 +670,16 @@ function Facts(props: {
       ) : null}
     </p>
   )
+}
+
+/** The amount that a decision is about: the largest one, because a total is never less than its parts. */
+function worthOf(answers: readonly Answer[]): string | undefined {
+  let worth: { readonly value: number; readonly currency: string | undefined } | undefined
+  for (const { control, value, currency } of answers) {
+    if (control !== 'money' || typeof value !== 'number' || value <= (worth?.value ?? 0)) continue
+    worth = { value, currency }
+  }
+  return worth === undefined ? undefined : amount(worth.value, worth.currency)
 }
 
 function Loading(): ReactNode {

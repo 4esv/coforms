@@ -267,6 +267,8 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
     await go(james.page, 'Inbox')
     await desk.tab('unclaimed')
     await desk.about(TITLE).click()
+    // Who orders reads the conditions of the approval before (ADR 0021).
+    await task.conditions.getByText('Charge the training').waitFor()
     await task.claim()
     await task.fill('po_number', 'PO-2027-00418')
     const day = task.answer('expected_delivery').locator('input').first()
@@ -300,6 +302,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       () => monica.page.locator('header [data-status="completed"]').first().waitFor()
     )
     const result = requestScreen(monica.page, origin)
+    await result.conditions.getByText('Charge the training').waitFor()
     expect((await result.steps()).map(([, state]) => state)).toEqual(
       Array.from({ length: 6 }, () => 'completed')
     )
@@ -378,7 +381,7 @@ test('S18 WF-2 a refusal says why to the person who asked', async () => {
       async () => undefined,
       () => own.becomes('rejected')
     )
-    await own.banner(new RegExp(`^Rejected by Diane Kaplan at ${STEP.department}`)).waitFor()
+    await own.banner(/^Rejected by Diane Kaplan/).waitFor()
     await own.banner(reason).waitFor()
     const notes = bell(monica.page)
     await act(

@@ -15,9 +15,16 @@
 
 .pane {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   min-inline-size: 0;
   min-block-size: 0;
   outline: none;
+}
+
+.pane > :last-child {
+  flex: 1;
+  block-size: auto;
 }
 
 .pane:focus-visible {
@@ -212,16 +219,18 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
-  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) var(--spacing-6);
-  border-block-start: 1px solid var(--color-border-emphasized);
-  background: var(--color-background-surface);
+  min-block-size: 44px;
+  padding: var(--spacing-1) var(--spacing-3) var(--spacing-1) var(--spacing-6);
+  background: var(--color-success-muted);
 }
 
 .resultWords {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-2);
   min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .resultWords strong {
@@ -254,8 +263,6 @@
 
 .reader > .result {
   padding-inline-start: var(--spacing-4);
-  border-block: 0 1px;
-  border-block-end: 1px solid var(--color-border);
 }
 
 .readerBar > :first-child {

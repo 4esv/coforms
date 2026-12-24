@@ -148,13 +148,13 @@ export function requestScreen(page: Page, origin: string) {
     },
     reassign: async (person: string, reason: string) => {
       const menu = await openMenu(page, 'More actions')
-      await menu.getByRole('menuitem', { name: 'Reassign…' }).click()
+      await menu.getByRole('menuitem', { name: /^(Reassign|Assign)…$/ }).click()
       const form = dialog(page)
       await form.getByRole('combobox', { name: 'Assign to' }).click()
       await page.keyboard.type(person)
       await page.getByRole('option', { name: person }).first().click()
       await form.locator('[data-reassign-reason]').fill(reason)
-      await act(page, 'Reassign')
+      await act(page, /^(Reassign|Assign)$/)
     },
     /** Begin a comment about one answer, from the answer itself (VT-8). */
     askAbout: async (field: string) => {
@@ -188,6 +188,10 @@ export function requestScreen(page: Page, origin: string) {
     signature: (field: string) => page.locator(`[data-signature="${field}"]`),
     /** The form again with the answers of this request, from the banner that says how it ended. */
     again: page.locator('[data-again]'),
+    /** The conditions of an approval, for everybody on the request (ADR 0021). */
+    conditions: page.locator('[data-conditions]'),
+    /** The line that says who decided the step first, and what became of the reader's decision (A4). */
+    overtaken: page.locator('[data-overtaken]'),
     /** Words of a decision that somebody else made first (A4). */
     leftover: page.locator('[data-leftover]'),
 

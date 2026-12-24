@@ -1,10 +1,13 @@
-// What a decision did, in words, from the request before and after it (S16).
-// Pure: the caller read the request again and names people.
+// What a decision did, in words, from the request before and after it (S16), and
+// what somebody else's decision did to a turn of the reader (A4, AS-7). Pure: the
+// caller read the request again and names people.
 
 import { groupOf } from '../../../app/format.js'
-import type { InstanceView } from '../../../client/client.js'
+import type { InstanceView, TimelineEntry } from '../../../client/client.js'
+import { list } from '../../lib/conditions.js'
 import type { Problem } from '../../lib/errors.js'
-import { outcomePast, refuses, returns } from '../../lib/words.js'
+import { dueInSentence, outcomePast, returns } from '../../lib/words.js'
+import { actsOf } from './acts.js'
 import { stepName } from './names.js'
 
 /** A decision of the reader that stands. */
@@ -13,42 +16,127 @@ export interface Decided {
   readonly number: string
   readonly subject: string
   readonly outcome: string
-  /** "Position control: approved" */
+  /** For the page of the request: "You approved this". */
   readonly title: string
+  /** For a list: "Approved". */
+  readonly past: string
   /** Where the request is now. Absent when the reader may not read it any more. */
   readonly detail: string | undefined
   /** Take it back. Absent when the server offers no undo. */
   readonly undo: (() => Promise<Problem | undefined>) | undefined
 }
 
+const pastOf = (view: InstanceView, outcome: string): string =>
+  outcomePast(outcome, view.outcomeLabels?.[outcome])
+
+/** An outcome that a person chose, after their name: "approved this with conditions", "chose “Needs quote”". */
+export function didThis(past: string): string {
+  if (past.startsWith('Chose')) return past.replace('Chose', 'chose')
+  const [act = '', ...how] = past.split(' ')
+  return [act.toLowerCase(), 'this', ...how].join(' ')
+}
+
 /** What the reader decided. */
-export function titleOf(before: InstanceView, outcome: string, to?: string): string {
-  const step = stepName(before, before.status.currentStep ?? 'request')
-  if (returns(outcome)) {
-    return `${before.number}: returned for changes${to === undefined ? '' : ` to ${stepName(before, to)}`}`
-  }
-  if (refuses(outcome)) return `${before.number}: ${outcomePast(outcome).toLowerCase()}`
-  const past = outcomePast(outcome, before.outcomeLabels?.[outcome])
-  return `${step}: ${past.startsWith('Chose') ? past.replace('Chose', 'chose') : past.toLowerCase()}`
+export const titleOf = (before: InstanceView, outcome: string): string =>
+  `You ${didThis(pastOf(before, outcome))}`
+export const shortOf = (before: InstanceView, outcome: string): string => pastOf(before, outcome)
+
+/** Who can act on the open step now, when the list says so. */
+export interface Turn {
+  readonly names: readonly string[]
+  readonly more: number
 }
 
 /** Where the request went. */
-export function detailOf(after: InstanceView, nameOf: (id: string) => string): string | undefined {
+export function detailOf(
+  after: InstanceView,
+  nameOf: (id: string) => string,
+  turn: Turn | undefined,
+  now: number
+): string | undefined {
   if (after.ended !== undefined) return 'This ended the request.'
   const { status } = after
   if (status.state === 'done') return 'The request is completed.'
   if (status.currentStep === undefined) return undefined
   const step = after.tracker.find((entry) => entry.key === status.currentStep)
-  const name = stepName(after, status.currentStep)
   const group = groupOf(step)
+  const due = step?.dueAt === undefined ? '' : `, ${dueInSentence(step.dueAt, now)}`
   if (group !== undefined) {
-    const waits =
-      group.pending.length === 0 || group.pending.length > 3
-        ? ''
-        : `, waiting for ${group.pending.map(nameOf).join(', ')}`
-    return `${name}: ${group.approvals} of ${group.required} approvals${waits}.`
+    const said = `${group.approvals} of ${group.required} approved`
+    return group.pending.length === 0 || group.pending.length > 3
+      ? `${said}${due}.`
+      : `${said}, waiting on ${list(group.pending.map(nameOf))}${due}.`
   }
-  if (status.state === 'draft') return `${nameOf(status.holder ?? '')} can change it now.`
-  if (status.queue !== undefined) return `Next step: ${name}. It has no assignee.`
-  return `Next step: ${name}${status.holder === undefined ? '' : `, assigned to ${nameOf(status.holder)}`}.`
+  if (status.state === 'draft') return `Now with ${nameOf(status.holder ?? '')} to change.`
+  if (status.queue !== undefined) return 'Nobody is assigned to the next step.'
+  const names = status.holder === undefined ? (turn?.names ?? []) : [nameOf(status.holder)]
+  const more = status.holder === undefined ? (turn?.more ?? 0) : 0
+  if (names.length === 0) return `Next: ${stepName(after, status.currentStep)}${due}.`
+  const others = names.length - 1 + more
+  const who =
+    others === 0 ? names[0] : `${names[0]} or ${others} ${others === 1 ? 'other' : 'others'}`
+  return `Now with ${who}${due}.`
+}
+
+const BACK = 'step.sent-back@1'
+
+/** What the reader himself did on a step, from the request as it is now: the act stands. */
+export function standsFrom(
+  after: InstanceView,
+  timeline: readonly TimelineEntry[],
+  me: string,
+  step: string,
+  since: number
+): boolean {
+  const own = groupOf(after.tracker.find((entry) => entry.key === step))?.decisions
+  if (own?.some((one) => one.actor === me) === true) return true
+  return timeline.some(
+    (entry) =>
+      entry.seq > since &&
+      entry.actor === me &&
+      entry.undone !== true &&
+      (entry.type === BACK ||
+        (entry.step === step && entry.type.startsWith('step.completed')) ||
+        (entry.step === step && entry.type.startsWith('step.decided')))
+  )
+}
+
+/**
+ * Who ended a step that was the reader's turn, and what became of what the
+ * reader wanted: "Ann Lee and Bo Marsh approved this. Your decision was not
+ * needed." Undefined while the step is open, and when the reader ended it.
+ */
+export function overtakenWords(props: {
+  readonly view: InstanceView
+  readonly timeline: readonly TimelineEntry[] | undefined
+  readonly step: string
+  readonly me: string
+  readonly nameOf: (id: string) => string
+  /** The reader pressed a button for it, and the server had the other decision already. */
+  readonly tried: boolean
+}): { readonly who: string; readonly mine: string } | undefined {
+  const { view, timeline = [], step, me, nameOf } = props
+  if (view.status.currentStep === step && view.status.state !== 'done') return undefined
+  const mine = props.tried
+    ? 'Your decision came after that, so it was not needed and does not count.'
+    : 'Your decision is not needed any more.'
+  const group = groupOf(view.tracker.find((entry) => entry.key === step))
+  if (group !== undefined && group.decisions.length > 0) {
+    if (group.decisions.some((one) => one.actor === me)) return undefined
+    const said = new Map<string, string[]>()
+    for (const one of group.decisions) {
+      const did = didThis(pastOf(view, one.outcome))
+      said.set(did, [...(said.get(did) ?? []), nameOf(one.actor)])
+    }
+    return { who: `${[...said].map(([did, names]) => `${list(names)} ${did}`).join(', ')}.`, mine }
+  }
+  const act = actsOf(timeline).get(step)
+  const back = timeline.findLast((entry) => entry.type === BACK && entry.undone !== true)
+  const last = act === undefined || (back !== undefined && back.seq > act.seq) ? back : act
+  if (last?.actor === undefined || last.actor === me) return undefined
+  const outcome = last.outcome ?? (last.type === BACK ? 'send_back' : 'complete')
+  const did = returns(outcome)
+    ? 'returned this for changes'
+    : didThis(outcomePast(outcome, last.outcomeLabel))
+  return { who: `${nameOf(last.actor)} ${did}.`, mine }
 }

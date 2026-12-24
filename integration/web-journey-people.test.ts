@@ -77,12 +77,14 @@ test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is t
       late.member,
       'is told that the step is decided',
       async () => undefined,
-      () =>
-        late.at.bar
-          .getByText(/decided/i)
-          .first()
-          .waitFor()
+      () => late.at.overtaken.waitFor()
     )
+    const others = seats.filter((seat) => seat !== late).map((seat) => seat.member.name)
+    const told = await words(late.at.overtaken)
+    for (const name of others) expect(told, 'who was faster').toContain(name)
+    expect(told).toContain('approved this')
+    expect(told, 'whether the late vote counts').toContain('does not count')
+    expect(await late.at.outcomes(), 'nothing is left to press').toEqual([])
     expect(await words(late.at.leftover)).toContain('Agreed.')
   })
 }, 180_000)

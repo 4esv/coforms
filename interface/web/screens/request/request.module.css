@@ -28,6 +28,11 @@
   background: var(--color-error-muted);
 }
 
+.worth {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
 .neighbours {
   display: inline-flex;
   align-items: center;

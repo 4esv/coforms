@@ -4,20 +4,23 @@
 
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { TextArea } from '@astryxdesign/core/TextArea'
-import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
 import type { InstanceView } from '../../../client/client.js'
+import { GRANT, useChange } from '../../data/people.js'
+import type { RequestRow } from '../../data/requests.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { navigate } from '../../lib/router.js'
-import { usePeople } from '../../lib/session.js'
+import { usePeople, useSession } from '../../lib/session.js'
+import { useToast } from '../../lib/toast.js'
 import { exactTime } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
 import { useNow } from '../../ui/status.js'
 import { stepName } from './names.js'
+import css from './request.module.css'
 
-type Asking = 'reassign' | 'withdraw' | 'cancel' | 'take-over'
+export type Asking = 'reassign' | 'withdraw' | 'cancel' | 'take-over'
 
 export function RequestActions(props: {
   readonly view: InstanceView
@@ -25,12 +28,18 @@ export function RequestActions(props: {
   readonly act: Act['act']
   /** The form again with these answers, for the person who asked. */
   readonly again: string | undefined
+  /** The row of the request, which names its form. */
+  readonly form: RequestRow | undefined
+  /** The dialog that is open; a banner opens one too. */
+  readonly asking: Asking | undefined
+  readonly onAsk: (asking: Asking | undefined) => void
 }): ReactNode {
-  const { view, number, act, again } = props
+  const { view, number, act, again, asking, onAsk: setAsking } = props
+  const { me } = useSession()
+  const change = useChange()
   const { nameOf } = usePeople()
   const toast = useToast()
   const now = useNow()
-  const [asking, setAsking] = useState<Asking | undefined>(undefined)
   const [reason, setReason] = useState('')
   const [person, setPerson] = useState<string | undefined>(undefined)
   const step = view.status.currentStep
@@ -42,7 +51,14 @@ export function RequestActions(props: {
     setPerson(undefined)
     setAsking(next)
   }
-  const close = (): void => setAsking(undefined)
+  const close = (): void => {
+    setReason('')
+    setPerson(undefined)
+    setAsking(undefined)
+  }
+  // Nobody is assigned, or the reader opened it from the banner without the right yet.
+  const assigns = view.status.queue !== undefined
+  const mayNot = !view.canReassign
   const from = view.takeoverAvailableAt ?? 0
   const later = from > now
   const items = [
@@ -68,7 +84,9 @@ export function RequestActions(props: {
           },
         ]
       : []),
-    ...(view.canReassign && open ? [{ label: 'Reassign…', onClick: () => ask('reassign') }] : []),
+    ...(view.canReassign && open
+      ? [{ label: assigns ? 'Assign…' : 'Reassign…', onClick: () => ask('reassign') }]
+      : []),
     {
       label: 'Copy link',
       onClick: () => {
@@ -113,17 +131,28 @@ export function RequestActions(props: {
       <MoreMenu label="More actions" alignment="end" items={items} data-more="" />
       <ActionDialog
         open={asking === 'reassign'}
-        title={`Reassign ${name}`}
+        title={assigns ? `Assign ${number}` : `Reassign ${number}`}
         description={
           view.status.holder === undefined
-            ? 'Only the person you choose can act on this step then. They are told by email.'
+            ? `The person you choose decides on ${name}. They are told by email.`
             : `${nameOf(view.status.holder, view.names)} has it now. The person you choose is told by email.`
         }
         onClose={close}
         action={{
-          label: 'Reassign',
+          label: mayNot ? 'Give me access and assign' : assigns ? 'Assign' : 'Reassign',
           disabled: person === undefined || reason.trim() === '',
           onAction: async () => {
+            if (mayNot && props.form !== undefined) {
+              // A right of its own on the log, with the reason (I14); the server checks both (A9).
+              const kept = await change(GRANT, {
+                change: 'added',
+                principal: me.id,
+                scopes: ['task.reassign'],
+                resource: `flow:${props.form.flowSlug}`,
+                reason: `To assign ${number}: ${reason.trim()}`,
+              })
+              if (kept !== undefined) return kept
+            }
             const refused = await act({
               type: INTENT.reassigned,
               payload: { version: view.version, to: person, reason: reason.trim() },
@@ -141,6 +170,11 @@ export function RequestActions(props: {
           {...(view.status.holder === undefined ? {} : { without: [view.status.holder] })}
         />
         {field(true, { 'data-reassign-reason': '' })}
+        {mayNot ? (
+          <p className={css.quiet} data-gives-access="">
+            {`You also get the right to reassign requests of ${props.form?.flowTitle ?? 'this form'}. The audit log keeps both. You can remove it under Roles and access.`}
+          </p>
+        ) : null}
       </ActionDialog>
       <ActionDialog
         open={asking === 'take-over'}

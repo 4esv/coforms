@@ -166,6 +166,7 @@ function Work(props: {
   )
   const selected = found?.id ?? kept?.id ?? (phone ? wanted : (wanted ?? order[0]))
 
+  const [result, setResult] = useState<Result | undefined>(undefined)
   const select = useCallback(
     (id: string | undefined, options: { readonly push?: boolean } = {}) =>
       change({ request: id ?? null }, options),
@@ -194,6 +195,7 @@ function Work(props: {
   }
   const goTo = (id: string | undefined): void => {
     if (id === undefined) return
+    if (id !== selected) setResult(undefined)
     select(id)
     if (!phone) focusRow(id)
   }
@@ -204,7 +206,6 @@ function Work(props: {
 
   /* ---- A decision and the way back ---- */
 
-  const [result, setResult] = useState<Result | undefined>(undefined)
   const onDecided = (done: Decided): void => {
     const id = done.instanceId
     const next = followingOf(order, id)
@@ -212,7 +213,7 @@ function Work(props: {
     if (row !== undefined) setDecided((held) => new Map(held).set(id, turnOf(row)))
     if (next === undefined) select(undefined)
     else goTo(next)
-    const title = done.title.startsWith(done.number) ? done.title : `${done.number}, ${done.title}`
+    const title = `${done.past}: ${done.subject}`
     const back = done.undo
     setResult({
       title,
@@ -318,10 +319,10 @@ function Work(props: {
   if (all[tab].length === 0 && kept === undefined) {
     return (
       <Page body="fill" header={props.header}>
+        <ResultBar result={result} onClose={() => setResult(undefined)} />
         <div className={css.body}>
           <Nothing tab={tab} all={all} />
         </div>
-        <ResultBar result={result} onClose={() => setResult(undefined)} />
       </Page>
     )
   }
@@ -329,6 +330,7 @@ function Work(props: {
     <Page body="fill" header={props.header}>
       <div ref={root} className={css.body}>
         <div className={css.side} style={phone ? undefined : { inlineSize: side.size }}>
+          {phone ? <ResultBar result={result} onClose={() => setResult(undefined)} /> : null}
           <div className={css.tools}>
             <Selector
               label="Form"
@@ -371,13 +373,15 @@ function Work(props: {
               selected={phone ? undefined : selected}
               unread={unread}
               left={left}
-              onSelect={(id) => select(id, { push: phone })}
+              onSelect={(id) => {
+                if (id !== selected) setResult(undefined)
+                select(id, { push: phone })
+              }}
               onOpen={() => pane.current?.focus()}
               onMove={move}
               phone={phone}
             />
           )}
-          <ResultBar result={result} onClose={() => setResult(undefined)} />
         </div>
         {phone ? null : (
           <>
@@ -395,6 +399,7 @@ function Work(props: {
               aria-label="Selected request"
               data-inbox-pane=""
             >
+              <ResultBar result={result} onClose={() => setResult(undefined)} />
               {selected === undefined ? null : (
                 <RequestView key={selected} id={selected} place="pane" onDecided={onDecided} />
               )}
@@ -405,6 +410,9 @@ function Work(props: {
     </Page>
   )
 }
+
+/** Long enough to read it and to change one's mind. */
+const RESULT_MS = 12_000
 
 /** What the last decision did, with the way back, in a place that covers nothing. */
 interface Result {
@@ -417,10 +425,27 @@ function ResultBar(props: {
   readonly result: Result | undefined
   readonly onClose: () => void
 }): ReactNode {
-  const { result } = props
+  const { result, onClose } = props
   const phone = usePhone()
+  // It says what just happened, so it goes when that is a while ago, except under the pointer or the focus.
+  const [held, setHeld] = useState(false)
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    if (result === undefined || held) return
+    const timer = setTimeout(() => close.current(), RESULT_MS)
+    return () => clearTimeout(timer)
+  }, [result, held])
   return (
-    <div role="status" className={result === undefined ? undefined : css.result} data-result="">
+    <div
+      role="status"
+      className={result === undefined ? undefined : css.result}
+      data-result=""
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+    >
       {result === undefined ? null : (
         <>
           <span className={css.resultWords}>
@@ -441,7 +466,7 @@ function ResultBar(props: {
             size="sm"
             variant="ghost"
             icon={<Icon icon="close" size="sm" />}
-            onClick={props.onClose}
+            onClick={onClose}
           />
         </>
       )}
