@@ -57,9 +57,47 @@ A step's **skip when** condition uses the same expression format and skips the w
 
 ## One expression format
 
-Every condition is a JSON expression tree in the JSON Logic form. The visual condition builder writes it ("Skip this step when [Overload credits] [≤] [2]"), and a developer writes it in the file. The two are the same tree, so a condition written in the builder round-trips through `coforms flow pull` and back. The engine evaluates a path read (`var`), the comparisons (`==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=`), the logic operators (`and`, `or`, `not`, `if`, `!!`) and arithmetic (`+`, `-`, `*`, `/`, `%`). An unknown operator or a path the data does not have is an error, never a silent false. The condition builder draws comparisons, all-of, any-of and not; a tree it cannot draw is shown as JSON and kept intact.
+Every condition is a JSON expression tree in the JSON Logic form. The visual condition builder writes it ("Skip this step when [Overload credits] [≤] [2]"), and a developer writes it in the file. The two are the same tree, so a condition written in the builder round-trips through `coforms flow pull` and back. The engine evaluates a path read (`var`), the comparisons (`==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=`), membership (`in`), the logic operators (`and`, `or`, `not` or `!`, `if`, `!!`) and arithmetic (`+`, `-`, `*`, `/`, `%`). An unknown operator or a path the data does not have is an error, never a silent false. The condition builder draws comparisons, all-of, any-of and not; a tree it cannot draw is shown as JSON and kept intact.
 
-A TypeScript rule as one more node type of the same tree, run in a sandbox with CPU, memory and time limits and no network access, is part of the design (ADR 0008) and not yet in the engine.
+### A rule in TypeScript
+
+When a condition does not fit in comparisons, write it in TypeScript. A `ts` node stands wherever a condition does, in `skipWhen` or in a rule's `when`, and as an operand of `and`, `or`, `not` and the others:
+
+```json
+{
+  "when": {
+    "and": [
+      { "==": [{ "var": "context.step" }, "request"] },
+      {
+        "ts": "const rows = data.courses as { credits: number }[]\nreturn rows.reduce((sum, row) => sum + row.credits, 0) > 18",
+        "label": "More than 18 credits"
+      }
+    ]
+  },
+  "effect": "require",
+  "targets": ["justification"]
+}
+```
+
+- `ts` is one expression, such as `data.credits > 2`, or a function body with a `return`.
+- `data` holds the instance's values by field key. A field without a value is `undefined`.
+- `context` holds `step` and `user` in a rule. It is `null` in a skip condition, which belongs to no person.
+- The answer must be `true` or `false`. A number, a text or nothing is an error.
+- `label` is what the builder, the dry run and the PDF show for the rule. Without one they show the first line of the source.
+- Types are for your editor. Only types that can be erased are allowed: no `enum`, no `namespace`, and `value as T` instead of `<T>value`.
+
+The push checks every rule. A syntax error is refused with the rule, the line and the column, for example `the skip condition of step chair: line 2, column 11: Expression expected`. `coforms flow validate <file>` says the same without a server. When a source holds types, the server stores the text without them beside it as `js`, and that text is what runs, so a published version gives the same answer on every host. You never write `js`: a push makes it from `ts` again.
+
+A rule runs in a sandbox (ADR 0008, [Security](security.md#rules)). It has the plain language: objects, arrays, texts, `Math`, `JSON`, `RegExp`, `Map` and `Set`. It has no clock, no random numbers, no network and no modules. Each evaluation starts from the same empty state and has these limits:
+
+| Limit | Value |
+|---|---|
+| Source | 16,384 characters |
+| Work | 20 million steps of the sandbox, about 600,000 turns of a simple loop |
+| Memory | 4 MiB |
+| Stack | 128 KiB |
+
+The work is counted and not timed, so a rule that is over the limit is over it on every machine. A rule that throws, gives anything but `true` or `false`, or goes over a limit refuses the submission and names itself; the engine never guesses an answer. The interface does not run rules: the server evaluates them and the page shows the result.
 
 ## Validation
 

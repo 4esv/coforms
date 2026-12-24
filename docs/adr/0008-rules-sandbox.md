@@ -25,3 +25,7 @@ All rules use one format, a JSON expression tree in JSON Logic syntax. A TypeScr
 - Easier: one deterministic format, portable and auditable rules, and a sandbox with no I/O by construction.
 - Harder: building and maintaining the QuickJS-to-WASM sandbox and its limits.
 - Constraint: rules run only in the sandbox, with no network or filesystem access.
+
+## Note, 2026-12-24 (#296)
+
+QuickJS can ask its host whether to stop, but only between its own instructions. A call such as a search over a sparse array of 2^53 entries never asks, and would hold the server for good. The interrupt limit is therefore a counter added to the WebAssembly itself when the process starts (`engine/meter.ts`), at every function and every loop. The build of QuickJS is pinned, and its count is a part of what a rule means: a new build can move the point at which a long rule stops, so an update is reviewed against `invariants/I6-determinism`.

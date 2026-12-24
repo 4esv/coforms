@@ -46,7 +46,16 @@ A dry run stores nothing of its run and never shows in live views. Running as an
 
 ## Rules
 
-Conditions are JSON expression trees evaluated by a pure function of the engine: no I/O, no clock, no network. The TypeScript rule node with its sandbox is part of the design (ADR 0008) and not yet in the engine.
+Conditions are JSON expression trees evaluated by a pure function of the engine: no I/O, no clock, no network.
+
+A TypeScript rule comes from a person with `flow.build`, and the server still treats it as hostile. It runs in QuickJS compiled to WebAssembly (ADR 0008), inside a memory of its own:
+
+- **No way out.** The rule's global scope holds the plain language and nothing of the server: no `process`, no `require`, no `fetch`, no timers, no `Date`. While it runs, any call from the WebAssembly to its host ends the rule.
+- **A limit on work, also in native code.** The server adds a counter to the WebAssembly at every function and every loop when it starts, so a slow regular expression or a search over a huge array stops like an endless loop does. The memory is fixed when the process starts and cannot grow.
+- **Nothing stays.** The memory is put back to the same bytes before each evaluation, so a rule cannot leave anything for the next one, of its own flow or of another.
+- **No guess.** A rule that gives no answer refuses the submission and is named.
+
+A rule sees every value of the instance and the acting person's id, also values that the step does not show to that person. Its only output is `true` or `false`, but the author chooses what follows from it. A rule at its limit occupies the server for about a tenth of a second, so give `flow.build` to people you trust with the availability of the service.
 
 ## Connectors
 
