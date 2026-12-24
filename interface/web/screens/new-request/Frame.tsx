@@ -121,6 +121,9 @@ export function Frame(props: {
             />
           </span>
         </div>
+        {review || fill.form.description === undefined ? null : (
+          <p className={css.description}>{fill.form.description}</p>
+        )}
       </header>
       <div className={css.scroll} ref={props.scroller}>
         {props.banners === undefined ? null : <div className={css.banners}>{props.banners}</div>}

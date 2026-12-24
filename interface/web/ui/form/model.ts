@@ -218,6 +218,11 @@ export function formState(
     ? model.sections.filter((section) => byRead || !hiddenSections.has(section.key))
     : [{ key: '', fields: model.fields }]
   const folded = view?.collapsed === undefined ? collapsed : new Set(view.collapsed)
+  const labels = new Map(
+    sections.flatMap((section) =>
+      typeof section.label === 'string' ? [[String(section.key), section.label] as const] : []
+    )
+  )
   const states = shown
     .filter((section) => section.fields.length > 0)
     .map((section): SectionState => {
@@ -226,7 +231,7 @@ export function formState(
         answered(values[field.key] ?? field.value, field.control)
       return {
         key: section.key,
-        title: section.key === '' ? '' : humanize(section.key),
+        title: section.key === '' ? '' : (labels.get(section.key) ?? humanize(section.key)),
         collapsed: folded.has(section.key),
         fields: section.fields,
         count: asks.length,
@@ -340,7 +345,8 @@ export function routeAhead(
     .slice(1)
     .flatMap((entry): readonly AheadStep[] => {
       const step = steps.find((candidate) => candidate.key === entry.key)
-      const base = { key: entry.key, title: entry.name, who: entry.targets.join(', ') }
+      const title = typeof step?.label === 'string' ? step.label : entry.name
+      const base = { key: entry.key, title, who: entry.targets.join(', ') }
       if (step?.skipWhen === undefined) return [base]
       const open = variablesOf(step.skipWhen).some((key) => !answered(values[key]))
       const skip = open ? undefined : evaluate(step.skipWhen, values)

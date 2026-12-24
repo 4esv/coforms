@@ -60,6 +60,9 @@ export interface FormField {
   readonly label?: string
   /** What a person signs in a signature field (FM-8). */
   readonly statement?: string
+  /** One line about the question, and the currency of an amount (ISO 4217). */
+  readonly help?: string
+  readonly currency?: string
   readonly options: readonly string[]
   readonly required: boolean
   readonly editable: boolean
@@ -93,6 +96,8 @@ interface ViewField {
   readonly key: string
   readonly control: string
   readonly label?: string
+  readonly help?: string
+  readonly currency?: string
   readonly statement?: string
   readonly options?: readonly string[]
 }
@@ -182,6 +187,8 @@ type Field = {
   readonly key: string
   readonly control: Control
   readonly label?: string
+  readonly help?: string
+  readonly currency?: string
   readonly statement?: string
   readonly options?: readonly string[]
   readonly required?: boolean
@@ -277,6 +284,8 @@ export function formModel(
       control: field.control,
       ...(field.label === undefined ? {} : { label: field.label }),
       ...(field.statement === undefined ? {} : { statement: field.statement }),
+      ...(field.help === undefined ? {} : { help: field.help }),
+      ...(field.currency === undefined ? {} : { currency: field.currency }),
       options: field.options ?? [],
       required: mustFill(field),
       editable: mayEdit(field.key),
@@ -394,6 +403,8 @@ function readField(body: unknown): Field {
     control: readControl(body.control),
     ...(label === undefined ? {} : { label }),
     ...(statement === undefined ? {} : { statement }),
+    ...(typeof body.help === 'string' ? { help: body.help } : {}),
+    ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
     ...(options === undefined ? {} : { options }),
     ...(required === undefined ? {} : { required }),
   }
