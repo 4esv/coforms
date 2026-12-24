@@ -98,7 +98,7 @@ coforms grant list flow:course-overload
 | `coforms task list [--available \| --mine \| --started]` | The inbox tabs. |
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
-| `coforms task complete <id> --outcome <outcome> [--data <file>] [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the submission or lead to another step; `--comment` says why, and `--to` names the step a send back returns to. |
+| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the submission or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you. `--to` names the step a send back returns to. |
 | `coforms task decide <id> --outcome <outcome> [--comment <text>]` | Records your decision on a step that needs several people. Nobody claims it first. |
 | `coforms task takeover <id> --reason <text>` | Takes over a claimed task when the step allows it. |
 | `coforms task release <id> [--reason <text>]` | Releases it to the pool. |
