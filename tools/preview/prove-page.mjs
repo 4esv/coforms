@@ -100,8 +100,10 @@ const outer = await listen((request, response) => {
 /* ---- the browser ---- */
 
 const browser = await { chromium, firefox, webkit }[flags.browser].launch()
-const DESK = { viewport: { width: 1440, height: 900 } }
+// The time zone of the organization, so an email and a page name one time.
+const DESK = { viewport: { width: 1440, height: 900 }, timezoneId: 'America/New_York' }
 const PHONE = {
+  timezoneId: 'America/New_York',
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
   isMobile: true,

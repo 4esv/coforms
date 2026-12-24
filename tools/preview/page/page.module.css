@@ -55,10 +55,6 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.organization {
-  flex: none;
-}
-
 .data {
   overflow: hidden;
   color: var(--color-text-secondary);
@@ -114,7 +110,7 @@
 
 .personTitle {
   overflow: hidden;
-  max-inline-size: 150px;
+  max-inline-size: 240px;
   text-overflow: ellipsis;
 }
 

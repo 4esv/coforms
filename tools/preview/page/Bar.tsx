@@ -62,7 +62,6 @@ export function Bar(): ReactNode {
       {phone ? null : (
         <p className={css.what}>
           <strong>Evaluation workspace</strong>
-          <span className={css.organization}>{ABOUT.organization}</span>
           <span className={css.data} data-keeping={keeping}>
             {live ? KEPT[keeping] : 'Starting. The first page is ready to read.'}
           </span>
