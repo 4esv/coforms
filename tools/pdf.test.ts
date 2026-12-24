@@ -153,3 +153,60 @@ test('#296 OU-1 the PDF shows a TypeScript rule by its label', async () => {
   })
   expect(await textOf(pdf)).toContain('Skipped when: Two credits or fewer')
 })
+
+test('FM-8 the PDF shows each signature with its name, time, meaning, hash and check', async () => {
+  const signature = {
+    field: 'approval',
+    step: 'director',
+    signer: 'user:ingrid',
+    at: 1_700_000_003_000,
+    statement: 'I approve this purchase',
+    definitionVersion: 'v'.repeat(64),
+    hash: 'abcdef0123456789'.repeat(4),
+  }
+  const base = view()
+  const input = {
+    flowSlug: 'demo',
+    instanceId: 'instance-1',
+    actor: 'reader-1',
+    step: 'director',
+    now: 1_700_000_009_000,
+    names: { 'user:ingrid': 'Ingrid Soto' },
+    view: {
+      ...base,
+      fields: [{ key: 'approval', control: 'signature' as const, label: 'Approval' }],
+      signatures: [
+        {
+          ...signature,
+          method: 'drawn' as const,
+          strokes: [
+            [20, 140, 60, 40, 110, 150, 150, 60, 210, 150],
+            [230, 100, 300, 90, 420, 120, 580, 60],
+          ],
+          state: 'valid' as const,
+          changed: [],
+        },
+        {
+          ...signature,
+          field: 'second',
+          method: 'typed' as const,
+          name: 'Ingrid Soto',
+          state: 'changed' as const,
+          changed: [{ key: 'total', label: 'Total with tax' }],
+        },
+      ],
+    },
+    timeline: [],
+  }
+  const pdf = renderInstancePdf(input)
+  const text = await textOf(pdf)
+  expect(text).toContain('Value: signed, see Signatures')
+  expect(text).toContain('I approve this purchase')
+  expect(text).toContain('Signed by Ingrid Soto (user:ingrid)')
+  expect(text).toContain('Time: 2023-11-14T22:13:23.000Z')
+  expect(text).toContain('Hash: abcdef0123456789')
+  expect(text).not.toContain('abcdef0123456789a')
+  expect(text).toContain('Check: valid, nothing changed since the signature')
+  expect(text).toContain('Check: changed after signing: Total with tax')
+  expect(renderInstancePdf(input).equals(pdf)).toBe(true)
+})
