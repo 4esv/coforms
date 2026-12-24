@@ -30,7 +30,7 @@ export function inboxScreen(page: Page, origin: string) {
         .locator('[data-group]')
         .evaluateAll((all) => all.map((one) => one.getAttribute('data-group'))),
     /** The row of a request by what it is about, the way a person finds it. */
-    about: (subject: string) => list.locator('[data-row]', { hasText: subject }).first(),
+    about: (subject: string | RegExp) => list.locator('[data-row]', { hasText: subject }).first(),
     /** Show what arrived while the list was open. */
     showNew: () => page.locator('[data-fresh]').getByRole('button', { name: 'Show' }).click(),
     select: (id: string) => row(id).click(),

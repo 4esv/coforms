@@ -27,7 +27,7 @@ const open = (): Campus => {
 }
 
 /** Three of the four of the committee must agree, and one of them has. */
-const DISCLOSURE = 'Equity in a catalyst start-up'
+const DISCLOSURE = /Conflict of interest disclosure.*Committee/
 
 test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is told so', async () => {
   await open().journey('C', async ({ origin, enter, act }) => {
