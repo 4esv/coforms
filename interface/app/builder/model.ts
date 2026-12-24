@@ -99,6 +99,14 @@ export type BuilderRule = {
   targets: string
 }
 
+/** One destination of an outcome (WF-2): the end with a result, a named step, or the next one. */
+export type Transition = {
+  readonly to?: string
+  readonly end?: string
+  readonly next?: true
+  readonly comment?: 'required'
+}
+
 /** One step the builder edits in place. */
 export type BuilderStep = {
   /** The step as it was read, so the parts the builder does not edit are kept (DF-4). */
@@ -106,6 +114,8 @@ export type BuilderStep = {
   key: string
   targets: string[]
   outcomes: string
+  /** Where an outcome sends the submission (WF-2), by outcome; absent is the next step. */
+  transitions: Record<string, Transition>
   /** The interval between two reminders in minutes, as typed (SE-3, S12). */
   reminderMinutes: string
   /** The deadline from the task's start in minutes, as typed (SE-4, S12). */
@@ -157,7 +167,7 @@ export function writeDefinition(model: BuilderModel): Record<string, unknown> {
   return flow
 }
 
-function writeStep(step: BuilderStep): Record<string, unknown> {
+export function writeStep(step: BuilderStep): Record<string, unknown> {
   const body: Record<string, unknown> = { ...(step.raw ?? {}) }
   body.key = step.key
   body.targets = step.targets
@@ -195,6 +205,14 @@ function writeStep(step: BuilderStep): Record<string, unknown> {
   const editable = listOrUndefined(step.editable) ?? (keys.length === 0 ? undefined : keys)
   setOrDelete(body, 'editable', decidesTogether(step) ? undefined : editable)
   setOrDelete(body, 'outcomes', listOrUndefined(step.outcomes))
+  const led = splitList(step.outcomes).filter((name) => step.transitions[name] !== undefined)
+  setOrDelete(
+    body,
+    'transitions',
+    led.length === 0
+      ? undefined
+      : Object.fromEntries(led.map((name) => [name, step.transitions[name]]))
+  )
   setOrDelete(body, 'reminderMinutes', positiveMinutes(step.reminderMinutes))
   setOrDelete(body, 'deadlineMinutes', positiveMinutes(step.deadlineMinutes))
   setOrDelete(body, 'takeover', nonEmpty(step.takeover))
@@ -321,6 +339,9 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
     targets: readTargets(step.targets, ['starter']),
     outcomes:
       outcomes.length > 0 ? outcomes.join(', ') : index === total - 1 ? 'submit' : 'approve',
+    transitions: isRecord(step.transitions)
+      ? ({ ...step.transitions } as Record<string, Transition>)
+      : {},
     reminderMinutes: minutesOf(step.reminderMinutes),
     deadlineMinutes: minutesOf(step.deadlineMinutes),
     takeover: isTakeover(step.takeover) ? step.takeover : '',
@@ -342,6 +363,7 @@ export function defaultStep(index: number): BuilderStep {
     key: index === 1 ? 'start' : `step${index}`,
     targets: ['starter'],
     outcomes: 'submit',
+    transitions: {},
     reminderMinutes: '',
     deadlineMinutes: '',
     takeover: '',

@@ -10,7 +10,9 @@ import {
   CHOICE_CONTROLS,
   type Condition,
   defaultStep,
+  readModel,
   splitList,
+  writeStep,
 } from './model.js'
 
 /** The words a key shows as when nothing else names the thing: `chair_review` is "Chair review". */
@@ -104,6 +106,119 @@ export function removeStep(model: BuilderModel, key: string): void {
   model.steps = model.steps.filter((step) => step.key !== key)
   settleFirst(model)
   if (model.finalStep === key) model.finalStep = ''
+  for (const entry of model.steps) {
+    for (const [name, way] of Object.entries(entry.transitions))
+      if (way.to === key) delete entry.transitions[name]
+  }
+}
+
+/** Put a copy of a step after it, with fields of its own. Returns the key of the copy. */
+export function copyStep(model: BuilderModel, key: string): string {
+  const at = model.steps.findIndex((step) => step.key === key)
+  const step = model.steps[at]
+  if (step === undefined) return ''
+  const copy = structuredClone(step)
+  copy.key = keyFrom(
+    key,
+    model.steps.map((entry) => entry.key)
+  )
+  const taken = [...fieldKeys(model)]
+  for (const field of step.fields) {
+    const next = keyFrom(field.key, taken)
+    taken.push(next)
+    swapKey(copy, [copy], field.key, next)
+  }
+  model.steps.splice(at + 1, 0, copy)
+  return copy.key
+}
+
+/** What the clipboard holds of fields: each as the definition writes it. */
+export type CopiedFields = { readonly coforms: 'fields'; readonly fields: readonly unknown[] }
+
+/** The text that carries fields to another step or another form. */
+export function copyFields(step: BuilderStep, keys: readonly string[]): string {
+  const fields = step.fields.filter((field) => keys.includes(field.key))
+  const flat = { ...defaultStep(1), fields: fields.map((field) => ({ ...field })) }
+  const copied: CopiedFields = {
+    coforms: 'fields',
+    fields: (writeStep(flat).fields as readonly unknown[] | undefined) ?? [],
+  }
+  return JSON.stringify(copied)
+}
+
+/** The fields that a text carries; none when it is any other text. */
+export function readCopied(text: string): readonly BuilderField[] {
+  try {
+    const held = JSON.parse(text) as Partial<CopiedFields>
+    if (held?.coforms !== 'fields' || !Array.isArray(held.fields)) return []
+    return (
+      readModel({ schemaVersion: 2, steps: [{ key: 'copied', fields: held.fields }] }).steps[0]
+        ?.fields ?? []
+    )
+  } catch {
+    return []
+  }
+}
+
+/** Put copies of fields after a field, or at the end. Returns the keys they have now. */
+export function pasteFields(
+  model: BuilderModel,
+  stepKey: string,
+  fields: readonly BuilderField[],
+  after?: string
+): readonly string[] {
+  const step = stepOf(model, stepKey)
+  if (step === undefined) return []
+  let at = step.fields.findIndex((field) => field.key === after)
+  const section = step.fields[at]?.section ?? step.sections.at(-1)?.key ?? ''
+  const taken = [...fieldKeys(model)]
+  return fields.map((field) => {
+    const key = keyFrom(field.key, taken)
+    taken.push(key)
+    at = at === -1 ? step.fields.length : at + 1
+    step.fields.splice(at, 0, { ...structuredClone(field), key, section })
+    if (step.visible.trim() !== '') step.visible = addTo(step.visible, key)
+    if (step.editable.trim() !== '') step.editable = addTo(step.editable, key)
+    return key
+  })
+}
+
+/** The key of an outcome from its words: "Send back" is `send_back`. */
+export function outcomeFrom(text: string, taken: readonly string[]): string {
+  return keyFrom(text.trim().toLowerCase(), taken)
+}
+
+/** Give an outcome another name, and its destination with it. */
+export function renameOutcome(step: BuilderStep, outcome: string, text: string): void {
+  const held = splitList(step.outcomes)
+  if (text.trim() === wordsOf(outcome)) return
+  const next = outcomeFrom(
+    text,
+    held.filter((entry) => entry !== outcome)
+  )
+  if (next === '' || next === outcome) return
+  step.outcomes = held.map((entry) => (entry === outcome ? next : entry)).join(', ')
+  const way = step.transitions[outcome]
+  delete step.transitions[outcome]
+  if (way !== undefined && next !== 'send_back') step.transitions[next] = way
+}
+
+export function removeOutcome(step: BuilderStep, outcome: string): void {
+  step.outcomes = without(step.outcomes, outcome)
+  delete step.transitions[outcome]
+}
+
+/** Where an outcome leads, in words (WF-2). */
+export function outcomeWords(model: BuilderModel, step: BuilderStep, outcome: string): string {
+  if (outcome === 'send_back') return 'Goes back to an earlier step, with a comment'
+  const way = step.transitions[outcome]
+  if (way?.end !== undefined) return `Ends here: ${wordsOf(way.end)}`
+  const at = model.steps.indexOf(step)
+  const target = way?.to === undefined ? undefined : stepOf(model, way.to)
+  if (target !== undefined)
+    return `${model.steps.indexOf(target) < at ? 'Goes back to' : 'Goes to'} ${stepName(target)}`
+  const next = model.steps[at + 1]
+  return next === undefined ? 'Finishes it' : `Goes on to ${stepName(next)}`
 }
 
 /** Give a step a new key, and the final step with it. Returns the key it has now. */
@@ -114,6 +229,10 @@ export function renameStep(model: BuilderModel, key: string, text: string): stri
   if (step === undefined || next === '') return key
   step.key = next
   if (model.finalStep === key) model.finalStep = next
+  for (const entry of model.steps) {
+    for (const [name, way] of Object.entries(entry.transitions))
+      if (way.to === key) entry.transitions[name] = { ...way, to: next }
+  }
   return next
 }
 
@@ -225,7 +344,19 @@ export function renameField(
     fieldKeys(model).filter((entry) => entry !== key)
   )
   if (step === undefined || field === undefined || next === '' || next === key) return key
-  field.key = next
+  swapKey(step, model.steps, key, next)
+  return next
+}
+
+/** Put a new key in the place of an old one: on the field, on its step's lists and in every step that reads it. */
+function swapKey(
+  step: BuilderStep,
+  readers: readonly BuilderStep[],
+  key: string,
+  next: string
+): void {
+  const field = fieldOf(step, key)
+  if (field !== undefined) field.key = next
   const swap = (list: string): string =>
     splitList(list)
       .map((entry) => (entry === key ? next : entry))
@@ -233,14 +364,13 @@ export function renameField(
   step.visible = swap(step.visible)
   step.editable = swap(step.editable)
   for (const rule of step.rules) rule.targets = swap(rule.targets)
-  for (const entry of model.steps) {
+  for (const entry of readers) {
     entry.targets = entry.targets.map((target) =>
       target === `field:${key}` ? `field:${next}` : target
     )
     if (entry.skipWhen !== undefined) entry.skipWhen = renamed(entry.skipWhen, key, next)
     for (const rule of entry.rules) rule.when = renamed(rule.when, key, next)
   }
-  return next
 }
 
 function renamed(condition: Condition, key: string, next: string): Condition {
