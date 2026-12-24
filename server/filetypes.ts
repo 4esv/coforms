@@ -100,7 +100,12 @@ function contentIs(type: string, bytes: Uint8Array): boolean {
           : 'ppt/'
       // The names of the parts stand in the file as they are, whatever is packed behind them.
       const names = new TextDecoder('latin1').decode(bytes)
-      return names.includes('[Content_Types].xml') && names.includes(folder)
+      return (
+        names.includes('[Content_Types].xml') &&
+        names.includes(folder) &&
+        // The part that holds macros: such a document has another ending, and this one hides it.
+        !names.includes('vbaProject.bin')
+      )
     }
   }
 }

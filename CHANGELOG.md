@@ -10,6 +10,7 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 
 ### Added
 
+- `files.dailyMegabytes` (`COFORMS_FILES_DAILY_MEGABYTES`): the most that one person may upload in 24 hours, 1,000 MB unless it is set. A download checks the digest of the file, and an Office document that hides macros behind another ending is refused (FM-1, FM-8, ADR 0031).
 - `GET /api/v1/admin/access?person=&flow=` says what one person may do on one form, each right and each outcome with the grant that gives it, and whether each step goes to them. `GET /api/v1/admin/users/{id}/deactivation` shows what happens to the work of a person who leaves before it happens: the tasks, the ones that nobody else could take, their drafts, forms, teams and reports (AC-1, AC-4, ID-5, I8, I10).
 - `GET /api/v1/admin/mail` lists what became of every email across the requests, with filters for the status, the template, the form, the request, the days and a text, and the count of each status. An administrator reads all of it and the owner of a form the email of that form. `POST /api/v1/admin/mail/{mailId}/resend` sends one again (SE-1, SE-2, I8, I14).
 - `GET /api/v1/reports/overview` answers the work of all forms in one read: the numbers of a period and of the one before it, each form, each week, the steps that take longest and the open work of each person, over the requests that the caller may read. A typical time comes from every request itself. `overview.csv` has a line for each form (VT-9, VT-4, I8).
@@ -70,6 +71,14 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - The builder adds no outcome to a step that names none, so a form that nobody changed has nothing to publish (DF-6).
 - A form that was published a moment ago opens in its new version, and a change of one's own access shows in the open page (FM-5, AC-3).
 - A comment with a decision says who reads it, a vote that comes too late is told that the step is decided, and a returned request asks for its changes in place of calling itself a draft (ADR 0021, AS-7, S11).
+- `GET /api/v1/log` and the audit log as CSV take seconds and not minutes on a log of 50,000 events, and the server answers others meanwhile (AC-6, I4).
+- A bulk action answers for each request also when one of them cannot be read or fails in the server (VT-13).
+- A request that a server of the version before starts during an upgrade gets its number, in the order of the log (VT-7, DE-5).
+- An email to a person who may not read the request any more quotes no comment and no reason (SE-2, I8).
+- The resend of an email needs the CSRF token like every other change, and a message on its way is not queued a second time (SE-1).
+- `GET /api/v1/admin/access` answers `404` for a form that the person who asks about themselves has no right on (AC-1, I8).
+- A file is not kept in the browser cache of the device, and a sign-out clears what the tab holds (I11, D5).
+- An outcome may have a name such as `constructor`; its email and its PDF failed (WF-2).
 - A draft opens when a question that a rule of the form reads has no answer yet; a decision still needs that answer (FM-2, FM-6).
 - An optional answer that a person took back no longer stops a submit: a null is no answer, so its form is not checked, and a required field still says that it is required (FM-4).
 - A person who has decided a step for several people is no longer one of those that the request waits for: the list and the inbox count the same work (AS-2, AS-7, VT-7).

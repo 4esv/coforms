@@ -20,7 +20,7 @@ A `file` field kept the name of a file and nothing else. The person who approves
 
 **Whoever changes the field uploads, and whoever reads the field downloads.** There is no permission of its own for files. A field that a person may not see answers `404`, as if it held no file (I8).
 
-**The content says what it is.** The server compares the first bytes with the ending of the name and takes the types of a short list. HTML, SVG, scripts, programs and documents with macros are not on it. The type that a client sends is ignored.
+**The content says what it is.** The server compares the first bytes with the ending of the name and takes the types of a short list. HTML, SVG, scripts, programs and Office documents with macros are not on it. An old `.doc`, `.xls` or `.ppt` can hide a macro, and the server does not look for one. The type that a client sends is ignored.
 
 **A content is a guest.** It is served as a download, with `nosniff`, with a policy that runs no script and with no cache. `inline=true` shows a PDF or an image. An image also gets the `sandbox` policy. A PDF does not, because browsers refuse to show a sandboxed one; its scripts belong to the viewer and never to our origin, and the policy forbids ours.
 

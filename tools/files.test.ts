@@ -141,6 +141,10 @@ test('I8 the type of a file comes from its content, and the name has to agree', 
   const office = bytes('PK\u0003\u0004....[Content_Types].xml....word/document.xml')
   expect(typeOfFile('a.docx', office)).toHaveProperty('type')
   expect(typeOfFile('a.xlsx', office)).toHaveProperty('refusal')
+  const macros = bytes(
+    'PK\u0003\u0004....[Content_Types].xml....word/document.xml....word/vbaProject.bin'
+  )
+  expect(typeOfFile('a.docx', macros)).toHaveProperty('refusal')
   expect(typeOfFile('a.zip', office)).toEqual({ type: 'application/zip' })
   expect(mayShowInline('image/png')).toBe(true)
   expect(mayShowInline('text/plain')).toBe(false)
