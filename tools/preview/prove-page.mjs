@@ -173,10 +173,13 @@ const inside = async (page) => {
   const [list, box] = await page
     .locator('[role=menu]:visible')
     .first()
-    .evaluate((menu) => [
-      menu.getBoundingClientRect().bottom,
-      menu.closest('[popover]').getBoundingClientRect().bottom,
-    ])
+    .evaluate((menu) => {
+      let drawn = menu.parentElement
+      while (getComputedStyle(drawn).backgroundColor === 'rgba(0, 0, 0, 0)') {
+        drawn = drawn.parentElement
+      }
+      return [menu, drawn].map((each) => each.getBoundingClientRect().bottom)
+    })
   assert.ok(list <= box, `the list ends at ${list} and its box at ${box}`)
 }
 const who = (page) => page.locator('[data-person-menu]').first()
