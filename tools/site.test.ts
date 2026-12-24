@@ -114,6 +114,18 @@ test('#300 every repository link of the site names a file that exists', () => {
   }
 })
 
+test('#266 every picture of the site is written, has words for it, and has a size', () => {
+  for (const page of pages) {
+    for (const [, url] of page.html.matchAll(/(?:src|srcset)="([^"]+)"/g)) {
+      expect(existsSync(join(out, page.path, url)), `${page.path} shows ${url}`).toBe(true)
+    }
+    for (const [image] of page.html.matchAll(/<img [^>]*>/g)) {
+      expect(image, page.path).toMatch(/alt="[^"]{20,}"/)
+      expect(image, page.path).toMatch(/width="\d+" height="\d+"/)
+    }
+  }
+})
+
 test('#300 a block that scrolls takes the keyboard focus', () => {
   for (const page of pages) {
     expect(page.html, page.path).not.toMatch(/<(pre|table)>/)
@@ -129,6 +141,6 @@ test('#300 the text comes before the sidebar, so a phone shows it first', () => 
 test('#300 the site names the product CoForms', () => {
   for (const page of pages) {
     expect(page.html, page.path).toContain('<meta property="og:site_name" content="CoForms">')
-    expect(page.html, page.path).toContain('>CoForms</a>')
+    expect(page.html, page.path).toMatch(/<a class="brand"[^>]*>.*CoForms<\/a>/)
   }
 })

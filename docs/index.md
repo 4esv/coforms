@@ -1,29 +1,35 @@
 # CoForms
 
-<!-- description: CoForms is the open-source, self-hosted multiplayer form builder with steps, approvals and routing. People sign in once, act on their work and always know where a submission is. Developers use the same engine through an API, a CLI and plain files. -->
+<!-- description: CoForms is a self-hosted system for forms with steps, approvals and routing. People act on their work and see where every submission stands. A flow is also a file, with an API, a CLI and tests. -->
 
-CoForms is a self-hosted system for forms with steps, approvals and routing. A person starts a submission, the engine routes it to the right people, each of them acts on it, and everyone can see where it is and why. The same engine serves a web interface, an HTTP API, a command-line tool and plain JSON files, so a flow can be built by a coordinator in the browser or by a developer in a text editor, and both edit the same thing at the same time.
+CoForms is a self-hosted system for forms that go through several people. A person sends a request, each step goes to whoever must act on it, and everyone involved can see where it stands and why.
 
-## What it does
+<picture>
+  <source srcset="assets/board-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="assets/board-light.webp" alt="The board of a travel request form on a desktop: a column for each step, with how many submissions wait, for whom and for how long." width="1200" height="780">
+</picture>
 
-- **Forms with steps.** A flow is a sequence of steps. Each step shows a form, decides who may act, and offers outcomes such as approve, reject or send back.
-- **Routing to real people.** A step targets a user, a directory group, a team, the person named in a field, or the manager of the starter. Groups and teams resolve live, so a task reaches whoever is on the team today.
-- **Reversible actions.** Every manual action is an attributed, versioned operation in one append-only log. A claim, an approval, a takeover or a grant can be undone, and the undo is itself logged.
-- **Nobody blocks anybody.** Two people edit one flow at the same time with presence. A draft form is private to its author until submission, and the author keeps working without a connection.
-- **Dry runs.** Any version of a flow runs against sample data without side effects: the route, the assignees, the emails and the timers show in a preview, with a simulated clock.
-- **One engine, three clients.** The web interface, the CLI and the API share one generated client of one OpenAPI document. Correctness and authorization live in the engine only.
+A coordinator builds a form in the browser. A developer can edit the same form as a file, run its tests in a pull request and push it. Both work on one draft, and both can publish it.
 
-## Start here
+## Start
 
-- [Quick setup](quick-setup.md): a running installation with a demo organization in under ten minutes.
-- [Concepts](concepts.md): flows, steps, targets, scopes, instances and the log.
-- [The builder](builder.md): design a flow in the browser, share it, dry-run it and publish it.
-- [Forms and conditions](forms.md): the sixteen controls, sections, and the rules that show, require, lock or skip fields.
-- [Routing](routing.md): targets, teams, live resolution, reminders, escalation and the Unroutable queue.
-- [Acting on work](acting.md): the inbox, claiming, approving, sending back, takeover, release, reassign, withdraw and undo.
-- [Realtime and offline](realtime-offline.md): what the interface does on a good, a bad and no connection.
-- [CLI reference](cli.md) and [API reference](api.md): the developer path through the same engine.
-- [Deployment](deployment.md), [Operations](operations.md) and [Security](security.md): installing, keeping and trusting an installation.
+- [Try it](try.md): a museum with 13 people and 50 submissions on your machine. It needs Docker.
+- [Concepts](concepts.md): the words that every page here uses, in one travel request.
+
+## What you can do
+
+| You want to | Read |
+|---|---|
+| build a form in the browser | [Build a form](builder.md) |
+| show, require or lock fields by a condition | [Fields and conditions](forms.md) |
+| send a step to a manager, a team or the person named in a field | [Who a step goes to](routing.md) |
+| approve, send back, take over or undo | [Act on work](acting.md) |
+| let a committee decide | [Group decisions](group-decisions.md) |
+| see where submissions wait | [The board](board.md) |
+| keep a flow in a repository | [A flow as a file](flow-files.md) |
+| show in a pull request that a change keeps the route | [Test a flow](test-a-flow.md) |
+| start or read submissions from a program | [API](api.md) |
+| run it for real | [Deployment](deployment.md) |
 
 ## Principles
 
@@ -33,4 +39,4 @@ CoForms is a self-hosted system for forms with steps, approvals and routing. A p
 4. No work is lost, also on a bad network.
 5. No mysteries. All changes are visible, attributed and in order.
 
-The full scope, the axioms and the invariants are in the [MVP charter](../MVP.md), and the acceptance tests are the [user stories](../STORIES.md). CoForms is MIT licensed and developed in the open on [GitHub](https://github.com/4esv/coforms).
+The scope and the invariants are in the [MVP charter](../MVP.md), and the acceptance tests in the [user stories](../STORIES.md).

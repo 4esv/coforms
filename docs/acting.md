@@ -1,4 +1,4 @@
-# Acting on work
+# Act on work
 
 <!-- description: The inbox with its three tabs, the board of submissions, claiming and completing a task, sending back with a comment, takeover, release and reassign, withdrawing or cancelling a submission, and undoing any manual action within the flow's undo window. -->
 
@@ -18,11 +18,7 @@ A task shows the flow, the step, the holder or "unclaimed", the time it started,
 
 ## Where every submission stands
 
-The submissions page (`/?submissions=1`) lists the submissions you may read: the ones you started, the ones that wait or waited for you, and every one of a flow on which you hold `instance.read`. A row shows the number, the flow, who sent it, its route, who it waits on, how long it has been there and its due time. The chips filter by state and count each one, and the address holds the filters, so you can send someone the view you see.
-
-With a flow (`/?submissions=1&flow=<slug>`) the page is a board: a column for each step with how many wait, the median time in the step, the oldest and how many are overdue, and a column for what is done. A sentence names the step that holds the flow up: the one with the most overdue, else the slowest. The board follows the flow live.
-
-Every count covers only what you may read, so two people can see different numbers. A draft belongs to its starter alone: nobody else sees it here, and that includes a submission that a step sent back to the request form.
+The submissions page lists every submission you may read, and [the board](board.md) shows one flow by step.
 
 ## Start and submit
 
@@ -32,13 +28,18 @@ If you may not start a flow, the server refuses the start and the page shows the
 
 ## Claim and complete
 
+<picture>
+  <source srcset="assets/task-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="assets/task-light.webp" alt="A travel request as the finance officer sees it on a desktop. The request and the manager sheets are done, and the finance sheet is open with the values of the form." width="1200" height="780">
+</picture>
+
 On a task page, **Claim** makes you the holder. The form of the step shows the fields the step makes visible, with the editable ones open. The outcome buttons are the outcomes your scopes allow: with only `step.outcome:send_back` on a step you see only Send back, and an API request to approve answers 403.
 
 Choosing an outcome completes the step with the values you captured and a comment, and the engine routes the instance to the next step, skips the steps whose conditions hold, and shows the result in the status line.
 
 ## Decide with others
 
-Some steps need the decision of several people. The task is in **My tasks** of each person until that person decides, and there is no Claim. The tracker shows who decided, what they chose and who is still to decide. While the step is open you can undo your own decision and decide again; the decisions of the others stay. See [Routing](routing.md).
+Some steps need the decision of several people. Nobody claims them. See [Group decisions](group-decisions.md).
 
 ## Send back
 

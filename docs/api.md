@@ -1,4 +1,4 @@
-# API reference
+# API
 
 <!-- description: The CoForms HTTP API under /api/v1, described by one OpenAPI document: the operation append, the log, flows and drafts, dry runs, instances, timelines, the inbox, the Unroutable queue, teams, the directory, sessions, and the realtime channel. -->
 
@@ -10,18 +10,71 @@ Browsers sign in through `GET /api/v1/auth/login`, which sends the visitor to th
 
 Every read and every write is authorized in the engine from the caller's grants. A refusal answers `403` with the reason and the scope that would allow it.
 
-## Writes
+## Start and send a request
 
-Every change is one operation appended to the log:
+This program sends a travel request on a [demo server](demo.md) and prints `waiting manager 240`. Node 26 runs it as it is: `node submit.ts`.
 
-```http
-POST /api/v1/operations
-Content-Type: application/json
+```ts
+const server = 'http://localhost:8080'
 
-{ "operationId": "0b9d…", "type": "task.claim", "at": 1730800000000, "payload": { "instanceId": "…", "expectedVersion": 3 } }
+// On a demo server, choosing a person gives the token. Elsewhere it is an
+// access token of the identity provider.
+const signIn = await fetch(`${server}/api/v1/auth/demo`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ principal: 'Arjun Pillai' }),
+})
+const token = signIn.headers.getSetCookie()[0].split(/[=;]/)[1]
+const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' }
+
+const read = async (path: string) => (await fetch(`${server}/api/v1${path}`, { headers })).json()
+const me = (await read('/session')).principal.id
+
+async function post(type: string, payload: object) {
+  const body = JSON.stringify({ id: crypto.randomUUID(), type, at: Date.now(), actor: me, payload })
+  const response = await fetch(`${server}/api/v1/operations`, { method: 'POST', headers, body })
+  if (!response.ok) throw new Error(`${response.status} ${(await response.json()).error}`)
+  return response.json()
+}
+
+const instanceId = crypto.randomUUID()
+const values = {
+  destination: 'Leeds',
+  purpose: 'Conference',
+  leaves: '2027-02-01',
+  returns: '2027-02-02',
+  benefit: 'Two suppliers in one trip',
+  transport: 120,
+  lodging: 90,
+  total: 240,
+  paid_by: 'Museum card',
+}
+await post('instance.started@1', { flow: 'travel-request', instanceId, values })
+await post('instance.submitted@1', { instanceId, version: 0, values: {} })
+
+const { status, values: held } = await read(`/instances/${instanceId}`)
+console.log(status.state, status.currentStep, held.total)
 ```
 
-The client chooses the operation ID. A retry with the same ID answers the event the server already applied, and the log does not grow. The server resolves the intent through the engine (routing, authorization, validation) and answers the event it appended, or `403` for a refusal, `409` for a stale version, `422` for invalid data.
+[`coforms flow types`](flow-files.md#types-for-the-values) writes the types of `values`.
+
+## Writes
+
+Every change is one operation that the server appends to the log. `type` names what you want, and the engine decides the rest: who may do it, whether the values are valid, where the submission goes.
+
+| Type | Payload |
+|---|---|
+| `instance.started@1` | `flow`, `instanceId`, `values` |
+| `draft.edited@1` | `instanceId`, `values` |
+| `instance.submitted@1` | `instanceId`, `version`, `values` |
+| `step.claimed@1` | `instanceId`, `expectedVersion` |
+| `step.completed@1` | `instanceId`, `version`, `outcome`, `values` |
+| `step.decided@1` | `instanceId`, `version`, `outcome`, `comment` |
+| `step.sent-back@1` | `instanceId`, `version`, `to`, `comment` |
+
+You choose the `id` of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. `version` is the version of the submission you read, so nobody acts on an old view.
+
+The answer is the event. A refusal has an `error` with the reason: `403` when a scope is missing, and `409` when the view is stale or the form is not valid, for example `step request: total must be a number (FM-4)`.
 
 ## Reads
 

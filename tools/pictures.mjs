@@ -78,7 +78,7 @@ const PICTURES = [
     on: DESK,
     open: async (page) => {
       await page.goto(`${url}/?flow=travel-request&builder=1`)
-      await page.getByText('Finance', { exact: false }).first().click()
+      await page.locator('main').getByText('3. Finance').click()
     },
   },
 ]

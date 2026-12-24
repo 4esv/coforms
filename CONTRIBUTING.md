@@ -82,6 +82,10 @@ Commit messages use [Conventional Commits 1.0.0](https://www.conventionalcommits
 - Do not rewrite `main`.
 - Do not add code to the GUI or the CLI that decides correctness or authorization. That code goes in the engine (`MVP.md` axiom A9).
 
+## See your change
+
+`coforms init` and `coforms seed demo --profile organization` with `COFORMS_IDENTITY_PROVIDER=demo` give a server with the demo organization and without Keycloak: see [`docs/demo.md`](docs/demo.md). The pictures of the README and the guide come from such a server: `node tools/pictures.mjs <url>` takes them again.
+
 ## Local check
 
 `make check` is the local check. It runs lint and format checks (Biome), type checks (tsc), the unit tests, the invariant suites, the story suites and the browser suite (Vitest). Nothing goes to the remote until it is green.
