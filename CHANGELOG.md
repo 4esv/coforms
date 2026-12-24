@@ -61,6 +61,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - People show their title, their teams and what they have open; teams and groups are cards, and an id is behind a copy menu (#290, ID-4, ID-6).
 - An email names the form, who started the submission and what is asked, with the due time, the answers the step takes and one link, and no form value (#290, SE-2).
 - The submissions list gives each title its own line on a phone, and the first card of a board stands high. A step that reaches nobody says what to do about it (#292, VT-7, A4).
+- The builder previews a form as any person: what each step shows them, which steps they get and how the rules follow the answers (#294, DR-1, FM-2, FM-3).
+- A field or a step can be duplicated, a field can be copied and pasted into another step or form, every command of the builder has a key, and `?` lists them (#294, DF-1).
+- The people in the builder can be followed: the screen goes where they go, until your next edit (#294, RT-2).
+- The answers of a step are a list in the builder, each with where it leads and whether it needs a comment (#294, WF-2).
+- The builder warns when a skip condition reads an answer that a person may leave empty, and requires it in one press; such a form refused to be sent (#294, WF-1, FM-4).
+- The question before a form is published also asks who can start it, when nobody can yet (#294, DF-2, AC-2).
+
+### Changed
+
+- The interface says "form" where it said "flow"; the API, the CLI and the files keep `flow`. The link of a new form follows its title and stays behind **Change** (#294, DF-1).
+- On a phone the builder keeps undo and publish in one row with a menu for the rest, and the first screen shows the steps and the start of the form (#294).
+- The dry run opens beside the form, starts from examples for the answers it needs, and names people and steps (#294, DR-1, DR-3, DR-4).
 - The interface is designed for a phone first: Home, Forms, Submissions, People and Activity in a bar at the bottom, or at the side on a wide screen, and a move between pages does not load the document again. Users, groups and teams are tabs of People; the change feed, the Unroutable queue and the email templates are tabs of Activity, shown to those whose grants open them (#290, RT-1, I8, A9).
 - A submission shows its number and its route as a set of sheets, one colour for each step: who acted, when, what they chose, who the open step waits for, and the form of the open step on its sheet (#290, VT-2, VT-3, VT-5, S14).
 - The page of a form starts a new submission after the last one went out, instead of showing the one already sent (#290, RT-4, S06).
@@ -86,6 +98,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A select no longer sends its first option as an answer that nobody chose, a row of a repeating section can be typed as plain words, and a draft with such rows opens again with them (#290, FM-1, FM-7, RT-4).
 - What a person typed in the open step stays when a change made elsewhere repaints the page (#290, RT-1, RT-3, A4).
 - A step that reached nobody leaves the Unroutable queue when its escalation adds somebody, instead of saying that nobody can act beside the person who can (#292, I10, AS-5, SE-4).
+- A dry run sends "yes" or "no" for a yes-or-no field; it sent true or false, which the engine refused (#294, DR-1, FM-1).
+- The office manager of the demo organization can make a new form; nobody in it could (#294, DE-4).
 - The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
 - A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
