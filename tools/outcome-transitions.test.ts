@@ -276,11 +276,18 @@ test('ADR 0018: an end closes the instance at once with its result, who and why 
   const [message] = outboxOfEvent(event)
   expect(message).toMatchObject({ operation: ENDED_NOTIFICATION, payload: { to: SAM } })
   const mail = renderMail(
-    { id: 'm', effect: ENDED_NOTIFICATION, payload: message?.payload ?? {}, recipient: 's@x.test' },
+    {
+      id: 'm',
+      effect: ENDED_NOTIFICATION,
+      payload: message?.payload ?? {},
+      recipient: 's@x.test',
+      facts: { form: 'Purchase', actor: 'Lee Okafor' },
+    },
     'https://forms.test'
   )
-  expect(mail.subject).toBe('coforms: your request was rejected')
-  expect(mail.text).toContain('Your request was rejected at the finance step.\nReason: Over budget')
+  expect(mail.subject).toBe('Your request was rejected: Purchase')
+  expect(mail.text).toContain('Lee Okafor rejected Purchase at the Finance step.')
+  expect(mail.text).toContain('Over budget')
 })
 
 test('ADR 0018: a rejection needs no answers, and the values it carries are still checked (FM-4)', () => {

@@ -28,8 +28,9 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   for (const template of catalog) {
     expect(template.label.length, `${template.effect} has a label`).toBeGreaterThan(3)
     expect(template.variables, `${template.effect} names its variables`).toContain('step')
+    // The starter reads the message about the end, so it does not say who started it.
     expect(template.preview.subject, 'the subject names the form and who started it').toContain(
-      'Equipment request from Sam Rivera'
+      template.effect === 'send-ended' ? 'Equipment request' : 'Equipment request from Sam Rivera'
     )
     expect(template.preview.text, `${template.effect} previews a body`).toContain(PUBLIC_URL)
     expect(template.preview.text, 'a preview carries no form value').not.toContain(
@@ -46,6 +47,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
     starter: 'Sam Rivera',
     actor: 'Lee Okafor',
     comment: 'missing attachment',
+    result: 'rejected',
     reason: 'by phone',
     due: '15 January',
     answers: 'Approve or Send back',

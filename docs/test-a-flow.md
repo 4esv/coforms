@@ -101,7 +101,7 @@ Only what you name is checked.
 | `done` | the submission is done, or with `false` it is not |
 | `refused` | the last action is refused, or the submit when there is none: `true`, some words of the reason, or `{ "field": "message" }` |
 
-The kinds of email are `assigned`, `reminder`, `escalation`, `sent back` and `unroutable`.
+The kinds of email are `assigned`, `reminder`, `escalation`, `sent back`, `unroutable` and `ended`.
 
 A word that the file format does not have is an error with its place, so a misspelled expectation cannot pass.
 

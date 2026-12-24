@@ -222,7 +222,10 @@ function messageOf(entry: MailEntry): Message {
       const how = result === REJECTED ? 'was rejected' : `ended: ${words(result).toLowerCase()}`
       return {
         subject: `Your request ${how}: ${what}`,
-        lead: `${actor} ended ${which}${at}. ${result === REJECTED ? 'It was rejected' : `The result is ${words(result).toLowerCase()}`}.`,
+        lead:
+          result === REJECTED
+            ? `${actor} rejected ${which}${at}.`
+            : `${actor} ended ${which}${at}. The result: ${words(result).toLowerCase()}.`,
         ...quoted('comment'),
         facts: [],
       }
@@ -383,7 +386,7 @@ const TEMPLATE_CATALOG: readonly {
   {
     effect: ENDED_NOTIFICATION,
     label: 'Ended by an outcome',
-    variables: [...COMMON, 'actor', 'result', 'comment'],
+    variables: ['form', 'number', 'step', 'link', 'actor', 'result', 'comment'],
   },
   { effect: TAKEOVER_NOTIFICATION, label: 'Taken over', variables: [...COMMON, 'actor', 'reason'] },
   {

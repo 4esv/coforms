@@ -10,7 +10,7 @@ export function typesOf(slug: string, source: string, definition: FlowDefinition
   const fields = new Map<string, { readonly field: Field; readonly always: boolean }>()
   for (const [index, step] of definition.steps.entries()) {
     for (const field of fieldsOf(step)) {
-      if (field.control === 'static' || fields.has(field.key)) continue
+      if (['static', 'signature'].includes(field.control) || fields.has(field.key)) continue
       fields.set(field.key, { field, always: index === 0 && isAlways(step, field) })
     }
   }

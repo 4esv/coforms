@@ -10,7 +10,7 @@
 // The people come from the case file, not from a directory. The grants of a
 // flow are no part of its definition, so a case does not check them.
 
-import { type ActionResult, claim, complete } from './action.js'
+import { type ActionResult, claim, complete, ENDED_NOTIFICATION } from './action.js'
 import {
   type Case,
   type CaseAction,
@@ -50,6 +50,7 @@ const OPERATIONS: Readonly<Record<EmailKind, string>> = {
   escalation: ESCALATION_EMAIL,
   'sent back': SENT_BACK_NOTIFICATION,
   unroutable: UNROUTABLE_ALERT,
+  ended: ENDED_NOTIFICATION,
 }
 
 /** One expectation that did not hold, and what a reader needs to see why. */
@@ -181,7 +182,7 @@ function act(world: World, instance: Instance, action: CaseAction, deps: Operati
   }
   return group
     ? decide(taken, action.by, action.outcome, action.comment, now, context, deps)
-    : complete(taken, action.by, action.outcome, data, now, context, deps)
+    : complete(taken, action.by, action.outcome, data, now, context, deps, action.comment)
 }
 
 function emailsOf(operation: Operation): readonly OutboxEntry[] {
