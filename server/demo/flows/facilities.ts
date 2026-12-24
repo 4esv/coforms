@@ -88,6 +88,8 @@ const assignment: Section = {
   ],
 }
 
+const COMPLETION = ['completed_on', 'labor_hours', 'materials', 'completion_note'] as const
+
 export const facilities: DemoFlow = {
   key: 'facilities-request',
   title: 'Facilities work request',
@@ -143,12 +145,18 @@ export const facilities: DemoFlow = {
               must('number', 'labor_hours', 'Labor hours'),
               may('repeating', 'materials', 'Materials: description, quantity and cost'),
               may('long-text', 'completion_note', 'Completion note'),
+              may('file', 'contractor_invoice', 'Invoice of the contractor'),
             ],
           },
         ],
-        editable: ['completed_on', 'labor_hours', 'materials', 'completion_note'],
+        // The invoice shows only for work that a contractor did.
+        visible: [...keysOf(...request, assignment), ...COMPLETION],
+        editable: [...COMPLETION, 'contractor_invoice'],
         outcomes: ['complete', 'send_back'],
-        rules: [free],
+        rules: [
+          free,
+          { when: is('trade', 'Contractor'), effect: 'show', targets: ['contractor_invoice'] },
+        ],
         takeover: 'always',
         reminderMinutes: 3 * DAY,
         deadlineMinutes: 14 * DAY,

@@ -514,6 +514,8 @@ const purchases: readonly Story[] = [
       needed_by: x.date(35),
       vendor_name: 'Norvale Office Interiors',
       total: null,
+      fund_type: null,
+      sourcing: null,
     }),
     acts: [
       {
@@ -608,7 +610,7 @@ const travel: readonly Story[] = [
     name: 'the president has no manager',
     flow: 'travel',
     by: 'margaret',
-    at: [3, '08:22'],
+    at: [2, '08:22'],
     values: (x) => ({
       trip: 'Council of public university presidents',
       department: 'Legal Affairs',
@@ -626,7 +628,7 @@ const travel: readonly Story[] = [
       fund_type: 'Department operating budget',
       cost_center: '73-1000',
     }),
-    acts: [submit([3, '08:31'])],
+    acts: [submit([2, '08:31'])],
   },
   {
     name: 'changed after the approval',
@@ -704,6 +706,41 @@ const travel: readonly Story[] = [
       ...decide('helen', [11, '08:48'], 'approve', {
         values: () => ({ coverage: 'Emily Vasquez' }),
         comment: 'Please bring the timesheets of the last two quarters for the file.',
+      }),
+    ],
+  },
+  {
+    name: 'refused by accounts payable',
+    flow: 'travel',
+    by: 'christopher',
+    at: [21, '09:23'],
+    values: (x) => ({
+      trip: 'Trade fair for laboratory electronics',
+      department: 'Electrical Engineering',
+      destination: 'Port Alden',
+      region: 'Domestic',
+      departs: x.date(6),
+      returns: x.date(10),
+      purpose: 'Meet suppliers and compare instruments for the renewal of the circuits laboratory.',
+      airfare: 510,
+      lodging: 1260,
+      meals: 340,
+      registration: 890,
+      total: 3000,
+      payment: 'University travel card',
+      fund_type: 'Department operating budget',
+      cost_center: '20-4120',
+      itinerary: 'trade-fair-program-and-hotel.pdf',
+    }),
+    acts: [
+      submit([21, '09:40']),
+      ...decide('rajesh', [20, '14:18'], 'approve', {
+        values: () => ({ coverage: 'Teaching assistants of the circuits laboratory' }),
+      }),
+      ...decide('susan', [17, '10:47'], 'reject', {
+        values: () => ({ approved_amount: 0 }),
+        comment:
+          'Rejected. The travel policy does not cover trade fairs from the operating budget. Two of the suppliers visit the campus next month at no cost.',
       }),
     ],
   },

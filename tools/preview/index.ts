@@ -800,7 +800,7 @@ async function about(): Promise<void> {
       { class: 'about' },
       row(
         'What runs',
-        'The CoForms server and its PostgreSQL database, inside this page. The museum is invented, and no mail leaves the page.'
+        'The CoForms server and its PostgreSQL database, inside this page. The university is invented, and no mail leaves the page.'
       ),
       row(KEEPING[keeping].short, KEEPING[keeping].long),
       row(

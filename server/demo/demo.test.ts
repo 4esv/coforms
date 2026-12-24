@@ -8,8 +8,18 @@ import { outboxOfEvent } from '../../engine/outbox.js'
 import { status } from '../../engine/status.js'
 import { transitionWarnings } from '../../engine/transitions.js'
 import { type DemoFlow, FLOWS } from './flows/index.js'
-import { STORIES } from './history.js'
-import { addressOf, type Cast, GROUPS, PEOPLE, type PersonKey, STEWARD, TEAMS } from './people.js'
+import { storiesUntil } from './history.js'
+import {
+  addressOf,
+  type Cast,
+  GROUPS,
+  type GroupKey,
+  MAIN_PEOPLE,
+  PEOPLE,
+  type PersonKey,
+  STEWARD,
+  TEAMS,
+} from './people.js'
 import { type Replay, type ReplayInput, replayHistory } from './replay.js'
 
 // Issue #295, DE-4: the demo organization is data, so these tests read it as an
@@ -24,7 +34,10 @@ const users = Object.fromEntries(PEOPLE.map((person) => [person.key, `u-${person
 const addresses = Object.fromEntries(
   PEOPLE.map((person) => [person.key, addressOf(person)])
 ) as Record<PersonKey, string>
-const groups = { staff: 'g-staff', committee: 'g-committee' }
+const groups = Object.fromEntries(Object.keys(GROUPS).map((key) => [key, `g-${key}`])) as Record<
+  GroupKey,
+  string
+>
 const cast: Cast = {
   user: (key) => users[key],
   team: (key) => key,
@@ -38,16 +51,18 @@ function replay(options: Partial<ReplayInput> = {}): Replay {
   return replayHistory({ users, addresses, groups, seed: 'test', now: NOW, ...options })
 }
 
-test('#295 DE-4 every person has a manager in the museum, except the director', () => {
+test('#295 DE-4 every person has a manager in the university, except the president', () => {
   const seen = new Set<string>()
   for (const person of PEOPLE) {
-    if (person.key === 'ingrid') expect(person.manager).toBeUndefined()
+    if (person.key === 'margaret') expect(person.manager).toBeUndefined()
     else expect(seen, `${person.key} comes after the manager`).toContain(person.manager)
     seen.add(person.key)
     expect(addressOf(person)).toMatch(/^[a-z.]+@example\.org$/)
   }
-  expect(Object.keys(TEAMS)).toHaveLength(4)
-  expect(Object.keys(GROUPS)).toHaveLength(2)
+  expect(PEOPLE).toHaveLength(48)
+  expect(new Set(PEOPLE.map((person) => person.displayName.split(' ')[0])).size).toBe(48)
+  expect(Object.keys(TEAMS)).toHaveLength(10)
+  expect(Object.keys(GROUPS)).toHaveLength(4)
 })
 
 test('#295 DF-1 I9 every definition parses and survives the canonical round trip', () => {
@@ -57,7 +72,8 @@ test('#295 DF-1 I9 every definition parses and survives the canonical round trip
       const definition = parse(text)
       expect(serialize(definition), flow.key).toBe(text)
       expect(definition.steps.length, flow.key).toBeGreaterThan(0)
-      expect(definition.steps.length, flow.key).toBeLessThanOrEqual(5)
+      expect(definition.steps.length, flow.key).toBeLessThanOrEqual(7)
+      expect(fieldsOf(definition.steps[0]).map((field) => field.key)).toContain(flow.subject)
       for (const step of definition.steps) {
         for (const field of fieldsOf(step)) {
           expect(field.label, `${flow.key} ${step.key} ${field.key} has a label`).toBeTruthy()
@@ -67,7 +83,7 @@ test('#295 DF-1 I9 every definition parses and survives the canonical round trip
   }
 })
 
-test('#295 FM-1 FM-2 the flows use all sixteen controls and all but one rule effect', () => {
+test('#295 FM-1 FM-2 the flows use all seventeen controls and all but one rule effect', () => {
   const steps = Object.values(FLOWS).flatMap(
     (flow) => parse(serialize(flow.definition(cast))).steps
   )
@@ -90,60 +106,48 @@ test('ADR 0018 WF-2 a rejection ends the submission in every flow, and says why'
     expect(event.payload.comment).toEqual(expect.any(String))
   }
   // Some end in the middle, with a later step that nobody saw.
-  expect(rejected.map((event) => event.payload.step)).toContain('manager')
-  const passed = log.filter((event) => event.payload.outcome === 'ask_director')
-  expect(passed.map((event) => event.payload.currentStep)).toEqual(['director'])
+  expect(rejected.map((event) => event.payload.step)).toContain('department_approval')
+  const passed = log.filter((event) => event.payload.outcome === 'escalate')
+  expect(passed.map((event) => event.payload.currentStep)).toEqual([
+    'finance_approval',
+    'ciso_approval',
+  ])
 })
 
 test('#295 DE-4 the history has every state that a person can meet', () => {
   const { instances, log } = replay()
-  expect(instances).toHaveLength(STORIES.length)
-  expect(STORIES.length).toBeGreaterThanOrEqual(45)
+  expect(instances).toHaveLength(storiesUntil(NOW).length)
+  expect(instances.length).toBeGreaterThanOrEqual(370)
   const count = (state: string): number =>
     instances.filter((instance) => instance.state === state).length
-  expect(count('done')).toBeGreaterThanOrEqual(20)
-  expect(count('open')).toBeGreaterThanOrEqual(14)
-  expect(count('draft')).toBe(2)
-  expect(count('withdrawn')).toBe(1)
-  expect(count('cancelled')).toBe(2)
+  expect(count('done')).toBeGreaterThanOrEqual(230)
+  expect(count('open')).toBeGreaterThanOrEqual(90)
+  expect(count('draft')).toBeGreaterThanOrEqual(3)
+  expect(count('withdrawn')).toBeGreaterThanOrEqual(2)
+  expect(count('cancelled')).toBeGreaterThanOrEqual(2)
   const open = instances.filter((instance) => instance.state === 'open')
   expect(open.filter((instance) => instance.unroutable)).toHaveLength(1)
-  expect(open.filter((instance) => instance.overdue).length).toBeGreaterThanOrEqual(4)
-  expect(open.filter((instance) => instance.overdue).length).toBeLessThan(open.length)
-  expect(open.filter((instance) => instance.holder !== undefined).length).toBeGreaterThanOrEqual(5)
+  expect(open.filter((instance) => instance.overdue).length).toBeGreaterThanOrEqual(12)
+  expect(open.filter((instance) => instance.overdue).length).toBeLessThan(open.length / 2)
+  expect(open.filter((instance) => instance.holder !== undefined).length).toBeGreaterThanOrEqual(15)
 
-  // Every step after the first has somebody's work waiting in at least one flow.
+  // Every form has work that waits, at most of its steps.
   const waiting = new Set(open.map((instance) => `${instance.flow} ${instance.step}`))
-  expect(waiting).toEqual(
-    new Set([
-      'travel-request manager',
-      'travel-request finance',
-      'leave-request cover',
-      'leave-request manager',
-      'equipment-loan issue',
-      'equipment-loan return',
-      'exhibit-proposal safety',
-      'exhibit-proposal committee',
-      'purchase-over-250 manager',
-      'purchase-over-250 finance',
-      'purchase-over-250 director',
-      'incident-report investigation',
-      'incident-report director',
-    ])
-  )
+  expect(new Set(open.map((instance) => instance.flow)).size).toBe(10)
+  expect(waiting.size).toBeGreaterThanOrEqual(30)
   const types = new Map<string, number>()
   for (const event of log) types.set(event.type, (types.get(event.type) ?? 0) + 1)
   const atLeast = (type: string, least: number): void =>
     expect(types.get(type) ?? 0, type).toBeGreaterThanOrEqual(least)
-  atLeast('step.sent-back@1', 6)
-  atLeast('step.taken-over@1', 2)
+  atLeast('step.sent-back@1', 25)
+  atLeast('step.taken-over@1', 8)
   atLeast('event.undone@1', 1)
   atLeast('instance.undone@1', 1)
   atLeast('task.released@1', 1)
   atLeast('task.reassigned@1', 1)
-  atLeast('timer.fired@1', 10)
+  atLeast('timer.fired@1', 100)
   const outcomes = log.filter((event) => event.payload.outcome === 'reject')
-  expect(outcomes.length).toBeGreaterThanOrEqual(4)
+  expect(outcomes.length).toBeGreaterThanOrEqual(20)
 })
 
 test('#295 no two submissions say the same thing, and every comment is its own', () => {
@@ -156,6 +160,27 @@ test('#295 no two submissions say the same thing, and every comment is its own',
     .flatMap((event) => [event.payload.comment, event.payload.reason, event.payload.why])
     .filter((text): text is string => typeof text === 'string')
   expect(new Set(comments).size).toBe(comments.length)
+})
+
+test('DE-4 each person that a visitor can start as has work of their own', () => {
+  const { log, instances } = replay()
+  const open = instances
+    .filter((item) => item.state === 'open')
+    .map((item) => instanceOf(log, item.id))
+  for (const { key } of MAIN_PEOPLE) {
+    const id = users[key]
+    const mine = open.filter(
+      (instance) =>
+        instance?.holder === id ||
+        (instance?.holder === undefined &&
+          instance?.assignees.some(
+            (entry) => entry.step === instance.currentStep && entry.members.includes(id)
+          ))
+    )
+    expect(mine.length, key).toBeGreaterThanOrEqual(3)
+  }
+  const started = open.filter((instance) => instance?.starter === users.monica)
+  expect(started.length).toBeGreaterThanOrEqual(10)
 })
 
 test('#295 I6 the same seed and time give the same operations, another seed does not', () => {
@@ -203,21 +228,21 @@ test('#295 FM-3 each open task shows the request to the people who decide on it'
 
 test('#295 FM-7 a later step reads what an earlier step captured', () => {
   const { log, instances, grants } = replay()
-  const item = instances.find((entry) => entry.step === 'committee')
+  const item = instances.find((entry) => entry.step === 'review_committee')
   const instance = instanceOf(log, item?.id ?? '')
   if (instance === undefined) throw new Error('nothing waits for the committee')
   const definition = publishedByHash(log, instance.definitionVersion)?.definition
   if (definition === undefined) throw new Error('the log lost a definition')
   const context = { flow: instance.flow, definition, log, grants }
-  const view = readInstance(users.hana, instance, context)
+  const view = readInstance(users.michael, instance, context)
   expect(view?.values).toMatchObject({
-    build_cost: expect.any(Number),
-    fund: expect.any(String),
-    plan_fit: expect.any(String),
+    value: expect.any(Number),
+    legal_risk: expect.any(String),
+    legal_summary: expect.any(String),
   })
 })
 
-test('#295 SE-2 every message of the history goes to a person of the museum', () => {
+test('#295 SE-2 every message of the history goes to a person of the university', () => {
   const people = new Set(Object.values(users))
   const { log, instances } = replay()
   const lost = instances.find((instance) => instance.unroutable)?.id
@@ -263,16 +288,24 @@ test('FM-8 the history has signatures that hold, and one that something changed 
       state: `${item.state} ${entry.state}`,
     }))
   })
-  expect(signed.filter((entry) => entry.state === 'done valid').length).toBeGreaterThanOrEqual(5)
+  expect(signed.filter((entry) => entry.state === 'done valid').length).toBeGreaterThanOrEqual(40)
   expect(new Set(signed.map((entry) => entry.method))).toEqual(new Set(['typed', 'drawn']))
   const changed = signed.filter((entry) => entry.state === 'open changed')
   expect(changed).toHaveLength(1)
-  expect(changed[0]).toMatchObject({ flow: 'exhibit-proposal', step: 'safety', signer: users.kofi })
-  // What Kofi wrote on the safety step is still there: only the request changed (FM-7).
-  expect(changed[0]?.changed.map((field) => field.key)).toEqual(['floor_area', 'hazards', 'sketch'])
+  expect(changed[0]).toMatchObject({
+    flow: 'research-proposal',
+    step: 'dean_of_engineering',
+    signer: users.william,
+  })
+  // What the later steps wrote is still there: only the request changed (FM-7).
+  expect(changed[0]?.changed.map((field) => field.key)).toEqual([
+    'direct_costs',
+    'total',
+    'budget_file',
+  ])
 })
 
-test('#294 DF-1 the office manager may build a form that does not exist yet', () => {
+test('#294 DF-1 the platform administrator may build a form that does not exist yet', () => {
   const { grants } = replay()
   const held = grants.filter((grant) => grant.principal === cast.user(STEWARD))
   expect(authorize(held, 'flow.build', 'flow:a-new-form')).toBe(true)

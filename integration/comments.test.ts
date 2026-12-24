@@ -166,17 +166,16 @@ async function say(who: Visitor, payload: Record<string, unknown>) {
 }
 
 test('VT-8 three people talk on a submission, and only the right ones hear a private word', async () => {
-  // Dilys owns the form and reads every travel request; one waits for a manager.
-  const owner = await Visitor.as('Dilys Morgan')
+  // Robert owns the form and reads every trip; some wait for a manager.
+  const owner = await Visitor.as('Robert Lindqvist')
   const list = await owner.get<{ items: Submission[] }>(
-    '/api/v1/instances?flow=travel-request&step=manager'
+    '/api/v1/instances?flow=travel-authorization&step=manager_approval'
   )
   const trip = list.body.items.find((item) =>
     item.assignees.some((person) => person.id !== owner.id)
   )
   const decider = trip?.assignees.find((person) => person.id !== owner.id)
-  if (trip === undefined || decider === undefined)
-    throw new Error('no travel request waits for a manager')
+  if (trip === undefined || decider === undefined) throw new Error('no trip waits for a manager')
   const starter = await Visitor.as(trip.starter.displayName)
   const manager = await Visitor.as(decider.displayName)
   const { id: instanceId } = trip
@@ -191,7 +190,7 @@ test('VT-8 three people talk on a submission, and only the right ones hear a pri
   expect(readers.map((person) => person.id)).toEqual(expect.arrayContaining([manager.id, owner.id]))
   expect(readers.map((person) => person.id)).not.toContain(starter.id)
   const stranger = await Visitor.as(
-    ['Kofi Mensah', 'Hana Watabe', 'Leilani Kahale', 'Yusuf Karaca'].find(
+    ['Gary Petersen', 'Peter Kowalczyk', 'Joel Abernathy', 'Alicia Moreno'].find(
       (name) => name !== starter.name && !readers.some((person) => person.displayName === name)
     ) ?? ''
   )
@@ -213,7 +212,7 @@ test('VT-8 three people talk on a submission, and only the right ones hear a pri
     instanceId,
     text: `@${manager.name} is the later train fine?`,
     mentions: [manager.id],
-    about: { step: 'manager' },
+    about: { step: 'manager_approval' },
   })
   const aside = await say(manager, {
     instanceId,
@@ -334,7 +333,7 @@ test('VT-8 three people talk on a submission, and only the right ones hear a pri
 }, 120_000)
 
 test('VT-8 I8 an administrator does not read what the others said about their own submission', async () => {
-  const admin = await Visitor.as('Dilys Morgan')
+  const admin = await Visitor.as('Robert Lindqvist')
   const list = await admin.get<{ items: Submission[] }>('/api/v1/instances?starter=me')
   const own = list.body.items.find(
     (item) => item.state === 'waiting' || item.state === 'in-progress'

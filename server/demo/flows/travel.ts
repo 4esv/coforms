@@ -77,11 +77,11 @@ function cost(limit: number): Section {
 function definition(limit: number): (cast: Cast) => FlowDefinition {
   const request = [trip, international, cost(limit)]
   const read = request.map(shownSection)
-  const athome = {
-    when: isNot('region', 'International'),
-    effect: 'hide',
-    targets: ['country', 'section:international_travel'],
-  } as const
+  const abroad = isNot('region', 'International')
+  const athome = [
+    { when: abroad, effect: 'hide', targets: ['country'] },
+    { when: abroad, effect: 'skip', targets: ['section:international_travel'] },
+  ] as const
   return (cast) => ({
     schemaVersion: 2,
     title: '{destination}, {leaves}',
@@ -93,7 +93,7 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
         sections: request,
         editable: keysOf(...request),
         rules: [
-          athome,
+          ...athome,
           {
             when: is('region', 'International'),
             effect: 'require',
@@ -135,7 +135,7 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
           },
         ],
         transitions: REJECTION,
-        rules: [athome],
+        rules: athome,
         reminderMinutes: 3 * DAY,
         deadlineMinutes: 5 * DAY,
         escalationTargets: [{ user: cast.user('robert') }],
@@ -177,7 +177,7 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
         outcomes: ['approve', 'reject', 'send_back'],
         transitions: REJECTION,
         skipWhen: upTo('total', limit),
-        rules: [athome],
+        rules: athome,
         takeover: 'after-idle',
         idleMinutes: 240,
         reminderMinutes: 3 * DAY,

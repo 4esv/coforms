@@ -36,10 +36,10 @@ async function approve({ people, first, as }: Cast): Promise<readonly Scene[] | 
   const read = await as(first.id)
   const { items } = (await read('/api/v1/instances?limit=100')) as { items: readonly Row[] }
   const known = new Set(people.map((person) => person.id))
-  // The travel request is the plainest one, and the first person decides in it.
+  // The purchase requisition is the plainest one, and most people know one.
   const rank = (row: Row): number =>
     (row.assignees.some((each) => each.id === first.id) ? 0 : 2) +
-    (row.flowSlug === 'travel-request' ? 0 : 1)
+    (row.flowSlug === 'purchase-requisition' ? 0 : 1)
   const open = items
     .filter((row) => row.state === 'waiting' && known.has(row.starter?.id ?? ''))
     .sort((a, b) => rank(a) - rank(b))
@@ -75,7 +75,7 @@ async function build({ people, first, as }: Cast): Promise<readonly Scene[] | st
   const read = await as(first.id)
   const flows = (await read('/api/v1/flows')) as { slug: string }[]
   const slugs = flows.map((flow) => flow.slug)
-  for (const slug of ['travel-request', ...slugs].filter((each) => slugs.includes(each))) {
+  for (const slug of ['purchase-requisition', ...slugs].filter((each) => slugs.includes(each))) {
     const grants = (await read(`/api/v1/flows/${slug}/grants`)) as readonly Grant[]
     const editor = people.find(
       (each) =>

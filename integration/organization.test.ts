@@ -18,7 +18,7 @@ import { type CoformsProcess, startCoforms } from './server.js'
 
 // Issue #295, DE-4, AC-1, FM-7, SE-1, SE-3, I3, I4: the demo organization
 // against the real Compose stack. `coforms seed demo --profile organization`
-// loads the museum; its people sign in, see the flows that a group grant gives
+// loads the university; its people sign in, see the flows that a group grant gives
 // them and read the work that waits for them. Nothing of the past is due for
 // the worker, a rebuild gives the same state, and a clear removes all of it.
 
@@ -114,10 +114,10 @@ test('#295 DE-4 the organization loads, its people work in it, and it goes away 
   const { config, databaseUrl, publicUrl } = requireSetup()
   const seed = runCli<SeedOrganizationResult>('seed', 'demo', '--profile', 'organization')
   expect(seed.alreadySeeded).toBe(false)
-  expect(seed.users).toHaveLength(13)
-  expect(seed.flows).toHaveLength(7)
+  expect(seed.users).toHaveLength(48)
+  expect(seed.flows).toHaveLength(10)
   const instances = seed.instances ?? []
-  expect(instances.length).toBeGreaterThanOrEqual(45)
+  expect(instances.length).toBeGreaterThanOrEqual(370)
   expect(
     runCli<SeedOrganizationResult>('seed', 'demo', '--profile', 'organization').alreadySeeded
   ).toBe(true)
@@ -131,24 +131,29 @@ test('#295 DE-4 the organization loads, its people work in it, and it goes away 
   }
 
   // The grant that lets everyone start a flow is on a directory group (AC-1).
-  const flows = await read<readonly { slug: string }[]>('Arjun Pillai', '/api/v1/flows')
+  const flows = await read<readonly { slug: string }[]>('Hannah Brooks', '/api/v1/flows')
   expect(flows.map((flow) => flow.slug).sort()).toEqual(seed.flows?.map((flow) => flow.slug).sort())
 
   // The committee step needs everyone (AS-7), so nobody claims it: it waits in
   // My tasks of each member who has not decided yet (VT-1).
-  const waiting = instances.find((instance) => instance.step === 'committee')
-  const mine = await read<readonly { instanceId: string }[]>('Hana Watabe', '/api/v1/inbox?tab=my')
+  const waiting = instances.find((instance) => instance.step === 'review_committee')
+  const mine = await read<readonly { instanceId: string }[]>(
+    'Michael Tanaka',
+    '/api/v1/inbox?tab=my'
+  )
   expect(mine.map((item) => item.instanceId)).toContain(waiting?.id)
   const available = await read<readonly { instanceId: string }[]>(
-    'Hana Watabe',
+    'Michael Tanaka',
     '/api/v1/inbox?tab=available'
   )
   expect(available.map((item) => item.instanceId)).not.toContain(waiting?.id)
   const proposal = await read<{ values: Record<string, unknown> }>(
-    'Hana Watabe',
+    'Michael Tanaka',
     `/api/v1/instances/${waiting?.id}`
   )
-  expect(proposal.values.build_cost, 'what finance wrote (FM-7)').toBe(11200)
+  expect(proposal.values.legal_summary, 'what legal affairs wrote (FM-7)').toEqual(
+    expect.any(String)
+  )
 
   // Nothing old is left for a worker: no message to send, no timer to fire.
   expect(queryDatabase(databaseUrl, 'select distinct status from outbox')).toEqual(['suppressed'])
@@ -165,6 +170,6 @@ test('#295 DE-4 the organization loads, its people work in it, and it goes away 
 
   const cleared = runCli<{ cleared: Record<string, readonly unknown[]> }>('seed', 'clear', '--yes')
   expect(cleared.cleared.instances).toHaveLength(instances.length)
-  expect(cleared.cleared.users).toHaveLength(13)
+  expect(cleared.cleared.users).toHaveLength(48)
   expect(queryDatabase(databaseUrl, 'select count(*) from instances')).toEqual(['0'])
 }, 240_000)

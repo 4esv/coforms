@@ -11,7 +11,7 @@ import { type CoformsProcess, startCoforms } from './server.js'
 
 // FM-8, DE-4, OU-1, I4, I8, ADR 0020: signatures through the real server and
 // PostgreSQL, whose jsonb keeps no key order. A demo installation with the
-// seeded museum needs no identity provider. No browser runs here.
+// seeded organization needs no identity provider. No browser runs here.
 
 const REPO = join(import.meta.dirname, '..')
 const databaseUrl = databaseUrlForRun(testDatabaseUrl(), 'signature')
@@ -123,141 +123,147 @@ async function person(name: string) {
 }
 
 test('FM-8 the server records the signer and its own time, and refuses a made-up record', async () => {
-  const ingrid = await person('Ingrid Solheim')
-  const { id: instanceId } = await ingrid.row('purchase-over-250', 'director')
+  const catherine = await person('Catherine Brandt')
+  const { id: instanceId } = await catherine.row('purchase-requisition', 'executive_approval')
   const before = Date.now()
   expect(
     (
-      await ingrid.post('step.claimed@1', {
+      await catherine.post('step.claimed@1', {
         instanceId,
-        expectedVersion: (await ingrid.view(instanceId)).version,
+        expectedVersion: (await catherine.view(instanceId)).version,
       })
     ).status
   ).toBe(201)
-  const { version } = await ingrid.view(instanceId)
+  const { version } = await catherine.view(instanceId)
   const complete = (signature?: unknown): Promise<Response> =>
-    ingrid.post('step.completed@1', {
+    catherine.post('step.completed@1', {
       instanceId,
       version,
       outcome: 'approve',
       values: {
-        director_note: 'Before the frost, please.',
-        ...(signature === undefined ? {} : { director_signature: signature }),
+        ...(signature === undefined ? {} : { executive_signature: signature }),
       },
     })
   for (const signature of [
     undefined,
-    { typed: 'Ingrid Solheim', signer: 'user:other' },
-    { signer: ingrid.id, at: 1, method: 'typed', name: 'Ingrid Solheim' },
+    { typed: 'Catherine Brandt', signer: 'user:other' },
+    { signer: catherine.id, at: 1, method: 'typed', name: 'Catherine Brandt' },
     { drawn: '<svg/>' },
   ]) {
     const refused = await complete(signature)
     expect(refused.status).toBe(409)
-    expect(await refused.json()).toMatchObject({ errors: [{ path: 'director_signature' }] })
+    expect(await refused.json()).toMatchObject({ errors: [{ path: 'executive_signature' }] })
   }
   const drawn = [[60, 150, 120, 40, 180, 160, 300, 90]]
   const accepted = await complete({ drawn })
   expect(accepted.status, await accepted.clone().text()).toBe(201)
 
-  const view = await ingrid.view(instanceId)
+  const view = await catherine.view(instanceId)
   const [signature] = view.signatures ?? []
   expect(signature).toMatchObject({
-    field: 'director_signature',
-    signer: ingrid.id,
-    statement: 'This is my decision on this purchase',
+    field: 'executive_signature',
+    signer: catherine.id,
+    statement: 'I authorize this purchase on behalf of the University.',
     method: 'drawn',
     strokes: drawn,
     state: 'valid',
     changed: [],
   })
   expect(signature?.at).toBeGreaterThanOrEqual(before)
-  expect(view.names[ingrid.id]).toBe('Ingrid Solheim')
+  expect(view.names[catherine.id]).toBe('Catherine Brandt')
   // No client reads the digests of the covered fields.
   expect(JSON.stringify(signature)).not.toContain('covers')
 
-  const pdf = await ingrid.get(`/instances/${instanceId}/pdf?step=director`)
+  const pdf = await catherine.get(`/instances/${instanceId}/pdf?step=executive_approval`)
   const text = await textOf(new Uint8Array(await pdf.arrayBuffer()))
-  expect(text).toContain('Signed by Ingrid Solheim')
+  expect(text).toContain('Signed by Catherine Brandt')
   expect(text).toContain('Check: valid')
   expect(text).toContain(`Hash: ${signature?.hash?.slice(0, 16)}`)
 })
 
-test('FM-8 a plan that changed after the safety check says so and needs a new signature', async () => {
-  const kofi = await person('Kofi Mensah')
-  const page = (await (await kofi.get('/instances?flow=exhibit-proposal&step=safety')).json()) as {
-    readonly items: readonly Row[]
-  }
-  const views = await Promise.all(page.items.map((row) => kofi.view(row.id)))
+test('FM-8 a budget that changed after the dean signed says so and needs a new signature', async () => {
+  const william = await person('William Achterberg')
+  const page = (await (
+    await william.get('/instances?flow=research-proposal&step=dean_of_engineering')
+  ).json()) as { readonly items: readonly Row[] }
+  const views = await Promise.all(page.items.map((row) => william.view(row.id)))
   const index = views.findIndex((view) => view.signatures !== undefined)
   const instanceId = page.items[index]?.id ?? ''
   expect(views[index]?.signatures?.[0]).toMatchObject({
-    step: 'safety',
-    signer: kofi.id,
+    step: 'dean_of_engineering',
+    signer: william.id,
     state: 'changed',
-    changed: [{ key: 'floor_area' }, { key: 'hazards' }, { key: 'sketch' }],
+    changed: [{ key: 'direct_costs' }, { key: 'total' }, { key: 'budget_file' }],
   })
-  const claimed = await kofi.post('step.claimed@1', {
+  const claimed = await william.post('step.claimed@1', {
     instanceId,
     expectedVersion: views[index]?.version,
   })
   expect(claimed.status).toBe(201)
-  const { version } = await kofi.view(instanceId)
-  const values = { safety_controls: 'One way round the two walls, marked on the floor.' }
+  const { version } = await william.view(instanceId)
   const intent = { instanceId, version, outcome: 'approve' }
-  const refused = await kofi.post('step.completed@1', { ...intent, values })
+  const refused = await william.post('step.completed@1', { ...intent, values: {} })
   expect(refused.status).toBe(409)
   expect(await refused.json()).toMatchObject({
-    errors: [{ path: 'safety_signature', message: expect.stringContaining('new signature') }],
+    errors: [
+      {
+        path: 'dean_of_engineering_signature',
+        message: expect.stringContaining('new signature'),
+      },
+    ],
   })
-  const signed = await kofi.post('step.completed@1', {
+  const signed = await william.post('step.completed@1', {
     ...intent,
-    values: { ...values, safety_signature: { typed: 'Kofi Mensah' } },
+    values: { dean_of_engineering_signature: { typed: 'William Achterberg' } },
   })
   expect(signed.status).toBe(201)
-  expect((await kofi.view(instanceId)).signatures?.[0]).toMatchObject({
+  expect((await william.view(instanceId)).signatures?.[0]).toMatchObject({
     state: 'valid',
     method: 'typed',
-    name: 'Kofi Mensah',
+    name: 'William Achterberg',
   })
 })
 
 test('FM-8 I4 a value that somebody edits in the store shows at the next read', async () => {
-  const ingrid = await person('Ingrid Solheim')
+  const catherine = await person('Catherine Brandt')
   const [row] = queryDatabase(
     databaseUrl,
     `select payload->>'instanceId' from events
-     where type = 'step.completed@1' and payload->'signatures' ? 'director_signature'
+     where type = 'step.completed@1' and payload->'signatures' ? 'finance_signature'
      order by seq limit 1`
   )
   const instanceId = String(row).trim()
-  expect((await ingrid.view(instanceId)).signatures?.[0]?.state).toBe('valid')
+  expect((await catherine.view(instanceId)).signatures?.[0]?.state).toBe('valid')
   queryDatabase(
     databaseUrl,
     `update events set payload = jsonb_set(payload, '{values,total}', '1')
      where type = 'instance.submitted@1' and payload->>'instanceId' = '${instanceId}'`
   )
-  expect((await ingrid.view(instanceId)).signatures?.[0]).toMatchObject({
+  expect((await catherine.view(instanceId)).signatures?.[0]).toMatchObject({
     state: 'changed',
     changed: [{ key: 'total' }],
   })
 })
 
 test('FM-8 DX-3 the command line signs with --set and shows the check', async () => {
-  const login = coforms(['login', '--server', origin, '--as', 'Tomasz Zielinski'])
+  const login = coforms(['login', '--server', origin, '--as', 'Robert Lindqvist'])
   expect(login.status, login.stderr).toBe(0)
-  const tomasz = await person('Tomasz Zielinski')
-  const { id } = await tomasz.row('equipment-loan', 'return')
+  const robert = await person('Robert Lindqvist')
+  const { id } = await robert.row('contract-review', 'director_signature')
   expect(coforms(['task', 'claim', id]).status).toBe(0)
-  const values = ['--set', 'returned_on=2026-12-01', '--set', 'condition_back=Good']
-  const complete = ['task', 'complete', id, '--outcome', 'returned', ...values]
+  const complete = ['task', 'complete', id, '--outcome', 'approve']
   const refused = coforms(complete)
   expect(refused.status).not.toBe(0)
-  expect(refused.stderr).toContain('received_by')
-  const signed = coforms([...complete, '--set', 'received_by=signed:Tomasz Zielinski'])
+  expect(refused.stderr).toContain('director_signature_signature')
+  const signed = coforms([
+    ...complete,
+    '--set',
+    'director_signature_signature=signed:Robert Lindqvist',
+  ])
   expect(signed.status, signed.stderr).toBe(0)
   const shown = coforms(['task', 'show', id])
-  expect(shown.stdout).toContain(`signed by ${tomasz.id}`)
-  expect(shown.stdout).toContain('(received_by, valid)')
+  expect(shown.stdout).toContain(`signed by ${robert.id}`)
+  expect(shown.stdout).toContain('(director_signature_signature, valid)')
 })
 
 /** The text of every page. */

@@ -886,7 +886,7 @@ async function commandSeed(action: string | undefined, args: Args, json: boolean
 
 /**
  * The demo that `seed demo` loads (DE-4, #295): `story`, the six people of the
- * golden paths, or `organization`, a museum with six weeks of work to explore.
+ * golden paths, or `organization`, a university with six months of requests to explore.
  */
 function seedProfile(args: Args): 'story' | 'organization' {
   const profile = args.flags.get('--profile')?.[0] ?? 'story'

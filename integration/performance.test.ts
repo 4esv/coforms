@@ -8,13 +8,13 @@ import { databaseUrlForRun, freePort, queryDatabase, testDatabaseUrl } from './c
 import { type CoformsProcess, startCoforms } from './server.js'
 
 // VT-9, VT-4, FM-3, I8, DX-3: a form over time and its rows as CSV, on the six
-// weeks of the demo organization, through the real binary. The demo directory
+// months of the demo organization, through the real binary. The demo directory
 // signs people in, so the suite needs PostgreSQL alone, and no browser.
 
 const REPO = join(import.meta.dirname, '..')
 const databaseUrl = databaseUrlForRun(testDatabaseUrl(), 'performance')
 const directory = mkdtempSync(join(tmpdir(), 'coforms-performance-'))
-const TRAVEL = '/api/v1/flows/travel-request'
+const TRAVEL = '/api/v1/flows/travel-authorization'
 let origin = ''
 let service: CoformsProcess | undefined
 
@@ -28,7 +28,7 @@ function coforms(person: string, args: readonly string[]) {
   )
 }
 
-/** Read a path of the API as one person of the museum. */
+/** Read a path of the API as one person of the organization. */
 async function read(person: string, path: string): Promise<Response> {
   const file = join(directory, `${person}.json`)
   if (!existsSync(file)) {
@@ -88,10 +88,10 @@ afterAll(async () => {
 })
 
 test('VT-9 the owner of a form reads where the time goes', async () => {
-  const whole = await performance('Dilys Morgan')
+  const whole = await performance('Robert Lindqvist')
   expect(whole.partial).toBe(false)
-  expect(whole.finding, 'the six weeks say something').toMatchObject({
-    step: 'finance',
+  expect(whole.finding, 'the six months say something').toMatchObject({
+    step: 'cost_review',
     part: 'waiting',
   })
   expect(whole.finding?.ms).toBeLessThanOrEqual(whole.finding?.ofMs ?? 0)
@@ -100,7 +100,7 @@ test('VT-9 the owner of a form reads where the time goes', async () => {
   expect(sum('started')).toBe(whole.totals.started)
   expect(sum('finished')).toBe(whole.totals.finished)
   // The board and the page count the same passes.
-  const board = await (await read('Dilys Morgan', `${TRAVEL}/board`)).json()
+  const board = await (await read('Robert Lindqvist', `${TRAVEL}/board`)).json()
   expect(whole.steps.slice(1).map((step) => [step.key, step.passes, step.open])).toEqual(
     board.steps
       .slice(1)
@@ -108,7 +108,7 @@ test('VT-9 the owner of a form reads where the time goes', async () => {
   )
   // The versions share the submissions out.
   const versions = await Promise.all(
-    whole.versions.map((entry) => performance('Dilys Morgan', `?version=${entry.version}`))
+    whole.versions.map((entry) => performance('Robert Lindqvist', `?version=${entry.version}`))
   )
   expect(versions.length).toBe(2)
   expect(versions.reduce((total, read) => total + read.totals.started, 0)).toBe(
@@ -117,81 +117,93 @@ test('VT-9 the owner of a form reads where the time goes', async () => {
 })
 
 test('VT-9 I8 the numbers and the rows cover only what the reader may open', async () => {
-  const mine = await performance('Arjun Pillai')
+  const mine = await performance('Paul Jankowski')
   expect(mine.partial).toBe(true)
   expect(mine.totals.started).toBe(1)
   expect(JSON.stringify(mine), 'no person of a submission that is closed to them').not.toContain(
-    'Beatriz'
+    'Susan'
   )
-  const rows = records(await (await read('Arjun Pillai', `${TRAVEL}/export.csv`)).text())
-  expect(rows.map((row) => row.starter)).toEqual(['Arjun Pillai'])
-  expect((await read('Arjun Pillai', '/api/v1/flows/nothing-here/export.csv')).status).toBe(404)
-  expect((await read('Arjun Pillai', `${TRAVEL}/performance?from=2026-02-30`)).status).toBe(400)
-  expect((await read('Arjun Pillai', `${TRAVEL}/export.csv?version=x`)).status).toBe(400)
+  const rows = records(await (await read('Paul Jankowski', `${TRAVEL}/export.csv`)).text())
+  expect(rows.map((row) => row.starter)).toEqual(['Paul Jankowski'])
+  expect((await read('Paul Jankowski', '/api/v1/flows/nothing-here/export.csv')).status).toBe(404)
+  expect((await read('Paul Jankowski', `${TRAVEL}/performance?from=2026-02-30`)).status).toBe(400)
+  expect((await read('Paul Jankowski', `${TRAVEL}/export.csv?version=x`)).status).toBe(400)
   expect((await fetch(`${origin}${TRAVEL}/export.csv`)).status).toBe(401)
 })
 
 test('VT-9 VT-4 FM-3 the file has a row for each submission, with its times and its values', async () => {
-  const response = await read('Dilys Morgan', `${TRAVEL}/export.csv`)
+  const response = await read('Robert Lindqvist', `${TRAVEL}/export.csv`)
   expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8')
-  expect(response.headers.get('content-disposition')).toContain('travel-request.csv')
+  expect(response.headers.get('content-disposition')).toContain('travel-authorization.csv')
   const bytes = new Uint8Array(await response.arrayBuffer())
   expect([...bytes.slice(0, 3)], 'a spreadsheet needs the mark').toEqual([0xef, 0xbb, 0xbf])
   const rows = records(new TextDecoder().decode(bytes))
   const list = (await (
-    await read('Dilys Morgan', '/api/v1/instances?flow=travel-request&sort=submitted&limit=200')
+    await read(
+      'Robert Lindqvist',
+      '/api/v1/instances?flow=travel-authorization&sort=submitted&limit=200'
+    )
   ).json()) as SubmissionList
   expect(rows.map((row) => row.id)).toEqual(list.items.map((item) => item.id))
   expect(rows.every((row) => row.state !== 'draft')).toBe(true)
 
-  const rejected = rows.find((row) => row['finance.outcome'] === 'reject')
+  const rejected = rows.find(
+    (row) => row['values.trip'] === 'Trade fair for laboratory electronics'
+  )
   expect(rejected).toMatchObject({
-    form: 'travel-request',
-    starter: 'Hana Watabe',
+    form: 'travel-authorization',
+    starter: 'Christopher Dunn',
     state: 'done',
-    'manager.outcome': 'approve',
-    'manager.passes': '1',
-    'values.destination': 'Aldermere city museum',
-    'values.total': '1450',
+    'manager_approval.outcome': 'approve',
+    'manager_approval.passes': '1',
+    'cost_review.outcome': 'reject',
+    'values.trip': 'Trade fair for laboratory electronics',
+    'values.total': '3000',
   })
-  // The reason for a rejection is a comment on the timeline, not an answer (WF-2).
-  expect(rejected?.['values.finance_note']).toBe('')
-  expect(
-    rows.find((row) => row['values.destination'] === 'Orrin Bay glassworks'),
-    'a finished step shows what it added'
-  ).toMatchObject({
-    'finance.outcome': 'approve',
-    'values.absence_cover': 'Hana answers the phone in the workshop',
-    'values.approved_amount': '288',
-    'values.finance_note': 'Fine. Ask the glassworks for an invoice in the name of the museum.',
-  })
-  const waiting = rows.find((row) => row.current_step === 'manager')
-  expect(waiting?.['finance.entered_at']).toBe('')
-  expect(rows.find((row) => row.send_backs === '1')?.['manager.passes']).toBe('2')
+  expect(rejected?.['values.approved_amount'], 'a finished step shows what it added').toBe('0')
+  const waiting = rows.find((row) => row.current_step === 'manager_approval')
+  expect(waiting?.['cost_review.entered_at']).toBe('')
+  expect(rows.find((row) => row.send_backs === '1')?.['manager_approval.passes']).toBe('2')
 })
 
 test('VT-9 the list exports with its filters, and over several forms without their fields', async () => {
-  const over = await read('Dilys Morgan', '/api/v1/instances/export.csv?state=overdue')
+  const over = await read('Robert Lindqvist', '/api/v1/instances/export.csv?state=overdue')
   const rows = records(await over.text())
   expect(rows.length).toBeGreaterThan(1)
   expect(new Set(rows.map((row) => row.form)).size).toBeGreaterThan(1)
   expect(Object.keys(rows[0] ?? {}).some((name) => name.startsWith('values.'))).toBe(false)
-  const one = await read('Dilys Morgan', '/api/v1/instances/export.csv?flow=travel-request&q=Kofi')
-  const kofi = records(await one.text())
-  expect(new Set(kofi.map((row) => row.starter))).toEqual(new Set(['Kofi Mensah']))
-  expect(Object.keys(kofi[0] ?? {})).toContain('values.destination')
+  const one = await read(
+    'Robert Lindqvist',
+    '/api/v1/instances/export.csv?flow=travel-authorization&q=Jankowski'
+  )
+  const paul = records(await one.text())
+  expect(new Set(paul.map((row) => row.starter))).toEqual(new Set(['Paul Jankowski']))
+  expect(Object.keys(paul[0] ?? {})).toContain('values.destination')
 })
 
 test('VT-9 DX-3 the command line prints the numbers and writes the file', async () => {
-  await read('Dilys Morgan', TRAVEL)
-  const shown = coforms('Dilys Morgan', ['flow', 'performance', 'travel-request', '--json'])
+  await read('Robert Lindqvist', TRAVEL)
+  const shown = coforms('Robert Lindqvist', [
+    'flow',
+    'performance',
+    'travel-authorization',
+    '--json',
+  ])
   expect(shown.status, shown.stderr).toBe(0)
-  expect(JSON.parse(shown.stdout)).toMatchObject({ ok: true, slug: 'travel-request' })
-  const wrote = coforms('Dilys Morgan', ['flow', 'export', 'travel-request', '--out', 'trips.csv'])
+  expect(JSON.parse(shown.stdout)).toMatchObject({ ok: true, slug: 'travel-authorization' })
+  const wrote = coforms('Robert Lindqvist', [
+    'flow',
+    'export',
+    'travel-authorization',
+    '--out',
+    'trips.csv',
+  ])
   expect(wrote.status, wrote.stderr).toBe(0)
   const file = readFileSync(join(directory, 'trips.csv'), 'utf8')
-  expect(file).toBe(`\uFEFF${await (await read('Dilys Morgan', `${TRAVEL}/export.csv`)).text()}`)
-  const none = coforms('Dilys Morgan', ['flow', 'export', 'nothing', '--out', 'none.csv'])
+  expect(file).toBe(
+    `\uFEFF${await (await read('Robert Lindqvist', `${TRAVEL}/export.csv`)).text()}`
+  )
+  const none = coforms('Robert Lindqvist', ['flow', 'export', 'nothing', '--out', 'none.csv'])
   expect(none.status).toBe(1)
   expect(existsSync(join(directory, 'none.csv'))).toBe(false)
 })
