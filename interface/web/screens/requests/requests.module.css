@@ -172,3 +172,18 @@
   justify-content: flex-end;
   padding-block-start: var(--spacing-3);
 }
+
+@media (width < 768px) {
+  .about {
+    gap: var(--spacing-3);
+  }
+
+  .about li {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .about li > :first-child {
+    max-inline-size: 100%;
+  }
+}

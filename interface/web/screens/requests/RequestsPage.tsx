@@ -4,7 +4,6 @@
 
 import { Button } from '@astryxdesign/core/Button'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
-import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
 import { LayoutPanel } from '@astryxdesign/core/Layout'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
@@ -33,7 +32,7 @@ import {
 } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import { invalidate } from '../../lib/query.js'
-import { navigate, useSearch } from '../../lib/router.js'
+import { useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { writeTrail } from '../../lib/trail.js'
@@ -372,6 +371,11 @@ export default function RequestsPage(): ReactNode {
           }
           onClear={clear}
           end={board ? null : <TableOptions settings={settings} columns={columns} />}
+          showing={
+            list.data === undefined || board
+              ? undefined
+              : `Show ${count(list.data.total, 'request')}`
+          }
           lead={phone ? viewTabs : undefined}
         />
       )}
@@ -518,7 +522,6 @@ function useFilters(
 ): readonly ChoiceFilter[] {
   const { me } = useSession()
   const { people } = usePeople()
-  const wide = useMediaQuery('(width >= 1360px)')
   const { view } = filter
   // Without a directory to read, the people are those whom the list names.
   const known = useMemo(() => {
@@ -568,7 +571,6 @@ function useFilters(
       value: filter.requester,
       options: [{ value: 'me', label: 'Me' }, ...known],
       shown: view !== 'mine',
-      more: !wide,
     },
     {
       key: 'due',
@@ -584,8 +586,6 @@ function useFilters(
       value: filter.submitted,
       options: past,
       days: true,
-      // A chip that is set takes the room of two, so the last one steps back.
-      more: !wide || FILTERS.some((name) => name !== 'q' && filter[name] !== ''),
     },
     {
       key: 'updated',
@@ -624,7 +624,6 @@ function RowMenu(props: {
       alignment="end"
       onOpenChange={(next) => next && props.onOpen()}
       items={[
-        { label: 'Open', onClick: () => navigate(to.request(row.id)) },
         { label: 'Open in a new tab', href: to.request(row.id), target: '_blank' },
         {
           label: 'Copy link',

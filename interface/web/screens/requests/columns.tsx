@@ -214,7 +214,8 @@ const COLUMNS: readonly RequestColumn[] = [
   {
     key: 'waiting',
     label: 'Waiting for',
-    width: pixel(112),
+    width: pixel(108),
+    align: 'end',
     sort: 'age',
     leaves: 3,
     cell: (row) => <WaitingFor row={row} />,
