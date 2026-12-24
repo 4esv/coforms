@@ -65,8 +65,7 @@ export function performanceView(options: {
     'form',
     { class: 'perf-tools', onSubmit: (event) => event.preventDefault() },
     period,
-    version,
-    file
+    version
   )
   const main = h('div', { class: 'perf-main' })
   const numbers = h('div', { class: 'perf-numbers' })
@@ -76,7 +75,13 @@ export function performanceView(options: {
     h('summary', null, 'Show the numbers'),
     numbers
   )
-  const element = h('div', { class: 'perf' }, tools, main, table)
+  const element = h(
+    'div',
+    { class: 'perf' },
+    tools,
+    main,
+    h('div', { class: 'perf-foot' }, table, file)
+  )
 
   return {
     element,
@@ -110,6 +115,15 @@ export function performanceView(options: {
             h('span', null, h('b', null, fact.value), ` ${fact.label}`)
           )
         ),
+        ...(read.partial
+          ? [
+              h(
+                'p',
+                { class: 'muted small', dataset: { perfPartial: '' } },
+                'This counts only the submissions that you may open.'
+              ),
+            ]
+          : []),
         ...(read.steps.length < 2 ? [] : [route(read.steps)]),
         weeks(read),
         ...(read.people.length === 0 ? [] : [openWork(read)])
@@ -329,8 +343,8 @@ function openWork(read: FlowPerformance): HTMLElement {
             'span',
             { class: 'muted' },
             [
-              person.holds === 0 ? undefined : `${person.holds} taken`,
-              person.mayTake === 0 ? undefined : `${person.mayTake} to take`,
+              person.holds === 0 ? undefined : `${person.holds} open`,
+              person.mayTake === 0 ? undefined : `${person.mayTake} waiting`,
             ]
               .filter((part) => part !== undefined)
               .join(', ')

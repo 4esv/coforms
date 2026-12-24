@@ -13,9 +13,13 @@
   opacity: 0.6;
 }
 
+/* The notice above the page is empty until something fails. */
+.sub-body:has(> .perf) > :empty {
+  display: none;
+}
+
 .perf-tools {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 8px;
 }
 
@@ -106,19 +110,20 @@
 
 .perf-name {
   position: absolute;
-  inset: 0;
+  inset: 10px 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 6px;
-  padding-inline: 8px;
+  padding-inline: 5px;
   overflow: hidden;
   font-size: var(--small);
-  line-height: 40px;
+  line-height: 20px;
   white-space: nowrap;
 }
 
-.perf-part[data-few] .perf-name > * {
-  align-self: start;
+/* Its own ground keeps the name readable on the stripes. */
+.perf-name > * {
+  padding-inline: 3px;
+  background: var(--ply);
 }
 
 .perf-axis {
@@ -330,6 +335,24 @@
   cursor: pointer;
 }
 
+.perf-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.perf-table {
+  min-width: 0;
+}
+
+/* Open, the tables take the whole width and the file moves below them. */
+.perf-table[open] {
+  flex: 1 0 100%;
+  max-width: 100%;
+}
+
 .perf-numbers {
   display: grid;
   gap: 20px;
@@ -356,17 +379,9 @@
 }
 
 @media (min-width: 700px) {
-  .perf-tools {
-    display: flex;
-  }
-
   .perf-tools > select {
     width: auto;
     min-width: 170px;
-  }
-
-  .perf-tools > .btn {
-    margin-left: auto;
   }
 
   .perf-step {

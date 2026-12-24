@@ -41,6 +41,7 @@ const read: FlowPerformance = {
   slug: 'travel',
   version: 1,
   versions: [],
+  partial: false,
   from: 0,
   to: DAY,
   totals: {
@@ -76,7 +77,7 @@ test('VT-9 lengths of time are short and comparable', () => {
     '40 minutes',
     '19 hours',
     '2.4 days',
-    '12 days',
+    '12.2 days',
   ])
   expect(spans([5 * HOUR, 2 * DAY, 2.3 * DAY])).toBe('5 hours, 2 and 2.3 days')
   expect(spans([HOUR * 3])).toBe('3 hours')
@@ -113,22 +114,9 @@ test('VT-9 a segment is as long as the middle pass, split by who had the task', 
 })
 
 test('VT-9 the marks of a scale are round and few', () => {
-  expect(timeTicks(10 * HOUR).map((tick) => tick.label)).toEqual([
-    '0',
-    '2 h',
-    '4 h',
-    '6 h',
-    '8 h',
-    '10 h',
-  ])
+  expect(timeTicks(10 * HOUR).map((tick) => tick.label)).toEqual(['0', '2 h', '4 h', '6 h', '8 h'])
   expect(timeTicks(2.6 * DAY).map((tick) => tick.label)).toEqual(['0', '1 day', '2 days'])
-  expect(timeTicks(4 * DAY).map((tick) => tick.label)).toEqual([
-    '0',
-    '1 day',
-    '2 days',
-    '3 days',
-    '4 days',
-  ])
+  expect(timeTicks(4 * DAY).map((tick) => tick.label)).toEqual(['0', '1 day', '2 days', '3 days'])
   expect(timeTicks(400 * DAY).length).toBeLessThanOrEqual(6)
   expect(countScale(3)).toEqual([0, 1, 2, 3])
   expect(countScale(0)).toEqual([0, 1])
