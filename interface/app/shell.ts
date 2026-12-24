@@ -33,7 +33,15 @@ import * as newFlow from './pages/newflow.js'
 import * as people from './pages/people.js'
 import * as start from './pages/start.js'
 import * as submissions from './pages/submissions.js'
-import { modeLabel, openRealtime, type Present, type Realtime, type Scope } from './realtime.js'
+import {
+  type Mode,
+  modeLabel,
+  openRealtime,
+  type Present,
+  type Realtime,
+  type RealtimeOptions,
+  type Scope,
+} from './realtime.js'
 import { currentUrl, leave, onNavigate, reload, resolvePage } from './router.js'
 import { keepOffline, openSync, type Sync } from './sync.js'
 import {
@@ -93,7 +101,9 @@ export interface PageContext {
   readonly watch: (
     scope: Scope,
     onChanged?: (change: Change) => void,
-    onPresence?: (people: readonly Present[]) => void
+    onPresence?: (people: readonly Present[]) => void,
+    /** What the builder follows beside the changes (#294): the mode and the pointers. */
+    more?: Pick<RealtimeOptions, 'onPointer'> & { readonly onMode?: (mode: Mode) => void }
   ) => Realtime
   /** The people the session may name, by id: demo people, the directory for an administrator. */
   readonly people: () => Promise<readonly Person[]>
@@ -345,20 +355,32 @@ export async function mountApp(options: AppOptions): Promise<void> {
         heard: {
           changed?: ((change: Change) => void) | undefined
           presence?: ((people: readonly Present[]) => void) | undefined
+          more?: Parameters<PageContext['watch']>[3]
           signal: AbortSignal
         }
       }
     | undefined
   const watchFor =
     (signal: AbortSignal): PageContext['watch'] =>
-    (scope, changed, presence) => {
+    (scope, changed, presence, more) => {
       const key = 'instance' in scope ? `instance:${scope.instance}` : `flow:${scope.flow}`
-      const heard = { changed, presence, signal }
+      const heard = { changed, presence, more, signal }
+      // A reader who left is not present any more, unless the same scope renders again (A4).
+      signal.addEventListener('abort', () => {
+        setTimeout(() => {
+          if (live?.heard !== heard) return
+          live.channel.close()
+          live = undefined
+          showIdle()
+        }, 500)
+      })
       if (live?.key === key) {
         live.heard = heard
         return live.channel
       }
       live?.channel.close()
+      const heardNow = () =>
+        live?.key === key && !live.heard.signal.aborted ? live.heard : undefined
       const channel = openRealtime({
         scope,
         seq: 0,
@@ -367,6 +389,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
           connection.dataset.mode = mode
           connection.textContent = modeLabel(mode)
           if (mode !== 'offline') void sync.flush()
+          heardNow()?.more?.onMode?.(mode)
         },
         onChanged: (change) => {
           if (live?.key === key && !live.heard.signal.aborted) live.heard.changed?.(change)
@@ -374,6 +397,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
         onPresence: (list) => {
           if (live?.key === key && !live.heard.signal.aborted) live.heard.presence?.(list)
         },
+        onPointer: (pointer) => heardNow()?.more?.onPointer?.(pointer),
         onReload: () => leave(currentUrl().href),
       })
       live = { key, channel, heard }

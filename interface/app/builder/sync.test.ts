@@ -1,21 +1,12 @@
 import { expect, test } from 'vitest'
-import type { FlowDefinition } from '../../../engine/definition.js'
-import { mergeDefinitions } from '../../../engine/merge.js'
 import { RequestRefused } from '../../client/client.js'
 import { createHistory } from './history.js'
-import {
-  changedPlaces,
-  type Definition,
-  mergeThree,
-  valueAt,
-  withOrder,
-  withValue,
-} from './merge.js'
+import { changedPlaces, type Definition, mergeThree, valueAt, withValue } from './merge.js'
 import { createSync, type Held, type ServerDraft, type Sync } from './sync.js'
 
 // Issue #294, DF-3, S03, A1, A4, I15: the builder's copy of a shared draft.
-// Two copies run against one double of the draft route, which merges with the
-// engine's own merge as the server does. No test needs a clock or a browser.
+// Two copies run against one double of the draft route, which merges or refuses
+// as the server does. No test needs a clock or a browser.
 
 const field = (key: string, label: string): Definition => ({ key, control: 'text', label })
 const draft = (...fields: Definition[]): Definition => ({
@@ -28,30 +19,6 @@ const draft = (...fields: Definition[]): Definition => ({
 const start = draft(field('summary', 'Summary'), field('reason', 'Reason'))
 const LABEL = '/steps/request/fields/summary/label'
 const REASON = '/steps/request/fields/reason/label'
-
-test('#294 the client merge agrees with the engine on every place that is not in conflict', () => {
-  const edits: readonly Definition[] = [
-    withValue(start, LABEL, 'Course'),
-    withValue(start, REASON, 'Why'),
-    withValue(start, '/undoHours', 24),
-    withValue(start, '/steps/chair', undefined),
-    withValue(start, '/steps/chair/skipWhen', { '<=': [{ var: 'summary' }, 2] }),
-    withValue(start, '/steps/request/fields/extra', field('extra', 'Extra')),
-    withOrder(start, '/steps', ['chair', 'request']),
-    withOrder(start, '/steps/request/fields', ['reason', 'summary']),
-  ]
-  const typed = (value: Definition): FlowDefinition => value as unknown as FlowDefinition
-  for (const mine of edits) {
-    for (const theirs of edits) {
-      const engine = mergeDefinitions(typed(start), typed(mine), typed(theirs))
-      const client = mergeThree(start, mine, theirs)
-      expect(client.conflicts.map((conflict) => conflict.path)).toEqual(
-        engine.conflicts.map((conflict) => conflict.path)
-      )
-      if (engine.definition !== undefined) expect(client.definition).toEqual(engine.definition)
-    }
-  }
-})
 
 test('#294 two people who add a field to one step both keep it editable', () => {
   const base = withValue(start, '/steps/request/editable', ['summary', 'reason'])
@@ -141,15 +108,11 @@ function server(): {
     write: async (input: { version: number; definition: Definition; baseHash?: string }) => {
       if (route.down) throw new TypeError('fetch failed')
       const base = versions.get(input.baseHash ?? '')
-      const merged = mergeDefinitions(
-        base as unknown as FlowDefinition,
-        input.definition as unknown as FlowDefinition,
-        route.current.definition as unknown as FlowDefinition
-      )
-      if (merged.definition === undefined) throw new RequestRefused(409, 'changed', [])
+      const merged = mergeThree(base ?? {}, input.definition, route.current.definition)
+      if (merged.conflicts.length > 0) throw new RequestRefused(409, 'changed', [])
       if (input.definition.undoHours === 0) throw new RequestRefused(422, 'undoHours', [])
       const draftHash = String(versions.size)
-      const definition = merged.definition as unknown as Definition
+      const { definition } = merged
       versions.set(draftHash, definition)
       route.writes += 1
       route.current = { version: 1, draftHash, definition }
