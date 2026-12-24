@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Browser, type BrowserContextOptions, chromium, type Page } from 'playwright'
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  chromium,
+  type Page,
+} from 'playwright'
 import { expect } from 'vitest'
 import type { InstanceView } from '../interface/client/client.js'
 import { account, faultsOf } from '../tools/ui/parts.js'
@@ -34,6 +40,8 @@ export type Stage = {
   readonly as: Museum['as']
   /** A browser of its own for a person, signed in. */
   readonly seat: (person: string, options?: BrowserContextOptions) => Promise<Seat>
+  /** A browser of its own where nobody is signed in yet. */
+  readonly door: (options?: BrowserContextOptions) => Promise<Omit<Seat, 'api'>>
   readonly stop: () => Promise<void>
 }
 
@@ -50,22 +58,29 @@ async function withBrowser(house: Museum): Promise<Stage> {
     await house.stop()
     throw error
   }
+  const window = (options?: BrowserContextOptions) =>
+    browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 }, ...options })
+  const pageOf = async (context: BrowserContext): Promise<Page> => {
+    const page = await context.newPage()
+    page.setDefaultTimeout(15_000)
+    return page
+  }
   return {
     ...house,
+    door: async (options) => {
+      const context = await window(options)
+      const page = await pageOf(context)
+      return { page, faults: faultsOf(page), close: () => context.close() }
+    },
     seat: async (person, options) => {
       const api = await house.as(person)
-      const context = await browser.newContext({
-        locale: 'en-US',
-        viewport: { width: 1440, height: 900 },
-        ...options,
-      })
+      const context = await window(options)
       const answer = await context.request.post(`${house.origin}/api/v1/auth/demo`, {
         data: { principal: person },
         headers: { origin: house.origin },
       })
       if (!answer.ok()) throw new Error(`${person}: ${answer.status()} ${await answer.text()}`)
-      const page = await context.newPage()
-      page.setDefaultTimeout(15_000)
+      const page = await pageOf(context)
       return { page, api, faults: faultsOf(page), close: () => context.close() }
     },
     stop: async () => {
@@ -204,7 +219,7 @@ export async function must<T extends { readonly status: number; readonly body: u
  * Keep what each person saw when a test failed, in the folder that
  * COFORMS_TEST_EVIDENCE names: a picture and the tree of roles and names.
  */
-export async function evidence(seats: readonly (Seat | undefined)[]): Promise<void> {
+export async function evidence(seats: readonly (Omit<Seat, 'api'> | undefined)[]): Promise<void> {
   const folder = process.env.COFORMS_TEST_EVIDENCE
   if (folder === undefined || folder === '') return
   mkdirSync(folder, { recursive: true })

@@ -1,4 +1,5 @@
-import type { Locator, Page } from 'playwright'
+import { readFileSync } from 'node:fs'
+import type { Download, Locator, Page } from 'playwright'
 import { act, dialog, entries, openMenu, SHOWS, toast, words } from './parts.js'
 
 // SCREENS.md 3.2, ADR 0025: one request, as a person reads it and acts on it.
@@ -24,6 +25,14 @@ export function requestScreen(page: Page, origin: string) {
       .getByRole('navigation', { name: 'Parts of the request' })
       .locator(`[data-tab-value="${panel}"]`)
       .click()
+  }
+  /** An act of the bar by its button, or by its entry in "More" where the bar is narrow. */
+  const press = async (button: Locator, entry: string | RegExp): Promise<void> => {
+    const folded = bar.getByRole('button', { name: /^More( decisions)?$/ })
+    await button.or(folded).first().waitFor({ timeout: SHOWS })
+    if (await button.isVisible()) return button.click()
+    await folded.click()
+    await page.getByRole('menuitem', { name: entry }).click()
   }
   /** Choose an entry of "More actions", give the reason in its dialog and do it. */
   const more = async (what: keyof typeof ACTIONS, reason: string): Promise<void> => {
@@ -97,12 +106,12 @@ export function requestScreen(page: Page, origin: string) {
     decide: (key: string) => outcome(key).click(),
     /** Open the comment that goes with a decision and write it. */
     comment: async (text: string) => {
-      await bar.getByRole('button', { name: /^Add (a )?comment/ }).click()
+      await press(bar.getByRole('button', { name: /^Add (a )?comment/ }), 'Add comment')
       await bar.locator('[data-outcome-comment]').fill(text)
     },
     /** Press an outcome that asks for a reason, and give it. */
     refuse: async (key: string, reason: string, action: string) => {
-      await outcome(key).click()
+      await press(outcome(key), new RegExp(`^${action.replace(/ request$/, '')}`))
       await dialog(page).locator('[data-outcome-comment]').fill(reason)
       await act(page, action)
     },
@@ -147,6 +156,37 @@ export function requestScreen(page: Page, origin: string) {
       await form.locator('[data-reassign-reason]').fill(reason)
       await act(page, 'Reassign')
     },
+    /** Begin a comment about one answer, from the answer itself (VT-8). */
+    askAbout: async (field: string) => {
+      const row = page.locator(`[data-field-row="${field}"]`).first()
+      await row.scrollIntoViewIfNeeded()
+      await row.hover()
+      await page.locator(`[data-comments-on="${field}"]`).first().click()
+      await page.getByRole('textbox', { name: 'Write a comment' }).waitFor({ timeout: SHOWS })
+    },
+    /** The mark on an answer that changed after a return (S11). */
+    changed: (field: string) => page.locator(`[data-changed="${field}"]`),
+    /** From the banner to what changed: each answer with its words before and after. */
+    showChanges: async () => {
+      await page.getByRole('button', { name: 'Show changes' }).click()
+      await page.getByRole('radio', { name: 'Changes' }).click()
+      await page.locator('[data-change]').first().waitFor({ timeout: SHOWS })
+    },
+    changes: page.locator('[data-change]'),
+    /** Choose from a list in the step of the person who decides. */
+    choose: async (field: string, option: string) => {
+      await page.locator(`[data-field-row="${field}"] button`).first().click()
+      await page.getByRole('option', { name: option }).first().click()
+    },
+    confirm: (field: string) =>
+      page.locator(`[data-field-row="${field}"]`).getByRole('checkbox').check(),
+    /** Write a name as a signature (FM-8). */
+    sign: (field: string, name: string) =>
+      page.locator(`[data-signature-name="${field}"]`).fill(name),
+    signature: (field: string) => page.locator(`[data-signature="${field}"]`),
+    /** Words of a decision that somebody else made first (A4). */
+    leftover: page.locator('[data-leftover]'),
+
     /** Take a withdrawal or a cancellation back, from its banner (WF-5). */
     reopen: () => page.locator('[data-undo]').click(),
     mayReopen: page.locator('[data-undo]'),
@@ -195,6 +235,16 @@ export function requestScreen(page: Page, origin: string) {
     /** The names of the others who look at it now (RT-2). */
     present: page.locator('[data-presence]'),
     pdf: page.locator('[data-print-pdf]'),
+    /** Press "Print or save as PDF" and answer the file that the browser gets. */
+    downloadPdf: async (): Promise<Buffer> => {
+      const context = page.context()
+      const file = new Promise<Download>((got) => {
+        context.once('page', (tab) => tab.once('download', got))
+        page.once('download', got)
+      })
+      await page.locator('[data-print-pdf]').first().click()
+      return readFileSync(await (await file).path())
+    },
     toast: toast(page),
     /** What a person reads who may not, or may no longer, read it (I8). */
     closedTo: page.getByRole('heading', { name: /access/ }),

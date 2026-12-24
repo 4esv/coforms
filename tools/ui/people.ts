@@ -1,5 +1,5 @@
 import type { Page } from 'playwright'
-import { act, dialog, SHOWS } from './parts.js'
+import { act, dialog, openMenu, SHOWS } from './parts.js'
 
 // ID-4..6, AS-6, AC-2, AC-3, ADR 0025: people, groups and teams, roles and
 // access. The three share their tables, so they share this file.
@@ -10,7 +10,7 @@ const opened = async (page: Page, address: string): Promise<void> => {
 }
 
 /** Choose somebody in a field that searches while a person types. */
-async function choose(page: Page, field: string, name: string): Promise<void> {
+async function choose(page: Page, field: string | RegExp, name: string): Promise<void> {
   await dialog(page).getByRole('combobox', { name: field }).click()
   await page.keyboard.type(name)
   await page.getByRole('option', { name }).first().click()
@@ -24,6 +24,29 @@ export function peopleScreen(page: Page, origin: string) {
     row: (id: string) => page.locator(`[data-row="${id}"]`),
     search: (text: string) =>
       page.getByRole('searchbox', { name: 'Filter people by name, email or title' }).fill(text),
+    /** Find a person in the list and open their page. */
+    follow: async (name: string) => {
+      await page.getByRole('searchbox', { name: 'Filter people by name, email or title' }).fill(name)
+      await page.getByRole('main').getByRole('link', { name, exact: true }).first().click()
+      await page.getByRole('heading', { level: 1, name }).waitFor({ timeout: SHOWS })
+    },
+    /** What the page lists as open work of the person. */
+    work: page.getByRole('main').locator('a[href^="/requests/REQ-"]'),
+    /** What follows from a deactivation, before it happens (ID-5). */
+    openDeactivation: async (name: string) => {
+      const menu = await openMenu(page, `More about ${name}`)
+      await menu.getByRole('menuitem', { name: 'Deactivate' }).click()
+      const form = dialog(page)
+      await form.locator('[data-deactivation]').waitFor({ timeout: SHOWS })
+      return {
+        follows: form.locator('[data-deactivation]'),
+        heir: form.getByRole('combobox', { name: /^Reassign/ }),
+        giveTo: (person: string) => choose(page, /^Reassign/, person),
+        send: () => act(page, 'Deactivate'),
+      }
+    },
+    /** What the deactivation did. */
+    deactivated: page.locator('[data-deactivated]'),
     mayAdd: page.locator('[data-add-person]'),
     /** Add a person, and answer the password that the page shows once (ID-6). */
     add: async (person: { readonly name: string; readonly email: string }) => {

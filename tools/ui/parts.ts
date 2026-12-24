@@ -32,6 +32,44 @@ export async function openMenu(page: Page, name: string): Promise<Locator> {
 export const entries = async (menu: Locator): Promise<readonly string[]> =>
   (await menu.getByRole('menuitem').allInnerTexts()).map((text) => text.trim())
 
+/** Go to a page of the product by its name in the navigation. */
+export const go = (page: Page, name: string): Promise<void> =>
+  page
+    .getByRole('navigation')
+    .getByRole('link', { name: new RegExp(`^${name}`) })
+    .first()
+    .click()
+
+/** The bell: what the product told the person (NT-1). */
+export function bell(page: Page) {
+  const notes = page.locator('[data-note]')
+  return {
+    open: async () => {
+      await page
+        .getByRole('button', { name: /notifications?$/i })
+        .first()
+        .click()
+      await notes.first().waitFor({ timeout: SHOWS })
+    },
+    /** What it says about one request, the newest first. */
+    about: (number: string): Locator => notes.filter({ hasText: number }),
+    follow: async (number: string) => {
+      await notes.filter({ hasText: number }).first().getByRole('link').first().click()
+      await page.locator('[data-status-line]').waitFor({ timeout: SHOWS })
+    },
+  }
+}
+
+/** Press Tab until something has the focus. Answers how many times, so a long way shows. */
+export async function tabTo(page: Page, goal: Locator, most = 80): Promise<number> {
+  for (let times = 0; times <= most; times += 1) {
+    const there = await goal.evaluate((element) => element.contains(document.activeElement))
+    if (there) return times
+    await page.keyboard.press('Tab')
+  }
+  throw new Error(`the keyboard does not reach it in ${most} steps`)
+}
+
 /** Every text of a locator without the white space of its markup. */
 export const words = async (locator: Locator): Promise<string> =>
   (await locator.innerText()).replace(/\s+/g, ' ').trim()
