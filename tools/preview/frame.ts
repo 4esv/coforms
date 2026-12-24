@@ -26,6 +26,8 @@ export type FromFrame =
   | { readonly type: 'load'; readonly url: string }
   | { readonly type: 'person'; readonly id: string }
   | { readonly type: 'signed-out'; readonly returnTo: string }
+  /** Somebody else changed what this device shows. */
+  | { readonly type: 'changed' }
   | { readonly type: 'file'; readonly name: string; readonly bytes: ArrayBuffer }
 
 const page = window
@@ -140,6 +142,7 @@ class PortSocket extends EventTarget {
   }
 
   received(data: string): void {
+    if (data.includes('"type":"changed"')) tell({ type: 'changed' })
     this.#emit('message', { data })
   }
 

@@ -4,11 +4,11 @@
 // device and bridge.ts answers it. The build replaces the Node modules at the
 // edges (tools/preview/build.mjs).
 
+// @ts-expect-error: the build answers the files that the server reads from its folder
+import embedded from 'virtual:files'
 // @ts-expect-error: the build answers the rule sandbox and its WebAssembly
 import { loadSandbox, wasm as sandboxWasm } from 'virtual:rules'
 import { MemoryFS, PGlite } from '@electric-sql/pglite'
-// @ts-expect-error: the build answers the files that the server reads from its folder
-import embedded from 'virtual:files'
 import type { Pool } from 'pg'
 import { authorize } from '../../engine/authorize.js'
 import { appendAdministratorGrants } from '../../server/bootstrap.js'
@@ -84,6 +84,8 @@ export type ToWorker =
 
 /** What the server tells the page. */
 export type FromWorker =
+  /** The script runs: a policy of the page did not stop the worker. */
+  | { readonly type: 'awake' }
   | { readonly type: 'progress'; readonly text: string }
   | {
       readonly type: 'ready'
@@ -191,7 +193,7 @@ const migrations = Object.fromEntries(
     .filter(([path]) => path.endsWith('.sql'))
     .map(([path, text]) => [
       path.slice(path.lastIndexOf('/') + 1),
-      createHash('sha256').update(text).digest('hex').slice(0, 16),
+      String(createHash('sha256').update(text).digest('hex')).slice(0, 16),
     ])
 )
 
@@ -262,7 +264,7 @@ async function boot(message: Boot): Promise<void> {
     await appendAdministratorGrants(pool, await administrator(pool))
     await dump()
   } else if (storage !== undefined && opened !== undefined && fs !== undefined) {
-    keep(storage, new Saver(storage, opened, fs.loaded), message)
+    keep(new Saver(storage, opened, fs.loaded), message)
   } else scope.postMessage({ type: 'keeping', state: 'nowhere' })
 
   const hub = createHub()
@@ -330,7 +332,7 @@ let saveNow: () => void = () => {}
 let page: PageState | undefined
 
 /** Save the database after each write, and what the page asks to keep. */
-function keep(storage: IDBDatabase, saver: Saver, { build, control }: Boot): void {
+function keep(saver: Saver, { build, control }: Boot): void {
   let timer: ReturnType<typeof setTimeout> | undefined
   let since = 0
   let running: Promise<void> | undefined
@@ -418,3 +420,4 @@ scope.onmessage = (event) => {
     onKeep()
   }
 }
+scope.postMessage({ type: 'awake' })
