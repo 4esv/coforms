@@ -18,7 +18,7 @@ docker build -f deploy/Dockerfile -t coforms:local .
 docker compose -f deploy/compose.demo.yaml up -d --wait
 ```
 
-Open `http://localhost:8080`. [Try it](docs/try.md) names five things to look at.
+Open `http://localhost:8080`. [Try it](docs/try.md) says the rest, and [Ten minutes through the demo](docs/tour.md) is a path through it that works on a phone.
 
 ## A form is a file
 

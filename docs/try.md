@@ -22,15 +22,11 @@ Open `http://localhost:8080` and choose a person.
   <img src="assets/people-light.webp" alt="The first page of the demo on a phone: a list of people to act as, each with their job." width="390" height="780">
 </picture>
 
-## Five things to look at
+## What to do first
 
-1. **As Hana Watabe, decide with others.** An exhibit proposal waits for the committee. Two of four people approved it. Open it from Home and add your decision.
-2. **As Beatriz Navarro, work in finance.** Claim the trip that went over the limit, choose a budget code and approve it. Or send it back with a comment, then switch to the person who sent it.
-3. **As Dilys Morgan, find what is stuck.** Open Submissions. One travel request went nowhere, because the director has no manager. Give it to somebody.
-4. **As Dilys Morgan, change a form.** Open Forms, then the builder of the travel request. Open the same page in a second browser as the CoForms Administrator and edit together. Nothing reaches the people who fill it in until you publish.
-5. **As Arjun Pillai, send a request.** Fill in a travel request under 400, then one above. The second one goes to finance as well.
+[Ten minutes through the demo](tour.md) takes you through one approval, a send back, a committee, a signature, a form that two people build, and the board, as the people of the museum.
 
-Each submission has a timeline, and each action you take there can be undone.
+To look around on your own, switch the person with the name at the top right. Each submission has a history, and what you do can be undone for a while.
 
 ## From a terminal
 

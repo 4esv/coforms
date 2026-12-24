@@ -28,7 +28,7 @@ Groups and teams are looked up **live**: whoever is in the team when a person op
 
 A **submission** is one request that somebody sent. The API and the CLI call it an **instance**. Until it is sent it is a draft that only its author can read. Then it stands at one step at a time.
 
-The open step is a **task**. The first person who **claims** it holds it, fills in the fields of the step and chooses an **outcome**, such as approve or send back. The submission then goes on to the next step that is not skipped, or back to the step the person named.
+The open step is a **task**. One person **claims** it, fills in the fields of the step and chooses an **outcome**, such as approve or send back. In the browser one press on the outcome does both. The submission then goes on to the next step that is not skipped, or back to the step the person named.
 
 The page of a submission shows its number, the sheets with who did what, and a **timeline** with every event in order.
 
@@ -74,15 +74,14 @@ Two things follow. An undo adds an event and deletes nothing, so the timeline sh
 
 | Page | Shows |
 |---|---|
-| Home (`/`) | What needs you now, what you started, your drafts. |
+| Home (`/`) | What needs you now, what you started, your drafts. `/?inbox=1` has the same as three lists. |
 | Forms (`/?forms=1`) | The flows you may start, edit or read, each with its steps. |
-| Inbox (`/?inbox=1`) | My tasks, Available, Started by me. |
 | Submissions (`/?submissions=1`) | Every submission you may read, as a list or as [the board](board.md) of one flow. |
 | A flow (`/?flow=<slug>`) | The request form of its published version. |
-| An instance (`/?flow=<slug>&instance=<id>`) | The task page: the route as one sheet per step, the form and the outcomes on the open one, the timeline. |
+| A submission (`/?flow=<slug>&instance=<id>`) | The route as one sheet for each step, the form and the outcomes on the open one, the conversation, the history. |
 | The builder (`/?flow=<slug>&builder=1`) | The draft, its sharing, its dry run, its versions. |
 | Activity (`/?changes=1`) | The global change feed as sentences, newest first, by form and by kind. |
-| Reaches nobody (`/?queue=1`) | The Unroutable queue: the tasks nobody can receive. |
-| Users and groups (`/?users=1`, `/?groups=1`) | The directory: each person's title, teams and open tasks. |
-| Teams (`/?teams=1`) | The teams and their members; a holder of `org.teams` maintains them. |
-| Emails (`/?templates=1`) | The email templates with their variables and a preview, for an administrator. |
+| Activity, Reaches nobody (`/?queue=1`) | The Unroutable queue: the tasks nobody can receive. |
+| People, with groups (`/?users=1`, `/?groups=1`) | The directory: each person's title, teams and open tasks. |
+| People, Teams (`/?teams=1`) | The teams and their members; a holder of `org.teams` maintains them. |
+| Activity, Emails (`/?templates=1`) | The email templates with their variables and a preview, for an administrator. |

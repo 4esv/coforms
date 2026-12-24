@@ -15,7 +15,7 @@ These read the configuration file, the `COFORMS_*` environment and the flags; a 
 | `coforms init --admin-email <email> --admin-password <password> [--config <path>] [--smtp-url <url>] [--mail-from <address>] [--no-serve] [--no-open]` | Writes the configuration, creates the database, migrates, creates the first administrator and serves. |
 | `coforms serve [--auto-migrate]` | Serves the public URL: the interface at the root and the API under `/api/v1`. |
 | `coforms migrate [--status]` | Applies the pending schema migrations and reports the ones it applied; `--status` lists applied and pending. |
-| `coforms worker` | Delivers the outbox through SMTP with retries and backoff, fires due timers, and runs the scheduled directory sync. |
+| `coforms worker` | Delivers the outbox through SMTP with retries and backoff, makes the [connector calls](connectors.md), fires due timers, and runs the scheduled directory sync. |
 | `coforms admin create --admin-email <email> --admin-password <password>` | Creates the first administrator. |
 | `coforms admin rebuild` | Folds every projection out of the log again. |
 | `coforms admin sync` | Synchronizes every known account with the directory once (ID-5). |
@@ -51,7 +51,7 @@ These work on the server. Sign in first:
 | `coforms flow push <file>` | Makes the draft equal to the file, and creates the flow when there is none. A structural change needs `flow.build`; a label change needs `flow.edit`. |
 | `coforms flow publish <slug>` | Publishes the draft as the next version with its content hash. |
 | `coforms flow diff <slug> --from <v\|draft> --to <v\|draft>` | The field-level difference between two versions, or a version and the draft. |
-| `coforms flow dry-run <slug> --data <file> [--version <v\|draft>] [--as <person>] [--advance <P1D\|PT4H>]` | Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, and the timers that the moved clock fires. `--as` takes an id, a full name or an address, needs `org.impersonate`, and is logged. |
+| `coforms flow dry-run <slug> --data <file> [--version <v\|draft>] [--as <person>] [--advance <P1D\|PT4H>]` | Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, and the timers that the moved clock fires. `--as` takes an id, a full name or an address, needs `org.impersonate`, and is logged. The connector calls of the run stand in the `--json` output. |
 | `coforms flow types <slug> [--version <v\|draft>] [--out <file>]` | The types of the newest published version, or of the one you name. |
 | `coforms flow performance <slug> [--from <day>] [--to <day>] [--version <v>]` | How the form performs over a period (the last twelve weeks): how many were sent and finished, and for each step the typical time and the slowest tenth, sent back, taken over, late, and the outcomes. A day is `YYYY-MM-DD` in UTC. With fewer than five passes it prints their times. |
 | `coforms flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]` | Writes the submissions you may read to a CSV file, a row each. |

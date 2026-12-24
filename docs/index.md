@@ -14,6 +14,7 @@ A coordinator builds a form in the browser. A developer can edit the same form a
 ## Start
 
 - [Try it](try.md): a museum with 13 people and 58 submissions on your machine. It needs Docker.
+- [Ten minutes through the demo](tour.md): ask, approve, send back, decide with others, sign and build, as the people of that museum. A phone is enough.
 - [Concepts](concepts.md): the words that every page here uses, in one travel request.
 
 ## What you can do
@@ -23,12 +24,14 @@ A coordinator builds a form in the browser. A developer can edit the same form a
 | build a form in the browser | [Build a form](builder.md) |
 | show, require or lock fields by a condition | [Fields and conditions](forms.md) |
 | send a step to a manager, a team or the person named in a field | [Who a step goes to](routing.md) |
-| approve, send back, take over or undo | [Act on work](acting.md) |
+| approve, sign, comment, send back, take over or undo | [Act on work](acting.md) |
 | let a committee decide | [Group decisions](group-decisions.md) |
-| see where submissions wait, and where the time goes | [The board](board.md) |
+| see where submissions wait, and who has them | [The board](board.md) |
+| see which step takes long | [A form over time](board.md#a-form-over-time) |
 | keep a flow in a repository | [A flow as a file](flow-files.md) |
 | show in a pull request that a change keeps the route | [Test a flow](test-a-flow.md) |
 | start or read submissions from a program | [API](api.md) |
+| fill a field from another system, or write to one | [Connectors](connectors.md) |
 | run it for real | [Deployment](deployment.md) |
 
 ## Principles

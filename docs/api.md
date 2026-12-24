@@ -72,6 +72,8 @@ Every change is one operation that the server appends to the log. `type` names w
 | `step.decided@1` | `instanceId`, `version`, `outcome`, `comment` |
 | `step.sent-back@1` | `instanceId`, `version`, `to`, `comment` |
 
+`step.taken-over@1`, `task.released@1`, `task.reassigned@1`, `event.undone@1`, `comment.added@1` and the others have their payload in [`schemas/events/`](https://github.com/4esv/coforms/tree/main/schemas/events) and in the OpenAPI document. A [connector](connectors.md) and a grant are operations too.
+
 You choose the `id` of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. `version` is the version of the submission you read, so nobody acts on an old view.
 
 The answer is the event. A refusal has an `error` with the reason: `400` when the operation cannot be read, `403` when a scope is missing, and `409` when the view is stale or the form is not valid, for example `step request: total must be a number (FM-4)`.
@@ -128,7 +130,7 @@ Every event type carries a version suffix (`step.claimed@1`). The types the inte
 
 ## Versioning
 
-The API is versioned by its path prefix and the OpenAPI document. A breaking change to it increments the minor version before 1.0.0 and the major version after, and the changelog lists it under Breaking with migration steps. The generated client in the interface is regenerated from the document in the same change (`make client`), so the interface cannot drift from the contract.
+The API is versioned by its path prefix and the OpenAPI document. A breaking change to it increments the minor version before 1.0.0 and the major version after, and the changelog lists it under Breaking with migration steps. The client that the interface uses is generated from the document with `node tools/generate-client.mjs`, and a test fails when the two differ.
 
 ## The document
 

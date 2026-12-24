@@ -9,7 +9,7 @@ CoForms ships one executable in one container image, a Compose file and two syst
 | Service | Role |
 |---|---|
 | `coforms serve` | The engine and the interface on one port. The interface at the root, the API under `/api/v1`, `/healthz` for liveness and `/readyz` for readiness. |
-| `coforms worker` | Delivers the outbox through SMTP with retries and backoff, fires the due timers, and runs the scheduled directory sync. Reads the same store as the server and decides nothing on its own. |
+| `coforms worker` | Delivers the outbox through SMTP with retries and backoff, makes the connector calls of completed steps, fires the due timers, and runs the scheduled directory sync. Reads the same store as the server and decides nothing on its own. |
 | PostgreSQL 16 or 17 | The one store: the append-only log, the projections, the outbox, the timers, the sessions. |
 | Keycloak 26 | The identity broker. The built-in user store is the default; federation with Active Directory or Entra ID is configured in Keycloak per installation. |
 | SMTP | Any server. Without one the worker logs each queued side effect once and sends nothing. |
