@@ -77,7 +77,11 @@ export type BoardRow = {
   readonly currentStep?: string
   readonly stepIndex: number
   readonly stepCount: number
-  readonly steps: readonly { readonly key: string; readonly state: TrackerState }[]
+  readonly steps: readonly {
+    readonly key: string
+    readonly label?: string
+    readonly state: TrackerState
+  }[]
   readonly holder?: ActorId
   /** Who may act on the open step; empty when no step is open. */
   readonly assignees: readonly ActorId[]
@@ -192,7 +196,11 @@ export function boardRow(
     ...(step === undefined ? {} : { currentStep: step }),
     stepIndex: line.step,
     stepCount: line.totalSteps,
-    steps: tracker.map((entry) => ({ key: entry.key, state: entry.state })),
+    steps: tracker.map((entry) => ({
+      key: entry.key,
+      ...(entry.label === undefined ? {} : { label: entry.label }),
+      state: entry.state,
+    })),
     ...(open && instance.holder !== undefined ? { holder: instance.holder } : {}),
     assignees: open ? actingOn(instance, context.resolve) : [],
     unroutable: open && instance.queue !== undefined,

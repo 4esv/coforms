@@ -56,6 +56,8 @@ export type TrackerState =
 export type TrackerStep = {
   /** The definition key of the step (WF-1). */
   readonly key: string
+  /** What a person reads for the step (ADR 0032); absent when the form gives none. */
+  readonly label?: string
   /** The one state the step shows (VT-2). */
   readonly state: TrackerState
   /** The principal that holds the current open step (S09, AS-2). */
@@ -389,6 +391,7 @@ function entry(
   const waits = state === 'unopened' || round !== undefined
   return {
     key,
+    ...(step.label === undefined ? {} : { label: step.label }),
     state,
     ...(state === 'opened' && key === folded.currentStep && folded.holder !== undefined
       ? { holder: folded.holder }

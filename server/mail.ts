@@ -16,6 +16,7 @@ import { createTransport, type Transporter } from 'nodemailer'
 import { ENDED_NOTIFICATION } from '../engine/action.js'
 import { submissionNumber } from '../engine/board.js'
 import { MENTION_EMAIL } from '../engine/comments.js'
+import { keyWords, outcomeName } from '../engine/labels.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
@@ -59,6 +60,9 @@ export type MailFacts = {
   readonly dueAt?: number
   /** What the step may answer (WF-2). */
   readonly outcomes?: readonly string[]
+  /** What the form calls the step and its outcomes (ADR 0032). */
+  readonly step?: string
+  readonly outcomeLabels?: Readonly<Record<string, string>>
 }
 
 /** One rendered email: the subject and the two bodies that the transport sends. */
@@ -189,8 +193,8 @@ type Message = {
 function messageOf(entry: MailEntry): Message {
   const { facts = {}, payload } = entry
   const step = textOf(payload.step)
-  const stepName = step === undefined ? undefined : words(step)
-  const form = facts.form ?? (entry.flowSlug === undefined ? undefined : words(entry.flowSlug))
+  const stepName = step === undefined ? undefined : (facts.step ?? keyWords(step))
+  const form = facts.form ?? (entry.flowSlug === undefined ? undefined : keyWords(entry.flowSlug))
   const what = form ?? 'A submission'
   // "Travel request from Arjun Pillai (Manager)": the form, the person, the step.
   const about = `${what}${facts.starter === undefined ? '' : ` from ${facts.starter}`}`
@@ -203,7 +207,9 @@ function messageOf(entry: MailEntry): Message {
   const actor = facts.actor ?? 'Somebody'
   const from: Message['facts'] = facts.starter === undefined ? [] : [['From', facts.starter]]
   const due: Message['facts'] = facts.dueAt === undefined ? [] : [['Due', dayAndTime(facts.dueAt)]]
-  const answers = (facts.outcomes ?? []).filter((outcome) => outcome !== 'submit').map(words)
+  const answers = (facts.outcomes ?? [])
+    .filter((outcome) => outcome !== 'submit')
+    .map((outcome) => outcomeName({ key: '', outcomeLabels: facts.outcomeLabels ?? {} }, outcome))
   const answer: Message['facts'] = answers.length === 0 ? [] : [['Your answer', listed(answers)]]
   const quoted = (key: string): Pick<Message, 'quote'> => {
     const value = textOf(payload[key])
@@ -225,13 +231,13 @@ function messageOf(entry: MailEntry): Message {
       }
     case ENDED_NOTIFICATION: {
       const result = textOf(payload.result) ?? 'done'
-      const how = result === REJECTED ? 'was rejected' : `ended: ${words(result).toLowerCase()}`
+      const how = result === REJECTED ? 'was rejected' : `ended: ${keyWords(result).toLowerCase()}`
       return {
         subject: `Your request ${how}: ${what}`,
         lead:
           result === REJECTED
             ? `${actor} rejected ${which}${at}.`
-            : `${actor} ended ${which}${at}. The result: ${words(result).toLowerCase()}.`,
+            : `${actor} ended ${which}${at}. The result: ${keyWords(result).toLowerCase()}.`,
         ...quoted('comment'),
         facts: [],
       }
@@ -246,7 +252,7 @@ function messageOf(entry: MailEntry): Message {
     case WITHDRAW_CANCEL_NOTIFICATION: {
       const how = facts.closed ?? 'withdrawn or cancelled'
       return {
-        subject: `${words(how)}: ${place}`,
+        subject: `${keyWords(how)}: ${place}`,
         lead:
           facts.actor === undefined
             ? `${which} was ${how}${at}. You have nothing left to do on it.`
@@ -298,12 +304,6 @@ function messageOf(entry: MailEntry): Message {
         facts: [],
       }
   }
-}
-
-/** A key as people read it: "dept-chair" is "Dept chair". */
-function words(key: string): string {
-  const text = key.replace(/[-_.]+/g, ' ').trim()
-  return text === '' ? key : text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** "Approve", "Approve or Reject", "Approve, Reject or Send back". */
