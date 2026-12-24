@@ -36,7 +36,7 @@ Flow commands work on a definition file and on the draft of a flow on the server
 | Command | Does |
 |---|---|
 | `coforms flow init <slug>` | Writes `<slug>.flow.json`, a canonical definition with one request step. |
-| `coforms flow validate <file>` | Validates the file against the schema, compiles its rules and resolves its targets. Exits non-zero and names each error by path. Changes nothing on the server. |
+| `coforms flow validate <file>` | Validates the file against the schema, compiles its rules and resolves its targets. Exits non-zero and names each error by path. Warns about a `reject` that goes on to the next step. Changes nothing on the server. |
 | `coforms flow pull <slug>` | Writes the draft to `<slug>.flow.json` in canonical form. A pull after a push gives the same bytes. |
 | `coforms flow push <file>` | Turns the differences between the file and the draft into operations on the draft. A structural change needs `flow.build`; a label change needs `flow.edit`. |
 | `coforms flow publish <slug>` | Publishes the draft as the next version with its content hash. |
@@ -98,7 +98,7 @@ coforms grant list flow:course-overload
 | `coforms task list [--available \| --mine \| --started]` | The inbox tabs. |
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
-| `coforms task complete <id> --outcome <outcome> [--data <file>] [--comment <text>] [--to <step>]` | Completes it with an outcome; `--to` names the step a send back returns to. |
+| `coforms task complete <id> --outcome <outcome> [--data <file>] [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the submission or lead to another step; `--comment` says why, and `--to` names the step a send back returns to. |
 | `coforms task decide <id> --outcome <outcome> [--comment <text>]` | Records your decision on a step that needs several people. Nobody claims it first. |
 | `coforms task takeover <id> --reason <text>` | Takes over a claimed task when the step allows it. |
 | `coforms task release <id> [--reason <text>]` | Releases it to the pool. |

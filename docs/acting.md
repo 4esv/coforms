@@ -34,7 +34,7 @@ If you may not start a flow, the server refuses the start and the page shows the
 
 On a task page, **Claim** makes you the holder. The form of the step shows the fields the step makes visible, with the editable ones open. The outcome buttons are the outcomes your scopes allow: with only `step.outcome:send_back` on a step you see only Send back, and an API request to approve answers 403.
 
-Choosing an outcome completes the step with the values you captured and a comment, and the engine routes the instance to the next step, skips the steps whose conditions hold, and shows the result in the status line.
+Choosing an outcome completes the step with the values you captured and a comment, and the engine routes the instance to the next step, skips the steps whose conditions hold, and shows the result in the status line. Some outcomes lead elsewhere: a rejection can end the submission at once, and the page then says who rejected it, on which step and why. The page asks for a comment when the outcome needs one. The person who chose the outcome can undo it within the undo period of the flow. See [Routing](routing.md).
 
 ## Decide with others
 

@@ -226,3 +226,23 @@ test('#38 flow dry-run reports the route and intents and writes no event (S01, D
   )
   expect(again.stdout).toBe(result.stdout)
 })
+
+test('ADR 0018: flow validate warns about a reject that walks on, and dry-run names every way (WF-2, DR-1)', () => {
+  const cwd = workdir()
+  const step = { key: 'chair', targets: [{ user: 'lin' }], outcomes: ['approve', 'reject'] }
+  const write = (steps: readonly unknown[]) =>
+    writeFileSync(join(cwd, 'trip.flow.json'), JSON.stringify({ schemaVersion: 2, steps }))
+  const request = { key: 'request', targets: [{ starter: 'starter' }] }
+  write([request, step])
+  const warned = coforms(['flow', 'validate', 'trip.flow.json', '--json'], cwd)
+  expect(warned.status).toBe(0)
+  expect(JSON.parse(warned.stdout).warnings).toEqual([
+    expect.stringContaining('step chair: a rejected submission ends as completed'),
+  ])
+  write([request, { ...step, transitions: { reject: { end: 'rejected' } } }])
+  expect(coforms(['flow', 'validate', 'trip.flow.json'], cwd).stdout).not.toContain('warning')
+  expect(coforms(['flow', 'push', 'trip.flow.json'], cwd).status).toBe(0)
+  writeFileSync(join(cwd, 'data.json'), '{}')
+  const dry = coforms(['flow', 'dry-run', 'trip', '--data', 'data.json', '--as', 'sam'], cwd)
+  expect(dry.stdout).toContain('outcome: chair reject ends as rejected')
+})

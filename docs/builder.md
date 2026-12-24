@@ -22,7 +22,7 @@ For each step the settings panel sets:
 
 - **Name**: one or two words; it is the step's key.
 - **Who acts** (targets): users, groups, teams, `starter`, a user field of the form, or the manager of the starter. See [Routing](routing.md).
-- **Buttons** (outcomes): the choices the holder sees, such as approve, reject, send back.
+- **Buttons** (outcomes): the choices the holder sees, such as approve, reject, send back, and where each one leads: the next step, another step, or an end such as `rejected`.
 - **Who must decide**: the first one who picks the step up, everyone, or a number of them. A step that several people decide changes no field.
 - **Skip when**: a condition that skips the step. The condition builder writes it in plain language: "Skip this step when Overload credits ≤ 2".
 - **Reminder** interval and **deadline** with the targets the escalation adds. See [Routing](routing.md).
