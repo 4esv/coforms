@@ -61,7 +61,7 @@ export function requestsScreen(page: Page, origin: string) {
       await dialog(page).getByRole('button', { name: 'Approve', exact: true }).click()
     },
     /** What the list says about the chosen requests that the engine refused. */
-    refused: page.getByRole('alert'),
+    refused: page.locator('li').filter({ hasNot: page.getByRole('link') }),
     saveView: async (name: string) => {
       await page.locator('[data-save-view]').click()
       await dialog(page).getByRole('textbox', { name: 'Name' }).fill(name)
