@@ -137,7 +137,13 @@ function source(file, path, section, nav) {
 /** The ADR index page, built from the ADR sources. */
 function adrIndex(adrPages) {
   const dir = join(REPO, 'docs', 'adr')
-  const rows = adrPages.map((page) => `- [${page.title}](${relative(dir, page.file)})`).join('\n')
+  const rows = adrPages
+    .map((page) => {
+      const later = /^\| Status \| Superseded by ADR (\d{4}) \|$/m.exec(page.markdown)?.[1]
+      const note = later === undefined ? '' : `, replaced by ${later}`
+      return `- [${page.title}](${relative(dir, page.file)})${note}`
+    })
+    .join('\n')
   const markdown = `# Architecture decisions\n\n<!-- description: The accepted architecture decision records of CoForms, each with its context, the decision and its consequences: the store, the identity broker, the event model, realtime, local drafts, the rules sandbox and more. -->\n\nEach decision applies until a later record changes it. The records are numbered in the order they were accepted.\n\n${rows}\n`
   return {
     file: join(dir, 'index.md'),
