@@ -235,15 +235,7 @@ export function complete(
   // A skip condition that gives no answer refuses the completion (#296).
   const routing = routeOrRefusal(context.definition, step, { ...instance.values, ...captured })
   if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
-  const closed = closeStep(
-    instance,
-    step,
-    actor,
-    outcome,
-    captured,
-    context,
-    deps
-  )
+  const closed = closeStep(instance, step, actor, outcome, captured, context, deps)
   return { accepted: true, ...closed }
 }
 
