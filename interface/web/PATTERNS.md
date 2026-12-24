@@ -1,0 +1,125 @@
+# Building a screen
+
+How the interface is put together (ADR 0025). Read this, open `/dev/patterns` in a development build, and copy.
+
+## Add a screen in three steps
+
+1. Make `screens/<name>/<Name>Page.tsx` with a default export that takes `ScreenProps`.
+2. Point its line in `routes.ts` at it. The address is there already; `lib/addresses.ts` writes every link (`to.request(id)`), never a string.
+3. Read with `useQuery` in `data/`, compose from `ui/`, write with `useIntent`.
+
+```tsx
+export default function PeoplePage(): ReactNode {
+  const people = useQuery(['people'], listUsers)
+  const settings = useTableSettings('people', COLUMNS)
+  const [search, change] = useSearch()
+  return (
+    <Page body="fill" header={<PageHeader title="People" actions={<Button label="Add person" variant="primary" />} />}>
+      <DataTable
+        label="People"
+        rows={people.data}
+        problem={people.problem}
+        onRetry={() => void people.reload()}
+        rowKey={(row) => row.id}
+        rowLabel={(row) => row.displayName}
+        columns={COLUMNS}
+        settings={settings}
+        href={(row) => to.people(row.id)}
+        empty={<EmptyState title="No people" />}
+        page={1} size={200} total={people.data?.length} onPage={() => undefined}
+        phone={(row) => ({ title: row.displayName, detail: row.title })}
+      />
+    </Page>
+  )
+}
+```
+
+`/requests` is the full example of a list, `/requests/:id` of a record.
+
+## Run it
+
+| Command | Does |
+|---|---|
+| `pnpm dev:web` | The sources with fast reload. `COFORMS_DEV_SERVER` names the server that answers the API (default `http://localhost:8080`); set its `COFORMS_PUBLIC_URL` to the address you open, or a write is refused. |
+| `pnpm build:web` | `interface/dist`, which the server serves. |
+| `pnpm exec tsc -p interface/web` | The type check. `make typecheck` runs it too. |
+| `pnpm theme` | Rebuild the theme after a change of `theme/coformsTheme.ts`. |
+
+Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <topic>`.
+
+## Where things are
+
+| Folder | Holds |
+|---|---|
+| `lib/` | What every screen needs: `router`, `addresses`, `query`, `errors`, `session`, `live`, `intents`, `shortcuts`, `prefs`, `words` |
+| `data/` | The reads of a subject, typed: `requests.ts`, `request.ts`. The only place that names the arguments of a client function |
+| `ui/` | The patterns below |
+| `shell/` | The navigation, the command menu, the account, the bell |
+| `screens/` | One folder for each screen |
+
+## Patterns
+
+| Need | Use | From |
+|---|---|---|
+| A page | `Page` (`body="fill"` when a table scrolls, `width="text"` or `"form"` for a column) | `ui/page` |
+| Title, status, actions, tabs | `PageHeader` | `ui/page` |
+| A titled part | `PageSection` | `ui/page` |
+| Records | `DataTable`, `useTableSettings`, `TableOptions` | `ui/table` |
+| Actions on several rows | `SelectionBar` in the place of the `FilterBar` | `ui/table` |
+| Views and filters | `ViewTabs`, `FilterBar` over `useSearch` | `ui/filters` |
+| A record with a side panel and a decision | `DetailLayout`, `DecisionBar` | `ui/detail` |
+| Fields to fill in | `Fields`, `Field` (all seventeen controls), `PersonField` | `ui/fields` |
+| Answers to read | `Answers`, `AnswerValue`, `answerWords` | `ui/answers` |
+| One act with words | `ActionDialog` | `ui/dialogs` |
+| Are you sure | `Confirm`, only for what others see at once or what cannot be undone | `ui/dialogs` |
+| A panel over the page | `SideSheet` | `ui/dialogs` |
+| State, person, time | `StatusText` in a row, `StatusBadge` in a header, `Person`, `When`, `Due`, `None` | `ui/status` |
+| History | `Timeline` | `ui/timeline` |
+| Nothing, no match, failed, refused | `EmptyState`, `NoResult`, `ErrorState`, `NoAccess` | `ui/page`, `ui/table` |
+| Loading | `DataTable` has its own; `TextSkeleton` elsewhere | `ui/page` |
+| A key | `useShortcut({ keys: 'a', label: 'Approve' }, …)`; it lists itself under `?` | `lib/shortcuts` |
+
+A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog` and `SideSheet` become sheets, `ViewTabs` a selector and `FilterBar` one button, all by themselves.
+
+## Reading and writing
+
+- `useQuery(key, read)` answers `data`, `problem`, `loading`, `fetching`, `reload`. A key starts with its subject: `['request', id, 'mail']`. Two screens with one key share one read.
+- `invalidate('requests')` makes every key that starts so stale; what shows reads again. `changedRequest()` does it for all that shows requests.
+- `useLive({ instance })` or `{ flow }` follows the server's notices.
+- `const { act, acting, problem } = useIntent(instanceId)`, then `await act({ type: INTENT.released, payload: { version } })`. It answers `undefined` when the intent stands, else the `Problem`. Show it where the person acted: `ActionDialog` does so when `onAction` returns it.
+- `patch(key, change)` changes an answer at once and returns the way back. Use it only for what the engine cannot refuse for a reason that the person must read.
+- A `Problem` has a `kind`, a `message` for people and `fields` by key. Nothing else reaches a screen.
+- Never work out a permission. Show what `allowedOutcomes`, `canReassign` and the scopes (`useSession().can`) say; a refusal is a normal answer (A9).
+- A 403 or a 404 clears the data of its key, so nothing stays on the screen that the reader may not read any more (I8).
+
+## Look
+
+- Colour means status. The five tones are in `lib/words.ts`; the accent is for the primary button, the selection and links. No other colour.
+- Every size and colour is a token (`pnpm exec astryx docs tokens`). Styles stand in a `*.module.css` beside the component. There is no StyleX compiler here, so `stylex.create` and `xstyle` do not work.
+- Rows, not cards. Regions are divided by one line, not by boxes.
+- Icons: `<Icon icon="search" />` for a name that Astryx knows, else one from `ui/icons.tsx`.
+
+## Words
+
+- People read "request" and "form", never submission, instance or flow. Never an id, a key, a scope or JSON.
+- Sentence case. Nouns for pages, verbs for buttons, and a button says what happens: "Reject request".
+- No exclamation marks, no "please", no "sorry", no jokes.
+- Every word that a value becomes is in `lib/words.ts`: `statusOf`, `outcomeVerb`, `outcomePast`, `shortDate`, `dueWords`, `duration`, `count`.
+- An empty list says what it would hold, and offers the way on when there is one.
+
+## Attributes that the suites select by
+
+`stories/` and `integration/` select by data attributes. These exist here with the meaning they had:
+
+| Attribute | On |
+|---|---|
+| `data-field-row`, `data-required`, `data-sync`, `data-sync-for`, `data-error-for` | `Field`, `Answers` |
+| `data-add-row`, `data-remove-row` | rows of a repeating field |
+| `data-signature-field`, `data-signature-name`, `data-signature-again`, `data-signature`, `data-signature-state` | signatures |
+| `data-outcome`, `data-claim`, `data-decision`, `data-outcome-comment`, `data-open="send-back"`, `data-send-back-comment` | the decision |
+| `data-reassign-reason`, `data-takeover-reason`, `data-withdraw-reason`, `data-cancel-reason`, `data-undo` | the other actions |
+| `data-timeline`, `data-timeline-section`, `data-timeline-seq`, `data-timeline-type`, `data-timeline-undone`, `data-timeline-changes`, `data-undo-action`, `data-undo-reason` | the history |
+| `data-status-line`, `data-tracker`, `data-presence`, `data-print-pdf`, `data-more` | the request |
+| `data-connection` with `data-mode`, `data-logout`, `data-demo-person` | the account menu |
+
+New: `data-status` (the state of a row or a header), `data-row` (a row of a table), `data-step` with `data-state` and `data-look` (a step), `data-count` (the total of a list), `data-view-count`.
