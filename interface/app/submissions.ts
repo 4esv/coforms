@@ -22,7 +22,7 @@ export type StateKey = (typeof STATES)[number]['key']
 /** What the URL of the page holds. */
 export type Filters = {
   readonly flow?: string
-  readonly view: 'board' | 'list'
+  readonly view: 'board' | 'list' | 'time'
   readonly state: StateKey
   readonly step?: string
   /** Only what the reader holds, or only what the reader started. */
@@ -40,10 +40,11 @@ export function filtersOf(params: URLSearchParams): Filters {
   const step = text('step')
   const q = text('q')
   const who = text('who')
+  const view = text('view')
   const state = STATES.find((entry) => entry.key === text('state'))?.key ?? 'waiting'
   return {
     ...(flow === undefined ? {} : { flow }),
-    view: flow !== undefined && text('view') !== 'list' ? 'board' : 'list',
+    view: flow === undefined || view === 'list' ? 'list' : view === 'time' ? 'time' : 'board',
     state,
     ...(step === undefined ? {} : { step }),
     ...(who === 'holder' || who === 'starter' ? { who } : {}),

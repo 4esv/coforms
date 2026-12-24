@@ -7,16 +7,20 @@
 // card and leaves the scroll position, the open filter and the focus alone.
 
 import {
+  exportInstancesUrl,
   type FlowBoard,
+  type FlowPerformance,
   type FlowSummary,
   listFlows,
   listInstances,
   RequestRefused,
   readFlowBoard,
+  readFlowPerformance,
   type Submission,
   type SubmissionList,
   type SubmissionStep,
 } from '../../client/client.js'
+import { firstDay, shownOf } from '../performance.js'
 import type { Scope } from '../realtime.js'
 import { navigate, reload, rewrite } from '../router.js'
 import {
@@ -46,6 +50,7 @@ import {
   serial,
   tabs,
 } from '../ui.js'
+import { performanceView } from './performance.js'
 
 /** The part of the shell's page context that this page needs. */
 export interface SubmissionsContext {
@@ -71,7 +76,8 @@ const MINUTE_MS = 60_000
 
 export async function render(ctx: SubmissionsContext): Promise<void> {
   const filters = filtersOf(ctx.url.searchParams)
-  if (filters.view === 'board' && filters.flow !== undefined) await board(ctx, filters.flow)
+  if (filters.flow !== undefined && filters.view === 'time') await overTime(ctx, filters.flow)
+  else if (filters.flow !== undefined && filters.view === 'board') await board(ctx, filters.flow)
   else await list(ctx, filters)
 }
 
@@ -228,6 +234,23 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
                   }),
                 ]
               : []),
+            h(
+              'a',
+              {
+                class: 'btn btn-quiet',
+                download: '',
+                href: exportInstancesUrl(
+                  filters.flow,
+                  filters.step,
+                  filters.state === 'all' ? undefined : filters.state,
+                  filters.who === 'holder' ? 'me' : undefined,
+                  filters.who === 'starter' ? 'me' : undefined,
+                  filters.q
+                ),
+                dataset: { subExport: '' },
+              },
+              'Export CSV'
+            ),
           ])
     )
   }
@@ -675,13 +698,73 @@ function card(item: Submission, actor: string, now: number): HTMLAnchorElement {
   )
 }
 
+/* ---- Over time (VT-9) ---------------------------------------------------- */
+
+async function overTime(ctx: SubmissionsContext, slug: string): Promise<void> {
+  let shown = shownOf(ctx.url.searchParams)
+  let data: FlowPerformance | undefined
+  const heading = h('h1', null, slug)
+  const notice = h('div', null)
+  const loader = latest(ctx.signal)
+  const load = (): Promise<void> =>
+    loader(
+      () => readFlowPerformance(slug, firstDay(shown.period, ctx.now()), undefined, shown.version),
+      (next) => {
+        const same = JSON.stringify(next) === JSON.stringify(data)
+        data = next
+        notice.replaceChildren()
+        recovered(ctx, body)
+        view.element.removeAttribute('aria-busy')
+        const title = next.title ?? slug
+        heading.textContent = title
+        ctx.title(`${title} over time`)
+        if (!same) view.paint(next, ctx.now())
+      },
+      (error) => {
+        if (data === undefined) failed(ctx, body, error, load)
+        else stale(notice, error, load)
+        view.element.removeAttribute('aria-busy')
+      }
+    )
+  const view = performanceView({
+    slug,
+    shown: () => shown,
+    choose: (next) => {
+      shown = next
+      const url = new URLSearchParams({ submissions: '1', flow: slug, view: 'time' })
+      if (next.period !== '12') url.set('period', next.period)
+      if (next.version !== undefined) url.set('version', String(next.version))
+      rewrite(`/?${url}`)
+      view.element.setAttribute('aria-busy', 'true')
+      void load()
+    },
+  })
+  const body = h('div', { class: 'sub-body' }, notice, view.element)
+  ctx.title('Over time')
+  ctx.host.append(h('header', { class: 'sub-head' }, heading, viewTabs(slug, 'time')), body)
+  view.element.setAttribute('aria-busy', 'true')
+  follow(
+    ctx,
+    slug,
+    () => void load().catch(() => undefined),
+    () => undefined
+  )
+  await load()
+}
+
 /* ---- Shared parts ------------------------------------------------------- */
 
-function viewTabs(slug: string, current: 'board' | 'list'): HTMLElement {
+const VIEWS = [
+  { view: 'board', label: 'Board' },
+  { view: 'list', label: 'List' },
+  { view: 'time', label: 'Over time' },
+] as const
+
+function viewTabs(slug: string, current: Filters['view']): HTMLElement {
   return tabs(
-    (['board', 'list'] as const).map((view) => ({
+    VIEWS.map(({ view, label }) => ({
       key: view,
-      label: view === 'board' ? 'Board' : 'List',
+      label,
       href: hrefOf({ flow: slug, view, state: 'waiting' }),
       dataset: { subView: view },
     })),
