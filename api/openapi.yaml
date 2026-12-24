@@ -2783,6 +2783,186 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/{instanceId}/files:
+    get:
+      operationId: listFiles
+      summary: List the files of a request
+      description: >-
+        The files in the fields that the reader sees, over every step of the
+        request (FM-3, I8, ADR 0031). A field with an older bare name is absent.
+      parameters:
+        - name: instanceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The files, in the order of the answers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestFiles'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller may not read the request (I8).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/{instanceId}/files/{field}:
+    post:
+      operationId: uploadFile
+      summary: Upload a file for a field
+      description: >-
+        Store the content of a file for one `file` field (FM-1, ADR 0031). The
+        body is the bytes themselves. The caller may change the field now: they
+        started the draft, or they have the open step (FM-3). The answer is the
+        value to put into the field with a draft edit, a submit or a
+        completion; until then nothing changed, and a file that nothing holds
+        is removed after a day. The server reads the type from the content.
+      parameters:
+        - name: instanceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: field
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: name
+          in: query
+          required: true
+          description: The name of the file, with its ending.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: The file is stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileValue'
+        '400':
+          description: There is no name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller may not change this field now, or the CSRF token is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The request is closed, or it holds too many files.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: The file is larger than `files.maxMegabytes`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '415':
+          description: The type is not taken, or the content is not what the name says.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    get:
+      operationId: readFile
+      summary: Read the file of a field
+      description: >-
+        The content, as a download. Who reads the field reads its file (FM-3,
+        I8). With `inline` a browser shows a PDF or an image; any other type
+        stays a download. No script runs in the answer.
+      parameters:
+        - name: instanceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: field
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: inline
+          in: query
+          required: false
+          description: >-
+            Show a PDF or an image instead of saving it.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: The bytes, with the type that the content has
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller may not read the request (I8).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The field holds no file, or none that the caller sees.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '410':
+          description: The content was removed by a redaction (D5); `code` is `file-removed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       operationId: listRoles
@@ -7006,6 +7186,73 @@ components:
         comment:
           type: string
           maxLength: 1000
+    FileRedaction:
+      type: object
+      description: >-
+        The payload of a `file.redacted@1` intent (D5, ADR 0031): remove the
+        content of a file for good. It needs `org.redact` on `org`. The value of
+        the field, its digest and the signatures over it stay.
+      required: [instanceId, field, reason]
+      properties:
+        instanceId:
+          type: string
+        field:
+          type: string
+        reason:
+          type: string
+          maxLength: 1000
+    FileValue:
+      type: object
+      description: >-
+        The value of a `file` field (FM-1, ADR 0031). A client uploads the
+        content first and sends back exactly what the server answered. An older
+        request may hold a bare name instead, which has no content.
+      required: [id, name, size, type, sha256]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          description: The size in bytes.
+        type:
+          type: string
+          description: The media type, read from the content.
+        sha256:
+          type: string
+          description: The digest of the content, in hex. A signature covers it (FM-8).
+    RequestFiles:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestFile'
+    RequestFile:
+      type: object
+      description: One file of a request (ADR 0031).
+      required: [field, step, file, content]
+      properties:
+        field:
+          type: string
+        label:
+          type: string
+          description: The label of the field.
+        step:
+          type: string
+          description: The step whose form asks for it.
+        file:
+          $ref: '#/components/schemas/FileValue'
+        content:
+          type: string
+          enum: [available, removed]
+          description: Whether the bytes are still there, or a redaction took them away (D5).
+        uploadedAt:
+          type: integer
+        uploadedBy:
+          $ref: '#/components/schemas/PersonRef'
     Role:
       type: object
       required: [key, name, description, level, scopes, holders]

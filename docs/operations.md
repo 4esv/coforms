@@ -25,13 +25,13 @@ Every line says `ok` or `fail` with the reason, and `--json` gives the same as o
 
 Two procedures. Use the first for a portable archive of what CoForms owns, the second for a full copy of the database.
 
-**CoForms backup.** Writes the log, the seed records and the delivery state of the outbox to one JSON file with mode `0600`:
+**CoForms backup.** Writes the log, the seed records, the attached files and the delivery state of the outbox to one JSON file with mode `0600`:
 
 ```sh
 coforms admin backup --out /var/backups/coforms/$(date +%F).json --config /etc/coforms/coforms.toml
 ```
 
-The file names the CoForms version that wrote it. Sessions and sign-in attempts expire and are not included; a restored installation asks people to sign in again.
+The file names the CoForms version that wrote it. It holds at most 256 MB of attached files; with more, the command says so and you use `pg_dump`. Sessions and sign-in attempts expire and are not included; a restored installation asks people to sign in again.
 
 **pg_dump.** A full copy of the database, including sessions:
 

@@ -20,7 +20,7 @@ Each step of a flow shows a form. The form is part of the flow definition, so it
 | `yes-no` | Yes or no. |
 | `email` | An email address. |
 | `phone` | A phone number. |
-| `file` | A file upload. |
+| `file` | A file, with its content ([Files](#files)). |
 | `user` | A person from the directory. A step can target the person chosen here (`field:<key>`). |
 | `static` | Text the form shows and does not capture. |
 | `repeating` | A section the author can repeat: a list of rows with the same fields. |
@@ -30,6 +30,13 @@ A value has a longest size: 2,000 characters on one line, 50,000 for `long-text`
 
 Each field has a key, a label, optional help text, and whether it is required. Choice controls have an option list. A person with `flow.edit` can change labels, help text and options; adding or removing a field needs `flow.build`.
 
+## Files
+
+A `file` field takes one file: a PDF, an image, plain text or CSV, a Word, Excel, PowerPoint or OpenDocument file without macros, or a ZIP archive. Whoever may change the field uploads the file, and whoever reads the field opens it. A PDF or an image opens in the browser; the rest is a download.
+
+The value of the field is `{ "id", "name", "size", "type", "sha256" }`. A signature covers it, so a file that was exchanged after somebody signed shows as changed. A file that was chosen and never sent is removed after a day. An older request may hold only the name of a file.
+
+A holder of `org.redact` can remove the content for good, for example when somebody attached a passport. The name, the digest and the reason stay on the timeline. [ADR 0031](adr/0031-files.md) says how files are stored.
 The options and the default of a field can also come from another system, such as the budget codes of the finance system. See [Connectors](connectors.md#fill-a-field).
 
 ## Signatures

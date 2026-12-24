@@ -36,6 +36,7 @@ import { appendOperation, createPool, fireDueTimers, SAVE_QUIET_MS, settleDrafts
 import { resetDemo } from './demo/reset.js'
 import { isDemo, listDirectoryGroups } from './directory.js'
 import { DEMO_CALLS_NOTHING } from './egress.js'
+import { sweepFiles } from './files.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
 import { unwantedMessages } from './notifications.js'
 import { syncDirectory } from './sync.js'
@@ -62,6 +63,9 @@ type OutboxRow = MailEntry & {
 
 /** A running worker loop and the way to drain it. */
 export type Worker = { readonly stop: () => Promise<void> }
+
+/** How often the worker looks for files that nobody sent (ADR 0031). */
+const SWEEP_MS = 3_600_000
 
 /** How long the worker keeps one group snapshot between timer passes (SE-4, I6). */
 const GROUP_CACHE_MS = 30_000
@@ -158,7 +162,17 @@ async function run(
   // crashed worker is due again. No other process is delivering it (ADR 0003).
   await resetStaleClaims(pool)
   let reported = false
+  let sweepAt = 0
   while (!stopped()) {
+    if (Date.now() >= sweepAt) {
+      sweepAt = Date.now() + SWEEP_MS
+      try {
+        const gone = await sweepFiles(pool, Date.now())
+        if (gone > 0) process.stderr.write(`coforms worker: removed ${gone} file(s) nobody sent\n`)
+      } catch (error) {
+        process.stderr.write(`coforms worker: ${messageOf(error)}\n`)
+      }
+    }
     try {
       // A due timer fires into the outbox before the batch is claimed, so the
       // reminder or escalation of this pass goes out in the same pass (SE-3,

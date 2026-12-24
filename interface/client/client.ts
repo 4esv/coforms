@@ -1651,6 +1651,47 @@ export interface ReminderIntent {
   readonly comment?: string
 }
 
+/**
+ * The payload of a `file.redacted@1` intent (D5, ADR 0031): remove the content of a file for
+ * good. It needs `org.redact` on `org`. The value of the field, its digest and the signatures
+ * over it stay.
+ */
+export interface FileRedaction {
+  readonly instanceId: string
+  readonly field: string
+  readonly reason: string
+}
+
+/**
+ * The value of a `file` field (FM-1, ADR 0031). A client uploads the content first and sends
+ * back exactly what the server answered. An older request may hold a bare name instead, which
+ * has no content.
+ */
+export interface FileValue {
+  readonly id: string
+  readonly name: string
+  readonly size: number
+  readonly type: string
+  readonly sha256: string
+}
+
+export interface RequestFiles {
+  readonly items: readonly RequestFile[]
+}
+
+/**
+ * One file of a request (ADR 0031).
+ */
+export interface RequestFile {
+  readonly field: string
+  readonly label?: string
+  readonly step: string
+  readonly file: FileValue
+  readonly content: string
+  readonly uploadedAt?: number
+  readonly uploadedBy?: PersonRef
+}
+
 export interface Role {
   readonly key: string
   readonly name: string
@@ -1973,6 +2014,16 @@ export async function listConnectors(): Promise<readonly Connection[]> {
   return (await response.json()) as readonly Connection[]
 }
 
+export async function listFiles(instanceId: string): Promise<RequestFiles> {
+  const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/files`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as RequestFiles
+}
+
 export async function listFlows(): Promise<readonly FlowSummary[]> {
   const url = `${configured().baseUrl}/api/v1/flows`
   const response = await fetch(url, {
@@ -2243,6 +2294,13 @@ export async function readDraft(slug: string): Promise<DraftFlow> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as DraftFlow
+}
+
+export function readFileUrl(instanceId: string, field: string, inline?: boolean): string {
+  const query = new URLSearchParams()
+  if (inline !== undefined) query.set('inline', String(inline))
+  const search = query.size === 0 ? '' : `?${query}`
+  return `${configured().baseUrl}/api/v1/instances/${instanceId}/files/${field}${search}`
 }
 
 export async function readFlow(slug: string, version?: number): Promise<PublishedFlow> {
@@ -2541,6 +2599,25 @@ export async function updateView(viewDraft: ViewDraft, viewId: string): Promise<
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as SavedView
+}
+
+export async function uploadFile(
+  content: Blob,
+  instanceId: string,
+  field: string,
+  name: string
+): Promise<FileValue> {
+  const query = new URLSearchParams()
+  query.set('name', String(name))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/files/${field}${search}`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/octet-stream' },
+    body: content,
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as FileValue
 }
 
 export async function writeDraft(draftWrite: DraftWrite, slug: string): Promise<DraftFlow> {

@@ -4,6 +4,10 @@
 import type { Context } from 'hono'
 import type { Pool } from 'pg'
 import type { Grant } from '../engine/authorize.js'
+import type { FlowDefinition } from '../engine/definition.js'
+import type { ProjectedInstance } from '../engine/instances.js'
+import type { Log } from '../engine/operation.js'
+import type { TargetResolver } from '../engine/routing.js'
 import type { Config } from './config.js'
 import type { Principal } from './db.js'
 
@@ -41,6 +45,12 @@ export type Door = {
   ) => Promise<Response>
   /** A CSV file that is sent while it is read. */
   readonly csv: (c: Context, name: string, lines: AsyncIterable<string>) => Response
+  /** Who the targets of an instance are now, so that a read authorizes with the live groups and teams (AS-4). */
+  readonly resolver: (
+    log: Log,
+    definition: FlowDefinition,
+    instance: ProjectedInstance
+  ) => Promise<TargetResolver>
   /** The JSON object of a body, or undefined. */
   readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
 }

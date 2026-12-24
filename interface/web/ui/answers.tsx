@@ -28,6 +28,8 @@ export function answerWords(value: JsonValue | undefined, control?: Control): st
     return control === 'money' ? moneyValue(value) : value.toLocaleString()
   if (typeof value === 'string') return control === 'yes-no' ? humanize(value) : value
   if (Array.isArray(value)) return value.map((entry) => answerWords(entry as JsonValue)).join(', ')
+  // A file with a content (FM-1): its name says it.
+  if ('sha256' in value && typeof value.name === 'string') return value.name
   return Object.values(value)
     .map((entry) => answerWords(entry as JsonValue))
     .join(', ')
@@ -72,7 +74,7 @@ export function AnswerValue(props: {
       return (
         <span className={css.file}>
           <Icon icon={FileIcon} size="sm" color="secondary" />
-          {String(value)}
+          {answerWords(value, control)}
         </span>
       )
     case 'signature':

@@ -791,7 +791,7 @@ function readBackup(file: string): StoreBackup {
   } catch (error) {
     throw new Error(`cannot read the backup ${file}: ${messageOf(error)}`)
   }
-  if (backup.format !== 1 || !Array.isArray(backup.events)) {
+  if ((backup.format !== 1 && backup.format !== 2) || !Array.isArray(backup.events)) {
     throw new Error(`${file} is not a CoForms backup`)
   }
   return backup

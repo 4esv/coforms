@@ -28,7 +28,8 @@ import { CompletionRefused, resolveCompletion } from '../engine/completions.js'
 import { CONNECTOR_CHANGE_TYPE, ConnectorRefused, changeConnector } from '../engine/connector.js'
 import { decide, STEP_DECIDED } from '../engine/decide.js'
 import { type Target, takeoverIdleMs } from '../engine/definition.js'
-import { publishedByHash } from '../engine/flow.js'
+import { FILE_REDACTED, redactFile, type StoredFile, unknownFiles } from '../engine/files.js'
+import { publishedByHash, publishedFlow } from '../engine/flow.js'
 import { addGrant, flowOwner, GRANT_CHANGE_TYPE, grantsOf, revokeGrant } from '../engine/grants.js'
 import { instanceOf, refreshLive } from '../engine/instances.js'
 import type { ActorId, Log, Operation } from '../engine/operation.js'
@@ -113,6 +114,8 @@ export type IntentContext = {
   readonly defaultUndoHours?: number
   /** Whether this is a demo server, which has no connectors (ID-7). */
   readonly demo?: boolean
+  /** The files that were uploaded for the instance and still have a content (FM-4, ADR 0031). */
+  readonly files?: ReadonlyMap<string, StoredFile>
   /** What the connector reads of the intent's form answered (FM-6). */
   readonly sources?: Sources
   /** The emails of the event that an undo names which went out (A2, SE-1). */
@@ -148,6 +151,7 @@ export const INTENT_TYPES: readonly string[] = [
   TASK_RELEASED,
   TASK_REASSIGNED,
   TASK_REMINDED,
+  FILE_REDACTED,
   TEAM_CHANGE_TYPE,
   CONNECTOR_CHANGE_TYPE,
   COMMENT_ADDED,
@@ -184,6 +188,7 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
   if (type === TASK_RELEASED) return !('holder' in payload)
   if (type === TASK_REASSIGNED) return !('assignees' in payload)
   if (type === TASK_REMINDED) return !('people' in payload)
+  if (type === FILE_REDACTED) return !('file' in payload)
   return !hasEngineTakeoverField(payload)
 }
 
@@ -201,6 +206,17 @@ export function resolveClientOperation(
   const { log, principal, grants } = context
   const actor = principal.id
   try {
+    const unknown = refusedFiles(context, body)
+    if (unknown.length > 0) {
+      return {
+        status: 409,
+        error: 'a file field names a file that the server does not hold (FM-4)',
+        errors: unknown,
+      }
+    }
+    if (body.type === FILE_REDACTED) {
+      return redactOperation(context, body)
+    }
     if (body.type === INSTANCE_STARTED) {
       const payload = isRecord(body.payload) ? body.payload : {}
       const values = isRecord(payload.values) ? payload.values : {}
@@ -346,6 +362,49 @@ export function resolveClientOperation(
     if (refusalStatus(message) === 403) return { status: 403, error: message }
     return { status: 400, error: message }
   }
+}
+
+/** The file values of an intent that nobody uploaded (FM-4, ADR 0031). A start has no upload yet. */
+function refusedFiles(context: IntentContext, body: Record<string, unknown>) {
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const instanceId = stringValue(payload.instanceId)
+  if (instanceId === undefined || !isRecord(payload.values)) return []
+  const { log } = context
+  const instance = instanceOf(log, instanceId)
+  const definition =
+    body.type === INSTANCE_STARTED
+      ? publishedFlow(log, stringValue(payload.flow) ?? '')?.definition
+      : instance === undefined
+        ? undefined
+        : publishedByHash(log, instance.definitionVersion)?.definition
+  if (definition === undefined) return []
+  return unknownFiles(
+    definition,
+    { instanceId, ...(instance?.values === undefined ? {} : { values: instance.values }) },
+    payload.values,
+    context.files ?? new Map()
+  )
+}
+
+/** Take the content of a file away through the engine (D5, ADR 0031). */
+function redactOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const instance = instanceOf(context.log, stringValue(payload.instanceId) ?? '')
+  const field = stringValue(payload.field)
+  if (instance === undefined || field === undefined) {
+    return { status: 400, error: 'a redaction names an instance, a field and a reason (D5)' }
+  }
+  const result = redactFile(
+    instance,
+    field,
+    stringValue(payload.reason) ?? '',
+    context.principal.id,
+    context,
+    { clock: context.now, ids: () => String(body.id) }
+  )
+  return result.accepted
+    ? { operation: result.operation }
+    : { status: result.status, error: result.reason }
 }
 
 /**

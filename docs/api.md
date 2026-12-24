@@ -84,6 +84,7 @@ Every change is one operation that the server appends to the log. `type` names w
 | `step.decided@1` | `instanceId`, `version`, `outcome`, `comment` |
 | `step.sent-back@1` | `instanceId`, `version`, `to`, `comment` |
 | `task.reminded@1` | `instanceId`, `comment` |
+| `file.redacted@1` | `instanceId`, `field`, `reason` |
 
 `step.taken-over@1`, `task.released@1`, `task.reassigned@1`, `event.undone@1`, `comment.added@1` and the others have their payload in [`schemas/events/`](https://github.com/4esv/coforms/tree/main/schemas/events) and in the OpenAPI document. A [connector](connectors.md) and a grant are operations too.
 
@@ -92,6 +93,18 @@ You choose the `id` of the operation. If an answer gets lost, send the same oper
 The answer is the event. A refusal has an `error` with the reason: `400` when the operation cannot be read, `403` when a scope is missing, and `409` when the view is stale or the form is not valid, for example `step request: total must be a number (FM-4)`.
 
 A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000 fields. The time of an operation is never ahead of the server: a later one is recorded as now.
+
+### Attach a file
+
+Upload the bytes for one field, then put the answer into the field like any other value:
+
+```sh
+curl -X POST --data-binary @quote.pdf -H "Authorization: Bearer $TOKEN" \
+  "$SERVER/api/v1/instances/REQ-1042/files/quotations?name=quote.pdf"
+# {"id":"6f1c…","name":"quote.pdf","size":48213,"type":"application/pdf","sha256":"9b1d…"}
+```
+
+Send that object as `values.quotations` of a draft edit, a submit or a completion. The server refuses a file that was not uploaded for this field of this request. `415` says that the type is not taken, and `413` that the file is too large.
 
 ### Many requests at once
 
@@ -129,6 +142,7 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/instances/{id}/timeline?includeChanges=1` | The timeline, with the configuration changes when asked. |
 | `GET /api/v1/instances/{id}/comments` | The conversation the caller may read, and how many comments are new to them. `PUT .../comments/seen` moves their mark. Write one with a `comment.added@1` operation. |
 | `GET /api/v1/instances/{id}/readers` | The people a comment may name. |
+| `GET /api/v1/instances/{id}/files` | The files in the fields that the caller sees. `GET .../files/{field}` answers the content as a download, and with `inline=true` a PDF or an image to show. |
 | `GET /api/v1/instances/{id}/pdf` | The instance as a PDF for the current step. |
 | `GET /api/v1/instances/{id}/mail` | The emails recorded for the instance, with their status. |
 | `POST /api/v1/instances/{id}/mail/{mailId}/resend` | Queues one email again. |

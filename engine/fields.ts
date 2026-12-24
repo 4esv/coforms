@@ -8,6 +8,7 @@
 // comes from the field's option list.
 
 import type { ControlType, Field } from './definition.js'
+import { fileValue } from './files.js'
 import { readMark } from './signature.js'
 
 /** One validation failure: the path of the field and the reason (FM-1, FM-4). */
@@ -95,7 +96,10 @@ function check(
     case 'phone':
       return typeof value === 'string' && PHONE.test(value) ? undefined : 'must be a phone number'
     case 'file':
-      return typeof value === 'string' && value.length > 0 ? undefined : 'must be a file reference'
+      // An older value is a bare name; a value with a content says what the content is (ADR 0031).
+      return (typeof value === 'string' && value.length > 0) || fileValue(value) !== undefined
+        ? undefined
+        : 'must be a file reference'
     case 'user':
       return typeof value === 'string' && value.length > 0 ? undefined : 'must be a principal'
     case 'static':

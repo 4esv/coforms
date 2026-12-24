@@ -4,6 +4,7 @@
 // apostrophe in front, which a spreadsheet hides and shows as text.
 
 import type { JsonValue } from './definition.js'
+import { fileValue } from './files.js'
 import type { Instance } from './instance.js'
 import type { ActorId } from './operation.js'
 import type { StatusContext } from './status.js'
@@ -42,7 +43,7 @@ function csvCell(cell: Cell): string {
  */
 export function valueCell(value: JsonValue | undefined): Cell {
   if (value === undefined || value === null || typeof value !== 'object') return value
-  if (!isList(value)) return recordText(value)
+  if (!isList(value)) return fileValue(value)?.name ?? recordText(value)
   const rows = value.some((entry) => typeof entry === 'object' && entry !== null)
   return value.map(flatText).join(rows ? '\n' : '; ')
 }
@@ -56,7 +57,8 @@ function recordText(record: Readonly<Record<string, JsonValue>>): string {
 function flatText(value: JsonValue): string {
   if (value === null) return ''
   if (typeof value !== 'object') return String(value)
-  return isList(value) ? value.map(flatText).join(', ') : recordText(value)
+  if (isList(value)) return value.map(flatText).join(', ')
+  return fileValue(value)?.name ?? recordText(value)
 }
 
 function isList(value: JsonValue): value is readonly JsonValue[] {

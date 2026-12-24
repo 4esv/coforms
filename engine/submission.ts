@@ -708,7 +708,7 @@ function laterKeys(definition: FlowDefinition): ReadonlySet<string> {
  * step's editable keys, or every field of the form when the step lists none,
  * because the request form is the starter's own.
  */
-function requestEditable(step: FlowStep): readonly string[] {
+export function requestEditable(step: FlowStep): readonly string[] {
   return step.editable ?? fieldsOf(step).map((field) => field.key)
 }
 

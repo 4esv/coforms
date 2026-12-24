@@ -122,6 +122,12 @@ export type DirectoryConfig = {
   readonly syncSeconds: number
 }
 
+/** The files that people attach (FM-1, ADR 0031). */
+export type FilesConfig = {
+  /** The largest file, in megabytes. A proxy in front of the server needs the same limit. */
+  readonly maxMegabytes: number
+}
+
 /**
  * One connector secret (SE-6, SE-7, ADR 0015). A connector on the log names
  * it; the value stays in the configuration. An HTTP secret goes only to
@@ -156,6 +162,7 @@ export type Config = {
   readonly directory: DirectoryConfig
   readonly limits: LimitsConfig
   readonly connectors: ConnectorsConfig
+  readonly files: FilesConfig
   /** `[connectorSecrets.<name>]`, or `COFORMS_CONNECTOR_SECRETS` as JSON. */
   readonly connectorSecrets: Readonly<Record<string, ConnectorSecret>>
   readonly logLevel: string
@@ -208,6 +215,9 @@ export const defaultConfig: Config = {
   connectors: {
     privateHosts: [],
   },
+  files: {
+    maxMegabytes: 20,
+  },
   connectorSecrets: {},
   logLevel: 'info',
 }
@@ -234,6 +244,7 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
   '--smtp-url': ['mail', 'smtpUrl'],
   '--mail-from': ['mail', 'from'],
   '--directory-sync-seconds': ['directory', 'syncSeconds'],
+  '--files-max-megabytes': ['files', 'maxMegabytes'],
 }
 
 /** The environment variables that name a configuration value, and the key they set. */
@@ -265,6 +276,7 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_LIMIT_KEY_TRIES_TOTAL: ['limits', 'keyTriesTotal'],
   COFORMS_TRUSTED_PROXIES: ['limits', 'trustedProxies'],
   COFORMS_CONNECTOR_PRIVATE_HOSTS: ['connectors', 'privateHosts'],
+  COFORMS_FILES_MAX_MEGABYTES: ['files', 'maxMegabytes'],
 }
 
 /** The deprecated OIDC names that an existing Compose file and unit may still carry. */
@@ -318,6 +330,9 @@ type Draft = {
   }
   connectors: {
     privateHosts: readonly string[]
+  }
+  files: {
+    maxMegabytes: number
   }
   connectorSecrets: Record<string, unknown>
 }
@@ -544,6 +559,11 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
     )
   }
 
+  const files = section(values.files)
+  if (files !== undefined) {
+    draft.files.maxMegabytes = numberValue(files.maxMegabytes, draft.files.maxMegabytes)
+  }
+
   // A later source replaces a secret of the same name as a whole, so a header
   // never pairs with the origin of another source.
   Object.assign(draft.connectorSecrets, section(values.connectorSecrets))
@@ -591,6 +611,7 @@ function draftOf(config: Config): Draft {
     directory: { ...config.directory },
     limits: { ...config.limits },
     connectors: { ...config.connectors },
+    files: { ...config.files },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }
@@ -637,6 +658,9 @@ function finalize(draft: Draft): Config {
       trustedProxies: [...draft.limits.trustedProxies],
     },
     connectors: { privateHosts: [...draft.connectors.privateHosts] },
+    files: {
+      maxMegabytes: positiveNumber(draft.files.maxMegabytes, 'files.maxMegabytes'),
+    },
     connectorSecrets: Object.fromEntries(
       Object.entries(draft.connectorSecrets).map(([name, value]) => [name, secretOf(name, value)])
     ),
@@ -721,6 +745,7 @@ function tomlOf(config: Config): Record<string, unknown> {
     directory: { ...config.directory },
     limits: { ...config.limits },
     connectors: { ...config.connectors },
+    files: { ...config.files },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }

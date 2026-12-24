@@ -43,6 +43,7 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 | `COFORMS_SMTP_URL`, `COFORMS_MAIL_FROM` | `smtp://mailpit:1025`, `coforms@localhost` | The mail transport and sender. |
 | `COFORMS_SESSION_IDLE_MINUTES`, `COFORMS_SESSION_ABSOLUTE_HOURS` | `30`, `12` | The browser session limits. |
 | `COFORMS_SESSION_ENCRYPTION_KEY` | written by `coforms init`; a local test key in Compose | A 32-byte key in base64 that seals stored refresh tokens. |
+| `COFORMS_FILES_MAX_MEGABYTES` | `20` | The largest file that a person may attach. A reverse proxy needs the same limit. |
 | `COFORMS_DIRECTORY_SYNC_SECONDS` | `300` | How often the worker synchronizes the accounts with the directory; `0` disables the schedule. |
 | `COFORMS_CONNECTOR_SECRETS` | empty | The connector secrets as JSON. See [Connectors](connectors.md). |
 | `COFORMS_CONNECTOR_PRIVATE_HOSTS` | empty | The private hosts, addresses and ranges that a connector may call, with commas. |
@@ -81,7 +82,7 @@ A command-line flag wins over the environment, which wins over the configuration
 
 ## Behind a reverse proxy
 
-Terminate TLS at the proxy and set `COFORMS_PUBLIC_URL` to the public HTTPS URL; sign-in redirects use it. Forward WebSocket upgrades to `/api/v1/realtime` and do not buffer `/api/v1/realtime/events`, or the interface falls back to polling.
+Terminate TLS at the proxy and set `COFORMS_PUBLIC_URL` to the public HTTPS URL; sign-in redirects use it. Forward WebSocket upgrades to `/api/v1/realtime` and do not buffer `/api/v1/realtime/events`, or the interface falls back to polling. Allow bodies as large as `COFORMS_FILES_MAX_MEGABYTES` (nginx: `client_max_body_size 20m`), or people cannot attach files.
 
 ## Identity
 

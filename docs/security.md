@@ -17,7 +17,7 @@ Browser sessions are server-side, with an idle limit (30 minutes by default) and
 A server with `identity.provider = "demo"` has no real sign-in ([The demo server](demo.md)). Every visitor can act as every demo person, the administrator included. Use it for evaluation only and keep real data out of it.
 
 - The server refuses the demo directory on a database that Keycloak people have used, and refuses Keycloak on a demo database. Nobody can open a real installation this way.
-- A demo takes people with addresses of example domains only, such as `name@example.org`, so nobody can make it write to a stranger. Its log stops at 64 MiB, and the server then refuses writes until the owner starts it again from nothing.
+- A demo takes people with addresses of example domains only, such as `name@example.org`, so nobody can make it write to a stranger. Its log and its files stop at 64 MiB, and the server then refuses writes until the owner starts it again from nothing.
 - `identity.demoKey` keeps strangers out of a public demo. The server compares it in constant time and never logs it, and the cookie holds a proof, not the key. A key in a link still shows in the access log of a reverse proxy, so treat it as a door code and not as a password.
 - A choice of person is a write: the server refuses it from another origin, and a switch needs the CSRF token of the session it ends. Everything after the choice is authorized as in any installation.
 
@@ -47,13 +47,19 @@ Whoever may read a submission reads its comments, except a comment about a field
 
 Every rule and every validation runs again on the server at each submission. A step completion records only the values of the fields the step made editable.
 
-The interface page has a content security policy: it runs the scripts of its own server, talks to no other host and is shown in no frame. A return path after a sign-in never leaves the server, and a body holds at most 1 MiB.
+The interface page has a content security policy: it runs the scripts of its own server, talks to no other host and is shown in no frame. A return path after a sign-in never leaves the server, and a body holds at most 1 MiB, except the upload of a file.
+
+## Files
+
+What a person attaches is untrusted. The server reads the type from the first bytes, takes only a short list of types, and refuses a file whose name says something else. No HTML, SVG, script, program or document with macros is taken. A file is served as a download, with `nosniff`, no cache and a policy that runs no script; only a PDF or an image can be shown in the browser. CoForms does not scan for malware, and it stores a content in the database as it came (ADR 0031).
+
+Whoever reads the field reads the file, and nobody else does: a field that a person may not see answers as if it held none. A client can only put a file into a field that was uploaded for that field of that request.
 
 ## The log
 
 Every change is attributed, versioned and appended to one log in one global order. Nothing is edited in place and nothing is deleted: an undo adds a compensating event. A device without a connection gives a change its own time, so the log also keeps when the server received it (`receivedAt`). The timeline says "made offline" with that time when the two are more than five minutes apart, so nobody can date a decision back unseen. The log is the audit record, and the timeline and the change feed are views of it. Reads of the log are authorized per event: a person reads the events of the instances they may read, the configuration changes of the flows they may follow, and every event with `org.grants`. What an event says is what the person may see of the submission: `org.grants` without `instance.read` shows that a step was completed, and not the values. What somebody typed into a draft and did not send is in the log for them alone.
 
-The one exception the design reserves is **redaction**: a legal deletion is a redaction event that requires `org.redact`, is attributed, and is not reversible. The event type is defined; no command or route issues it yet.
+The one exception the design reserves is **redaction**: a legal deletion is a redaction event that requires `org.redact`, is attributed, and is not reversible. One kind exists: `file.redacted@1` removes the content of an attached file and keeps its name and digest (`coforms instance redact-file`).
 
 ## Signatures
 

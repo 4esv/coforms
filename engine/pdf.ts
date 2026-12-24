@@ -19,6 +19,7 @@
 import PDFDocument from 'pdfkit'
 import { isTsNode, tsNodeText } from './condition.js'
 import type { JsonValue } from './definition.js'
+import { fileValue } from './files.js'
 import type { InstanceView } from './instances.js'
 import { SIGNATURE_BOX, type SignatureView } from './signature.js'
 import type { TimelineEntry } from './timeline.js'
@@ -340,6 +341,10 @@ function valueText(value: JsonValue | undefined): string {
   if (typeof value === 'string') return ascii(value === '' ? '(empty)' : value)
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (Array.isArray(value)) return value.map((entry) => valueText(entry)).join(', ')
+  const file = fileValue(value)
+  if (file !== undefined) {
+    return ascii(`${file.name} (${file.size} bytes, SHA-256 ${file.sha256.slice(0, 16)}...)`)
+  }
   return ascii(JSON.stringify(value))
 }
 

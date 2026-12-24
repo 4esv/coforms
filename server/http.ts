@@ -42,6 +42,7 @@ import { type FlowDefinition, type FlowStep, type JsonValue, parse } from '../en
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
 import { dryRun } from '../engine/dryrun.js'
 import { classifyChange, type DefinitionChange } from '../engine/edit.js'
+import { fileIds } from '../engine/files.js'
 import {
   changeTitle,
   createFlow,
@@ -187,6 +188,7 @@ import {
   useDirectoryPool,
 } from './directory.js'
 import type { Door } from './door.js'
+import { maxFileBytes, mountFiles, readStoredFiles } from './files.js'
 import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
@@ -283,7 +285,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountRequestNumbers(app, pool, async (headers) => {
     return (await authenticateHeaders(headers, pool, config, { touch: false }))?.principal
   })
-  mountGuard(app)
+  mountGuard(app, maxFileBytes(config))
   mountWriteLimit(app, config.limits)
   if (isDemo(config)) {
     useDirectoryPool(config, pool)
@@ -1945,6 +1947,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     apply: (c, principal, intent, before) =>
       serveOperation(c, pool, config, { principal }, intent, before),
     csv: csvFile,
+    resolver: (log, definition, instance) =>
+      resolverForRequest(config, pool, log, definition, instance),
     body: readJsonObject,
   }
   mountSearch(app, door)
@@ -1952,6 +1956,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountViews(app, door)
   mountBulk(app, door)
   mountAdmin(app, door)
+  mountFiles(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 
@@ -2057,6 +2062,11 @@ async function serveOperation(
   const undoes = body.type === EVENT_UNDONE ? Number(payload.eventId) : Number.NaN
   const sentMail = Number.isSafeInteger(undoes) ? await readSentMail(pool, undoes) : []
   const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
+  // What a client puts into a file field is checked against what the store holds (FM-4, ADR 0031).
+  const files =
+    isRecord(payload.values) && fileIds(payload.values).length > 0
+      ? await readStoredFiles(pool, acted[0])
+      : undefined
   // The append lands only on the state the engine decided on (I5, ADR 0017).
   // When another action on the instance landed first, the engine decides
   // again: two decisions on a group step both land, and a second claim is
@@ -2076,6 +2086,7 @@ async function serveOperation(
           demo: isDemo(config),
           sources,
           sentMail,
+          ...(files === undefined ? {} : { files }),
           log: decided,
           principal: auth.principal,
           grants: grantsFor(decided, auth.principal),
