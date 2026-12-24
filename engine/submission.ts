@@ -352,7 +352,7 @@ export function submitInstance(
   // A draft is client state: what the form may not write is dropped, and the
   // rest is checked like the submitted values (FM-3, FM-4).
   const editable = requestEditable(request)
-  const { drafted, data } = draftValues(context.definition, instance.values)
+  const { drafted, data } = draftValues(context.definition, instance.values, instance.captured)
   // A read-only field of the form keeps what the server set on it (FM-6); no
   // client writes one.
   const fixed = Object.fromEntries(
@@ -645,11 +645,14 @@ function writable<Value>(
 /**
  * What a submit keeps of a draft (FM-3): the values of the request form's
  * fields, and data that no step declares as a field, for the conditions that
- * read it. A field of a later step is in neither.
+ * read it. After a send back `data` also has what the later steps captured
+ * (FM-7), so nobody types an answer again. A value of a later step that only
+ * the draft carries is in neither.
  */
 export function draftValues(
   definition: FlowDefinition,
-  held: Readonly<Record<string, JsonValue>> | undefined
+  held: Readonly<Record<string, JsonValue>> | undefined,
+  captured: Readonly<Record<string, JsonValue>> | undefined
 ): {
   readonly drafted: Readonly<Record<string, JsonValue>>
   readonly data: Readonly<Record<string, JsonValue>>
@@ -661,7 +664,10 @@ export function draftValues(
   const entries = Object.entries(held ?? {})
   return {
     drafted: Object.fromEntries(entries.filter(([key]) => form.has(key))),
-    data: Object.fromEntries(entries.filter(([key]) => !declared.has(key))),
+    data: Object.fromEntries([
+      ...entries.filter(([key]) => !declared.has(key)),
+      ...Object.entries(captured ?? {}).filter(([key]) => declared.has(key) && !form.has(key)),
+    ]),
   }
 }
 

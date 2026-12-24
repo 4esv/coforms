@@ -347,6 +347,7 @@ export function closeStep(
     ...closeRound(instance, step, last),
     // The captured values stay with the instance, as the log's fold keeps them (FM-7).
     values: merged,
+    ...withCaptured(instance, captured),
     holder: undefined,
     currentStep: next?.key,
     done: next === undefined,
@@ -397,6 +398,15 @@ export function closeStep(
       ? createOperation(STEP_COMPLETED, change, deps, actor)
       : createOutboxOperation(STEP_COMPLETED, change, outbox, deps, actor)
   return { instance: completed, operation }
+}
+
+/** What the completed steps captured so far, with what one more captured (FM-7). */
+export function withCaptured(
+  instance: Instance,
+  captured: Readonly<Record<string, JsonValue>> | undefined
+): Pick<Instance, 'captured'> {
+  if (captured === undefined || Object.keys(captured).length === 0) return {}
+  return { captured: { ...instance.captured, ...captured } }
 }
 
 /**

@@ -218,7 +218,9 @@ export function resolveClientOperation(
       const published =
         instance === undefined ? undefined : publishedByHash(log, instance.definitionVersion)
       const held =
-        published === undefined ? undefined : draftValues(published.definition, instance?.values)
+        published === undefined
+          ? undefined
+          : draftValues(published.definition, instance?.values, instance?.captured)
       const values = {
         ...held?.data,
         ...held?.drafted,
