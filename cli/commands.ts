@@ -28,7 +28,7 @@ import type { RunSources } from '../engine/run.js'
 import { versionDiff } from '../engine/version.js'
 import { runFlow } from '../engine/workflow.js'
 import { bootstrap } from '../server/bootstrap.js'
-import { configPath, issuerUrl, loadConfig, writeConfig } from '../server/config.js'
+import { configPath, loadConfig, writeConfig } from '../server/config.js'
 import { newEncryptionKey, validEncryptionKey } from '../server/crypto.js'
 import {
   createDatabaseIfMissing,
@@ -40,8 +40,8 @@ import {
   runMigrations,
   type StoreBackup,
 } from '../server/db.js'
+import { checkIdentityProvider } from '../server/directory.js'
 import { serveHttp } from '../server/http.js'
-import { oidcConfiguration } from '../server/keycloak.js'
 import { checkMail } from '../server/mail.js'
 import { clearDemo, seedDemo } from '../server/seed.js'
 import { syncDirectory } from '../server/sync.js'
@@ -744,8 +744,11 @@ async function commandDoctor(args: Args, json: boolean): Promise<number> {
   }
 
   try {
-    await oidcConfiguration(config)
-    checks.push({ name: 'identity provider', ok: true, detail: issuerUrl(config) })
+    checks.push({
+      name: 'identity provider',
+      ok: true,
+      detail: await checkIdentityProvider(config),
+    })
   } catch (error) {
     checks.push({ name: 'identity provider', ok: false, detail: messageOf(error) })
   }

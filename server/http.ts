@@ -105,22 +105,20 @@ import {
   upsertBearerSession,
   upsertPrincipal,
 } from './db.js'
-import { newOperationId } from './ids.js'
-import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import {
+  checkIdentityProvider,
   createDirectoryUser,
   DirectoryUserExistsError,
   directoryGroupMembers,
   directoryUser,
   disableDirectoryUser,
-  endIdpSession,
   listDirectoryGroups,
   listDirectoryUsers,
-  oidcConfiguration,
-  principalFromToken,
   signInGroups,
-  tokenExpiry,
-} from './keycloak.js'
+} from './directory.js'
+import { newOperationId } from './ids.js'
+import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
+import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { templateCatalog } from './mail.js'
 import { attachRealtime, createHub, followLog, type Hub, type Scope } from './realtime.js'
 import { mountInterface } from './static.js'
@@ -257,7 +255,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.get('/readyz', async (c) => {
     try {
       await pool.query('select 1')
-      await oidcConfiguration(config)
+      await checkIdentityProvider(config)
       return c.json({ status: 'ready' })
     } catch (error) {
       return c.json({ status: 'not ready', error: messageOf(error) }, 503)
