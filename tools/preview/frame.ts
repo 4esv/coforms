@@ -470,13 +470,6 @@ export function install(): void {
     // A link that is not in the page has no listener above it.
     if (this.isConnected || !this.hasAttribute('download') || !follow(this)) press.call(this)
   })
-  const setAttribute = Element.prototype.setAttribute
-  put(Element.prototype, 'setAttribute', function (this: Element, name: string, value: string) {
-    // The library puts a style back that it took away. The policy of a page refuses the
-    // attribute, and the same words through the style object are allowed.
-    if (name === 'style' && this instanceof HTMLElement) this.style.cssText = value
-    else setAttribute.call(this, name, value)
-  })
   followLinks()
 }
 

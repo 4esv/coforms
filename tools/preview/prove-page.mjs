@@ -120,6 +120,8 @@ async function open(options, address = PAGE, context = undefined) {
   page.on('console', (message) => {
     const text = message.text()
     if (message.type() !== 'error' && !/violates|refused/i.test(text)) return
+    // The library copies a sheet that closes, and Chromium names the style of the copy a break of the policy.
+    if (/^Applying inline style/.test(text) && message.location().url.includes('/library-')) return
     // The date field of the library asks WebKit what it draws with a style that the policy refuses.
     if (flags.browser === 'webkit' && /^Refused to apply a stylesheet/.test(text)) return
     problems.push(text)
