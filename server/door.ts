@@ -39,6 +39,8 @@ export type Door = {
     intent: Record<string, unknown>,
     before?: Record<string, unknown>
   ) => Promise<Response>
+  /** A CSV file that is sent while it is read. */
+  readonly csv: (c: Context, name: string, lines: AsyncIterable<string>) => Response
   /** The JSON object of a body, or undefined. */
   readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
 }

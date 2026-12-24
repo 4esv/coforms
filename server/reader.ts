@@ -4,7 +4,10 @@
 
 import type { Grant } from '../engine/authorize.js'
 import type { Target } from '../engine/definition.js'
-import type { Log } from '../engine/operation.js'
+import { publishedByHash } from '../engine/flow.js'
+import { refreshLive } from '../engine/instances.js'
+import type { Event, Log } from '../engine/operation.js'
+import { readerOfEvents } from '../engine/readable.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { teamsOf } from '../engine/teams.js'
 import type { Principal } from './db.js'
@@ -24,6 +27,14 @@ export function readerOf(principal: Principal, log: Log): Reader {
     grants: grantsFor(log, principal),
     resolve: readerResolver(principal, teamResolver(log)),
   }
+}
+
+/** The events as one reader may read them (ADR 0021), with the live targets of now (AS-4). */
+export function eventsFor(reader: Reader, log: Log): (event: Event) => Event | undefined {
+  return readerOfEvents(reader.id, log, reader.grants, (instance) => {
+    const definition = publishedByHash(log, instance.definitionVersion)?.definition
+    return definition === undefined ? instance : refreshLive(instance, reader.resolve, definition)
+  })
 }
 
 /**

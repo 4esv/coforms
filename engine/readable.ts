@@ -69,6 +69,20 @@ export function readableEvents(
   grants: readonly Grant[],
   refresh: (instance: ProjectedInstance) => ProjectedInstance = (instance) => instance
 ): readonly Event[] {
+  const shown = readerOfEvents(actor, log, grants, refresh)
+  return events.flatMap((event) => shown(event) ?? [])
+}
+
+/**
+ * The same for one event at a time, for a caller that reads a few of many: the
+ * event as the person may read it, or undefined when it is absent for them.
+ */
+export function readerOfEvents(
+  actor: ActorId,
+  log: Log,
+  grants: readonly Grant[],
+  refresh: (instance: ProjectedInstance) => ProjectedInstance = (instance) => instance
+): (event: Event) => Event | undefined {
   const known = new Map<string, Rights>()
   const rightsOn = (id: string): Rights => {
     let rights = known.get(id)
@@ -78,14 +92,14 @@ export function readableEvents(
     }
     return rights
   }
-  return events.flatMap((event) => {
+  return (event) => {
     const { instanceId } = event.payload
-    if (typeof instanceId !== 'string') return [event]
+    if (typeof instanceId !== 'string') return event
     const rights = rightsOn(instanceId)
-    if (isAbsent(event, actor, rights)) return []
+    if (isAbsent(event, actor, rights)) return undefined
     const payload = shownPayload(event, rights)
-    return [payload === event.payload ? event : { ...event, payload }]
-  })
+    return payload === event.payload ? event : { ...event, payload }
+  }
 }
 
 function rightsOf(

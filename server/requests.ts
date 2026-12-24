@@ -9,7 +9,6 @@
 
 import type { Hono } from 'hono'
 import type { Pool } from 'pg'
-import type { BoardInstance } from '../engine/board.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
 import { exportedValues } from '../engine/export.js'
 import type { Assignee, Instance } from '../engine/instance.js'

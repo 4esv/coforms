@@ -24,13 +24,11 @@ import {
   SETTING_CHANGE_TYPE,
 } from '../engine/notifications.js'
 import type { Event, Log } from '../engine/operation.js'
-import { readableEvents } from '../engine/readable.js'
-import { refreshLiveTargets } from '../engine/resolve.js'
 import { INSTANCE_STARTED } from '../engine/submission.js'
 import { appendOperation, type Principal, readEventsOfTypes, readHead, readLog } from './db.js'
 import type { Door } from './door.js'
 import { newOperationId } from './ids.js'
-import { readerOf } from './reader.js'
+import { eventsFor, readerOf } from './reader.js'
 import { type RequestIndex, readRequests } from './requests.js'
 
 const DEFAULT_LIMIT = 30
@@ -142,20 +140,9 @@ async function readFor(pool: Pool, reader: Principal): Promise<Read> {
   )
   // What an event says to this person needs more than the request (ADR 0021): a
   // comment may be for the people who decide, or about a field they do not see.
-  const events = new Map(
-    readableEvents(
-      wanted.map((one) => one.event),
-      reader.id,
-      log,
-      self.grants,
-      (instance) => ({
-        ...instance,
-        assignees: refreshLiveTargets(instance.assignees, self.resolve),
-      })
-    ).map((event) => [event.seq, event])
-  )
+  const shownEvent = eventsFor(self, log)
   const items = wanted.flatMap((one): readonly Notification[] => {
-    const event = events.get(one.event.seq)
+    const event = shownEvent(one.event)
     if (event === undefined) return []
     const note = event.payload.comment
     return one.comment === undefined && typeof note === 'string' && note !== ''
