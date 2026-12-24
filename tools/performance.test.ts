@@ -226,7 +226,7 @@ test('VT-9 a period holds what started, finished or ended inside it', () => {
   expect(read.finding, 'two are too few for a typical time').toBeUndefined()
 })
 
-test('VT-4 a draft counts nowhere, and a person has open tasks but no speed', () => {
+test('VT-4 a draft counts nowhere, one that came back counts as sent, and a person has open tasks but no speed', () => {
   const draft = { definition, stays: [], row: row('x', { state: 'draft', submittedAt: MONDAY }) }
   const open = (id: string, over: Partial<BoardRow>): Performed => ({
     definition,
@@ -240,11 +240,12 @@ test('VT-4 a draft counts nowhere, and a person has open tasks but no speed', ()
       open('y', { holder: 'okafor', state: 'in-progress', overdue: true }),
       open('z', { assignees: ['ana', 'okafor'] }),
       open('w', { state: 'withdrawn', doneAt: MONDAY + HOUR }),
+      open('v', { state: 'draft', revisions: 1 }),
     ],
     PERIOD
   )
-  expect(read.totals).toMatchObject({ started: 3, open: 2, withdrawn: 1, finished: 0 })
-  expect(read.weeks[0]).toMatchObject({ started: 3, finished: 0, ended: 1 })
+  expect(read.totals).toMatchObject({ started: 4, open: 2, withdrawn: 1, finished: 0 })
+  expect(read.weeks[0]).toMatchObject({ started: 4, finished: 0, ended: 1 })
   expect(read.steps[1]).toMatchObject({ open: 2, overdue: 1, passes: 0, time: { count: 0 } })
   expect(read.people).toEqual([
     { id: 'ana', holds: 0, mayTake: 1 },

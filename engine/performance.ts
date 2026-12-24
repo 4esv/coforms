@@ -6,7 +6,7 @@
 // only the number of tasks open with them now, and never a speed.
 
 import type { BoardRow } from './board.js'
-import { matchesFilter, median } from './board.js'
+import { isReturned, matchesFilter, median } from './board.js'
 import type { FlowDefinition } from './definition.js'
 import type { ActorId } from './operation.js'
 import type { Stay } from './stays.js'
@@ -107,14 +107,16 @@ export type FlowPerformance = Period & {
 /**
  * The performance of one flow in a period (VT-9). `definition` is the newest
  * published version. A submission counts as started when it was first sent, and
- * a pass counts in the period that it finished in. A draft counts nowhere (VT-4).
+ * a pass counts in the period that it finished in. A draft that nobody sent counts
+ * nowhere (VT-4).
  */
 export function flowPerformance(
   definition: FlowDefinition,
   submissions: readonly Performed[],
   period: Period
 ): FlowPerformance {
-  const sent = submissions.filter(({ row }) => matchesFilter(row, undefined))
+  // One that came back to its starter was sent all the same.
+  const sent = submissions.filter(({ row }) => matchesFilter(row, undefined) || isReturned(row))
   const rows = sent.map(({ row }) => row)
   const within = (at: number | undefined): at is number =>
     at !== undefined && at >= period.from && at < period.to

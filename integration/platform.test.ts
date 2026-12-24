@@ -220,7 +220,7 @@ test('VT-11 I8 a person is told what concerns them, and reads it once', async ()
     {
       kind: 'assigned',
       read: false,
-      request: { subject: 'Tromso' },
+      request: { subject: 'Travel: Tromso, Leeds' },
       actor: { displayName: 'Christopher Dunn' },
     },
   ])
