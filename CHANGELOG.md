@@ -31,12 +31,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - A Home page: what needs you now, what you started with one small sheet per step, and your drafts. A form names its steps and who they are for before you fill it in, and the button that sends it names the next step (#290, VT-1, VT-2, S06, A4).
 - A demo server shows a "Demo" strip on every page and a switch that makes you another person on the page you are on (#290, ID-7).
+- Two people shape one form together: the builder shows the flow as a row of step sheets over the form of the chosen step, edits save by themselves, another person's edits appear at once with their name, and a place both changed differently shows both values and a choice (#294, DF-3, S03, A1, A4).
+- The builder shows where each person is: their avatar leads to them, the field or step they are in carries their name, and wide screens show their pointer. The realtime protocol gains the ephemeral `pointer` message in version 1 (#294, RT-2, I8, DX-2).
+- Undo and redo of one's own edits in the builder, and edits made without a connection that stay on the device and merge in later (#294, DF-3, I15).
+- A new form starts blank or from a shape: request and approve, request, review and approve, or a report (#294, DF-1, S01).
+- A step's settings say who must decide: the first person, everyone, or a number of people (#294, AS-7).
 
 ### Changed
 
 - The interface is designed for a phone first: Home, Forms, Submissions, People and Activity in a bar at the bottom, or at the side on a wide screen, and a move between pages does not load the document again. Users, groups and teams are tabs of People; the change feed, the Unroutable queue and the email templates are tabs of Activity, shown to those whose grants open them (#290, RT-1, I8, A9).
 - A submission shows its number and its route as a set of sheets, one colour for each step: who acted, when, what they chose, who the open step waits for, and the form of the open step on its sheet (#290, VT-2, VT-3, VT-5, S14).
 - The page of a form starts a new submission after the last one went out, instead of showing the one already sent (#290, RT-4, S06).
+- Publishing first says what changes for the people who fill in the form, and offers the permissions that the people named in the steps still need (#294, DF-2, DF-6, AC-4).
+- A page whose live connection dropped returns to live when the server answers again, without a reload (#294, RT-1).
+
+### Fixed
+
+- A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
 
 ## [0.1.0] - 2026-12-23
 
