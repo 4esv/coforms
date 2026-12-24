@@ -29,6 +29,7 @@ export const EMAIL_KINDS = [
   'sent back',
   'unroutable',
   'ended',
+  'completed',
 ] as const
 export type EmailKind = (typeof EMAIL_KINDS)[number]
 

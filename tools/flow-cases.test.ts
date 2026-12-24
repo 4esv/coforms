@@ -71,7 +71,11 @@ test('DX-6 a case that holds has no mismatch', () => {
         who: { manager: ['ben'], finance: ['bea'] },
         outcomes: { manager: ['send_back', 'approve'] },
         fields: { request: { quote: 'required', 'section:cost': 'shown' } },
-        emails: [{ to: 'bea' }, { to: 'ben', step: 'manager', kind: 'assigned' }],
+        emails: [
+          { to: 'bea' },
+          { to: 'ben', step: 'manager', kind: 'assigned' },
+          { to: 'ana', kind: 'completed' },
+        ],
         done: true,
       },
       {

@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { expect, test } from 'vitest'
-import { claim, complete, ENDED_NOTIFICATION, STEP_COMPLETED } from '../engine/action.js'
+import {
+  COMPLETED_NOTIFICATION,
+  claim,
+  complete,
+  ENDED_NOTIFICATION,
+  STEP_COMPLETED,
+} from '../engine/action.js'
 import { apply, emptyState, type State } from '../engine/apply.js'
 import type { Grant } from '../engine/authorize.js'
 import { type BoardInstance, boardRow, countRows, flowBoard } from '../engine/board.js'
@@ -288,6 +294,47 @@ test('ADR 0018: an end closes the instance at once with its result, who and why 
   expect(mail.subject).toBe('Your request was rejected: Purchase')
   expect(mail.text).toContain('Lee Okafor rejected Purchase at the Finance step.')
   expect(mail.text).toContain('Over budget')
+})
+
+test('SE-2: the starter hears that the last step is done, and what was said', () => {
+  const run = new Run(flowOf())
+  for (const step of ['lead', 'finance', 'legal']) {
+    const { event } = run.choose('approve')
+    const effects = (event === undefined ? [] : outboxOfEvent(event)).map(
+      (entry) => entry.operation
+    )
+    expect(effects, step).not.toContain(COMPLETED_NOTIFICATION)
+  }
+  const { event } = run.choose('approve', 'Filed under 2027')
+  const payload = {
+    to: SAM,
+    step: 'record',
+    outcome: 'approve',
+    actor: LEE,
+    comment: 'Filed under 2027',
+  }
+  if (event === undefined) throw new Error('the engine refused')
+  expect(outboxOfEvent(event)).toMatchObject([{ operation: COMPLETED_NOTIFICATION, payload }])
+  const entry = { id: 'm', effect: COMPLETED_NOTIFICATION, payload, recipient: 's@x.test' }
+  const facts = { form: 'Purchase', actor: 'Lee Okafor' }
+  const mail = renderMail({ ...entry, facts }, 'https://forms.test')
+  expect(mail.subject).toBe('Your request is complete: Purchase')
+  expect(mail.text).toContain('Purchase is complete. Lee Okafor finished the last step, Record.')
+  expect(mail.text).toContain('> Filed under 2027')
+  expect(mail.text).toContain('Answer: Approve')
+})
+
+test('SE-2: a starter who does the last step alone gets no message about it', () => {
+  const back = { targets: [{ starter: 'starter' }] }
+  const run = new Run(flowOf({ record: back }))
+  for (let step = 0; step < 3; step += 1) run.choose('approve')
+  run.add(claim(run.instance, SAM, run.version, run.deps()).operation)
+  const { instance, context, version } = run
+  const event = run.add(
+    complete(instance, SAM, 'approve', {}, version, context, run.deps()).operation
+  )
+  expect(run.instance.done).toBe(true)
+  expect(event === undefined ? undefined : outboxOfEvent(event)).toEqual([])
 })
 
 test('ADR 0018: a rejection needs no answers, and the values it carries are still checked (FM-4)', () => {

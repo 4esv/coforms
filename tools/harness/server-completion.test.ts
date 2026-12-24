@@ -193,6 +193,14 @@ test('#191 a completion intent resolves to the engine operation and keeps the cl
       // step is the last, so the instance is done and nothing was skipped.
       done: true,
       skipped: [],
+      // The starter hears that the last step is done (SE-2).
+      outbox: [
+        {
+          operation: 'send-completed',
+          target: 'connector-smtp',
+          payload: { to: SAM, step: 'review', outcome: 'approve', actor: OKAFOR },
+        },
+      ],
     })
     expect(api.state().log).toHaveLength(before + 1)
     expect(api.state().log.at(-1)?.operationId).toBe('complete-1')

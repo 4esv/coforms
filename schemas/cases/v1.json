@@ -83,7 +83,15 @@
         "to": { "type": "string" },
         "step": { "type": "string" },
         "kind": {
-          "enum": ["assigned", "reminder", "escalation", "sent back", "unroutable", "ended"]
+          "enum": [
+            "assigned",
+            "reminder",
+            "escalation",
+            "sent back",
+            "unroutable",
+            "ended",
+            "completed"
+          ]
         }
       }
     },
