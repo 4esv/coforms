@@ -120,6 +120,16 @@ test('#291 a demo with a key names nobody before the key, and sends the visitor 
   )
   const options = await app.request('/api/v1/auth/options')
   expect(await options.json()).toEqual({ provider: 'demo', organization: '', needsKey: true })
+  const give = (key: string) =>
+    app.request('/api/v1/auth/demo/key', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key }),
+    })
+  expect((await give('guess')).status).toBe(403)
+  const right = await give('sesame')
+  expect(right.status).toBe(204)
+  expect(right.headers.get('set-cookie')).not.toContain('sesame')
   const wrong = await app.request('/api/v1/auth/login?returnTo=/requests&key=guess')
   expect(wrong.status).toBe(303)
   expect(wrong.headers.get('location')).toBe('/sign-in?returnTo=%2Frequests&problem=key')

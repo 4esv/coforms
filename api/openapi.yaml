@@ -1552,6 +1552,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/demo/key:
+    post:
+      operationId: giveDemoKey
+      summary: Give the key of a demo server
+      description: >-
+        Checks the demo key before a person is chosen (ID-7) and keeps a proof
+        of it in a cookie, never the key. A request from another origin is
+        refused.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoKey'
+      responses:
+        '204':
+          description: The key is right, and the cookie is set.
+        '403':
+          description: The key is missing or wrong, or the request comes from another origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The server does not use the demo directory.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/auth/logout:
     post:
       operationId: logout
@@ -4828,6 +4858,13 @@ components:
         title:
           type: string
           description: The job title, when the directory holds one.
+    DemoKey:
+      type: object
+      description: The key of a demo server (ID-7).
+      required: [key]
+      properties:
+        key:
+          type: string
     SignInOptions:
       type: object
       description: >-

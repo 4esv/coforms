@@ -404,6 +404,7 @@ function ResultBar(props: {
   readonly onClose: () => void
 }): ReactNode {
   const { result } = props
+  const phone = usePhone()
   return (
     <div role="status" className={result === undefined ? undefined : css.result} data-result="">
       {result === undefined ? null : (
@@ -417,7 +418,7 @@ function ResultBar(props: {
               label="Undo"
               size="sm"
               data-undo-decision=""
-              endContent={<Kbd keys="u" />}
+              {...(phone ? {} : { endContent: <Kbd keys="u" /> })}
               onClick={() => void result.undo?.()}
             />
           )}

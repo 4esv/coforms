@@ -822,6 +822,13 @@ export interface DemoPerson {
 }
 
 /**
+ * The key of a demo server (ID-7).
+ */
+export interface DemoKey {
+  readonly key: string
+}
+
+/**
  * How a person signs in, for the page before a session (ID-2, ID-7).
  */
 export interface SignInOptions {
@@ -1807,6 +1814,16 @@ export function exportInstancesUrl(
   if (q !== undefined) query.set('q', String(q))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/instances/export.csv${search}`
+}
+
+export async function giveDemoKey(demoKey: DemoKey): Promise<void> {
+  const url = `${configured().baseUrl}/api/v1/auth/demo/key`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(demoKey),
+  })
+  if (![204].includes(response.status)) throw await refusal(response)
 }
 
 export function instancePdfUrl(instanceId: string, step?: string): string {

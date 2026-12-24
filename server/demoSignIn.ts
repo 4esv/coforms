@@ -200,6 +200,20 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
     isDemo(config) ? c.json({ error: 'not found' }, 404) : next()
   )
 
+  // The key alone, before anybody is chosen: the cookie keeps its proof.
+  app.post('/api/v1/auth/demo/key', async (c) => {
+    if (!isDemo(config)) return c.json({ error: 'not found' }, 404)
+    if (!sameOrigin(c.req.raw.headers, config.publicUrl)) {
+      return c.json({ error: 'the request comes from another origin' }, 403)
+    }
+    const { key } = await readBody(c, false)
+    if (key === undefined || !keyOk(c, key)) {
+      return c.json({ error: 'the demo key is missing or wrong', code: 'demo-key' }, 403)
+    }
+    keepKey(c)
+    return c.body(null, 204)
+  })
+
   app.post('/api/v1/auth/demo', async (c) => {
     if (!isDemo(config)) return c.json({ error: 'not found' }, 404)
     if (!sameOrigin(c.req.raw.headers, config.publicUrl)) {

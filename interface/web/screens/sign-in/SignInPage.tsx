@@ -5,10 +5,11 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 import { openSync } from '../../../app/sync.js'
 import {
   chooseDemoPerson,
+  giveDemoKey,
   loginUrl,
   readSession,
   readSignInOptions,
@@ -77,7 +78,7 @@ export function SignInPage(): ReactNode {
   }
   const { options, current } = answer.data
   const { organization } = options
-  if (options.needsKey === true) return <Key returnTo={returnTo} wrong={problem === 'key'} />
+  if (options.needsKey === true) return <Key wrong={problem === 'key'} onOpen={answer.reload} />
   if (options.people !== undefined) {
     return (
       <PeopleToChoose
@@ -136,43 +137,52 @@ export function SignInPage(): ReactNode {
   )
 }
 
-/** The key of a protected demo. A form post keeps it out of the address and the history. */
-function Key(props: { readonly returnTo: string; readonly wrong: boolean }): ReactNode {
+/** The key of a protected demo, before anybody is named. */
+function Key(props: { readonly wrong: boolean; readonly onOpen: () => Promise<unknown> }) {
   const [key, setKey] = useState('')
   const [sending, setSending] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  useEffect(() => input.current?.focus(), [])
+  const [refused, setRefused] = useState(
+    props.wrong ? 'The key of this link is not right. Enter it here.' : undefined
+  )
+  const send = async (event: FormEvent): Promise<void> => {
+    event.preventDefault()
+    if (key === '' || sending) return
+    setSending(true)
+    try {
+      await giveDemoKey({ key })
+      await props.onOpen()
+    } catch (error: unknown) {
+      const problem = problemOf(error)
+      setRefused(
+        problem.kind === 'no-access'
+          ? 'This key is not right. Check it, or ask who invited you.'
+          : problem.message
+      )
+      setSending(false)
+    }
+  }
   return (
     <Standalone
       title="Enter the access key"
       description="This demo is protected. The key is in the message that invited you."
     >
-      <form
-        className={css.form}
-        method="post"
-        action="/api/v1/auth/demo"
-        onSubmit={() => setSending(true)}
-      >
-        <input type="hidden" name="returnTo" value={props.returnTo} />
+      <form className={css.form} onSubmit={(event) => void send(event)}>
         <TextInput
-          ref={input}
           label="Access key"
           type="password"
-          htmlName="key"
           autoComplete="off"
+          hasAutoFocus
           isRequired
           size="lg"
           width="100%"
           value={key}
-          onChange={setKey}
-          {...(props.wrong && key === ''
-            ? {
-                status: {
-                  type: 'error' as const,
-                  message: 'This key is not right. Check it, or ask who invited you.',
-                },
-              }
-            : {})}
+          onChange={(text) => {
+            setKey(text)
+            setRefused(undefined)
+          }}
+          {...(refused === undefined
+            ? {}
+            : { status: { type: 'error' as const, message: refused } })}
         />
         <Button
           type="submit"
@@ -180,7 +190,6 @@ function Key(props: { readonly returnTo: string; readonly wrong: boolean }): Rea
           variant="primary"
           size="lg"
           width="100%"
-          isDisabled={key === ''}
           isLoading={sending}
         />
       </form>
