@@ -24,6 +24,8 @@ export interface Row {
   readonly steps: readonly RowStep[]
   readonly holder?: Person
   readonly assignees?: readonly Person[]
+  /** How many people may act; more than `assignees` names when the list is long. */
+  readonly assigneeCount?: number
   readonly stepSince?: number
   readonly submittedAt?: number
   readonly dueAt?: number

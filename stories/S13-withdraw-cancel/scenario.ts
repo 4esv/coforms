@@ -327,6 +327,8 @@ export const guiGolden = scenario({
     {
       instance: INSTANCE_ID,
       actions: [
+        { click: '[data-more]' },
+        { click: '[data-open="withdraw"]' },
         { type: { selector: '[data-withdraw-reason]', text: WITHDRAW_REASON } },
         { click: '[data-withdraw]' },
         {
@@ -344,7 +346,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'Step 4 of 4: registrar is opened, in progress by user:ana.',
+            text: 'user:ana is working on it. Step 4 of 4: Registrar.',
           },
         },
       ],
@@ -352,6 +354,8 @@ export const guiGolden = scenario({
     {
       instance: INSTANCE_ID,
       actions: [
+        { click: '[data-more]' },
+        { click: '[data-open="cancel"]' },
         { type: { selector: '[data-cancel-reason]', text: CANCEL_REASON } },
         { click: '[data-cancel]' },
         {
@@ -369,7 +373,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'Step 4 of 4: registrar is opened, in progress by user:ana.',
+            text: 'user:ana is working on it. Step 4 of 4: Registrar.',
           },
         },
       ],

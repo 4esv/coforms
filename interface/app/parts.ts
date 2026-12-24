@@ -2,7 +2,7 @@
 // form as a strip of sheets, and the progress of a submission as a row of
 // small ones. Each step keeps its sheet colour in all of them.
 
-import { humanize, type RouteStep, trackerLabel } from './format.js'
+import { exactTime, humanize, type RouteStep, trackerLabel } from './format.js'
 import type { RowStep } from './rows.js'
 import { type Child, h, icon, ply } from './ui.js'
 
@@ -14,6 +14,30 @@ export function pageHead(title: string, ...actions: Child[]): HTMLElement {
     h('h1', null, title),
     h('div', { class: 'page-actions' }, actions)
   )
+}
+
+/**
+ * A time in short words. The exact one, in the reader's zone, is its tooltip,
+ * and a tap shows it in place where there is no pointer to hover with (VT-2).
+ */
+export function when(
+  at: number,
+  text: string,
+  name = 'muted',
+  dataset: Readonly<Record<string, string>> = {}
+): HTMLTimeElement {
+  const exact = exactTime(at)
+  const element = h(
+    'time',
+    { class: name, dateTime: new Date(at).toISOString(), title: exact, dataset },
+    text
+  )
+  element.addEventListener('click', (event) => {
+    if (element.closest('a, summary') !== null) return
+    event.preventDefault()
+    element.textContent = element.textContent === text ? `${text}, ${exact}` : text
+  })
+  return element
 }
 
 /** The progress of a submission: one small sheet per step. */
@@ -38,7 +62,7 @@ export function stepTag(key: string, index: number): HTMLElement {
 export function routeStrip(route: readonly RouteStep[], detail = false): HTMLElement {
   return h(
     'ol',
-    { class: `route${detail ? ' route-detail' : ''}` },
+    { class: `route-strip${detail ? ' route-detail' : ''}` },
     route.map((step, index) =>
       h(
         'li',
@@ -49,7 +73,7 @@ export function routeStrip(route: readonly RouteStep[], detail = false): HTMLEle
               'span',
               { class: 'route-who' },
               index === 0 ? 'You fill this in' : step.targets.join(', '),
-              step.conditional ? ' (only when its condition applies)' : null
+              step.conditional ? ', when its condition applies' : null
             )
           : null
       )

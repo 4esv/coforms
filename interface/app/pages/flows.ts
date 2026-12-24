@@ -60,11 +60,14 @@ export async function render(ctx: PageContext): Promise<void> {
       const address = encodeURIComponent(flow.slug)
       return h(
         'li',
-        { class: 'flow', dataset: { flow: flow.slug } },
+        { class: 'form-row', dataset: { flow: flow.slug } },
         h(
           'div',
           { class: 'flow-head' },
           h('h2', null, flow.title ?? flow.slug),
+          // The address matters to the people who build the form, not to the
+          // ones who fill it in.
+          editable ? h('code', { class: 'muted flow-slug' }, flow.slug) : null,
           published ? null : chip('Not published', 'warn')
         ),
         route.length === 0 ? null : routeStrip(route),
@@ -72,16 +75,20 @@ export async function render(ctx: PageContext): Promise<void> {
           'div',
           { class: 'flow-actions' },
           published
-            ? linkButton({ label: 'Start', href: `/?flow=${address}`, kind: 'primary' })
+            ? linkButton({
+                label: 'Fill in',
+                href: `/?flow=${address}`,
+                kind: 'primary',
+              })
             : null,
           editable
             ? linkButton({
-                label: 'Open builder',
+                label: 'Edit the form',
                 href: `/?flow=${address}&builder=1`,
                 icon: 'edit',
+                kind: 'quiet',
               })
-            : null,
-          h('code', { class: 'muted flow-slug' }, flow.slug)
+            : null
         )
       )
     })

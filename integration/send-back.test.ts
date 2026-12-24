@@ -215,9 +215,9 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
   await okaforPage.waitForFunction(
     () => document.querySelector('.status')?.textContent === 'Claimed'
   )
-  await okaforPage.locator('[data-send-back]').waitFor({ timeout: 30_000 })
+  await okaforPage.locator('[data-open="send-back"]').click({ timeout: 30_000 })
   const offered = await okaforPage.locator('[data-send-back-step] option').allTextContents()
-  expect(offered, 'the read names the earlier steps in definition order').toEqual(['request'])
+  expect(offered, 'the read names the earlier steps in definition order').toEqual(['Request'])
 
   // The API refuses a raw event and a blank comment before the real send back
   // (WF-3). The engine decides both: the raw shape is a 400 and so is the
@@ -297,7 +297,7 @@ test('#236 S11 the holder sends the advisor task back, the requester resubmits, 
   await samNote.first().waitFor({ timeout: 30_000 })
   expect(await samNote.first().textContent()).toContain(COMMENT)
   expect(
-    await samPage.locator('[data-send-back]').count(),
+    await samPage.locator('[data-open="send-back"]').count(),
     'Sam does not hold the advisor step'
   ).toBe(0)
   expect(await samPage.locator('[data-claim]').count(), 'a draft is not claimed').toBe(0)

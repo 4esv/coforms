@@ -247,6 +247,8 @@ export interface DialogAction {
   readonly kind?: ButtonKind
   /** Runs before the dialog closes; false keeps it open. */
   readonly check?: () => boolean | Promise<boolean>
+  readonly dataset?: Readonly<Record<string, string | undefined>>
+  readonly disabled?: boolean
 }
 
 /** A modal question; it resolves to the value of the chosen action. */
@@ -280,9 +282,18 @@ export function dialog(options: {
           button({
             label: action.label,
             ...(action.kind === undefined ? {} : { kind: action.kind }),
-            onClick: () => {
+            ...(action.dataset === undefined ? {} : { dataset: action.dataset }),
+            ...(action.disabled === undefined ? {} : { disabled: action.disabled }),
+            onClick: (event) => {
+              const pressed = event.currentTarget as HTMLButtonElement
               void (async () => {
-                if (action.check !== undefined && !(await action.check())) return
+                if (action.check !== undefined) {
+                  // A second press waits for the answer to the first.
+                  pressed.disabled = true
+                  const passed = await action.check()
+                  pressed.disabled = false
+                  if (!passed) return
+                }
                 answer = action.value
                 close()
               })()

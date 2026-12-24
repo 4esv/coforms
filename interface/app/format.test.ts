@@ -1,10 +1,25 @@
 import { expect, test } from 'vitest'
 import { type InstanceView, RequestRefused } from '../client/client.js'
 import { answerText } from './controls.js'
-import { groupOf, humanize, nameOf, reasonOf, routeOf, statusLine } from './format.js'
+import {
+  conditionWords,
+  dateValue,
+  dayLabel,
+  fieldWords,
+  groupOf,
+  humanize,
+  lateness,
+  moneyValue,
+  nameOf,
+  namesOr,
+  reasonOf,
+  routeOf,
+  shortDate,
+} from './format.js'
 import { slugFrom } from './pages/newflow.js'
 import { submitLabel } from './pages/start.js'
 import { instanceHref, routeOf as pageOf, slugOf } from './shell.js'
+import { standingOf } from './standing.js'
 
 const ANA = '7f3a21bc-0d1e-4f55-9a43-0123456789ab'
 
@@ -51,7 +66,11 @@ test('#290 a group step reads as approvals, not as a task that waits for one per
     status: { step: 2, totalSteps: 3, currentStep: 'committee', state: 'in-progress', skipped: [] },
     tracker: [step],
   } as unknown as InstanceView
-  expect(statusLine(view)).toBe('Step 2 of 3: committee has 1 of 2 approvals.')
+  expect(standingOf(view, { actor: 'user:jordan', now: 0 })).toMatchObject({
+    key: 'open',
+    sentence: '1 of 2 approvals so far. Waiting for you.',
+    place: 'Step 2 of 3: Committee.',
+  })
 })
 
 test('#290 a refusal reads as a sentence and keeps what it names', () => {
@@ -97,4 +116,76 @@ test('#290 a URL names one page, and the harness link keeps its principal', () =
   expect(instanceHref(harness, 'leave', 'i-1')).toBe(
     '/app/?flow=leave&instance=i-1&actor=user%3Aana'
   )
+})
+
+test('#290 VT-3 the status reads like a person wrote it', () => {
+  const at = (status: object, step: object = {}, more: object = {}): InstanceView =>
+    ({
+      status: { step: 2, totalSteps: 4, currentStep: 'manager', state: 'unopened', ...status },
+      tracker: [{ key: 'manager', state: 'unopened', ...step }],
+      names: { owen: 'Owen Trask', me: 'Dilys Morgan' },
+      ...more,
+    }) as unknown as InstanceView
+  const me = { id: 'me', displayName: 'Dilys Morgan' }
+  const owen = { id: 'owen', displayName: 'Owen Trask' }
+  const reader = { actor: 'me', now: 10, assignees: [me, owen] }
+  expect(standingOf(at({}), reader)).toEqual({
+    key: 'open',
+    label: 'In progress',
+    tone: 'info',
+    sentence: 'Waiting for Owen Trask or you.',
+    place: 'Step 2 of 4: Manager.',
+  })
+  expect(standingOf(at({}, { dueAt: 5 }), reader)).toMatchObject({ key: 'late', label: 'Overdue' })
+  expect(standingOf(at({ holder: 'owen' }), reader).sentence).toBe('Owen Trask is working on it.')
+  expect(standingOf(at({ holder: 'me' }), reader).sentence).toBe('You are working on it.')
+  expect(standingOf(at({}), { actor: 'me', now: 10 }).sentence).toBe(
+    'Waiting for someone to open it.'
+  )
+  expect(standingOf(at({ queue: 'unroutable' }), reader).key).toBe('stuck')
+  expect(standingOf(at({ state: 'done' }), reader)).toMatchObject({ stamp: 'Done', tone: 'good' })
+  expect(
+    standingOf(at({ state: 'cancelled' }, {}, { closedBy: 'owen', closeReason: 'Twice' }), reader)
+      .sentence
+  ).toBe('Cancelled by Owen Trask: Twice')
+  expect(namesOr([owen, me], 'me', 3)).toBe('you or 4 others')
+  expect(namesOr([owen], 'me', 1)).toBe('Owen Trask or 1 other')
+})
+
+test('#290 VT-2 a time is short, in the locale of the reader, and a finished step says only that it was late', () => {
+  const day = 86_400_000
+  const now = new Date(2026, 11, 24, 9).getTime()
+  expect(shortDate(new Date(2026, 11, 14).getTime(), now, 'en-US')).toBe('Dec 14')
+  expect(shortDate(new Date(2025, 11, 14).getTime(), now, 'en-US')).toBe('Dec 14, 2025')
+  expect(shortDate(new Date(2026, 11, 14).getTime(), now, 'de-DE')).toBe('14. Dez.')
+  expect(dayLabel(new Date(2026, 11, 24, 23).getTime(), now, 'en-US')).toBe('today')
+  expect(dayLabel(now + 3 * day, now, 'en-US')).toBe('Sunday')
+  expect(dayLabel(now - 3 * day, now, 'en-US')).toBe('Dec 21')
+  expect(dateValue('2026-12-29', now, 'en-US')).toBe('Dec 29')
+  expect(dateValue('soon', now, 'en-US')).toBe('soon')
+  expect(moneyValue(5600, 'en-US')).toBe('5,600.00')
+  expect(lateness(now, now - day)).toBeUndefined()
+  expect(lateness(undefined, now)).toBeUndefined()
+  expect(lateness(now - 2 * day, now)).toBe('2 days late')
+})
+
+test('#290 FM-5 a condition reads with the labels of its fields', () => {
+  const fields = fieldWords({
+    steps: [
+      {
+        key: 'request',
+        sections: [
+          { key: 'a', fields: [{ key: 'hands_on', control: 'yes-no', label: 'Hands on' }] },
+          { key: 'b', fields: [{ key: 'total', control: 'money', label: 'Total' }] },
+        ],
+      },
+    ],
+  })
+  const words = (tree: unknown): string => conditionWords(tree, fields, 'en-US')
+  expect(words({ '==': [{ var: 'hands_on' }, 'no'] })).toBe('Hands on is No')
+  expect(
+    words({ and: [{ '<=': [{ var: 'total' }, 5000] }, { '!=': [{ var: 'room' }, 'A'] }] })
+  ).toBe('Total is at most 5,000.00 and Room is not A')
+  expect(words({ ts: 'x', label: 'The trip is short' })).toBe('The trip is short')
+  expect(words({ odd: 1 })).toBe('its condition applied')
 })

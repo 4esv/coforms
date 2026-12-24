@@ -1,6 +1,8 @@
 /* The browser edition: the head of each screen says who it acts as and
    switches the person, so the interface's own strip would say it twice. */
 
-.demo-strip {
+/* The interface marks a demo in its own header. */
+.demo-word,
+.app-demo > .menu {
   display: none;
 }

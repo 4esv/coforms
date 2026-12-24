@@ -450,7 +450,7 @@ test('#242 S10 Lee takes over Ana’s registrar task after the idle period, is r
   await anaPage.locator('[data-outcome="approve"]').waitFor({ timeout: 30_000 })
   // The status line names the holder in plain language (VT-3): the display
   // name when the read carries one, else the id.
-  expect(await anaPage.textContent('.instance-status')).toMatch(/is opened, in progress by /)
+  await anaPage.locator('.instance-status', { hasText: 'You are working on it.' }).waitFor()
   const held = await readInstance(anaToken, registrar.id)
   expect(held.status.holder).toBe(ana.id)
   expect(held.canTakeOver, 'the holder cannot take the task over from itself').toBe(false)
@@ -536,7 +536,7 @@ test('#242 S10 Lee takes over Ana’s registrar task after the idle period, is r
   await leePage.waitForFunction(
     (before) => {
       const text = document.querySelector('.instance-status')?.textContent ?? ''
-      return text !== before && text.includes('in progress by ')
+      return text !== before && text.includes('You are working on it.')
     },
     statusBefore,
     { timeout: 30_000 }

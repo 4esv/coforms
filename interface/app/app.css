@@ -640,7 +640,7 @@ form > label {
   min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto 1fr;
 }
 
 .app-header {
@@ -729,44 +729,56 @@ form > label {
   border-color: transparent;
 }
 
-.account .principal {
-  display: none;
+/* A demo directory: the header says so, and the name switches the person. */
+.app-demo {
+  background: color-mix(in srgb, var(--ply-1) 45%, var(--paper));
+  border-bottom-color: var(--edge-1);
 }
 
-.demo-strip {
-  position: sticky;
-  z-index: 30;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 53px;
-  padding: 4px 8px 4px 16px;
+.demo-word {
+  padding: 1px 7px;
   font-size: var(--small);
-  color: var(--ink);
+  font-weight: 650;
   background: var(--ply-1);
-  border-bottom: 1px solid var(--edge-1);
+  border: 1px solid var(--edge-1);
+  border-radius: 3px;
 }
 
-/* The strip stays, so the header scrolls away under it. */
-.demo-strip + .app-header {
-  position: static;
+.app-header > .menu {
+  min-width: 0;
 }
 
-.demo-as {
+.account .principal {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.demo-strip .menu {
-  flex: none;
-  margin-left: auto;
+.account .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
 }
 
-.demo-strip .menu > .btn {
-  background: transparent;
-  border-color: var(--edge-1);
+/* One row on a phone: the mark stands for the name, the dot for the mode. */
+@media (max-width: 599px) {
+  .app-header {
+    gap: 10px;
+    padding-inline: 12px 8px;
+  }
+
+  .app-demo .brand span:last-child,
+  .app-demo .connection:not([data-mode="offline"]) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .app-header:not(.app-demo) .account .principal {
+    display: none;
+  }
 }
 
 .app-nav {
@@ -848,8 +860,7 @@ main:focus {
     grid-template-columns: 208px minmax(0, 1fr);
   }
 
-  .app-header,
-  .demo-strip {
+  .app-header {
     grid-column: 1 / -1;
   }
 
@@ -885,10 +896,6 @@ main:focus {
   .app-nav a[aria-current="page"] {
     background: var(--panel);
     box-shadow: none;
-  }
-
-  .account .principal {
-    display: inline;
   }
 
   main {
@@ -980,6 +987,22 @@ main:focus {
   color: var(--muted);
 }
 
+/* Late is said once, in words; the dot helps the eye down a list. */
+.late::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: var(--error);
+  border-radius: 50%;
+}
+
+.late {
+  color: var(--ink);
+}
+
 /* Rows: one link each. */
 .rows,
 .flows,
@@ -989,7 +1012,7 @@ main:focus {
 .mail,
 .notes,
 .set,
-.route,
+.route-strip,
 .deciders ul {
   margin: 0;
   padding: 0;
@@ -1119,16 +1142,16 @@ main:focus {
 }
 
 .flow-slug {
-  margin-left: auto;
+  font-size: 12px;
 }
 
-.route {
+.route-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 0;
+  gap: 4px 0;
 }
 
-.route > li {
+.route-strip > li {
   min-width: 0;
   padding: 6px 12px;
   font-size: var(--small);
@@ -1137,15 +1160,15 @@ main:focus {
   border-right-style: dashed;
 }
 
-.route > li + li {
+.route-strip > li + li {
   border-left: 0;
 }
 
-.route > li:first-child {
+.route-strip > li:first-child {
   border-radius: 3px 0 0 3px;
 }
 
-.route > li:last-child {
+.route-strip > li:last-child {
   border-right-style: solid;
   border-radius: 0 3px 3px 0;
 }
@@ -1228,7 +1251,24 @@ main:focus {
 }
 
 .step-form .field {
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+}
+
+.step-form .field > * {
+  grid-column: 1 / -1;
+}
+
+.step-form .field > label:first-child {
+  grid-column: 1;
+}
+
+/* What became of an answer stands beside its label, so nothing moves. */
+.step-form .field > .sync {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: end;
+  min-height: 0;
 }
 
 .sync:empty {
@@ -1256,32 +1296,76 @@ main:focus {
   gap: 8px;
 }
 
-.repeating-row {
-  display: grid;
-  gap: 6px;
+.repeating > .btn {
+  justify-self: start;
 }
 
+.repeating-row {
+  display: flex;
+  align-items: start;
+  gap: 4px;
+}
+
+.repeating-row > :first-child {
+  flex: 1 1 auto;
+}
+
+.repeating-row textarea {
+  min-height: 44px;
+  field-sizing: content;
+}
+
+.repeating-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.repeating-columns label {
+  font-size: var(--small);
+}
+
+/* The decision stays in reach of the thumb; where there is room it ends the form. */
 .action-bar {
   position: sticky;
   z-index: 10;
   bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
   gap: 8px;
   padding: 10px 0;
   background: var(--paper);
   border-top: 1px solid var(--line);
 }
 
-.action-bar .btn-primary {
+.bar-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.bar-buttons .btn {
+  min-height: 48px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
+.bar-buttons .btn-primary {
   flex: 1 1 auto;
 }
 
+.action-bar textarea {
+  min-height: 44px;
+  max-height: 30vh;
+  field-sizing: content;
+}
+
 .action-bar .status {
-  flex: 1 1 100%;
   font-size: var(--small);
-  color: var(--muted);
+}
+
+@media (max-width: 899px) {
+  .action-bar .status[data-calm] {
+    display: none;
+  }
 }
 
 @media (min-width: 900px) {
@@ -1289,19 +1373,34 @@ main:focus {
     position: static;
   }
 
-  .action-bar .btn-primary {
+  .bar-buttons .btn {
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+
+  .bar-buttons .btn-primary {
     flex: none;
   }
 
-  .action-bar .status {
-    flex: none;
+  .action-bar .status[data-calm] {
+    color: var(--muted);
   }
+}
+
+.answers-part {
+  display: grid;
+  gap: 12px;
 }
 
 .answers {
   display: grid;
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+  gap: 12px 16px;
   margin: 0;
+}
+
+.answer-long {
+  grid-column: 1 / -1;
 }
 
 .answers dt {
@@ -1310,9 +1409,41 @@ main:focus {
 }
 
 .answers dd {
+  max-width: 68ch;
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.answer-rows {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.answers .answer-table {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+}
+
+.answers .answer-table :is(th, td) {
+  padding: 5px 10px 5px 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.answers .answer-table th {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.answers .answer-table .number {
+  padding-right: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- The submission: a carbon set -------------------------------------- */
@@ -1324,17 +1455,34 @@ main:focus {
 
 .submission-id {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
+  min-height: 44px;
 }
 
 .submission-id .serial {
   font-size: var(--large);
 }
 
-.print-pdf {
+.head-actions {
+  display: flex;
   margin-left: auto;
+  margin-right: -10px;
+}
+
+@media (max-width: 599px) {
+  .print-pdf {
+    width: 44px;
+    padding: 0;
+  }
+
+  .print-pdf span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 .submission-by {
@@ -1344,29 +1492,93 @@ main:focus {
   gap: 4px 8px;
 }
 
-.instance-status {
-  color: var(--muted);
+.submission-by .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+/* The end of a submission, pressed on the set like a rubber stamp. */
+.stamp {
+  padding: 1px 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--stamp, var(--muted));
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  transform: rotate(-3deg);
+}
+
+.stamp-good {
+  --stamp: var(--good);
+}
+.stamp-bad {
+  --stamp: var(--error);
+}
+
+/* The moment after an action: what happened, Undo, and the next task. */
+.after {
+  position: fixed;
+  z-index: 25;
+  inset: auto 0 calc(var(--nav-height) + env(safe-area-inset-bottom));
+  display: grid;
+  color: var(--ink);
+  background: var(--good-soft);
+  border-top: 2px solid var(--good);
 }
 
 .toast {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 14px;
-  color: var(--good);
-  background: var(--good-soft);
-  border-radius: var(--radius);
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 6px 0 16px;
+  font-weight: 600;
 }
 
-.done {
-  justify-self: start;
-  padding: 4px 14px;
-  font-size: var(--large);
-  font-weight: 700;
-  color: var(--good);
-  border: 2px solid var(--good);
-  border-radius: 3px;
+.after-next:not(:empty) {
+  border-top: 1px solid color-mix(in srgb, var(--good) 30%, transparent);
+}
+
+.next-task {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 14px 6px 16px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.next-task:hover {
+  text-decoration: underline;
+}
+
+.submission:has(.after) {
+  padding-bottom: 110px;
+}
+
+@media (min-width: 900px) {
+  .after {
+    position: sticky;
+    top: 65px;
+    bottom: auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    border: 1px solid var(--good);
+    border-radius: var(--radius);
+  }
+
+  .after-next:not(:empty) {
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--good) 30%, transparent);
+  }
+
+  .submission:has(.after) {
+    padding-bottom: 0;
+  }
 }
 
 .close {
@@ -1378,18 +1590,6 @@ main:focus {
   border-radius: var(--radius);
 }
 
-.note {
-  display: flex;
-  gap: 10px;
-  padding: 12px;
-  background: var(--warn-soft);
-  border-radius: var(--radius);
-}
-
-.note + .note {
-  margin-top: 6px;
-}
-
 .desk,
 .desk-main {
   display: grid;
@@ -1399,9 +1599,13 @@ main:focus {
   min-width: 0;
 }
 
-@media (min-width: 1000px) {
+.desk-slot:empty {
+  display: none;
+}
+
+@media (min-width: 1100px) {
   .desk-aside {
-    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     gap: 40px;
   }
 }
@@ -1427,13 +1631,17 @@ main:focus {
   border-radius: 0 0 4px 4px;
 }
 
+.sheet:only-child {
+  border-radius: 4px;
+}
+
 .sheet-tab {
   display: grid;
   flex: none;
   justify-items: center;
   align-items: start;
-  width: 40px;
-  padding-top: 12px;
+  width: 36px;
+  padding-top: 11px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -1441,30 +1649,84 @@ main:focus {
   border-right: 1px solid var(--edge);
 }
 
+.sheet-tab .icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
 .sheet-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   flex: 1 1 auto;
-  gap: 8px;
+  align-content: start;
+  gap: 4px;
   min-width: 0;
-  padding: 10px 14px 12px;
+  padding: 10px 12px;
+}
+
+/* A finished sheet: one line, and the rest when it opens. */
+.sheet-done {
+  display: block;
+  padding: 0;
+}
+
+.sheet-done > summary {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  align-content: center;
+  padding: 9px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sheet-done > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sheet-done > summary:hover {
+  background: var(--panel);
+}
+
+.sheet-more {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.sheet-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sheet-line .tracker-key {
+  flex: none;
+  font-size: var(--body);
+  font-weight: 650;
+}
+
+.sheet-did {
+  flex: 1 1 auto;
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.sheet-when {
+  flex: none;
+  font-size: var(--small);
+  color: var(--muted);
 }
 
 .sheet-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0 12px;
-}
-
-.sheet-head h2 {
-  font-size: var(--body);
-}
-
-.tracker-state {
-  font-size: var(--small);
-  color: var(--muted);
+  display: grid;
+  gap: 2px;
 }
 
 .sheet[data-current] {
@@ -1474,16 +1736,12 @@ main:focus {
 
 .sheet[data-current] .sheet-body {
   gap: 14px;
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
 }
 
-.sheet[data-current] .sheet-head h2 {
-  font-size: var(--large);
-}
-
-.sheet[data-current] .tracker-state {
-  font-weight: 600;
-  color: var(--ink);
+.sheet[data-current] > .sheet-body > .step-form > .action-bar {
+  margin: 0 -14px -14px;
+  padding: 10px 14px;
 }
 
 .sheet[data-tracker-state="not-reached"] .sheet-tab,
@@ -1493,19 +1751,18 @@ main:focus {
   border-right-color: var(--line);
 }
 
-.sheet[data-tracker-state="not-reached"] h2,
-.sheet[data-tracker-state="skipped"] h2 {
+.sheet[data-tracker-state="not-reached"] .tracker-key,
+.sheet[data-tracker-state="skipped"] .tracker-key {
+  font-weight: 550;
   color: var(--muted);
 }
 
-.sheet[data-tracker-state="skipped"] h2 {
-  text-decoration: line-through;
-}
-
-.sheet-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* The open sheet needs the width on a phone: its tab becomes an edge. */
+@media (max-width: 599px) {
+  .sheet[data-current] .sheet-tab {
+    width: 10px;
+    font-size: 0;
+  }
 }
 
 .sheet-times {
@@ -1514,10 +1771,6 @@ main:focus {
   gap: 0 14px;
   font-size: var(--small);
   color: var(--muted);
-}
-
-.sheet .step-form > .action-bar {
-  margin-bottom: -10px;
 }
 
 .quote {
@@ -1531,12 +1784,36 @@ q.quote {
   quotes: none;
 }
 
-.tracker-queue {
-  color: var(--error);
+.notes {
+  display: grid;
+  gap: 4px;
 }
 
-.tracker-condition code {
+.note {
   overflow-wrap: anywhere;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+}
+
+.sheet[data-current] .note {
+  padding: 10px 12px;
+  background: var(--warn-soft);
+  border-left-color: var(--edge-3);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.sheet-done .note {
+  font-size: var(--small);
+}
+
+.sheet-done:not([open]) .note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracker-queue {
+  color: var(--error);
 }
 
 .deciders {
@@ -1555,6 +1832,17 @@ q.quote {
   gap: 8px;
 }
 
+.takeover {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.takeover > .field {
+  width: 100%;
+  max-width: 420px;
+}
+
 .desk-more {
   display: grid;
   align-content: start;
@@ -1564,16 +1852,17 @@ q.quote {
   border-top: 1px solid var(--line);
 }
 
+.more-part > summary h2 {
+  font-size: var(--body);
+}
+
 .more-part > :not(summary) {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
-.more-part textarea {
-  min-height: 60px;
-}
-
-.more-part form {
-  gap: 12px;
+.act-dialog {
+  display: grid;
+  gap: 14px;
 }
 
 /* ---- The log, the mail, the people ------------------------------------- */
@@ -1597,6 +1886,15 @@ q.quote {
   gap: 4px;
   min-width: 0;
   padding-top: 3px;
+}
+
+.timeline-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 10px;
+  background: var(--line-strong);
+  border-radius: 50%;
 }
 
 .timeline-at {
@@ -1626,19 +1924,17 @@ q.quote {
 
 .mail > li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
   min-height: 44px;
   border-top: 1px solid var(--line);
 }
 
-.mail .icon {
-  color: var(--muted);
-}
-
 .mail-what {
-  flex: 1 1 auto;
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 0;
 }
 
 .mail-status {
