@@ -23,6 +23,13 @@ function event(seq: number, type: string, payload: Readonly<Record<string, unkno
   return { seq, operationId: `op-${seq}`, type, at: AT + seq * 60_000, actor: SAM, payload }
 }
 
+test('VT-5 AS-3 the entry of a takeover carries its reason, which the event names `why`', () => {
+  const taken = { instanceId: 'inst-1', step: 'registrar', from: SAM, to: 'user:lee' }
+  expect(
+    timeline([event(1, 'step.taken-over@1', { ...taken, when: AT, why: 'Out until Monday' })])
+  ).toMatchObject([{ step: 'registrar', reason: 'Out until Monday' }])
+})
+
 test('#246 VT-5 an entry carries the step and the comment of its payload', () => {
   const log = [
     event(1, 'step.claimed@1', { instanceId: 'inst-1', step: 'request', holder: SAM }),
