@@ -584,6 +584,11 @@ async function rooms(options, at, scheme, wanted) {
       say(`FAIL  ${at}: ${address} says ${await failure.first().textContent()}`)
     }
     await shot(page, `${at}-${name}`)
+    if (name === 'returned') {
+      await product(page).getByRole('button', { name: 'Show changes' }).click()
+      await product(page).locator('[data-change]').first().waitFor()
+      await shot(page, `${at}-${name}-changes`)
+    }
     if (name === 'completed') {
       const mark = product(page).locator('[data-signature]').last()
       await mark.scrollIntoViewIfNeeded({ timeout: 2_000 }).catch(() => {})
