@@ -58,3 +58,29 @@ test('#260 DX-2 every realtime message kind validates against schemas/realtime/v
     expect(validate(bad), JSON.stringify(bad)).toBe(false)
   }
 })
+
+// Issue #294, RT-2, DX-2, DF-3: a person on a draft definition also shows a
+// pointer, placed inside an element that both screens show. The message is an
+// addition to version 1: a server or a client that does not know it ignores it.
+
+test('#294 the pointer messages validate, and a pointer outside its element does not', () => {
+  const ajv = new Ajv2020({ strictRequired: false, allErrors: true, logger: false })
+  const validate = ajv.compile(schema)
+  const person = { id: 'user:lee', displayName: 'Lee' }
+  for (const example of [
+    { type: 'pointer', flow: 'overload', at: 'step:request/field:summary', x: 0.5, y: 1 },
+    { type: 'pointer', flow: 'overload' },
+    { type: 'pointer', flow: 'overload', person, at: 'canvas', x: 0, y: 0.25 },
+    { type: 'pointer', flow: 'overload', person },
+  ]) {
+    expect(validate(example), ajv.errorsText(validate.errors)).toBe(true)
+  }
+  for (const bad of [
+    { type: 'pointer', at: 'canvas', x: 0, y: 0 },
+    { type: 'pointer', flow: 'overload', at: 'canvas', x: 0 },
+    { type: 'pointer', flow: 'overload', at: 'canvas', x: 1.5, y: 0 },
+    { type: 'pointer', flow: 'overload', at: 'a'.repeat(300), x: 0, y: 0 },
+  ]) {
+    expect(validate(bad), JSON.stringify(bad)).toBe(false)
+  }
+})

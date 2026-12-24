@@ -29,6 +29,14 @@ export type Changed = {
 /** One person present on the scope (RT-2). */
 export type Present = { readonly id: string; readonly displayName: string; readonly where?: string }
 
+/** Where a person points (RT-2, #294): a position inside an element that every screen shows. */
+export type Position = { readonly at: string; readonly x: number; readonly y: number }
+
+/** The pointer of another person; without a position that person points nowhere. */
+export type Pointer = Partial<Position> & {
+  readonly person: { readonly id: string; readonly displayName: string }
+}
+
 /** A minimal WebSocket, as the browser and a test double provide it. */
 export type SocketLike = {
   readonly readyState: number
@@ -55,6 +63,7 @@ export type RealtimeOptions = {
   readonly onMode: (mode: Mode) => void
   readonly onChanged: (change: Changed) => void
   readonly onPresence?: (people: readonly Present[]) => void
+  readonly onPointer?: (pointer: Pointer) => void
   /** The server no longer speaks this interface's protocol: reload the page (MVP.md 9.3). */
   readonly onReload?: (supported: readonly number[]) => void
   /** The constructors and the clock, injected (I6). */
@@ -71,12 +80,16 @@ export type RealtimeOptions = {
   readonly pollMs?: number
   /** How long to wait for a transport to open before falling back, in milliseconds. */
   readonly openMs?: number
+  /** The shortest time between two pointer messages in milliseconds. */
+  readonly pointerMs?: number
 }
 
 export type Realtime = {
   readonly mode: () => Mode
   /** Say where the person is on the scope (RT-2); only the live transport carries it. */
   readonly presence: (where?: string) => void
+  /** Say where the person points (RT-2), or nowhere; throttled, and the last position is kept. */
+  readonly pointer: (position?: Position) => void
   readonly close: () => void
 }
 
@@ -111,6 +124,11 @@ export function openRealtime(options: RealtimeOptions): Realtime {
   let source: SourceLike | undefined
   let timer: unknown
   let where: string | undefined
+  // Whether the live rung ever worked: a page that lost it climbs back (RT-1).
+  let wasLive = false
+  const pointerMs = options.pointerMs ?? 50
+  let pointerTimer: unknown
+  let nextPosition: { readonly position?: Position } | undefined
 
   const setMode = (next: Mode): void => {
     if (mode === next) return
@@ -143,7 +161,11 @@ export function openRealtime(options: RealtimeOptions): Realtime {
     }
     if (message.type === 'changed') changed(message)
     else if (message.type === 'presence') presence(message)
-    else if (message.type === 'reload') {
+    else if (message.type === 'pointer') {
+      const { person, at, x, y } = message as unknown as Pointer
+      if (person !== undefined)
+        options.onPointer?.({ person, ...(at === undefined ? {} : { at, x, y }) } as Pointer)
+    } else if (message.type === 'reload') {
       const supported = Array.isArray(message.supported) ? (message.supported as number[]) : []
       options.onReload?.(supported)
     }
@@ -173,7 +195,7 @@ export function openRealtime(options: RealtimeOptions): Realtime {
     } catch {
       setMode('offline')
     }
-    if (!closed) timer = setTimer(() => void poll(), pollMs)
+    if (!closed) timer = setTimer(() => (wasLive ? startSocket() : void poll()), pollMs)
   }
 
   const startPolling = (): void => {
@@ -242,10 +264,15 @@ export function openRealtime(options: RealtimeOptions): Realtime {
         startPolling()
         return
       }
+      if (wasLive) {
+        void poll()
+        return
+      }
       startSource()
     }
     const guard = setTimer(() => {
       if (!welcomed) {
+        ws.onclose = null
         ws.close()
         fallBack()
       }
@@ -260,6 +287,7 @@ export function openRealtime(options: RealtimeOptions): Realtime {
       }
       if (message.type === 'welcome') {
         welcomed = true
+        wasLive = true
         clearTimer(guard)
         if (typeof message.seq === 'number' && message.seq > seq) seq = message.seq
         baselined = true
@@ -297,6 +325,22 @@ export function openRealtime(options: RealtimeOptions): Realtime {
 
   startSocket()
 
+  const sendPointer = (): void => {
+    const next = nextPosition
+    nextPosition = undefined
+    if (next === undefined || socket === undefined || socket.readyState !== OPEN) return
+    if (mode !== 'live') return
+    socket.send(JSON.stringify({ type: 'pointer', ...options.scope, ...(next.position ?? {}) }))
+  }
+
+  // One message, then a pause; what moved during the pause goes after it.
+  const pacePointer = (): void => {
+    pointerTimer = undefined
+    if (nextPosition === undefined) return
+    sendPointer()
+    pointerTimer = setTimer(pacePointer, pointerMs)
+  }
+
   return {
     mode: () => mode,
     presence: (next) => {
@@ -312,8 +356,13 @@ export function openRealtime(options: RealtimeOptions): Realtime {
         )
       }
     },
+    pointer: (position) => {
+      nextPosition = position === undefined ? {} : { position }
+      if (pointerTimer === undefined) pacePointer()
+    },
     close: () => {
       closed = true
+      if (pointerTimer !== undefined) clearTimer(pointerTimer)
       if (timer !== undefined) clearTimer(timer)
       socket?.close()
       source?.close()

@@ -293,3 +293,55 @@ test('#260 RT-1 the Server-Sent Events fallback sends welcome and the changes of
       .status
   ).toBe(403)
 })
+
+// Issue #294, RT-2, I8, DX-2: a pointer is presence that moves. It reaches the
+// other WebSocket subscribers of the scope and nobody else, never the log, and
+// a connection that sends too many has the surplus dropped.
+
+test('#294 I8 a pointer reaches the other subscribers only, is checked, and is rate limited', async () => {
+  requireHub()
+  const join = async (subscribe: boolean) => {
+    const client = await connect()
+    send(client.ws, { type: 'hello', protocol: 1 })
+    await client.next()
+    if (subscribe) {
+      send(client.ws, { type: 'subscribe', flow: 'course-overload' })
+      await client.next()
+    }
+    return client
+  }
+  const ana = await join(true)
+  const lee = await join(true)
+  const outside = await join(false)
+  const at = 'step:request/field:summary'
+  // Without a subscription there is no pointer (I8); a wrong one is refused.
+  send(outside.ws, { type: 'pointer', flow: 'course-overload', at, x: 0, y: 0 })
+  expect(await outside.next()).toMatchObject({ type: 'refused', flow: 'course-overload' })
+  send(ana.ws, { type: 'pointer', flow: 'course-overload', at, x: 7, y: 0 })
+  expect(await ana.next()).toMatchObject({ type: 'refused', flow: 'course-overload' })
+  send(ana.ws, { type: 'pointer', flow: 'course-overload', at, x: 0.5, y: 0.25 })
+  expect(await lee.next()).toEqual({
+    type: 'pointer',
+    flow: 'course-overload',
+    person: { id: 'user-1', displayName: 'Ana' },
+    at,
+    x: 0.5,
+    y: 0.25,
+  })
+  // A burst: far fewer than sent arrive, and the sender hears no echo.
+  for (let index = 0; index < 200; index += 1) {
+    send(ana.ws, { type: 'pointer', flow: 'course-overload', at, x: 0, y: index / 200 })
+  }
+  send(ana.ws, { type: 'ping' })
+  expect(await ana.next(), 'no echo before the pong').toEqual({ type: 'pong' })
+  // Leaving is never dropped, so no cursor stays behind.
+  send(ana.ws, { type: 'pointer', flow: 'course-overload' })
+  let arrived = 0
+  for (;;) {
+    const message = await lee.next()
+    if (message.at === undefined) break
+    arrived += 1
+  }
+  expect(arrived).toBeLessThan(60)
+  for (const client of [ana, lee, outside]) client.ws.close()
+})
