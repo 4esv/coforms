@@ -1,76 +1,87 @@
-// Issue #295, DE-4, AS-1, WF-1: a trip goes to the traveller's own manager, and
-// to finance only above a limit.
+// Issue #295, DE-4, AS-1, WF-1: a trip goes to the traveller's own manager, to
+// research compliance when it leaves the country, and to accounts payable
+// above a limit.
 
 import type { FlowDefinition, Section } from '../../../engine/definition.js'
 import type { Cast } from '../people.js'
-import { BUDGET_CODES, DAY, type DemoFlow, keysOf, REJECTION, shownSection } from './parts.js'
+import {
+  above,
+  costCenter,
+  DAY,
+  type DemoFlow,
+  department,
+  FUNDING,
+  help,
+  is,
+  isNot,
+  keysOf,
+  may,
+  must,
+  REJECTION,
+  shownSection,
+  upTo,
+} from './parts.js'
 
 /** Up to this amount the manager's approval is enough. The first version had a lower limit. */
-const LIMIT = 400
-const FIRST_LIMIT = 250
+export const TRAVEL_LIMIT = 2500
+export const FIRST_TRAVEL_LIMIT = 1500
 
 const trip: Section = {
   key: 'trip',
   fields: [
-    { key: 'destination', control: 'text', label: 'Where are you going?', required: true },
-    {
-      key: 'purpose',
-      control: 'select',
-      label: 'Purpose',
-      options: [
-        'Conference',
-        'Training course',
-        'Supplier or site visit',
-        'Courier for a loan',
-        'Outreach event',
-      ],
-      required: true,
-    },
-    { key: 'leaves', control: 'date', label: 'First day away', required: true },
-    { key: 'returns', control: 'date', label: 'Last day away', required: true },
-    {
-      key: 'benefit',
-      control: 'long-text',
-      label: 'What will the museum get out of it?',
-      required: true,
-    },
+    must('text', 'trip', 'Event or reason for travel'),
+    department,
+    must('text', 'destination', 'Destination city'),
+    must('radio', 'region', 'Travel region', ['In state', 'Domestic', 'International']),
+    may('text', 'country', 'Country'),
+    must('date', 'departs', 'Departure date'),
+    must('date', 'returns', 'Return date'),
+    must('long-text', 'purpose', 'University business to be conducted'),
+  ],
+}
+
+const international: Section = {
+  key: 'international_travel',
+  fields: [
+    may(
+      'yes-no',
+      'carries_equipment',
+      'Will University equipment or research data leave the country?'
+    ),
+    may('text', 'emergency_contact', 'Emergency contact during travel'),
+    may('phone', 'emergency_phone', 'Emergency contact phone'),
   ],
 }
 
 function cost(limit: number): Section {
   return {
-    key: 'cost',
+    key: 'estimated_cost',
     fields: [
-      {
-        key: 'limit_note',
-        control: 'static',
-        label: `Up to ${limit} your manager decides. Above ${limit} finance checks the budget too, so attach a quote.`,
-      },
-      { key: 'transport', control: 'money', label: 'Transport, both ways', required: true },
-      { key: 'lodging', control: 'money', label: 'Lodging, all nights', required: true },
-      {
-        key: 'total',
-        control: 'money',
-        label: 'Estimated total, with fees and meals',
-        required: true,
-      },
-      {
-        key: 'paid_by',
-        control: 'radio',
-        label: 'How will it be paid?',
-        options: ['Museum card', 'I pay and claim it back'],
-        required: true,
-      },
-      {
-        key: 'quote',
-        control: 'file',
-        label: `Quote or booking page (needed above ${limit})`,
-      },
+      help(
+        'limit_help',
+        `Up to ${limit} the approval of your manager is sufficient. Above ${limit} Accounts Payable reviews the estimate as well.`
+      ),
+      must('money', 'airfare', 'Airfare or ground transport'),
+      must('money', 'lodging', 'Lodging'),
+      must('money', 'meals', 'Meals and incidentals'),
+      must('money', 'registration', 'Registration fees'),
+      must('money', 'total', 'Total estimated cost'),
+      must('radio', 'payment', 'Method of payment', ['University travel card', 'Reimbursement']),
+      must('select', 'fund_type', 'Funding source', FUNDING),
+      costCenter,
+      may('file', 'itinerary', 'Itinerary or fare quotation'),
     ],
   }
 }
 
 function definition(limit: number): (cast: Cast) => FlowDefinition {
+  const request = [trip, international, cost(limit)]
+  const read = request.map(shownSection)
+  const athome = {
+    when: isNot('region', 'International'),
+    effect: 'hide',
+    targets: ['country', 'section:international_travel'],
+  } as const
   return (cast) => ({
     schemaVersion: 2,
     title: '{destination}, {leaves}',
@@ -79,68 +90,77 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
       {
         key: 'request',
         targets: [{ starter: 'starter' }],
-        sections: [trip, cost(limit)],
-        editable: keysOf(trip, cost(limit)),
+        sections: request,
+        editable: keysOf(...request),
         rules: [
-          { when: { '>': [{ var: 'total' }, limit] }, effect: 'require', targets: ['quote'] },
+          athome,
+          {
+            when: is('region', 'International'),
+            effect: 'require',
+            targets: ['country', 'carries_equipment', 'emergency_contact'],
+          },
+          { when: above('total', limit), effect: 'require', targets: ['itinerary'] },
         ],
       },
       {
-        key: 'manager',
+        key: 'manager_approval',
         targets: [{ 'manager-of': 'starter' }],
         sections: [
-          shownSection(trip),
-          shownSection(cost(limit)),
+          ...read,
           {
-            key: 'decision',
-            fields: [
-              {
-                key: 'absence_cover',
-                control: 'text',
-                label: 'Who covers while they are away?',
-              },
-            ],
+            key: 'absence',
+            fields: [may('text', 'coverage', 'Coverage of duties during the absence')],
           },
         ],
-        editable: ['absence_cover'],
+        editable: ['coverage'],
         outcomes: ['approve', 'reject', 'send_back'],
         transitions: REJECTION,
-        reminderMinutes: 2 * DAY,
+        rules: [athome],
+        reminderMinutes: 3 * DAY,
         deadlineMinutes: 5 * DAY,
-        escalationTargets: [{ user: cast.user('dilys') }],
+        escalationTargets: [{ user: cast.user('robert') }],
       },
       {
-        key: 'finance',
-        targets: [{ team: cast.team('finance') }],
+        key: 'export_control_review',
+        targets: [{ team: cast.team('research-compliance') }],
         sections: [
-          shownSection(trip),
-          shownSection(cost(limit)),
+          ...read,
           {
-            key: 'budget',
+            key: 'export_control',
             fields: [
-              {
-                key: 'budget_code',
-                control: 'select',
-                label: 'Budget code',
-                options: BUDGET_CODES,
-              },
-              { key: 'approved_amount', control: 'money', label: 'Amount approved' },
-              {
-                key: 'finance_note',
-                control: 'long-text',
-                label: 'Note to the traveller',
-                required: true,
-              },
+              must('checkbox', 'screening_done', 'Destination and equipment screened'),
+              may('long-text', 'compliance_note', 'Instructions to the traveller'),
             ],
           },
         ],
-        editable: ['budget_code', 'approved_amount', 'finance_note'],
+        editable: ['screening_done', 'compliance_note'],
         outcomes: ['approve', 'reject', 'send_back'],
         transitions: REJECTION,
-        skipWhen: { '<=': [{ var: 'total' }, limit] },
+        skipWhen: isNot('region', 'International'),
+        reminderMinutes: 3 * DAY,
+        deadlineMinutes: 5 * DAY,
+      },
+      {
+        key: 'cost_review',
+        targets: [{ team: cast.team('payables') }],
+        sections: [
+          ...read,
+          {
+            key: 'approved_estimate',
+            fields: [
+              must('money', 'approved_amount', 'Approved amount'),
+              may('long-text', 'payables_note', 'Note to the traveller'),
+            ],
+          },
+        ],
+        editable: ['approved_amount', 'payables_note'],
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
+        skipWhen: upTo('total', limit),
+        rules: [athome],
         takeover: 'after-idle',
         idleMinutes: 240,
-        reminderMinutes: 2 * DAY,
+        reminderMinutes: 3 * DAY,
         deadlineMinutes: 5 * DAY,
       },
     ],
@@ -148,9 +168,10 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
 }
 
 export const travel: DemoFlow = {
-  key: 'travel-request',
-  title: 'Travel request',
-  owner: 'dilys',
-  definition: definition(LIMIT),
-  earlier: definition(FIRST_LIMIT),
+  key: 'travel-authorization',
+  title: 'Travel authorization',
+  subject: 'trip',
+  owner: 'robert',
+  definition: definition(TRAVEL_LIMIT),
+  earlier: definition(FIRST_TRAVEL_LIMIT),
 }

@@ -1,222 +1,221 @@
-// Issue #295, DE-4, AS-7: an exhibit proposal ends with a committee.
+// Issue #295, DE-4, WF-1, FM-8: a research proposal is reviewed and signed
+// before the University submits it to the sponsor.
 
 import type { Section } from '../../../engine/definition.js'
-import { DAY, type DemoFlow, keysOf, REJECTION, shownSection } from './parts.js'
+import {
+  ARTS_AND_SCIENCES,
+  DAY,
+  type DemoFlow,
+  department,
+  ENGINEERING,
+  help,
+  is,
+  isNoneOf,
+  keysOf,
+  may,
+  must,
+  REJECTION,
+  shownSection,
+  signature,
+} from './parts.js'
 
-/**
- * Whether the committee step needs every member (AS-7, #293). While it is
- * false the first member who takes the task decides for the committee, and
- * writes the reason in a field. Set it to true when the engine in the base
- * reads `completion`: each member then decides with a comment, and the history
- * and the form follow.
- */
-export const COMMITTEE_NEEDS_EVERYONE: boolean = true
-
-const idea: Section = {
-  key: 'idea',
+const proposal: Section = {
+  key: 'proposal',
   fields: [
-    { key: 'title', control: 'text', label: 'Working title', required: true },
-    {
-      key: 'gallery',
-      control: 'select',
-      label: 'Gallery',
-      options: ['Earth hall', 'Machines hall', 'Water lab', 'Temporary gallery', 'Courtyard'],
-      required: true,
-    },
-    {
-      key: 'summary',
-      control: 'long-text',
-      label: 'Describe it in three sentences',
-      required: true,
-    },
-    {
-      key: 'audience',
-      control: 'multi-select',
-      label: 'Who is it for?',
-      options: ['Under fives', 'Primary schools', 'Secondary schools', 'Families', 'Adults'],
-      required: true,
-    },
-    { key: 'opens_on', control: 'date', label: 'Opening date you have in mind' },
+    must('text', 'proposal_title', 'Proposal title'),
+    department,
+    must('user', 'investigator', 'Principal investigator'),
+    may('repeating', 'co_investigators', 'Co-investigators: name, department and effort'),
+    must('text', 'sponsor', 'Sponsor'),
+    must('select', 'proposal_type', 'Type of proposal', [
+      'New',
+      'Renewal',
+      'Continuation',
+      'Supplement',
+      'Subaward',
+    ]),
+    must('date', 'sponsor_deadline', 'Sponsor deadline'),
   ],
 }
 
-const practical: Section = {
-  key: 'practical',
+const budget: Section = {
+  key: 'budget',
   fields: [
-    {
-      key: 'floor_area',
-      control: 'number',
-      label: 'Floor area in square metres',
-      required: true,
-    },
-    {
-      key: 'hands_on',
-      control: 'yes-no',
-      label: 'Will visitors touch or operate anything?',
-      required: true,
-    },
-    {
-      key: 'hazards',
-      control: 'long-text',
-      label: 'What could hurt someone? (if visitors touch or operate it)',
-    },
-    { key: 'sketch', control: 'file', label: 'Sketch or floor plan' },
-    { key: 'partner_email', control: 'email', label: 'Partner contact (if there is a partner)' },
+    help(
+      'rate_help',
+      'The negotiated indirect cost rate is 54.5 percent on campus and 26 percent off campus.'
+    ),
+    must('date', 'period_start', 'Project start date'),
+    must('date', 'period_end', 'Project end date'),
+    must('money', 'direct_costs', 'Direct costs'),
+    must('number', 'indirect_rate', 'Indirect cost rate, percent'),
+    must('money', 'total', 'Total requested'),
+    must('yes-no', 'cost_share', 'Does the proposal commit cost sharing?'),
+    may('money', 'cost_share_amount', 'Cost sharing amount'),
   ],
 }
 
-const handsOff = { '==': [{ var: 'hands_on' }, 'no'] }
-
-/** Where one member writes the reason for all. A decision of its own carries a comment instead. */
-const reason: Section = {
-  key: 'decision',
+const compliance: Section = {
+  key: 'compliance',
   fields: [
-    {
-      key: 'decision_note',
-      control: 'long-text',
-      label: 'Reason for the record',
-      required: true,
-    },
+    must('yes-no', 'needs_compliance', 'Does the project involve a regulated activity?'),
+    may('multi-select', 'regulated_activities', 'Regulated activities', [
+      'Human subjects',
+      'Animal subjects',
+      'Hazardous materials',
+      'Export-controlled technology',
+    ]),
   ],
 }
 
-/** The proposal as every reviewer reads it. */
-const read = [shownSection(idea), shownSection(practical)]
-const hideHazards = { when: handsOff, effect: 'hide', targets: ['hazards'] } as const
+const documents: Section = {
+  key: 'documents',
+  fields: [
+    must('file', 'narrative', 'Project narrative'),
+    must('file', 'budget_file', 'Detailed budget and justification'),
+  ],
+}
 
-export const proposal: DemoFlow = {
-  key: 'exhibit-proposal',
-  title: 'Exhibit proposal',
-  owner: 'marcus',
+const request = [proposal, budget, compliance, documents]
+const read = request.map(shownSection)
+const optional = [
+  { when: is('cost_share', 'no'), effect: 'hide', targets: ['cost_share_amount'] },
+  { when: is('needs_compliance', 'no'), effect: 'hide', targets: ['regulated_activities'] },
+] as const
+
+const dean = (key: string, person: string, departments: readonly string[]) =>
+  ({
+    key,
+    targets: [{ user: person }],
+    sections: [
+      ...read,
+      {
+        key: 'endorsement',
+        fields: [
+          signature(
+            `${key}_signature`,
+            'Signature of the Dean',
+            'The college supports this proposal and the commitments in its budget.'
+          ),
+        ],
+      },
+    ],
+    editable: [`${key}_signature`],
+    outcomes: ['approve', 'reject', 'send_back'],
+    transitions: REJECTION,
+    skipWhen: isNoneOf('department', departments),
+    rules: optional,
+    reminderMinutes: 3 * DAY,
+    deadlineMinutes: 5 * DAY,
+  }) as const
+
+export const proposal_: DemoFlow = {
+  key: 'research-proposal',
+  title: 'Research proposal routing',
+  subject: 'proposal_title',
+  owner: 'helen',
   definition: (cast) => ({
     schemaVersion: 2,
-    title: '{title}',
-    finalStep: 'committee',
+    finalStep: 'sponsor_submission',
     steps: [
       {
-        key: 'proposal',
+        key: 'request',
         targets: [{ starter: 'starter' }],
-        sections: [idea, practical],
-        editable: keysOf(idea, practical),
+        sections: request,
+        editable: keysOf(...request),
         rules: [
-          hideHazards,
+          ...optional,
+          { when: is('cost_share', 'yes'), effect: 'require', targets: ['cost_share_amount'] },
           {
-            when: { '==': [{ var: 'hands_on' }, 'yes'] },
+            when: is('needs_compliance', 'yes'),
             effect: 'require',
-            targets: ['hazards'],
+            targets: ['regulated_activities'],
           },
         ],
       },
       {
-        key: 'curator',
-        targets: [{ user: cast.user('marcus') }],
-        sections: [
-          ...read,
-          {
-            key: 'review',
-            fields: [
-              {
-                key: 'plan_fit',
-                control: 'radio',
-                label: 'Fit with the five-year plan',
-                options: ['Strong', 'Reasonable', 'Weak'],
-              },
-              { key: 'curator_note', control: 'long-text', label: 'Note for the committee' },
-            ],
-          },
-        ],
-        editable: ['plan_fit', 'curator_note'],
+        key: 'department_approval',
+        targets: [{ 'manager-of': 'starter' }],
+        sections: read,
         outcomes: ['approve', 'reject', 'send_back'],
         transitions: REJECTION,
-        rules: [hideHazards],
+        rules: [
+          ...optional,
+          {
+            when: is('needs_compliance', 'no'),
+            effect: 'collapse',
+            targets: ['section:compliance'],
+          },
+        ],
         reminderMinutes: 3 * DAY,
-        deadlineMinutes: 7 * DAY,
+        deadlineMinutes: 5 * DAY,
       },
+      dean('dean_of_engineering', cast.user('william'), ENGINEERING),
+      dean('dean_of_arts_and_sciences', cast.user('vivian'), ARTS_AND_SCIENCES),
       {
-        key: 'safety',
-        targets: [{ team: cast.team('facilities') }],
+        key: 'compliance_review',
+        targets: [{ team: cast.team('research-compliance') }],
         sections: [
           ...read,
           {
-            key: 'controls',
+            key: 'compliance_assessment',
             fields: [
-              {
-                key: 'safety_controls',
-                control: 'long-text',
-                label: 'What must be in place before it opens?',
-                required: true,
-              },
-              {
-                key: 'safety_signature',
-                control: 'signature',
-                label: 'Signature of the safety check',
-                statement: 'It is safe for visitors with these measures in place',
-                required: true,
-              },
+              must('checkbox', 'protocols_verified', 'Protocols approved or in review'),
+              may('text', 'protocol_numbers', 'Protocol numbers'),
             ],
           },
         ],
-        editable: ['safety_controls', 'safety_signature'],
-        outcomes: ['approve', 'send_back'],
-        skipWhen: handsOff,
-        reminderMinutes: 2 * DAY,
+        editable: ['protocols_verified', 'protocol_numbers'],
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
+        skipWhen: is('needs_compliance', 'no'),
+        rules: [optional[0]],
+        reminderMinutes: 3 * DAY,
         deadlineMinutes: 5 * DAY,
       },
       {
-        key: 'costing',
-        targets: [{ team: cast.team('finance') }],
+        key: 'sponsored_programs_review',
+        targets: [{ team: cast.team('research-administration') }],
         sections: [
           ...read,
           {
-            key: 'money',
+            key: 'proposal_review',
             fields: [
-              { key: 'build_cost', control: 'money', label: 'Cost to build', required: true },
-              { key: 'yearly_cost', control: 'money', label: 'Running cost for a year' },
-              {
-                key: 'fund',
-                control: 'select',
-                label: 'Fund',
-                options: ['Exhibition fund', 'Donor restricted fund', 'Not funded yet'],
-                required: true,
-              },
+              must('checkbox', 'budget_checked', 'Budget and indirect cost rate verified'),
+              must('checkbox', 'guidelines_checked', 'Sponsor guidelines verified'),
+              may('long-text', 'review_note', 'Review note'),
             ],
           },
         ],
-        editable: ['build_cost', 'yearly_cost', 'fund'],
-        outcomes: ['approve', 'send_back'],
-        rules: [hideHazards],
+        editable: ['budget_checked', 'guidelines_checked', 'review_note'],
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
+        rules: optional,
         takeover: 'after-idle',
         idleMinutes: 240,
-        reminderMinutes: 2 * DAY,
-        deadlineMinutes: 5 * DAY,
+        reminderMinutes: DAY,
+        deadlineMinutes: 4 * DAY,
+        escalationTargets: [{ user: cast.user('helen') }],
       },
       {
-        key: 'committee',
-        targets: [{ group: cast.group('committee') }],
+        key: 'sponsor_submission',
+        targets: [{ team: cast.team('research-administration') }],
         sections: [
           ...read,
           {
-            key: 'assessment',
+            key: 'submission',
             fields: [
-              { key: 'plan_fit', control: 'text', label: 'Fit with the five-year plan' },
-              { key: 'curator_note', control: 'long-text', label: 'Note from the curator' },
-              { key: 'build_cost', control: 'money', label: 'Cost to build' },
-              { key: 'yearly_cost', control: 'money', label: 'Running cost for a year' },
-              { key: 'fund', control: 'text', label: 'Fund' },
+              must('text', 'sponsor_reference', 'Sponsor reference number'),
+              must('date', 'submitted_on', 'Submitted to the sponsor on'),
             ],
           },
-          ...(COMMITTEE_NEEDS_EVERYONE ? [] : [reason]),
         ],
-        editable: COMMITTEE_NEEDS_EVERYONE ? [] : ['decision_note'],
-        outcomes: ['approve', 'reject', 'send_back'],
-        transitions: REJECTION,
-        rules: [hideHazards],
-        // An escalation would make the director one more person who must decide.
-        ...(COMMITTEE_NEEDS_EVERYONE
-          ? { completion: 'all' }
-          : { escalationTargets: [{ user: cast.user('ingrid') }] }),
-        reminderMinutes: 3 * DAY,
-        deadlineMinutes: 10 * DAY,
+        editable: ['sponsor_reference', 'submitted_on'],
+        outcomes: ['submit', 'send_back'],
+        rules: optional,
+        takeover: 'always',
+        reminderMinutes: DAY,
+        deadlineMinutes: 3 * DAY,
       },
     ],
   }),

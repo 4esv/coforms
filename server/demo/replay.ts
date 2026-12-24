@@ -34,8 +34,9 @@ import { grantsFor, resolveClientOperation, resolverFor } from '../intents.js'
 import { type DueTimer, timerFiredOperation, timerRecipient } from '../timers.js'
 import { FLOWS, type FlowKey } from './flows/index.js'
 import type { DemoFlow } from './flows/parts.js'
-import { type Moment, SECOND_VERSION, SET_UP, STORIES, type Story } from './history.js'
+import { storiesUntil } from './history.js'
 import { type Cast, GROUPS, PEOPLE, type PersonKey, STEWARD, TEAMS } from './people.js'
+import { type Moment, SECOND_VERSION, SET_UP, type Story } from './script.js'
 
 /** What one replay needs from outside: the ids of the directory and the two sources of I6. */
 export type ReplayInput = {
@@ -109,7 +110,7 @@ type ScheduledAct = {
 /** Every act of every story, in the order that it happened. */
 function schedule(input: ReplayInput, random: RandomBytes): readonly ScheduledAct[] {
   const acts: ScheduledAct[] = []
-  for (const story of STORIES) {
+  for (const story of storiesUntil(input.now)) {
     const instanceId = uuidv4(random)
     const at = (moment: Moment): number => timeOf(input.now, moment) + seconds(random)
     acts.push({ story, instanceId, at: at(story.at), act: { do: 'start' } })
@@ -138,6 +139,9 @@ class World {
   readonly operations: Operation[] = []
   readonly log: Event[] = []
   readonly pending = new Map<string, DueTimer>()
+  /** The events that belong to no submission, and those of each one: a long log is read by its parts. */
+  readonly #shared: Event[] = []
+  readonly #own = new Map<string, Event[]>()
   readonly #fired = new Set<string>()
   readonly #started: string[] = []
   readonly #teams = new Map<string, readonly string[]>()
@@ -165,7 +169,7 @@ class World {
     }
   }
 
-  /** The profiles, the teams, the grants and the flows, made by the office manager. */
+  /** The profiles, the teams, the grants and the flows, made by the platform administrator. */
   setUp(slugOf: (key: FlowKey) => string): Pick<Replay, 'flows' | 'teams' | 'grants'> {
     const steward = this.#cast.user(STEWARD)
     let at = timeOf(this.#input.now, SET_UP)
@@ -184,7 +188,7 @@ class World {
         resource: 'org',
         scopes: ['org.teams', 'org.grants', 'org.impersonate'],
       },
-      // The office manager makes new forms, so the grant covers a form that does not exist yet.
+      // The administrator makes new forms, so the grant covers a form that does not exist yet.
       {
         principal: steward,
         resource: 'flow:*',
@@ -254,7 +258,8 @@ class World {
     this.fireUntil(scheduled.at)
     const { story, act, instanceId } = scheduled
     const by = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
-    const instance = instanceOf(this.log, instanceId)
+    const log = this.#logOf(instanceId)
+    const instance = instanceOf(log, instanceId)
     const at = Math.max(scheduled.at, (this.log.at(-1)?.at ?? 0) + 1)
     const { type, payload } = this.#intent(scheduled, slug, instance)
     const personOf = (id: string) => ({
@@ -264,9 +269,9 @@ class World {
     const principal = personOf(by)
     const result = resolveClientOperation(
       {
-        log: this.log,
+        log,
         principal,
-        grants: grantsFor(this.log, principal),
+        grants: grantsFor(log, principal),
         resolver: (starter, data) =>
           resolverFor(starter, data, this.#teams, this.#groups, {
             managerOf: (person) => this.#managers.get(person),
@@ -342,7 +347,7 @@ class World {
       case 'reopen':
         return { type: INSTANCE_UNDONE, payload: { version } }
       case 'comment': {
-        const first = commentsOf(this.log, scheduled.instanceId).findLast(
+        const first = commentsOf(this.#logOf(scheduled.instanceId), scheduled.instanceId).findLast(
           (comment) => comment.replyTo === undefined
         )
         const named = PEOPLE.filter((person) => act.text.includes(`@${person.displayName}`))
@@ -360,7 +365,7 @@ class World {
         }
       }
       case 'undo': {
-        const latest = this.log.findLast(
+        const latest = this.#logOf(scheduled.instanceId).findLast(
           (event) =>
             event.payload.instanceId === scheduled.instanceId && UNDOABLE_TYPES.includes(event.type)
         )
@@ -397,7 +402,7 @@ class World {
 
   /** A step without a deadline keeps reminding (SE-3). */
   #remindAgain(fired: DueTimer): void {
-    const instance = instanceOf(this.log, fired.instanceId)
+    const instance = instanceOf(this.#logOf(fired.instanceId), fired.instanceId)
     const step = instance === undefined ? undefined : this.#stepOf(instance)
     if (fired.kind !== 'reminder' || step === undefined || step.deadlineMinutes !== undefined)
       return
@@ -421,7 +426,7 @@ class World {
     for (const timer of [...this.pending.values()]) {
       if (timer.instanceId === instanceId) this.pending.delete(timer.id)
     }
-    const instance = instanceOf(this.log, instanceId)
+    const instance = instanceOf(this.#logOf(instanceId), instanceId)
     if (instance === undefined || instance.submitted === false) return
     if (instance.currentStep === undefined || instance.withdrawal !== undefined) return
     const step = this.#stepOf(instance)
@@ -445,7 +450,7 @@ class World {
 
   /** The current step of an instance, from the definition it is pinned to. */
   #stepOf(instance: ProjectedInstance): FlowStep | undefined {
-    for (const event of this.log) {
+    for (const event of this.#shared) {
       if (event.payload.contentHash !== instance.definitionVersion) continue
       const definition = event.payload.definition as { readonly steps: readonly FlowStep[] }
       return definition.steps.find((step) => step.key === instance.currentStep)
@@ -456,19 +461,20 @@ class World {
   /** Where every submission stands at the end. */
   instances(): readonly ReplayedInstance[] {
     return this.#started.map((id) => {
-      const instance = instanceOf(this.log, id)
+      const log = this.#logOf(id)
+      const instance = instanceOf(log, id)
       if (instance === undefined) throw new Error(`demo history: the log lost ${id}`)
       const state =
         instance.withdrawal ??
         (instance.done === true ? 'done' : instance.submitted === false ? 'draft' : 'open')
-      const entered = this.log.findLast(
+      const entered = log.findLast(
         (event) =>
           event.payload.instanceId === id &&
           (event.payload.currentStep !== undefined || event.payload.to === instance.currentStep)
       )
       const overdue =
         state === 'open' &&
-        this.log.some(
+        log.some(
           (event) =>
             event.payload.kind === 'escalation' &&
             event.payload.instanceId === id &&
@@ -551,10 +557,20 @@ class World {
     return grants
   }
 
+  /** What the log says about one submission: its own events, and the forms, teams and grants. */
+  #logOf(instanceId: string): readonly Event[] {
+    return [...this.#shared, ...(this.#own.get(instanceId) ?? [])]
+  }
+
   #append(operation: Operation): void {
     const { id, ...rest } = operation
+    const event: Event = { ...rest, operationId: id, seq: this.log.length + 1 }
     this.operations.push(operation)
-    this.log.push({ ...rest, operationId: id, seq: this.log.length + 1 })
+    this.log.push(event)
+    const { instanceId } = operation.payload
+    if (typeof instanceId !== 'string') this.#shared.push(event)
+    else if (this.#own.get(instanceId)?.push(event) === undefined)
+      this.#own.set(instanceId, [event])
   }
 }
 

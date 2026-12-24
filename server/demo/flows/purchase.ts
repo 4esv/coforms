@@ -1,150 +1,244 @@
-// Issue #295, DE-4, WF-1: a purchase over 250 goes to the manager and finance,
-// and to the director above a second limit.
+// Issue #295, DE-4, WF-1, WF-2: a purchase requisition goes to the head of the
+// department and to procurement, and above two limits to finance and to the
+// vice president. Procurement then issues the purchase order.
 
 import type { Rule, Section } from '../../../engine/definition.js'
-import { BUDGET_CODES, DAY, type DemoFlow, keysOf, REJECTION, shownSection } from './parts.js'
+import {
+  above,
+  costCenter,
+  DAY,
+  DECISION,
+  type DemoFlow,
+  department,
+  FUNDING,
+  help,
+  is,
+  isNot,
+  keysOf,
+  may,
+  must,
+  REJECTION,
+  shownSection,
+  signature,
+  upTo,
+} from './parts.js'
 
-/** Up to this total, finance has the last word. */
-const DIRECTOR_LIMIT = 5000
+/** Above these totals finance and the vice president approve too. */
+export const FINANCE_LIMIT = 10_000
+export const EXECUTIVE_LIMIT = 100_000
 
-const order: Section = {
-  key: 'order',
+const requisition: Section = {
+  key: 'requisition',
   fields: [
-    { key: 'supplier', control: 'text', label: 'Supplier', required: true },
-    { key: 'supplier_email', control: 'email', label: 'Email for the purchase order' },
-    {
-      key: 'lines',
-      control: 'repeating',
-      label: 'Items, one row for each: item, quantity, unit price',
-      required: true,
-    },
-    { key: 'total', control: 'money', label: 'Total with tax and delivery', required: true },
-    { key: 'needed_by', control: 'date', label: 'Needed by' },
+    must('text', 'title', 'Requisition title'),
+    department,
+    must('date', 'needed_by', 'Date required'),
+    must('text', 'delivery_location', 'Delivery location'),
   ],
 }
 
-const reasons: Section = {
-  key: 'reasons',
+const vendor: Section = {
+  key: 'vendor',
   fields: [
-    { key: 'why', control: 'long-text', label: 'Why do we need it?', required: true },
-    {
-      key: 'only_supplier',
-      control: 'yes-no',
-      label: 'Is this the only supplier who can provide it?',
-      required: true,
-    },
-    {
-      key: 'only_supplier_reason',
-      control: 'long-text',
-      label: 'Why no other supplier will do (if it is the only one)',
-    },
-    {
-      key: 'quote_note',
-      control: 'static',
-      label: 'Attach one quote. Above 2,500 put three quotes in one file.',
-    },
-    { key: 'quotes', control: 'file', label: 'Quotes' },
+    must('text', 'vendor_name', 'Vendor'),
+    must('radio', 'vendor_status', 'Vendor status', ['Active vendor', 'New vendor']),
+    help(
+      'vendor_help',
+      'A new vendor needs an approved vendor onboarding request before a purchase order can be issued.'
+    ),
+    may('email', 'vendor_email', 'Vendor email for the purchase order'),
   ],
 }
 
-const others = { '==': [{ var: 'only_supplier' }, 'no'] }
-const read = [shownSection(order), shownSection(reasons)]
-const hideReason: Rule = { when: others, effect: 'hide', targets: ['only_supplier_reason'] }
-const onRequest: readonly Rule[] = [
-  hideReason,
-  {
-    when: { '==': [{ var: 'only_supplier' }, 'yes'] },
-    effect: 'require',
-    targets: ['only_supplier_reason'],
-  },
-  { when: { '>': [{ var: 'total' }, 2500] }, effect: 'require', targets: ['quotes'] },
+const items: Section = {
+  key: 'line_items',
+  fields: [
+    must('repeating', 'lines', 'Line items: description, quantity and unit price'),
+    must('money', 'total', 'Total including tax and freight'),
+  ],
+}
+
+const funding: Section = {
+  key: 'funding',
+  fields: [
+    must('select', 'fund_type', 'Funding source', FUNDING),
+    costCenter,
+    may('text', 'award_number', 'Sponsor award number'),
+  ],
+}
+
+const justification: Section = {
+  key: 'justification',
+  fields: [
+    must('long-text', 'business_purpose', 'Business purpose'),
+    must('radio', 'sourcing', 'Sourcing method', [
+      'Competitive quotations',
+      'University contract',
+      'Sole source',
+    ]),
+    may('long-text', 'sole_source_reason', 'Sole source justification'),
+    help(
+      'quotation_help',
+      'Attach one quotation up to 10,000 and three quotations above 10,000. A purchase on a University contract needs the contract price sheet.'
+    ),
+    may('file', 'quotations', 'Quotations or price sheet'),
+  ],
+}
+
+const request = [requisition, vendor, items, funding, justification]
+const read = request.map(shownSection)
+
+const conditions: readonly Rule[] = [
+  { when: isNot('fund_type', 'Sponsored project'), effect: 'hide', targets: ['award_number'] },
+  { when: isNot('sourcing', 'Sole source'), effect: 'hide', targets: ['sole_source_reason'] },
 ]
 
+const review: Section = {
+  key: 'procurement_review',
+  fields: [
+    must('select', 'commodity_code', 'Commodity code', [
+      '1100 Laboratory equipment',
+      '1200 Laboratory supplies',
+      '2100 Computer hardware',
+      '2200 Software and subscriptions',
+      '3100 Furniture',
+      '4100 Professional services',
+      '5100 Maintenance and repair',
+      '6100 Printing and publications',
+    ]),
+    may('long-text', 'procurement_note', 'Procurement note'),
+  ],
+}
+
 export const purchase: DemoFlow = {
-  key: 'purchase-over-250',
-  title: 'Purchase over 250',
-  owner: 'rosalind',
+  key: 'purchase-requisition',
+  title: 'Purchase requisition',
+  subject: 'title',
+  owner: 'angela',
   definition: (cast) => ({
     schemaVersion: 2,
-    title: 'Purchase from {supplier}',
+    undoHours: 72,
+    finalStep: 'purchase_order',
     steps: [
       {
         key: 'request',
         targets: [{ starter: 'starter' }],
-        sections: [order, reasons],
-        editable: keysOf(order, reasons),
-        rules: onRequest,
+        sections: request,
+        editable: keysOf(...request),
+        rules: [
+          ...conditions,
+          {
+            when: is('fund_type', 'Sponsored project'),
+            effect: 'require',
+            targets: ['award_number'],
+          },
+          {
+            when: is('sourcing', 'Sole source'),
+            effect: 'require',
+            targets: ['sole_source_reason'],
+          },
+          { when: above('total', FINANCE_LIMIT), effect: 'require', targets: ['quotations'] },
+        ],
       },
       {
-        key: 'manager',
+        key: 'department_approval',
         targets: [{ 'manager-of': 'starter' }],
         sections: read,
         outcomes: ['approve', 'reject', 'send_back'],
         transitions: REJECTION,
-        rules: [hideReason],
-        reminderMinutes: 2 * DAY,
+        rules: conditions,
+        reminderMinutes: 3 * DAY,
         deadlineMinutes: 5 * DAY,
       },
       {
-        key: 'finance',
-        targets: [{ team: cast.team('finance') }],
-        sections: [
-          ...read,
-          {
-            key: 'budget',
-            fields: [
-              {
-                key: 'budget_code',
-                control: 'select',
-                label: 'Budget code',
-                options: BUDGET_CODES,
-              },
-              { key: 'po_number', control: 'text', label: 'Purchase order number' },
-              { key: 'finance_note', control: 'long-text', label: 'Note from finance' },
-            ],
-          },
-        ],
-        editable: ['budget_code', 'po_number', 'finance_note'],
-        outcomes: ['approve', 'reject', 'ask_director', 'send_back'],
-        // Finance can ask the director about a small purchase too.
-        transitions: { ...REJECTION, ask_director: { to: 'director', comment: 'required' } },
-        rules: [hideReason],
+        key: 'procurement_review',
+        targets: [{ team: cast.team('procurement') }],
+        sections: [...read, review],
+        editable: keysOf(review),
+        outcomes: ['approve', 'escalate', 'reject', 'send_back'],
+        // Procurement can ask finance about a purchase below the limit too.
+        transitions: {
+          ...REJECTION,
+          escalate: { to: 'finance_approval', comment: 'required' },
+        },
+        rules: conditions,
         takeover: 'after-idle',
         idleMinutes: 240,
-        reminderMinutes: 2 * DAY,
+        reminderMinutes: 3 * DAY,
         deadlineMinutes: 5 * DAY,
+        escalationTargets: [{ user: cast.user('angela') }],
       },
       {
-        key: 'director',
-        targets: [{ user: cast.user('ingrid') }],
+        key: 'finance_approval',
+        targets: [{ user: cast.user('robert') }],
         sections: [
           ...read,
+          shownSection(review),
           {
-            key: 'decision',
+            key: 'finance',
             fields: [
-              { key: 'finance_note', control: 'long-text', label: 'Note from finance' },
-              {
-                key: 'director_note',
-                control: 'long-text',
-                label: 'Reason or conditions',
-                required: true,
-              },
-              {
-                key: 'director_signature',
-                control: 'signature',
-                label: 'Signature of the director',
-                statement: 'This is my decision on this purchase',
-                required: true,
-              },
+              must('checkbox', 'budget_verified', 'Budget availability verified'),
+              signature(
+                'finance_signature',
+                'Signature of the Director of Finance',
+                'I approve this commitment of University funds.'
+              ),
             ],
           },
         ],
-        editable: ['director_note', 'director_signature'],
-        outcomes: ['approve', 'reject', 'send_back'],
-        transitions: REJECTION,
-        skipWhen: { '<=': [{ var: 'total' }, DIRECTOR_LIMIT] },
-        reminderMinutes: 2 * DAY,
+        editable: ['budget_verified', 'finance_signature'],
+        outcomes: ['approve', 'approve_with_conditions', 'reject', 'send_back'],
+        transitions: DECISION,
+        skipWhen: upTo('total', FINANCE_LIMIT),
+        rules: conditions,
+        reminderMinutes: 3 * DAY,
+        deadlineMinutes: 5 * DAY,
+      },
+      {
+        key: 'executive_approval',
+        targets: [{ user: cast.user('catherine') }],
+        sections: [
+          ...read,
+          shownSection(review),
+          {
+            key: 'executive',
+            fields: [
+              signature(
+                'executive_signature',
+                'Signature of the Vice President',
+                'I authorize this purchase on behalf of the University.'
+              ),
+            ],
+          },
+        ],
+        editable: ['executive_signature'],
+        outcomes: ['approve', 'approve_with_conditions', 'reject', 'send_back'],
+        transitions: DECISION,
+        skipWhen: upTo('total', EXECUTIVE_LIMIT),
+        rules: conditions,
+        reminderMinutes: 3 * DAY,
         deadlineMinutes: 7 * DAY,
+      },
+      {
+        key: 'purchase_order',
+        targets: [{ team: cast.team('procurement') }],
+        sections: [
+          ...read,
+          shownSection(review),
+          {
+            key: 'order',
+            fields: [
+              must('text', 'po_number', 'Purchase order number'),
+              must('date', 'expected_delivery', 'Expected delivery date'),
+            ],
+          },
+        ],
+        editable: ['po_number', 'expected_delivery'],
+        outcomes: ['issue', 'send_back'],
+        rules: conditions,
+        takeover: 'always',
+        reminderMinutes: 3 * DAY,
+        deadlineMinutes: 4 * DAY,
       },
     ],
   }),
