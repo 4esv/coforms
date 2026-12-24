@@ -10,7 +10,7 @@ The interface follows the instance or the flow it shows over a realtime channel,
 
 | Mode | Transport | What you see |
 |---|---|---|
-| Live | WebSocket at `/api/v1/realtime` | Changes made elsewhere appear at once. Presence shows who else is here. |
+| Live | WebSocket at `/api/v1/realtime` | Changes made elsewhere appear at once. Presence shows who else is here, and in the builder where they point. |
 | Degraded | Server-Sent Events at `/api/v1/realtime/events` | Changes still arrive; presence may lag. |
 | Polling | `GET /api/v1/log?after=<seq>` | Changes arrive within seconds. |
 | Offline | None | The page shows the last state it saw, marked as such, and keeps your edits on the device. |

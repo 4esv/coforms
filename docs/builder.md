@@ -6,7 +6,13 @@ The builder is where a flow is designed in the browser. It edits the draft of on
 
 ## Create a flow
 
-Choose **New flow** on the flows list (`/?new=1`), give it a slug and a title. The new flow has a draft with one request step. Creating it needs `flow.build`.
+Choose **New flow** on the flows list (`/?new=1`), name it, and pick what to start from: blank, a request with one approval, a request with a review and an approval, or a report. The address follows the title until you write your own. The new flow has a draft that runs from the first step to the last; name who acts in the later steps. Creating it needs `flow.build`.
+
+## The canvas
+
+The steps stand in a row, each as a sheet in its own colour with who acts, the buttons, when it is skipped and who must decide. Choose a sheet to see its form below, as the person who fills it in sees it. Edit the words of a field where they stand, add a field from the palette of sixteen, and move a field or a step by its handle, with the arrow keys on the handle, or with the buttons. The settings of the field, the step or the form stand beside the canvas; on a phone they open as a sheet.
+
+Edits save by themselves after a short pause. The line under the title always says what is true: Saving, Saved, Offline or Conflict. **Undo** (Ctrl or Cmd and Z) and **Redo** take back your own edits and leave what others did since. Nothing reaches the people who fill in the form until you publish.
 
 ## Steps
 
@@ -14,8 +20,10 @@ Each step has a key, its targets, its outcomes and its form. Add a step, move it
 
 For each step the settings panel sets:
 
-- **Targets**: users, groups, teams, `starter`, a user field of the form, or the manager of the starter. See [Routing](routing.md).
-- **Outcomes**: the choices the holder sees, such as approve, reject, send back.
+- **Name**: one or two words; it is the step's key.
+- **Who acts** (targets): users, groups, teams, `starter`, a user field of the form, or the manager of the starter. See [Routing](routing.md).
+- **Buttons** (outcomes): the choices the holder sees, such as approve, reject, send back.
+- **Who must decide**: the first one who picks the step up, everyone, or a number of them. A step that several people decide changes no field.
 - **Skip when**: a condition that skips the step. The condition builder writes it in plain language: "Skip this step when Overload credits ≤ 2".
 - **Reminder** interval and **deadline** with the targets the escalation adds. See [Routing](routing.md).
 - **Takeover**: always, after an idle period, or never.
@@ -29,7 +37,9 @@ A step's form is a list of fields, optionally grouped in sections. The sixteen c
 
 ## Editing together
 
-More than one person can edit a draft at the same time. The header shows who else is in the builder and at which field. Every edit is an operation; the server merges edits to different parts of the definition, and only a change to the same path by two people at the same time is reported as a conflict to the second writer. A change made elsewhere is applied when you have no unsaved edits, and announced when you have.
+More than one person can edit a draft at the same time, and nobody waits. The bar shows who else is here; choose a person to go to where they are. The field or the step a person is in carries their name and colour, and on a wide screen you see their pointer. What another person saves appears at once, without moving your cursor or touching what you are typing, and is marked for a moment with their name.
+
+The server merges edits to different places. When two people change the same place differently, the second one sees both values there, with a choice between them; everything else goes on saving meanwhile. Without a connection your edits stay on the device, also when the page closes, and are merged in when the connection is back.
 
 ## Sharing
 
@@ -63,7 +73,7 @@ The builder shows the published versions with their content hashes and, for each
 
 ## Publish
 
-**Publish** freezes the draft as the next version. Submissions in progress stay on the version they started on. An open draft submission on the old version moves to the new one when its author opens it again: it keeps every value that fits, highlights a new required field, and shows a value that no longer fits without deleting it.
+**Publish** first says what changes for the people who fill in the form and who changed it, and offers the permissions that the people named in the steps still need. It then freezes the draft as the next version. Submissions in progress stay on the version they started on. An open draft submission on the old version moves to the new one when its author opens it again: it keeps every value that fits, highlights a new required field, and shows a value that no longer fits without deleting it.
 
 ## The same flow as a file
 
