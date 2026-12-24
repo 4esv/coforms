@@ -227,3 +227,25 @@ test('#295 SE-2 every message of the history goes to a person of the museum', ()
     }
   }
 })
+
+test('FM-8 the history has signatures that hold, and one that something changed after', () => {
+  const { log, instances, grants } = replay()
+  const signed = instances.flatMap((item) => {
+    const instance = instanceOf(log, item.id)
+    if (instance === undefined || instance.starter === undefined) return []
+    const definition = publishedByHash(log, instance.definitionVersion)?.definition
+    if (definition === undefined) return []
+    const context = { flow: instance.flow, definition, log, grants }
+    return (readInstance(instance.starter, instance, context)?.signatures ?? []).map((entry) => ({
+      ...entry,
+      flow: item.flow,
+      state: `${item.state} ${entry.state}`,
+    }))
+  })
+  expect(signed.filter((entry) => entry.state === 'done valid').length).toBeGreaterThanOrEqual(5)
+  expect(new Set(signed.map((entry) => entry.method))).toEqual(new Set(['typed', 'drawn']))
+  const changed = signed.filter((entry) => entry.state === 'open changed')
+  expect(changed).toHaveLength(1)
+  expect(changed[0]).toMatchObject({ flow: 'exhibit-proposal', step: 'safety', signer: users.kofi })
+  expect(changed[0]?.changed.map((field) => field.key)).toEqual(['floor_area', 'hazards', 'sketch'])
+})
