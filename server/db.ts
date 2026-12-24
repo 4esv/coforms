@@ -1380,12 +1380,18 @@ export async function readBoardInstances(
     pool.query<{ instance_id: string; assignees: readonly Assignee[] }>(
       'select instance_id, assignees from tasks'
     ),
-    pool.query<{ id: string; submitted_at: string | null; moved_at: string }>(
+    pool.query<{
+      id: string
+      submitted_at: string | null
+      moved_at: string | null
+      updated_at: string
+    }>(
       `select payload->>'instanceId' as id,
               min(at) filter (where type = $1) as submitted_at,
-              max(at) as moved_at
+              max(at) filter (where type in ($1, $2)) as moved_at,
+              max(at) filter (where type not like 'comment.%') as updated_at
        from events
-       where type in ($1, $2)
+       where payload->>'instanceId' is not null
        group by 1`,
       [INSTANCE_SUBMITTED, STEP_COMPLETED]
     ),
@@ -1422,6 +1428,7 @@ export async function readBoardInstances(
       // its starter, the only one who reads it.
       ...(submittedAt === null ? {} : { submittedAt: Number(submittedAt) }),
       ...(endedAt === null || endedAt === undefined ? {} : { endedAt: Number(endedAt) }),
+      ...(times === undefined ? {} : { updatedAt: Number(times.updated_at) }),
     }
   })
 }

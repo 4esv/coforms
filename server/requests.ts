@@ -11,6 +11,7 @@ import type { Hono } from 'hono'
 import type { Pool } from 'pg'
 import type { BoardInstance } from '../engine/board.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
+import { exportedValues } from '../engine/export.js'
 import type { Assignee, Instance } from '../engine/instance.js'
 import { refreshLive } from '../engine/instances.js'
 import type { Event } from '../engine/operation.js'
@@ -66,8 +67,6 @@ type Held = {
 export type RequestIndex = {
   readonly get: (id: string) => RequestEntry | undefined
   readonly all: () => Iterable<RequestEntry>
-  /** The tasks that a request has reached, with the people of each. */
-  readonly assignees: (id: string) => readonly Assignee[]
   readonly titleOf: (flow: string) => string
   /**
    * Every word that a search can find a request by, folded, for any reader: its
@@ -79,6 +78,8 @@ export type RequestIndex = {
   readonly people: () => readonly Profile[]
   /** Whether one reader may read a request, by the rule of its own read (I8, AC-5, AS-4). */
   readonly mayRead: (reader: Reader, id: string) => boolean
+  /** The answers that one reader may see in the steps that the request has reached (FM-3, I8). */
+  readonly valuesFor: (reader: Reader, id: string) => Readonly<Record<string, JsonValue>>
   /** What the request is about, for one reader who may read it (I8). */
   readonly subjectFor: (reader: Reader, id: string) => string
 }
@@ -116,10 +117,17 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
   state.turn = mine.catch(() => undefined)
   const titles = await mine
   const { rows } = state.requests
+  const reachedOf = (id: string): ReadonlySet<string> => new Set(state.tasks.get(id)?.keys())
+  /** One request as the engine reads it for one reader, with their live teams and groups (AS-4). */
+  const readAs = (reader: Reader, id: string) => {
+    const entry = rows.get(id)
+    const definition =
+      entry && state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
+    return entry && definition && asRead(entry, definition, reader, state)
+  }
   const index: RequestIndex = {
     get: (id) => rows.get(id),
     all: () => rows.values(),
-    assignees: (id) => [...(state.tasks.get(id)?.values() ?? [])].flat(),
     titleOf: (flow) => titles.get(flow) ?? flow,
     wordsOf: (entry) => {
       const form = titles.get(entry.flow) ?? entry.flow
@@ -138,31 +146,27 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
     people: () => [...state.names.rows].map(([key, person]) => ({ id: key, ...person })),
     nameOf: (principal) => state.names.rows.get(principal)?.displayName,
     mayRead: (reader, id) => {
-      const entry = rows.get(id)
-      const definition =
-        entry && state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
-      if (entry === undefined || definition === undefined) return false
-      const { instance, context } = asRead(entry, definition, reader, state)
-      return mayRead(reader.id, instance, context)
+      const read = readAs(reader, id)
+      return read !== undefined && mayRead(reader.id, read.instance, read.context)
+    },
+    valuesFor: (reader, id) => {
+      const read = readAs(reader, id)
+      return read === undefined
+        ? {}
+        : exportedValues(reader.id, read.instance, read.context, reachedOf(id))
     },
     subjectFor: (reader, id) => {
-      const entry = rows.get(id)
-      if (entry === undefined) return ''
-      const form = titles.get(entry.flow) ?? entry.flow
-      const definition = state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
-      if (definition === undefined) return form
-      return subjectOf(reader.id, {
-        ...asRead(entry, definition, reader, state),
-        form,
-        reached: state.tasks.get(id)?.keys() ?? [],
-        nameOf: index.nameOf,
-      })
+      const flow = rows.get(id)?.flow
+      if (flow === undefined) return ''
+      const form = titles.get(flow) ?? flow
+      const read = readAs(reader, id)
+      if (read === undefined) return form
+      return subjectOf(reader.id, { ...read, form, reached: reachedOf(id), nameOf: index.nameOf })
     },
   }
   return index
 }
 
-/** One request as the engine reads it for one reader, with their live teams and groups (AS-4). */
 function asRead(
   entry: RequestEntry,
   definition: FlowDefinition,
