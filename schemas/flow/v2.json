@@ -369,7 +369,7 @@
           "const": true
         },
         "to": {
-          "description": "The key of another step. A later one is entered at once and the steps between are passed over. An earlier one makes the outcome a send back, which needs a comment (WF-3).",
+          "description": "The key of another step. A later one is entered at once, whatever its skip condition says, and the steps between are passed over. An earlier one makes the outcome a send back, which needs a comment (WF-3).",
           "type": "string",
           "minLength": 1
         },

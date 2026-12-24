@@ -31,7 +31,7 @@ import { route, type TargetResolver } from './routing.js'
 import { evaluateRules, type StepRuleState } from './rules.js'
 import { moveBack } from './sendBack.js'
 import { assignmentEmails, EMAIL_CONNECTOR } from './submission.js'
-import { destinationOf, transitionOf } from './transitions.js'
+import { destinationOf, REJECTED, transitionOf } from './transitions.js'
 import { routeAfter, routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a claim (S09, AS-2). */
@@ -224,19 +224,21 @@ export function complete(
   const said = comment?.trim() ?? ''
   const unexplained = commentRefusal(context.definition, step, outcome, said)
   if (unexplained !== undefined) return { accepted: false, instance, reason: unexplained }
-  const back = destinationOf(context.definition, step, outcome)
-  if (back.kind === 'back') {
+  const destination = destinationOf(context.definition, step, outcome)
+  if (destination.kind === 'back') {
     return {
       accepted: true,
-      ...moveBack(instance, step, actor, outcome, back.step.key, said, context, deps),
+      ...moveBack(instance, step, actor, outcome, destination.step.key, said, context, deps),
     }
   }
+  // A refusal needs no answers: what the step requires is what an approval needs.
+  const refuses = destination.kind === 'end' && destination.result === REJECTED
   const definitionStep = context.definition.steps.find((candidate) => candidate.key === step)
   const editable = definitionStep === undefined ? [] : editableKeys(actor, instance, definitionStep)
   const checked =
     definitionStep === undefined
       ? { captured: Object.keys(values) }
-      : validateStep(definitionStep, actor, instance, values, editable)
+      : validateStep(definitionStep, actor, instance, values, editable, refuses)
   if (checked.errors !== undefined) {
     return {
       accepted: false,
@@ -405,13 +407,16 @@ export type ValidatedStep = {
  * its control, and a required field the step will hold empty is an error,
  * each one named by field path (FM-4). A completion and a submit (ADR 0014)
  * share this rule, so the request form and a later step validate alike.
+ * `refuses` leaves the empty required fields out: a person who rejects gives a
+ * reason, not the answers that an approval needs (ADR 0018).
  */
 export function validateStep(
   step: FlowStep,
   actor: ActorId,
   instance: Instance,
   values: Readonly<Record<string, JsonValue>>,
-  editable: readonly string[]
+  editable: readonly string[],
+  refuses = false
 ): ValidatedStep {
   const merged = { ...instance.values, ...values }
   let state: StepRuleState
@@ -427,7 +432,7 @@ export function validateStep(
   if (notEditable !== undefined) {
     return { captured, reason: `${notEditable} is not editable on this step (FM-3)` }
   }
-  const errors = checkStep(step, captured, values, merged, state)
+  const errors = checkStep(step, captured, values, merged, state, refuses)
   if (errors.length > 0) {
     const named = errors.map((error) => `${error.path} ${error.message}`).join('; ')
     return { captured, errors, reason: named }
@@ -485,7 +490,8 @@ function checkStep(
   captured: readonly string[],
   values: Readonly<Record<string, JsonValue>>,
   merged: Readonly<Record<string, JsonValue>>,
-  state: StepRuleState
+  state: StepRuleState,
+  refuses: boolean
 ): readonly FieldError[] {
   const errors: FieldError[] = []
   const isCaptured = new Set(captured)
@@ -496,7 +502,7 @@ function checkStep(
       const error = validateField(field, values[field.key])
       if (error !== undefined) errors.push(error)
     }
-    if (fieldState.required && isEmpty(merged[field.key])) {
+    if (!refuses && fieldState.required && isEmpty(merged[field.key])) {
       errors.push({ path: field.key, message: 'is required' })
     }
   }
