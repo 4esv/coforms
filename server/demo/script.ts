@@ -141,13 +141,21 @@ export function dateOf(now: number, workdays: number): string {
   return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
 }
 
+/** The days that were asked for, by the time of today: a history asks for the same ones often. */
+const known = new Map<string, number>()
+
 /** The day that is a number of workdays from today, Monday to Friday. */
 function workday(now: number, workdays: number): Date {
+  const key = `${now} ${workdays}`
+  const found = known.get(key)
+  if (found !== undefined) return new Date(found)
   const day = new Date(now)
   const direction = workdays < 0 ? -1 : 1
   for (let left = Math.abs(workdays); left > 0; ) {
     day.setDate(day.getDate() + direction)
     if (day.getDay() !== 0 && day.getDay() !== 6) left -= 1
   }
+  if (known.size > 5000) known.clear()
+  known.set(key, day.getTime())
   return day
 }

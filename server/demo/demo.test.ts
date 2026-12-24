@@ -344,6 +344,7 @@ test('DE-4 a list reads as an ordinary week, on every day that the demo is seede
             ? 'waiting'
             : 'in review'
     const counts = new Map<string, number>()
+    // As a list of the administrator, without what went back to the person who asked.
     for (const item of open.slice(-50)) {
       counts.set(status(item), (counts.get(status(item)) ?? 0) + 1)
     }

@@ -1035,6 +1035,14 @@ const WAITING: readonly Waiting[] = [
   { flow: 'vendor', step: 'vendor_record', count: 1, returnedTo: 'vendor_screening' },
   { flow: 'access', step: 'provisioning', count: 1, returnedTo: 'security_review' },
   { flow: 'travel', step: 'cost_review', count: 1, returnedTo: 'manager_approval' },
+  { flow: 'position', step: 'classification', count: 1, returnedTo: 'manager_approval' },
+  {
+    flow: 'proposal',
+    step: 'sponsored_programs_review',
+    count: 1,
+    returnedTo: 'department_approval',
+  },
+  { flow: 'facilities', step: 'work', count: 1, returnedTo: 'assignment' },
   // What came back to the person who asked.
   {
     flow: 'purchase',
@@ -1124,7 +1132,7 @@ const WAITING: readonly Waiting[] = [
     due: ['today', 'late', 'tomorrow'],
   },
   { flow: 'travel', step: 'manager_approval', count: 2, from: CIVIL, due: ['tomorrow'] },
-  { flow: 'travel', step: 'manager_approval', count: 3, held: ['first', 'first', 'first'] },
+  { flow: 'travel', step: 'manager_approval', count: 3, held: ['first'] },
   { flow: 'travel', step: 'export_control_review', count: 1, held: ['julia'] },
   { flow: 'travel', step: 'cost_review', count: 3, held: ['susan', 'grace'], due: ['tomorrow'] },
   { flow: 'vendor', step: 'vendor_screening', count: 2, held: ['grace'] },
@@ -1185,7 +1193,7 @@ const WAITING: readonly Waiting[] = [
     flow: 'facilities',
     step: 'work',
     count: 6,
-    held: ['gary', 'gary', 'denise', 'gary', 'carlos'],
+    held: ['gary', 'gary', 'denise', 'carlos'],
     due: ['today', 'later', 'tomorrow'],
   },
   { flow: 'facilities', step: 'confirmation', count: 2, from: ['monica'] },
@@ -1300,7 +1308,7 @@ function early(pool: Draft[], now: number, chance: Chance): readonly Story[] {
     0,
     `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`,
   ]
-  return (['travel', 'purchase', 'access'] as const).flatMap((flow) => {
+  return (['travel', 'purchase'] as const).flatMap((flow) => {
     const found = pool.findIndex((draft) => draft.flow === flow)
     const [draft] = found === -1 ? [] : pool.splice(found, 1)
     if (draft === undefined) return []
