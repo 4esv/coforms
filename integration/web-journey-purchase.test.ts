@@ -152,7 +152,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
     await act(
       monica,
       'opens it for changes',
-      () => monica.page.getByRole('link', { name: 'Continue' }).first().click(),
+      () => own.request.toForm.click(),
       () => form.returned.waitFor()
     )
     expect(await words(form.about('total'))).toContain('What is the rest?')
@@ -174,7 +174,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       () => paper.showChanges(),
       () => paper.changes.nth(1).waitFor()
     )
-    expect((await paper.changes.allInnerTexts()).join(' ')).toMatch(/121,400[\s\S]*120,250/)
+    expect((await paper.changes.allInnerTexts()).join(' ')).toMatch(/\$121,400\s+\$120,250/)
     expect(await paper.changes.count(), 'two answers changed and no other').toBe(2)
     await paper.comment('Approved on the condition that the frame arrives before the term begins.')
     await act(
@@ -209,6 +209,8 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
     await james.page.keyboard.type('1100')
     await james.page.keyboard.press('Enter')
     await task.answer('commodity_code').getByText('1100 Laboratory equipment').first().waitFor()
+    // A letter in a control belongs to the control, so Escape leaves it first.
+    await james.page.keyboard.press('Escape')
     await act(
       james,
       'approves with the keyboard',

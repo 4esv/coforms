@@ -183,6 +183,8 @@ export function requestScreen(page: Page, origin: string) {
     /** Write a name as a signature (FM-8). */
     sign: (field: string, name: string) =>
       page.locator(`[data-signature-name="${field}"]`).fill(name),
+    /** The way of the requester from a returned request to its form. */
+    toForm: page.locator('[data-continue]'),
     signature: (field: string) => page.locator(`[data-signature="${field}"]`),
     /** The form again with the answers of this request, from the banner that says how it ended. */
     again: page.locator('[data-again]'),
