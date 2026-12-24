@@ -1,5 +1,5 @@
 // The notifications (SCREENS.md 3.9): everything that happened on the requests
-// of the reader, the newest first under its day, with filters by kind.
+// of the reader, the newest first under its day, one entry for each, with filters by kind.
 
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -7,11 +7,14 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useState } from 'react'
 import {
   byDay,
+  byRequest,
+  isNews,
   markRead,
   NOTIFICATION_KINDS,
   type Notification,
   readNotifications,
   useNotifications,
+  useUnread,
 } from '../../data/notifications.js'
 import { to } from '../../lib/addresses.js'
 import { type ScreenProps, useSearch } from '../../lib/router.js'
@@ -33,7 +36,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
   }
   const phone = usePhone()
   const list = useNotifications(filter, PAGE)
-  const unread = list.data?.unread ?? 0
+  const unread = useUnread()
   const newest = list.data?.items[0]?.seq
   return (
     <Page
@@ -50,7 +53,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
                 isIconOnly={phone}
                 href={to.preferences()}
               />
-              {unread === 0 || newest === undefined ? null : (
+              {(list.data?.unread ?? 0) === 0 || newest === undefined ? null : (
                 <Button
                   label="Mark all as read"
                   data-mark-all=""
@@ -64,7 +67,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
               label="Which notifications"
               views={[
                 { key: 'all', label: 'All' },
-                { key: 'unread', label: 'Unread', count: list.data?.unread },
+                { key: 'unread', label: 'Unread', count: unread },
               ]}
               value={filter.unread ? 'unread' : 'all'}
               onChange={(key) => change({ show: key === 'unread' ? 'unread' : null })}
@@ -97,7 +100,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
         ) : (
           <TextSkeleton lines={9} />
         )
-      ) : list.data.items.length === 0 ? (
+      ) : list.data.items.length === 0 || (filter.unread && unread === 0) ? (
         <EmptyState
           title={
             filter.kind !== ''
@@ -109,7 +112,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
           description={
             filter.kind !== '' || filter.unread
               ? undefined
-              : 'Decisions, reminders and mentions on your requests show here.'
+              : 'Decisions, returns and mentions on your requests show here.'
           }
           action={
             filter.kind !== '' || filter.unread ? (
@@ -146,16 +149,17 @@ function Days(props: {
   const [failed, setFailed] = useState(false)
   const shown = new Set(props.first.map((note) => note.id))
   const items = [...props.first, ...older.filter((note) => !shown.has(note.id))]
+  const groups = byRequest(props.filter.unread ? items.filter(isNews) : items)
   const before = next === 'end' ? undefined : (next ?? props.next)
   return (
     <>
-      {byDay(items, now).map((day) => (
+      {byDay(groups, now).map((day) => (
         <section key={day.day} aria-label={day.label}>
           <h2 className={css.day}>{day.label}</h2>
           <ul className={css.rows}>
-            {day.items.map((note) => (
-              <li key={note.id}>
-                <NoteRow note={note} dated />
+            {day.items.map((group) => (
+              <li key={group.id}>
+                <NoteRow group={group} dated />
               </li>
             ))}
           </ul>

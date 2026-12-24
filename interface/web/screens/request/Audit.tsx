@@ -11,7 +11,7 @@ import {
   type TimelineEntry,
 } from '../../../client/client.js'
 import { type PublishedForm, useEvents } from '../../data/request.js'
-import { skipSentence } from '../../lib/conditions.js'
+import { notNeeded } from '../../lib/conditions.js'
 import { useQuery } from '../../lib/query.js'
 import { usePeople } from '../../lib/session.js'
 import { outcomePast } from '../../lib/words.js'
@@ -179,7 +179,7 @@ function AuditRow(props: {
       skipped.length === 0
         ? undefined
         : skipped
-            .map((one) => `${stepName(view, one.step)}: ${skipSentence(one.condition, fields)}`)
+            .map((one) => `${stepName(view, one.step)}: ${notNeeded(one.condition, fields)}`)
             .join('. '),
     ],
     ['Event', event.type],

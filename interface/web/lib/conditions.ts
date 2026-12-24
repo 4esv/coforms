@@ -290,3 +290,10 @@ export function skipSentence(tree: unknown, fields: FieldWords, locale?: string)
   }
   return `Only when ${speaker.say(tree, false).text}`
 }
+
+/** The same for a step that did not take part: "Not needed: only for Civil Engineering". */
+export function notNeeded(tree: unknown, fields: FieldWords, locale?: string): string {
+  if (tree === undefined) return 'Not needed'
+  const why = skipSentence(tree, fields, locale)
+  return `Not needed: ${/^(Only|A rule) /.test(why) ? why.slice(0, 1).toLowerCase() + why.slice(1) : why}`
+}

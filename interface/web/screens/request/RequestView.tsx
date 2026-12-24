@@ -15,6 +15,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { groupOf } from '../../../app/format.js'
 import { type InstanceView, instancePdfUrl, readInstance } from '../../../client/client.js'
 import { useQueue } from '../../data/inbox.js'
 import { answersOf, type RequestReads, useEvents, useRequest } from '../../data/request.js'
@@ -28,7 +29,7 @@ import { navigate, useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { readTrail } from '../../lib/trail.js'
-import { humanize, statusOfView } from '../../lib/words.js'
+import { count, dueWords, humanize, inSentence, statusOfView } from '../../lib/words.js'
 import { DetailLayout, useWidth } from '../../ui/detail.js'
 import { FilesOf } from '../../ui/form/files.js'
 import { PanelIcon, PrintIcon } from '../../ui/icons.js'
@@ -201,6 +202,9 @@ function Loaded(
     else setLocal(next)
     if (!narrow) setOpen(true)
   }
+  const trail = useMemo(() => readTrail(number), [number])
+  const back = trail?.href ?? to.requests()
+  const list = trail?.href?.startsWith(to.inbox()) === true ? 'Inbox' : 'Requests'
   const others = present.filter((person) => person.id !== me.id)
 
   /** The decision stands: read the request again and say where it went. */
@@ -311,20 +315,21 @@ function Loaded(
       <DetailLayout
         header={
           <header className={css.header} data-tabs={narrow ? '' : undefined}>
+            {page ? <Turn view={view} row={row} /> : null}
             <div className={css.headLine}>
               {page && phone ? (
                 <span className={css.back}>
                   <IconButton
-                    label="Back to requests"
+                    label={`Back to ${list}`}
                     variant="ghost"
                     icon={<Icon icon="chevronLeft" size="sm" />}
-                    href={to.requests()}
+                    href={back}
                   />
                   <span className="tnum">{number}</span>
                 </span>
               ) : page ? (
                 <Breadcrumbs variant="supporting">
-                  <BreadcrumbItem href={to.requests()}>Requests</BreadcrumbItem>
+                  <BreadcrumbItem href={back}>{list}</BreadcrumbItem>
                   <BreadcrumbItem isCurrent>{number}</BreadcrumbItem>
                 </Breadcrumbs>
               ) : (
@@ -379,11 +384,13 @@ function Loaded(
               </Heading>
               <StatusBadge status={statusOfView(view)} />
             </div>
-            <Facts view={view} row={row} phone={phone} />
+            <Facts view={view} row={row} phone={phone} page={page} />
             {narrow ? <div className={css.headTabs}>{tabs}</div> : null}
           </header>
         }
-        banners={<Banners view={view} act={intent} revisions={revisions} onShow={show} />}
+        banners={
+          <Banners view={view} act={intent} revisions={revisions} labelOf={labelOf} onShow={show} />
+        }
         side={
           narrow ? undefined : (
             <div className={css.side}>
@@ -491,11 +498,46 @@ function Neighbours(props: {
   )
 }
 
+/** The first line of the page for the person whose turn it is: "Waiting on you: Manager approval, due tomorrow". */
+function Turn(props: {
+  readonly view: InstanceView
+  readonly row: RequestRow | undefined
+}): ReactNode {
+  const { view, row } = props
+  const { me } = useSession()
+  const now = useNow()
+  const key = view.status.currentStep
+  if (key === undefined || view.status.state === 'draft') return null
+  const turn = turnOf(view, row)
+  if (!turn.ids.includes(me.id)) return null
+  const step = view.tracker.find((entry) => entry.key === key)
+  const group = groupOf(step)
+  const others = turn.ids.length - 1 + turn.more
+  const late = step?.dueAt !== undefined && step.dueAt < now
+  // A group decides together; otherwise one of several does.
+  const who =
+    group !== undefined || others === 0
+      ? 'Waiting on you'
+      : `Waiting on you or ${count(others, 'other person', 'other people')}`
+  return (
+    <p className={css.turn} data-turn="you" data-late={late ? '' : undefined}>
+      <span>
+        <strong>{`${who}: ${stepName(view, key)}`}</strong>
+        {group === undefined ? null : `, ${group.approvals} of ${group.required} approved`}
+        {step?.dueAt === undefined
+          ? null
+          : `, ${late ? '' : 'due '}${inSentence(dueWords(step.dueAt, now).text)}`}
+      </span>
+    </p>
+  )
+}
+
 /** One line under the title: the form, who asks, whose turn it is and until when. */
 function Facts(props: {
   readonly view: InstanceView
   readonly row: RequestRow | undefined
   readonly phone: boolean
+  readonly page: boolean
 }): ReactNode {
   const { view, row, phone } = props
   const { nameOf } = usePeople()
@@ -506,6 +548,8 @@ function Facts(props: {
   const { me } = useSession()
   const turn = turnOf(view, row)
   const mine = turn.ids.includes(me.id)
+  // The line at the top of a page says so already.
+  const said = mine && props.page
   return (
     <p className={css.facts} data-status-line="">
       {row === undefined ? (
@@ -527,12 +571,12 @@ function Facts(props: {
       {open && !phone ? (
         <span>{`Step ${view.status.step} of ${view.status.totalSteps}: ${stepName(view, step)}`}</span>
       ) : null}
-      {!open || turn.ids.length === 0 ? null : (
+      {!open || said || turn.ids.length === 0 ? null : (
         <span data-turn={mine ? 'you' : undefined} className={mine ? css.yourTurn : undefined}>
           {`Assigned to ${turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}`}
         </span>
       )}
-      {open && tracker?.dueAt !== undefined ? (
+      {open && !said && tracker?.dueAt !== undefined ? (
         <span>
           <DueWords at={tracker.dueAt} />
         </span>

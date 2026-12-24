@@ -115,6 +115,40 @@
   flex: none;
 }
 
+/* A button inside the row, over the link that covers it. */
+.earlier {
+  position: relative;
+  z-index: 1;
+  align-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-accent);
+  font: inherit;
+  font-size: var(--text-supporting-size);
+  cursor: pointer;
+}
+
+.earlier:hover {
+  text-decoration: underline;
+}
+
+.before {
+  list-style: none;
+  margin: var(--spacing-1) 0 0;
+  padding: 0 0 0 var(--spacing-2);
+  border-inline-start: 2px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.before > li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding-block: var(--spacing-0-5);
+}
+
 .quote {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -212,6 +246,10 @@
 @media (width < 768px) {
   .row {
     padding-block: var(--spacing-3);
+  }
+
+  .earlier {
+    min-block-size: 32px;
   }
 
   .tools > * {

@@ -2,7 +2,6 @@
 // the page, and the sentence that each kind becomes.
 
 import {
-  countNotifications,
   listNotifications,
   markNotificationsRead,
   type Notification,
@@ -28,7 +27,10 @@ export const NOTIFICATION_KINDS: readonly { readonly value: string; readonly lab
   { value: 'unroutable', label: 'No assignee' },
 ]
 
-/** What happened, in one line without the request, which stands under it. */
+/** Lower case for the first word, unless it is an abbreviation or a name: "Overdue at" in a sentence. */
+const small = (words: string): string => `${words.slice(0, 1).toLowerCase()}${words.slice(1)}`
+
+/** What happened, with the person first: "Diane Kaplan approved Budget check". */
 export function notificationWords(note: Notification): string {
   const step = note.stepLabel ?? (note.step === undefined ? '' : humanize(note.step))
   const at = step === '' ? '' : ` at ${step}`
@@ -39,24 +41,61 @@ export function notificationWords(note: Notification): string {
     case 'reassigned':
       return `${who === undefined ? 'Reassigned' : `${who} reassigned it`}${at}`
     case 'returned':
-      return `${who ?? 'Somebody'} returned it for changes`
+      return who === undefined ? 'Returned for changes' : `${who} returned it for changes`
     case 'mentioned':
-      return `${who ?? 'Somebody'} mentioned you`
-    case 'decided':
-      return `${outcomePast(note.outcome ?? 'complete', note.outcomeLabel)}${at}${who === undefined ? '' : ` by ${who}`}`
+      return who === undefined ? 'You were mentioned' : `${who} mentioned you`
+    case 'decided': {
+      const past = outcomePast(note.outcome ?? 'complete', note.outcomeLabel)
+      if (who === undefined) return `${past}${at}`
+      if (step === '' || past.startsWith('Chose')) return `${who} ${small(past)}${at}`
+      // "approved Budget check with conditions"
+      const [act = '', ...how] = past.split(' ')
+      return [who, small(act), step, ...how].join(' ')
+    }
     case 'completed':
       return note.result === undefined ? 'Completed' : humanize(note.result)
     case 'overdue':
       return `Overdue${at}`
     case 'reminder':
-      return `Reminder: waiting on you${at}`
+      return `Reminder: due soon${at}`
     case 'closed':
-      return who === undefined ? 'Closed while it was with you' : `Closed by ${who}`
+      return who === undefined ? 'Closed while it was with you' : `${who} closed it`
     case 'unroutable':
       return `No assignee${at}`
     default:
       return humanize(note.kind)
   }
+}
+
+/** Work that waits on the reader is counted by the Inbox, so the bell never counts it again. */
+const WORK: readonly string[] = ['assigned', 'reminder']
+export const isNews = (note: Notification): boolean => !note.read && !WORK.includes(note.kind)
+
+/** What happened on one request, the newest first. */
+export interface NoteGroup {
+  readonly id: string
+  readonly at: number
+  readonly request: Notification['request']
+  readonly notes: readonly [Notification, ...Notification[]]
+  /** Something here is news to the reader. */
+  readonly unread: boolean
+}
+
+/** One entry for each request, where its newest notification stands. */
+export function byRequest(notes: readonly Notification[]): readonly NoteGroup[] {
+  const groups = new Map<string, [Notification, ...Notification[]]>()
+  for (const note of notes) {
+    const held = groups.get(note.request.id)
+    if (held === undefined) groups.set(note.request.id, [note])
+    else held.push(note)
+  }
+  return [...groups].map(([id, held]) => ({
+    id,
+    at: held[0].at,
+    request: held[0].request,
+    notes: held,
+    unread: held.some(isNews),
+  }))
 }
 
 /** Where a notification leads: the request, at the part that it is about. */
@@ -105,9 +144,18 @@ export function byDay<T extends { readonly at: number }>(
   return days
 }
 
-/** How many the reader has not read; the bell shows it. */
-export const useUnread = (): number =>
-  useQuery(['notifications', 'count'], countNotifications, { pollMs: 60_000 }).data?.unread ?? 0
+/** The most notifications that the server answers at once. */
+const MOST = 100
+
+/** The requests with news for the reader. The bell and the page show this one number. */
+export const useUnread = (): number => {
+  const { data } = useQuery(
+    ['notifications', 'news'],
+    () => readNotifications({ unread: true, kind: '' }, MOST),
+    { pollMs: 60_000 }
+  )
+  return data === undefined ? 0 : byRequest(data.items.filter(isNews)).length
+}
 
 export const useNotifications = (
   filter: { readonly unread: boolean; readonly kind: string },

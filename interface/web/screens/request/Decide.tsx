@@ -210,7 +210,7 @@ export function Decide(props: {
         note={
           <>
             <strong className="truncate" title={`Your decision on ${step}`}>
-              {`Your decision on ${step}`}
+              {phone ? step : `Your decision on ${step}`}
             </strong>
             {wanted.length > 0 ? (
               <button

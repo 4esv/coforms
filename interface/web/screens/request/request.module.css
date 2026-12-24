@@ -30,6 +30,22 @@
   overflow: hidden;
 }
 
+/* Whose turn it is comes before everything else on the page. */
+.turn {
+  margin: calc(-1 * var(--spacing-2)) calc(-1 * var(--gutter)) 0;
+  padding: var(--spacing-1-5) var(--gutter);
+  background: var(--color-accent-muted);
+  color: var(--color-text-primary);
+}
+
+.turn strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.turn[data-late] {
+  background: var(--color-error-muted);
+}
+
 .back {
   display: inline-flex;
   align-items: center;
@@ -82,6 +98,14 @@
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* A phone wraps the whole title: nobody can hover it for the rest. */
+@media (width < 768px) {
+  .titleLine :is(h1, h2) {
+    display: block;
+    overflow: visible;
+  }
 }
 
 /* The dot before the first fact of each line is cut off. */
