@@ -31,7 +31,7 @@ import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
 import type { Config } from './config.js'
-import { type ConnectorSecrets, callConnector, readConnectors } from './connectors.js'
+import { type ConnectorConfig, callConnector, egressOf, readConnectors } from './connectors.js'
 import { appendOperation, createPool, fireDueTimers } from './db.js'
 import { listDirectoryGroups } from './directory.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
@@ -85,7 +85,7 @@ export function startWorker(config: Config): Worker {
     }
   }
   const sync = scheduledSync(pool, config, () => stopped)
-  const loop = run(pool, config.connectorSecrets, mailer, groupMembers, () => stopped)
+  const loop = run(pool, config, mailer, groupMembers, () => stopped)
   return {
     stop: async () => {
       stopped = true
@@ -127,7 +127,7 @@ async function scheduledSync(pool: Pool, config: Config, stopped: () => boolean)
 /** Claim and deliver the due outbox rows until `stopped` (SE-1, I3). */
 async function run(
   pool: Pool,
-  secrets: ConnectorSecrets,
+  config: ConnectorConfig,
   mailer: Mailer | undefined,
   groupMembers: () => Promise<ReadonlyMap<string, readonly string[]>>,
   stopped: () => boolean
@@ -160,7 +160,7 @@ async function run(
       const batch = await claimDue(pool, Date.now(), mailer !== undefined)
       // A SIGTERM drains the batch that is already claimed and then stops.
       for (const row of batch) {
-        if (parseCallName(row.effect) !== undefined) await deliverCall(pool, secrets, row)
+        if (parseCallName(row.effect) !== undefined) await deliverCall(pool, config, row)
         else if (mailer !== undefined) await deliver(pool, mailer, row)
       }
       if (batch.length === 0) await delay(POLL_INTERVAL_MS)
@@ -172,14 +172,20 @@ async function run(
 }
 
 /** Make one claimed connector call, record it on the log and settle the row (SE-6, I3, I13). */
-async function deliverCall(pool: Pool, secrets: ConnectorSecrets, row: OutboxRow): Promise<void> {
+async function deliverCall(pool: Pool, config: ConnectorConfig, row: OutboxRow): Promise<void> {
   const step = typeof row.payload.step === 'string' ? row.payload.step : undefined
   const params = row.payload.params
-  const outcome = await callConnector(await readConnectors(pool), secrets, {
-    name: row.effect,
-    params: typeof params === 'object' && params !== null ? { ...params } : {},
-    idempotencyKey: row.id,
-  })
+  const outcome = await callConnector(
+    await readConnectors(pool),
+    config.connectorSecrets,
+    {
+      name: row.effect,
+      params: typeof params === 'object' && params !== null ? { ...params } : {},
+      idempotencyKey: row.id,
+    },
+    undefined,
+    egressOf(config)
+  )
   const time = Date.now()
   await appendOperation(
     pool,

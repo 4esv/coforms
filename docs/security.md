@@ -74,7 +74,7 @@ A `.flow.ts` or `.cases.ts` file is a program. `coforms` runs it on your machine
 
 ## Connectors
 
-A connector definition on the log names a secret and never holds it. The value and the one origin that may receive it live in the installation configuration ([ADR 0015](adr/0015-connector-secrets.md)), and a call records its outcome, never a body or a driver message. SQL values are always bound parameters, and a flow definition holds no SQL. A holder of `org.connectors` chooses URLs that the server calls, internal ones included, so grant it as you would grant network access.
+A connector definition on the log names a secret and never holds it. The value and the one origin that may receive it live in the installation configuration ([ADR 0015](adr/0015-connector-secrets.md)), and a call records its outcome, never a body or a driver message. SQL values are always bound parameters, and a flow definition holds no SQL. A holder of `org.connectors` chooses URLs that the server calls. Private and metadata addresses are refused after the name is resolved, unless the installation names them in `connectors.privateHosts` ([ADR 0024](adr/0024-connector-destinations.md)).
 
 ## Deployment
 

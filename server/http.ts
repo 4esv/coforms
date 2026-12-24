@@ -932,7 +932,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const log = await readLog(pool)
     // Reads run as they would for the person (DR-2); writes are only captured.
     const connectors = await readConnectors(pool)
-    const sources = await readSources(pool, config.connectorSecrets, definition.steps[0], {
+    const sources = await readSources(pool, config, definition.steps[0], {
       user: actor,
     })
     const data = body.data as Record<string, JsonValue>
@@ -978,7 +978,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const ran = await Promise.all(
       reads.map(async (read) => ({
         ...read,
-        outcome: await runRead(pool, config.connectorSecrets, connectors, read),
+        outcome: await runRead(pool, config, connectors, read),
       }))
     )
     return c.json({
@@ -1066,7 +1066,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // (FM-6). The record names no instance, because none exists yet.
     const sources =
       number === undefined
-        ? await readSources(pool, config.connectorSecrets, published.definition.steps[0], {
+        ? await readSources(pool, config, published.definition.steps[0], {
             user: auth.principal.id,
           })
         : {}
@@ -1327,7 +1327,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // refreshes on the instance's events does not read again and again.
     if (view !== undefined) {
       const step = published.definition.steps.find((entry) => entry.key === instance.currentStep)
-      const sources = await readSources(pool, config.connectorSecrets, step, {
+      const sources = await readSources(pool, config, step, {
         user: auth.principal.id,
       })
       if (Object.keys(sources).length > 0) {
@@ -1817,7 +1817,7 @@ async function serveOperation(
   // The reads that the intent's form names run before the engine judges it,
   // so a value is checked against what the connector answers now (FM-6).
   const read = formOf(log, body)
-  const sources = await readSources(pool, config.connectorSecrets, read?.step, {
+  const sources = await readSources(pool, config, read?.step, {
     user: auth.principal.id,
     instanceId: read?.instanceId,
   })
@@ -1836,6 +1836,7 @@ async function serveOperation(
     }
     const resolved = resolveClientOperation(
       {
+        demo: isDemo(config),
         sources,
         log,
         principal: auth.principal,
@@ -1849,7 +1850,11 @@ async function serveOperation(
     )
     if ('error' in resolved) {
       return c.json(
-        { error: resolved.error, ...('errors' in resolved ? { errors: resolved.errors } : {}) },
+        {
+          error: resolved.error,
+          ...('code' in resolved ? { code: resolved.code } : {}),
+          ...('errors' in resolved ? { errors: resolved.errors } : {}),
+        },
         resolved.status
       )
     }

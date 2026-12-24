@@ -10,13 +10,13 @@ import { type Connector, callRecord, parseCallName } from '../engine/connector.j
 import type { FlowStep, JsonValue } from '../engine/definition.js'
 import type { ActorId } from '../engine/operation.js'
 import { type Sources, sourceNames } from '../engine/sources.js'
-import { type ConnectorSecrets, callConnector, readConnectors } from './connectors.js'
+import { type ConnectorConfig, callConnector, egressOf, readConnectors } from './connectors.js'
 import { appendOperation } from './db.js'
 
 /** The reads of one form, for the person who opens or submits it. */
 export async function readSources(
   pool: Pool,
-  secrets: ConnectorSecrets,
+  config: ConnectorConfig,
   step: FlowStep | undefined,
   context: { readonly user: ActorId; readonly instanceId?: string }
 ): Promise<Sources> {
@@ -30,7 +30,7 @@ export async function readSources(
       let data: JsonValue | undefined
       await runRead(
         pool,
-        secrets,
+        config,
         connectors,
         {
           operation: `connector:${name}`,
@@ -51,7 +51,7 @@ export async function readSources(
 /** Make one call that reads and record it (I13). Returns the outcome. */
 export async function runRead(
   pool: Pool,
-  secrets: ConnectorSecrets,
+  config: ConnectorConfig,
   connectors: ReadonlyMap<string, Connector>,
   call: {
     readonly operation: string
@@ -64,9 +64,10 @@ export async function runRead(
   const { operation, step, params, instanceId } = call
   const outcome = await callConnector(
     connectors,
-    secrets,
+    config.connectorSecrets,
     { name: operation, params, idempotencyKey: randomUUID() },
-    answer
+    answer,
+    egressOf(config)
   )
   await appendOperation(
     pool,

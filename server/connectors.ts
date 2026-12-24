@@ -19,7 +19,8 @@ import {
 import type { JsonValue } from '../engine/definition.js'
 import { compileSql } from '../engine/sql.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
-import type { ConnectorSecret } from './config.js'
+import type { Config, ConnectorSecret } from './config.js'
+import { DEMO_CALLS_NOTHING, type Egress, EgressRefused, send as sendTo } from './egress.js'
 import { runSql } from './sql.js'
 
 export type ConnectorSecrets = Readonly<Record<string, ConnectorSecret>>
@@ -32,13 +33,29 @@ export type ConnectorRequest = {
   readonly idempotencyKey: string
 }
 
+/** What a caller hands on from the configuration: the secrets, and where a call may go (ADR 0024). */
+export type ConnectorConfig = Pick<Config, 'connectorSecrets' | 'connectors' | 'identity'>
+
+/** Where the calls of an installation may go. A demo server makes none (ID-7). */
+export function egressOf(config: ConnectorConfig): Egress {
+  return {
+    privateHosts: config.connectors.privateHosts,
+    demo: config.identity.provider === 'demo',
+  }
+}
+
+/** Without a word from the installation, no private address is called. */
+const PUBLIC_ONLY: Egress = { privateHosts: [] }
+
 /** Run one call and answer its outcome: `sent`, or why it did not happen. */
 export async function callConnector(
   connectors: ReadonlyMap<string, Connector>,
   secrets: ConnectorSecrets,
   request: ConnectorRequest,
-  answer?: (data: JsonValue) => void
+  answer?: (data: JsonValue) => void,
+  egress: Egress = PUBLIC_ONLY
 ): Promise<string> {
+  if (egress.demo === true) return DEMO_CALLS_NOTHING
   const named = parseCallName(request.name)
   const connector = named === undefined ? undefined : connectors.get(named.connector)
   if (connector?.kind === 'sql') {
@@ -48,7 +65,7 @@ export async function callConnector(
   }
   const operation = connector?.operations.find((candidate) => candidate.name === named?.operation)
   if (connector === undefined || operation === undefined) return 'the operation is not configured'
-  return callHttp(connector, operation, secrets, request, answer)
+  return callHttp(connector, operation, secrets, request, answer, egress)
 }
 
 /** Run a named query with its parameters bound (SE-7). */
@@ -86,7 +103,8 @@ async function callHttp(
   operation: HttpOperation,
   secrets: ConnectorSecrets,
   request: ConnectorRequest,
-  answer: ((data: JsonValue) => void) | undefined
+  answer: ((data: JsonValue) => void) | undefined,
+  egress: Egress
 ): Promise<string> {
   const headers = new Headers({ 'idempotency-key': request.idempotencyKey })
   if (connector.secret !== undefined) {
@@ -104,7 +122,16 @@ async function callHttp(
       return 'the secret is not a header value'
     }
   }
-  return send(connector, operation, headers, request.params, answer)
+  // The installation chose the origin of a secret itself, so it may be inside.
+  const url = new URL(connector.url)
+  const trusted =
+    connector.secret === undefined
+      ? egress
+      : {
+          ...egress,
+          privateHosts: [...egress.privateHosts, url.hostname.replace(/^\[|\]$/g, '')],
+        }
+  return send(connector, operation, headers, request.params, answer, trusted)
 }
 
 async function send(
@@ -112,7 +139,8 @@ async function send(
   operation: HttpOperation,
   headers: Headers,
   params: Readonly<Record<string, unknown>>,
-  answer: ((data: JsonValue) => void) | undefined
+  answer: ((data: JsonValue) => void) | undefined,
+  egress: Egress
 ): Promise<string> {
   const url = new URL(`${connector.url}${operation.path}`)
   let body: string | undefined
@@ -125,34 +153,49 @@ async function send(
     body = JSON.stringify(params)
   }
   try {
-    const response = await fetch(url, {
-      method: operation.method,
-      headers,
-      body,
-      // A redirect could carry the request, and its secret, to another place.
-      redirect: 'manual',
-      signal: AbortSignal.timeout(operation.timeoutMs),
-    })
-    if (!response.ok || answer === undefined) {
-      await response.body?.cancel()
-      return response.ok ? SENT_OUTCOME : `http ${response.status}`
+    // A redirect could carry the request, and its secret, to another place, so
+    // none is followed.
+    const response = await sendTo(
+      url,
+      {
+        method: operation.method,
+        headers,
+        body,
+        signal: AbortSignal.timeout(operation.timeoutMs),
+      },
+      egress
+    )
+    const status = response.statusCode ?? 0
+    const ok = status >= 200 && status < 300
+    if (!ok || answer === undefined) {
+      response.on('error', () => undefined).destroy()
+      return ok ? SENT_OUTCOME : `http ${status}`
     }
     const data = await readJson(response)
     if (data === undefined) return 'the answer is not JSON of at most 1 MB'
     answer(data)
     return SENT_OUTCOME
   } catch (error) {
-    return error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'unreachable'
+    if (error instanceof EgressRefused) return error.message
+    return isTimeout(error) ? 'timeout' : 'unreachable'
   }
+}
+
+/** The client wraps the reason of the signal in an error of its own. */
+function isTimeout(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    [error, error.cause].some((e) => (e as Error)?.name === 'TimeoutError')
+  )
 }
 
 /** The largest answer of a read that the server takes. */
 const MAX_ANSWER_BYTES = 1_000_000
 
-async function readJson(response: Response): Promise<JsonValue | undefined> {
+async function readJson(response: AsyncIterable<Uint8Array>): Promise<JsonValue | undefined> {
   const chunks: Uint8Array[] = []
   let size = 0
-  for await (const chunk of response.body ?? []) {
+  for await (const chunk of response) {
     size += chunk.byteLength
     // Leaving the loop cancels the rest of the body.
     if (size > MAX_ANSWER_BYTES) return undefined
