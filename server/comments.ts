@@ -39,13 +39,15 @@ export async function readConversation(pool: Pool, open: OpenInstance) {
   const context = { flow: instance.flow, definition, log, grants }
   const comments = visibleComments(principal, instance, context)
   const seen = (await seenMarks(pool, principal, [instance.instanceId])).get(instance.instanceId)
+  const starter = instance.starter ?? ''
   const people = comments.flatMap((comment) => [comment.actor, ...comment.mentions])
   return {
     comments: comments.map((comment) => ({
       ...comment,
       ...(comment.actor === principal ? { correctUntil: comment.at + CORRECTION_MS } : {}),
     })),
-    names: Object.fromEntries(await readDisplayNames(pool, [...new Set(people)])),
+    names: Object.fromEntries(await readDisplayNames(pool, [...new Set([starter, ...people])])),
+    starter,
     restrict: decides(principal, instance, context),
     unseen: unseenComments(principal, instance, comments, seen ?? 0),
   }

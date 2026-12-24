@@ -3,6 +3,7 @@
 // keeps the three inbox tabs, one list at a time.
 
 import { type InboxItem, readInbox } from '../../client/client.js'
+import { newCommentsChip } from '../comments.js'
 import { exactTime, humanize, nameOf, namesOr, relativeDue, shortDate } from '../format.js'
 import { pageHead, progress, rowLink, section, stepTag } from '../parts.js'
 import { reload } from '../router.js'
@@ -119,6 +120,7 @@ function itemRow(ctx: PageContext, facts: Facts, item: InboxItem, tab: Tab): HTM
       )
     )
   }
+  facing.push(newCommentsChip(item.newComments))
   return h(
     'li',
     null,
