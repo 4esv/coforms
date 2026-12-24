@@ -32,6 +32,8 @@ export const LIMITS = {
   source: 16_384,
   /** Function calls and loop turns of the WebAssembly, for compiling, reading the data and running. */
   fuel: 20_000_000,
+  /** The fuel of all the rules that one evaluation runs together: the rules of a step, or a route. */
+  shared: 40_000_000,
   /** The memory of QuickJS, in bytes. */
   memory: 4 * 1024 * 1024,
   /** The stack of QuickJS, in bytes. */
@@ -65,8 +67,10 @@ export class SandboxError extends Error {
 
 type Sandbox = {
   /** Put the memory back, and run one piece of work inside the limits. */
-  readonly run: <T>(work: (vm: QuickJSContext, parseJson: QuickJSHandle) => T) => T
+  readonly run: <T>(work: Work<T>, budget?: Budget) => T
 }
+type Work<T> = (vm: QuickJSContext, parseJson: QuickJSHandle) => T
+type Budget = { left: number }
 
 let sandbox: Sandbox | undefined
 let loading: Promise<void> | undefined
@@ -86,6 +90,26 @@ export function loadSandbox(wasm?: Uint8Array): Promise<void> {
     }
   )
   return loading
+}
+
+/** What is left for the rules of the evaluation that runs now. */
+let budget: Budget | undefined
+
+/**
+ * Run the rules of one evaluation on one supply of fuel (FM-5), so that many
+ * rules at their limit hold the thread no longer than a few do. A rule is still
+ * held to its own limit. The count starts new here and takes no time, so the
+ * same rules over the same data stop at the same one (I6). An evaluation inside
+ * another one shares its supply.
+ */
+export function withSharedFuel<T>(work: () => T): T {
+  if (budget !== undefined) return work()
+  budget = { left: LIMITS.shared }
+  try {
+    return work()
+  } finally {
+    budget = undefined
+  }
 }
 
 /**
@@ -140,7 +164,7 @@ export function runRule(
       )
     }
     return vm.dump(result) === true
-  })
+  }, budget)
 }
 
 const FILE = 'rule'
@@ -197,11 +221,11 @@ function thrown(
   return { message: message.slice(0, 200) || 'it threw an object', stack: text('stack') }
 }
 
-function inSandbox<T>(work: (vm: QuickJSContext, parseJson: QuickJSHandle) => T): T {
+function inSandbox<T>(work: Work<T>, shared?: Budget): T {
   if (sandbox === undefined) {
     throw new Error('the rule sandbox is not loaded: await loadSandbox() when the process starts')
   }
-  return sandbox.run(work)
+  return sandbox.run(work, shared)
 }
 
 async function createSandbox(wasm: Uint8Array): Promise<Sandbox> {
@@ -285,14 +309,26 @@ async function createSandbox(wasm: Uint8Array): Promise<Sandbox> {
   sealed = true
 
   return {
-    run: (work) => {
+    // Checking a source is not charged to the budget: it happens once in a
+    // process, so the count would depend on what ran before (I6).
+    run: (work, shared) => {
       restore(Math.max(used, ...ends.map((index) => words[index])))
+      const supply = Math.min(LIMITS.fuel, shared?.left ?? LIMITS.fuel)
+      fuel.value = supply
       try {
         return work(vm, parseJson)
       } catch (error) {
         if (error instanceof SandboxError) throw error
-        if (fuel.value < 0) throw new SandboxError('the rule ran for too long')
+        if (fuel.value < 0) {
+          throw new SandboxError(
+            supply < LIMITS.fuel
+              ? 'the rules together ran for too long'
+              : 'the rule ran for too long'
+          )
+        }
         throw new SandboxError('the rule used too much memory')
+      } finally {
+        if (shared !== undefined) shared.left -= supply - Math.max(0, fuel.value)
       }
     },
   }

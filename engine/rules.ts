@@ -45,6 +45,7 @@ import {
   type RuleEffect,
 } from './definition.js'
 import type { ActorId } from './operation.js'
+import { withSharedFuel } from './sandbox.js'
 
 /** The prefix of a rule target that names a section instead of a field (FM-2). */
 const SECTION_PREFIX = 'section:'
@@ -113,12 +114,15 @@ export function evaluateRules(
 ): StepRuleState {
   const state = initialState(step)
   const data: ConditionData = { ...values, [CONTEXT_KEY]: { step: step.key, user: actor } }
-  for (const [index, rule] of (step.rules ?? []).entries()) {
-    // The condition is a JSON Logic expression; only `true` applies the effect,
-    // exactly as `isStepSkipped` reads a skip condition (WF-1).
-    if (!holds(ruleName(step, index), rule.when, data)) continue
-    applyRule(rule, state)
-  }
+  // The TypeScript rules of a step share one supply of fuel (FM-5).
+  withSharedFuel(() => {
+    for (const [index, rule] of (step.rules ?? []).entries()) {
+      // The condition is a JSON Logic expression; only `true` applies the effect,
+      // exactly as `isStepSkipped` reads a skip condition (WF-1).
+      if (!holds(ruleName(step, index), rule.when, data)) continue
+      applyRule(rule, state)
+    }
+  })
   finalize(state)
   return { fields: state.fields, sections: state.sections }
 }

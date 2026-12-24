@@ -16,6 +16,7 @@ import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
 import { type RunSources, runSteps, type Step } from './run.js'
+import { withSharedFuel } from './sandbox.js'
 import {
   destinationOf,
   mainOutcome,
@@ -105,14 +106,17 @@ export function routeAfter(
     return { step: destination.step, skipped: passed.map((step) => ({ step: step.key, outcome })) }
   }
   const skipped: SkippedStep[] = []
-  for (const step of definition.steps.slice(index + 1)) {
-    if (step.skipWhen !== undefined && isStepSkipped(step, data)) {
-      skipped.push({ step: step.key, condition: step.skipWhen })
-      continue
+  // The skip conditions of one route share one supply of fuel (FM-5).
+  return withSharedFuel(() => {
+    for (const step of definition.steps.slice(index + 1)) {
+      if (step.skipWhen !== undefined && isStepSkipped(step, data)) {
+        skipped.push({ step: step.key, condition: step.skipWhen })
+        continue
+      }
+      return { step, skipped }
     }
-    return { step, skipped }
-  }
-  return { step: undefined, skipped }
+    return { step: undefined, skipped }
+  })
 }
 
 /**

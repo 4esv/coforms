@@ -2,7 +2,16 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { beforeAll, expect, test } from 'vitest'
 import { FUEL_EXPORT, meter } from '../engine/meter.js'
-import { LIMITS, loadSandbox, ruleForm, runRule, SandboxError } from '../engine/sandbox.js'
+import { evaluateRules } from '../engine/rules.js'
+import {
+  LIMITS,
+  loadSandbox,
+  ruleForm,
+  runRule,
+  SandboxError,
+  withSharedFuel,
+} from '../engine/sandbox.js'
+import { routeAfter } from '../engine/workflow.js'
 
 // Issue #296, FM-5, FM-4, I6, ADR 0008: the sandbox of a TypeScript rule. A
 // rule gives true or false over its data, and nothing else: it reaches nothing
@@ -90,6 +99,45 @@ test('#296 FM-5 a rule cannot use more memory or stack than its limit', () => {
   expect(refusal('const f = () => f(); return f()')).toMatch('stack overflow')
   // The sandbox still answers after each of them.
   expect(run('data.a === 1', { a: 1 })).toBe(true)
+})
+
+// About nine tenths of the limit of one rule, and an answer.
+const HEAVY = 'let s = 0; for (let i = 0; i < 560000; i++) s += i; return s < 0'
+
+test('FM-5 I6 the rules of a step share one supply, so forty at their limit stop at the third', () => {
+  const step = (count: number) =>
+    ({
+      key: 'request',
+      targets: [{ starter: 'starter' }],
+      fields: [{ key: 'a', control: 'text' }],
+      rules: Array.from({ length: count }, () => ({
+        when: { ts: HEAVY },
+        effect: 'hide',
+        targets: ['a'],
+      })),
+    }) as unknown as Parameters<typeof evaluateRules>[0]
+  expect(evaluateRules(step(2), {}, 'user:ana').fields.a?.visible).toBe(true)
+  const stopped = 'rule 3 of step request (hide a): the rules together ran for too long'
+  // The supply is new each time, so the answer does not depend on what ran before.
+  for (const count of [3, 40, 40]) {
+    expect(() => evaluateRules(step(count), {}, 'user:ana')).toThrow(stopped)
+  }
+  expect(run(HEAVY)).toBe(false)
+  // Forty rules of an ordinary size are far below it.
+  const small = Array.from({ length: 40 }, () => 'data.a === "x" && data.a.length > 0')
+  expect(withSharedFuel(() => small.every((source) => run(source, { a: 'x' })))).toBe(true)
+})
+
+test('FM-5 the skip conditions of one route share one supply', () => {
+  const steps = Array.from({ length: 5 }, (_, index) => ({
+    key: `s${index}`,
+    targets: [{ user: 'user:ana' }],
+    skipWhen: { ts: HEAVY.replace('s < 0', 'true') },
+  }))
+  const definition = { schemaVersion: 2, steps } as unknown as Parameters<typeof routeAfter>[0]
+  expect(() => routeAfter(definition, '', {})).toThrow(
+    'the skip condition of step s2: the rules together ran for too long'
+  )
 })
 
 test('#296 I6 a rule finds no process, no clock, no random source and no way out', () => {

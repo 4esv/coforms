@@ -74,7 +74,7 @@ A TypeScript rule comes from a person with `flow.build`, and the server still tr
 - **Nothing stays.** The memory is put back to the same bytes before each evaluation, so a rule cannot leave anything for the next one, of its own flow or of another.
 - **No guess.** A rule that gives no answer refuses the submission and is named.
 
-A rule sees every value of the instance and the acting person's id, also values that the step does not show to that person. Its only output is `true` or `false`, but the author chooses what follows from it. A rule at its limit occupies the server for about a tenth of a second, and a definition may hold 40 of them, so give `flow.build` to people you trust with the availability of the service.
+A rule sees every value of the instance and the acting person's id, also values that the step does not show to that person. Its only output is `true` or `false`, but the author chooses what follows from it. A rule at its limit occupies the server for about a tenth of a second, and the rules of a step together for twice that, so give `flow.build` to people you trust with the availability of the service.
 
 ## Flow files
 
