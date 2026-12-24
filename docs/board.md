@@ -30,7 +30,7 @@ The page measures the form, not the staff. It shows a person only with the tasks
 | `<step>.passes`, `.entered_at`, `.left_at`, `.waiting_hours`, `.working_hours`, `.outcome` | One group for each step after the form. The hours are the sum of the passes. The outcome is that of the last pass; a step that several people decide lists each decision. |
 | `values.<field>` | The form values that you may see: what the steps that the submission reached show, by field key. A list of choices is joined with `; `. A repeating field is one cell with a line for each of its rows, as `item: Paint; quantity: 2`. A person shows with their name. |
 
-A list over several forms holds only the first group, because the forms share no steps and no fields. Choose one form to get the rest. The file is UTF-8 with a byte order mark, so a spreadsheet reads it at once; in Python open it as `utf-8-sig`. Text that starts like a formula (`=`, `+`, `-`, `@`) gets an apostrophe in front, so a spreadsheet does not run it. A phone number that starts with `+` gets one too.
+A list over several forms holds only the first group, because the forms share no steps and no fields. Choose one form to get the rest. The file is UTF-8 with a byte order mark, so a spreadsheet reads it at once; in Python open it as `utf-8-sig`. Text that starts like a formula (`=`, `+`, `-`, `@`) gets an apostrophe in front, so a spreadsheet does not run it. The same holds for a formula with a call in it after a semicolon or a line break inside a text. A phone number that starts with `+` gets one too.
 
 ## What you can see
 

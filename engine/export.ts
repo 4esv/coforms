@@ -10,6 +10,14 @@ import { evaluateRules } from './rules.js'
 /** What a spreadsheet reads as the start of a formula, also behind spaces and in the wide forms. */
 const FORMULA = /^\s*[=+\-@＝＋－＠]|^[\t\r]/
 
+/**
+ * The same inside a text, after a semicolon, a tab or a line break. Where the
+ * decimal sign is a comma, a spreadsheet splits a file at semicolons and does
+ * not see our quotes, so what follows starts a cell. Only a call, a link to
+ * another file or a command can do harm; a list with hyphens stays as it is.
+ */
+const INNER_FORMULA = /([;\t\r\n][ \u00a0"]*)(?=[=+\-@＝＋－＠][^;\t\r\n]*[(|!])/g
+
 /** A cell before it is written; undefined and null are empty. */
 export type Cell = string | number | boolean | null | undefined
 
@@ -21,7 +29,8 @@ export function csvLine(cells: readonly Cell[]): string {
 function csvCell(cell: Cell): string {
   if (cell === undefined || cell === null) return ''
   if (typeof cell !== 'string') return String(cell)
-  const text = FORMULA.test(cell) ? `'${cell}` : cell
+  const start = FORMULA.test(cell) ? `'${cell}` : cell
+  const text = start.replace(INNER_FORMULA, "$1'")
   return /[",;\r\n\t]|^\s|\s$/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
