@@ -77,6 +77,12 @@ export function Several({ names }: { readonly names: readonly string[] }): React
   )
 }
 
+/** In a list of everybody the reader has a name too, or nobody finds the row. */
+function Name({ user }: { readonly user: DirectoryUser }): ReactNode {
+  const { me } = useSession()
+  return <Person name={user.id === me.id ? `${user.displayName} (you)` : user.displayName} strong />
+}
+
 const COLUMNS: readonly DataColumn<PersonRow>[] = [
   {
     key: 'name',
@@ -86,7 +92,7 @@ const COLUMNS: readonly DataColumn<PersonRow>[] = [
     sort: 'name',
     cell: ({ user }) => (
       <Link href={to.people(user.id)} color="inherit">
-        <Person id={user.id} name={user.displayName} strong />
+        <Name user={user} />
       </Link>
     ),
   },
@@ -179,11 +185,19 @@ export default function PeoplePage(): ReactNode {
     if (users.data === undefined || directory === undefined) return undefined
     if (roles.data === undefined && roles.problem === undefined) return undefined
     const held = heldRoles(roles.data ?? [], directory)
+    // What a group of nearly everybody gives says nothing about one person.
+    const everybody = new Set(
+      directory.groups
+        .filter((entry) => entry.members.length * 2 > directory.people.length)
+        .map((entry) => entry.id)
+    )
     const names = new Map(users.data.map((user) => [user.id, user.displayName]))
     return users.data.map((user) => ({
       user,
       belongs: belongsTo(user.id, directory),
-      roles: rolesOfPerson(user.id, held, directory),
+      roles: rolesOfPerson(user.id, held, directory).filter(
+        ({ through }) => through?.kind !== 'group' || !everybody.has(through.id)
+      ),
       manager: user.managerId === undefined ? undefined : names.get(user.managerId),
       open: openOf(user),
     }))

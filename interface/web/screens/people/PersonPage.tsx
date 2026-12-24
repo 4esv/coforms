@@ -3,7 +3,6 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
 import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
@@ -16,6 +15,8 @@ import {
   type Directory,
   groupsOf,
   heldRoles,
+  joined,
+  type Principal,
   principalOf,
   rolesOfPerson,
   teamsOf,
@@ -44,7 +45,7 @@ import { HeldTable } from '../access/HeldTable.js'
 import { DeactivateDialog, type Left, Numbers } from './Deactivate.js'
 import { History } from './History.js'
 import { openOf, statusOfPerson } from './PeoplePage.js'
-import { BigAvatar, Dot, RecordPage, RecordTable } from './parts.js'
+import { BigAvatar, Dot, PeopleField, RecordPage, RecordTable } from './parts.js'
 import css from './people.module.css'
 import { ReassignDialog, type Refused, RefusedList } from './Reassign.js'
 
@@ -186,7 +187,7 @@ function PersonRecord(props: {
           {
             key: 'access',
             label: 'Access',
-            count: roles.data === undefined ? undefined : own.length,
+            count: roles.data === undefined ? undefined : joined(own).length,
           },
           { key: 'activity', label: 'Activity' },
         ],
@@ -225,7 +226,7 @@ function PersonRecord(props: {
             )}
             <HeldTable
               label={`Roles of ${user.displayName}`}
-              rows={own}
+              rows={joined(own)}
               without="principal"
               last={last}
             />
@@ -363,7 +364,7 @@ function PersonDetails(props: {
       </span>
     )
   return (
-    <section aria-label="Details">
+    <section className={css.details} aria-label="Details">
       <h2>Details</h2>
       <MetadataList columns="single" label={{ position: 'start', width: 104 }}>
         <MetadataListItem label="Email">
@@ -420,10 +421,10 @@ function WorkTable(props: {
   const { person, rows, movable, chosen, onChoose } = props
   const holds = (row: Submission): string =>
     row.holder?.id === person
-      ? 'Claimed'
+      ? 'By them'
       : row.assigneeCount > 1
-        ? `Not claimed, ${count(row.assigneeCount, 'person', 'people')}`
-        : 'Not claimed'
+        ? `No, ${row.assigneeCount} can`
+        : 'No'
   const columns: readonly DataColumn<Submission>[] = [
     {
       key: 'number',
@@ -437,7 +438,9 @@ function WorkTable(props: {
       width: proportional(2, { minWidth: 160 }),
       cell: (row) => (
         <Link href={to.request(row.number)} color="inherit">
-          {row.subject}
+          <span className={css.cut} title={row.subject}>
+            {row.subject}
+          </span>
         </Link>
       ),
     },
@@ -445,8 +448,7 @@ function WorkTable(props: {
       key: 'step',
       label: 'Step',
       width: proportional(1.1, { minWidth: 120 }),
-      cell: (row) =>
-        row.currentStep === undefined ? <None /> : <span>{humanize(row.currentStep)}</span>,
+      cell: (row) => (row.currentStep === undefined ? <None /> : humanize(row.currentStep)),
     },
     {
       key: 'holds',
@@ -528,9 +530,11 @@ function AddToTeam(props: {
   const { user, directory } = props
   const change = useChange()
   const toast = useToast()
-  const held = new Set(teamsOf(user.id, directory).map((team) => team.name))
-  const free = directory.teams.filter((team) => !held.has(team.name))
-  const [picked, setPicked] = useState<readonly string[]>([])
+  const held = useMemo(
+    () => new Set(teamsOf(user.id, directory).map((team) => `team:${team.name}`)),
+    [user.id, directory]
+  )
+  const [picked, setPicked] = useState<readonly Principal[]>([])
   return (
     <ActionDialog
       open
@@ -542,41 +546,25 @@ function AddToTeam(props: {
         onAction: async () => {
           const problem = await change(
             TEAM,
-            ...picked.map((team) => ({ team, change: 'member-added', member: user.id }))
+            ...picked.map((team) => ({ team: team.id, change: 'member-added', member: user.id }))
           )
           if (problem === undefined) {
             toast({
-              body: `${user.displayName} is in ${picked.map((team) => teamWords(team)).join(', ')}`,
+              body: `${user.displayName} is in ${picked.map((team) => team.name).join(', ')}`,
             })
           }
           return problem
         },
       }}
     >
-      <TeamChoice teams={free} value={picked} onChange={setPicked} />
+      <PeopleField
+        label="Teams"
+        teams
+        directory={directory}
+        value={picked}
+        onChange={setPicked}
+        without={held}
+      />
     </ActionDialog>
-  )
-}
-
-function TeamChoice(props: {
-  readonly teams: Directory['teams']
-  readonly value: readonly string[]
-  readonly onChange: (next: readonly string[]) => void
-}): ReactNode {
-  return (
-    <CheckboxList
-      label="Teams"
-      value={[...props.value]}
-      onChange={(next: string[]) => props.onChange(next)}
-    >
-      {props.teams.map((team) => (
-        <CheckboxListItem
-          key={team.name}
-          value={team.name}
-          label={teamWords(team.name)}
-          description={count(team.members.length, 'person', 'people')}
-        />
-      ))}
-    </CheckboxList>
   )
 }

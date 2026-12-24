@@ -1,13 +1,13 @@
 // One role: what it allows in words, and everybody who holds it.
 
 import { Button } from '@astryxdesign/core/Button'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useMemo, useState } from 'react'
 import { administrators, byArea, heldRoles, placeWords, scopeWords } from '../../data/access.js'
 import { useDirectory, useRoles } from '../../data/people.js'
 import { to } from '../../lib/addresses.js'
 import { type ScreenProps, useSearch } from '../../lib/router.js'
 import { count } from '../../lib/words.js'
-import { FilterBar } from '../../ui/filters.js'
 import {
   EmptyState,
   ErrorState,
@@ -109,16 +109,19 @@ export default function RolePage({ params }: ScreenProps): ReactNode {
         ) : (
           <>
             {mine.length > 8 ? (
-              <FilterBar
-                search={{
-                  label: 'Search holder or form',
-                  value: q,
-                  onChange: (text) => change({ q: text }),
-                }}
-                filters={[]}
-                onFilter={() => undefined}
-                onClear={() => change({ q: null })}
-              />
+              <div className={css.tools}>
+                <TextInput
+                  type="search"
+                  label="Search holder or form"
+                  isLabelHidden
+                  placeholder="Search holder or form"
+                  size="sm"
+                  startIcon="search"
+                  hasClear
+                  value={q}
+                  onChange={(text) => change({ q: text })}
+                />
+              </div>
             ) : null}
             {rows.length === 0 ? (
               <NoResult what="holders" onClear={() => change({ q: null })} />

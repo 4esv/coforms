@@ -45,7 +45,7 @@ const COLUMNS: readonly DataColumn<Answer>[] = [
     width: proportional(1.8, { minWidth: 260 }),
     cell: (row) => (
       <span className={css.quiet} title={row.reasons.join('; ')}>
-        {row.allowed ? row.reasons.join('; ') : 'Nothing gives this access'}
+        {row.allowed ? row.reasons.join('; ') : null}
       </span>
     ),
   },
@@ -120,7 +120,7 @@ export function CheckAccess(props: {
             columns={COLUMNS}
             phone={(row) => ({
               title: row.label,
-              detail: row.allowed ? row.reasons.join('; ') : 'Nothing gives this access',
+              ...(row.allowed ? { detail: row.reasons.join('; ') } : {}),
               fact: <Allowed answer={row} />,
             })}
           />

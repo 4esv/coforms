@@ -32,14 +32,29 @@ export function useTitleOf(): (slug: string) => string {
   return (slug) => forms.data?.find((form) => form.slug === slug)?.title ?? humanize(slug)
 }
 
-export function Where({ resource }: { readonly resource: string }): ReactNode {
+export function Where(props: {
+  readonly resource: string
+  readonly more?: readonly string[] | undefined
+}): ReactNode {
+  const { resource, more = [] } = props
   const titleOf = useTitleOf()
   const words = placeWords(resource, titleOf)
+  if (more.length > 0) {
+    const all = [words, ...more.map((entry) => placeWords(entry, titleOf))]
+    return (
+      <span className={css.several} title={all.join('\n')}>
+        <span className="truncate">{words}</span>
+        <span className={css.quiet}>{`+${more.length}`}</span>
+      </span>
+    )
+  }
   const { slug } = placeOf(resource)
   if (slug === undefined) return words
   return (
     <Link href={to.editForm(slug, 'permissions')} color="inherit">
-      <span title={words}>{words}</span>
+      <span className={css.cut} title={words}>
+        {words}
+      </span>
     </Link>
   )
 }
@@ -103,14 +118,16 @@ export function HeldTable(props: {
       key: 'where',
       label: 'Where',
       width: proportional(1.4, { minWidth: 160 }),
-      cell: (entry) => <Where resource={entry.resource} />,
+      cell: (entry) => (
+        <Where resource={entry.resource} more={'more' in entry ? entry.more : undefined} />
+      ),
     },
     ...(showsThrough
       ? [
           {
             key: 'through',
             label: 'Given',
-            width: proportional(1.2, { minWidth: 160 }),
+            width: proportional(1.4, { minWidth: 200 }),
             cell: (entry: Held | PersonRole) => {
               const from = through(entry)
               return from === undefined ? 'Directly' : <PrincipalName principal={from} />
@@ -162,7 +179,7 @@ export function HeldTable(props: {
               ) : (
                 <PrincipalName principal={entry.principal} />
               ),
-            detail: `${placeWords(entry.resource, titleOf)}${from === undefined ? '' : `, through the ${from.kind} ${from.name}`}`,
+            detail: `${placeWords(entry.resource, titleOf)}${'more' in entry && entry.more !== undefined ? ` and ${entry.more.length} more` : ''}${from === undefined ? '' : `, through the ${from.kind} ${from.name}`}`,
             fact: remove(entry),
           }
         }}
