@@ -51,7 +51,7 @@ const COLUMNS: readonly DataColumn<Row>[] = [
   {
     key: 'name',
     label: 'Name',
-    width: proportional(1, { minWidth: 170 }),
+    width: pixel(188),
     locked: true,
     cell: ({ connection }) => (
       <Link href={to.connections(connection.name)} color="inherit">
@@ -79,22 +79,22 @@ const COLUMNS: readonly DataColumn<Row>[] = [
   {
     key: 'purpose',
     label: 'Purpose',
-    width: proportional(1.5, { minWidth: 160 }),
-    leaves: 1,
+    width: proportional(1, { minWidth: 160 }),
     cell: ({ connection }) => connection.purpose ?? <None label="Not written" />,
   },
   { key: 'type', label: 'Type', width: pixel(124), cell: ({ type }) => type },
   {
     key: 'host',
     label: 'Host',
-    width: proportional(1, { minWidth: 160 }),
+    width: pixel(184),
+    leaves: 1,
     cell: ({ host }) => host ?? <None label="In the secret" />,
   },
   {
     key: 'uses',
     label: 'Used in',
     leaves: 2,
-    width: proportional(1, { minWidth: 140 }),
+    width: pixel(168),
     cell: ({ uses }) => {
       const [first, ...more] = uses ?? []
       return first === undefined ? (
@@ -117,7 +117,7 @@ const COLUMNS: readonly DataColumn<Row>[] = [
   {
     key: 'failed',
     label: 'Failed (last 10)',
-    width: pixel(124),
+    width: pixel(140),
     align: 'end',
     cell: ({ connection, failed }) =>
       failed === 0 ? (

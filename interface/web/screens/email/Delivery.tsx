@@ -51,7 +51,7 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
   {
     key: 'to',
     label: 'To',
-    width: proportional(1, { minWidth: 180 }),
+    width: pixel(184),
     cell: (mail) => (
       <span className="truncate" title={mail.to?.email}>
         {personOf(mail)}
@@ -61,7 +61,7 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
   {
     key: 'template',
     label: 'Email',
-    width: proportional(1, { minWidth: 160 }),
+    width: pixel(216),
     cell: (mail) => templateWords(mail.template).name,
   },
   {
@@ -80,7 +80,7 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
   {
     key: 'form',
     label: 'Form',
-    width: proportional(1, { minWidth: 140 }),
+    width: pixel(184),
     hidden: true,
     cell: (mail) => mail.request?.flowTitle ?? <None label="No form" />,
   },
@@ -95,7 +95,7 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
   {
     key: 'error',
     label: 'Error',
-    width: proportional(1.6, { minWidth: 200 }),
+    width: proportional(1, { minWidth: 200 }),
     cell: (mail) =>
       mail.lastError === undefined ? (
         <None />
