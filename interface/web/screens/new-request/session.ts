@@ -177,7 +177,12 @@ export class DraftSession {
   settle(): Promise<void> {
     if (this.#timer !== undefined) clearTimeout(this.#timer)
     this.#timer = undefined
-    return this.#next(() => this.#save())
+    return this.#next(() => this.#save(false))
+  }
+
+  /** Make the draft although nobody typed: a review and a submit need one. */
+  begin(): Promise<void> {
+    return this.#snapshot.started ? this.settle() : this.#next(() => this.#save(true))
   }
 
   #next(task: () => Promise<void>): Promise<void> {
@@ -209,8 +214,8 @@ export class DraftSession {
     )
   }
 
-  async #save(): Promise<void> {
-    if (this.#dirty.size === 0) return
+  async #save(anyway: boolean): Promise<void> {
+    if (this.#dirty.size === 0 && !(anyway && !this.#snapshot.started)) return
     const keys = [...this.#dirty]
     this.#dirty.clear()
     this.#change({ save: { kind: 'saving' } })
@@ -312,7 +317,7 @@ export class DraftSession {
    * waits for the connection, else the reason, with the fields it names.
    */
   async submit(): Promise<Problem | 'queued' | undefined> {
-    await this.settle()
+    await this.begin()
     let answer: Problem | 'queued' | undefined
     await this.#next(async () => {
       const marks = Object.fromEntries(
