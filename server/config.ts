@@ -27,6 +27,17 @@ export const IDENTITY_PROVIDERS = ['keycloak', 'demo'] as const
 
 export type IdentityProvider = (typeof IDENTITY_PROVIDERS)[number]
 
+/** One of the known identity providers, or an error that names them (ID-7). */
+function providerOf(value: string): IdentityProvider {
+  const provider = IDENTITY_PROVIDERS.find((known) => known === value)
+  if (provider === undefined) {
+    throw new Error(
+      `invalid identity.provider: ${value}; it is one of ${IDENTITY_PROVIDERS.join(', ')}`
+    )
+  }
+  return provider
+}
+
 /** The choice of identity provider (ID-7, ADR 0016). */
 export type IdentityConfig = {
   /** `demo` replaces Keycloak with a directory in PostgreSQL, for evaluation only. */
@@ -518,17 +529,6 @@ function secretOf(name: string, value: unknown): ConnectorSecret {
     throw new Error(`invalid connectorSecrets.${name}: it needs authorization and an origin URL`)
   }
   return { authorization, origin }
-}
-
-/** One of the known identity providers, or an error that names them (ID-7). */
-function providerOf(value: string): IdentityProvider {
-  const provider = IDENTITY_PROVIDERS.find((known) => known === value)
-  if (provider === undefined) {
-    throw new Error(
-      `invalid identity.provider: ${value}; it is one of ${IDENTITY_PROVIDERS.join(', ')}`
-    )
-  }
-  return provider
 }
 
 /** Coerce a configuration number that may be zero, or name the field. */
