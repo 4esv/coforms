@@ -48,7 +48,8 @@ export function hasIntents(scenario: Scenario): boolean {
 /** The operation a step posts: the declared operation, with the intent as its payload when it has one. */
 export function postedOperation(step: Step, index: number, clock: StepClock): Operation {
   const operation = stepOperation(step, index, clock)
-  return step.intent === undefined ? operation : { ...operation, payload: step.intent }
+  if (step.intent === undefined) return operation
+  return { ...operation, type: step.intentType ?? step.type, payload: step.intent }
 }
 
 /**
