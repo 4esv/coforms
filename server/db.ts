@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { Client, escapeIdentifier, Pool, type PoolClient } from 'pg'
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import type { Grant } from '../engine/authorize.js'
+import type { BoardInstance } from '../engine/board.js'
 import {
   DEFINITION_CHANGED,
   type FlowDefinition,
@@ -930,6 +931,237 @@ export async function readUnroutableRows(pool: Pool): Promise<readonly Unroutabl
     step: row.step,
     lastActivityAt: Number(row.last_activity_at),
   }))
+}
+
+/** One flow version that an instance runs on (DF-2), as the board reads it (#292). */
+export type BoardVersion = {
+  readonly version: number
+  readonly title?: string
+  readonly definition: FlowDefinition
+}
+
+/**
+ * The instances that the board may show, from the projections (#292, VT-7): of
+ * one flow or of all, without their form values and without another person's
+ * draft (VT-4). A cleared demo record is absent (DE-4). The engine authorizes
+ * each one (I8).
+ */
+export async function readBoardInstances(
+  pool: Pool,
+  actor: string,
+  flow?: string
+): Promise<readonly BoardInstance[]> {
+  // Three plain reads that meet here, not one join: a join over two grouped
+  // reads falls to a nested loop when the planner's counts are stale.
+  const [result, tasks, moves] = await Promise.all([
+    pool.query<{
+      id: string
+      flow_slug: string
+      definition_version: string
+      current_step: string | null
+      starter: string | null
+      holder: string | null
+      submitted: boolean
+      done: boolean
+      queue: string | null
+      revisions: Record<string, number>
+      withdrawal: 'withdrawn' | 'cancelled' | null
+      previous_step: string | null
+      closed_at: string | null
+    }>(
+      `select id, flow_slug, definition_version, current_step, starter, holder, submitted, done,
+              queue, revisions, withdrawal, previous_step, closed_at
+       from instances
+       where (status <> 'draft' or starter = $1)
+         and ($2::text is null or flow_slug = $2)
+         and id not in (
+           select id from seed_records where kind = 'instance' and cleared_at is not null
+         )
+       order by id`,
+      [actor, flow ?? null]
+    ),
+    pool.query<{ instance_id: string; assignees: readonly Assignee[] }>(
+      'select instance_id, assignees from tasks'
+    ),
+    pool.query<{ id: string; submitted_at: string | null; moved_at: string }>(
+      `select payload->>'instanceId' as id,
+              min(at) filter (where type = $1) as submitted_at,
+              max(at) as moved_at
+       from events
+       where type in ($1, $2)
+       group by 1`,
+      [INSTANCE_SUBMITTED, STEP_COMPLETED]
+    ),
+  ])
+  const assigned = new Map<string, Assignee[]>()
+  for (const task of tasks.rows) {
+    const held = assigned.get(task.instance_id)
+    if (held === undefined) assigned.set(task.instance_id, [...task.assignees])
+    else held.push(...task.assignees)
+  }
+  const moved = new Map(moves.rows.map((row) => [row.id, row]))
+  return result.rows.map((row) => {
+    const times = moved.get(row.id)
+    const submittedAt = times?.submitted_at ?? null
+    const endedAt = row.withdrawal !== null ? row.closed_at : row.done ? times?.moved_at : null
+    return {
+      instanceId: row.id,
+      flow: row.flow_slug,
+      definitionVersion: row.definition_version,
+      connectorCalls: [],
+      assignees: assigned.get(row.id) ?? [],
+      submitted: row.submitted,
+      done: row.done,
+      revisions: row.revisions,
+      ...(row.starter === null ? {} : { starter: row.starter }),
+      ...(row.current_step === null ? {} : { currentStep: row.current_step }),
+      ...(row.holder === null ? {} : { holder: row.holder }),
+      ...(row.queue === null ? {} : { queue: row.queue }),
+      ...(row.withdrawal === null ? {} : { withdrawal: row.withdrawal }),
+      ...(row.previous_step === null ? {} : { previousStep: row.previous_step }),
+      // A draft that a step sent back was submitted once; the draft says so to
+      // its starter, the only one who reads it.
+      ...(submittedAt === null ? {} : { submittedAt: Number(submittedAt) }),
+      ...(endedAt === null || endedAt === undefined ? {} : { endedAt: Number(endedAt) }),
+    }
+  })
+}
+
+/**
+ * The events of some instances, keyed by instance and in log order (#292, I4),
+ * without the form values and the outbox entries, which the board never shows.
+ */
+export async function readInstanceEvents(
+  pool: Pool,
+  ids: readonly string[]
+): Promise<ReadonlyMap<string, readonly Event[]>> {
+  const events = new Map<string, Event[]>()
+  if (ids.length === 0) return events
+  const result = await pool.query<{
+    seq: string
+    operation_id: string
+    type: string
+    at: string
+    actor: string | null
+    payload: Record<string, unknown>
+  }>(
+    `select seq, operation_id, type, at, actor,
+            payload - array['values', 'outbox', 'assignees'] as payload
+     from events
+     where payload->>'instanceId' = any($1::text[]) and type <> $2
+     order by seq`,
+    [ids, DRAFT_EDITED]
+  )
+  for (const row of result.rows) {
+    const id = String(row.payload.instanceId)
+    const held = events.get(id) ?? []
+    held.push({
+      seq: Number(row.seq),
+      operationId: row.operation_id,
+      type: row.type,
+      at: Number(row.at),
+      ...(row.actor === null ? {} : { actor: row.actor }),
+      payload: row.payload,
+    })
+    events.set(id, held)
+  }
+  return events
+}
+
+/** The published versions with these content hashes, keyed by flow and hash (#292, DF-2). */
+export async function readBoardVersions(
+  pool: Pool,
+  hashes: readonly string[]
+): Promise<ReadonlyMap<string, BoardVersion>> {
+  if (hashes.length === 0) return new Map()
+  const result = await pool.query<{
+    slug: string
+    version: number
+    content_hash: string
+    definition: unknown
+    title: string | null
+  }>(
+    `select v.slug, v.version, v.content_hash, v.definition, f.title
+     from flow_versions v left join flows f on f.slug = v.slug
+     where v.content_hash = any($1::text[])
+     order by v.version`,
+    [hashes]
+  )
+  return new Map(
+    result.rows.map((row) => [
+      boardVersionKey(row.slug, row.content_hash),
+      {
+        version: Number(row.version),
+        ...(row.title === null ? {} : { title: row.title }),
+        definition: readStoredDefinition(row.definition, `version ${row.version} of ${row.slug}`),
+      },
+    ])
+  )
+}
+
+/** The newest published version of a flow (#292, DF-2), or undefined when it has none. */
+export async function readNewestVersion(
+  pool: Pool,
+  slug: string
+): Promise<BoardVersion | undefined> {
+  const result = await pool.query<{ version: number; definition: unknown; title: string | null }>(
+    `select v.version, v.definition, f.title
+     from flow_versions v left join flows f on f.slug = v.slug
+     where v.slug = $1 order by v.version desc limit 1`,
+    [slug]
+  )
+  const row = result.rows[0]
+  if (row === undefined) return undefined
+  return {
+    version: Number(row.version),
+    ...(row.title === null ? {} : { title: row.title }),
+    definition: readStoredDefinition(row.definition, `version ${row.version} of ${slug}`),
+  }
+}
+
+/** The key of one version in `readBoardVersions`: two flows may publish the same definition. */
+export function boardVersionKey(slug: string, hash: string): string {
+  return `${slug} ${hash}`
+}
+
+/** The events of some types, in log order (#292): the grants and the teams without the rest of the log. */
+export async function readEventsOfTypes(
+  pool: Pool,
+  types: readonly string[]
+): Promise<readonly Event[]> {
+  const result = await pool.query<{
+    seq: string
+    operation_id: string
+    type: string
+    at: string
+    actor: string | null
+    payload: Record<string, unknown>
+  }>(
+    `select seq, operation_id, type, at, actor, payload from events
+     where type = any($1::text[]) order by seq`,
+    [types]
+  )
+  return result.rows.map((row) => ({
+    seq: Number(row.seq),
+    operationId: row.operation_id,
+    type: row.type,
+    at: Number(row.at),
+    ...(row.actor === null ? {} : { actor: row.actor }),
+    payload: row.payload,
+  }))
+}
+
+/** The names the profile cache holds for some principals (#292, ID-4). */
+export async function readDisplayNames(
+  pool: Pool,
+  ids: readonly string[]
+): Promise<ReadonlyMap<string, string>> {
+  if (ids.length === 0) return new Map()
+  const result = await pool.query<{ id: string; display_name: string }>(
+    `select id, display_name from principals where id = any($1::text[]) and display_name <> ''`,
+    [ids]
+  )
+  return new Map(result.rows.map((row) => [row.id, row.display_name]))
 }
 
 /** The grants that one principal holds (AC-1, I8). */
