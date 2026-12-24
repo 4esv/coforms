@@ -391,7 +391,11 @@ async function assertBasis(client: PoolClient, basis: AppendBasis): Promise<void
 }
 
 /** Append one operation and fold its projection inside an open transaction (I2, I4). */
-async function appendOperationIn(client: PoolClient, operation: Operation): Promise<AppendResult> {
+async function appendOperationIn(
+  client: PoolClient,
+  operation: Operation,
+  notify = true
+): Promise<AppendResult> {
   // What another person left in the draft goes on the log first, under their name (ADR 0022, I14).
   if (operation.type === DEFINITION_CHANGED) await settleIn(client, operation.payload.flow)
   if (operation.type === DEFINITION_PUBLISHED) await settleIn(client, operation.payload.slug)
@@ -421,7 +425,7 @@ async function appendOperationIn(client: PoolClient, operation: Operation): Prom
     })
     // Every process that follows the log learns of the append (#260, RT-1):
     // the notification carries the seq only, and it fires with the commit.
-    await client.query('select pg_notify($1, $2)', [LOG_CHANNEL, String(seq)])
+    if (notify) await client.query('select pg_notify($1, $2)', [LOG_CHANNEL, String(seq)])
   }
   return { inserted: seq !== undefined, seq: seq === undefined ? null : Number(seq) }
 }
@@ -920,10 +924,12 @@ export async function appendSeedRun(
     await client.query('begin')
     await takeLogTurn(client)
     const seqs: number[] = []
-    for (const operation of operations) {
+    for (const [index, operation] of operations.entries()) {
       const result = await appendOperationIn(
         client,
-        options.history === true ? withUndoneSeq(operation, seqs) : operation
+        options.history === true ? withUndoneSeq(operation, seqs) : operation,
+        // Whoever follows the log reads up to the seq it hears, so the last one is enough.
+        index === operations.length - 1
       )
       seqs.push(result.seq ?? 0)
     }
@@ -2987,19 +2993,33 @@ async function stepOfInstance(
   instanceId: string,
   step: string
 ): Promise<FlowStep | undefined> {
-  const result = await client.query<{ definition: unknown }>(
-    `select v.definition
-     from instances i
-     join flow_versions v on v.content_hash = i.definition_version
-     where i.id = $1`,
+  const pinned = await client.query<{ hash: string }>(
+    'select definition_version as hash from instances where id = $1',
     [instanceId]
   )
-  const row = result.rows[0]
-  if (row === undefined) return undefined
-  return readStoredDefinition(row.definition, `instance ${instanceId}`).steps.find(
-    (candidate) => candidate.key === step
-  )
+  const hash = pinned.rows[0]?.hash
+  if (hash === undefined) return undefined
+  let steps = stepsByHash.get(hash)
+  if (steps === undefined) {
+    const result = await client.query<{ definition: unknown }>(
+      'select definition from flow_versions where content_hash = $1 limit 1',
+      [hash]
+    )
+    const row = result.rows[0]
+    if (row === undefined) return undefined
+    steps = readStoredDefinition(row.definition, `instance ${instanceId}`).steps
+    if (stepsByHash.size >= HELD_DEFINITIONS) stepsByHash.clear()
+    stepsByHash.set(hash, steps)
+  }
+  return steps.find((candidate) => candidate.key === step)
 }
+
+/**
+ * The steps of the published definitions that this process read, by content
+ * hash. A published version never changes (DF-2), so an entry is never stale.
+ */
+const stepsByHash = new Map<string, readonly FlowStep[]>()
+const HELD_DEFINITIONS = 200
 
 /**
  * The team membership that a task sees at one point on the log (AS-4, SE-4):

@@ -212,5 +212,6 @@ async function directorySuffix(config: Config): Promise<string> {
 function rehearsal(): Pick<ReplayInput, 'users' | 'addresses' | 'groups'> {
   const byKey = Object.fromEntries(PEOPLE.map((person) => [person.key, person.key]))
   const users = byKey as Record<PersonKey, string>
-  return { users, addresses: users, groups: { staff: 'staff', committee: 'committee' } }
+  const groups = Object.fromEntries(Object.keys(GROUPS).map((key) => [key, key]))
+  return { users, addresses: users, groups: groups as Record<keyof typeof GROUPS, string> }
 }
