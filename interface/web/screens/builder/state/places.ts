@@ -1,0 +1,152 @@
+// RT-2, S03, DF-6: the names of the places of a form, which presence, conflicts
+// and changes share, and the words that show them. Pure.
+
+import {
+  fieldLabels,
+  fieldName,
+  fieldOf,
+  stepName,
+  stepOf,
+  wordsOf,
+} from '../../../../app/builder/edits.js'
+import { isRecord, split } from '../../../../app/builder/merge.js'
+import {
+  type BuilderModel,
+  conditionOf,
+  conditionText,
+  isBuilderControl,
+} from '../../../../app/builder/model.js'
+import type { AttributedChange } from '../../../../client/client.js'
+import { CONTROL_NAMES } from './controls.js'
+
+/** The name of a step or a field on every screen. Without a step it is the form itself. */
+export function placeOf(step?: string, field?: string): string {
+  if (step === undefined) return 'flow'
+  return field === undefined ? `step:${step}` : `step:${step}/field:${field}`
+}
+
+/** The step and the field that a place names. */
+export function partsOf(place: string): { readonly step?: string; readonly field?: string } {
+  const match = /^step:([^/]+)(?:\/field:([^/]+))?/.exec(place)
+  return {
+    ...(match?.[1] === undefined ? {} : { step: match[1] }),
+    ...(match?.[2] === undefined ? {} : { field: match[2] }),
+  }
+}
+
+/** The place that shows a path of the definition. */
+export function placeOfPath(path: string): string {
+  const parts = split(path)
+  if (parts[0] !== 'steps' || parts[1] === undefined) return 'flow'
+  const at = parts.indexOf('fields')
+  return placeOf(parts[1], at === -1 ? undefined : parts[at + 1])
+}
+
+/** A place in words: "Summary", "Chair review" or "Form settings". */
+export function placeName(model: BuilderModel, place: string): string {
+  const { step, field } = partsOf(place)
+  if (step === undefined) return 'Form settings'
+  const held = stepOf(model, step)
+  if (field === undefined) return held === undefined ? wordsOf(step) : stepName(held)
+  const entry = fieldOf(held, field)
+  return entry === undefined ? wordsOf(field) : fieldName(entry)
+}
+
+const PARTS: Readonly<Record<string, string>> = {
+  label: 'Label',
+  control: 'Type',
+  options: 'Options',
+  statement: 'Statement',
+  required: 'Required',
+  default: 'Default value',
+  collapsed: 'Closed at first',
+  targets: 'Assignees',
+  outcomes: 'Outcomes',
+  skipWhen: 'Skip condition',
+  completion: 'Decision rule',
+  rules: 'Conditions',
+  transitions: 'Where outcomes lead',
+  calls: 'Connection calls',
+  visible: 'Shown fields',
+  editable: 'Fields that can be changed',
+  steps: 'Order of the steps',
+  fields: 'Order of the fields',
+  sections: 'Order of the sections',
+  reminderMinutes: 'Reminder',
+  deadlineMinutes: 'Due time',
+  escalationTargets: 'Escalation',
+  takeover: 'Take over',
+  idleMinutes: 'Time without activity',
+  undoHours: 'Undo period',
+  finalStep: 'Final step',
+  anonymous: 'Open without signing in',
+  title: 'Request subject',
+}
+
+/** What a path changes, in one or two words; empty for a whole step or field. */
+export function partName(path: string): string {
+  const parts = split(path)
+  const last = parts.at(-1) ?? ''
+  // The key of a step or a field may be a word of the definition too.
+  const isEntry = ['steps', 'fields', 'sections'].includes(parts.at(-2) ?? '')
+  return isEntry ? '' : (PARTS[last] ?? '')
+}
+
+/** What a sentence about a value needs: the form, and the names of people. */
+export interface Named {
+  readonly model: BuilderModel
+  readonly targetWords: (target: string) => string
+}
+
+/** A value of the definition as a person reads it. */
+export function valueWords(form: Named, path: string, value: unknown): string {
+  if (value === undefined) return partName(path) === '' ? 'Removed' : 'Not set'
+  if (value === true) return 'Yes'
+  if (value === false) return 'No'
+  const last = split(path).at(-1)
+  if (last === 'control' && isBuilderControl(value)) return CONTROL_NAMES[value]
+  if (last === 'finalStep') return wordsOf(String(value))
+  if (typeof value !== 'object' || value === null) return String(value)
+  const labels = fieldLabels(form.model)
+  if (last === 'skipWhen') return conditionText(conditionOf(value), labels)
+  if (last === 'completion' && isRecord(value)) return `${String(value.count)} people`
+  if (Array.isArray(value)) {
+    if (value.length === 0) return 'None'
+    return value
+      .map((entry) => {
+        if (!isRecord(entry)) {
+          const text = String(entry)
+          if (last === 'options') return text
+          return labels.get(text) ?? wordsOf(text)
+        }
+        const [kind, name] = Object.entries(entry)[0] ?? ['', '']
+        if (last === 'targets' || last === 'escalationTargets')
+          return form.targetWords(kind === 'starter' ? 'starter' : `${kind}:${String(name)}`)
+        if (last === 'rules')
+          return `${wordsOf(String(entry.effect))} when ${conditionText(conditionOf(entry.when), labels)}`
+        if (typeof entry.label === 'string') return entry.label
+        return typeof entry.key === 'string' ? wordsOf(entry.key) : 'Changed'
+      })
+      .join(', ')
+  }
+  const { key, label } = value as Record<string, unknown>
+  if (typeof label === 'string') return `Kept as “${label}”`
+  return typeof key === 'string' ? 'Kept' : 'Set'
+}
+
+/** One change as a sentence: "Amount: Required is now “Yes”". */
+export function changeWords(form: Named, change: AttributedChange): string {
+  const place = placeOfPath(change.path)
+  const name = place === 'flow' ? 'Form' : placeName(form.model, place)
+  const what = partName(change.path)
+  const last = split(change.path).at(-1) ?? ''
+  if (what === '' && /\badded\b/.test(change.message)) return `${name} is new`
+  if (what === '' && /\bremoved\b/.test(change.message)) return `${wordsOf(last)} is removed`
+  if (what.startsWith('Order')) return `${name}: the order changed`
+  if (change.after === undefined && change.before === undefined) {
+    return what === '' ? `${name} changed` : `${name}: ${what} changed`
+  }
+  const part = what === '' ? wordsOf(last) : what
+  if (change.after === undefined) return `${name}: ${part} is cleared`
+  return `${name}: ${part} is now “${valueWords(form, change.path, change.after)}”`
+}
