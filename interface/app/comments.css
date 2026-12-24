@@ -254,6 +254,12 @@
   position: relative;
 }
 
+@media (max-width: 999px) {
+  .answers .has-talk dt {
+    padding-right: 34px;
+  }
+}
+
 .talk-start {
   position: absolute;
   top: -8px;
