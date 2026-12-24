@@ -2259,7 +2259,7 @@ td {
 .sub-head > .sub-file {
   flex: none;
   padding-inline: 8px;
-  margin-block: -6px;
+  margin: -6px -8px -6px 0;
 }
 
 .sub-head > :is(.tabs, .sub-views) {
@@ -2276,6 +2276,11 @@ td {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
+}
+
+/* Alone, the button starts where the filters do. */
+.sub-saved > [hidden] + .sub-view {
+  margin-left: -15px;
 }
 
 .sub-saved .sub-chips {
@@ -2764,7 +2769,7 @@ a.sub-row:hover {
 @media (min-width: 700px) {
   .sub-head > :is(.tabs, .sub-views) {
     flex: none;
-    margin-block: -6px;
+    margin: -6px 0 -6px 12px;
   }
 }
 

@@ -14,7 +14,6 @@ import {
 } from '../../client/client.js'
 import {
   countScale,
-  dayText,
   findingLine,
   firstDay,
   PERIODS,
@@ -271,6 +270,11 @@ function stepRow(step: PerformanceStep): HTMLElement {
   )
 }
 
+/** A week outside this year needs its year. */
+function fullDay(at: number): string {
+  return new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
+}
+
 /* ---- Week by week -------------------------------------------------------- */
 
 function weeks(read: FlowPerformance): HTMLElement {
@@ -411,7 +415,7 @@ function weekTable(read: FlowPerformance): HTMLElement {
   return tableOf(
     'Each week, from Monday (UTC)',
     ['Week of', 'Sent', 'Finished', 'Withdrawn or cancelled'],
-    read.weeks.map((week) => [dayText(week.from), week.started, week.finished, week.ended])
+    read.weeks.map((week) => [fullDay(week.from), week.started, week.finished, week.ended])
   )
 }
 

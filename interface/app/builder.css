@@ -480,6 +480,7 @@
 }
 
 .b-section {
+  min-width: 0;
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
@@ -491,6 +492,7 @@
 
 .builder .b-section-head .b-inline {
   flex: 1 1 90px;
+  width: 90px;
   min-width: 0;
   font-size: var(--large);
   font-weight: 650;
