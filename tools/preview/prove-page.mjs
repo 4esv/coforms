@@ -140,6 +140,8 @@ const settled = async (page, side = 'main') => {
     .waitFor({ state: 'attached', timeout: 20_000 })
   await product(page, side).locator('h1').first().waitFor({ timeout: 20_000 })
   await page.waitForTimeout(500)
+  const lost = product(page, side).getByText(/session has ended|sign in first/)
+  assert.equal(await lost.count(), 0, 'the person is signed in')
 }
 const ready = async (page) => {
   await page.locator('#loading').waitFor({ state: 'hidden', timeout: 60_000 })
@@ -431,6 +433,9 @@ async function submit(options, at) {
   }
   await until('the request opens', async () => /\/requests\/(?!new)/.test(await addressOf(page)))
   await settled(page)
+  await product(page)
+    .locator('[data-news]', { hasText: /^Submitted as REQ-\d+\. Now with Diane Kaplan, due / })
+    .waitFor()
   await shot(page, `${at}-submitted`)
   // The next person has it.
   await viewAs(page, 'diane.kaplan@example.org')
@@ -443,6 +448,30 @@ async function submit(options, at) {
 await step('submit', () => submit(DESK, 'desk'))
 await step('hand in on a phone', () => submit(PHONE, 'phone'))
 
+/** The button of a review with missing answers says all of it on a small phone. */
+await step('missing answers on a phone', async () => {
+  for (const width of [390, 360]) {
+    const page = await open({ ...PHONE, viewport: { width, height: 780 } })
+    await ready(page)
+    await task(page, 'submit')
+    const main = product(page)
+    await text(main, 'title', 'Sample trays for the soils laboratory')
+    await main.locator('[data-field-row=title] input').first().press('Tab')
+    await page.waitForTimeout(1_500)
+    await main.locator('[data-submit]').click()
+    await until('the review opens', async () => /review/.test(await addressOf(page)))
+    await settled(page)
+    const button = main.locator('[data-show-missing]')
+    await button.waitFor()
+    const cut = await button.evaluate((one) =>
+      [one, ...one.querySelectorAll('*')].some((part) => part.scrollWidth > part.clientWidth + 1)
+    )
+    await shot(page, `phone-${width}-review-missing`)
+    assert.equal(cut, false, `the button is cut at ${width} px`)
+    await page.context().close()
+  }
+})
+
 await step('routing', async () => {
   const page = await open(DESK)
   await ready(page)
@@ -451,7 +480,8 @@ await step('routing', async () => {
   await main.locator('[data-diagram]').waitFor({ timeout: 15_000 })
   await page.waitForTimeout(600)
   await shot(page, 'desk-routing')
-  await main.locator('[data-add-step]').last().click()
+  // After the manager approves, where a committee would stand.
+  await main.locator('[data-add-step="2"]').first().click()
   const name = main.locator('input[data-step-name], [data-step-name] input').first()
   await name.fill('Budget committee')
   await name.press('Enter')
@@ -502,6 +532,14 @@ await step('people and sign-in', async () => {
   await page.locator('[data-close-tasks]').click()
   await who(page).click()
   await shot(page, 'desk-view-as')
+  assert.deepEqual(
+    (
+      await page
+        .locator('[data-view-as]')
+        .evaluateAll((rows) => rows.slice(0, 6).map((row) => row.dataset.viewAs))
+    ).map((email) => email.split('.')[0]),
+    ['monica', 'diane', 'james', 'robert', 'priya', 'eric']
+  )
   await page.keyboard.press('Escape')
   for (const email of [
     'james.caldwell@example.org',
@@ -526,6 +564,12 @@ await step('people and sign-in', async () => {
   await main.locator('[data-logout]').click()
   await main.locator('[data-person]').first().waitFor({ timeout: 15_000 })
   await shot(page, 'desk-sign-in')
+  // Nobody has a page there, so choosing somebody in the bar says nothing about it.
+  await viewAs(page, 'james.caldwell@example.org')
+  assert.equal(await page.getByText('has no access to that page').count(), 0)
+  await product(page).locator('[data-account]').first().click()
+  await product(page).locator('[data-logout]').click()
+  await main.locator('[data-person]').first().waitFor({ timeout: 15_000 })
   await main.locator('[data-person]', { hasText: 'Monica Alvarez' }).first().click()
   await until('the bar follows the sign-in', async () =>
     /Monica Alvarez/.test((await who(page).textContent()) ?? '')
