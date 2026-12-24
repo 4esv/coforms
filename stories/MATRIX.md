@@ -203,6 +203,21 @@ Refs: WF-4, WF-5, AC-1, AC-5, SE-5, I4
 | Data | run | run | run | run |
 | Version | run | run | run | run |
 
+## S17: A committee signs off (`committee-sign-off`)
+
+Refs: AS-7, WF-2, WF-5, SE-3, ID-5, I1, I5, I7, I10, I13
+
+| Operator | api | cli | dry | gui |
+|---|---|---|---|---|
+| Actor | run | run | run | skip |
+| Duplicate | run | run | run | skip |
+| Race | run | run | run | skip |
+| Fault | run | run | run | skip |
+| Offline | run | run | run | skip |
+| Clock | run | run | run | skip |
+| Data | run | run | run | skip |
+| Version | run | run | run | skip |
+
 ## S14: Find the status of a submission (`find-status`)
 
 Refs: VT-1, VT-2, VT-3, VT-4, I8
@@ -251,6 +266,7 @@ Refs: WF-5, A2, I4, D6
 ## Skipped cells
 
 - S07 `cli`: The engine path is a transport simulation, and the CLI has no transport to interrupt.
+- S17 `gui`: The page offers a decision when the new task page exists (#290); until then the engine path and the integration test are the proof.
 
 ## In-scope requirements (MVP.md section 8, `0.1.0`)
 

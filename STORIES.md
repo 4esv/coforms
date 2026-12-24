@@ -467,6 +467,38 @@ coforms instance cancel <id> --reason "Duplicate of #4411"    # Priya, instance.
 
 **Refs.** WF-4, WF-5, AC-1, AC-5, SE-5, I4
 
+### S17: A committee signs off (`committee-sign-off`)
+
+> As Dr. Lin, I want each member of the committee to record a decision on the same request, so that a request passes only when all of us approve it and nobody waits for a turn.
+
+The step `committee` names Dr. Lin, Lee and Ana, and its completion policy is `"all"`. In this story it follows the request form.
+
+**Engine path**
+
+```sh
+coforms task list
+coforms task decide <task> --outcome approve --comment "The advisor supports it"
+coforms undo <event-id> --instance <id> --reason "I have not read the transcript yet"
+coforms task decide <task> --outcome approve
+```
+
+**Interface path.** The My tasks tab of each member shows the request until that member decides. The page has no Claim. It shows who decided, what they chose, and who still has to decide.
+
+**Modes.** The `gui` cell is skipped. The page offers a decision when the new task page exists (#290); until then the engine path and the integration test are the proof.
+
+**Acceptance**
+
+- Given three members, when two of them approve, then the step stays open and names the third. When the third approves, then the step is complete.
+- Given a member rejects the request, then the instance moves at once, whoever has not decided.
+- Given two members decide at the same time, then both decisions are on the log and exactly one of them completes the step.
+- Given a member sends the same decision again, then nothing changes.
+- Given the step is open, when a member undoes their own decision, then they can decide again and the other decisions stay.
+- Given the policy needs a number of approvals and fewer people resolve, then the task is in the Unroutable queue and the flow owner gets an alert.
+- Given a member is deprovisioned, then the step does not wait for them.
+- A dry run shows the policy and who must decide.
+
+**Refs.** AS-7, WF-2, WF-5, SE-3, ID-5, I1, I5, I7, I10, I13
+
 ## Part 4: Know what happened
 
 ### S14: Find the status of a submission (`find-status`)
