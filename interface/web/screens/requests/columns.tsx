@@ -117,7 +117,8 @@ const COLUMNS: readonly RequestColumn[] = [
   {
     key: 'subject',
     label: 'Subject',
-    width: proportional(1, { minWidth: 240 }),
+    width: proportional(1, { minWidth: 168 }),
+    wants: 240,
     locked: true,
     sort: 'subject',
     cell: (row) => (
@@ -194,7 +195,7 @@ const COLUMNS: readonly RequestColumn[] = [
   {
     key: 'submitted',
     label: 'Submitted',
-    width: pixel(88),
+    width: pixel(100),
     sort: 'submitted',
     leaves: 5,
     cell: (row) => <When at={row.submittedAt} />,
@@ -203,7 +204,7 @@ const COLUMNS: readonly RequestColumn[] = [
   {
     key: 'waiting',
     label: 'Waiting for',
-    width: pixel(96),
+    width: pixel(112),
     sort: 'age',
     leaves: 3,
     cell: (row) => <WaitingFor row={row} />,
@@ -239,7 +240,7 @@ const COLUMNS: readonly RequestColumn[] = [
   {
     key: 'updated',
     label: 'Updated',
-    width: pixel(80),
+    width: pixel(88),
     sort: 'updated',
     leaves: 3,
     cell: (row) => <When at={row.updatedAt} />,
@@ -323,7 +324,8 @@ function answerColumn(field: AnswerField, first: boolean): RequestColumn {
   return {
     key: `field:${key}`,
     label,
-    width: pixel(numeric ? 120 : 152),
+    // The heading of an answer is its question, so its length counts too.
+    width: pixel(Math.min(208, Math.max(numeric ? 112 : 152, label.length * 6.2 + 40))),
     align: numeric ? 'end' : 'start',
     sort: `field:${key}`,
     hidden: !first,
@@ -341,11 +343,13 @@ export function columnsOf(options: {
   readonly view: ViewKey
   readonly form: string
   readonly fields: readonly AnswerField[]
+  /** The filters leave closed requests only: nobody has them and nothing is due. */
+  readonly closed?: boolean
   /** What a saved view keeps, in its order. */
   readonly saved?: readonly string[] | undefined
 }): readonly RequestColumn[] {
   const { view, form, fields, saved = [] } = options
-  const first = new Set(AT_FIRST[view])
+  const first = new Set(AT_FIRST[options.closed === true ? 'completed' : view])
   const amount = fields.find((field) => field.control === 'money')
   const base = COLUMNS.filter((column) => form === '' || column.key !== 'form').map((column) =>
     column.locked === true ? column : { ...column, hidden: !first.has(column.key) }

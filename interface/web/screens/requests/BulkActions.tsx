@@ -53,9 +53,9 @@ export function BulkActions(props: {
       />
     )
   }
-  const shown = (
-    phone ? ['approve', 'reassign'] : ['approve', 'claim', 'remind', 'reassign']
-  ).filter((kind) => mayEver(kind as ActKind)) as ActKind[]
+  const shown = (phone ? ['approve'] : ['approve', 'claim', 'remind', 'reassign']).filter((kind) =>
+    mayEver(kind as ActKind)
+  ) as ActKind[]
   const rest = (['claim', 'remind', 'release', 'cancel'] as const).filter(
     (kind) => !shown.includes(kind) && mayEver(kind)
   )

@@ -35,6 +35,7 @@
 
 .fresh {
   flex: none;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -71,7 +72,7 @@
   color: var(--color-text-secondary);
 }
 
-.previewHead > :last-child {
+.previewOpen {
   margin-inline-start: auto;
 }
 
@@ -124,7 +125,11 @@
   min-inline-size: 0;
 }
 
-.about li > :last-child {
+.about li > :first-child {
+  flex: none;
+}
+
+.about li > :nth-child(3) {
   flex: none;
   margin-inline-start: auto;
 }

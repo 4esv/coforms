@@ -55,6 +55,7 @@ const key = (row: RequestRow): string => row.id
 /** The most answers that one read of the list gives (VT-7). */
 const MOST_FIELDS = 20
 const NOTHING: readonly never[] = []
+const CLOSED: ReadonlySet<string> = new Set(['done', 'rejected', 'withdrawn', 'cancelled'])
 
 export default function RequestsPage(): ReactNode {
   const [search, change] = useSearch()
@@ -70,9 +71,12 @@ export default function RequestsPage(): ReactNode {
   const forms = useForms()
   const definition = useFormDefinition(filter.form)
   const fields = useMemo(() => answerFields(definition.data?.definition), [definition.data])
+  const closed =
+    filter.status !== '' && filter.status.split(',').every((state) => CLOSED.has(state))
   const columns = useMemo(
-    () => columnsOf({ view: filter.view, form: filter.form, fields, saved: saved?.columns }),
-    [filter.view, filter.form, fields, saved]
+    () =>
+      columnsOf({ view: filter.view, form: filter.form, fields, closed, saved: saved?.columns }),
+    [filter.view, filter.form, fields, closed, saved]
   )
   const settings = useTableSettings(`requests.${saved?.id ?? filter.view}`, columns, {
     density:
@@ -194,7 +198,13 @@ export default function RequestsPage(): ReactNode {
     Intl.DateTimeFormat().resolvedOptions().timeZone
   )
   const viewTabs = (
-    <ViewTabs label="Views" value={saved?.id ?? filter.view} onChange={openView} views={tabs} />
+    <ViewTabs
+      label="Views"
+      value={saved?.id ?? filter.view}
+      onChange={openView}
+      views={tabs}
+      end={board ? null : viewActs.bar}
+    />
   )
   const filters = useFilters(filter, {
     forms: (forms.data ?? []).map((form) => ({
@@ -204,7 +214,18 @@ export default function RequestsPage(): ReactNode {
     definition: definition.data?.definition,
     rows: rows ?? NOTHING,
   })
-  const canChoose = !board && (rows?.length ?? 0) > 0
+  const choose =
+    board || (rows?.length ?? 0) === 0 ? null : (
+      <Button
+        label={selecting ? 'Done' : 'Select'}
+        variant="ghost"
+        onClick={() => {
+          setSelecting(!selecting)
+          setSelected(new Set())
+        }}
+        data-select=""
+      />
+    )
   const selectionBar =
     chosen.length === 0 && !selecting ? null : (
       <BulkActions
@@ -225,29 +246,32 @@ export default function RequestsPage(): ReactNode {
         <PageHeader
           title="Requests"
           actions={
-            phone ? null : (
+            phone ? (
+              choose
+            ) : (
               <>
-                <SegmentedControl
-                  label="Layout"
-                  size="sm"
-                  value={filter.layout}
-                  isDisabled={filter.form === ''}
-                  disabledMessage="Choose one form to see its board"
-                  onChange={(next) =>
-                    change({ layout: next === 'board' ? 'board' : null, page: null, open: null })
-                  }
-                >
-                  <SegmentedControlItem
-                    value="table"
-                    label="Table"
-                    icon={<Icon icon={TableIcon} size="sm" />}
-                  />
-                  <SegmentedControlItem
-                    value="board"
-                    label="Board"
-                    icon={<Icon icon={BoardIcon} size="sm" />}
-                  />
-                </SegmentedControl>
+                {/* A board needs the steps of one form. */}
+                {filter.form === '' ? null : (
+                  <SegmentedControl
+                    label="Layout"
+                    size="sm"
+                    value={filter.layout}
+                    onChange={(next) =>
+                      change({ layout: next === 'board' ? 'board' : null, page: null, open: null })
+                    }
+                  >
+                    <SegmentedControlItem
+                      value="table"
+                      label="Table"
+                      icon={<Icon icon={TableIcon} size="sm" />}
+                    />
+                    <SegmentedControlItem
+                      value="board"
+                      label="Board"
+                      icon={<Icon icon={BoardIcon} size="sm" />}
+                    />
+                  </SegmentedControl>
+                )}
                 <DropdownMenu
                   button={{
                     label: 'Export',
@@ -303,6 +327,7 @@ export default function RequestsPage(): ReactNode {
         <FilterBar
           search={{
             label: 'Search number, subject or person',
+            placeholder: 'Number, subject or person',
             value: filter.q,
             onChange: (q) => change({ q, page: null }),
           }}
@@ -319,26 +344,8 @@ export default function RequestsPage(): ReactNode {
             })
           }
           onClear={clear}
-          end={
-            <>
-              {viewActs.bar}
-              {board ? null : <TableOptions settings={settings} columns={columns} />}
-            </>
-          }
+          end={board ? null : <TableOptions settings={settings} columns={columns} />}
           lead={phone ? viewTabs : undefined}
-          phoneEnd={
-            canChoose ? (
-              <Button
-                label={selecting ? 'Done' : 'Select'}
-                variant="secondary"
-                onClick={() => {
-                  setSelecting(!selecting)
-                  setSelected(new Set())
-                }}
-                data-select=""
-              />
-            ) : null
-          }
         />
       )}
       {board ? (
@@ -508,7 +515,7 @@ function useFilters(
       value: filter.status,
       options: STATUS_FILTERS,
       many: true,
-      shown: view === 'all' || view === 'mine',
+      shown: (view === 'all' || view === 'mine') && filter.layout === 'table',
     },
     { key: 'form', label: 'Form', value: filter.form, options: from.forms },
     {
