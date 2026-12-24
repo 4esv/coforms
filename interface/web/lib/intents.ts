@@ -8,6 +8,7 @@ import { appendOperation, type Operation } from '../../client/client.js'
 import { type Problem, problemOf } from './errors.js'
 import { invalidate } from './query.js'
 import { useSession } from './session.js'
+import { operationId, operationTime } from './sources.js'
 
 /** The versioned types of the intents (schemas/events). */
 export const INTENT = {
@@ -55,9 +56,9 @@ export function useIntent(instanceId: string): Act {
       try {
         for (const { type, payload } of intents) {
           const operation: Operation = {
-            id: crypto.randomUUID(),
+            id: operationId(),
             type,
-            at: Date.now(),
+            at: operationTime(),
             actor: me.id,
             payload: { instanceId, ...payload },
           }
