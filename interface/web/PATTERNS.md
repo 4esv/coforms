@@ -75,6 +75,11 @@ Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <top
 | A panel over the page | `SideSheet` | `ui/dialogs` |
 | State, person, time | `StatusText` in a row, `StatusBadge` in a header, `Person`, `When`, `Due`, `None` | `ui/status` |
 | History | `Timeline` | `ui/timeline` |
+| A whole request in a page or a pane | `RequestView` | `screens/request/RequestView` |
+| A condition in words | `skipSentence`, `conditionSentence` | `lib/conditions` |
+| "3 of 21 in Assigned to me" on the request | `writeTrail` when a row opens | `lib/trail` |
+| The room that a part has | `useWidth` | `ui/detail` |
+| An amount | `amount(value, currency)` | `lib/words` |
 | Nothing, no match, failed, refused | `EmptyState`, `NoResult`, `ErrorState`, `NoAccess` | `ui/page`, `ui/table` |
 | Loading | `DataTable` has its own; `TextSkeleton` elsewhere | `ui/page` |
 | A key | `useShortcut({ keys: 'a', label: 'Approve' }, …)`; it lists itself under `?` | `lib/shortcuts` |
@@ -120,6 +125,8 @@ A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog
 | `data-outcome`, `data-claim`, `data-decision`, `data-outcome-comment`, `data-open="send-back"`, `data-send-back-comment` | the decision |
 | `data-reassign-reason`, `data-takeover-reason`, `data-withdraw-reason`, `data-cancel-reason`, `data-undo` | the other actions |
 | `data-timeline`, `data-timeline-section`, `data-timeline-seq`, `data-timeline-type`, `data-timeline-undone`, `data-timeline-changes`, `data-undo-action`, `data-undo-reason` | the history |
+| `data-decided`, `data-undo-decision`, `data-next`, `data-answers-wanted`, `data-more-decisions` | the decision, and what follows it |
+| `data-comments-on`, `data-comment-text`, `data-comment-send`, `data-correct`, `data-mention` | comments |
 | `data-status-line`, `data-tracker`, `data-presence`, `data-print-pdf`, `data-more` | the request |
 | `data-connection` with `data-mode`, `data-logout`, `data-demo-person` | the account menu |
 
