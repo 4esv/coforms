@@ -42,6 +42,7 @@ import { type DemoFile, demoFile, demoValue } from './files.js'
 import { FLOWS, type FlowKey } from './flows/index.js'
 import type { DemoFlow } from './flows/parts.js'
 import { storiesUntil } from './history.js'
+import { labelled } from './labels.js'
 import { type Cast, GROUPS, PEOPLE, type PersonKey, STEWARD, TEAMS } from './people.js'
 import { type Moment, SECOND_VERSION, SET_UP, type Story } from './script.js'
 
@@ -144,9 +145,11 @@ const SAME_TASK: ReadonlySet<string> = new Set([
   COMMENT_ADDED,
 ])
 
-/** A definition whose requests are named by the subject field of the form (VT-10). */
+/** A definition with its words, whose requests are named by the subject field of the form (VT-10). */
 function named(flow: DemoFlow, definition: FlowDefinition): FlowDefinition {
-  return { ...definition, title: `{${flow.subject}}` }
+  const key = (Object.keys(FLOWS) as FlowKey[]).find((each) => FLOWS[each].key === flow.key)
+  const titled = { ...definition, title: `{${flow.subject}}` }
+  return key === undefined ? titled : labelled(key, titled)
 }
 
 /** The log in memory, the directory that the history reads, and the worker's timers. */
