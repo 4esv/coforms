@@ -26,10 +26,12 @@ RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 COPY --from=build /app/dist ./dist
 COPY schemas ./schemas
 COPY server/migrations ./server/migrations
-# Issue #224: the server serves the interface at the site root. The app is
-# TypeScript, and ADR 0009 has no build step, so the runtime image carries the
-# sources and the server strips the types on the way out.
-COPY interface ./interface
+# ADR 0025: the server serves the built interface at the site root. The classic
+# interface has no build step, so its sources go along until the rebuild is
+# complete, and the server strips their types on the way out.
+COPY interface/app ./interface/app
+COPY interface/client ./interface/client
+COPY --from=build /app/interface/dist ./interface/dist
 USER coforms
 EXPOSE 8080
 # An absolute path, so that `docker run -w` can name a folder of flow files.

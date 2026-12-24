@@ -1,0 +1,168 @@
+// Every word that a value becomes, in one place (SCREENS.md 0): the status of a
+// request, the outcome of a step, a date, a duration, an amount. Pure: the
+// caller passes the time.
+
+import type { InstanceView, Submission } from '../../client/client.js'
+
+export {
+  conditionWords,
+  fieldWords,
+  humanize,
+  mailLabel,
+  moneyValue,
+  routeOf,
+} from '../../app/format.js'
+
+import { humanize } from '../../app/format.js'
+
+/** Colour means status and nothing else, so these five are all there are. */
+export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'error'
+
+export type StatusKey =
+  | 'draft'
+  | 'waiting'
+  | 'in-review'
+  | 'returned'
+  | 'no-assignee'
+  | 'completed'
+  | 'rejected'
+  | 'ended'
+  | 'withdrawn'
+  | 'cancelled'
+
+export interface StatusWords {
+  readonly key: StatusKey
+  readonly label: string
+  readonly tone: Tone
+}
+
+/** The one table of states: every list, header, menu and report reads it. */
+export const STATUS: Readonly<Record<StatusKey, StatusWords>> = {
+  draft: { key: 'draft', label: 'Draft', tone: 'neutral' },
+  waiting: { key: 'waiting', label: 'Waiting', tone: 'accent' },
+  'in-review': { key: 'in-review', label: 'In review', tone: 'accent' },
+  returned: { key: 'returned', label: 'Returned', tone: 'warning' },
+  'no-assignee': { key: 'no-assignee', label: 'No assignee', tone: 'error' },
+  completed: { key: 'completed', label: 'Completed', tone: 'success' },
+  rejected: { key: 'rejected', label: 'Rejected', tone: 'error' },
+  ended: { key: 'ended', label: 'Ended', tone: 'neutral' },
+  withdrawn: { key: 'withdrawn', label: 'Withdrawn', tone: 'neutral' },
+  cancelled: { key: 'cancelled', label: 'Cancelled', tone: 'neutral' },
+}
+
+const ended = (result: string): StatusWords =>
+  result === 'rejected' ? STATUS.rejected : { ...STATUS.ended, label: humanize(result) }
+
+/** Where a request of a list stands. */
+export function statusOf(row: Submission): StatusWords {
+  if (row.result !== undefined) return ended(row.result)
+  if (row.state === 'done') return STATUS.completed
+  if (row.state === 'withdrawn') return STATUS.withdrawn
+  if (row.state === 'cancelled') return STATUS.cancelled
+  if (row.state === 'draft') return row.revisions > 0 ? STATUS.returned : STATUS.draft
+  if (row.unroutable) return STATUS['no-assignee']
+  if (row.steps.find((step) => step.key === row.currentStep)?.state === 'sent-back') {
+    return STATUS.returned
+  }
+  return row.holder === undefined ? STATUS.waiting : STATUS['in-review']
+}
+
+/** Where a request that was read in full stands. */
+export function statusOfView(view: InstanceView): StatusWords {
+  if (view.ended !== undefined) return ended(view.ended.result)
+  const { status } = view
+  const step = view.tracker.find((entry) => entry.key === status.currentStep)
+  if (status.state === 'done') return STATUS.completed
+  if (status.state === 'withdrawn') return STATUS.withdrawn
+  if (status.state === 'cancelled') return STATUS.cancelled
+  if (status.state === 'draft') return step?.comment === undefined ? STATUS.draft : STATUS.returned
+  if (status.queue !== undefined) return STATUS['no-assignee']
+  if (step?.state === 'sent-back') return STATUS.returned
+  return status.holder === undefined && (step?.decisions ?? []).length === 0
+    ? STATUS.waiting
+    : STATUS['in-review']
+}
+
+const VERBS: Readonly<Record<string, readonly [string, string]>> = {
+  approve: ['Approve', 'Approved'],
+  reject: ['Reject', 'Rejected'],
+  decline: ['Decline', 'Declined'],
+  deny: ['Deny', 'Denied'],
+  send_back: ['Return for changes', 'Returned for changes'],
+  'send-back': ['Return for changes', 'Returned for changes'],
+  sendback: ['Return for changes', 'Returned for changes'],
+  submit: ['Submit', 'Submitted'],
+  complete: ['Submit', 'Completed'],
+  done: ['Submit', 'Completed'],
+}
+
+/** An outcome for the person who acts: "Approve". */
+export const outcomeVerb = (outcome: string): string => VERBS[outcome]?.[0] ?? humanize(outcome)
+/** An outcome in history: "Approved". */
+export const outcomePast = (outcome: string): string =>
+  VERBS[outcome]?.[1] ?? `Chose “${humanize(outcome)}”`
+/** Whether an outcome refuses, so its button and its history show it. */
+export const refuses = (outcome: string): boolean =>
+  outcome === 'reject' || outcome === 'decline' || outcome === 'deny'
+export const returns = (outcome: string): boolean => outcomeVerb(outcome) === 'Return for changes'
+
+const DAY = 86_400_000
+const dayOf = (at: number): number => new Date(at).setHours(0, 0, 0, 0)
+const clock = (at: number): string =>
+  new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+
+/** The date of a table: the time within a day, "24 Dec" this year, the year with another one. */
+export function shortDate(at: number, now: number): string {
+  if (Math.abs(now - at) < DAY && dayOf(at) === dayOf(now)) return clock(at)
+  const other = new Date(at).getFullYear() !== new Date(now).getFullYear()
+  return new Date(at).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(other ? { year: 'numeric' } : {}),
+  })
+}
+
+/** The whole time, for a tooltip and a history. */
+export const exactTime = (at: number): string =>
+  new Date(at).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+
+/** At most two units: "3 d 2 h". */
+export function duration(milliseconds: number): string {
+  const minutes = Math.max(1, Math.round(milliseconds / 60_000))
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`
+  const days = Math.floor(hours / 24)
+  return hours % 24 === 0 || days > 13 ? `${days} d` : `${days} d ${hours % 24} h`
+}
+
+export interface DueWords {
+  readonly text: string
+  readonly tone: 'error' | 'warning' | 'neutral'
+}
+
+/** The due time: "Tomorrow", "28 Dec", "2 days overdue". */
+export function dueWords(dueAt: number, now: number): DueWords {
+  if (dueAt < now) {
+    const days = Math.floor((now - dueAt) / DAY)
+    const hours = Math.floor((now - dueAt) / 3_600_000)
+    const text =
+      days > 0
+        ? `${days} ${days === 1 ? 'day' : 'days'} overdue`
+        : hours > 0
+          ? `${hours} h overdue`
+          : 'Overdue'
+    return { text, tone: 'error' }
+  }
+  const days = Math.round((dayOf(dueAt) - dayOf(now)) / DAY)
+  const text =
+    days === 0 ? `Today, ${clock(dueAt)}` : days === 1 ? 'Tomorrow' : shortDate(dueAt, now)
+  return { text, tone: dueAt - now < DAY ? 'warning' : 'neutral' }
+}
+
+/** "1 request", "12 requests". */
+export const count = (value: number, one: string, many = `${one}s`): string =>
+  `${value.toLocaleString()} ${value === 1 ? one : many}`

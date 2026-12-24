@@ -1,0 +1,111 @@
+.page {
+  --gutter: var(--spacing-6);
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.header {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-4) var(--gutter) var(--spacing-3);
+}
+
+.header[data-tabs] {
+  padding-block-end: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-block-size: var(--size-element-md);
+}
+
+.titles {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-inline-start: auto;
+}
+
+.description,
+.note {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.body {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.body[data-body="scroll"] {
+  overflow: auto;
+}
+
+.body[data-body="fill"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.column {
+  box-sizing: border-box;
+  padding: var(--spacing-2) var(--gutter) var(--spacing-10);
+}
+
+.column[data-width="text"] {
+  max-inline-size: 960px;
+}
+
+.column[data-width="form"] {
+  max-inline-size: 640px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.section + .section {
+  margin-block-start: var(--spacing-8);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-3);
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-8) var(--spacing-4);
+  min-block-size: 200px;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+@media (width < 768px) {
+  .page {
+    --gutter: var(--spacing-4);
+  }
+}

@@ -19,6 +19,7 @@ lint:
 
 typecheck:
 	pnpm exec tsc --noEmit
+	pnpm exec tsc -p interface/web
 
 # The unit, invariant and story suites. The browser suite runs on its own
 # (vitest.config.ts), so no test starves while Chromium starts.

@@ -1,0 +1,212 @@
+// The frame of every screen: the navigation, the bar with the search and the
+// notifications, and what the connection does. A screen renders inside it and
+// draws nothing of it.
+
+import { AppShell } from '@astryxdesign/core/AppShell'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Icon } from '@astryxdesign/core/Icon'
+import { Kbd } from '@astryxdesign/core/Kbd'
+import { MobileNav } from '@astryxdesign/core/MobileNav'
+import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
+import { type ReactNode, useMemo, useState } from 'react'
+import { useInboxItems } from '../data/requests.js'
+import { to } from '../lib/addresses.js'
+import { useOnline } from '../lib/live.js'
+import { usePref } from '../lib/prefs.js'
+import { navigate, RouterLink, usePath } from '../lib/router.js'
+import { useSession } from '../lib/session.js'
+import { useShortcut } from '../lib/shortcuts.js'
+import { InboxIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
+import { usePhone } from '../ui/table.js'
+import { AccountMenu } from './AccountMenu.js'
+import { CommandMenu } from './CommandMenu.js'
+import { Notifications } from './Notifications.js'
+import { navFor } from './nav.js'
+import { ShortcutsDialog } from './ShortcutsDialog.js'
+import css from './shell.module.css'
+
+/** The organization: until the API names it, the product stands there. */
+const ORGANIZATION = 'CoForms'
+
+export function Shell({ children }: { readonly children: ReactNode }): ReactNode {
+  const session = useSession()
+  const path = usePath()
+  const phone = usePhone()
+  const online = useOnline()
+  const inbox = useInboxItems()
+  const [collapsed, setCollapsed] = usePref('nav.collapsed', false)
+  const [searching, setSearching] = useState(false)
+  const [keys, setKeys] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const groups = useMemo(() => navFor(session), [session])
+
+  useShortcut({ keys: 'mod+k', label: 'Search and go to', group: 'Everywhere' }, () =>
+    setSearching(true)
+  )
+  useShortcut({ keys: '?', label: 'Keyboard shortcuts', group: 'Everywhere' }, () => setKeys(true))
+  useShortcut({ keys: 'n', label: 'New request', group: 'Everywhere' }, () =>
+    navigate(to.newRequest())
+  )
+  useShortcut({ keys: 'g i', label: 'Go to Inbox', group: 'Everywhere' }, () =>
+    navigate(to.inbox())
+  )
+  useShortcut({ keys: 'g r', label: 'Go to Requests', group: 'Everywhere' }, () =>
+    navigate(to.requests())
+  )
+  useShortcut({ keys: 'g f', label: 'Go to Forms', group: 'Everywhere' }, () =>
+    navigate(to.forms())
+  )
+
+  const sections = groups.map((group) => (
+    <SideNavSection key={group.title} title={group.title}>
+      {group.entries.map((entry) => {
+        const count = entry.count === 'inbox' ? inbox?.length : undefined
+        return (
+          <SideNavItem
+            key={entry.href}
+            label={entry.label}
+            href={entry.href}
+            icon={entry.icon}
+            isSelected={path === entry.href || path.startsWith(`${entry.href}/`)}
+            size="sm"
+            onClick={() => setDrawer(false)}
+            {...(count === undefined || count === 0
+              ? {}
+              : { endContent: <span className={css.count}>{count}</span> })}
+          />
+        )
+      })}
+    </SideNavSection>
+  ))
+  const create = (
+    <Button
+      label="New request"
+      href={to.newRequest()}
+      width="100%"
+      icon={<Icon icon={PlusIcon} size="sm" />}
+      isIconOnly={collapsed && !phone}
+    />
+  )
+  const head = (
+    <RouterLink
+      href={to.inbox()}
+      className={css.brand}
+      data-collapsed={collapsed && !phone ? '' : undefined}
+    >
+      <img src="/assets/icon.svg" alt="" width={24} height={24} />
+      <span className="truncate">{ORGANIZATION}</span>
+    </RouterLink>
+  )
+  return (
+    <>
+      <AppShell
+        variant="section"
+        contentPadding={0}
+        {...(online
+          ? {}
+          : {
+              banner: (
+                <Banner
+                  status="warning"
+                  container="section"
+                  title="You are offline. Changes are saved on this device and sent when the connection returns."
+                />
+              ),
+            })}
+        sideNav={
+          <SideNav
+            collapsible={{ isCollapsed: collapsed, onCollapsedChange: setCollapsed }}
+            header={head}
+            topContent={create}
+            footer={<AccountMenu collapsed={collapsed} onKeys={() => setKeys(true)} />}
+          >
+            {sections}
+          </SideNav>
+        }
+        mobileNav={
+          <MobileNav isOpen={drawer} onOpenChange={setDrawer} header={head} label="Navigation">
+            {sections}
+            <AccountMenu collapsed={false} onKeys={() => setKeys(true)} />
+          </MobileNav>
+        }
+      >
+        <div className={css.main}>
+          <TopBar onSearch={() => setSearching(true)} phone={phone} />
+          <div className={css.screen}>{children}</div>
+          {phone ? (
+            <BottomBar
+              path={path}
+              count={inbox?.length ?? 0}
+              onSearch={() => setSearching(true)}
+              onMenu={() => setDrawer(true)}
+            />
+          ) : null}
+        </div>
+      </AppShell>
+      <CommandMenu open={searching} onClose={() => setSearching(false)} groups={groups} />
+      <ShortcutsDialog open={keys} onClose={() => setKeys(false)} />
+    </>
+  )
+}
+
+function TopBar(props: { readonly onSearch: () => void; readonly phone: boolean }): ReactNode {
+  return (
+    <div className={css.bar}>
+      {props.phone ? (
+        <RouterLink href={to.inbox()} className={css.brand}>
+          <img src="/assets/icon.svg" alt="" width={22} height={22} />
+          <span className="truncate">{ORGANIZATION}</span>
+        </RouterLink>
+      ) : (
+        <button type="button" className={css.searchBox} onClick={props.onSearch} data-search="">
+          <Icon icon="search" size="sm" color="secondary" />
+          <span className="truncate">Search requests, forms and people</span>
+          <Kbd keys="mod+k" />
+        </button>
+      )}
+      <span className={css.barEnd}>
+        <Notifications />
+      </span>
+    </div>
+  )
+}
+
+/** What a thumb reaches on a phone: the places of the day, a new request and the search. */
+function BottomBar(props: {
+  readonly path: string
+  readonly count: number
+  readonly onSearch: () => void
+  readonly onMenu: () => void
+}): ReactNode {
+  const at = (href: string): 'page' | undefined =>
+    props.path === href || props.path.startsWith(`${href}/`) ? 'page' : undefined
+  return (
+    <nav className={css.bottom} aria-label="Main">
+      <RouterLink href={to.inbox()} aria-current={at(to.inbox())}>
+        <Icon icon={InboxIcon} size="md" color="inherit" />
+        Inbox
+        {props.count === 0 ? null : <span className={css.bottomCount}>{props.count}</span>}
+      </RouterLink>
+      <RouterLink
+        href={to.requests()}
+        aria-current={props.path === to.newRequest() ? undefined : at(to.requests())}
+      >
+        <Icon icon={RequestsIcon} size="md" color="inherit" />
+        Requests
+      </RouterLink>
+      <RouterLink href={to.newRequest()} aria-current={at(to.newRequest())}>
+        <Icon icon={PlusIcon} size="md" color="inherit" />
+        New
+      </RouterLink>
+      <button type="button" onClick={props.onSearch}>
+        <Icon icon="search" size="md" color="inherit" />
+        Search
+      </button>
+      <button type="button" onClick={props.onMenu}>
+        <Icon icon="menu" size="md" color="inherit" />
+        More
+      </button>
+    </nav>
+  )
+}

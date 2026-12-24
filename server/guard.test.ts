@@ -73,7 +73,8 @@ test('I8 every answer refuses a frame and a guessed type', async () => {
 
 test('I8 the page runs its own scripts only and talks to its own server only', async () => {
   const app = createApp(demo, pool)
-  const response = await app.request('/', { headers: { host: 'forms.test' } })
+  // The classic page has the one inline module; the built page has none (server/static.test.ts).
+  const response = await app.request('/classic/', { headers: { host: 'forms.test' } })
   const policy = response.headers.get('content-security-policy') ?? ''
   const rule = (name: string): string =>
     policy.split('; ').find((part) => part.startsWith(`${name} `)) ?? ''

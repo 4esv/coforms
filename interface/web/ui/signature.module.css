@@ -1,0 +1,92 @@
+.pad {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.head,
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.tools {
+  justify-content: flex-start;
+}
+
+.label {
+  font-weight: var(--text-label-weight);
+}
+
+.quiet,
+.note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  font-weight: var(--font-weight-normal);
+}
+
+.statement {
+  margin: 0;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-text-error);
+  font-size: var(--text-supporting-size);
+}
+
+.surface {
+  inline-size: 100%;
+  max-inline-size: 480px;
+  aspect-ratio: 3;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-element);
+  background: var(--color-background-surface);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.surface path,
+.signed path {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.signed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-3) var(--spacing-5);
+  margin: 0;
+}
+
+.signed svg {
+  inline-size: 180px;
+  aspect-ratio: 3;
+  border-block-end: 1px solid var(--color-border-emphasized);
+}
+
+.signed figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.typed {
+  margin: 0;
+  min-inline-size: 180px;
+  padding-block: var(--spacing-2);
+  border-block-end: 1px solid var(--color-border-emphasized);
+  font-size: var(--font-size-xl);
+  font-style: italic;
+}
