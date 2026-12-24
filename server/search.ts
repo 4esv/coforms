@@ -10,7 +10,7 @@
 import type { Hono } from 'hono'
 import type { Pool } from 'pg'
 import { authorize, type Grant } from '../engine/authorize.js'
-import { type BoardInstance, readableInstances } from '../engine/board.js'
+import { readableInstances } from '../engine/board.js'
 import { foldedHolds, foldedRank, holdsTerms, searchRank, searchTerms } from '../engine/search.js'
 import { readerResolver, teamResolver } from './board.js'
 import type { Config } from './config.js'
@@ -19,7 +19,7 @@ import { listDirectoryUsers } from './directory.js'
 import type { Door } from './door.js'
 import { grantsFor } from './intents.js'
 import type { DirectoryUser } from './keycloak.js'
-import { type RequestEntry, type RequestIndex, readRequests } from './requests.js'
+import { asInstance, type RequestEntry, type RequestIndex, readRequests } from './requests.js'
 
 const KINDS = ['requests', 'forms', 'people'] as const
 type Kind = (typeof KINDS)[number]
@@ -110,19 +110,6 @@ function findRequests(
     ...(entry.result === undefined ? {} : { result: entry.result }),
     ...(entry.currentStep === undefined ? {} : { currentStep: entry.currentStep }),
   }))
-}
-
-/** The entry as the engine's read rule takes it (I8). */
-export function asInstance(entry: RequestEntry, requests: RequestIndex): BoardInstance {
-  return {
-    instanceId: entry.id,
-    flow: entry.flow,
-    definitionVersion: entry.definitionVersion,
-    connectorCalls: [],
-    assignees: requests.assignees(entry.id),
-    submitted: entry.submitted,
-    ...(entry.starter === undefined ? {} : { starter: entry.starter }),
-  }
 }
 
 async function findForms(

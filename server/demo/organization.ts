@@ -131,6 +131,11 @@ export async function seedOrganization(
       ...history.grants.map((grant) => record('grant', grantRecordId(grant))),
     ]
     await appendSeedRun(pool, history.operations, records, { history: true })
+    await readTheOldNews(
+      pool,
+      people.map((person) => person.id),
+      now
+    )
     return {
       profile: DEMO_PROFILE,
       alreadySeeded: false,
@@ -153,6 +158,20 @@ export async function seedOrganization(
     for (const id of Object.values(users)) await deleteDirectoryUser(config, id)
     throw error
   }
+}
+
+/** How far back the demo people have not read their notifications. */
+const NEWS_MS = 3 * 24 * 3_600_000
+
+/** Six weeks of history would arrive as news, so the demo people have read all but the last days (VT-11). */
+async function readTheOldNews(pool: Pool, people: readonly string[], now: number): Promise<void> {
+  await pool.query(
+    `insert into notification_marks (principal, seq)
+     select person, (select coalesce(max(seq), 0) from events where at < $2)
+     from unnest($1::text[]) person
+     on conflict (principal) do nothing`,
+    [people, now - NEWS_MS]
+  )
 }
 
 /** Nothing for the plain names, then `-2`, `-3` and so on. */

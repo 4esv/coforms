@@ -177,6 +177,7 @@ import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { templateCatalog } from './mail.js'
+import { mountNotifications, peopleToTell } from './notifications.js'
 import { exportSubmissions, readFlowPerformance, readPeriodQuery } from './performance.js'
 import {
   attachRealtime,
@@ -290,7 +291,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       const auth = await authenticateHeaders(headers, pool, config, { touch: false })
       return auth?.principal
     },
+    tells: (event) => peopleToTell(pool, event),
     authorize: async (principal, scope) => {
+      if ('person' in scope) return scope.person === principal.id ? 'ok' : 'refused'
       const log = await readLog(pool)
       const grants = grantsFor(log, principal)
       if ('flow' in scope) return mayReadFlow(grants, scope.flow) ? 'ok' : 'refused'
@@ -322,14 +325,19 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (auth === undefined) return unauthorized(c)
     const instance = nonEmpty(c.req.query('instance'))
     const flow = nonEmpty(c.req.query('flow'))
-    const scope: Scope | undefined =
-      instance !== undefined && flow === undefined
+    const mine = c.req.query('person') === 'me' && instance === undefined && flow === undefined
+    const scope: Scope | undefined = mine
+      ? { person: auth.principal.id }
+      : instance !== undefined && flow === undefined
         ? { instance }
         : flow !== undefined && instance === undefined
           ? { flow }
           : undefined
     if (scope === undefined) {
-      return c.json({ error: 'the stream names one instance or one flow' }, 400)
+      return c.json(
+        { error: 'the stream names one instance, one flow, or yourself as person me' },
+        400
+      )
     }
     const decision = await hub.deps().authorize(auth.principal, scope)
     if (decision === 'missing') return c.json({ error: 'not found' }, 404)
@@ -1760,9 +1768,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return { caller: { principal: auth.principal } }
     },
     mayReadFlow,
+    tell: hub.tell,
     body: readJsonObject,
   }
   mountSearch(app, door)
+  mountNotifications(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 

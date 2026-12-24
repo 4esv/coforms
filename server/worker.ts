@@ -35,6 +35,7 @@ import { type ConnectorSecrets, callConnector, readConnectors } from './connecto
 import { appendOperation, createPool, fireDueTimers } from './db.js'
 import { listDirectoryGroups } from './directory.js'
 import { createMailer, type MailEntry, type Mailer } from './mail.js'
+import { unwantedMessages } from './notifications.js'
 import { syncDirectory } from './sync.js'
 
 /** The idle poll interval of the worker, in milliseconds. */
@@ -225,8 +226,10 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       closed: 'withdrawn' | 'cancelled' | null
       due_at: string | null
       outcomes: readonly unknown[] | null
+      event_type: string | null
     }>(
       `select o.id, o.effect, o.payload, o.instance_id, o.flow_slug, o.attempts,
+              (select e.type from events e where e.seq = o.seq) as event_type,
               p.email as recipient, f.title as form, n.number, i.withdrawal as closed,
               nullif(s.display_name, '') as starter, nullif(a.display_name, '') as actor,
               (select max(t.fire_at) from timers t
@@ -260,10 +263,25 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       await client.query('commit')
       return []
     }
-    const ids = selected.rows.map((row) => row.id)
+    // A person who turned the email of a kind off gets none (VT-11). The row says
+    // so, and the notification in the product stays.
+    const unwanted = await unwantedMessages(
+      pool,
+      selected.rows.map((row) => ({
+        id: row.id,
+        effect: row.effect,
+        eventType: row.event_type ?? '',
+        to: row.payload.to,
+      }))
+    )
+    const wanted = selected.rows.filter((row) => !unwanted.has(row.id))
+    const ids = wanted.map((row) => row.id)
+    await client.query("update outbox set status = 'suppressed' where id = any($1::text[])", [
+      [...unwanted],
+    ])
     await client.query("update outbox set status = 'sending' where id = any($1::text[])", [ids])
     await client.query('commit')
-    return selected.rows.map((row) => ({
+    return wanted.map((row) => ({
       id: row.id,
       effect: row.effect,
       payload: row.payload,

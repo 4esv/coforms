@@ -21,8 +21,14 @@ import { LOG_CHANNEL, readEventsAfter } from './db.js'
 /** The protocol versions this server speaks (MVP.md 9.3): the current one and the previous one. */
 export const SUPPORTED_PROTOCOLS: readonly number[] = [1]
 
-/** What a subscription or a presence names: one instance or one flow. */
-export type Scope = { readonly instance: string } | { readonly flow: string }
+/**
+ * What a subscription names: one instance, one flow, or the notifications of one
+ * person (VT-11). A client says `person: "me"`, and the server knows who that is.
+ */
+export type Scope =
+  | { readonly instance: string }
+  | { readonly flow: string }
+  | { readonly person: string }
 
 /** One person on the channel (ID-4): the id and the name the messages show, and the groups the reads authorize with. */
 export type Person = {
@@ -43,6 +49,8 @@ export type HubDeps = {
   readonly authorize: (person: Person, scope: Scope) => Promise<'ok' | 'missing' | 'refused'>
   /** Whether the person may know of one restricted event of a scope they read (VT-8, I8). */
   readonly receives?: (person: Person, event: Event) => Promise<boolean>
+  /** The people whom one event tells something (VT-11). */
+  readonly tells?: (event: Event) => Promise<readonly string[]>
   /** The current log position (I4). */
   readonly head: () => Promise<number>
 }
@@ -113,13 +121,21 @@ function pointerOf(
 
 /** The key of a scope in the registries. */
 function keyOf(scope: Scope): string {
+  if ('person' in scope) return `person:${scope.person}`
   return 'instance' in scope ? `instance:${scope.instance}` : `flow:${scope.flow}`
+}
+
+/** A scope as a message names it: a person only ever hears of themselves. */
+function named(scope: Scope): Scope {
+  return 'person' in scope ? { person: 'me' } : scope
 }
 
 /** The scope object of a message that names one, or undefined (DX-2). */
 function scopeOf(message: Record<string, unknown>): Scope | undefined {
-  const instance = message.instance
-  const flow = message.flow
+  const { instance, flow, person } = message
+  if (person !== undefined) {
+    return person === 'me' && instance === undefined && flow === undefined ? { person } : undefined
+  }
   if (typeof instance === 'string' && instance !== '' && flow === undefined) return { instance }
   if (typeof flow === 'string' && flow !== '' && instance === undefined) return { flow }
   return undefined
@@ -137,7 +153,7 @@ export function scopesOfEvent(event: Pick<Event, 'type' | 'payload'>): readonly 
 
 /** The change notification of one event (DX-2): the seq, the type and the scope, no payload (I8). */
 function changedMessage(event: ChangedEvent, scope: Scope): ServerMessage {
-  return { type: 'changed', seq: event.seq, eventType: event.type, ...scope }
+  return { type: 'changed', seq: event.seq, eventType: event.type, ...named(scope) }
 }
 
 export type Hub = {
@@ -145,6 +161,11 @@ export type Hub = {
   readonly configure: (deps: HubDeps) => void
   /** Publish one new event of the log to the subscribers of its scopes. */
   readonly publish: (event: ChangedEvent) => void
+  /** Tell the pages of one person that their notifications changed (VT-11). */
+  readonly tell: (
+    person: string,
+    change: { readonly seq: number; readonly eventType: string }
+  ) => void
   /** Listen to one scope as a person (the SSE fallback); the answer unsubscribes. */
   readonly subscribe: (scope: Scope, listener: Listener, person?: Person) => () => void
   /**
@@ -240,7 +261,22 @@ export function createHub(): Hub {
     }
   }
 
+  const tell: Hub['tell'] = (person, { seq, eventType }) =>
+    broadcast({ person }, { type: 'changed', seq, eventType, person: 'me' })
+
   const publish = (event: ChangedEvent): void => {
+    const anybody = [...listeners.keys()].some((key) => key.startsWith('person:'))
+    if (anybody) {
+      required()
+        .tells?.(event as Event)
+        .then(
+          (people) => {
+            for (const person of people) tell(person, { seq: event.seq, eventType: event.type })
+          },
+          // The next notification, or the next read of the page, says it again.
+          () => undefined
+        )
+    }
     for (const scope of scopesOfEvent(event)) {
       if (isRestricted(event)) void inform(scope, event)
       else broadcast(scope, changedMessage(event, scope))
@@ -278,7 +314,7 @@ export function createHub(): Hub {
       }
     }
     const refuse = (reason: string, scope?: Scope): void =>
-      send({ type: 'refused', ...(scope ?? {}), reason })
+      send({ type: 'refused', ...(scope === undefined ? {} : named(scope)), reason })
     const leave = (): void => {
       for (const { scope, off } of subscriptions.values()) {
         off()
@@ -357,11 +393,12 @@ export function createHub(): Hub {
           return
         }
         if (message.type === 'subscribe' || message.type === 'unsubscribe') {
-          const scope = scopeOf(message)
-          if (scope === undefined) {
-            refuse('a subscription names one instance or one flow')
+          const asked = scopeOf(message)
+          if (asked === undefined) {
+            refuse('a subscription names one instance, one flow, or yourself as person me')
             return
           }
+          const scope = 'person' in asked ? { person: person.id } : asked
           const key = keyOf(scope)
           if (message.type === 'unsubscribe') {
             const held = subscriptions.get(key)
@@ -384,12 +421,12 @@ export function createHub(): Hub {
             return
           }
           if (!subscriptions.has(key)) subscriptions.set(key, { scope, off: join(scope) })
-          send({ type: 'subscribed', ...scope, seq: await required().head() })
+          send({ type: 'subscribed', ...named(scope), seq: await required().head() })
           return
         }
         if (message.type === 'presence') {
           const scope = scopeOf(message)
-          if (scope === undefined) {
+          if (scope === undefined || 'person' in scope) {
             refuse('a presence names one instance or one flow')
             return
           }
@@ -404,7 +441,7 @@ export function createHub(): Hub {
         }
         if (message.type === 'pointer') {
           const scope = scopeOf(message)
-          if (scope === undefined) {
+          if (scope === undefined || 'person' in scope) {
             refuse('a pointer names one instance or one flow')
             return
           }
@@ -435,6 +472,7 @@ export function createHub(): Hub {
       deps = next
     },
     publish,
+    tell,
     subscribe,
     connect,
     connections: () => open,

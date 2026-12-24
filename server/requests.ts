@@ -9,6 +9,7 @@
 
 import type { Hono } from 'hono'
 import type { Pool } from 'pg'
+import type { BoardInstance } from '../engine/board.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
 import type { Assignee } from '../engine/instance.js'
 import { requestNumber, requestOrdinal, subjectOf, subjectWords } from '../engine/request.js'
@@ -230,6 +231,19 @@ function takeTasks(state: Held, rows: readonly TaskRow[]): void {
     steps.set(row.step, row.assignees)
     state.tasks.set(row.instance_id, steps)
     state.taskSeq = Math.max(state.taskSeq, Number(row.seq))
+  }
+}
+
+/** The entry as the engine's read rule takes it (I8). */
+export function asInstance(entry: RequestEntry, requests: RequestIndex): BoardInstance {
+  return {
+    instanceId: entry.id,
+    flow: entry.flow,
+    definitionVersion: entry.definitionVersion,
+    connectorCalls: [],
+    assignees: requests.assignees(entry.id),
+    submitted: entry.submitted,
+    ...(entry.starter === undefined ? {} : { starter: entry.starter }),
   }
 }
 

@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { WebSocket } from 'ws'
+import { defaultConfig } from '../server/config.js'
 import { createPool, rebuild } from '../server/db.js'
+import { startWorker } from '../server/worker.js'
 import { type Museum, openMuseum, type Visitor } from './museum.js'
 
 // VT-1, VT-7, I4, I8, ADR 0026: the reads that a whole product needs, over the
@@ -176,4 +179,156 @@ test('VT-10 a search over 5,000 submissions takes less than 50 ms', async () => 
     delete from instances where id like 'bulk-%';
     delete from request_numbers where instance_id like 'bulk-%'`)
   expect((await owen.get<Found>('/search?q=REQ-904000')).requests).toEqual([])
+})
+
+type Notice = {
+  id: string
+  seq: number
+  kind: string
+  read: boolean
+  request: { id: string; number: string; subject: string }
+  actor?: { displayName: string }
+  comment?: string
+}
+type Notices = { items: Notice[]; unread: number; nextBefore?: number }
+
+const notices = (reader: Visitor, query = '') => reader.get<Notices>(`/notifications${query}`)
+
+test('VT-11 I8 a person is told what concerns them, and reads it once', async () => {
+  const id = await travel(arjun, { destination: 'Tromso' })
+  const about = async (reader: Visitor) =>
+    (await notices(reader, '?limit=100')).items.filter((one) => one.request.id === id)
+  expect(await about(owen)).toMatchObject([
+    {
+      kind: 'assigned',
+      read: false,
+      request: { subject: 'Tromso, 2027-02-01' },
+      actor: { displayName: 'Arjun Pillai' },
+    },
+  ])
+  expect(await about(arjun)).toEqual([])
+  expect(await about(kofi)).toEqual([])
+
+  const { version } = await owen.get<View>(`/instances/${id}`)
+  await owen.act('step.claimed@1', { instanceId: id, expectedVersion: version })
+  const said = await owen.act('comment.added@1', {
+    instanceId: id,
+    text: 'Which hotel?',
+    mentions: [arjun.id],
+  })
+  expect(said.status, JSON.stringify(said.body)).toBe(201)
+  const back = await owen.act('step.sent-back@1', {
+    instanceId: id,
+    version: version + 1,
+    to: 'request',
+    comment: 'Add the hotel',
+  })
+  expect(back.status, JSON.stringify(back.body)).toBe(201)
+  expect((await about(arjun)).map(({ kind, comment }) => [kind, comment])).toEqual([
+    ['returned', 'Add the hotel'],
+    ['mentioned', 'Which hotel?'],
+  ])
+  // It is a private draft again, so Owen reads nothing about it (VT-4, I8).
+  expect(await about(owen)).toEqual([])
+
+  const before = await notices(arjun, '?unread=1')
+  const [newest] = before.items
+  const one = await arjun.call<{ unread: number }>('POST', '/notifications/read', {
+    ids: [newest?.id, 'somebody-elses'],
+  })
+  expect(one).toEqual({ status: 200, body: { unread: before.unread - 1 } })
+  expect((await about(arjun))[0]).toMatchObject({ id: newest?.id, read: true })
+  await arjun.call('POST', '/notifications/read', { through: Number.MAX_SAFE_INTEGER })
+  expect(await arjun.get('/notifications/count')).toEqual({ unread: 0 })
+  expect((await notices(arjun, '?unread=1')).items).toEqual([])
+  // The mark did not run ahead of the log: the next thing is news.
+  await travel(arjun)
+  expect((await owen.get<{ unread: number }>('/notifications/count')).unread).toBeGreaterThan(0)
+})
+
+test('VT-11 the list has pages, and a kind narrows it', async () => {
+  const all = (await notices(owen, '?limit=100')).items
+  const seen: string[] = []
+  for (let before: number | undefined, turn = 0; turn < 40; turn += 1) {
+    const page = await notices(owen, `?limit=5${before === undefined ? '' : `&before=${before}`}`)
+    seen.push(...page.items.map((one) => one.id))
+    before = page.nextBefore
+    if (before === undefined) break
+  }
+  expect(seen.slice(0, all.length)).toEqual(all.map((one) => one.id))
+  expect(new Set(seen).size).toBe(seen.length)
+  const assigned = (await notices(owen, '?kind=assigned')).items
+  expect(new Set(assigned.map((one) => one.kind))).toEqual(new Set(['assigned']))
+  expect((await owen.call('GET', '/notifications?kind=gossip')).status).toBe(400)
+})
+
+test('VT-11 RT-1 an open page of that person hears of it at once, and nobody else does', async () => {
+  const listen = async (reader: Visitor) => {
+    const heard: Record<string, unknown>[] = []
+    const socket = new WebSocket(`${museum.origin.replace('http', 'ws')}/api/v1/realtime`, {
+      headers: { authorization: `Bearer ${reader.token}` },
+    })
+    socket.on('message', (data) => heard.push(JSON.parse(String(data))))
+    await new Promise((resolve) => socket.once('open', resolve))
+    socket.send(JSON.stringify({ type: 'hello', protocol: 1 }))
+    socket.send(JSON.stringify({ type: 'subscribe', person: 'me' }))
+    socket.send(JSON.stringify({ type: 'subscribe', person: owen.id }))
+    await expect.poll(() => heard.some((message) => message.type === 'refused')).toBe(true)
+    expect(heard).toContainEqual(expect.objectContaining({ type: 'subscribed', person: 'me' }))
+    return { heard, close: () => socket.close() }
+  }
+  const [his, hers] = [await listen(owen), await listen(kofi)]
+  await travel(arjun)
+  const changed = (heard: readonly Record<string, unknown>[]) =>
+    heard.filter((message) => message.type === 'changed')
+  await expect
+    .poll(() => changed(his.heard))
+    .toMatchObject([{ person: 'me', eventType: 'instance.submitted@1' }])
+  await owen.call('POST', '/notifications/read', { through: 0 })
+  await expect.poll(() => changed(his.heard).at(-1)?.eventType).toBe('notifications.read')
+  expect(changed(hers.heard)).toEqual([])
+  his.close()
+  hers.close()
+})
+
+test('VT-11 I14 SE-1 a person chooses how to hear of each kind, and the worker obeys', async () => {
+  type Preferences = { notifications: { kind: string; inApp: boolean; email: boolean }[] }
+  const put = (body: object) => owen.call<Preferences>('PUT', '/me/preferences', body)
+  const kind = (body: Preferences, name: string) =>
+    body.notifications.find((entry) => entry.kind === name)
+  expect(kind(await owen.get('/me/preferences'), 'assigned')).toMatchObject({
+    inApp: true,
+    email: true,
+  })
+  for (const notifications of [
+    [{ kind: 'gossip', email: false }],
+    [{ kind: 'unroutable', inApp: false }],
+    [{ kind: 'completed', email: true }],
+    [{ kind: 'assigned', email: 'no' }],
+  ]) {
+    expect((await put({ notifications })).status, JSON.stringify(notifications)).toBe(400)
+  }
+  const saved = await put({ notifications: [{ kind: 'assigned', email: false }] })
+  expect(kind(saved.body, 'assigned')).toMatchObject({ inApp: true, email: false })
+  expect(kind(await arjun.get('/me/preferences'), 'assigned')).toMatchObject({ email: true })
+
+  const id = await travel(arjun)
+  const status = () => museum.sql(`select status from outbox where instance_id = '${id}'`)
+  expect(status()).toEqual(['queued'])
+  const config = defaultConfig
+  const worker = startWorker({
+    ...config,
+    databaseUrl: museum.databaseUrl,
+    directory: { ...config.directory, syncSeconds: 0 },
+    // Nothing listens here: a message that is tried fails, and this one is not tried.
+    mail: { ...config.mail, smtpUrl: 'smtp://127.0.0.1:1' },
+  })
+  await expect.poll(status, { timeout: 20_000 }).toEqual(['suppressed'])
+  await worker.stop()
+  expect((await notices(owen)).items[0]?.request.id).toBe(id)
+
+  await put({ notifications: [{ kind: 'assigned', inApp: false }] })
+  expect((await notices(owen)).items.every((one) => one.kind !== 'assigned')).toBe(true)
+  await put({ notifications: [{ kind: 'assigned', inApp: true, email: true }] })
+  expect((await notices(owen)).items[0]?.request.id).toBe(id)
 })

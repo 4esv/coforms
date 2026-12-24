@@ -113,6 +113,9 @@ A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000
 | `GET /api/v1/instances/{id}/mail` | The emails recorded for the instance, with their status. |
 | `POST /api/v1/instances/{id}/mail/{mailId}/resend` | Queues one email again. |
 | `GET /api/v1/inbox?tab=` | My tasks, Available, Started by me. |
+| `GET /api/v1/notifications?unread=&kind=&before=&limit=` | What the caller was told, newest first, and the unread count. `GET /api/v1/notifications/count` answers the count alone. |
+| `POST /api/v1/notifications/read` | Marks some as read with `ids`, or all up to a position of the log with `through`. |
+| `GET`, `PUT /api/v1/me/preferences` | How the caller hears of each kind: in the product, by email, or both. |
 | `GET /api/v1/unroutable` | The Unroutable queue. |
 | `GET /api/v1/timeline?flow=&type=&kind=&order=&before=&limit=` | The global change feed. `order=desc&limit=50` reads the newest entries; `before` is the last `seq` of a page. |
 | `GET /api/v1/teams` | The teams and their members. |
@@ -124,8 +127,10 @@ A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000
 
 | Path | Answers |
 |---|---|
-| `GET /api/v1/realtime` (WebSocket) | The channel: a handshake that agrees the protocol version, subscriptions to an instance or a flow, change and presence messages, and a reload request when the interface is outdated. |
-| `GET /api/v1/realtime/events?instance=&flow=` (Server-Sent Events) | The same changes as a stream, for a client that cannot open a WebSocket. |
+| `GET /api/v1/realtime` (WebSocket) | The channel: a handshake that agrees the protocol version, subscriptions to an instance, a flow or your own notifications, change and presence messages, and a reload request when the interface is outdated. |
+| `GET /api/v1/realtime/events?instance=&flow=&person=me` (Server-Sent Events) | The same changes as a stream, for a client that cannot open a WebSocket. |
+
+A subscription to `person: "me"` says when the notifications of the caller changed, for an event that concerns them and for a mark that they set on another page. Read `/api/v1/notifications` again then.
 
 The message schema is `schemas/realtime/v1.json`. The fallback order a client follows is in [Realtime and offline](realtime-offline.md).
 

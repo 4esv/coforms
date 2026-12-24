@@ -34,6 +34,9 @@ const EXAMPLES: readonly Record<string, unknown>[] = [
       { id: 'user:ana', displayName: 'Ana' },
     ],
   },
+  { type: 'subscribe', person: 'me' },
+  { type: 'subscribed', person: 'me', seq: 12 },
+  { type: 'changed', seq: 15, eventType: 'step.completed@1', person: 'me' },
   { type: 'pong' },
 ]
 
@@ -53,6 +56,8 @@ test('#260 DX-2 every realtime message kind validates against schemas/realtime/v
     { type: 'subscribe' },
     { type: 'subscribe', instance: 'a', flow: 'b' },
     { type: 'changed', seq: 1, eventType: 'x', payload: {} },
+    { type: 'subscribe', person: 'user:lee' },
+    { type: 'presence', person: 'me' },
     { type: 'cursor', where: 'x' },
   ]) {
     expect(validate(bad), JSON.stringify(bad)).toBe(false)

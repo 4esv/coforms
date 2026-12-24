@@ -1,0 +1,194 @@
+// VT-11, SE-1, SE-2, I3, I4, I6, I8, I14, ADR 0027: what a person is told.
+//
+// A notification is a read of the log, not a second record. The outbox entries
+// of an event already say whom it concerns and why, because each one is a
+// message to a person; the list in the product shows the same entries under the
+// same ids. Two things have no message, the answers to a person's own request
+// and its end, and they come from the event itself. Every function is pure (I6).
+
+import { ENDED_NOTIFICATION, STEP_COMPLETED } from './action.js'
+import { MENTION_EMAIL } from './comments.js'
+import { configOperation, configType } from './config.js'
+import { STEP_DECIDED } from './decide.js'
+import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
+import { outboxOfEvent } from './outbox.js'
+import { ESCALATION_EMAIL, REMINDER_EMAIL } from './reminders.js'
+import { UNROUTABLE_ALERT } from './routing.js'
+import { SENT_BACK_NOTIFICATION } from './sendBack.js'
+import { ASSIGNMENT_EMAIL } from './submission.js'
+import { TAKEOVER_NOTIFICATION } from './takeover.js'
+import { TASK_REASSIGNED, UNDO_NOTIFICATION } from './undo.js'
+import { WITHDRAW_CANCEL_NOTIFICATION } from './withdraw.js'
+
+/** The kinds of notification, in the order that the settings show them. */
+export const NOTIFICATION_KINDS = [
+  'assigned',
+  'reassigned',
+  'returned',
+  'mentioned',
+  'decided',
+  'completed',
+  'reminder',
+  'overdue',
+  'closed',
+  'unroutable',
+] as const
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+/** The kind of each message to a person (SE-2). */
+const KIND_OF_EFFECT: Readonly<Record<string, NotificationKind>> = {
+  [ASSIGNMENT_EMAIL]: 'assigned',
+  [TAKEOVER_NOTIFICATION]: 'reassigned',
+  [SENT_BACK_NOTIFICATION]: 'returned',
+  [MENTION_EMAIL]: 'mentioned',
+  [ENDED_NOTIFICATION]: 'decided',
+  [REMINDER_EMAIL]: 'reminder',
+  [ESCALATION_EMAIL]: 'overdue',
+  [WITHDRAW_CANCEL_NOTIFICATION]: 'closed',
+  [UNDO_NOTIFICATION]: 'closed',
+  [UNROUTABLE_ALERT]: 'unroutable',
+}
+
+/** The kind of the message `effect` that an event of type `eventType` caused, or undefined for no message to a person. */
+export function kindOfMessage(effect: string, eventType: string): NotificationKind | undefined {
+  if (effect === ASSIGNMENT_EMAIL && eventType === TASK_REASSIGNED) return 'reassigned'
+  return Object.hasOwn(KIND_OF_EFFECT, effect) ? KIND_OF_EFFECT[effect] : undefined
+}
+
+/** One thing that one person is told. */
+export type Notification = {
+  /** The id of the outbox row for a message; the same event always gives the same id (I3). */
+  readonly id: string
+  readonly to: ActorId
+  readonly kind: NotificationKind
+  readonly event: Event
+  readonly instanceId: string
+  readonly step?: string
+  readonly outcome?: string
+  readonly result?: string
+  readonly comment?: string
+}
+
+/** What the fold of the log knows when an event arrives. */
+export type NotificationContext = {
+  /** Who started a request. */
+  readonly starterOf: (instanceId: string) => ActorId | undefined
+  /** The request of an earlier event, for an undo that names the event alone. */
+  readonly instanceAt: (seq: number) => string | undefined
+}
+
+/** What one event tells people (I4). */
+export function notificationsOf(
+  event: Event,
+  context: NotificationContext
+): readonly Notification[] {
+  const { payload } = event
+  const instanceId =
+    text(payload.instanceId) ??
+    (typeof payload.eventId === 'number' ? context.instanceAt(payload.eventId) : undefined)
+  if (instanceId === undefined) return []
+  const told: Notification[] = []
+  for (const [index, entry] of outboxOfEvent(event).entries()) {
+    const kind = kindOfMessage(entry.operation, event.type)
+    const to = text(entry.payload.to)
+    if (kind === undefined || to === undefined) continue
+    // One event says one thing once, also when two targets name the same person.
+    if (told.some((one) => one.to === to && one.kind === kind)) continue
+    told.push({
+      id: `${event.operationId}:${index}`,
+      to,
+      kind,
+      event,
+      instanceId,
+      ...facts(event, entry.payload),
+    })
+  }
+  const starter = context.starterOf(instanceId)
+  const answered = event.type === STEP_COMPLETED || event.type === STEP_DECIDED
+  if (
+    answered &&
+    starter !== undefined &&
+    starter !== event.actor &&
+    !told.some((one) => one.to === starter && (one.kind === 'decided' || one.kind === 'returned'))
+  ) {
+    const finished = event.type === STEP_COMPLETED && payload.done === true
+    told.push({
+      id: `${event.operationId}:starter`,
+      to: starter,
+      kind: finished ? 'completed' : 'decided',
+      event,
+      instanceId,
+      ...facts(event, {}),
+    })
+  }
+  return told
+}
+
+function facts(event: Event, message: Readonly<Record<string, unknown>>) {
+  const { payload } = event
+  const step = text(message.step) ?? text(payload.step)
+  const outcome = text(payload.outcome)
+  const result = text(payload.result)
+  const comment =
+    text(message.comment) ?? text(payload.comment) ?? text(message.reason) ?? text(payload.reason)
+  return {
+    ...(step === undefined ? {} : { step }),
+    ...(outcome === undefined ? {} : { outcome }),
+    ...(result === undefined ? {} : { result }),
+    ...(comment === undefined ? {} : { comment }),
+  }
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+/** How a person wants to hear of one kind. */
+export type NotificationChoice = { readonly inApp: boolean; readonly email: boolean }
+export type NotificationChoices = Readonly<Record<NotificationKind, NotificationChoice>>
+
+/** The kinds that no email exists for. */
+const WITHOUT_EMAIL: ReadonlySet<NotificationKind> = new Set(['completed'])
+
+export function hasEmail(kind: NotificationKind): boolean {
+  return !WITHOUT_EMAIL.has(kind)
+}
+
+/** A request that reached nobody always shows in the product, so that no routing loss is silent (I10). */
+export function isRequired(kind: NotificationKind): boolean {
+  return kind === 'unroutable'
+}
+
+/** The event type of a person's settings (I14), and the name of this one. */
+export const SETTING_CHANGE_TYPE = configType('setting')
+const NOTIFICATION_SETTING = 'notifications'
+
+/** Record how the actor wants to hear of some kinds (I14). */
+export function changeNotificationChoices(
+  choices: Partial<NotificationChoices>,
+  actor: ActorId,
+  deps: OperationDeps
+): Operation {
+  return configOperation(
+    { kind: 'setting', actor, payload: { setting: NOTIFICATION_SETTING, choices } },
+    deps
+  )
+}
+
+/** What a person chose, over the default of both (I4). Only their own events count. */
+export function notificationChoices(settings: Log, person: ActorId): NotificationChoices {
+  const chosen = Object.fromEntries(
+    NOTIFICATION_KINDS.map((kind) => [kind, { inApp: true, email: hasEmail(kind) }])
+  ) as Record<NotificationKind, NotificationChoice>
+  for (const event of settings) {
+    const { setting, choices } = event.payload
+    if (event.type !== SETTING_CHANGE_TYPE || event.actor !== person) continue
+    if (setting !== NOTIFICATION_SETTING || typeof choices !== 'object' || choices === null)
+      continue
+    for (const kind of NOTIFICATION_KINDS) {
+      const choice = (choices as Partial<NotificationChoices>)[kind]
+      if (choice !== undefined) chosen[kind] = choice
+    }
+  }
+  return chosen
+}
