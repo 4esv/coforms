@@ -353,6 +353,7 @@ These requirements are on `main` or on the branch that goes there, and in no rel
 | AS-7 | Every assignee or a stated number of them decides (S17). | A `gui` suite. |
 | VT-7, VT-8 | The board, comments and mentions. | |
 | VT-9 | A form over time and its CSV file. | |
+| VT-10 to VT-13, AC-6 | Search, notifications, saved views, bulk actions, the read of access and the audit log, over the API (integration/platform.test.ts). | A `gui` suite. |
 | DX-5, DX-6 | A flow in TypeScript, the types of its values, and its test cases. | A published package. |
 
 ## 9. Versioning

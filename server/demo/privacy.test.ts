@@ -12,11 +12,15 @@ import {
   readInstanceStep,
 } from '../../engine/instances.js'
 import { readableLog } from '../../engine/logRead.js'
+import { notificationsOf, readableNotification } from '../../engine/notifications.js'
 import type { Log } from '../../engine/operation.js'
-import { readableEvents } from '../../engine/readable.js'
+import { readableEvents, readerOfEvents } from '../../engine/readable.js'
+import { subjectOf } from '../../engine/request.js'
 import { evaluateRules } from '../../engine/rules.js'
 import { timelineFor } from '../../engine/timeline.js'
+import { auditRows } from '../admin.js'
 import { grantsFor } from '../intents.js'
+import { eventsFor } from '../reader.js'
 import { addressOf, GROUPS, PEOPLE, type PersonKey } from './people.js'
 import { replayHistory } from './replay.js'
 
@@ -101,6 +105,26 @@ function leaksOf(one: Case, raw = false): readonly string[] {
       : undefined
   )
   const reached = new Set(definition.steps.map((step) => step.key))
+  // The subject that a form could show at the most: each of its fields in turn.
+  const subjects = definition.steps.flatMap(fieldsOf).map(({ key }) =>
+    subjectOf(person, {
+      instance,
+      context: { ...context, definition: { ...definition, title: `{${key}}` } },
+      form: 'Form',
+      reached,
+    })
+  )
+  // Every notification that the events could give this person, also the ones for others.
+  const shown = readerOfEvents(person, log, grants)
+  const told = own
+    .flatMap((event) =>
+      notificationsOf(event, { starterOf: () => instance.starter, instanceAt: () => id })
+    )
+    .flatMap((one) =>
+      one.id.endsWith(':starter') || one.to === person
+        ? (readableNotification({ ...one, to: person }, shown) ?? [])
+        : []
+    )
   const events = {
     log: readableLog(log, person, { grants, instanceId: id }),
     timeline: timelineFor(readableEvents(own, person, log, grants), {}),
@@ -110,6 +134,12 @@ function leaksOf(one: Case, raw = false): readonly string[] {
   const answers: Record<string, unknown> = {
     read: view,
     forms: forms.map((form) => ({ values: form?.values, signatures: form?.signatures })),
+    subjects,
+    // A message to this person may repeat a comment to them, so only the event behind it counts.
+    notifications: told.map(({ event, comment, id }) => ({
+      event,
+      ...(id.endsWith(':starter') ? { comment } : {}),
+    })),
     csv: { values: exportedValues(person, instance, context, reached) },
     ...events,
     ...(raw ? { raw: own } : {}),
@@ -208,6 +238,34 @@ test('VT-4 I8 the same holds for random grants and random assignees', () => {
     leaks.push(...leaksOf({ person, grants, instance, definition }))
   }
   expect(leaks).toEqual([])
+})
+
+test('AC-6 I8 the audit log tells an administrator no comment that they may not read', () => {
+  const names = { get: () => undefined, nameOf: () => undefined, titleOf: (slug: string) => slug }
+  let withheld = 0
+  const leaks = PEOPLE.flatMap(({ key }) => {
+    const person = actingOf(key)
+    const org: Grant = { principal: person.id, scopes: ['org.grants'], resource: 'org' }
+    const grants = [...grantsFor(log, person), org]
+    const reader = { id: person.id, grants, resolve: () => [] }
+    const shown = eventsFor(reader, log)
+    const rows = new Map(
+      [...auditRows(log, reader, names, { limit: 0 })].map((row) => [row.seq, row])
+    )
+    return log.flatMap((event) => {
+      const words = event.payload.comment ?? event.payload.text
+      const read = shown(event)
+      const row = rows.get(event.seq)
+      if (typeof words !== 'string') return []
+      if (read !== undefined && (read.payload.comment ?? read.payload.text) === words) return []
+      withheld += 1
+      return row !== undefined && (read === undefined || JSON.stringify(row).includes(words))
+        ? [`${key} ${event.seq} ${words}`]
+        : []
+    })
+  })
+  expect(leaks).toEqual([])
+  expect(withheld, 'the demo withholds something').toBeGreaterThan(10)
 })
 
 /** A stream of numbers from a seed, so a failure repeats (I6). */

@@ -9,6 +9,7 @@
 
 import type { Hono } from 'hono'
 import type { Pool } from 'pg'
+import { authorize } from '../engine/authorize.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
 import { exportedValues } from '../engine/export.js'
 import type { Assignee, Instance } from '../engine/instance.js'
@@ -18,8 +19,8 @@ import { requestNumber, requestOrdinal, subjectOf, subjectWords } from '../engin
 import { fold } from '../engine/search.js'
 import { mayRead, type StatusContext } from '../engine/status.js'
 import { ACTED } from '../engine/visibility.js'
-import { boardVersionKey, readBoardVersions } from './db.js'
-import type { Reader } from './reader.js'
+import { boardVersionKey, type Principal, readBoardVersions, readLog } from './db.js'
+import { type Reader, readerOf } from './reader.js'
 
 /** One request as the projections hold it. */
 export type RequestEntry = {
@@ -66,6 +67,8 @@ type Held = {
 export type RequestIndex = {
   readonly get: (id: string) => RequestEntry | undefined
   readonly all: () => Iterable<RequestEntry>
+  /** The n-th request that the installation started, counted from 1. It authorizes nothing. */
+  readonly numbered: (ordinal: number) => RequestEntry | undefined
   readonly titleOf: (flow: string) => string
   /**
    * Every word that a search can find a request by, folded, for any reader: its
@@ -127,6 +130,11 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
   const index: RequestIndex = {
     get: (id) => rows.get(id),
     all: () => rows.values(),
+    numbered: (ordinal) => {
+      const number = requestNumber(ordinal)
+      for (const entry of rows.values()) if (entry.number === number) return entry
+      return undefined
+    },
     titleOf: (flow) => titles.get(flow) ?? flow,
     wordsOf: (entry) => {
       const form = titles.get(entry.flow) ?? entry.flow
@@ -341,15 +349,25 @@ function takeActed(state: Held, rows: readonly ActedRow[]): void {
   }
 }
 
-/** The id of the request that a text names: the one of its number, or the text itself (ADR 0026). */
-export async function requestId(pool: Pool, text: string): Promise<string> {
+/**
+ * The id of the request that a text names for one person: the one of its number,
+ * or the text itself (ADR 0026). Numbers follow each other, so anybody can name
+ * one that is not theirs. A number therefore leads to its request only for a
+ * person who may read it, route it or read the log, and is unknown to anybody
+ * else, with the same answer as a number that nobody was given (I8).
+ */
+export async function requestId(pool: Pool, principal: Principal, text: string): Promise<string> {
   const ordinal = requestOrdinal(text)
   if (ordinal === undefined) return text
-  const result = await pool.query<{ instance_id: string }>(
-    'select instance_id from request_numbers where number = $1',
-    [Number(requestNumber(ordinal).slice('REQ-'.length))]
-  )
-  return result.rows[0]?.instance_id ?? text
+  const [requests, log] = await Promise.all([readRequests(pool), readLog(pool)])
+  const entry = requests.numbered(ordinal)
+  if (entry === undefined) return text
+  const reader = readerOf(principal, log)
+  const known =
+    requests.mayRead(reader, entry.id) ||
+    (entry.submitted && authorize(reader.grants, 'task.reassign', `flow:${entry.flow}`)) ||
+    authorize(reader.grants, 'org.grants', 'org')
+  return known ? entry.id : text
 }
 
 /** The numbers of some requests, by id. */
@@ -371,25 +389,34 @@ const INSTANCE_PATH = /^(\/api\/v1\/instances\/)([^/]+)(.*)$/
  * Accept a number wherever a path or the `instance` query names a request
  * (ADR 0026). The request then runs as if it had carried the id, so every route
  * authorizes it as it does today (I8). An unknown number stays as it is, and
- * the route answers that it knows no such request.
+ * the route answers that it knows no such request. `whoAsks` is the person
+ * behind the headers.
  */
-export function mountRequestNumbers(app: Hono, pool: Pool): void {
+export function mountRequestNumbers(
+  app: Hono,
+  pool: Pool,
+  whoAsks: (headers: Headers) => Promise<Principal | undefined>
+): void {
   app.use('/api/v1/*', async (c, next) => {
     const url = new URL(c.req.url)
     const path = INSTANCE_PATH.exec(url.pathname)
     const named = path?.[2]
     const filter = url.searchParams.get('instance')
+    const numbers = [named, filter].filter((text) => requestOrdinal(text ?? '') !== undefined)
+    if (numbers.length === 0) return next()
+    const principal = await whoAsks(c.req.raw.headers)
+    // The route says who has to sign in.
+    if (principal === undefined) return next()
     let changed = false
+    const idOf = async (text: string): Promise<string> => {
+      const id = await requestId(pool, principal, text)
+      changed ||= id !== text
+      return id
+    }
     if (path !== null && named !== undefined && requestOrdinal(named) !== undefined) {
-      const id = await requestId(pool, named)
-      url.pathname = `${path[1]}${encodeURIComponent(id)}${path[3]}`
-      changed = id !== named
+      url.pathname = `${path[1]}${encodeURIComponent(await idOf(named))}${path[3]}`
     }
-    if (filter !== null && requestOrdinal(filter) !== undefined) {
-      const id = await requestId(pool, filter)
-      url.searchParams.set('instance', id)
-      changed ||= id !== filter
-    }
+    if (filter !== null) url.searchParams.set('instance', await idOf(filter))
     if (!changed) return next()
     const { method, headers, body, signal } = c.req.raw
     const init = { method, headers, signal, ...(body === null ? {} : { body, duplex: 'half' }) }

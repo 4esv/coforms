@@ -21,6 +21,7 @@ import {
   type NotificationKind,
   notificationChoices,
   notificationsOf,
+  readableNotification,
   SETTING_CHANGE_TYPE,
 } from '../engine/notifications.js'
 import type { Event, Log } from '../engine/operation.js'
@@ -141,14 +142,7 @@ async function readFor(pool: Pool, reader: Principal): Promise<Read> {
   // What an event says to this person needs more than the request (ADR 0021): a
   // comment may be for the people who decide, or about a field they do not see.
   const shownEvent = eventsFor(self, log)
-  const items = wanted.flatMap((one): readonly Notification[] => {
-    const event = shownEvent(one.event)
-    if (event === undefined) return []
-    const note = event.payload.comment
-    return one.comment === undefined && typeof note === 'string' && note !== ''
-      ? [{ ...one, comment: note }]
-      : [one]
-  })
+  const items = wanted.flatMap((one) => readableNotification(one, shownEvent) ?? [])
   return {
     items: items.reverse(),
     isRead: (one) => one.event.seq <= marks.through || marks.ids.has(one.id),

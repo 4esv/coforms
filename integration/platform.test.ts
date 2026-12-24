@@ -68,10 +68,15 @@ test('ADR 0026 a request has the next number and a subject, and the number works
   }
   expect((await arjun.get<View>(`/instances/${number}`)).instanceId).toBe(instanceId)
   expect((await arjun.get<unknown[]>(`/log?instance=${number}`)).length).toBeGreaterThan(1)
-  // The number opens nothing that the id does not (I8).
-  expect((await kofi.call('GET', `/instances/${number}`)).status).toBe(403)
+  // Anybody can guess a number, so one that is not theirs looks like one that nobody has (I8).
   expect((await kofi.call('GET', `/instances/${instanceId}`)).status).toBe(403)
-  expect((await kofi.call('GET', '/instances/REQ-999999')).status).toBe(404)
+  const asked = async (guess: string) => {
+    const { status, body } = await kofi.call('GET', `/instances/${guess}`)
+    const written = await kofi.act('task.reminded@1', { instanceId: guess })
+    return JSON.stringify([status, body, written]).replaceAll(guess, 'REQ')
+  }
+  expect(await asked(number)).toBe(await asked('REQ-999999'))
+  expect(await asked(number)).toContain('404')
 
   // A write names the request by its number, and the log holds the id.
   const claimed = await owen.act('step.claimed@1', { instanceId: number, expectedVersion: 1 })

@@ -58,7 +58,8 @@ export function mountBulk(app: Hono, door: Door): void {
     const results: Result[] = []
     // One after the other: the order of the answers is the order on the log.
     for (const request of bulk.requests) {
-      results.push({ request, ...(await one(await requestId(pool, request), bulk, principal)) })
+      const id = await requestId(pool, principal, request)
+      results.push({ request, ...(await one(id, bulk, principal)) })
     }
     const numbers = await readNumbers(
       pool,

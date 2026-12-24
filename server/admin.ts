@@ -224,10 +224,10 @@ type AuditRow = {
  * leaves out (VT-4, VT-8, ADR 0021): the audit of who did what is no way to read
  * a comment or an answer.
  */
-function* auditRows(
+export function* auditRows(
   log: Log,
   reader: Reader,
-  requests: RequestIndex,
+  requests: Pick<RequestIndex, 'get' | 'nameOf' | 'titleOf'>,
   query: AuditQuery
 ): Generator<AuditRow> {
   const events = new Map(log.map((event) => [event.seq, event]))
@@ -279,7 +279,11 @@ function* auditRows(
   }
 }
 
-function targetOf(entry: TimelineEntry, event: Event, requests: RequestIndex): AuditRow['target'] {
+function targetOf(
+  entry: TimelineEntry,
+  event: Event,
+  requests: Pick<RequestIndex, 'get' | 'nameOf' | 'titleOf'>
+): AuditRow['target'] {
   const { payload } = event
   if (entry.instance !== undefined) {
     const label = requests.get(entry.instance)?.number ?? entry.instance

@@ -133,6 +133,21 @@ export function notificationsOf(
   return told
 }
 
+/**
+ * A notification as its person may read it (I8, ADR 0021), or undefined when the
+ * event behind it is absent for them. `read` answers an event as they may read
+ * it. The comment of a decision shows only when it is still in that.
+ */
+export function readableNotification(
+  one: Notification,
+  read: (event: Event) => Event | undefined
+): Notification | undefined {
+  const event = read(one.event)
+  if (event === undefined) return undefined
+  const note = text(event.payload.comment)
+  return { ...one, event, ...(one.comment === undefined && note ? { comment: note } : {}) }
+}
+
 function facts(event: Event, message: Readonly<Record<string, unknown>>) {
   const { payload } = event
   const step = text(message.step) ?? text(payload.step)

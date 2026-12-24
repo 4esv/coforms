@@ -14,7 +14,7 @@ People said the first six characters of an id. Two requests could share them, th
 
 **One sequence for the installation.** The n-th `instance.started@1` on the log makes the request `REQ-<1000 + n>`. The number is derived state: `request_numbers` holds it, an append adds the next one while it has the turn of the log, and a rebuild folds the starts into the same rows (I4). A cleared demo keeps its rows, so no number is given twice.
 
-**Given at the start.** A draft has a number too, so its starter can name it before it is sent. A person who can read a request learns how many were started before it. That is what a sequence says, and the number opens nothing: each route turns it into the id and then authorizes the read as before (I8).
+**Given at the start.** A draft has a number too, so its starter can name it before it is sent. A person who can read a request learns how many were started before it. That is what a sequence says. The number leads to its request only for a person who may read it, route it or read the log, and is unknown to anybody else, because numbers can be guessed and ids cannot. Each route then authorizes the id as before (I8).
 
 **A number stands for the id on the way in.** Every path, the `instance` query, the payload of an operation and the CLI accept it. Answers and events hold the id, which stays the key (ADR 0004). A client may not start a request with an id that looks like a number.
 

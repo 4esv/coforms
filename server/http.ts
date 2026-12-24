@@ -280,7 +280,9 @@ type Auth =
 /** Build the HTTP application for one configuration and one pool. */
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
-  mountRequestNumbers(app, pool)
+  mountRequestNumbers(app, pool, async (headers) => {
+    return (await authenticateHeaders(headers, pool, config, { touch: false }))?.principal
+  })
   mountGuard(app)
   mountWriteLimit(app, config.limits)
   if (isDemo(config)) {
@@ -2015,7 +2017,7 @@ async function serveOperation(
   }
   // A device without a connection stamps what it queues, so the time may be
   // past. It is never ahead: an undo period and a deadline count from it.
-  const intent = await withRequestId(pool, {
+  const intent = await withRequestId(pool, auth.principal, {
     ...body,
     at: Math.min(Math.floor(body.at), Date.now()),
   })
@@ -2127,12 +2129,13 @@ function withOperation(log: Log, operation: Operation): Log {
 /** The intent with the id of the request that it names by number (ADR 0026). A start names a new id. */
 async function withRequestId(
   pool: Pool,
+  principal: Principal,
   intent: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
   const { payload } = intent
   if (intent.type === INSTANCE_STARTED || !isRecord(payload)) return intent
   if (typeof payload.instanceId !== 'string') return intent
-  const instanceId = await requestId(pool, payload.instanceId)
+  const instanceId = await requestId(pool, principal, payload.instanceId)
   return instanceId === payload.instanceId
     ? intent
     : { ...intent, payload: { ...payload, instanceId } }
