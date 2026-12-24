@@ -12,7 +12,7 @@ People see a **form**; the API, the CLI and these pages call the same thing a fl
 
 <picture>
   <source srcset="assets/builder-dark.webp" media="(prefers-color-scheme: dark)">
-  <img src="assets/builder-light.webp" alt="The builder on a desktop with the travel request: three steps in a row in their own colours, the form of the chosen step below, and its settings beside it." width="1200" height="780">
+  <img src="assets/builder-light.webp" alt="The builder on a desktop with the travel request: three steps in a row in their own colours, the form of the chosen step below, and its settings beside it." width="1360" height="860">
 </picture>
 
 The steps stand in a row, each as a sheet in its own colour with who acts, the buttons, when it is skipped and who must decide. Choose a sheet to see its form below, as the person who fills it in sees it. Edit the words of a field where they stand, add a field from the palette of seventeen, and move a field by its handle or with its buttons. Drag a sheet with the mouse to move its step, or use the arrows of the step. A field and a step can be duplicated. The settings of the field, the step or the form stand beside the canvas; on a phone they open as a sheet, and the menu beside **Publish** holds the other commands.
