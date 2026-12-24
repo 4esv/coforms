@@ -10,9 +10,10 @@ import { groupOf } from '../../../app/format.js'
 import type { InstanceView } from '../../../client/client.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { usePeople } from '../../lib/session.js'
-import { humanize } from '../../lib/words.js'
+import { exactTime, humanize } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
+import { useNow } from '../../ui/status.js'
 
 type Asking = 'reassign' | 'withdraw' | 'cancel' | 'take-over'
 
@@ -24,6 +25,7 @@ export function RequestActions(props: {
   const { view, number, act } = props
   const { nameOf } = usePeople()
   const toast = useToast()
+  const now = useNow()
   const [asking, setAsking] = useState<Asking | undefined>(undefined)
   const [reason, setReason] = useState('')
   const [person, setPerson] = useState<string | undefined>(undefined)
@@ -37,8 +39,19 @@ export function RequestActions(props: {
     setAsking(next)
   }
   const close = (): void => setAsking(undefined)
+  const from = view.takeoverAvailableAt ?? 0
+  const later = from > now
   const items = [
-    ...(view.canTakeOver && open ? [{ label: 'Take over…', onClick: () => ask('take-over') }] : []),
+    ...(view.canTakeOver && open
+      ? [
+          {
+            // The form gives the person who holds a task some time with it (AS-3).
+            label: later ? `Take over from ${exactTime(from)}` : 'Take over…',
+            isDisabled: later,
+            onClick: () => ask('take-over'),
+          },
+        ]
+      : []),
     ...(view.canRelease && open && group === undefined
       ? [
           {
@@ -94,6 +107,11 @@ export function RequestActions(props: {
       <ActionDialog
         open={asking === 'reassign'}
         title={`Reassign ${name}`}
+        description={
+          view.status.holder === undefined
+            ? 'Only the person you choose can act on this step then. They are told by email.'
+            : `${nameOf(view.status.holder, view.names)} has it now. The person you choose is told by email.`
+        }
         onClose={close}
         action={{
           label: 'Reassign',
@@ -127,11 +145,14 @@ export function RequestActions(props: {
         action={{
           label: 'Take over',
           disabled: reason.trim() === '',
-          onAction: () =>
-            act({
+          onAction: async () => {
+            const refused = await act({
               type: INTENT.takenOver,
               payload: { reason: reason.trim(), version: view.version },
-            }),
+            })
+            said(`${number} is assigned to you`)(refused)
+            return refused
+          },
         }}
       >
         {field(true, { 'data-takeover-reason': '' })}
@@ -139,8 +160,12 @@ export function RequestActions(props: {
       <ActionDialog
         open={asking === 'withdraw' || asking === 'cancel'}
         title={asking === 'withdraw' ? `Withdraw ${number}` : `Cancel ${number}`}
-        description="It leaves every inbox. You can undo this for a while."
-        cancelLabel="Keep it"
+        description={
+          asking === 'withdraw'
+            ? 'Nobody can decide on it any more, and it leaves every inbox. You can undo this afterwards.'
+            : 'The request ends without a decision, and who has it now is told by email. You can undo this afterwards.'
+        }
+        cancelLabel="Keep request"
         onClose={close}
         action={{
           label: asking === 'withdraw' ? 'Withdraw request' : 'Cancel request',

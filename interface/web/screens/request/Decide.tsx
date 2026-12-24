@@ -318,7 +318,7 @@ export function Decide(props: {
       {asking === undefined || asking === 'return' ? null : (
         <ActionDialog
           open
-          title={`${outcomeVerb(asking)} ${number}`}
+          title={titled(outcomeVerb(asking), number)}
           {...(view.transitions?.[asking]?.end === undefined && !refuses(asking)
             ? {}
             : {
@@ -343,6 +343,7 @@ export function Decide(props: {
             isRequired={decision.needsComment(asking)}
             isOptional={!decision.needsComment(asking)}
             rows={4}
+            hasAutoFocus
             value={words}
             onChange={setWords}
             data-outcome-comment=""
@@ -351,6 +352,12 @@ export function Decide(props: {
       )}
     </div>
   )
+}
+
+/** "Reject REQ-7", "Approve REQ-7 with conditions". */
+function titled(verb: string, number: string): string {
+  const [act = verb, ...how] = verb.split(' ')
+  return [act, number, ...how].join(' ')
 }
 
 /** What happens after a return, for the person who chooses where it goes. */

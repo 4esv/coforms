@@ -50,6 +50,9 @@ describe('the words after a decision', () => {
     const said = (message: string): string =>
       plainRefusal(new Problem('conflict', message), () => 'Ann Lee').message
     expect(said(`${id} is not an assignee.`)).toBe('Ann Lee is not an assignee.')
+    expect(said(`${id} is idle for 4202 ms, so the takeover needs 14395798 ms more.`)).toBe(
+      'Ann Lee worked on it a moment ago. You can take it over in 4 h.'
+    )
     expect(said('The view is stale, refresh and retry.')).toContain('What you typed is kept')
     expect(said('The instance has no current step to complete.')).toBe(
       'Somebody else has decided this step already.'

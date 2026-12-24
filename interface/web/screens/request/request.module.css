@@ -207,6 +207,14 @@
   font-size: var(--text-supporting-size);
 }
 
+.part[data-one] > dl > :first-child > dt {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .part + .part {
   margin-block-start: var(--spacing-5);
 }
@@ -827,11 +835,11 @@
 
   /* The five parts fit side by side, so no tab hides behind an arrow. */
   .headTabs {
-    margin-inline: -6px;
+    margin-inline: calc(-1 * var(--spacing-2));
   }
 
-  .headTabs [role="tab"] {
-    padding-inline: 6px;
+  .headTabs :global(.astryx-tab) {
+    padding-inline: 4px;
   }
 
   .titleLine {

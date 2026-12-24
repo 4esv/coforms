@@ -13,6 +13,7 @@ import { usePeople, useSession } from '../../lib/session.js'
 import { count, exactTime, humanize } from '../../lib/words.js'
 import { Answers, answerWords } from '../../ui/answers.js'
 import { Field, Fields } from '../../ui/fields.js'
+import { labelledColumns } from '../../ui/form/rows.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { PageSection } from '../../ui/page.js'
 import type { Change } from './history.js'
@@ -145,7 +146,11 @@ export function FormAnswers(props: {
               }
             >
               {partsOf(group.answers).map((part) => (
-                <div key={part.name ?? ''} className={css.part}>
+                <div
+                  key={part.name ?? ''}
+                  className={css.part}
+                  data-one={saysTheSame(part) ? '' : undefined}
+                >
                   {part.name === undefined ? null : <h3>{humanize(part.name)}</h3>}
                   <Answers answers={entries(part.answers)} names={view.names} />
                 </div>
@@ -191,6 +196,19 @@ function partsOf(
   const names = [...new Set(shown.map((answer) => answer.section))]
   if (names.length < 2) return [{ name: undefined, answers: shown }]
   return names.map((name) => ({ name, answers: shown.filter((one) => one.section === name) }))
+}
+
+/** A part with one table of the same name: "Line items" stands there once. */
+const saysTheSame = (part: {
+  readonly name: string | undefined
+  readonly answers: readonly Answer[]
+}): boolean => {
+  const [first] = part.answers
+  return (
+    first?.control === 'repeating' &&
+    part.name !== undefined &&
+    labelledColumns(first).title === humanize(part.name)
+  )
 }
 
 /** Bring a field into view and put the focus on its control. */

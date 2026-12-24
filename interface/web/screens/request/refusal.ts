@@ -2,6 +2,7 @@
 // and what to do when somebody else was faster (A4). The engine decided it (A9).
 
 import { Problem } from '../../lib/errors.js'
+import { duration } from '../../lib/words.js'
 
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 
@@ -12,7 +13,15 @@ export function plainRefusal(problem: Problem, nameOf: (id: string) => string): 
     ? 'This request changed while you had it open. What you typed is kept. Read it again, then decide.'
     : /no current step/i.test(message)
       ? 'Somebody else has decided this step already.'
-      : message.replace(ID, (id) => nameOf(id))
+      : /takeover needs/i.test(message)
+        ? message
+            .replace(ID, (id) => nameOf(id))
+            .replace(
+              /^(.*?) is idle for \d+ ms, so the takeover needs (\d+) ms more/,
+              (_, name: string, more: string) =>
+                `${name} worked on it a moment ago. You can take it over in ${duration(Number(more))}`
+            )
+        : message.replace(ID, (id) => nameOf(id))
   return words === message
     ? problem
     : new Problem(problem.kind, words, problem.fields, problem.status)
