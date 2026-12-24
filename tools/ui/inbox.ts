@@ -6,7 +6,7 @@ import { requestScreen } from './request.js'
 // beside it. The request is the same view as on its own page, so `request`
 // here is the object of that screen.
 
-export type InboxTab = 'assigned' | 'available' | 'returned' | 'others'
+export type InboxTab = 'assigned' | 'unclaimed' | 'returned' | 'others'
 
 export function inboxScreen(page: Page, origin: string) {
   const list = page.locator('[data-inbox-list]')
@@ -29,6 +29,10 @@ export function inboxScreen(page: Page, origin: string) {
       list
         .locator('[data-group]')
         .evaluateAll((all) => all.map((one) => one.getAttribute('data-group'))),
+    /** The row of a request by what it is about, the way a person finds it. */
+    about: (subject: string) => list.locator('[data-row]', { hasText: subject }).first(),
+    /** Show what arrived while the list was open. */
+    showNew: () => page.locator('[data-fresh]').getByRole('button', { name: 'Show' }).click(),
     select: (id: string) => row(id).click(),
     selected: () => list.locator('[aria-current="true"]').getAttribute('data-row'),
     isUnread: async (id: string) => (await row(id).getAttribute('data-unread')) !== null,
