@@ -60,6 +60,8 @@ export type TimelineEntry = {
   readonly flow?: string
   /** The step key that the payload carries, when it carries one (VT-5, VT-6). */
   readonly step?: string
+  /** The outcome of a completion or of a decision on a group step (WF-2, AS-7). */
+  readonly outcome?: string
   /** The comment that the payload carries, for a note or a send back (VT-5, VT-6). */
   readonly comment?: string
   /** The reason that the payload carries, for a release, a reassign, a takeover, a close or an undo (VT-5, WF-5). */
@@ -109,6 +111,7 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
   const flow = flowOf(event)
   const step = stepOf(event)
   const comment = commentOf(event)
+  const outcome = typeof event.payload.outcome === 'string' ? event.payload.outcome : undefined
   const reason = reasonOf(event)
   const call = event.type === CONNECTOR_CALLED ? callOf(event) : undefined
   const undoes =
@@ -123,6 +126,7 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
     type: event.type,
     ...(flow === undefined ? {} : { flow }),
     ...(step === undefined ? {} : { step }),
+    ...(event.type === CONNECTOR_CALLED || outcome === undefined ? {} : { outcome }),
     ...(comment === undefined ? {} : { comment }),
     ...(reason === undefined ? {} : { reason }),
     ...(call === undefined ? {} : { call }),

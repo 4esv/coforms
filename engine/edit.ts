@@ -123,7 +123,7 @@ function classifySteps(
 /**
  * Classify the change within one shared step: its targets, its outcomes, its
  * condition, its form (flat fields or sections), its visibility and
- * editability, its rules, its takeover and its timers.
+ * editability, its rules, its completion policy, its takeover and its timers.
  */
 function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionChange[] {
   const path = `/steps/${next.key}`
@@ -152,6 +152,7 @@ function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionCh
     'visible',
     'editable',
     'rules',
+    'completion',
     'takeover',
     'idleMinutes',
     'reminderMinutes',

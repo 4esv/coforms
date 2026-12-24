@@ -172,6 +172,18 @@ function writeTrackerStep(document: PDFKit.PDFDocument, step: TrackerStep): void
     line(document, `  Skipped when: ${conditionText(step.condition)}`)
   }
   if (step.comment !== undefined) line(document, `  Comment: ${ascii(step.comment)}`)
+  if (step.decisions !== undefined && step.required !== undefined) {
+    // The decisions of a group step (AS-7), each with its author.
+    const approvals = step.decisions.filter((decision) => decision.outcome === step.approves)
+    line(document, `  Approvals: ${approvals.length} of ${step.required}`)
+    for (const decision of step.decisions) {
+      const said = decision.comment === undefined ? '' : `: ${ascii(decision.comment)}`
+      line(document, `  ${decision.actor} ${decision.outcome} ${timestampText(decision.at)}${said}`)
+    }
+    if ((step.pending ?? []).length > 0) {
+      line(document, `  Waiting for: ${(step.pending ?? []).join(', ')}`)
+    }
+  }
   document.moveDown(0.15)
 }
 
@@ -184,6 +196,7 @@ function writeTimelineEntry(document: PDFKit.PDFDocument, entry: TimelineEntry):
     .fillColor('#111111')
     .text(`${timestampText(entry.at)} ${entry.type}${who}${step}`)
   document.fontSize(BODY_SIZE).fillColor('#333333')
+  if (entry.outcome !== undefined) line(document, `  Outcome: ${ascii(entry.outcome)}`)
   if (entry.comment !== undefined) line(document, `  Comment: ${ascii(entry.comment)}`)
   if (entry.call !== undefined) {
     line(

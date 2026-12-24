@@ -8,6 +8,7 @@
 // and no directory of its own (I6), so the same inputs give the same route.
 
 import type { FlowStep, Target } from './definition.js'
+import { isShort, openRound } from './group.js'
 import type { Assignee } from './instance.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
@@ -72,16 +73,22 @@ export function resolveAssignees(step: FlowStep, resolve: TargetResolver): reado
  */
 export function route(step: FlowStep, resolve: TargetResolver, owner: ActorId): RouteResult {
   const assignees = resolveAssignees(step, resolve)
-  const routed = assignees.some((assignee) => assignee.members.length > 0)
+  // A group step with fewer people than its policy needs cannot complete, so
+  // it is unroutable too (AS-7, ADR 0017).
+  const round = openRound(step, assignees, 0)
+  const routed =
+    round === undefined
+      ? assignees.some((assignee) => assignee.members.length > 0)
+      : !isShort(round)
   if (routed) return { step: step.key, assignees }
-  return { step: step.key, assignees, queue: UNROUTABLE_QUEUE, alert: alertOwner(step, owner) }
+  return { step: step.key, assignees, queue: UNROUTABLE_QUEUE, alert: alertOwner(step.key, owner) }
 }
 
 /** The alert that the flow owner receives for an unroutable task (I10, SE-2). */
-function alertOwner(step: FlowStep, owner: ActorId): OutboxEntry {
+export function alertOwner(step: string, owner: ActorId): OutboxEntry {
   return {
     operation: UNROUTABLE_ALERT,
     target: ALERT_CONNECTOR,
-    payload: { to: owner, step: step.key },
+    payload: { to: owner, step },
   }
 }

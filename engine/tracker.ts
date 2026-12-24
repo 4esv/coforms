@@ -16,7 +16,16 @@
 // source and no I/O (I6), so two reads of the same log answer the same tracker.
 
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from './action.js'
+import { STEP_DECIDED } from './decide.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import {
+  type Decision,
+  type GroupCompletion,
+  type GroupRound,
+  groupCompletionOf,
+  pendingOf,
+  requiredOf,
+} from './group.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { MINUTE_MS, TIMER_FIRED } from './reminders.js'
@@ -83,6 +92,16 @@ export type TrackerStep = {
   readonly reminderSentAt?: number
   /** When the escalation of the step fired (S12, SE-4, VT-2); absent until it did. */
   readonly escalatedAt?: number
+  /** The policy of a group step (AS-7); absent on any other step. */
+  readonly completion?: GroupCompletion
+  /** How many approvals the newest round of the step needs (AS-7); absent until the instance enters it. */
+  readonly required?: number
+  /** The outcome that counts toward `required` (AS-7). */
+  readonly approves?: string
+  /** The decisions of the newest round, in log order (AS-7). */
+  readonly decisions?: readonly Decision[]
+  /** The deciders who have not decided (AS-7); empty once the step is closed. */
+  readonly pending?: readonly ActorId[]
 }
 
 /**
@@ -101,7 +120,9 @@ export function trackerOf(
   log: Log
 ): readonly TrackerStep[] {
   const folded = fold(instance, definition, log)
-  return definition.steps.map((step) => entry(step, folded))
+  return definition.steps.map((step) =>
+    entry(step, folded, instance.rounds?.[step.key], instance.queue)
+  )
 }
 
 /** The state of every step as the instance's own events record it. */
@@ -204,9 +225,21 @@ function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded 
       currentStep = step
       continue
     }
+    if (event.type === STEP_DECIDED) {
+      const step = stringField(event.payload, 'step')
+      if (step === undefined) continue
+      states.set(step, 'opened')
+      activities.set(step, event.at)
+      continue
+    }
     if (event.type === TASK_REASSIGNED) {
       const step = stringField(event.payload, 'step')
       if (step === undefined) continue
+      if (groupCompletionOf(definition.steps.find((entry) => entry.key === step)) !== undefined) {
+        // The deciders changed (AS-7): nobody opened or holds the step.
+        activities.set(step, event.at)
+        continue
+      }
       states.set(step, 'opened')
       activities.set(step, event.at)
       holder = stringField(event.payload, 'to')
@@ -323,8 +356,15 @@ function ownEvents(instance: Instance, log: Log): readonly Event[] {
  * invents a state. The entry carries the due time when the step sets a deadline
  * and the instance has entered it (VT-2, SE-4).
  */
-function entry(step: FlowStep, folded: Folded): TrackerStep {
+function entry(
+  step: FlowStep,
+  folded: Folded,
+  round: GroupRound | undefined,
+  currentQueue: string | undefined
+): TrackerStep {
   const key = step.key
+  // The deciders of a group step decide its queue, not the last event (AS-7).
+  const queue = round === undefined ? folded.queue : currentQueue
   const recorded = folded.states.get(key)
   const state: TrackerState =
     recorded ??
@@ -333,6 +373,7 @@ function entry(step: FlowStep, folded: Folded): TrackerStep {
         ? 'unopened'
         : 'opened'
       : 'not-reached')
+  const waits = state === 'unopened' || round !== undefined
   return {
     key,
     state,
@@ -350,11 +391,24 @@ function entry(step: FlowStep, folded: Folded): TrackerStep {
     ...(step.deadlineMinutes !== undefined && folded.starts.has(key)
       ? { dueAt: (folded.starts.get(key) ?? 0) + step.deadlineMinutes * MINUTE_MS }
       : {}),
-    ...(state === 'unopened' && key === folded.currentStep && folded.queue !== undefined
-      ? { queue: folded.queue }
-      : {}),
+    ...(waits && key === folded.currentStep && queue !== undefined ? { queue } : {}),
     ...firedSince(folded.reminders.get(key), folded.starts.get(key), 'reminderSentAt'),
     ...firedSince(folded.escalations.get(key), folded.starts.get(key), 'escalatedAt'),
+    ...groupEntry(step, round),
+  }
+}
+
+/** What the tracker adds for a group step (AS-7): its policy, and its newest round when it has one. */
+function groupEntry(step: FlowStep, round: GroupRound | undefined): Partial<TrackerStep> {
+  const completion = groupCompletionOf(step)
+  if (completion === undefined) return {}
+  if (round === undefined) return { completion }
+  return {
+    completion,
+    required: requiredOf(round),
+    approves: round.approves,
+    decisions: round.decisions,
+    pending: pendingOf(round),
   }
 }
 
