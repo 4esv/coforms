@@ -148,6 +148,8 @@ async function addresses(read, draft) {
   const extra = [
     '/requests?view=overdue',
     '/requests?q=zzzz',
+    '/email?tab=templates',
+    '/email?tab=templates&template=send-reassigned',
     `/requests/${open.id}?panel=activity`,
   ]
   return [...new Set([...list, ...extra, '/no-such-page'])].filter((path) =>

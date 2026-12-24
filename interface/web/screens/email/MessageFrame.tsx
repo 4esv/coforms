@@ -13,7 +13,10 @@ const STYLE = 'data-message-style'
 function draw(host: HTMLElement, html: string): void {
   const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
   // Even a parser reports a style attribute to the policy, so it waits under another name.
-  const named = html.replace(/(<[a-z][^<>]*?\s)style=/gi, `$1${STYLE}=`)
+  // The style element is for a dark mail program, and this message is on white.
+  const named = html
+    .replace(/<style\b.*?<\/style>/gis, '')
+    .replace(/(<[a-z][^<>]*?\s)style=/gi, `$1${STYLE}=`)
   const page = new DOMParser().parseFromString(named, 'text/html')
   for (const element of page.querySelectorAll(REFUSED)) element.remove()
   const box = document.createElement('div')

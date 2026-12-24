@@ -384,12 +384,18 @@ test('#OU-1 an unknown step answers 404 and the step query renders a named step'
 test('#OU-1 coforms admin rebuild leaves the PDF content the same', async () => {
   const { configPath, readerToken } = requireSetup()
   const instance = demoInstance((entry) => entry.step === 'registrar')
-  const before = await pdfText(await pdfBody(await getPdf(readerToken, instance.id, 'request')))
+  // The foot says when it was printed, which may be the next minute.
+  const printed = async () =>
+    (await pdfText(await pdfBody(await getPdf(readerToken, instance.id, 'request')))).replace(
+      /(Printed by .*? on ).*?(?= Page )/g,
+      '$1'
+    )
+  const before = await printed()
 
   const rebuilt = runCli(['admin', 'rebuild', '--config', configPath])
   expect(rebuilt.status, rebuilt.stderr).toBe(0)
 
-  const after = await pdfText(await pdfBody(await getPdf(readerToken, instance.id, 'request')))
+  const after = await printed()
   expect(after, 'the read reproduces the same form and history from the log').toBe(before)
 })
 

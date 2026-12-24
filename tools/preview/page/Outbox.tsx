@@ -216,7 +216,10 @@ function Letter(props: { readonly mail: Mail; readonly onLink: (url: string) => 
     if (host.current === null || html === undefined) return
     const root = host.current.shadowRoot ?? host.current.attachShadow({ mode: 'open' })
     // The policy refuses style attributes in markup, so each waits under another name.
-    const named = html.replace(/(<[a-z][^<>]*?\s)style=/gi, `$1${STYLE}=`)
+    // The style element is for a dark mail program, and this message is on white.
+    const named = html
+      .replace(/<style\b.*?<\/style>/gis, '')
+      .replace(/(<[a-z][^<>]*?\s)style=/gi, `$1${STYLE}=`)
     const page = new DOMParser().parseFromString(named, 'text/html')
     for (const element of page.querySelectorAll(REFUSED)) element.remove()
     const box = document.createElement('div')
