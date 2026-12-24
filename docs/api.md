@@ -23,6 +23,8 @@ Content-Type: application/json
 
 The client chooses the operation ID, and a retry with the same ID does not grow the log. The server resolves the intent through the engine (routing, authorization, validation) and answers `201` with the event it appended. An operation it cannot read answers `400`, a missing scope or CSRF token `403`, and a refusal by the engine, such as a stale version or an invalid value, `409`.
 
+A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000 fields. The time of an operation is never ahead of the server: a later one is recorded as now.
+
 ## Reads
 
 | Path | Answers |

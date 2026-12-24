@@ -9,7 +9,7 @@
 // never trusted: it is made from `ts` again.
 
 import { isTsNode, RuleFailed, ruleName, skipName, type TsNode } from './condition.js'
-import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import { furthest, ruleForm, SandboxError, wrap } from './sandbox.js'
 
 /** Replace the types of a TypeScript text with spaces, so that every position stays. It throws on a syntax error. */
@@ -23,6 +23,10 @@ const MAX_LABEL = 200
  * published flow could keep the server busy for minutes.
  */
 export const MAX_TS_RULES = 40
+
+/** How large a definition may be. A merge and a print take a time that grows faster than its size. */
+export const MAX_STEPS = 200
+export const MAX_FIELDS = 2000
 
 /** Whether a definition holds a TypeScript rule, so a command knows to load the sandbox. */
 export function hasTsRules(definition: FlowDefinition): boolean {
@@ -42,6 +46,10 @@ export function compileRules(
   definition: FlowDefinition,
   erase: EraseTypes | null = installedEraser()
 ): FlowDefinition {
+  const fields = definition.steps.reduce((sum, step) => sum + fieldsOf(step).length, 0)
+  if (definition.steps.length > MAX_STEPS || fields > MAX_FIELDS) {
+    throw new Error(`a definition holds at most ${MAX_STEPS} steps and ${MAX_FIELDS} fields`)
+  }
   let count = 0
   return mapRules(definition, (node) => {
     count += 1

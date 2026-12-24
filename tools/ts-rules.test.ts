@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { beforeAll, expect, test } from 'vitest'
 import { claim, complete } from '../engine/action.js'
-import { compileRules, MAX_TS_RULES } from '../engine/compile.js'
+import { compileRules, MAX_FIELDS, MAX_STEPS, MAX_TS_RULES } from '../engine/compile.js'
 import { evaluate, RuleFailed, tsNodeText } from '../engine/condition.js'
 import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine/definition.js'
 import { createFlow, publish, push } from '../engine/flow.js'
@@ -215,4 +215,21 @@ test('#296 FM-5 a definition holds a bounded number of TypeScript rules, over al
   const half = MAX_TS_RULES / 2
   expect(compileRules(flow(many(half), many(half))).steps.length).toBe(3)
   expect(() => compileRules(flow(many(half), many(half + 1)))).toThrow(`at most ${MAX_TS_RULES}`)
+})
+
+test('#264 DF-3 a definition that nobody could fill in is refused at the push', () => {
+  const plain = flow(false)
+  const [request] = plain.steps
+  if (request === undefined) throw new Error('no step')
+  const steps = Array.from({ length: MAX_STEPS + 1 }, (_, index) => ({
+    key: `s${index}`,
+    targets: [],
+  }))
+  expect(() => compileRules({ ...plain, steps })).toThrow(`at most ${MAX_STEPS} steps`)
+  expect(compileRules({ ...plain, steps: steps.slice(1) }).steps.length).toBe(MAX_STEPS)
+  const fields = Array.from({ length: MAX_FIELDS + 1 }, (_, index) => ({
+    key: `f${index}`,
+    control: 'text' as const,
+  }))
+  expect(() => compileRules({ ...plain, steps: [{ ...request, fields }] })).toThrow('fields')
 })
