@@ -160,6 +160,11 @@ export interface Answer {
   readonly value: JsonValue | undefined
 }
 
+function partOf(view: InstanceView, field: string): string | undefined {
+  const part = view.sections?.find((section) => section.fields.includes(field))
+  return part === undefined ? undefined : (part.label ?? humanize(part.key))
+}
+
 /**
  * The answers that the read makes visible, in the order of the form. A field
  * that the read does not name is not there: the page never says that it exists.
@@ -178,7 +183,8 @@ export function answersOf(view: InstanceView, form: PublishedForm | undefined): 
         label: field.label ?? words?.label ?? field.key,
         control: field.control as Control,
         step: words?.step,
-        section: words?.section,
+        // Who only decides reads no form; the read names the parts of the open step then.
+        section: words === undefined ? partOf(view, field.key) : words.section,
         currency: field.currency ?? words?.currency,
         value: values[field.key],
       }

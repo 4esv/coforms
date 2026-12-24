@@ -48,6 +48,8 @@ export function turnWords(
   more = 0
 ): string {
   const names = [...(ids.includes(me) ? ['you'] : []), ...ids.filter((id) => id !== me).map(nameOf)]
+  const others = names.length - 1 + more
+  if (ids.includes(me) && others > 1) return `you and ${others} others`
   const rest = Math.max(0, names.length - 2) + more
   const shown = names.slice(0, 2)
   return rest > 0 ? `${shown.join(', ')} +${rest}` : shown.join(' and ')

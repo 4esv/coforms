@@ -44,7 +44,16 @@ export function Approvals(props: {
 }): ReactNode {
   const { view, row, compact = false } = props
   const { nameOf } = usePeople()
-  const fields = new Map((props.form?.fields ?? []).map((field) => [field.key, field] as const))
+  const fields = new Map<
+    string,
+    { label: string; control?: string; currency?: string | undefined }
+  >([
+    ...view.fields.map(
+      ({ key, label, control, currency }) =>
+        [key, { label: label ?? humanize(key), control, currency }] as const
+    ),
+    ...(props.form?.fields ?? []).map((field) => [field.key, field] as const),
+  ])
   const first = view.tracker[0]?.key
   const acts = actsOf(props.timeline)
   const most = compact ? 2 : 4

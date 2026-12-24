@@ -92,3 +92,14 @@
   text-align: end;
   padding-inline: var(--spacing-3) 0;
 }
+
+/* Nobody can press "Show more" on paper. */
+@media print {
+  .long p {
+    max-block-size: none;
+  }
+
+  .rows tr {
+    break-inside: avoid;
+  }
+}

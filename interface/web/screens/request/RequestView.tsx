@@ -281,7 +281,7 @@ function Loaded(
       hasDivider={!narrow}
     >
       {narrow ? <Tab value="request" label="Request" /> : null}
-      <Tab value="overview" label={narrow ? 'Approvals' : 'Overview'} />
+      <Tab value="overview" label={phone ? 'Steps' : narrow ? 'Approvals' : 'Overview'} />
       <Tab
         value="comments"
         label="Comments"
@@ -424,6 +424,7 @@ function Loaded(
         }
       >
         {narrow ? parts[panel]() : body}
+        <div className={css.onPaper}>{parts.overview()}</div>
       </DetailLayout>
     </div>
   )
