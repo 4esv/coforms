@@ -296,7 +296,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   })
 
   // Issue #291, ID-7: the sign-in page of a demo server and the choice of a
-  // person. The page's route comes before the redirect to Keycloak below.
+  // person. Its routes come before the ones of Keycloak below.
   mountDemoSignIn(app, config, pool, {
     session: async (c) => {
       const auth = await authenticateCookie(c.req.raw.headers, pool, config)
@@ -328,12 +328,6 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // no credential yet, and it names no secret: the CLI client is a public
   // client of the realm.
   app.get('/api/v1/auth/cli', (c) => {
-    if (isDemo(config)) {
-      return c.json(
-        { error: 'this server runs a demo; choose a person with coforms login --as <name>' },
-        404
-      )
-    }
     const issuer = publicIssuerUrl(config)
     return c.json({
       clientId: CLI_CLIENT_ID,
@@ -368,7 +362,6 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   })
 
   app.get('/api/v1/auth/callback', async (c) => {
-    if (isDemo(config)) return c.json({ error: 'not found' }, 404)
     const code = c.req.query('code')
     const state = c.req.query('state')
     if (code === undefined || state === undefined) {
