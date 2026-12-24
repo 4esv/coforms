@@ -25,7 +25,7 @@ import { usePref } from '../../lib/prefs.js'
 import { type ScreenProps, useSearch } from '../../lib/router.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { writeTrail } from '../../lib/trail.js'
-import { count, humanize, outcomePast } from '../../lib/words.js'
+import { count, humanize } from '../../lib/words.js'
 import { ViewTabs } from '../../ui/filters.js'
 import { EmptyState, ErrorState, Page, PageHeader, TextSkeleton, useSlow } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
@@ -212,7 +212,7 @@ function Work(props: {
     if (row !== undefined) setDecided((held) => new Map(held).set(id, turnOf(row)))
     if (next === undefined) select(undefined)
     else goTo(next)
-    const title = `${done.number} ${outcomePast(done.outcome).toLowerCase()}`
+    const title = done.title.startsWith(done.number) ? done.title : `${done.number}, ${done.title}`
     const back = done.undo
     setResult({
       title,

@@ -492,7 +492,7 @@ function StepTable({ steps }: { readonly steps: readonly StepRow[] }): ReactNode
     <section className={css.section} aria-label="Steps">
       <div className={css.sectionHead}>
         <h2>Steps</h2>
-        <p className={css.quiet}>Overdue and Open are now, the rest is over the period</p>
+        <p className={css.quiet}>Overdue and Open count now, the other columns count the period</p>
       </div>
       <NumbersTable
         label="Steps"

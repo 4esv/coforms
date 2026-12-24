@@ -10,12 +10,15 @@ export interface KindWords {
 
 const KINDS: Readonly<Record<string, KindWords>> = {
   assigned: { label: 'Assigned to you', about: 'A request waits for you or your group' },
-  reassigned: { label: 'Reassigned to you', about: 'Somebody hands you a request' },
+  reassigned: {
+    label: 'Reassigned to you',
+    about: 'Somebody assigned you a request that another person had',
+  },
   returned: { label: 'Returned for changes', about: 'A request of yours needs a change' },
   mentioned: { label: 'Mentioned', about: 'Somebody names you in a comment' },
   decided: { label: 'Decision on your request', about: 'A step approves or rejects it' },
   completed: { label: 'Your request is completed', about: 'The last step is done' },
-  reminder: { label: 'Due soon', about: 'A request that waits for you is due soon' },
+  reminder: { label: 'Due soon', about: 'The reminder that the form sends before a step is due' },
   overdue: { label: 'Overdue', about: 'A request that waits for you is past its due time' },
   closed: { label: 'Withdrawn or cancelled', about: 'While the request was with you' },
   unroutable: { label: 'No assignee', about: 'A request of a form that you own reaches nobody' },

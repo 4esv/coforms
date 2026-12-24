@@ -270,7 +270,7 @@ function Report(props: {
         <div className={css.sectionHead}>
           <h2>By form</h2>
           <p className={css.quiet}>
-            On time is of the steps with a due time, rejected of the requests that finished
+            On time counts the steps that have a due time. Rejected counts the finished requests
           </p>
         </div>
         <NumbersTable
@@ -587,7 +587,7 @@ export function OpenWork({ people }: { readonly people: readonly WorkRow[] }): R
     <section className={css.section} aria-label="Open work">
       <div className={css.sectionHead}>
         <h2>Open work now</h2>
-        <p className={css.quiet}>This shows how much is open with each person, not how they work</p>
+        <p className={css.quiet}>Requests that each person can decide now</p>
       </div>
       <NumbersTable
         label="Open work now"

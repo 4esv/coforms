@@ -222,7 +222,7 @@ export function AccessTable(props: {
     <div className={css.tab}>
       <div className={css.bar}>
         {props.switcher}
-        <p>Access counts at once, also on the published form.</p>
+        <p>A change applies at once, also to the published form.</p>
         <span className={css.end}>
           <Button
             label="Add access"
@@ -520,7 +520,7 @@ function OpenLink(): ReactNode {
         </span>
         <Switch
           label="Anyone with the link can submit, without signing in"
-          description="The request then has no requester, so nobody is told about it by name. It counts when you publish."
+          description="Such a request has no requester, so nobody gets an email about its progress. This applies when you publish."
           value={model.anonymous}
           isDisabled={!builder.may.build}
           onChange={(on: boolean) =>
