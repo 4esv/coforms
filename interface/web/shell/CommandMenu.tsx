@@ -236,7 +236,10 @@ export function CommandMenu(props: {
             false
           )
         }
+        const named = pages.filter((page) => page.label.toLowerCase() === words.toLowerCase())
         return settle([
+          // The full name of a page means the page.
+          ...named,
           ...found.requests.slice(0, SHOWN).map((row) => ({
             id: `request:${row.id}`,
             label: row.subject,
@@ -287,7 +290,7 @@ export function CommandMenu(props: {
             },
           })),
           ...actions,
-          ...matching(pages, words),
+          ...matching(pages, words).filter((page) => !named.includes(page)),
         ])
       },
     }
