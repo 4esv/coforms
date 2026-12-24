@@ -103,7 +103,7 @@ export function FormAnswers(props: {
     list.map((answer) => ({
       ...answer,
       // "Line items" over a table of line items stands there once.
-      titled: title !== undefined && labelledColumns(answer).title === title,
+      titled: answer.control === 'repeating' && labelledColumns(answer).title === title,
       // The rows of a table are in the one currency that the form uses.
       currency: answer.currency ?? (answer.control === 'repeating' ? only : undefined),
       end: answer.control === 'static' ? null : end(answer),
