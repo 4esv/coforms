@@ -1,0 +1,22 @@
+build 0   9.53 kB
+interface/dist/assets/RequestPage-CMARZW1h.js                         31.14 kB │ gzip:  10.57 kB
+interface/dist/assets/index-SrEJxobP.js                               74.05 kB │ gzip:  23.47 kB
+interface/dist/assets/library-CaweveKf.js                          1,652.45 kB │ gzip: 539.39 kB
+
+[32m✓ built in 692ms[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 0/?flow=conflict-disclosure
+  Contract review http://localhost:8090/?flow=contract-review
+  Facilities work request http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done
