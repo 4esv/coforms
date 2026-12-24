@@ -53,6 +53,23 @@ export function DecidedLine(props: {
   )
 }
 
+/** What another act of the reader did: the request was submitted, or a decision is undone. */
+export function NewsLine(props: {
+  readonly title: string
+  readonly detail: string | undefined
+}): ReactNode {
+  return (
+    <section className={css.decided} data-news="" aria-label="What you did">
+      <span className={css.decidedMark} aria-hidden="true">
+        <Icon icon="check" size="sm" color="inherit" />
+      </span>
+      <p className={css.decidedWords} role="status">
+        <strong>{`${props.title}.`}</strong> {props.detail}
+      </p>
+    </section>
+  )
+}
+
 /** Somebody else decided the step while the reader had it open (A4). */
 export function OvertakenLine(props: { readonly who: string; readonly mine: string }): ReactNode {
   return (

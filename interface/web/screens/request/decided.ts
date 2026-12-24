@@ -3,7 +3,7 @@
 // caller read the request again and names people.
 
 import { groupOf } from '../../../app/format.js'
-import type { InstanceView, TimelineEntry } from '../../../client/client.js'
+import { type InstanceView, listInstances, type TimelineEntry } from '../../../client/client.js'
 import { list } from '../../lib/conditions.js'
 import type { Problem } from '../../lib/errors.js'
 import { dueInSentence, outcomePast, returns } from '../../lib/words.js'
@@ -45,6 +45,21 @@ export const shortOf = (before: InstanceView, outcome: string): string => pastOf
 export interface Turn {
   readonly names: readonly string[]
   readonly more: number
+}
+
+/** Who can act on the open step now, from the list. */
+export async function readTurn(instanceId: string): Promise<Turn | undefined> {
+  const none = undefined
+  const found = await listInstances(none, none, none, none, none, instanceId, none, 2).catch(
+    () => undefined
+  )
+  const row = found?.items.find((one) => one.id === instanceId)
+  return row === undefined
+    ? undefined
+    : {
+        names: row.assignees.map((one) => one.displayName),
+        more: Math.max(0, row.assigneeCount - row.assignees.length),
+      }
 }
 
 /** Where the request went. */

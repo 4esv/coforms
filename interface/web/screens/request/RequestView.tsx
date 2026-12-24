@@ -13,12 +13,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
-import {
-  type InstanceView,
-  instancePdfUrl,
-  listInstances,
-  readInstance,
-} from '../../../client/client.js'
+import { type InstanceView, instancePdfUrl, readInstance } from '../../../client/client.js'
 import { useQueue } from '../../data/inbox.js'
 import {
   type Answer,
@@ -32,11 +27,12 @@ import { to } from '../../lib/addresses.js'
 import type { Problem } from '../../lib/errors.js'
 import { type Act, changedRequest, INTENT } from '../../lib/intents.js'
 import { useLive } from '../../lib/live.js'
+import { tellNews, useNews } from '../../lib/news.js'
 import { usePref } from '../../lib/prefs.js'
 import { navigate, useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
-import { closeToastsAbout, useToast } from '../../lib/toast.js'
+import { closeToastsAbout } from '../../lib/toast.js'
 import { readTrail } from '../../lib/trail.js'
 import { amount, count, dueInSentence, humanize, statusOfView } from '../../lib/words.js'
 import { DetailLayout, useWidth } from '../../ui/detail.js'
@@ -50,8 +46,8 @@ import { actsOf, turnOf, turnWords } from './acts.js'
 import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
-import { DecidedLine, NextBar, OvertakenLine } from './DecidedBar.js'
-import { type Decided, detailOf, overtakenWords, shortOf, titleOf } from './decided.js'
+import { DecidedLine, NewsLine, NextBar, OvertakenLine } from './DecidedBar.js'
+import { type Decided, detailOf, overtakenWords, readTurn, shortOf, titleOf } from './decided.js'
 import { FormAnswers } from './FormAnswers.js'
 import { earlierOf, revisionsOf } from './history.js'
 import { stepName } from './names.js'
@@ -143,7 +139,6 @@ function Loaded(
   const { me, can } = useSession()
   const { nameOf } = usePeople()
   const now = useNow()
-  const toast = useToast()
   const phone = usePhone()
   const [box, width = 1200] = useWidth()
   const narrow = phone || width < TWO_COLUMNS
@@ -200,6 +195,7 @@ function Loaded(
     closeToastsAbout(view.instanceId)
   }, [view.version, view.instanceId])
   const { number, subject } = view
+  const news = useNews(view.instanceId, view.version)
   const { present, say } = useLive({ instance: view.instanceId }, () => changedRequest())
   const step = view.status.currentStep
   // biome-ignore lint/correctness/useExhaustiveDependencies: say belongs to the channel
@@ -248,12 +244,9 @@ function Loaded(
 
   /** The decision stands: read the request again and say where it went. */
   async function decided(outcome: string): Promise<void> {
-    const none = undefined
     const [after, next] = await Promise.all([
       readInstance(view.instanceId).catch(() => undefined),
-      listInstances(none, none, none, none, none, view.instanceId, none, 2)
-        .then((found) => found.items.find((one) => one.id === view.instanceId))
-        .catch(() => undefined),
+      readTurn(view.instanceId),
     ])
     const undoable = after?.undoable
     const mine = undoable?.actor === me.id ? undoable : undefined
@@ -267,17 +260,7 @@ function Loaded(
       detail:
         after === undefined
           ? undefined
-          : detailOf(
-              after,
-              (one) => nameOf(one, after.names),
-              next === undefined
-                ? undefined
-                : {
-                    names: next.assignees.map((one) => one.displayName),
-                    more: Math.max(0, next.assigneeCount - next.assignees.length),
-                  },
-              now
-            ),
+          : detailOf(after, (one) => nameOf(one, after.names), next, now),
       undo:
         after === undefined || mine === undefined
           ? undefined
@@ -392,11 +375,20 @@ function Loaded(
                 undoable={undoable}
                 onUndone={() => {
                   setDone(undefined)
-                  toast({ body: `${number}: your decision was undone`, about: view.instanceId })
+                  void readInstance(view.instanceId).then(({ version }) =>
+                    tellNews({
+                      about: view.instanceId,
+                      version,
+                      title: 'Your decision was undone',
+                      detail: 'This is waiting on you again.',
+                    })
+                  )
                 }}
               />
             ) : overtaken !== undefined ? (
               <OvertakenLine {...overtaken} />
+            ) : news !== undefined ? (
+              <NewsLine {...news} />
             ) : page ? (
               <Turn view={view} row={row} />
             ) : null}
@@ -467,7 +459,7 @@ function Loaded(
                   view={view}
                   row={row}
                   phone={phone}
-                  said={page && done === undefined && overtaken === undefined}
+                  said={page && done === undefined && overtaken === undefined && news === undefined}
                   worth={worthOf(answers)}
                 />
               }

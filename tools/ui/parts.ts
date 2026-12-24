@@ -18,7 +18,8 @@ export async function act(page: Page, action: string | RegExp): Promise<void> {
 }
 
 /** What tells the result of an action: a toast, or the bar in the place of the decision. */
-export const toast = (page: Page): Locator => page.locator('[data-toast-id], [data-decided]').last()
+export const toast = (page: Page): Locator =>
+  page.locator('[data-toast-id], [data-decided], [data-news]').last()
 
 /** Open a menu by the name of its button, and wait for its entries. */
 export async function openMenu(page: Page, name: string): Promise<Locator> {
