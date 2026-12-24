@@ -247,7 +247,8 @@ button[type="submit"]:hover {
   border-color: var(--error);
 }
 
-.btn-danger:hover {
+.btn-danger:hover,
+.btn-danger[type="submit"]:hover {
   background: var(--error-soft);
 }
 
@@ -336,12 +337,14 @@ fieldset {
 
 form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
 .field,
-form label:not(:has(> input[type="checkbox"], > input[type="radio"]), .inline) {
+label:has(> select, > textarea, > input:not([type="checkbox"], [type="radio"])) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   align-content: start;
 }
@@ -731,16 +734,23 @@ form > label {
 }
 
 .demo-strip {
-  position: relative;
+  position: sticky;
   z-index: 30;
+  top: 0;
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 53px;
   padding: 4px 8px 4px 16px;
   font-size: var(--small);
   color: var(--ink);
   background: var(--ply-1);
   border-bottom: 1px solid var(--edge-1);
+}
+
+/* The strip stays, so the header scrolls away under it. */
+.demo-strip + .app-header {
+  position: static;
 }
 
 .demo-as {
@@ -800,6 +810,7 @@ main:focus {
 
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-content: start;
   max-width: 760px;
@@ -910,6 +921,7 @@ main:focus {
 
 .part {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -1381,6 +1393,7 @@ main:focus {
 .desk,
 .desk-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-content: start;
   min-width: 0;
@@ -1394,6 +1407,7 @@ main:focus {
 }
 
 .sheet {
+  position: relative;
   display: flex;
   background: var(--paper);
   border: 1px solid var(--line-strong);
@@ -1429,6 +1443,7 @@ main:focus {
 
 .sheet-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 auto;
   gap: 8px;
   min-width: 0;

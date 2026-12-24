@@ -168,9 +168,17 @@ export function timelineLabel(type: string): string {
   return TIMELINE_TYPES[type] ?? type
 }
 
-/** The server's reason for a refusal, or the plain message of another error. */
+/**
+ * The server's reason for a refusal, or the plain message of another error. The
+ * engine names its module and its requirement for a developer; a person reads
+ * the sentence between them.
+ */
 export function reasonOf(error: unknown): string {
-  return error instanceof RequestRefused ? error.error : messageOf(error)
+  if (!(error instanceof RequestRefused)) return messageOf(error)
+  const text = error.error
+    .replace(/\s*\((?:[A-Z]{1,3}-?\d+(?:,\s*)?)+\)/g, '')
+    .replace(/^(?:step [\w-]+|instance|flow|teams?|grants?|submission|action|undo): /, '')
+  return text === '' ? error.error : text[0].toUpperCase() + text.slice(1)
 }
 
 /** The wait before a takeover in plain language (S10, AS-3). */
@@ -247,9 +255,10 @@ export function describeTarget(
       ? "The starter's manager"
       : `The manager of the person in "${labels[id.replace(/^field:/, '')] ?? humanize(id.replace(/^field:/, ''))}"`
   }
-  if (kind === 'group') return names[`group:${id}`] ?? names[id] ?? `Group ${id}`
+  if (kind === 'group')
+    return names[`group:${id}`] ?? names[id] ?? (UUID.test(id) ? 'A group' : `Group ${id}`)
   if (kind === 'team') return `Team ${id}`
-  return names[id] ?? names[`user:${id}`] ?? id.replace(/^user:/, '')
+  return names[id] ?? names[`user:${id}`] ?? nameOf(id).replace(/^user:/, '')
 }
 
 /** One decision on a group step (AS-7). */

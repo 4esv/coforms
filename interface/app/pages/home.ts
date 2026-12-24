@@ -8,7 +8,7 @@ import { pageHead, progress, rowLink, section, stepTag } from '../parts.js'
 import { reload } from '../router.js'
 import { type Row, type RowStep, readRows, readSteps, readTitles, stepsUntil } from '../rows.js'
 import type { PageContext } from '../shell.js'
-import { type Child, empty, h, linkButton, relativeTime, serial, tabs } from '../ui.js'
+import { type Child, duration, empty, h, linkButton, relativeTime, serial, tabs } from '../ui.js'
 import { getStarted } from './newflow.js'
 
 /** The three inbox tabs, in the order the page shows them (VT-1). */
@@ -102,7 +102,7 @@ function itemRow(ctx: PageContext, facts: Facts, item: InboxItem, tab: Tab): HTM
         h(
           'time',
           { class: 'activity', dateTime: new Date(since).toISOString() },
-          `Waiting ${relativeTime(since, now).replace(/ ago$/, '')}`
+          `Waiting ${duration(now - since)}`
         )
       )
     }
