@@ -218,6 +218,21 @@ Refs: AS-7, WF-2, WF-5, SE-3, ID-5, I1, I5, I7, I10, I13
 | Data | run | run | run | skip |
 | Version | run | run | run | skip |
 
+## S18: A request is rejected (`reject-request`)
+
+Refs: WF-2, WF-3, WF-5, SE-2, VT-2, VT-3, DR-1, I1, I4, I6, I7
+
+| Operator | api | cli | dry | gui |
+|---|---|---|---|---|
+| Actor | run | run | run | skip |
+| Duplicate | run | run | run | skip |
+| Race | run | run | run | skip |
+| Fault | run | run | run | skip |
+| Offline | run | run | run | skip |
+| Clock | run | run | run | skip |
+| Data | run | run | run | skip |
+| Version | run | run | run | skip |
+
 ## S14: Find the status of a submission (`find-status`)
 
 Refs: VT-1, VT-2, VT-3, VT-4, I8
@@ -267,6 +282,7 @@ Refs: WF-5, A2, I4, D6
 
 - S07 `cli`: The engine path is a transport simulation, and the CLI has no transport to interrupt.
 - S17 `gui`: The page offers a decision when the new task page exists (#290); until then the engine path and the integration test are the proof.
+- S18 `gui`: The engine path and the unit tests of the page are the proof until the browser suite drives a rejection.
 
 ## In-scope requirements (MVP.md section 8, `0.1.0`)
 
