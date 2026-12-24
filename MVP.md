@@ -263,6 +263,8 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 | DX-2 | A published message schema describes the realtime protocol. Client and server agree on the protocol version in the handshake. | A3 |
 | DX-3 | The CLI covers each engine operation that `STORIES.md` uses. Command groups: `login`, `flow`, `grant`, `instance`, `task`, `undo`, `log`. Each command accepts `--json`. | A3, A6, A9 |
 | DX-4 | The API client that the interface uses is generated from the OpenAPI document. | I12 |
+| DX-5 | A flow, and its test cases, can be written in TypeScript. The types know the field keys, the options and the step keys. The result is the canonical definition, so nothing else changes. The CLI writes the TypeScript types of the values of a flow. | A6, I9 |
+| DX-6 | A flow can have test cases in a file: the data one person submits, the actions that follow, and the route, the people, the outcomes, the fields and the emails that must follow. The CLI runs them with the engine, without a server, and exits non-zero when one does not hold. | A6, I6, I7 |
 
 ### 5.12 Output (OU)
 
@@ -500,3 +502,4 @@ This ledger is append-only. The newest entry is last.
 | 2026-12-24 | 5.10 gains VT-7, the board of submissions. Section 6 keeps other reporting views out. | VT-7, I8 | A person who runs a flow could open one submission at a time and could not see which ones wait, or with whom (#292). |
 | 2026-12-24 | 5.1 gains ID-7, the demo directory. | ID-7, ID-6 | An evaluation needed Keycloak and one password for each person (#291). |
 | 2026-12-24 | 5.10 gains VT-8, comments and mentions, and section 6 loses that row. 5.10 gains VT-9, the flow's performance over time. 5.3 gains FM-8, the signature control. | VT-8, VT-9, FM-8 | People asked each other questions outside the submission, so the timeline missed the reason for a decision. A flow owner needs to see where time goes. Many approvals need a signature that names what was signed. |
+| 2026-12-24 | 5.11 gains DX-5, a flow in TypeScript, and DX-6, the test cases of a flow. | DX-5, DX-6, DF-4, DR-1 | A developer who keeps a flow in a repository had no check on a misspelled field key, and no way to show in a pull request that a change keeps the route. |
