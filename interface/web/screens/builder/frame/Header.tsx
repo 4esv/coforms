@@ -105,7 +105,8 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
           {PublishDialog === undefined || phone || !may.publish ? null : (
             <Button
               label="Publish"
-              variant="primary"
+              // On the test the one thing to do is to run it.
+              variant={testing ? 'secondary' : 'primary'}
               size="sm"
               isDisabled={blocked !== undefined}
               {...(blocked === undefined ? {} : { tooltip: blocked })}

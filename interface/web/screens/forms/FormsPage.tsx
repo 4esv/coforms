@@ -170,7 +170,13 @@ function FormTable(): ReactNode {
         label: 'Status',
         width: pixel(190),
         sort: 'status',
-        cell: ({ state }) => <StatusText status={state} />,
+        // Ten times "Published" in green says nothing; what is not the usual state does.
+        cell: ({ state }) =>
+          state.key === 'published' ? (
+            <span className={css.quiet}>{state.label}</span>
+          ) : (
+            <StatusText status={state} />
+          ),
       },
       {
         key: 'version',

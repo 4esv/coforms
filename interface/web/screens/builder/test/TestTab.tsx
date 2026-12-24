@@ -197,7 +197,14 @@ export default function TestTab(): ReactNode {
           if (runs.now !== undefined) void run(value ?? '0')
         }}
       />
-      <Button type="submit" label="Run test" isLoading={running} width="100%" data-run-test="" />
+      <Button
+        type="submit"
+        label="Run test"
+        variant="primary"
+        isLoading={running}
+        width="100%"
+        data-run-test=""
+      />
       <p className={css.quiet}>A field without an answer gets an example.</p>
     </form>
   )
