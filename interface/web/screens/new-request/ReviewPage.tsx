@@ -25,7 +25,7 @@ import { type OpenDraft, WithDraft } from './DraftPage.js'
 import { Problems, RefusedLine } from './Form.js'
 import { aheadItems, FormBar, Frame, useAhead } from './Frame.js'
 import css from './fill.module.css'
-import { type Fill, useSubmit } from './useFill.js'
+import { type Fill, isSigning, useSubmit } from './useFill.js'
 import { useSubmitted } from './useSubmitted.js'
 
 export default function ReviewPage({ params }: ScreenProps): ReactNode {
@@ -136,9 +136,14 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
       />
       {marks.length === 0 ? null : (
         <section className={css.sign} aria-label="Signature">
-          <Heading level={2}>Signature</Heading>
+          <Heading level={2}>{state.sections.find(isSigning)?.title || 'Signature'}</Heading>
           <Fields>
-            {marks.map((field) => (
+            {[
+              ...state.sections
+                .filter(isSigning)
+                .flatMap((section) => section.fields.filter((field) => field.control === 'static')),
+              ...marks,
+            ].map((field) => (
               <div key={field.key} id={`field-${field.key}`}>
                 <Field
                   field={field}

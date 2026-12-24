@@ -7,6 +7,11 @@
   max-inline-size: 100%;
 }
 
+/* The boxes of a list of checks stand where those of a list of choices stand. */
+.field[data-control="multi-select"] ul {
+  margin-inline-start: calc(-1 * var(--spacing-2));
+}
+
 .group {
   display: flex;
   flex-direction: column;
@@ -77,8 +82,8 @@
   border-block-end: 1px solid var(--color-border);
 }
 
-.section:first-child {
-  padding-block-start: var(--spacing-2);
+.sections > :first-child + .section {
+  padding-block-start: 0;
 }
 
 .section:last-child {
@@ -128,9 +133,24 @@
   overflow-x: auto;
 }
 
+.rows table {
+  table-layout: fixed;
+  inline-size: 100%;
+  min-inline-size: 560px;
+}
+
 .rows td,
 .rows th {
   vertical-align: top;
+}
+
+.rows td {
+  padding-block: var(--spacing-1);
+}
+
+.rows [data-cell],
+.rows [data-cell] * {
+  min-inline-size: 0;
 }
 
 .rows [data-number] {
@@ -176,14 +196,6 @@
 .total > span:first-child {
   color: var(--color-text-secondary);
   font-weight: var(--font-weight-normal);
-}
-
-.empty {
-  margin: 0;
-  padding: var(--spacing-3);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-element);
 }
 
 .blocks {

@@ -48,6 +48,12 @@ function Begin(props: { readonly form: OpenForm; readonly title: string }): Reac
     // The router hears of it at the next move, so the focus stays in its field.
     if (now.started) window.history.replaceState(null, '', to.draft(instanceId))
   }, [now.started, instanceId])
+  // The pages of the draft come to the device now, so a reload without a connection opens them.
+  useEffect(() => {
+    void import('./DraftPage.js')
+    void import('./ReviewPage.js')
+    void import('../drafts/DraftsPage.js')
+  }, [])
   useFollow(session, now.started)
   const submitted = useSubmitted(fill, instanceId)
   return (

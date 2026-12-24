@@ -56,6 +56,8 @@ export interface FieldProps {
   readonly onBlur?: () => void
   /** The names that the read carries. */
   readonly names?: Readonly<Record<string, string>> | undefined
+  /** The title of the section says the same as the label of the rows. */
+  readonly titled?: boolean
 }
 
 /**
@@ -96,6 +98,7 @@ export function Field(props: FieldProps): ReactNode {
     <div
       className={css.field}
       data-field-row={field.key}
+      data-control={field.control}
       data-required={field.required ? 'true' : undefined}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) props.onBlur?.()
@@ -330,7 +333,15 @@ function ControlOf(props: FieldProps): ReactNode {
     case 'static':
       return <p className={css.help}>{text(field.value) || label}</p>
     case 'repeating':
-      return <RowsField field={field} value={value} onChange={onChange} error={error} />
+      return (
+        <RowsField
+          field={field}
+          value={value}
+          onChange={onChange}
+          error={error}
+          titled={props.titled === true}
+        />
+      )
   }
 }
 

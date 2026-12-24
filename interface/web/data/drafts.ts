@@ -97,6 +97,19 @@ export function useWaiting(): Query<Waiting> {
   return useQuery(['drafts', 'waiting'], () => readWaiting(sync.store), { staleMs: 0 })
 }
 
+/** The form of a draft that this device holds, for a page that opens without a connection. */
+export function useHeldSlug(
+  id: string,
+  slugs: readonly string[] | undefined
+): Query<string | null> {
+  const { store } = useSession().sync
+  return useQuery(slugs === undefined ? null : ['drafts', 'slug', id], async () => {
+    if ((await store?.readDraft(id)) === undefined) return null
+    for (const slug of slugs ?? []) if ((await store?.draftOf(slug)) === id) return slug
+    return null
+  })
+}
+
 /** The draft that an address names, by its id or its number. */
 export const draftNamed = (list: SubmissionList | undefined, id: string): Submission | undefined =>
   list?.items.find((row) => row.id === id || row.number === id)

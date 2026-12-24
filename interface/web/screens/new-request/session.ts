@@ -130,7 +130,7 @@ export class DraftSession {
     this.version = view?.version ?? held?.version ?? 0
     this.#server = server
     const waits = held?.state === 'saved'
-    const own = waits ? (held.values as Values) : {}
+    const own = waits || view === undefined ? ((held?.values ?? {}) as Values) : {}
     this.#change({
       started: true,
       values: { ...server, ...own },
@@ -239,6 +239,8 @@ export class DraftSession {
       'saved',
       this.version
     )
+    // A page that opens again without a connection finds the form of the draft here.
+    await this.#options.outlet.store?.rememberDraft(this.slug, this.instanceId)
     this.#change({ started: true })
     const problem = await this.#post(operation)
     if (problem === undefined) this.#server = { ...this.#server, ...values }
