@@ -1174,10 +1174,29 @@ export async function readDisplayNames(
   return new Map(result.rows.map((row) => [row.id, row.display_name]))
 }
 
-/** The grants that one principal holds (AC-1, I8). */
+/**
+ * The grants that apply to one principal (AC-1, I8): its own, those of the
+ * directory groups on its profile, and those of the teams that hold it or one
+ * of those groups. It is the set that `grantsFor` (intents.ts) gives a write,
+ * so a read and a write never disagree about a grant to a group or a team.
+ */
 export async function grantsOfPrincipal(pool: Pool, principal: string): Promise<readonly Grant[]> {
   const result = await pool.query<{ principal: string; resource: string; scopes: string[] }>(
-    'select principal, resource, scopes from grants where principal = $1 order by seq',
+    `with self as (
+       select $1::text as id
+     ), held as (
+       select id from self
+       union select unnest(array[g, 'group:' || g])
+       from self join principals p on p.id = self.id
+         cross join jsonb_array_elements_text(p.groups) as g
+     ), teamed as (
+       select id from held
+       union select unnest(array[m.team_slug, 'team:' || m.team_slug])
+       from team_members m join held on held.id = m.principal
+     )
+     select principal, resource, scopes from grants
+     where principal in (select id from teamed)
+     order by seq, principal`,
     [principal]
   )
   return result.rows.map((row) => ({
