@@ -330,6 +330,7 @@ export interface PublishedFlow {
   readonly version: number
   readonly contentHash: string
   readonly definition: Record<string, unknown>
+  readonly form?: Record<string, unknown>
 }
 
 /**

@@ -276,6 +276,23 @@ export function formModel(
   return { stepKey: step.key, fields, sections: [] }
 }
 
+/** The model with the option lists that connector reads supplied (FM-6). */
+export function withOptions(model: StepForm, options: unknown): StepForm {
+  const supplied = isRecord(options) ? options : {}
+  const apply = (field: FormField): FormField => {
+    const list = readOptions(supplied[field.key])
+    return list === undefined ? field : { ...field, options: list }
+  }
+  return {
+    ...model,
+    fields: model.fields.map(apply),
+    sections: model.sections.map((section) => ({
+      ...section,
+      fields: section.fields.map(apply),
+    })),
+  }
+}
+
 /** The DOM kind of a control (FM-1). */
 export function controlKind(control: Control): InputKind {
   return CONTROL_KINDS[control]

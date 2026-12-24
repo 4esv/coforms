@@ -65,6 +65,7 @@ import {
   type JsonValue,
   type StepForm,
   stepKeys,
+  withOptions,
 } from './form.js'
 import { indexedDbStore, type LocalStore, openLocal, sessionSecrets } from './local.js'
 import { modeLabel, openRealtime, type Present, type Realtime, type Scope } from './realtime.js'
@@ -785,7 +786,11 @@ export async function mountApp(options: AppOptions): Promise<void> {
 
     const stepKey = stepKeys(flow.definition)[0]
     if (stepKey === undefined) throw new Error('the flow has no step to show')
-    const form = buildForm(formModel(flow.definition, stepKey), () => true)
+    // What the connector reads answered fills the option lists and the
+    // defaults of the start form (FM-6).
+    const reads = (flow.form ?? {}) as { options?: unknown; defaults?: Record<string, JsonValue> }
+    const model = formModel(flow.definition, stepKey, reads.defaults)
+    const form = buildForm(withOptions(model, reads.options), () => true)
     const status = document.createElement('p')
     status.className = 'status'
     // The start creates a private draft on the request form (ADR 0014, D1).

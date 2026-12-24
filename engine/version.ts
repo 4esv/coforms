@@ -81,7 +81,8 @@ export function rebindDraft(
       misfits.push({ key, reason: 'the field is no longer part of the form' })
       continue
     }
-    if (validateField(field, value) !== undefined) {
+    // The options of a read are not part of the definition (FM-6).
+    if (field.optionsFrom === undefined && validateField(field, value) !== undefined) {
       misfits.push({
         key,
         reason: `the value ${JSON.stringify(value)} does not fit the ${field.control} control`,

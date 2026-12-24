@@ -23,6 +23,7 @@ import { publishedByHash } from './flow.js'
 import { instanceOf } from './instances.js'
 import type { ActorId, Log, Operation, OperationId } from './operation.js'
 import type { TargetResolver } from './routing.js'
+import { type Sources, withSources } from './sources.js'
 
 /**
  * The client intent for a completion (ADR 0010, #191): the pieces a browser
@@ -88,7 +89,8 @@ export function resolveCompletion(
   value: unknown,
   resolve?: TargetResolver,
   grants?: readonly Grant[],
-  owner?: ActorId
+  owner?: ActorId,
+  sources?: Sources
 ): Operation | undefined {
   const intent = asCompletionIntent(value)
   if (intent === undefined) return undefined
@@ -110,7 +112,13 @@ export function resolveCompletion(
     // The version the client read (I5, #222): a stale view is refused at once
     // rather than overwriting a newer decision.
     intent.payload.version,
-    { flow: instance.flow, definition: published.definition, grants, resolve, owner },
+    {
+      flow: instance.flow,
+      definition: withSources(published.definition, sources),
+      grants,
+      resolve,
+      owner,
+    },
     { clock: () => intent.at, ids: () => intent.id }
   )
   if (!result.accepted || result.operation === undefined) {

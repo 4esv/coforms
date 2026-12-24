@@ -2288,6 +2288,20 @@ components:
         definition:
           type: object
           description: The frozen flow definition (DF-1, DF-2).
+        form:
+          type: object
+          description: >-
+            What the connector reads of the request form answered for this
+            person (FM-6). Present only on a read of the newest version whose
+            request form names a read that answered.
+          required: [options, defaults]
+          properties:
+            options:
+              type: object
+              description: The option list of each field, by field key.
+            defaults:
+              type: object
+              description: The default value of each field, by field key.
     TimelineCall:
       type: object
       description: >-

@@ -1,6 +1,6 @@
 # Connectors
 
-A **connector** is a system that CoForms calls: an HTTP API of the registrar, or its database. An administrator configures it; the worker calls it.
+A **connector** is a system that CoForms calls: an HTTP API of the registrar, or its database. An administrator configures it; the worker calls it, and the server reads from it to fill a form.
 
 ## Configure a connector
 
@@ -100,3 +100,24 @@ A step calls an operation when it completes. A flow never holds SQL: validation 
 ```
 
 Each parameter is a JSON Logic expression over the form's values and `context`. `outcomes` limits the call to those outcomes; without it, every completion calls. A parameter that reads a value the form does not have makes the call fail with `a parameter is missing`, and the step still completes. An undo cancels the calls that have not run.
+
+## Fill a field from a read
+
+A field can take its option list and its default from a `read` operation:
+
+```json
+{ "key": "advisor", "control": "select", "optionsFrom": "records.advisors" },
+{ "key": "term", "control": "text", "valueFrom": "records.term" }
+```
+
+The server runs the read when a person opens the form, and again when they start, submit or complete, so a value is checked against what the connector answers then. Its one parameter is `user`, the signed-in person: a SQL query names it as `:user`.
+
+| The read answers | Options | Default |
+|---|---|---|
+| SQL rows | the first column of each row, at most 1000 rows | the first column of the first row |
+| A JSON array | each string or number, or the `value` of each object | the first item |
+| One JSON string or number | none | that value |
+
+A default applies when the instance starts, to a field of the request form that the start does not set. An HTTP read answers JSON of at most 1 MB.
+
+An operation that writes never runs for a form. A read that fails supplies nothing, so the field keeps what the definition holds. Each read appends `connector.called@1` with the operation, the time and the outcome, never the answer.

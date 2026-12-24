@@ -16,6 +16,7 @@ import {
   type SqlConnector,
   type SqlOperation,
 } from '../engine/connector.js'
+import type { JsonValue } from '../engine/definition.js'
 import { compileSql } from '../engine/sql.js'
 import { SENT_OUTCOME } from '../engine/undo.js'
 import type { ConnectorSecret } from './config.js'
@@ -35,18 +36,19 @@ export type ConnectorRequest = {
 export async function callConnector(
   connectors: ReadonlyMap<string, Connector>,
   secrets: ConnectorSecrets,
-  request: ConnectorRequest
+  request: ConnectorRequest,
+  answer?: (data: JsonValue) => void
 ): Promise<string> {
   const named = parseCallName(request.name)
   const connector = named === undefined ? undefined : connectors.get(named.connector)
   if (connector?.kind === 'sql') {
     const query = connector.operations.find((candidate) => candidate.name === named?.operation)
     if (query === undefined) return 'the operation is not configured'
-    return callSql(connector, query, secrets, request)
+    return callSql(connector, query, secrets, request, answer)
   }
   const operation = connector?.operations.find((candidate) => candidate.name === named?.operation)
   if (connector === undefined || operation === undefined) return 'the operation is not configured'
-  return callHttp(connector, operation, secrets, request)
+  return callHttp(connector, operation, secrets, request, answer)
 }
 
 /** Run a named query with its parameters bound (SE-7). */
@@ -54,7 +56,8 @@ async function callSql(
   connector: SqlConnector,
   operation: SqlOperation,
   secrets: ConnectorSecrets,
-  request: ConnectorRequest
+  request: ConnectorRequest,
+  answer: ((data: JsonValue) => void) | undefined
 ): Promise<string> {
   const secret = secrets[connector.secret]
   if (secret === undefined) return 'the secret is not configured'
@@ -73,6 +76,7 @@ async function callSql(
     values: sql.params.map((name) => params[name as keyof typeof params]),
     access: operation.access,
     timeoutMs: operation.timeoutMs,
+    ...(answer === undefined ? {} : { answer }),
   })
   return failed ?? SENT_OUTCOME
 }
@@ -81,7 +85,8 @@ async function callHttp(
   connector: HttpConnector,
   operation: HttpOperation,
   secrets: ConnectorSecrets,
-  request: ConnectorRequest
+  request: ConnectorRequest,
+  answer: ((data: JsonValue) => void) | undefined
 ): Promise<string> {
   const headers = new Headers({ 'idempotency-key': request.idempotencyKey })
   if (connector.secret !== undefined) {
@@ -99,14 +104,15 @@ async function callHttp(
       return 'the secret is not a header value'
     }
   }
-  return send(connector, operation, headers, request.params)
+  return send(connector, operation, headers, request.params, answer)
 }
 
 async function send(
   connector: HttpConnector,
   operation: HttpOperation,
   headers: Headers,
-  params: Readonly<Record<string, unknown>>
+  params: Readonly<Record<string, unknown>>,
+  answer: ((data: JsonValue) => void) | undefined
 ): Promise<string> {
   const url = new URL(`${connector.url}${operation.path}`)
   let body: string | undefined
@@ -127,10 +133,35 @@ async function send(
       redirect: 'manual',
       signal: AbortSignal.timeout(operation.timeoutMs),
     })
-    await response.body?.cancel()
-    return response.ok ? SENT_OUTCOME : `http ${response.status}`
+    if (!response.ok || answer === undefined) {
+      await response.body?.cancel()
+      return response.ok ? SENT_OUTCOME : `http ${response.status}`
+    }
+    const data = await readJson(response)
+    if (data === undefined) return 'the answer is not JSON of at most 1 MB'
+    answer(data)
+    return SENT_OUTCOME
   } catch (error) {
     return error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'unreachable'
+  }
+}
+
+/** The largest answer of a read that the server takes. */
+const MAX_ANSWER_BYTES = 1_000_000
+
+async function readJson(response: Response): Promise<JsonValue | undefined> {
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength
+    // Leaving the loop cancels the rest of the body.
+    if (size > MAX_ANSWER_BYTES) return undefined
+    chunks.push(chunk)
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as JsonValue
+  } catch {
+    return undefined
   }
 }
 

@@ -27,6 +27,7 @@ import type { ActorId, Log, Operation } from '../engine/operation.js'
 import { reassign, release } from '../engine/reassign.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { STEP_SENT_BACK, sendBack } from '../engine/sendBack.js'
+import type { Sources } from '../engine/sources.js'
 import {
   DRAFT_EDITED,
   INSTANCE_STARTED,
@@ -88,6 +89,8 @@ export type IntentContext = {
   readonly now: () => number
   /** The undo period for a flow that sets none, in hours (WF-5); absent means 24. */
   readonly defaultUndoHours?: number
+  /** What the connector reads of the intent's form answered (FM-6). */
+  readonly sources?: Sources
 }
 
 /** The operation the engine decided, or the refusal with the HTTP status the server answers. */
@@ -174,7 +177,8 @@ export function resolveClientOperation(
         { ...body, actor },
         resolver,
         grants,
-        flowOwner(log, flowSlug) ?? actor
+        flowOwner(log, flowSlug) ?? actor,
+        context.sources
       )
       if (operation === undefined) {
         return {
@@ -194,7 +198,14 @@ export function resolveClientOperation(
       const values = { ...instance?.values, ...(isRecord(payload.values) ? payload.values : {}) }
       const resolver = context.resolver(instance?.starter, values)
       const owner = instance === undefined ? actor : (flowOwner(log, instance.flow) ?? actor)
-      const operation = resolveSubmitIntent(log, { ...body, actor }, resolver, grants, owner)
+      const operation = resolveSubmitIntent(
+        log,
+        { ...body, actor },
+        resolver,
+        grants,
+        owner,
+        context.sources
+      )
       if (operation === undefined) {
         return {
           status: 400,
@@ -214,7 +225,14 @@ export function resolveClientOperation(
       const instance = instanceId === undefined ? undefined : instanceOf(log, instanceId)
       const resolver = context.resolver(instance?.starter, instance?.values ?? {})
       const owner = instance === undefined ? actor : (flowOwner(log, instance.flow) ?? actor)
-      const operation = resolveCompletion(log, { ...body, actor }, resolver, grants, owner)
+      const operation = resolveCompletion(
+        log,
+        { ...body, actor },
+        resolver,
+        grants,
+        owner,
+        context.sources
+      )
       if (operation === undefined) {
         return {
           status: 400,

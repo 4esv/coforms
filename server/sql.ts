@@ -7,6 +7,7 @@
 import pg from 'pg'
 import { Connection, Request, TYPES } from 'tedious'
 import type { Access } from '../engine/connector.js'
+import type { JsonValue } from '../engine/definition.js'
 import type { SqlDialect } from '../engine/sql.js'
 
 export type SqlRun = {
@@ -18,6 +19,16 @@ export type SqlRun = {
   readonly values: readonly unknown[]
   readonly access: Access
   readonly timeoutMs: number
+  /** Takes the rows of a read, each as its columns in order (FM-6). */
+  readonly answer?: (rows: JsonValue) => void
+}
+
+/** The most rows that a read answers. */
+const MAX_ROWS = 1000
+
+/** Rows as JSON values: a date becomes its text. */
+function rowsAsJson(rows: readonly unknown[]): JsonValue {
+  return JSON.parse(JSON.stringify(rows.slice(0, MAX_ROWS))) as JsonValue
 }
 
 /** Run one query and answer `undefined`, or why it did not happen. */
@@ -40,9 +51,15 @@ async function runPostgres(run: SqlRun): Promise<string | undefined> {
     await client.query(run.access === 'read' ? 'begin transaction read only' : 'begin')
     // The extended protocol takes one statement, so a query cannot end the
     // read-only transaction and write after it.
-    const query = { text: run.text, values: [...run.values], queryMode: 'extended' }
-    await client.query(query)
+    const query = {
+      text: run.text,
+      values: [...run.values],
+      queryMode: 'extended',
+      rowMode: 'array' as const,
+    }
+    const result = await client.query(query)
     await client.query(run.access === 'read' ? 'rollback' : 'commit')
+    run.answer?.(rowsAsJson(result.rows))
     return undefined
   } catch (error) {
     if (error instanceof pg.DatabaseError) {
@@ -61,16 +78,23 @@ async function runSqlServer(run: SqlRun): Promise<string | undefined> {
     connection = open
     await step((done) => open.connect(done))
     await step((done) => open.beginTransaction(done))
+    const rows: unknown[] = []
     await step((done) => {
       const request = new Request(run.text, (error) => done(error ?? undefined))
       run.values.forEach((value, index) => {
         bind(request, `p${index + 1}`, value)
       })
+      if (run.answer !== undefined) {
+        request.on('row', (columns: readonly { readonly value: unknown }[]) => {
+          if (rows.length < MAX_ROWS) rows.push(columns.map((column) => column.value))
+        })
+      }
       open.execSql(request)
     })
     await step((done) =>
       run.access === 'read' ? open.rollbackTransaction(done) : open.commitTransaction(done)
     )
+    run.answer?.(rowsAsJson(rows))
     return undefined
   } catch (error) {
     const { code, number } = error as { code?: unknown; number?: unknown }

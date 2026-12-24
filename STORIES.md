@@ -122,6 +122,7 @@ Some requirements of MVP.md that no story cites have their evidence here.
 |---|---|---|---|
 | SE-6 | #84 | tools/connectors.test.ts, server/connectors.test.ts, integration/connectors.test.ts | Engine passes |
 | SE-7 | #85 | tools/connector-calls.test.ts, server/sql.test.ts, integration/sql-connector.test.ts, integration/connectors.test.ts | Engine passes (SQL Server against a stand-in driver) |
+| FM-6 | #79 | tools/connector-reads.test.ts, integration/connector-reads.test.ts | Engine passes |
 
 ## Cast
 

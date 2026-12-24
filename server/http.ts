@@ -33,7 +33,7 @@ import {
 import type { Pool } from 'pg'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
-import { type FlowDefinition, type JsonValue, parse } from '../engine/definition.js'
+import { type FlowDefinition, type FlowStep, type JsonValue, parse } from '../engine/definition.js'
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
 import { dryRun } from '../engine/dryrun.js'
 import { classifyChange, type DefinitionChange } from '../engine/edit.js'
@@ -66,6 +66,7 @@ import {
 import { renderInstancePdf } from '../engine/pdf.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
+import { formSources, withSources } from '../engine/sources.js'
 import { mayRead } from '../engine/status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
@@ -122,6 +123,7 @@ import {
 } from './keycloak.js'
 import { templateCatalog } from './mail.js'
 import { attachRealtime, createHub, followLog, type Hub, type Scope } from './realtime.js'
+import { readSources } from './sources.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
 import { versionLine } from './version.js'
@@ -875,11 +877,22 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         404
       )
     }
+    // The start form of the newest version shows what its reads answer now
+    // (FM-6). The record names no instance, because none exists yet.
+    const sources =
+      number === undefined
+        ? await readSources(pool, config.connectorSecrets, published.definition.steps[0], {
+            user: auth.principal.id,
+          })
+        : {}
     return c.json({
       slug,
       version: published.version,
       contentHash: published.contentHash,
       definition: published.definition,
+      ...(Object.keys(sources).length === 0
+        ? {}
+        : { form: formSources(published.definition, sources) }),
     })
   })
 
@@ -1035,17 +1048,33 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     }
     // The session identifies the actor. The optional `actor` query parameter is
     // the harness compatibility seam and is ignored here (#222).
-    const view = readInstance(
-      auth.principal.id,
-      instance,
-      {
-        flow: instance.flow,
-        definition: published.definition,
-        log,
-        grants: grantsFor(log, auth.principal),
-      },
-      await resolverForRequest(config, pool, log, instance.starter, instance.values ?? {})
+    const resolver = await resolverForRequest(
+      config,
+      pool,
+      log,
+      instance.starter,
+      instance.values ?? {}
     )
+    const readAs = (definition: FlowDefinition, shown: ProjectedInstance) =>
+      readInstance(
+        auth.principal.id,
+        shown,
+        { flow: shown.flow, definition, log, grants: grantsFor(log, auth.principal) },
+        resolver
+      )
+    let view = readAs(published.definition, instance)
+    // Only a principal that may read the instance causes the reads of its
+    // current form (FM-6). The record names no instance, so a page that
+    // refreshes on the instance's events does not read again and again.
+    if (view !== undefined) {
+      const step = published.definition.steps.find((entry) => entry.key === instance.currentStep)
+      const sources = await readSources(pool, config.connectorSecrets, step, {
+        user: auth.principal.id,
+      })
+      if (Object.keys(sources).length > 0) {
+        view = readAs(withSources(published.definition, sources), instance)
+      }
+    }
     if (view === undefined) {
       return c.json({ error: 'the principal may not read the instance' }, 403)
     }
@@ -1417,8 +1446,16 @@ async function serveOperation(
   const directory = routes
     ? await directoryFor(config, log, routingStarters(log, body, auth.principal.id))
     : {}
+  // The reads that the intent's form names run before the engine judges it,
+  // so a value is checked against what the connector answers now (FM-6).
+  const read = formOf(log, body)
+  const sources = await readSources(pool, config.connectorSecrets, read?.step, {
+    user: auth.principal.id,
+    instanceId: read?.instanceId,
+  })
   const resolved = resolveClientOperation(
     {
+      sources,
       log,
       principal: auth.principal,
       grants: grantsFor(log, auth.principal),
@@ -1434,6 +1471,31 @@ async function serveOperation(
     )
   }
   return appendAndAnswer(c, pool, resolved.operation)
+}
+
+/** The step whose form an intent captures, and the instance it acts on. */
+function formOf(
+  log: Log,
+  body: Record<string, unknown>
+): { readonly step?: FlowStep; readonly instanceId?: string } | undefined {
+  const { type } = body
+  if (type !== INSTANCE_STARTED && type !== INSTANCE_SUBMITTED && type !== STEP_COMPLETED) {
+    return undefined
+  }
+  const payload = (body.payload ?? {}) as Readonly<Record<string, unknown>>
+  if (type === INSTANCE_STARTED) {
+    const flow = publishedFlow(log, String(payload.flow))
+    return { step: flow?.definition.steps[0], instanceId: String(payload.instanceId) }
+  }
+  const instanceId = String(payload.instanceId)
+  const instance = instanceOf(log, instanceId)
+  if (instance === undefined) return undefined
+  const steps = publishedByHash(log, instance.definitionVersion)?.definition.steps
+  const step =
+    type === INSTANCE_SUBMITTED
+      ? steps?.[0]
+      : steps?.find((candidate) => candidate.key === instance.currentStep)
+  return { step, instanceId }
 }
 
 /** Append one resolved operation and answer the event that the log holds (I1, I4). */

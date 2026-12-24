@@ -42,6 +42,7 @@ import {
 } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { route, type TargetResolver } from './routing.js'
+import { type Sources, sourcedDefaults, withSources } from './sources.js'
 import { routeAfter } from './workflow.js'
 
 /**
@@ -233,7 +234,8 @@ export function resolveIntent(
   value: unknown,
   resolve: TargetResolver,
   grants?: readonly Grant[],
-  owner?: ActorId
+  owner?: ActorId,
+  sources?: Sources
 ): Operation | undefined {
   const intent = asStartIntent(value)
   if (intent === undefined) return undefined
@@ -247,7 +249,11 @@ export function resolveIntent(
   return startInstance(
     flow,
     intent.payload.instanceId,
-    intent.payload.values,
+    // A read supplies the default of a field the start did not set (FM-6).
+    {
+      ...sourcedDefaults(requestStep(startableDefinition(flow)), sources),
+      ...intent.payload.values,
+    },
     intent.actor,
     { clock: () => intent.at, ids: () => intent.id },
     resolve,
@@ -427,7 +433,8 @@ export function resolveSubmitIntent(
   value: unknown,
   resolve: TargetResolver,
   grants?: readonly Grant[],
-  owner?: ActorId
+  owner?: ActorId,
+  sources?: Sources
 ): Operation | undefined {
   const intent = asSubmitIntent(value)
   if (intent === undefined) return undefined
@@ -444,7 +451,13 @@ export function resolveSubmitIntent(
     intent.actor,
     intent.payload.values,
     intent.payload.version,
-    { flow: instance.flow, definition: published.definition, resolve, grants, owner },
+    {
+      flow: instance.flow,
+      definition: withSources(published.definition, sources),
+      resolve,
+      grants,
+      owner,
+    },
     { clock: () => intent.at, ids: () => intent.id }
   )
   if (!result.accepted || result.operation === undefined) {
