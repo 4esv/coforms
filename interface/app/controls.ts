@@ -348,7 +348,12 @@ export function showRefusal(
         text = text.replace(new RegExp(`\\b${failure.path.replace(/\W/g, '\\$&')}\\b`, 'i'), label)
       }
     }
-    status.textContent = text
+    // Several answers say what they need themselves; the line counts them.
+    const wrong = new Set(error.errors.map((failure) => failure.path))
+    status.textContent =
+      wrong.size > 1 && [...wrong].every((path) => row(path) !== undefined)
+        ? `${wrong.size} answers need another look`
+        : text
     // The refusal is about an answer: go there.
     first?.scrollIntoView?.({ block: 'center' })
     first
@@ -393,12 +398,13 @@ function renderControl(
       return input
     }
     case 'email': {
+      // Blank omits the key, as for a date: '' is no address and no phone number.
       const input = document.createElement('input')
       input.type = 'email'
       input.name = field.key
       input.disabled = !field.editable
       if (typeof field.value === 'string') input.value = field.value
-      keep(() => input.value)
+      keep(() => (input.value === '' ? undefined : input.value))
       return input
     }
     case 'tel': {
@@ -407,7 +413,7 @@ function renderControl(
       input.name = field.key
       input.disabled = !field.editable
       if (typeof field.value === 'string') input.value = field.value
-      keep(() => input.value)
+      keep(() => (input.value === '' ? undefined : input.value))
       return input
     }
     case 'textarea': {
@@ -495,7 +501,7 @@ function renderControl(
         group.appendChild(optionLabel)
         radios.push(radio)
       }
-      keep(() => radios.find((radio) => radio.checked)?.value ?? null)
+      keep(() => radios.find((radio) => radio.checked)?.value)
       return group
     }
     case 'switch': {
