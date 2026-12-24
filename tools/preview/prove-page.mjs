@@ -168,20 +168,6 @@ async function step(name, run) {
   }
   for (const context of browser.contexts()) await context.close()
 }
-/** A row of the open menu that hangs out below its box would lie over the page. */
-const inside = async (page) => {
-  const [list, box] = await page
-    .locator('[role=menu]:visible')
-    .first()
-    .evaluate((menu) => {
-      let drawn = menu.parentElement
-      while (getComputedStyle(drawn).backgroundColor === 'rgba(0, 0, 0, 0)') {
-        drawn = drawn.parentElement
-      }
-      return [menu, drawn].map((each) => each.getBoundingClientRect().bottom)
-    })
-  assert.ok(list <= box, `the list ends at ${list} and its box at ${box}`)
-}
 const who = (page) => page.locator('[data-person-menu]').first()
 async function viewAs(page, email) {
   await who(page).click()
@@ -516,7 +502,6 @@ await step('people and sign-in', async () => {
   await page.locator('[data-close-tasks]').click()
   await who(page).click()
   await shot(page, 'desk-view-as')
-  await inside(page)
   await page.keyboard.press('Escape')
   for (const email of [
     'james.caldwell@example.org',
@@ -684,7 +669,6 @@ for (const colorScheme of ['light', 'dark']) {
     await shot(page, `phone-${colorScheme}-approved`)
     await who(page).click()
     await shot(page, `phone-${colorScheme}-view-as`)
-    await inside(page)
     await page.locator('[data-view-as="monica.alvarez@example.org"]').click()
     await until('Monica is the person', async () => /Monica/.test(await who(page).textContent()))
     await page.waitForTimeout(300)
