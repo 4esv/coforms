@@ -63,7 +63,7 @@ services:
     command:
       - >-
         node dist/cli/main.js init --no-serve --admin-email admin@example.com
-        && node dist/cli/main.js seed demo
+        && node dist/cli/main.js seed demo --profile organization
     depends_on:
       postgres:
         condition: service_healthy
