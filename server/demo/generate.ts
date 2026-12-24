@@ -28,7 +28,7 @@ import { EXECUTIVE_LIMIT, FINANCE_LIMIT } from './flows/purchase.js'
 import { FIRST_TRAVEL_LIMIT, TRAVEL_LIMIT } from './flows/travel.js'
 import { SPEND_LIMIT } from './flows/vendor.js'
 import { GROUPS, managerOf, PEOPLE, type PersonKey, TEAMS } from './people.js'
-import { PHRASES, type PhraseKind } from './phrases.js'
+import { PHRASES, type PhraseKind, TALKS } from './phrases.js'
 import { type Act, type Facts, type Moment, SECOND_VERSION, type Story } from './script.js'
 import { markOf } from './signatures.js'
 
@@ -1091,8 +1091,8 @@ export function generated(now: number): readonly Story[] {
       }
       const found = pool.indexOf(chance.pick(fits))
       const [draft] = pool.splice(found, 1)
-      // Most of it came in this week; every fifth one is late.
-      const age = turn % 5 === 3 ? chance.between(9, 17) : chance.between(0, 4) + chance.next()
+      // Most of it came in this week; every fifth one of a queue is late.
+      const age = turn % 5 === 3 ? chance.between(9, 17) : chance.between(0, 2) + chance.next()
       stories.push(waits(draft, waiting.step, age * DAY + 40, waiting.held?.[turn], chance, say))
     }
   }
@@ -1188,11 +1188,17 @@ function finish(
   }
 }
 
+/** The requests that have a question already: one is enough. */
+const talked = new WeakSet<Draft>()
+
 /** A question about the form and its answer, in the middle of a wait. */
-function talk(draft: Draft, by: PersonKey, at: number, say: Say): readonly Timed[] {
-  if (by === draft.by) return []
-  const question = say('question', draft)
-  const answer = say('answer', draft)
+function talk(draft: Draft, by: PersonKey, at: number, chance: Chance): readonly Timed[] {
+  if (by === draft.by || draft.flow === 'disclosure' || talked.has(draft)) return []
+  talked.add(draft)
+  const own = TALKS[draft.flow] ?? []
+  // Each one names the request, so no two are the same.
+  const [question, answer] = chance.pick([...own, ...(TALKS.any ?? [])]).map(filled(draft))
+  if (question === undefined || answer === undefined) return []
   return [
     { at, make: (moment) => ({ do: 'comment', by, at: moment, text: question }) },
     {
@@ -1233,9 +1239,9 @@ function waits(
         })
       } else if (held !== undefined) {
         acts.push(take(held, at + Math.round(age * 0.5)))
-        if (chance.next() < 0.6) acts.push(...talk(draft, held, at + Math.round(age * 0.6), say))
+        if (chance.next() < 0.6) acts.push(...talk(draft, held, at + Math.round(age * 0.6), chance))
       } else if (first !== undefined && age > 5 * DAY && chance.next() < 0.6) {
-        acts.push(...talk(draft, first, at + Math.round(age * 0.7), say))
+        acts.push(...talk(draft, first, at + Math.round(age * 0.7), chance))
       }
       break
     }
@@ -1265,7 +1271,7 @@ function happens(draft: Draft, day: number, chance: Chance, say: Say): Story {
   const acts: Timed[] = [submitAt(draft, chance.between(6, 34))]
   let at = 40
   const ends = chance.next()
-  if (ends < 0.035 && stages.length > 1) {
+  if (ends < 0.05 && stages.length > 1) {
     const reason = say('withdraw', draft)
     acts.push({
       at: at + chance.between(30, 170),
@@ -1372,7 +1378,7 @@ function happens(draft: Draft, day: number, chance: Chance, say: Say): Story {
     const passed = done(stage, at, draft, chance, say)
     const [first] = stage.who
     if (first !== undefined && stage.votes === undefined && turn > 0.78 && passed.at - at > 260) {
-      acts.push(...talk(draft, first, at + 55, say))
+      acts.push(...talk(draft, first, at + 55, chance))
     }
     acts.push(...passed.acts)
     at = passed.at
@@ -1404,6 +1410,17 @@ function momentOf(minutes: number): Moment {
   return [day, `${two(Math.floor(time / 60))}:${two(time % 60)}`]
 }
 
+/** Write the facts of a request into a sentence. */
+const filled =
+  (draft: Draft, person?: PersonKey) =>
+  (sentence: string): string =>
+    sentence
+      .replaceAll('{subject}', `"${draft.subject}"`)
+      .replaceAll('{party}', draft.party)
+      .replaceAll('{amount}', dollars(draft.amount))
+      .replaceAll('{department}', homeOf(draft.by))
+      .replaceAll('{person}', person === undefined ? '' : nameOf(person))
+
 type Say = (kind: PhraseKind, draft: Draft, person?: PersonKey) => string
 
 /** Fill the sentences of phrases.ts in, and never say the same thing twice. */
@@ -1414,12 +1431,7 @@ function speaker(chance: Chance): Say {
     const list = [...own, ...(own.length < 4 ? (PHRASES[kind].any ?? []) : [])]
     const from = Math.floor(chance.next() * list.length)
     for (let turn = 0; turn < list.length; turn += 1) {
-      const text = (list[(from + turn) % list.length] as string)
-        .replaceAll('{subject}', draft.subject)
-        .replaceAll('{party}', draft.party)
-        .replaceAll('{amount}', dollars(draft.amount))
-        .replaceAll('{department}', homeOf(draft.by))
-        .replaceAll('{person}', person === undefined ? '' : nameOf(person))
+      const text = filled(draft, person)(list[(from + turn) % list.length] as string)
       if (said.has(text)) continue
       said.add(text)
       return text

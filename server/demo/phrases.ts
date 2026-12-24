@@ -14,8 +14,6 @@ export type PhraseKind =
   | 'reassign'
   | 'takeover'
   | 'release'
-  | 'question'
-  | 'answer'
   | 'vote'
 
 type Phrases = Partial<Record<FlowKey | 'any', readonly string[]>>
@@ -214,57 +212,6 @@ export const PHRASES: Readonly<Record<PhraseKind, Phrases>> = {
       'Returned to the queue. {subject} needs someone with experience in this category.',
     ],
   },
-  question: {
-    any: [
-      'Is there a date by which {subject} must be complete?',
-      'Who in {department} can answer questions on {subject} while you are away?',
-      'Does {subject} replace an earlier request, or is it in addition?',
-      'Was {subject} discussed with the department before it was submitted?',
-    ],
-    purchase: [
-      'Can {party} deliver in two parts, so that the first part arrives before the term starts?',
-      'Is the education discount of {party} included in {amount}?',
-      'Does the price from {party} include installation?',
-      'Is there a service agreement with {party} for this equipment?',
-      'Did you ask the contract vendor for the same items before {party}?',
-    ],
-    travel: [
-      'Is the hotel in {party} at the conference rate?',
-      'Does a sponsor pay part of the {amount}?',
-    ],
-    facilities: [
-      'Is {party} free on Thursday morning?',
-      'Can the crew work in {party} during office hours?',
-    ],
-    vendor: ['Is {party} on the contract of the purchasing cooperative?'],
-    contract: ['Has {party} seen our standard terms?'],
-  },
-  answer: {
-    any: [
-      'Yes. I added the details for {subject} to the form.',
-      'The end of the month is sufficient for {subject}.',
-      'It is in addition. The earlier request did not cover {subject}.',
-      'The chair knows about {subject} and supports it.',
-    ],
-    purchase: [
-      '{party} confirmed this by email today.',
-      'Yes, the {amount} is the final price.',
-      'I asked {party} and expect an answer tomorrow.',
-      'The contract vendor cannot supply this before the date required. {party} can.',
-      'Yes. The written confirmation of {party} is in the file.',
-      'It is part of the quotation, on the second page: {subject}.',
-    ],
-    travel: [
-      'Yes, the rate for {party} is confirmed until the end of the month.',
-      'No, the full {amount} comes from the department.',
-    ],
-    facilities: [
-      'Yes, {party} is free all week.',
-      'After four in the afternoon is better for {party}.',
-    ],
-    vendor: ['No. I checked the cooperative list and {party} is not on it.'],
-    contract: ['Yes, {party} received them with the first draft.'],
-  },
   vote: {
     any: [
       'I support the approval of {subject}.',
@@ -292,4 +239,79 @@ export const PHRASES: Readonly<Record<PhraseKind, Phrases>> = {
       'Approved with the plan as proposed for {party}.',
     ],
   },
+}
+
+/** A question about a request and the answer of the person who wrote it. */
+export const TALKS: Partial<
+  Record<FlowKey | 'any', readonly (readonly [question: string, answer: string])[]>
+> = {
+  any: [
+    [
+      'Is there a date by which {subject} must be complete?',
+      'The end of the month is sufficient for {subject}.',
+    ],
+    [
+      'Who in {department} can answer questions on {subject} while you are away?',
+      'My manager knows the details of {subject}.',
+    ],
+    [
+      'Does {subject} replace an earlier request, or is it in addition?',
+      'It is in addition. The earlier request did not cover {subject}.',
+    ],
+    [
+      'Was {subject} discussed with the department before it was submitted?',
+      'Yes, at the last staff meeting. The department supports {subject}.',
+    ],
+  ],
+  purchase: [
+    [
+      'Can {party} deliver in two parts, so that the first part for {subject} arrives early?',
+      'Yes. {party} confirmed two deliveries by email today: {subject}.',
+    ],
+    [
+      'Is the education discount of {party} included in the total of {amount}?',
+      'Yes, {amount} is the price after the discount.',
+    ],
+    [
+      'Does the price of {amount} from {party} include installation?',
+      'It does. The second page of the quotation from {party} lists it, and the total of {amount} is final.',
+    ],
+    [
+      'Did you ask the contract vendor for the items in {subject} before {party}?',
+      'I did. The contract vendor cannot deliver {subject} before the date required.',
+    ],
+    [
+      'Is there a service agreement with {party} that covers {subject}?',
+      'Not yet. The warranty of {party} covers the first two years: {subject}.',
+    ],
+  ],
+  travel: [
+    [
+      'Is the hotel in {party} at the conference rate? The program of {subject} mentions one.',
+      'Yes, the rate in {party} is confirmed until the end of the month: {subject}.',
+    ],
+    [
+      'Does a sponsor pay part of the {amount} for {subject}?',
+      'No, the full {amount} comes from the department.',
+    ],
+  ],
+  facilities: [
+    [
+      'Can the crew work in {party} during office hours?',
+      'After four in the afternoon is better for {party}.',
+    ],
+    ['Is {party} free on Thursday morning?', 'Yes, {party} is free all week.'],
+  ],
+  vendor: [
+    [
+      'Is {party} on the contract of the purchasing cooperative?',
+      'No. I checked the cooperative list and {party} is not on it.',
+    ],
+  ],
+  contract: [
+    [
+      'Has {party} seen our standard terms for {subject}?',
+      'Yes, {party} received them with the first draft of {subject}.',
+    ],
+  ],
 }
