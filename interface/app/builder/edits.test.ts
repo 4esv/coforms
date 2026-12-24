@@ -330,3 +330,38 @@ test('#294 WF-1 a skip condition names the fields a person may leave empty', () 
   if (field !== undefined) field.required = true
   expect(reads()).toEqual([])
 })
+
+test('FM-3 DF-4 an edit of a step that only reads lets nobody change its answers', () => {
+  const definition = {
+    schemaVersion: 2,
+    steps: [
+      {
+        key: 'request',
+        targets: [{ starter: 'starter' }],
+        fields: [{ key: 'note', control: 'text' }],
+        editable: ['note'],
+      },
+      {
+        key: 'manager',
+        targets: [{ 'manager-of': 'starter' }],
+        fields: [{ key: 'note', control: 'text' }],
+        outcomes: ['approve'],
+      },
+    ],
+  }
+  const later = applyEdit(definition, (model) => {
+    const step = model.steps[1]
+    if (step !== undefined) step.deadlineMinutes = '60'
+  })
+  expect(steps(later)[1]).toMatchObject({ deadlineMinutes: 60 })
+  expect(steps(later)[1]).not.toHaveProperty('editable')
+  const added = applyEdit(later, (model) => {
+    addField(model, 'manager', 'text', 'abc123')
+  })
+  expect(steps(added)[1]).toMatchObject({ editable: ['field_abc123'] })
+  const removed = applyEdit(added, (model) => {
+    const step = model.steps[1]
+    if (step !== undefined) removeField(step, 'field_abc123')
+  })
+  expect(steps(removed)[1]).not.toHaveProperty('editable')
+})

@@ -11,6 +11,7 @@ import {
   CHOICE_CONTROLS,
   type Condition,
   defaultStep,
+  NOTHING,
   readModel,
   splitList,
   writeStep,
@@ -328,7 +329,8 @@ export function placeField(
 export function removeField(step: BuilderStep, key: string): void {
   step.fields = step.fields.filter((field) => field.key !== key)
   step.visible = without(step.visible, key)
-  step.editable = without(step.editable, key)
+  // A list that named fields never turns into the empty one, which names all.
+  if (step.editable.trim() !== '') step.editable = without(step.editable, key) || NOTHING
   for (const rule of step.rules) rule.targets = without(rule.targets, key)
   step.rules = step.rules.filter((rule) => rule.targets !== '')
 }
