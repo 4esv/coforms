@@ -10,6 +10,9 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- After a request was submitted, and after a decision was undone, the line at the top of the request says so and where the request is now. Nothing covers the page (S06, S16, VT-2).
+- The PDF of a request names the people who can take the open step, as the page does (OU-1, AS-1).
+- The demo organization speaks as staff do: short comments that never repeat the title of their request, and half of the approvals without one. Most of what is late waits at one step, so the reports have an answer (DE-4, VT-9).
 - An open page of a person who is deactivated says at once that the session ended (ID-5).
 - A field that another answer makes required says so under its label (FM-2).
 - A step is called by what is done there, so the history, the bell and the emails say "Diane Kaplan approved this (Manager approval)" and never name a step as the thing approved or a place (VT-11).

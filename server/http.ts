@@ -1536,6 +1536,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       definition: published.definition,
       ...(requested === undefined ? {} : { step: requested }),
       ...(instance.starter === undefined ? {} : { starter: instance.starter }),
+      assignees: refreshLive(instance, resolver, published.definition).assignees.flatMap((entry) =>
+        entry.step === instance.currentStep ? entry.members : []
+      ),
       view,
       names: Object.fromEntries(requests.people().map((one) => [one.id, one.displayName])),
       // A file travels, so it never holds what only the people who decide may read (VT-8, I8).

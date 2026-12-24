@@ -57,6 +57,8 @@ export type InstancePdfInput = {
   /** The step whose form the page shows, when the reader asked for one (OU-1). */
   readonly step?: string
   readonly starter?: string
+  /** Who can take the open step now (AS-1). */
+  readonly assignees?: readonly string[]
   /** The answers and the status as the engine read them for this person (FM-3, I8). */
   readonly view: InstanceView
   /** The display names of people, by principal (ID-4). */
@@ -396,7 +398,7 @@ function writeApprovals(paper: Paper, input: InstancePdfInput, nameOf: NameOf): 
 /** The open step: a row for its holder, or for each person who still has to decide. */
 function waitingRows(
   open: TrackerStep,
-  { definition, timeZone, view }: InstancePdfInput,
+  { definition, timeZone, view, assignees = [] }: InstancePdfInput,
   nameOf: NameOf
 ): readonly TableRow[] {
   const step = stepName(definition, open.key)
@@ -404,12 +406,14 @@ function waitingRows(
   const done = (open.decisions ?? []).filter(({ outcome }) => outcome === open.approves).length
   const note = open.required === undefined ? undefined : `${done} of ${open.required} approvals`
   if (view.status.queue !== undefined) return [{ cells: [step, 'No assignee', 'Waiting', due] }]
-  if (open.pending !== undefined && open.pending.length > 0) {
-    const people = open.pending.map((person) => nameOf(person))
+  // Those who still have to decide, or those who can take it, as the page says it.
+  const waiting = open.pending ?? (open.holder === undefined ? assignees : [])
+  if (waiting.length > 0) {
+    const people = waiting.map((person) => nameOf(person))
     const named =
       people.length > 4
         ? `${people.slice(0, 3).join(', ')} and ${people.length - 3} more`
-        : listed(people).replace(' or ', ' and ')
+        : listed(people).replace(' or ', open.pending === undefined ? ' or ' : ' and ')
     return [{ cells: [step, named, 'Waiting', due], note }]
   }
   return [
