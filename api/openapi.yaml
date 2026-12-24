@@ -2033,7 +2033,8 @@ paths:
         target that names the person resolves to nobody and its task goes to
         the Unroutable queue with the owner alert (I10). The request requires
         `org.grants` on `org` (I8, `MVP.md` 5.6). A second deprovision of the
-        same account appends nothing and says so (I1).
+        same account appends nothing and says so (I1). The last administrator
+        stays: one who holds `org.grants` on `org` must remain.
       parameters:
         - name: id
           in: path
@@ -2061,6 +2062,13 @@ paths:
           description: >-
             Neither the directory nor the log knows the principal. Nothing is
             changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: >-
+            The person is the last administrator. Nothing is changed.
           content:
             application/json:
               schema:

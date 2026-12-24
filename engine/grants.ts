@@ -6,7 +6,7 @@
 // back into the grants that `authorize` evaluates (AC-1). Grants are
 // append-only, so the projection changes no event.
 
-import type { Grant } from './authorize.js'
+import { authorize, type Grant } from './authorize.js'
 import { configOperation, configType } from './config.js'
 import type { ActorId, Log, Operation, OperationDeps } from './operation.js'
 
@@ -19,12 +19,22 @@ export const GRANT_CHANGE_TYPE = configType('grant')
  * resource. `configOperation` gives the operation the `grant` kind and the
  * actor, so the change is attributed on the log (I14).
  */
-export function addGrant(grant: Grant, actor: ActorId, deps: OperationDeps): Operation {
+export function addGrant(
+  grant: Grant,
+  actor: ActorId,
+  deps: OperationDeps,
+  reason?: string
+): Operation {
   return configOperation(
     {
       kind: 'grant',
       actor,
-      payload: { principal: grant.principal, scopes: grant.scopes, resource: grant.resource },
+      payload: {
+        principal: grant.principal,
+        scopes: grant.scopes,
+        resource: grant.resource,
+        ...(reason === undefined ? {} : { reason }),
+      },
     },
     deps
   )
@@ -37,7 +47,12 @@ export function addGrant(grant: Grant, actor: ActorId, deps: OperationDeps): Ope
  * scopes from the grants the log recorded for that principal and resource,
  * and nothing else. The original grant stays on the log (I4).
  */
-export function revokeGrant(grant: Grant, actor: ActorId, deps: OperationDeps): Operation {
+export function revokeGrant(
+  grant: Grant,
+  actor: ActorId,
+  deps: OperationDeps,
+  reason?: string
+): Operation {
   return configOperation(
     {
       kind: 'grant',
@@ -47,9 +62,24 @@ export function revokeGrant(grant: Grant, actor: ActorId, deps: OperationDeps): 
         scopes: grant.scopes,
         resource: grant.resource,
         change: 'revoked',
+        ...(reason === undefined ? {} : { reason }),
       },
     },
     deps
+  )
+}
+
+/**
+ * Whether somebody can still manage access: a grant of `org.grants` on `org`
+ * that a person who is not deprovisioned, a group or a team holds (AC-2, I8).
+ * Without one, no change of access could ever be authorized again.
+ */
+export function hasAdministrator(
+  grants: readonly Grant[],
+  gone: ReadonlySet<ActorId> = new Set()
+): boolean {
+  return grants.some(
+    (grant) => !gone.has(grant.principal) && authorize([grant], 'org.grants', 'org')
   )
 }
 

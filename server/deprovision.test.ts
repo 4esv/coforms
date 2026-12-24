@@ -4,6 +4,7 @@ import { claim } from '../engine/action.js'
 import { apply, emptyState, type State } from '../engine/apply.js'
 import { parse } from '../engine/definition.js'
 import { createFlow, publish, push } from '../engine/flow.js'
+import { addGrant, hasAdministrator } from '../engine/grants.js'
 import { instanceOf } from '../engine/instances.js'
 import { USER_DEPROVISIONED } from '../engine/membership.js'
 import type { OperationDeps } from '../engine/operation.js'
@@ -272,4 +273,23 @@ test('#267 ID-5 a deprovision ends every browser session of the account', async 
   const response = await deprovisionRequest(pool, OKAFOR)
   expect(response.status, await response.text()).toBe(200)
   expect(revoked).toEqual([OKAFOR])
+})
+
+test('the last administrator stays', async () => {
+  stubDirectory({ [ADMIN]: true })
+  const grant = addGrant(administrator, ADMIN, deps('grant', 6))
+  const log = apply(grant, { ...emptyState, log: claimedLog() }).log
+  const response = await deprovisionRequest(sessionPool([administrator], log), ADMIN)
+  expect(response.status).toBe(409)
+  expect(await response.json()).toEqual({ error: 'at least one administrator must remain' })
+  expect(directoryCalls.some((call) => call.startsWith('PUT'))).toBe(false)
+  expect(appended).toEqual([])
+})
+
+test('a grant keeps its reason, and somebody must hold the right to grant (AC-2, I14)', () => {
+  const given = addGrant(administrator, ADMIN, deps('one', 1), 'Takes over the platform')
+  expect(given.payload.reason).toBe('Takes over the platform')
+  expect(hasAdministrator([administrator])).toBe(true)
+  expect(hasAdministrator([administrator], new Set([ADMIN]))).toBe(false)
+  expect(hasAdministrator([{ ...administrator, resource: 'flow:*' }])).toBe(false)
 })

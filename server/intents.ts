@@ -30,8 +30,16 @@ import { decide, STEP_DECIDED } from '../engine/decide.js'
 import { type Target, takeoverIdleMs } from '../engine/definition.js'
 import { FILE_REDACTED, redactFile, type StoredFile, unknownFiles } from '../engine/files.js'
 import { publishedByHash, publishedFlow } from '../engine/flow.js'
-import { addGrant, flowOwner, GRANT_CHANGE_TYPE, grantsOf, revokeGrant } from '../engine/grants.js'
+import {
+  addGrant,
+  flowOwner,
+  GRANT_CHANGE_TYPE,
+  grantsOf,
+  hasAdministrator,
+  revokeGrant,
+} from '../engine/grants.js'
 import { instanceOf, refreshLive } from '../engine/instances.js'
+import { deprovisionedOf } from '../engine/membership.js'
 import type { ActorId, Log, Operation } from '../engine/operation.js'
 import { reassign, release } from '../engine/reassign.js'
 import { remind, TASK_REMINDED } from '../engine/remind.js'
@@ -310,7 +318,7 @@ export function resolveClientOperation(
       return claimOperation(context, body)
     }
     if (body.type === GRANT_CHANGE_TYPE) {
-      return grantOperation(body, principal, grants)
+      return grantOperation(log, body, principal, grants)
     }
     if (body.type === TEAM_CHANGE_TYPE) {
       return teamOperation(context, body)
@@ -1116,6 +1124,7 @@ function cancelStatus(reason: string): 400 | 403 | 409 {
  * refused, so the write path serves only this one kind.
  */
 function grantOperation(
+  log: Log,
   body: Record<string, unknown>,
   principal: ActingPrincipal,
   grants: readonly Grant[]
@@ -1155,10 +1164,14 @@ function grantOperation(
   // A revoke is the same attributed change in the other direction (AC-2,
   // #256): it needs the same scope, and the projection removes the named
   // scopes and nothing else.
-  const operation =
-    change === 'revoked'
-      ? revokeGrant(grant, principal.id, deps)
-      : addGrant(grant, principal.id, deps)
+  const reason = stringValue(payload?.reason)?.trim() || undefined
+  if (change !== 'revoked') return { operation: addGrant(grant, principal.id, deps, reason) }
+  const operation = revokeGrant(grant, principal.id, deps, reason)
+  const gone = deprovisionedOf(log)
+  const after = grantsOf([...log, { ...operation, operationId: operation.id, seq: log.length + 1 }])
+  if (hasAdministrator(grantsOf(log), gone) && !hasAdministrator(after, gone)) {
+    return { status: 409, error: 'at least one administrator must remain' }
+  }
   return { operation }
 }
 
