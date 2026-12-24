@@ -30,17 +30,18 @@
   min-inline-size: 0;
 }
 
+/* The title is cut only when it alone fills the line beside the way back. */
 .names h1 {
-  min-inline-size: 0;
+  flex: none;
+  max-inline-size: calc(100% - 64px);
 }
 
-/* The way back stays whole; the version goes first when the line is short, and then the title. */
 .names > nav {
   flex: none;
 }
 
 .standing {
-  flex: 0 100 auto;
+  flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
   margin-inline-start: var(--spacing-1);
