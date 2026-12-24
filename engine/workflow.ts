@@ -11,7 +11,7 @@
 // no event and reports the same route and the same skips as intents.
 
 import type { State } from './apply.js'
-import { type ConditionData, evaluate } from './condition.js'
+import { type ConditionData, holds, RuleFailed, skipName } from './condition.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
@@ -44,11 +44,12 @@ export type FlowRun = {
 
 /**
  * Decide whether one step is skipped (WF-1, S05, I6): the skip condition is
- * true. A step with no condition is never skipped.
+ * true. A step with no condition is never skipped, and a condition that gives
+ * no answer throws `RuleFailed` with its name (FM-4).
  */
 export function isStepSkipped(step: FlowStep, data: ConditionData): boolean {
   if (step.skipWhen === undefined) return false
-  return evaluate(step.skipWhen, data) === true
+  return holds(skipName(step), step.skipWhen, data)
 }
 
 /**
@@ -74,6 +75,23 @@ export function routeAfter(
     return { step, skipped }
   }
   return { step: undefined, skipped }
+}
+
+/**
+ * The route after one step, or why there is none: a skip condition that gives
+ * no answer refuses the submission and names itself (FM-4, #296).
+ */
+export function routeOrRefusal(
+  definition: FlowDefinition,
+  stepKey: string,
+  data: ConditionData
+): { readonly entry: ReturnType<typeof routeAfter> } | { readonly refusal: string } {
+  try {
+    return { entry: routeAfter(definition, stepKey, data) }
+  } catch (error) {
+    if (error instanceof RuleFailed) return { refusal: error.message }
+    throw error
+  }
 }
 
 /**
