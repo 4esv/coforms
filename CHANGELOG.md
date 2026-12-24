@@ -46,6 +46,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `coforms flow types <slug>` writes the TypeScript types of the values, the steps and the outcomes of a flow (DX-5).
 - `examples/` holds three flows with their test cases, and a test runs them (DX-6).
 - The guide has pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
+- A Connections page for a holder of `org.connectors`: what each connection is for, its operations, a try of one that reads, and its last calls. A webhook, a chat message and any HTTP API can be added there (SE-6, SE-7, ADR 0023).
+- In the builder a step sends to a connection when it is done, with fields, facts of the submission or a text as the values, and a choice field takes its options from a connection (SE-7, FM-6).
+- The page of a submission says what was sent to other systems and whether it arrived, and a call that failed can be sent again (SE-6, I3).
+- A connector secret can be a `signingKey`, which signs each request, or a `path`, the secret part of an address. A call can send a text (`cat`), the number and a link of the submission (SE-6, SE-7).
 
 ### Changed
 
