@@ -1,0 +1,562 @@
+#!/usr/bin/env node
+// Prove the browser edition in Chromium: the built folder, served as a careful
+// host serves it, with a strict policy and in a sandboxed frame.
+//
+//   node tools/preview/prove-page.mjs <built folder> [--out <folder for the pictures>] [--only <part of a step>]
+//
+// People sign in, approve, submit, build and publish, read what was sent and
+// open a PDF. Then the page loads again and everything is there. It fails on an
+// exception, on a break of the policy and on a step that does not end as it
+// should, and it measures how long the first screen takes.
+
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname, join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { chromium } from 'playwright'
+
+const { values: flags, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    out: { type: 'string', default: 'preview-proof' },
+    only: { type: 'string', default: '' },
+  },
+})
+const site = resolve(positionals[0] ?? 'preview-site')
+const out = resolve(flags.out)
+mkdirSync(out, { recursive: true })
+
+const lines = []
+const say = (text) => {
+  lines.push(text)
+  console.log(text)
+  writeFileSync(join(out, 'log.txt'), lines.join('\n'))
+}
+
+/* ---- the hosts ---- */
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.wasm': 'application/octet-stream',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+}
+/** Nothing inline, nothing from another host, and no `eval`. */
+const STRICT = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self' blob:",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "frame-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+const listen = (answer) =>
+  new Promise((ok) => {
+    const server = createServer(answer).listen(0, '127.0.0.1', () =>
+      ok(`http://localhost:${server.address().port}`)
+    )
+  })
+let fetched = []
+/** The folder below a path, for one that knows no query and no other file. */
+const host = await listen((request, response) => {
+  const path = new URL(request.url, 'http://localhost').pathname
+  fetched.push(path)
+  const name = path === '/demo/' ? 'index.html' : path.slice('/demo/'.length)
+  const file = join(site, name)
+  if (!path.startsWith('/demo/') || !existsSync(file) || !statSync(file).isFile()) {
+    say(`404 ${path}`)
+    return response.writeHead(404).end()
+  }
+  response.writeHead(200, {
+    'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+    'content-security-policy': STRICT,
+    // A frame without an origin of its own asks for every module and font across origins.
+    'access-control-allow-origin': '*',
+    'cache-control': 'public, max-age=600',
+  })
+  response.end(readFileSync(file))
+})
+const PAGE = `${host}/demo/`
+/** A host that shows the page in a sandboxed frame, with or without an origin. */
+const outer = await listen((request, response) => {
+  const sandbox = request.url === '/opaque' ? 'allow-scripts' : 'allow-scripts allow-same-origin'
+  response.writeHead(200, { 'content-type': 'text/html' })
+  response.end(
+    `<!doctype html><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><iframe sandbox="${sandbox}" src="${PAGE}"></iframe>`
+  )
+})
+
+/* ---- the browser ---- */
+
+const browser = await chromium.launch()
+const DESK = { viewport: { width: 1440, height: 900 } }
+const PHONE = {
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+}
+const problems = []
+async function open(options, address = PAGE, context = undefined) {
+  const at = context ?? (await browser.newContext({ locale: 'en-US', ...options }))
+  const page = await at.newPage()
+  page.on('pageerror', (error) => {
+    problems.push(error.message)
+    say(`EXCEPTION ${error.message.slice(0, 500)}`)
+  })
+  page.on('console', (message) => {
+    const text = message.text()
+    if (message.type() !== 'error' && !/violates|refused/i.test(text)) return
+    problems.push(text)
+    say(`console ${text.slice(0, 400)}`)
+  })
+  await page.goto(address, { waitUntil: 'commit' })
+  return page
+}
+/** The product on one side; the last frame is the one that shows. */
+const product = (page, side = 'main') => page.frameLocator(`[data-pane=${side}] iframe[data-live]`)
+const settled = async (page, side = 'main') => {
+  await page
+    .locator(`[data-pane=${side}] iframe[data-live]:not([data-waiting])`)
+    .waitFor({ state: 'attached', timeout: 20_000 })
+  await product(page, side).locator('h1').first().waitFor({ timeout: 20_000 })
+  await page.waitForTimeout(500)
+}
+const ready = async (page) => {
+  await page.locator('#loading').waitFor({ state: 'hidden', timeout: 60_000 })
+  await settled(page)
+}
+let count = 0
+async function shot(page, name) {
+  count += 1
+  const file = `${String(count).padStart(2, '0')}-${name}.jpg`
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: join(out, file), type: 'jpeg', quality: 84 })
+}
+const failed = []
+async function step(name, run) {
+  if (!name.includes(flags.only)) return
+  const began = Date.now()
+  try {
+    await run()
+    say(`ok    ${name}  ${Date.now() - began} ms`)
+  } catch (error) {
+    failed.push(name)
+    say(`FAIL  ${name}  ${error.message.slice(0, 900)}`)
+    for (const context of browser.contexts()) {
+      for (const page of context.pages()) await shot(page, `failed-${name.replace(/\W+/g, '-')}`)
+    }
+  }
+  for (const context of browser.contexts()) await context.close()
+}
+const who = (page) => page.locator('[data-person-menu]').first()
+async function viewAs(page, email) {
+  await who(page).click()
+  await page.locator(`[data-view-as="${email}"]`).click()
+  await page.waitForTimeout(300)
+  await settled(page)
+}
+async function task(page, name) {
+  if (!(await page.locator('[data-task-panel]').isVisible())) {
+    await page.locator('[data-tasks]').click()
+  }
+  await page.locator(`[data-task=${name}]`).click()
+  await page.locator('[data-task-panel]').waitFor({ state: 'detached' })
+  await settled(page)
+}
+const closeTasks = (page) => page.locator('[data-close-tasks]').click()
+const addressOf = (page) => page.evaluate(() => history.state?.main)
+const until = async (what, check) => {
+  for (const end = Date.now() + 15_000; Date.now() < end; ) {
+    if (await check()) return
+    await new Promise((again) => setTimeout(again, 100))
+  }
+  throw new Error(`did not happen: ${what}`)
+}
+const marks = (page) =>
+  page.evaluate(() => {
+    const at = (name) => Math.round(performance.getEntriesByName(name)[0]?.startTime ?? -1)
+    return { downloaded: at('downloaded'), shown: at('shown') }
+  })
+const saved = (page) =>
+  until('the work is saved', () =>
+    page.evaluate(
+      () =>
+        new Promise((ok) => {
+          const request = indexedDB.open('coforms-preview')
+          request.onsuccess = () => {
+            const get = request.result.transaction('meta').objectStore('meta').get('record')
+            get.onsuccess = () => {
+              request.result.close()
+              ok(get.result !== undefined)
+            }
+          }
+          request.onerror = () => ok(false)
+        })
+    )
+  )
+/** Longer than the longest wait before a save (worker.ts). */
+const rest = (page) => page.waitForTimeout(3_800)
+
+const text = (at, key, value) =>
+  at.locator(`[data-field-row=${key}] input, [data-field-row=${key}] textarea`).first().fill(value)
+
+/* ---- the steps ---- */
+
+await step('start', async () => {
+  for (const turn of [1, 2, 3]) {
+    fetched = []
+    const page = await open(DESK)
+    await ready(page)
+    const first = await marks(page)
+    say(
+      `start ${turn}: downloaded ${first.downloaded} ms, first screen ${first.shown} ms, ${first.shown - first.downloaded} ms after the download, ${fetched.length} files`
+    )
+    if (turn === 1) {
+      await page.waitForTimeout(700)
+      await shot(page, 'desk-start')
+      await saved(page)
+      await rest(page)
+      await page.reload({ waitUntil: 'commit' })
+      await ready(page)
+      const again = await marks(page)
+      say(`reload with saved data: first screen ${again.shown} ms`)
+    }
+    assert.ok(first.shown - first.downloaded < 3_000, 'the first screen takes 3 s after download')
+    await page.context().close()
+  }
+})
+
+await step('slow network', async () => {
+  const context = await browser.newContext(PHONE)
+  const page = await context.newPage()
+  const devtools = await context.newCDPSession(page)
+  await devtools.send('Network.enable')
+  await devtools.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 80,
+    downloadThroughput: 1_250_000,
+    uploadThroughput: 500_000,
+  })
+  await devtools.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  const began = Date.now()
+  await page.goto(PAGE, { waitUntil: 'commit' })
+  await page.locator('#loading .o-rows').waitFor()
+  say(`10 Mbit/s and a slow phone: the outline shows after ${Date.now() - began} ms`)
+  await page.waitForTimeout(3_000)
+  await shot(page, 'phone-loading')
+  await ready(page)
+  const at = await marks(page)
+  say(`10 Mbit/s and a slow phone: downloaded ${at.downloaded} ms, first screen ${at.shown} ms`)
+})
+
+await step('approve', async () => {
+  const page = await open(DESK)
+  await ready(page)
+  await task(page, 'approve')
+  assert.match(await who(page).textContent(), /Diane Kaplan/)
+  await shot(page, 'desk-approve')
+  const main = product(page)
+  await main
+    .locator('[data-print-pdf]')
+    .first()
+    .click({ timeout: 3_000 })
+    .catch(async () => {
+      await main.locator('[data-more]').first().click()
+      await main
+        .getByRole('menuitem', { name: /print|PDF/i })
+        .first()
+        .click()
+    })
+  await page.locator('[data-pdf] canvas').first().waitFor({ timeout: 20_000 })
+  await shot(page, 'desk-pdf')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-second]').click()
+  await settled(page, 'second')
+  await page.waitForTimeout(800)
+  await shot(page, 'desk-two-people')
+  await main.locator('[data-outcome=approve]').first().click()
+  await main
+    .locator('[data-decision] button[type=submit], dialog button[type=submit]')
+    .last()
+    .click({ timeout: 1_500 })
+    .catch(() => {})
+  await until('the approval sends an email', async () =>
+    /unread/.test((await page.locator('[data-outbox]').getAttribute('aria-label')) ?? '')
+  )
+  await page.waitForTimeout(1_500)
+  await shot(page, 'desk-approved-live')
+  await page.locator('[data-second]').click()
+  await page.locator('[data-outbox]').click()
+  await page.locator('[data-letter]').waitFor()
+  await shot(page, 'desk-outbox')
+  await page.goBack()
+  await page.locator('[data-letter]').waitFor({ state: 'detached' })
+  await page.locator('[data-outbox]').click()
+  await page.locator('[data-open-mail]').click()
+  await settled(page)
+  await shot(page, 'desk-from-email')
+  // The first two pages of the history are the start and the request.
+  const now = await addressOf(page)
+  await page.goBack()
+  await until('Back leaves the page', async () => (await addressOf(page)) !== now)
+  await page.goForward()
+  await until('Forward opens it again', async () => (await addressOf(page)) === now)
+  await settled(page)
+})
+
+await step('submit', async () => {
+  const page = await open(DESK)
+  await ready(page)
+  await task(page, 'submit')
+  const main = product(page)
+  await shot(page, 'desk-submit-start')
+  const pick = async (label, option) => {
+    await main
+      .getByRole('combobox', { name: label })
+      .or(main.getByRole('button', { name: label }))
+      .first()
+      .click()
+    await main.getByRole('option', { name: option }).first().click()
+  }
+  await text(main, 'title', 'Fatigue testing frame for the structures laboratory')
+  await pick('Department', 'Civil Engineering')
+  const date = main.locator('[data-field-row=needed_by] input').first()
+  await date.fill('2027-02-15')
+  await date.press('Enter')
+  await date.press('Tab')
+  await text(main, 'delivery_location', 'Structures laboratory, loading dock B')
+  await text(main, 'vendor_name', 'Meridian Test Systems')
+  await main.getByRole('radio', { name: 'Active vendor' }).click()
+  await text(main, 'vendor_email', 'orders@meridian-test.example')
+  for (const [column, value] of ['Benchtop fatigue testing frame', '1', '8450'].entries()) {
+    const cell = main.locator(`[data-cell="0.${column}"] input`)
+    await cell.fill(value)
+    await cell.press('Tab')
+  }
+  const total = main.locator('[data-field-row=total] input').first()
+  if (await total.isEditable().catch(() => false)) {
+    await total.fill('8450')
+    await total.press('Tab')
+  }
+  await main.getByRole('radio', { name: 'Department operating budget' }).click()
+  await text(main, 'cost_center', 'CC-20417')
+  await text(main, 'business_purpose', 'The present frame no longer holds its calibration.')
+  await main.getByRole('radio', { name: 'Sole source' }).click()
+  await text(main, 'sole_source_reason', 'The controller must work with the actuators we own.')
+  await main.locator('[data-field-row=quotations] input[type=file]').setInputFiles({
+    name: 'quotation-8841.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'),
+  })
+  await main.locator('[data-file]').first().waitFor()
+  await page.waitForTimeout(1_500)
+  await shot(page, 'desk-submit-filled')
+  await main.locator('[data-submit]').click()
+  await page.waitForTimeout(1_500)
+  if (/review/.test(await addressOf(page))) {
+    await shot(page, 'desk-submit-review')
+    await main.locator('[data-submit]').click()
+  }
+  await until('the request opens', async () => /\/requests\/(?!new)/.test(await addressOf(page)))
+  await settled(page)
+  await shot(page, 'desk-submitted')
+  // The next person has it.
+  await viewAs(page, 'diane.kaplan@example.org')
+  await until(
+    'the approver sees the request',
+    async () => (await product(page).getByText('Fatigue testing frame').count()) > 0
+  )
+  await shot(page, 'desk-submitted-inbox')
+})
+
+await step('routing', async () => {
+  const page = await open(DESK)
+  await ready(page)
+  await task(page, 'routing')
+  const main = product(page)
+  await main.locator('[data-diagram]').waitFor({ timeout: 15_000 })
+  await page.waitForTimeout(600)
+  await shot(page, 'desk-routing')
+  await main.locator('[data-add-step]').last().click()
+  const name = main.locator('input[data-step-name], [data-step-name] input').first()
+  await name.fill('Budget committee')
+  await name.press('Enter')
+  await main.getByText('Budget committee').first().waitFor()
+  await page.waitForTimeout(1_200)
+  await shot(page, 'desk-routing-changed')
+  await main.locator('[data-publish]').click()
+  await page.waitForTimeout(1_200)
+  await shot(page, 'desk-publish')
+  // Two people on one form.
+  await page.keyboard.press('Escape')
+  await page.locator('[data-second]').click()
+  await settled(page, 'second')
+  await page.waitForTimeout(1_000)
+  await shot(page, 'desk-routing-two')
+})
+
+await step('late', async () => {
+  const page = await open(DESK)
+  await ready(page)
+  await task(page, 'late')
+  await page.waitForTimeout(1_000)
+  await shot(page, 'desk-reports')
+  const main = product(page)
+  await main.locator('a[href="/requests"]').first().click()
+  await settled(page)
+  await main.getByText('Export', { exact: true }).first().click()
+  await main
+    .getByRole('menuitem', { name: /CSV/i })
+    .first()
+    .click({ timeout: 1_500 })
+    .catch(() => {})
+  await page.locator('[data-file=csv] table').waitFor({ timeout: 10_000 })
+  await shot(page, 'desk-csv')
+})
+
+await step('people and sign-in', async () => {
+  const page = await open(DESK)
+  await ready(page)
+  await closeTasks(page)
+  await who(page).click()
+  await shot(page, 'desk-view-as')
+  await page.keyboard.press('Escape')
+  for (const email of [
+    'james.caldwell@example.org',
+    'robert.lindqvist@example.org',
+    'priya.natarajan@example.org',
+  ]) {
+    await viewAs(page, email)
+  }
+  assert.match(await who(page).textContent(), /Priya Natarajan/)
+  // The product's own way out and in.
+  const main = product(page)
+  await main.locator('[data-account]').first().click()
+  await main.locator('[data-logout]').click()
+  await main.locator('[data-person]').first().waitFor({ timeout: 15_000 })
+  await shot(page, 'desk-sign-in')
+  await main.locator('[data-person]', { hasText: 'Monica Alvarez' }).first().click()
+  await until('the bar follows the sign-in', async () =>
+    /Monica Alvarez/.test((await who(page).textContent()) ?? '')
+  )
+  await settled(page)
+})
+
+await step('theme and reload', async () => {
+  const context = await browser.newContext({ locale: 'en-US', ...DESK })
+  const page = await open(DESK, PAGE, context)
+  await ready(page)
+  await viewAs(page, 'eric.halvorsen@example.org')
+  await closeTasks(page)
+  const main = product(page)
+  await main.locator('[data-account]').first().click()
+  await main.getByRole('menuitem', { name: 'Theme' }).click()
+  await main.getByRole('menuitemradio', { name: 'Dark' }).click()
+  await page.keyboard.press('Escape')
+  await until('the page follows the theme', () =>
+    page.evaluate(() => document.documentElement.style.colorScheme === 'dark')
+  )
+  await main.locator('a[href="/people"]').first().click()
+  await until('the address follows', async () => /\/people$/.test(await addressOf(page)))
+  await saved(page)
+  await rest(page)
+  await shot(page, 'desk-dark')
+  await page.reload({ waitUntil: 'commit' })
+  await ready(page)
+  assert.match(await addressOf(page), /\/people$/)
+  assert.match(await who(page).textContent(), /Eric Halvorsen/)
+  assert.equal(await page.locator('[data-task-panel]').count(), 0)
+  assert.equal(await page.evaluate(() => document.documentElement.style.colorScheme), 'dark')
+  await page.getByRole('button', { name: 'Workspace menu' }).click()
+  await shot(page, 'desk-dark-menu')
+  await page.getByRole('menuitem', { name: 'About this workspace' }).click()
+  await shot(page, 'desk-dark-about')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Workspace menu' }).click()
+  await page.getByRole('menuitem', { name: /Move the clock/ }).click()
+  await page.waitForTimeout(4_500)
+  await settled(page)
+  await shot(page, 'desk-dark-next-day')
+  await page.getByRole('button', { name: 'Workspace menu' }).click()
+  await page.locator('[data-reset]').click()
+  await shot(page, 'desk-dark-reset')
+  await page.getByRole('button', { name: 'Reset workspace' }).click()
+  await page.locator('#loading').waitFor({ state: 'visible' })
+  await ready(page)
+  await page.locator('[data-task-panel]').waitFor()
+})
+
+for (const colorScheme of ['light', 'dark']) {
+  await step(`phone ${colorScheme}`, async () => {
+    const page = await open({ ...PHONE, colorScheme })
+    await ready(page)
+    await page.waitForTimeout(500)
+    await shot(page, `phone-${colorScheme}-start`)
+    await page.locator('[data-task=approve]').click()
+    await page.locator('[data-task-panel]').waitFor({ state: 'detached' })
+    await settled(page)
+    await shot(page, `phone-${colorScheme}-approve`)
+    await product(page).locator('[data-outcome=approve]').first().click()
+    await page.waitForTimeout(1_800)
+    await shot(page, `phone-${colorScheme}-approved`)
+    await who(page).click()
+    await shot(page, `phone-${colorScheme}-view-as`)
+    await page.locator('[data-view-as="monica.alvarez@example.org"]').click()
+    await page.waitForTimeout(300)
+    await settled(page)
+    await page.locator('[data-outbox]').click()
+    await page.waitForTimeout(400)
+    await shot(page, `phone-${colorScheme}-outbox`)
+    await page.locator('[data-mail]').first().click()
+    await page.locator('[data-letter]').waitFor()
+    await shot(page, `phone-${colorScheme}-message`)
+    await page.goBack()
+    await page.getByRole('button', { name: 'Workspace menu' }).click()
+    await shot(page, `phone-${colorScheme}-menu`)
+    const [width, inner] = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      window.innerWidth,
+    ])
+    assert.ok(width <= inner, `the page is ${width} px wide on ${inner}`)
+  })
+}
+
+await step('sandboxed frame', async () => {
+  for (const path of ['/same', '/opaque']) {
+    const page = await open(DESK, `${outer}${path}`)
+    const inner = page.frameLocator('iframe')
+    await inner.locator('#loading').waitFor({ state: 'hidden', timeout: 60_000 })
+    await inner.locator('[data-task=approve]').click()
+    await inner
+      .frameLocator('[data-pane=main] iframe[data-live]')
+      .locator('[data-outcome=approve]')
+      .first()
+      .waitFor({ timeout: 20_000 })
+    await page.waitForTimeout(800)
+    await shot(page, `framed${path.replace('/', '-')}`)
+    say(`${path}: ${await inner.locator('[data-keeping]').textContent()}`)
+    await page.context().close()
+  }
+})
+
+await step('a link into the page', async () => {
+  const page = await open(DESK, `${PAGE}#late`)
+  await ready(page)
+  await until('the task opens', async () => /\/reports/.test((await addressOf(page)) ?? ''))
+  const other = await open(DESK, `${PAGE}#/requests?view=overdue`)
+  await ready(other)
+  await until('the address opens', async () => /view=overdue/.test((await addressOf(other)) ?? ''))
+})
+
+await browser.close()
+say(`${failed.length} steps failed, ${problems.length} problems on the pages`)
+process.exit(failed.length + problems.length === 0 ? 0 : 1)
