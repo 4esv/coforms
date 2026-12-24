@@ -599,8 +599,11 @@ function fold(
         ? optionalString(event.payload.currentStep)
         : nextStep(definition, stringField(event.payload, 'step'))?.key
       const entered = optionalAssignees(event.payload.assignees)
+      // What the step captured joins what the instance holds (FM-7).
+      const values = readValues(event.payload.values)
       const moved: ProjectedInstance = advanced({
         ...instance,
+        ...(values === undefined ? {} : { values: { ...instance.values, ...values } }),
         holder: undefined,
         currentStep: next,
         done: next === undefined,

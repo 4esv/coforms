@@ -1477,7 +1477,7 @@ async function projectEvent(client: PoolClient, event: Event): Promise<void> {
     await client.query(
       `update instances
        set current_step = $2, holder = null, done = $3, status = $4,
-           queue = $5, version = version + 1, seq = $6
+           queue = $5, version = version + 1, seq = $6, values = values || $7::jsonb
        where id = $1`,
       [
         completion.instanceId,
@@ -1486,6 +1486,7 @@ async function projectEvent(client: PoolClient, event: Event): Promise<void> {
         next === undefined ? 'done' : 'waiting',
         completion.queue ?? null,
         event.seq,
+        JSON.stringify(readJsonRecord(event.payload.values)),
       ]
     )
     await client.query(

@@ -233,6 +233,7 @@ export function complete(
   const entered = routed?.assignees
   const advanced: Instance = {
     ...instance,
+    values: merged,
     holder: undefined,
     currentStep: next?.key,
     done: next === undefined,

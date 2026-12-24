@@ -285,3 +285,24 @@ test('#191 FM-3 the read and the write agree on the editable field keys', () => 
     expect(result.accepted, `${key}`).toBe(view?.editable.includes(key))
   }
 })
+
+test('FM-7 the values a completion captured are read back from the log', () => {
+  const sources = deps()
+  const { instance, state } = claimed(definition, sources)
+  const result = complete(
+    instance,
+    OKAFOR,
+    'approve',
+    { decision: 'approve' },
+    instance.version ?? 0,
+    completion(definition),
+    sources
+  )
+  if (result.operation === undefined) {
+    throw new Error(`the completion was refused: ${result.reason}`)
+  }
+  const read = instanceOf(apply(result.operation, state).log, INSTANCE_ID)
+  // The capture joins what the instance already held (FM-7, I4).
+  expect(read?.values).toEqual({ summary: 'hello', decision: 'approve' })
+  expect(read?.values).toEqual(result.instance.values ?? read?.values)
+})
