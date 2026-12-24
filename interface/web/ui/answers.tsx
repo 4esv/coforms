@@ -8,8 +8,9 @@ import { Link } from '@astryxdesign/core/Link'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import type { Control, JsonValue } from '../../app/form.js'
 import { usePeople } from '../lib/session.js'
-import { humanize, moneyValue } from '../lib/words.js'
+import { amount, humanize } from '../lib/words.js'
 import css from './answers.module.css'
+import { fileOf, sizeWords, useFiles } from './form/files.js'
 import { columnsOf, filledRows, labelledColumns, rowsOf, totalsOf } from './form/rows.js'
 import { FileIcon } from './icons.js'
 import { SignatureView } from './signature.js'
@@ -22,11 +23,16 @@ const blank = (value: JsonValue | undefined): boolean =>
   (Array.isArray(value) && value.length === 0)
 
 /** A stored value in words, for a cell, a tooltip or a CSV-like place. */
-export function answerWords(value: JsonValue | undefined, control?: Control): string {
+export function answerWords(
+  value: JsonValue | undefined,
+  control?: Control,
+  currency?: string,
+  exact = false
+): string {
   if (value === undefined || value === null) return ''
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'number')
-    return control === 'money' ? moneyValue(value) : value.toLocaleString()
+    return control === 'money' ? amount(value, currency, { exact }) : value.toLocaleString()
   if (typeof value === 'string') return control === 'yes-no' ? humanize(value) : value
   if (Array.isArray(value)) return value.map((entry) => answerWords(entry as JsonValue)).join(', ')
   // A file with a content (FM-1): its name says it.
@@ -54,10 +60,12 @@ function dayWords(value: string): string {
 export function AnswerValue(props: {
   readonly control: Control
   readonly value: JsonValue | undefined
+  /** The key of the question, where a stored file can be opened. */
+  readonly field?: string | undefined
+  /** The currency of an amount, when the form names one. */
+  readonly currency?: string | undefined
   /** The label of the question: it lists the columns of a table in their order. */
   readonly label?: string | undefined
-  /** The currency of an amount (ISO 4217). */
-  readonly currency?: string | undefined
   /** The names that the read carries. */
   readonly names?: Readonly<Record<string, string>> | undefined
 }): ReactNode {
@@ -76,24 +84,37 @@ export function AnswerValue(props: {
     case 'user':
       return <Person id={String(value)} name={nameOf(String(value), names)} />
     case 'file':
-      return (
-        <span className={css.file}>
-          <Icon icon={FileIcon} size="sm" color="secondary" />
-          {answerWords(value, control)}
-        </span>
-      )
+      return <FileAnswer value={value} field={props.field} />
     case 'signature':
       return <SignatureView value={value} names={names} />
     case 'repeating':
-      return <Rows value={value} label={props.label ?? ''} />
+      return <Rows value={value} label={props.label ?? ''} currency={props.currency} />
     default:
-      return (
-        <span className="tnum">
-          {answerWords(value, control)}
-          {props.currency === undefined ? null : ` ${props.currency}`}
-        </span>
-      )
+      return <span className="tnum">{answerWords(value, control, props.currency)}</span>
   }
+}
+
+/** A file: its name, which opens it where the server holds the content, and its size. */
+function FileAnswer(props: {
+  readonly value: JsonValue | undefined
+  readonly field: string | undefined
+}): ReactNode {
+  const files = useFiles()
+  const file = fileOf(props.value)
+  if (file === undefined) return <span className={css.blank}>Not answered</span>
+  return (
+    <span className={css.file}>
+      <Icon icon={FileIcon} size="sm" color="secondary" />
+      {files === undefined || !file.stored || props.field === undefined ? (
+        file.name
+      ) : (
+        <Link href={files.url(props.field)} target="_blank" rel="noopener">
+          {file.name}
+        </Link>
+      )}
+      {file.size === undefined ? null : <span className={css.blank}>{sizeWords(file.size)}</span>}
+    </span>
+  )
 }
 
 /** Six lines, and the rest when somebody asks. */
@@ -125,8 +146,12 @@ function LongText({ text }: { readonly text: string }): ReactNode {
 }
 
 /** The rows of a repeating section, with the amount of each and a total under a column of amounts. */
-function Rows(props: { readonly value: JsonValue | undefined; readonly label: string }): ReactNode {
-  const { value, label } = props
+function Rows(props: {
+  readonly value: JsonValue | undefined
+  readonly label: string
+  readonly currency: string | undefined
+}): ReactNode {
+  const { value, label, currency } = props
   const rows = filledRows(rowsOf(value))
   const columns = columnsOf({ key: '', label }, rows)
   const totals = totalsOf(columns, rows)
@@ -161,11 +186,18 @@ function Rows(props: { readonly value: JsonValue | undefined; readonly label: st
             <tr key={index}>
               {columns.map((column) => (
                 <td key={column.key} data-number={column.kind === 'text' ? undefined : ''}>
-                  {answerWords(row[column.key], column.kind === 'money' ? 'money' : undefined)}
+                  {answerWords(
+                    row[column.key],
+                    column.kind === 'money' ? 'money' : undefined,
+                    currency,
+                    true
+                  )}
                 </td>
               ))}
               {totals?.amounts === undefined ? null : (
-                <td data-number="">{moneyValue(totals.amounts[index] ?? 0)}</td>
+                <td data-number="">
+                  {amount(totals.amounts[index] ?? 0, currency, { exact: true })}
+                </td>
               )}
             </tr>
           ))}
@@ -176,7 +208,7 @@ function Rows(props: { readonly value: JsonValue | undefined; readonly label: st
               <th scope="row" colSpan={last - 1}>
                 Total of the rows
               </th>
-              <td data-number="">{moneyValue(totals.total)}</td>
+              <td data-number="">{amount(totals.total, currency, { exact: true })}</td>
             </tr>
           </tfoot>
         )}
@@ -227,6 +259,7 @@ export function Answers(props: {
                   control={answer.control}
                   value={answer.value}
                   label={answer.label}
+                  field={answer.key}
                   currency={answer.currency}
                   names={props.names}
                 />

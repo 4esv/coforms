@@ -4,7 +4,8 @@
 import { groupOf } from '../../../app/format.js'
 import type { InstanceView } from '../../../client/client.js'
 import type { Problem } from '../../lib/errors.js'
-import { humanize, outcomePast, refuses, returns } from '../../lib/words.js'
+import { outcomePast, refuses, returns } from '../../lib/words.js'
+import { stepName } from './names.js'
 
 /** A decision of the reader that stands. */
 export interface Decided {
@@ -22,9 +23,9 @@ export interface Decided {
 
 /** What the reader decided. */
 export function titleOf(before: InstanceView, outcome: string, to?: string): string {
-  const step = humanize(before.status.currentStep ?? 'request')
+  const step = stepName(before, before.status.currentStep ?? 'request')
   if (returns(outcome)) {
-    return `${before.number}: returned for changes${to === undefined ? '' : ` to ${humanize(to)}`}`
+    return `${before.number}: returned for changes${to === undefined ? '' : ` to ${stepName(before, to)}`}`
   }
   if (refuses(outcome)) return `${before.number}: ${outcomePast(outcome).toLowerCase()}`
   const past = outcomePast(outcome)
@@ -38,7 +39,7 @@ export function detailOf(after: InstanceView, nameOf: (id: string) => string): s
   if (status.state === 'done') return 'The request is completed.'
   if (status.currentStep === undefined) return undefined
   const step = after.tracker.find((entry) => entry.key === status.currentStep)
-  const name = humanize(status.currentStep)
+  const name = stepName(after, status.currentStep)
   const group = groupOf(step)
   if (group !== undefined) {
     const waits =

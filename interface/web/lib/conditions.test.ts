@@ -120,6 +120,13 @@ describe('why a step was skipped', () => {
     expect(skipped({ '==': [v('urgent'), 'no'] })).toBe('Only when “Is it urgent?” is Yes')
   })
 
+  it('writes an amount in the currency of its field', () => {
+    const paid = new Map([['cost', { label: 'Cost', control: 'money', currency: 'USD' }]])
+    expect(skipSentence({ '<=': [v('cost'), 10000] }, paid, 'en-US')).toBe(
+      'Only when Cost is over $10,000'
+    )
+  })
+
   it('uses the label of a TypeScript rule', () => {
     expect(skipped({ ts: 'x', label: 'The order is below the limit' })).toBe(
       'The order is below the limit'

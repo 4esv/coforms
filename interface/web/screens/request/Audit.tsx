@@ -7,10 +7,11 @@ import type { InstanceView } from '../../../client/client.js'
 import { type PublishedForm, useEvents } from '../../data/request.js'
 import { skipSentence } from '../../lib/conditions.js'
 import { usePeople } from '../../lib/session.js'
-import { humanize, outcomePast } from '../../lib/words.js'
+import { outcomePast } from '../../lib/words.js'
 import { ErrorState, TextSkeleton } from '../../ui/page.js'
 import { ChangeRow } from './Changes.js'
 import { type AuditEntry, auditOf } from './history.js'
+import { stepName } from './names.js'
 import css from './request.module.css'
 import { eventWords } from './sentences.js'
 
@@ -109,23 +110,25 @@ function AuditRow(props: {
     [
       event.type === 'step.sent-back@1' ? 'Returned to' : 'Assigned to',
       event.type === 'step.sent-back@1'
-        ? text(payload.to) && humanize(String(payload.to))
+        ? text(payload.to) && stepName(view, String(payload.to))
         : (people('holder') ?? people('to')),
     ],
-    ['Next step', text(payload.currentStep) && humanize(String(payload.currentStep))],
+    ['Next step', text(payload.currentStep) && stepName(view, String(payload.currentStep))],
     ['Comment', words],
     [
       'Skipped',
       skipped.length === 0
         ? undefined
         : skipped
-            .map((one) => `${humanize(one.step)}: ${skipSentence(one.condition, fields)}`)
+            .map((one) => `${stepName(view, one.step)}: ${skipSentence(one.condition, fields)}`)
             .join('. '),
     ],
     ['Event', event.type],
     ['Reference', event.operationId],
   ]
-  const label = eventWords({ type: event.type, step, outcome }, view.tracker[0]?.key)
+  const label = eventWords({ type: event.type, step, outcome }, view.tracker[0]?.key, (key) =>
+    stepName(view, key)
+  )
   return (
     <li
       data-timeline-seq={event.seq}
@@ -168,6 +171,7 @@ function AuditRow(props: {
                   change={change}
                   label={props.labelOf(change.key)}
                   control={fields.get(change.key)?.control ?? 'text'}
+                  currency={fields.get(change.key)?.currency}
                   nameOf={nameOf}
                 />
               ))}

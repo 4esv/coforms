@@ -14,6 +14,7 @@ import { count, humanize, outcomePast, refuses, returns } from '../../lib/words.
 import { Person, When } from '../../ui/status.js'
 import { actsOf } from './acts.js'
 import { DueWords } from './DueWords.js'
+import { stepName } from './names.js'
 import css from './request.module.css'
 
 type Look = 'done' | 'refused' | 'returned' | 'current' | 'skipped' | 'later'
@@ -64,7 +65,10 @@ export function Approvals(props: {
             <li key={run[0]?.key} data-look="skipped" data-skipped={run.length}>
               <span className={css.stepMark} aria-hidden="true" />
               <div className={css.stepHead}>
-                <span className={css.quiet} title={run.map((one) => humanize(one.key)).join(', ')}>
+                <span
+                  className={css.quiet}
+                  title={run.map((one) => stepName(view, one.key)).join(', ')}
+                >
                   {`${count(run.length, 'step')} skipped`}
                 </span>
                 <Button
@@ -132,7 +136,7 @@ export function Approvals(props: {
         </span>
         <div className={css.stepBody}>
           <div className={css.stepHead}>
-            <strong>{humanize(step.key)}</strong>
+            <strong>{stepName(view, step.key)}</strong>
             {outcome === '' ? null : <span className={css.quiet}>{outcome}</span>}
           </div>
           {look === 'later' || look === 'skipped' ? null : (

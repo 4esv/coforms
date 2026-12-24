@@ -35,6 +35,7 @@ import { useShortcut } from '../../lib/shortcuts.js'
 import { readTrail } from '../../lib/trail.js'
 import { humanize, statusOfView } from '../../lib/words.js'
 import { DetailLayout, useWidth } from '../../ui/detail.js'
+import { FilesOf } from '../../ui/form/files.js'
 import { PanelIcon, PrintIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, TextSkeleton, usePageTitle } from '../../ui/page.js'
 import { Person, StatusBadge, useNow, When } from '../../ui/status.js'
@@ -49,6 +50,7 @@ import { DueWords } from './DueWords.js'
 import { type Decided, detailOf, titleOf } from './decided.js'
 import { FormAnswers } from './FormAnswers.js'
 import { earlierOf, revisionsOf } from './history.js'
+import { stepName } from './names.js'
 import { Files, Overview } from './Overview.js'
 import { RequestActions } from './RequestActions.js'
 import { plainRefusal } from './refusal.js'
@@ -102,7 +104,11 @@ export function RequestView(props: RequestViewProps): ReactNode {
       <ErrorState problem={view.problem} what="This request" onRetry={() => void view.reload()} />
     )
   }
-  return <Loaded {...props} view={view.data} reads={reads} done={done} setDone={setDone} />
+  return (
+    <FilesOf instanceId={view.data.instanceId}>
+      <Loaded {...props} view={view.data} reads={reads} done={done} setDone={setDone} />
+    </FilesOf>
+  )
 }
 
 export type PanelKey = 'request' | 'overview' | 'comments' | 'activity' | 'files'
@@ -507,7 +513,7 @@ function Facts(props: {
         </>
       )}
       {open && !phone ? (
-        <span>{`Step ${view.status.step} of ${view.status.totalSteps}: ${humanize(step)}`}</span>
+        <span>{`Step ${view.status.step} of ${view.status.totalSteps}: ${stepName(view, step)}`}</span>
       ) : null}
       {!open || turn.ids.length === 0 ? null : (
         <span data-turn={mine ? 'you' : undefined} className={mine ? css.yourTurn : undefined}>
