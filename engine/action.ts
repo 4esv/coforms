@@ -17,6 +17,7 @@
 
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
+import { RuleFailed } from './condition.js'
 import { callEntries } from './connector.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import { editableKeys } from './editable.js'
@@ -29,7 +30,7 @@ import { refreshLiveTargets } from './resolve.js'
 import { route, type TargetResolver } from './routing.js'
 import { evaluateRules, type StepRuleState } from './rules.js'
 import { assignmentEmails } from './submission.js'
-import { routeAfter } from './workflow.js'
+import { routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a claim (S09, AS-2). */
 export const STEP_CLAIMED = 'step.claimed@1'
@@ -264,7 +265,9 @@ export function closeStep(
   // The completion routes to the first later step whose skip condition is
   // false over the values the submission creates (WF-1, S05), and records the
   // steps it skipped with their conditions, exactly as a submit does.
-  const entry = routeAfter(context.definition, step, merged)
+  const routing = routeOrRefusal(context.definition, step, merged)
+  if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
+  const { entry } = routing
   const next = entry.step
   // The engine routes the next step exactly as a submit routes the first one
   // (AS-4, I10, I13): a resolved step records its assignees, and a step whose
@@ -358,7 +361,14 @@ export function validateStep(
   editable: readonly string[]
 ): ValidatedStep {
   const merged = { ...instance.values, ...values }
-  const state = evaluateRules(step, merged, actor)
+  let state: StepRuleState
+  try {
+    state = evaluateRules(step, merged, actor)
+  } catch (error) {
+    // A rule that gives no answer refuses the values and names itself (#296).
+    if (error instanceof RuleFailed) return { captured: [], reason: error.message }
+    throw error
+  }
   const captured = Object.keys(values).filter((key) => state.fields[key]?.skipped !== true)
   const notEditable = captured.find((key) => !editable.includes(key))
   if (notEditable !== undefined) {

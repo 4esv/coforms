@@ -3,19 +3,83 @@
 // FM-5 fixes one expression format for all rules: a JSON expression tree in
 // JSON Logic syntax (ADR 0008). This module evaluates the subset that the
 // stories use: a path read (`var`), comparison (`==`, `===`, `!=`, `!==`,
-// `<`, `<=`, `>`, `>=`), membership (`in`), logic (`and`, `or`, `not`, `!`,
-// `if`, `!!`) and arithmetic
+// `<`, `<=`, `>`, `>=`), membership (`in`), logic (`and`, `or`, `not`, `!`, `if`, `!!`) and arithmetic
 // (`+`, `-`, `*`, `/`, `%`). It is a pure function of the expression and the
 // data (I6): it reads no clock, no random source and no I/O. An unknown
 // operator, an expression that is not one operator node, or a `var` path that
 // the data does not have throws, so a wrong expression cannot give a silent
-// wrong answer. The QuickJS-to-WASM sandbox and the TypeScript rule node type
-// arrive later (ADR 0008); this evaluator is the deterministic base.
+// wrong answer.
+//
+// Issue #296: a `ts` node is a TypeScript rule over `(data, context)` that
+// gives a boolean. It stands anywhere in the tree and runs in the sandbox
+// (sandbox.ts), which keeps it as pure as the rest.
 
-import type { JsonValue } from './definition.js'
+import { CONTEXT_KEY, type FlowStep, type JsonValue } from './definition.js'
+import { runRule, SandboxError } from './sandbox.js'
 
 /** The data that a condition reads (S05): the values that a run supplies for the expression. */
 export type ConditionData = Readonly<Record<string, JsonValue>>
+
+/**
+ * A TypeScript rule as a node of the tree (#296). `ts` is what the author wrote.
+ * `js` is the same text without its types, made at the push (compile.ts), and
+ * absent when there were none. `label` is what a person reads instead of code.
+ */
+export type TsNode = { readonly ts: string; readonly js?: string; readonly label?: string }
+
+/** Whether a node is a TypeScript rule. A `ts` key with anything beside its own keys is refused. */
+export function isTsNode(node: JsonValue): node is TsNode {
+  if (!isJsonObject(node) || !('ts' in node)) return false
+  for (const [key, value] of Object.entries(node)) {
+    if (!['ts', 'js', 'label'].includes(key) || typeof value !== 'string') {
+      throw new Error('condition: a ts node takes ts, and an optional label, as strings')
+    }
+  }
+  return true
+}
+
+/** The words for a TypeScript rule: its label, or the first line of its source. */
+export function tsNodeText(node: TsNode): string {
+  if (node.label !== undefined) return node.label
+  const lines = node.ts.trim().split('\n')
+  return lines.length > 1 ? `${lines[0].trimEnd()} ...` : lines[0]
+}
+
+/** A rule that gave no answer, with the rule's name (FM-4, #296). The submission is refused. */
+export class RuleFailed extends Error {
+  override readonly name = 'RuleFailed'
+  readonly rule: string
+
+  constructor(rule: string, reason: string) {
+    super(`${rule}: ${reason}`)
+    this.rule = rule
+  }
+
+  static of(rule: string, error: unknown): RuleFailed {
+    return new RuleFailed(rule, error instanceof Error ? error.message : String(error))
+  }
+}
+
+/** The name of a step's skip condition, for a refusal. */
+export function skipName(step: FlowStep): string {
+  return `the skip condition of step ${step.key}`
+}
+
+/** The name of one rule of a step, for a refusal: its place, its effect and its targets. */
+export function ruleName(step: FlowStep, index: number): string {
+  const rule = step.rules?.[index]
+  const does = rule === undefined ? '' : ` (${rule.effect} ${rule.targets.join(', ')})`
+  return `rule ${index + 1} of step ${step.key}${does}`
+}
+
+/** Whether a named condition is true. A condition that fails throws `RuleFailed`. */
+export function holds(rule: string, expr: JsonValue, data: ConditionData): boolean {
+  try {
+    return evaluate(expr, data) === true
+  } catch (error) {
+    throw RuleFailed.of(rule, error)
+  }
+}
 
 /**
  * Evaluate a JSON Logic expression over the data (FM-5, S05, I6). The result is
@@ -33,11 +97,23 @@ function resolve(expr: JsonValue, data: ConditionData): JsonValue {
     throw new Error('condition: an expression must be one operator node, not an array')
   }
   if (!isJsonObject(expr)) return expr
+  if (isTsNode(expr)) return runTsNode(expr, data)
   const keys = Object.keys(expr)
   if (keys.length !== 1) {
     throw new Error('condition: an expression must be one operator node')
   }
   return evaluateOperator(keys[0], expr[keys[0]], data)
+}
+
+/** Run a TypeScript rule. `data` holds the values, and `context` the step and the user (FM-2). */
+function runTsNode(node: TsNode, all: ConditionData): boolean {
+  const { [CONTEXT_KEY]: context, ...data } = all
+  try {
+    return runRule(node.js ?? node.ts, data, context)
+  } catch (error) {
+    if (!(error instanceof SandboxError) || node.label === undefined) throw error
+    throw new SandboxError(`"${node.label}": ${error.message}`)
+  }
 }
 
 /**

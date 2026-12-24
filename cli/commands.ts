@@ -12,6 +12,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { compileRules } from '../engine/compile.js'
 import type { ConditionData } from '../engine/condition.js'
 import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
 import { classifyChange, type DefinitionChange } from '../engine/edit.js'
@@ -25,6 +26,7 @@ import {
 } from '../engine/flow.js'
 import type { ActorId, OperationDeps } from '../engine/operation.js'
 import type { RunSources } from '../engine/run.js'
+import { loadSandbox } from '../engine/sandbox.js'
 import { versionDiff } from '../engine/version.js'
 import { runFlow } from '../engine/workflow.js'
 import { bootstrap } from '../server/bootstrap.js'
@@ -117,11 +119,16 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   const json = argv.includes('--json')
   const args = argv.filter((arg) => arg !== '--json')
   try {
+    const rules = args[0] === 'seed' || (args[0] === 'flow' && RULE_COMMANDS.has(args[1]))
+    if (rules) await loadSandbox()
     return await run(args, json, process.cwd())
   } catch (error) {
     return fail(error, json)
   }
 }
+
+/** The commands that check or run the rules of a flow in this process (#296). */
+const RULE_COMMANDS: ReadonlySet<string> = new Set(['validate', 'push', 'dry-run'])
 
 /** Write one failure and return the exit code (MVP.md 9.1). */
 function fail(error: unknown, json: boolean): number {
@@ -208,7 +215,7 @@ function flowInit(name: string | undefined, json: boolean, cwd: string): number 
  */
 function flowValidate(name: string | undefined, json: boolean, cwd: string): number {
   const file = required(name, 'flow validate <file>')
-  validate(readFileSync(join(cwd, file), 'utf8'))
+  compileRules(validate(readFileSync(join(cwd, file), 'utf8')))
   report(json, { ok: true, path: file }, `valid: ${file}`)
   return 0
 }

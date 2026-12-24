@@ -1,8 +1,9 @@
-import { expect, test } from 'vitest'
+import { beforeAll, expect, test } from 'vitest'
 import { STEP_COMPLETED } from '../../engine/action.js'
 import { evaluate } from '../../engine/condition.js'
 import { instanceOf } from '../../engine/instances.js'
 import type { RunSources } from '../../engine/run.js'
+import { loadSandbox } from '../../engine/sandbox.js'
 import { trackerOf } from '../../engine/tracker.js'
 import { isStepSkipped, routeAfter, runFlow } from '../../engine/workflow.js'
 import { runGolden, runModes } from '../../tools/harness/runner.js'
@@ -126,4 +127,26 @@ test('#42 dry run and live give the same routing for both fixtures (S05)', () =>
   expect(dryLarge.route.active).toEqual([REQUEST_STEP, ADVISOR_STEP, CHAIR, REGISTRAR_STEP])
   expect(dryLarge.route.skipped).toEqual([])
   expect(dryLarge.state.log).toEqual([])
+})
+
+// Issue #296, FM-5, ADR 0008: the same skip as a TypeScript rule.
+beforeAll(() => loadSandbox())
+
+test('#296 the chair is skipped by a TypeScript rule as by the JSON tree, dry and live (S05)', () => {
+  const skipWhen = { ts: 'data.overload_credits <= 2', label: 'Two credits or fewer' }
+  const definition = {
+    ...definitionV1,
+    steps: definitionV1.steps.map((step) => (step.key === CHAIR ? { ...step, skipWhen } : step)),
+  }
+  for (const data of [smallOverload, largeOverload]) {
+    const tree = routeAfter(definitionV1, ADVISOR_STEP, data)
+    const rule = routeAfter(definition, ADVISOR_STEP, data)
+    expect(rule.step?.key).toBe(tree.step?.key)
+    expect(rule.skipped.map((skip) => skip.step)).toEqual(tree.skipped.map((skip) => skip.step))
+    const run = runFlow(definition, data, dry(), OKAFOR)
+    expect(run.route.active).toEqual(runFlow(definitionV1, data, dry(), OKAFOR).route.active)
+  }
+  expect(routeAfter(definition, ADVISOR_STEP, smallOverload).skipped).toEqual([
+    { step: CHAIR, condition: skipWhen },
+  ])
 })

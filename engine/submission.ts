@@ -44,7 +44,7 @@ import {
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { route, type TargetResolver } from './routing.js'
 import { type Sources, sourcedDefaults, withSources } from './sources.js'
-import { routeAfter } from './workflow.js'
+import { routeOrRefusal } from './workflow.js'
 
 /**
  * The versioned event type of a start (S06, MVP.md 9.1, #192). The start
@@ -360,7 +360,9 @@ export function submitInstance(
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
   const kept = Object.fromEntries(checked.captured.map((key) => [key, held[key]]))
   const merged = mergeValues({ ...data, ...fixed }, kept)
-  const entry = routeAfter(context.definition, request.key, merged)
+  const routing = routeOrRefusal(context.definition, request.key, merged)
+  if ('refusal' in routing) return { accepted: false, instance, reason: routing.refusal }
+  const { entry } = routing
   const routed =
     entry.step === undefined
       ? undefined

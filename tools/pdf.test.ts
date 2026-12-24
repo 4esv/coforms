@@ -137,3 +137,19 @@ test('#OU-1 the same input and clock give the same PDF bytes', () => {
   }
   expect(renderInstancePdf(input).equals(renderInstancePdf(input))).toBe(true)
 })
+
+test('#296 OU-1 the PDF shows a TypeScript rule by its label', async () => {
+  const condition = { ts: 'data.credits <= 2', label: 'Two credits or fewer' }
+  const base = view()
+  const pdf = renderInstancePdf({
+    flowSlug: 'demo',
+    flowTitle: 'Course Overload',
+    instanceId: 'instance-1',
+    actor: 'reader-1',
+    step: 'request',
+    now: 1_700_000_009_000,
+    view: { ...base, tracker: [{ key: 'chair', state: 'skipped', condition }] },
+    timeline: [],
+  })
+  expect(await textOf(pdf)).toContain('Skipped when: Two credits or fewer')
+})
