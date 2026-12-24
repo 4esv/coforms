@@ -83,7 +83,7 @@ export interface State {
   readonly opened: readonly TaskName[]
   readonly file: ShownFile | undefined
   readonly theme: 'system' | 'light' | 'dark'
-  readonly notice: { readonly key: number; readonly text: string } | undefined
+  readonly notice: { readonly key: number; readonly text: string; readonly at: number } | undefined
 }
 
 /** What the page keeps beside the database, for the next visit. */
@@ -158,7 +158,17 @@ function post(message: ToWorker, transfer: Transferable[] = []): void {
 /** Say something that no screen of the product says. */
 export function notify(text: string): void {
   nextNotice += 1
-  set({ notice: { key: nextNotice, text } })
+  set({ notice: { key: nextNotice, text, at: performance.now() } })
+}
+
+/** The page that a notice was about is on its way for so long; then another page ends the notice. */
+const SAME_PAGE_MS = 2_500
+function moved(url: string): void {
+  const { notice } = state
+  if (notice === undefined) return
+  if (url.startsWith('/sign-in') || performance.now() - notice.at > SAME_PAGE_MS) {
+    set({ notice: undefined })
+  }
 }
 
 /* ---- the worker ---- */
@@ -500,6 +510,7 @@ function showed(id: PaneId, key: number): void {
 
 /** Act as another person on this device. */
 export function viewAs(id: PaneId, person: string, url = '/'): void {
+  set({ notice: undefined })
   load(id, url, person)
   record('push')
   keep()
@@ -684,6 +695,7 @@ function heard(pane: Pane, key: number, message: FromFrame): void {
   const { id } = pane
   if (message.type === 'url') {
     if (message.url === pane.url) return
+    moved(message.url)
     change(id, (each) => ({ ...each, url: message.url }))
     record(message.how)
     keep()

@@ -207,6 +207,12 @@ const waits = async (page) =>
       )
     )
   ).flat()
+/** Read the API as the person of the page. */
+const ask = (page, path) =>
+  page
+    .frames()
+    .findLast((frame) => frame.url().includes('app.html'))
+    .evaluate(async (address) => (await fetch(`/api/v1${address}`)).json(), path)
 const addressOf = (page) => page.evaluate(() => history.state?.main)
 const until = async (what, check) => {
   for (const end = Date.now() + 15_000; Date.now() < end; ) {
@@ -457,8 +463,16 @@ await step('missing answers on a phone', async () => {
     const main = product(page)
     await text(main, 'title', 'Sample trays for the soils laboratory')
     await main.locator('[data-field-row=title] input').first().press('Tab')
-    await page.waitForTimeout(1_500)
-    await main.locator('[data-submit]').click()
+    // The review of an unfinished draft, which its address opens.
+    const mine = () =>
+      ask(page, '/instances?state=draft&limit=50').then(({ items }) =>
+        items.find(({ subject }) => subject.includes('Sample trays'))
+      )
+    await until('the draft is on the server', async () => (await mine()) !== undefined)
+    const { id } = await mine()
+    await page.evaluate((to) => {
+      location.hash = to
+    }, `#/drafts/${id}/review`)
     await until('the review opens', async () => /review/.test(await addressOf(page)))
     await settled(page)
     const button = main.locator('[data-show-missing]')
@@ -583,16 +597,11 @@ async function rooms(options, at, scheme, wanted) {
   await ready(page)
   await live(page)
   await viewAs(page, 'eric.halvorsen@example.org')
-  const ask = (path) =>
-    page
-      .frames()
-      .findLast((frame) => frame.url().includes('app.html'))
-      .evaluate(async (address) => (await fetch(`/api/v1${address}`)).json(), path)
   const numberOf = async (subject) =>
-    (await ask(`/instances?q=${encodeURIComponent(subject)}&limit=2`)).items[0].number
-  const signed = await numberOf('Identity governance software subscription')
+    (await ask(page, `/instances?q=${encodeURIComponent(subject)}&limit=2`)).items[0].number
+  const signed = await numberOf('Privileged access platform, three years')
   const returned = await numberOf('Digital twins for aging highway bridges')
-  const everybody = await ask('/admin/users')
+  const everybody = await ask(page, '/admin/users')
   const diane = (everybody.items ?? everybody).find((each) => each.displayName === 'Diane Kaplan')
   const pages = {
     requests: '/requests',

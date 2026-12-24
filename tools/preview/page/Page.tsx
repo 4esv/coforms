@@ -22,7 +22,7 @@ function Workspace(): ReactNode {
   const toast = useToast()
   useEffect(() => {
     if (notice === undefined) return
-    toast({ body: notice.text, uniqueID: 'workspace', autoHideDuration: 7000 })
+    return toast({ body: notice.text, uniqueID: 'workspace', autoHideDuration: 7000 })
   }, [notice, toast])
   return (
     <div className={css.page}>
