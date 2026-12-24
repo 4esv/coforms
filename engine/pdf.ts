@@ -179,7 +179,8 @@ function writeSignatures(document: PDFKit.PDFDocument, input: InstancePdfInput):
       `Signed by ${signer === undefined ? signature.signer : `${signer} (${signature.signer})`}`
     )
     line(document, `Time: ${timestampText(signature.at)}`)
-    line(document, `Step: ${signature.step} Method: ${signature.method}`)
+    const outcome = signature.outcome === undefined ? '' : ` Outcome: ${signature.outcome}`
+    line(document, `Step: ${signature.step}${outcome} Method: ${signature.method}`)
     if (signature.hash !== undefined) line(document, `Hash: ${signature.hash.slice(0, 16)}`)
     line(document, `Check: ${checkText(signature)}`)
     document.moveDown(0.6)

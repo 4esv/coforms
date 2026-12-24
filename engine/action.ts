@@ -265,7 +265,8 @@ export function complete(
           definitionStep,
           checked.marks ?? {},
           actor,
-          context.signedAt ?? deps.clock()
+          context.signedAt ?? deps.clock(),
+          outcome
         )
   // A skip condition that gives no answer refuses the completion (#296).
   const routing = routeOrRefusal(context.definition, step, merged.values, outcome)

@@ -43,6 +43,8 @@ export type Signature = {
   readonly at: number
   readonly step: string
   readonly statement: string
+  /** The outcome that the person chose with it; absent for a submit. */
+  readonly outcome?: string
   readonly method: 'typed' | 'drawn'
   readonly name?: string
   readonly strokes?: Strokes
@@ -144,7 +146,8 @@ export function signMarks(
   step: FlowStep,
   marks: Values,
   signer: ActorId | undefined,
-  at: number
+  at: number,
+  outcome?: string
 ): Readonly<Record<string, Signature>> {
   const keys = Object.keys(marks)
   if (keys.length === 0) return {}
@@ -169,6 +172,7 @@ export function signMarks(
           at,
           step: step.key,
           statement: field.statement ?? field.label ?? step.key,
+          ...(outcome === undefined ? {} : { outcome }),
           ...mark,
           definitionVersion: instance.definitionVersion,
           covers,

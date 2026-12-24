@@ -598,6 +598,7 @@ export interface Signature {
   readonly name?: string
   readonly strokes?: SignatureStrokes
   readonly statement: string
+  readonly outcome?: string
   readonly definitionVersion: string
   readonly hash?: string
   readonly state: string
