@@ -175,7 +175,11 @@ export function HeldTable(props: {
           return {
             title:
               without === 'principal' ? (
-                entry.role.name
+                entry.role.key === CUSTOM_ROLE ? (
+                  'Other access'
+                ) : (
+                  entry.role.name
+                )
               ) : (
                 <PrincipalName principal={entry.principal} />
               ),

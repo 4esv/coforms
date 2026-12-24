@@ -34,7 +34,7 @@ import { ActionDialog } from '../../ui/dialogs.js'
 import { PlusIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, Page, PageHeader, TextSkeleton } from '../../ui/page.js'
 import { None, When } from '../../ui/status.js'
-import { type DataColumn, pixel, proportional } from '../../ui/table.js'
+import { type DataColumn, pixel, proportional, usePhone } from '../../ui/table.js'
 import { AssignRole } from '../access/AssignRole.js'
 import { HeldTable } from '../access/HeldTable.js'
 import { History } from '../people/History.js'
@@ -111,6 +111,7 @@ function SetRecord(props: {
   const { principal, members, directory } = props
   const { can } = useSession()
   const [search, change] = useSearch()
+  const phone = usePhone()
   const admin = can('org.grants')
   const isTeam = principal.kind === 'team'
   const mayChange = isTeam && can('org.teams')
@@ -231,10 +232,10 @@ function SetRecord(props: {
       ]}
       actions={
         <>
-          {admin ? (
+          {admin && !(phone && tab !== 'access') ? (
             <Button label="Assign role" size="sm" onClick={() => setAsking('role')} />
           ) : null}
-          {mayChange ? addPeople : null}
+          {mayChange && !(phone && tab === 'access') ? addPeople : null}
         </>
       }
       {...(admin
