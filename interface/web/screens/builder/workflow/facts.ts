@@ -1,0 +1,209 @@
+// WF-1, WF-2, AS-1, AS-3, AS-7, SE-3, SE-4: what the workflow says about one
+// step in words: who acts, how many must decide, when it is due, and where
+// each outcome leads. Pure: the names come from the caller (I6), and nothing
+// here decides what the engine will do (A9).
+
+import { stepName } from '../../../../app/builder/edits.js'
+import {
+  type BuilderModel,
+  type BuilderStep,
+  positiveMinutes,
+  splitList,
+  type Transition,
+  treeOf,
+} from '../../../../app/builder/model.js'
+import {
+  conditionWords,
+  count,
+  type fieldWords,
+  humanize,
+  outcomeVerb,
+} from '../../../lib/words.js'
+
+export type TargetWords = (target: string) => string
+export type LabelledFields = ReturnType<typeof fieldWords>
+
+/** The outcome with which the person who decides names the earlier step (WF-3). */
+export const SEND_BACK = 'send_back'
+
+/** A list in a sentence: "A", "A and B", "A, B and C". */
+export function listed(words: readonly string[], join = 'and'): string {
+  if (words.length < 2) return words[0] ?? ''
+  return `${words.slice(0, -1).join(', ')} ${join} ${words.at(-1)}`
+}
+
+export type TimeUnit = 'minutes' | 'hours' | 'days'
+const UNITS: Readonly<Record<TimeUnit, number>> = { minutes: 1, hours: 60, days: 1440 }
+
+/** The largest unit that says a length of time without a fraction. */
+export function unitOf(minutes: number | undefined): TimeUnit {
+  if (minutes === undefined || minutes % UNITS.days === 0) return 'days'
+  return minutes % UNITS.hours === 0 ? 'hours' : 'minutes'
+}
+export const inUnit = (minutes: number, unit: TimeUnit): number => minutes / UNITS[unit]
+export const minutesFrom = (value: number, unit: TimeUnit): number =>
+  Math.max(1, Math.round(value * UNITS[unit]))
+
+/** "5 days", "4 hours", "90 minutes". */
+export function lengthOf(minutes: number): string {
+  const unit = unitOf(minutes)
+  return count(inUnit(minutes, unit), unit.slice(0, -1))
+}
+
+export const targetsOf = (step: BuilderStep): readonly string[] =>
+  step.targets.map((target) => target.trim()).filter((target) => target !== '')
+
+/** Who acts on a step. The first step belongs to whoever makes the request. */
+export function whoWords(step: BuilderStep, index: number, words: TargetWords): string {
+  if (index === 0) return 'Filled in by the requester'
+  const targets = targetsOf(step)
+  return targets.length === 0 ? 'No assignee' : listed(targets.map(words), 'or')
+}
+
+/** Whether a target can stand for more than one person. */
+export const isMany = (target: string): boolean => /^(group|team):/.test(target)
+
+/** How many must decide before the step is over (AS-7). */
+export function decisionWords(step: BuilderStep): string {
+  if (step.completion === 'all') return 'Everyone must approve'
+  const needed = positiveMinutes(step.completion)
+  if (needed !== undefined)
+    return needed === 1 ? 'One approval is needed' : `${needed} approvals are needed`
+  const targets = targetsOf(step)
+  return targets.length > 1 || targets.some(isMany)
+    ? 'The first person to claim it decides'
+    : 'One person decides'
+}
+
+/** When a step is due and what happens until then; undefined without a time. */
+export function timeWords(step: BuilderStep): string | undefined {
+  const due = positiveMinutes(step.deadlineMinutes)
+  const every = positiveMinutes(step.reminderMinutes)
+  const parts = [
+    ...(due === undefined ? [] : [`Due in ${lengthOf(due)}`]),
+    ...(every === undefined
+      ? []
+      : [`${due === undefined ? 'R' : 'r'}eminder every ${lengthOf(every)}`]),
+  ]
+  return parts.length === 0 ? undefined : parts.join(', ')
+}
+
+/** Who is added when a step is late (SE-4). */
+export function escalationWords(step: BuilderStep, words: TargetWords): string | undefined {
+  const targets = splitList(step.escalationTargets)
+  if (targets.length === 0) return undefined
+  return `Late: ${listed(targets.map(words))} ${targets.length === 1 ? 'is' : 'are'} added`
+}
+
+/** Where one outcome leads (WF-2, ADR 0018). */
+export type Way =
+  | { readonly kind: 'next'; readonly to: string | undefined }
+  | { readonly kind: 'forward'; readonly to: string }
+  | { readonly kind: 'back'; readonly to: string }
+  /** The person who decides names the earlier step. */
+  | { readonly kind: 'any-earlier' }
+  | { readonly kind: 'end'; readonly result: string }
+  /** It names a step that the form does not have. */
+  | { readonly kind: 'lost'; readonly to: string }
+
+export interface OutcomeFacts {
+  readonly outcome: string
+  readonly label: string
+  readonly way: Way
+  /** Whether the person must write why. A return always asks. */
+  readonly comment: boolean
+}
+
+export function wayOf(model: BuilderModel, index: number, outcome: string): Way {
+  const step = model.steps[index]
+  if (outcome === SEND_BACK) return { kind: 'any-earlier' }
+  const next = model.steps[index + 1]?.key
+  const way: Transition | undefined = step?.transitions[outcome]
+  if (way?.end !== undefined) return { kind: 'end', result: way.end }
+  if (way?.to === undefined || way.to === next) return { kind: 'next', to: next }
+  const at = model.steps.findIndex((entry) => entry.key === way.to)
+  if (at === -1) return { kind: 'lost', to: way.to }
+  return { kind: at < index ? 'back' : 'forward', to: way.to }
+}
+
+export function outcomesOf(model: BuilderModel, index: number): readonly OutcomeFacts[] {
+  const step = model.steps[index]
+  if (step === undefined) return []
+  return splitList(step.outcomes).map((outcome) => {
+    const way = wayOf(model, index, outcome)
+    return {
+      outcome,
+      label: outcomeVerb(outcome),
+      way,
+      comment:
+        way.kind === 'back' ||
+        way.kind === 'any-earlier' ||
+        step.transitions[outcome]?.comment === 'required',
+    }
+  })
+}
+
+const RESULTS: Readonly<Record<string, string>> = { rejected: 'Rejected', approved: 'Approved' }
+/** The result of an end as every list shows it. */
+export const resultWords = (result: string): string => RESULTS[result] ?? humanize(result)
+
+/** The destination of an outcome in words: "Finance approval", "Ends as Rejected". */
+export function wayWords(model: BuilderModel, way: Way): string {
+  switch (way.kind) {
+    case 'end':
+      return `Ends as ${resultWords(way.result)}`
+    case 'any-earlier':
+      return 'Back to an earlier step'
+    case 'lost':
+      return 'A step that is not there'
+    case 'next':
+      if (way.to === undefined) return 'Completed'
+      break
+  }
+  const step = model.steps.find((entry) => entry.key === way.to)
+  const name = step === undefined ? humanize(way.to ?? '') : stepName(step)
+  return way.kind === 'back' ? `Back to ${name}` : name
+}
+
+/** The condition that passes a step, as a sentence without its first word: "Total is at most 10,000". */
+export function skipWords(step: BuilderStep, fields: LabelledFields): string | undefined {
+  return step.skipWhen === undefined ? undefined : conditionWords(treeOf(step.skipWhen), fields)
+}
+
+/** The connector operations of a step, which the model keeps as it read them (SE-7). */
+export function callsOf(
+  step: BuilderStep
+): readonly { readonly operation: string; readonly outcomes: readonly string[] }[] {
+  const calls = step.raw?.calls
+  if (!Array.isArray(calls)) return []
+  return calls.flatMap((call: unknown) => {
+    const { operation, outcomes } = (call ?? {}) as Record<string, unknown>
+    if (typeof operation !== 'string') return []
+    return [{ operation, outcomes: Array.isArray(outcomes) ? outcomes.map(String) : [] }]
+  })
+}
+
+/** Everything about a step in one sentence, for a screen reader and a tooltip. */
+export function describeStep(
+  model: BuilderModel,
+  index: number,
+  words: TargetWords,
+  fields: LabelledFields
+): string {
+  const step = model.steps[index]
+  if (step === undefined) return ''
+  const skip = skipWords(step, fields)
+  const late = escalationWords(step, words)
+  const time = timeWords(step)
+  return [
+    `Step ${index + 1}, ${stepName(step)}`,
+    whoWords(step, index, words),
+    ...(index === 0 ? [] : [decisionWords(step)]),
+    ...(time === undefined ? [] : [time]),
+    ...(late === undefined ? [] : [late]),
+    ...(skip === undefined ? [] : [`Skipped when ${skip}`]),
+    ...(index === 0
+      ? []
+      : outcomesOf(model, index).map((entry) => `${entry.label}: ${wayWords(model, entry.way)}`)),
+  ].join('. ')
+}

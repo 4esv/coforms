@@ -1,0 +1,131 @@
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.lead {
+  font-weight: var(--font-weight-medium);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-inline-size: 0;
+}
+
+/* A group inside another one: one line at its side, never a box in a box. */
+.group:not([data-depth="0"]) {
+  padding-inline-start: var(--spacing-3);
+  border-inline-start: 2px solid var(--color-border-emphasized);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1.2fr) auto;
+  gap: var(--spacing-2);
+  align-items: start;
+}
+
+.row[data-kept] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-inline-start: var(--spacing-3);
+  background: var(--color-background-muted);
+  border-radius: var(--radius-element);
+}
+
+.add {
+  display: flex;
+  gap: var(--spacing-1);
+}
+
+.sentence {
+  margin: 0;
+  padding: var(--spacing-3);
+  background: var(--color-background-muted);
+  border-radius: var(--radius-element);
+  overflow-wrap: anywhere;
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.source textarea {
+  font-family: var(--font-family-code);
+  font-size: var(--text-code-size);
+  line-height: 1.6;
+}
+
+.keys summary {
+  cursor: pointer;
+  color: var(--color-text-secondary);
+}
+
+.keys ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--spacing-1) var(--spacing-4);
+  margin: var(--spacing-2) 0 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 160px;
+  overflow: auto;
+}
+
+.keys li {
+  display: flex;
+  gap: var(--spacing-2);
+  min-inline-size: 0;
+}
+
+.keys li span {
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width < 768px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .row > :nth-child(3) {
+    grid-column: 1;
+  }
+
+  .row > :last-child {
+    grid-area: 1 / 2;
+  }
+
+  .row[data-kept] > :last-child {
+    grid-area: auto;
+  }
+}

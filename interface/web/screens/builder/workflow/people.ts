@@ -1,0 +1,84 @@
+// AS-1, AS-4, AC-1: who stands behind the targets of a workflow today, who may
+// submit, and which outcomes the people of a step have not been given yet. All
+// of it is what the reads say; a read that this person may not make says nothing.
+
+import { useMemo } from 'react'
+import { grantOutcome, missingGrants, type OutcomeGrant } from '../../../../app/builder/grants.js'
+import { startersOf } from '../../../../app/builder/model.js'
+import { type Grant, listGroups, readFlowGrants } from '../../../../client/client.js'
+import { invalidate, useQuery } from '../../../lib/query.js'
+import { useSession } from '../../../lib/session.js'
+import { outcomeVerb } from '../../../lib/words.js'
+import type { Builder } from '../state/builder.js'
+import { listed } from './facts.js'
+import type { People } from './problems.js'
+
+export interface WorkflowPeople extends People {
+  /** Who may submit, in words; undefined when this person may not read the access of the form. */
+  readonly starters: string | undefined
+  readonly starterIds: readonly string[]
+  readonly grants: readonly Grant[] | undefined
+  /** The outcomes of the draft that nobody has given the people of its steps. */
+  readonly missing: readonly OutcomeGrant[]
+  readonly give: (grants: readonly OutcomeGrant[]) => Promise<void>
+}
+
+export function useWorkflowPeople(builder: Builder): WorkflowPeople {
+  const { can, me } = useSession()
+  const { slug, may, members, model, targetWords } = builder
+  const groups = useQuery(can('org.grants') ? ['groups'] : null, listGroups, { staleMs: 300_000 })
+  const grants = useQuery(may.grant || may.build ? ['forms', slug, 'grants'] : null, () =>
+    readFlowGrants(slug)
+  )
+  return useMemo(() => {
+    const inGroups = new Map(
+      (groups.data ?? []).map((group) => [`group:${group.id}`, group.members.map((m) => m.id)])
+    )
+    const starterIds = grants.data === undefined ? [] : startersOf(grants.data, slug)
+    const names = starterIds.map((id) =>
+      targetWords(/^(user|group|team):/.test(id) ? id : `user:${id}`)
+    )
+    return {
+      words: targetWords,
+      membersOf: (target) => inGroups.get(target) ?? members.get(target),
+      starterIds,
+      starters:
+        grants.data === undefined
+          ? undefined
+          : names.length === 0
+            ? 'nobody yet'
+            : names.length > 3
+              ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+              : listed(names),
+      grants: grants.data,
+      missing:
+        grants.data === undefined
+          ? []
+          : missingGrants(model, grants.data, slug, starterIds, me.id).filter(
+              // The first step is submitted by whoever may start the form.
+              (entry) => entry.target !== 'starter'
+            ),
+      give: async (wanted) => {
+        for (const grant of wanted) {
+          await grantOutcome({ slug, actor: me.id, clock: Date.now }, grant)
+        }
+        invalidate('forms', slug, 'grants')
+      },
+    }
+  }, [groups.data, grants.data, members, model, slug, targetWords, me.id])
+}
+
+/** Missing permissions in words, by step: "Priya Natarajan: Approve, Reject". */
+export function missingWords(
+  missing: readonly OutcomeGrant[],
+  words: (target: string) => string
+): readonly string[] {
+  const byTarget = new Map<string, string[]>()
+  for (const grant of missing) {
+    const held = byTarget.get(grant.target) ?? []
+    const verb = outcomeVerb(grant.outcome)
+    if (!held.includes(verb)) held.push(verb)
+    byTarget.set(grant.target, held)
+  }
+  return [...byTarget].map(([target, verbs]) => `${words(target)}: ${listed(verbs)}`)
+}
