@@ -72,7 +72,7 @@ export function newRequestScreen(page: Page, origin: string) {
     rowsTotal: page.locator('[data-rows-total]'),
     attach: async (field: string, paper: Paper) => {
       const chooser = page.waitForEvent('filechooser')
-      await row(field).locator('button:visible').first().click()
+      await row(field).getByText('Choose file').click()
       await (await chooser).setFiles({ ...paper })
       await row(field).locator('[data-file-state="held"]').waitFor({ timeout: SHOWS })
     },

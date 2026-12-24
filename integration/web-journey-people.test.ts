@@ -32,7 +32,7 @@ const DISCLOSURE = 'Equity in a catalyst start-up'
 test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is told so', async () => {
   await open().journey('C', async ({ origin, enter, act }) => {
     const members = await Promise.all(
-      ['Helen Marchetti', 'William Achterberg', 'Joel Abernathy'].map((name) => enter(name))
+      ['Helen Marchetti', 'Vivian Osborne', 'Joel Abernathy'].map((name) => enter(name))
     )
     const seats = members.map((member) => ({
       member,
