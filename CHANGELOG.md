@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- A field that another answer makes required says so under its label (FM-2).
 - A step is called by what is done there, so the history, the bell and the emails say "Diane Kaplan approved this (Manager approval)" and never name a step as the thing approved or a place (VT-11).
 - A `repeating` field takes a `currency` for the prices and values in its rows, so a table without an amount beside it shows them with one (FM-1, ADR 0033).
 - The audit log names a decision by its outcome: "Approved", "Rejected", "Signed and approved", as the page, the search and the CSV file. A claim that the page made together with a decision is no row of its own in the page. A directory that lists the groups of a person in another order writes no change of their profile (AC-6, A8, ID-5, ADR 0030).

@@ -156,6 +156,8 @@ export function defaultsOf(definition: Json, stepKey: string, supplied?: unknown
   return { ...Object.fromEntries(own), ...(isRecord(supplied) ? (supplied as Values) : {}) }
 }
 
+const BY_ANSWER = 'Required because of your other answers.'
+
 /** The form of a step with these answers. */
 export function formState(
   definition: Json | undefined,
@@ -180,6 +182,13 @@ export function formState(
         .map((field) => String(field.key))
     )
   )
+  // A field that stood there and is required now says so. One that an answer brought says it by coming.
+  const comes = new Set(
+    records(step?.rules)
+      .filter((rule) => ['show', 'hide', 'skip'].includes(String(rule.effect)))
+      .flatMap((rule) => strings(rule.targets) ?? [])
+  )
+  const asked = new Set<string>()
   const skipped = new Set<string>()
   const hiddenSections = new Set<string>()
   const collapsed = new Set(
@@ -196,8 +205,10 @@ export function formState(
         else if (rule.effect === 'collapse') collapsed.add(section)
       } else if (rule.effect === 'show') visible.add(target)
       else if (rule.effect === 'hide') visible.delete(target)
-      else if (rule.effect === 'require') required.add(target)
-      else if (rule.effect === 'lock') editable.delete(target)
+      else if (rule.effect === 'require') {
+        if (!required.has(target) && !comes.has(target)) asked.add(target)
+        required.add(target)
+      } else if (rule.effect === 'lock') editable.delete(target)
       else if (rule.effect === 'skip') skipped.add(target)
     }
   }
@@ -235,7 +246,13 @@ export function formState(
         key: section.key,
         title: section.key === '' ? '' : (labels.get(section.key) ?? humanize(section.key)),
         collapsed: folded.has(section.key),
-        fields: section.fields.map(priced),
+        fields: section.fields
+          .map(priced)
+          .map((field) =>
+            asked.has(field.key) && field.editable
+              ? { ...field, help: [field.help, BY_ANSWER].filter(Boolean).join(' ') }
+              : field
+          ),
         count: asks.length,
         answered: asks.filter(isAnswered).length,
         missing: asks

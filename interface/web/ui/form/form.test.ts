@@ -34,6 +34,12 @@ test('FM-2 a rule hides, shows and requires while the answers change', () => {
     expect.arrayContaining(['country', 'carries_equipment', 'itinerary'])
   )
   expect(abroad.missing).toContain('country')
+  const help = (state: typeof abroad, key: string) =>
+    state.fields.find((field) => field.key === key)?.help ?? ''
+  const says = /Required because of your other answers\.$/
+  expect(help(abroad, 'itinerary'), 'it stood there and is required now').toMatch(says)
+  expect(help(home, 'itinerary')).not.toMatch(says)
+  expect(help(abroad, 'country'), 'it came with the answer').not.toMatch(says)
 })
 
 test('a hidden field is never missing, and an empty form counts what it asks', () => {
