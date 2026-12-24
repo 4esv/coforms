@@ -156,15 +156,9 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
       : null
   // A reader who may decide at once needs no claim, but may take the task now
   // and decide later (AS-2).
-  if (direct) {
-    form.form.prepend(
-      h(
-        'p',
-        { class: 'claim-line small muted' },
-        'Deciding later? Tell the others it is yours.',
-        claim
-      )
-    )
+  if (direct && claim !== null) {
+    claim.title = 'Take it now and decide later'
+    form.form.prepend(h('div', { class: 'claim-line' }, claim))
   } else if (claim !== null) bar.push(claim)
   // How many outcomes the read offers the holder (AC-4, S11): the scopes
   // decide, so a reviewer with only send back counts none.
