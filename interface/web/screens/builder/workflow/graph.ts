@@ -268,14 +268,35 @@ export function layout(model: BuilderModel, factsOf: (index: number) => number):
     tracks[track]?.push({ top: span.top, bottom: span.bottom })
     const at = trackX(track)
     const { run } = span
-    const steps = [...new Set([...run.from, ...run.to].map((place) => place.step))]
-    // The trunk, then one branch for each row and each step.
-    edges.push({
-      id: `${run.id} trunk`,
-      kind: run.kind,
-      path: `M${at} ${span.top}L${at} ${span.bottom}`,
-      steps,
-      arrow: false,
+    const order = (key: string): number => nodes.findIndex((node) => node.key === key)
+    const leads = (from: string, to: string): boolean =>
+      run.kind === 'back' ? order(to) < order(from) : order(to) > order(from)
+    // The trunk in parts, so that only the part that an outcome runs along
+    // stands out with its step.
+    const reach = run.from.map((from) => {
+      const ends = run.to
+        .filter((to) => to.step !== from.step && leads(from.step, to.step))
+        .map((to) => to.y)
+      return {
+        step: from.step,
+        top: Math.min(from.y, ...ends),
+        bottom: Math.max(from.y, ...ends),
+      }
+    })
+    const cuts = [...new Set([...run.from, ...run.to].map((place) => place.y))].sort(
+      (a, b) => a - b
+    )
+    cuts.slice(1).forEach((bottom, index) => {
+      const top = cuts[index] ?? bottom
+      edges.push({
+        id: `${run.id} trunk ${index}`,
+        kind: run.kind,
+        path: `M${at} ${top}L${at} ${bottom}`,
+        steps: reach
+          .filter((entry) => entry.top <= top && entry.bottom >= bottom)
+          .map((entry) => entry.step),
+        arrow: false,
+      })
     })
     for (const from of run.from) {
       edges.push({
@@ -291,7 +312,10 @@ export function layout(model: BuilderModel, factsOf: (index: number) => number):
         id: `${run.id} to ${to.step}`,
         kind: run.kind,
         path: `M${at} ${to.y}L${right} ${to.y}`,
-        steps,
+        steps: [
+          to.step,
+          ...run.from.map((from) => from.step).filter((step) => leads(step, to.step)),
+        ],
         arrow: true,
       })
     }

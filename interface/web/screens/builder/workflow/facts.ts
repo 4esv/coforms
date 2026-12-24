@@ -3,7 +3,7 @@
 // each outcome leads. Pure: the names come from the caller (I6), and nothing
 // here decides what the engine will do (A9).
 
-import { stepName } from '../../../../app/builder/edits.js'
+import { outcomeLabel, stepName } from '../../../../app/builder/edits.js'
 import {
   type BuilderModel,
   type BuilderStep,
@@ -50,6 +50,19 @@ export function lengthOf(minutes: number): string {
   return count(inUnit(minutes, unit), unit.slice(0, -1))
 }
 
+/** "day", "3 days": what stands after "every". */
+export function everyOf(minutes: number): string {
+  const words = lengthOf(minutes)
+  return words.startsWith('1 ') ? words.slice(2) : words
+}
+
+/** A name inside a sentence: the reader is "you" there. */
+export const inside = (name: string): string => (name === 'You' ? 'you' : name)
+
+/** What people read for an outcome of a step (ADR 0032). */
+export const labelOfOutcome = (step: BuilderStep | undefined, outcome: string): string =>
+  (step === undefined ? undefined : outcomeLabel(step, outcome)) ?? outcomeVerb(outcome)
+
 export const targetsOf = (step: BuilderStep): readonly string[] =>
   step.targets.map((target) => target.trim()).filter((target) => target !== '')
 
@@ -83,7 +96,7 @@ export function timeWords(step: BuilderStep): string | undefined {
     ...(due === undefined ? [] : [`Due in ${lengthOf(due)}`]),
     ...(every === undefined
       ? []
-      : [`${due === undefined ? 'R' : 'r'}eminder every ${lengthOf(every)}`]),
+      : [`${due === undefined ? 'R' : 'r'}eminder every ${everyOf(every)}`]),
   ]
   return parts.length === 0 ? undefined : parts.join(', ')
 }
@@ -92,7 +105,7 @@ export function timeWords(step: BuilderStep): string | undefined {
 export function escalationWords(step: BuilderStep, words: TargetWords): string | undefined {
   const targets = splitList(step.escalationTargets)
   if (targets.length === 0) return undefined
-  return `Late: ${listed(targets.map(words))} ${targets.length === 1 ? 'is' : 'are'} added`
+  return `When late, adds ${listed(targets.map((target) => inside(words(target))))}`
 }
 
 /** Where one outcome leads (WF-2, ADR 0018). */
@@ -135,7 +148,7 @@ export function outcomesOf(model: BuilderModel, index: number): readonly Outcome
     const way = wayOf(model, index, outcome)
     return {
       outcome,
-      label: outcomeVerb(outcome),
+      label: labelOfOutcome(step, outcome),
       way,
       comment:
         way.kind === 'back' ||
@@ -169,7 +182,13 @@ export function wayWords(model: BuilderModel, way: Way): string {
 
 /** The condition that passes a step, as a sentence without its first word: "Total is at most 10,000". */
 export function skipWords(step: BuilderStep, fields: LabelledFields): string | undefined {
-  return step.skipWhen === undefined ? undefined : conditionWords(treeOf(step.skipWhen), fields)
+  const { skipWhen } = step
+  if (skipWhen === undefined) return undefined
+  // A source without words of its own says at least that it is one.
+  if (skipWhen.kind === 'json' && !skipWhen.text.includes('"label"')) {
+    return 'its TypeScript condition is true'
+  }
+  return conditionWords(treeOf(skipWhen), fields)
 }
 
 /** The connector operations of a step, which the model keeps as it read them (SE-7). */

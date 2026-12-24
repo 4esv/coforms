@@ -5,12 +5,19 @@
 
 import { stepName, wordsOf } from '../../../../app/builder/edits.js'
 import { split } from '../../../../app/builder/merge.js'
-import { type BuilderModel, isBuilderControl, readModel } from '../../../../app/builder/model.js'
+import {
+  type BuilderModel,
+  isBuilderControl,
+  readModel,
+  splitList,
+} from '../../../../app/builder/model.js'
 import type { AttributedChange } from '../../../../client/client.js'
-import { conditionWords, fieldWords, outcomeVerb } from '../../../lib/words.js'
+import { conditionWords, fieldWords } from '../../../lib/words.js'
 import { CONTROL_NAMES } from '../state/controls.js'
 import {
   decisionWords,
+  everyOf,
+  labelOfOutcome,
   lengthOf,
   listed,
   type TargetWords,
@@ -237,6 +244,21 @@ function ofField(
         ? { ...base, words: `${label} also offers ${quoted(option)}` }
         : { ...base, words: `The options of ${label} have another order` }
     }
+    case 'help':
+      return {
+        ...base,
+        words: `The help text of ${label} changed`,
+        before: value(change.before),
+        after: value(change.after),
+      }
+    case 'currency':
+      return {
+        ...base,
+        words:
+          change.after === undefined
+            ? `${label} has no currency`
+            : `${label} is in ${value(change.after)}`,
+      }
     case 'statement':
       return {
         ...base,
@@ -300,14 +322,14 @@ function ofStep(
       if (/\bremoved\b/.test(change.message)) {
         return {
           ...base,
-          words: `${name} no longer offers ${quoted(outcomeVerb(outcome))}`,
+          words: `${name} no longer offers ${quoted(labelOfOutcome(step ?? held, outcome))}`,
           breaks: 'Systems that choose this outcome are refused.',
         }
       }
       return /\badded\b/.test(change.message)
         ? {
             ...base,
-            words: `${name} also offers ${quoted(outcomeVerb(outcome))}: ${wayWords(now.model, wayOf(now.model, index, outcome)).toLowerCase()}`,
+            words: `${name} also offers ${quoted(labelOfOutcome(step ?? held, outcome))}: ${wayWords(now.model, wayOf(now.model, index, outcome)).toLowerCase()}`,
           }
         : { ...base, words: `The outcomes of ${name} have another order` }
     }
@@ -315,7 +337,7 @@ function ofStep(
       const at = old.model.steps.indexOf(held)
       const to = wayWords(now.model, wayOf(now.model, index, detail ?? ''))
       const from = wayWords(old.model, wayOf(old.model, at, detail ?? ''))
-      const verb = quoted(outcomeVerb(detail ?? ''))
+      const verb = quoted(labelOfOutcome(step, detail ?? ''))
       if (to === from) {
         const asks = step.transitions[detail ?? '']?.comment === 'required'
         return {
@@ -361,7 +383,7 @@ function ofStep(
         words:
           step.reminderMinutes === ''
             ? `${name} sends no reminder any more`
-            : `${name} now sends a reminder every ${minutes(step.reminderMinutes)}`,
+            : `${name} now sends a reminder every ${everyOf(Number(step.reminderMinutes))}`,
         before: minutes(held.reminderMinutes),
         after: minutes(step.reminderMinutes),
       }
@@ -373,7 +395,7 @@ function ofStep(
         words:
           step.escalationTargets === ''
             ? `Nobody is added any more when ${name} is late`
-            : `When ${name} is late, ${late(step.escalationTargets)} ${step.escalationTargets.includes(',') ? 'are' : 'is'} added`,
+            : `When ${name} is late, it also goes to ${late(step.escalationTargets)}`,
         before: late(held.escalationTargets),
         after: late(step.escalationTargets),
       }
@@ -384,6 +406,15 @@ function ofStep(
         ...base,
         key: `${key} takeover`,
         words: `${name}: ${TAKEOVER[step.takeover] ?? 'take over changed'}`,
+      }
+    case 'label':
+      return { ...base, words: `${quoted(stepName(held))} is now called ${quoted(name)}` }
+    case 'outcomeLabels':
+      return {
+        ...base,
+        words: `Outcomes of ${name} have other names`,
+        before: listed(splitList(held.outcomes).map((outcome) => labelOfOutcome(held, outcome))),
+        after: listed(splitList(step.outcomes).map((outcome) => labelOfOutcome(step, outcome))),
       }
     case 'calls':
       return { ...base, words: `The connection calls of ${name} changed` }

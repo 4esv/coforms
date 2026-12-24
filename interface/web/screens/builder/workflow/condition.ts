@@ -234,7 +234,10 @@ export function toTypeScript(condition: Condition): string {
 /** The message of a refused save when it is about TypeScript, without the words around it. */
 export function sourceProblem(reason: string): string | undefined {
   if (!/rule|TypeScript|syntax|expected|unexpected/i.test(reason)) return undefined
-  return reason.replace(/^the definition is not valid:\s*/i, '')
+  const said = reason
+    .replace(/^the definition is not valid:\s*/i, '')
+    .replace(/^the skip condition of step [^:]+:\s*/i, '')
+  return said.charAt(0).toUpperCase() + said.slice(1)
 }
 
 export const isCompare = (op: string): op is CompareOp =>

@@ -15,7 +15,7 @@ import { type DryRunResult, dryRunFlow, readFlow } from '../../../../client/clie
 import { problemOf } from '../../../lib/errors.js'
 import { useQuery } from '../../../lib/query.js'
 import { useSession } from '../../../lib/session.js'
-import { fieldWords, outcomeVerb } from '../../../lib/words.js'
+import { fieldWords } from '../../../lib/words.js'
 import { PersonField } from '../../../ui/fields.js'
 import {
   Field,
@@ -29,14 +29,15 @@ import { EmptyState, TextSkeleton } from '../../../ui/page.js'
 import { usePhone } from '../../../ui/table.js'
 import { Split } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
-import { listed, whoWords } from '../workflow/facts.js'
+import { labelOfOutcome, listed, whoWords } from '../workflow/facts.js'
+import { useWorkflowPeople } from '../workflow/people.js'
 import { Result } from './Result.js'
 import { dataOf, routeFields, withExamples } from './run.js'
 import css from './test.module.css'
 
 const DAY = 1440
 const LATER: readonly { readonly value: string; readonly label: string }[] = [
-  { value: '0', label: 'At the moment it is submitted' },
+  { value: '0', label: 'When it is submitted' },
   { value: String(DAY), label: '1 day later' },
   { value: String(3 * DAY), label: '3 days later' },
   { value: String(5 * DAY), label: '5 days later' },
@@ -187,7 +188,7 @@ export default function TestTab(): ReactNode {
         </fieldset>
       )}
       <Selector
-        label="Look at it"
+        label="Clock of the test"
         value={later}
         options={[...LATER]}
         onChange={(value: string | null) => {
@@ -223,7 +224,7 @@ export default function TestTab(): ReactNode {
         {failed === undefined ? null : (
           <Banner status="error" container="section" title={`The test did not run: ${failed}`} />
         )}
-        <div className={css.region}>
+        <div className={css.region} data-view={view}>
           {phone && view === 'form' ? settings : null}
           {definition === undefined || model === undefined ? (
             published.problem === undefined ? (
@@ -278,7 +279,7 @@ function Preview(props: {
   readonly onFill: () => void
   readonly onClear: () => void
 }): ReactNode {
-  const { targetWords } = useBuilder()
+  const { words: targetWords } = useWorkflowPeople(useBuilder())
   const { definition, model, values } = props
   const [key, setKey] = useState(model.steps[0]?.key ?? '')
   const [width, setWidth] = useState('desktop')
@@ -290,7 +291,10 @@ function Preview(props: {
   const step = model.steps[index]
   if (step === undefined) return null
   const state = formState(definition, step.key, values, { me: props.me })
-  const outcomes = index === 0 ? ['Submit'] : splitList(step.outcomes).map(outcomeVerb)
+  const outcomes =
+    index === 0
+      ? ['Submit']
+      : splitList(step.outcomes).map((outcome) => labelOfOutcome(step, outcome))
   return (
     <div className={css.preview} data-preview={step.key}>
       <div className={css.previewBar}>
@@ -318,7 +322,9 @@ function Preview(props: {
         </span>
       </div>
       <section className={css.sheet} data-width={width} aria-label={`${stepName(step)}, a preview`}>
-        <h2>{stepName(step)}</h2>
+        <p className={css.sheetStep}>
+          Step {index + 1}: {stepName(step)}
+        </p>
         {state.fields.length === 0 ? (
           <p className={css.quiet}>
             This step shows no fields. The assignee sees only what they can choose.

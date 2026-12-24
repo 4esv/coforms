@@ -23,8 +23,9 @@ import css from './publish.module.css'
 
 export default function PublishDialog({ onClose }: { readonly onClose: () => void }): ReactNode {
   const builder = useBuilder()
-  const { slug, publishedVersion, definition, model, may, nameOf, targetWords } = builder
+  const { slug, publishedVersion, definition, model, may, nameOf } = builder
   const people = useWorkflowPeople(builder)
+  const targetWords = people.words
   const next = (publishedVersion ?? 0) + 1
   const [starter, setStarter] = useState<string | undefined>(undefined)
   const [give, setGive] = useState(true)
@@ -49,7 +50,7 @@ export default function PublishDialog({ onClose }: { readonly onClose: () => voi
       const list = await listInstances(
         slug,
         undefined,
-        'waiting,in-progress',
+        'waiting',
         undefined,
         undefined,
         undefined,
@@ -202,12 +203,18 @@ export default function PublishDialog({ onClose }: { readonly onClose: () => voi
               <p>It can be submitted by {people.starters}.</p>
             )}
             {missing.length === 0 ? null : may.grant ? (
-              <CheckboxInput
-                label="Give the assignees permission to decide"
-                description={missingWords(missing, targetWords).join('. ')}
-                value={give}
-                onChange={(on) => setGive(on)}
-              />
+              <div className={css.give}>
+                <CheckboxInput
+                  label="Give these people permission to decide"
+                  value={give}
+                  onChange={(on) => setGive(on)}
+                />
+                <ul className={css.plain}>
+                  {missingWords(missing, targetWords).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
             ) : (
               <Banner
                 status="warning"

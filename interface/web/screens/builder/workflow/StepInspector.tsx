@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import {
   copyStep,
   fieldName,
+  labelOutcome,
   moveStep,
   outcomeFrom,
   removeOutcome,
@@ -39,7 +40,7 @@ import {
   positiveMinutes,
   splitList,
 } from '../../../../app/builder/model.js'
-import { count, outcomeVerb, refuses } from '../../../lib/words.js'
+import { count, refuses } from '../../../lib/words.js'
 import { PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
@@ -48,8 +49,10 @@ import { ConditionDialog } from './ConditionDialog.js'
 import { readableFields, sourceProblem } from './condition.js'
 import {
   callsOf,
+  inside,
   inUnit,
   type LabelledFields,
+  labelOfOutcome,
   listed,
   minutesFrom,
   outcomesOf,
@@ -126,8 +129,8 @@ export function StepInspector(props: InspectorProps): ReactNode {
             {props.missing.length === 0 ? null : (
               <Banner
                 status="warning"
-                title={`${listed(props.missing)} not allowed yet`}
-                description="The assignees need the permission to choose this outcome."
+                title="The assignees cannot decide yet"
+                description={`They need permission for ${listed(props.missing)}.`}
                 {...(builder.may.grant ? { endContent: <Give onGive={props.onGive} /> } : {})}
               />
             )}
@@ -201,7 +204,13 @@ function StepMenu(props: PartProps & { readonly onRenamed: (key: string) => void
         label="Duplicate"
         onClick={() => {
           let key = ''
-          props.edit('copy', (_, next) => (key = copyStep(next, step.key)))
+          props.edit('copy', (_, next) => {
+            key = copyStep(next, step.key)
+            const copy = stepOf(next, key)
+            if (typeof copy?.raw?.label === 'string') {
+              copy.raw = { ...copy.raw, label: `${copy.raw.label} (copy)` }
+            }
+          })
           if (key !== '') builder.select(key)
         }}
       />
@@ -243,7 +252,7 @@ function NameField(
     }
     let key = step.key
     props.edit('name', (_, next) => {
-      key = renameStep(next, step.key, text.trim().toLowerCase())
+      key = renameStep(next, step.key, text.trim())
     })
     props.onRenamed(key)
   }
@@ -440,7 +449,7 @@ function Now({
           return [{ key: target, words: `${people.words(target)}: the members at that time` }]
         if (members.length === 0)
           return [{ key: target, words: `${people.words(target)} has no members now`, none: true }]
-        const names = members.slice(0, 5).map((id) => people.words(`user:${id}`))
+        const names = members.slice(0, 5).map((id) => inside(people.words(`user:${id}`)))
         const more = members.length - names.length
         return [
           {
@@ -589,14 +598,15 @@ function Outcomes(props: PartProps): ReactNode {
       })),
     },
   ]
-  const add = (outcome: string): void =>
+  const add = (outcome: string, name = ''): void =>
     props.edit('outcomes', (entry) => {
       entry.outcomes = [...splitList(entry.outcomes), outcome].join(', ')
+      if (name.trim() !== '') labelOutcome(entry, outcome, name)
       if (refuses(outcome)) entry.transitions[outcome] = { end: 'rejected', comment: 'required' }
     })
   const addNamed = (): void => {
     const key = outcomeFrom(naming ?? '', held)
-    if (key !== '') add(key)
+    if (key !== '') add(key, naming ?? '')
     setNaming(undefined)
   }
   return (
@@ -608,9 +618,14 @@ function Outcomes(props: PartProps): ReactNode {
               <OutcomeName
                 outcome={outcome}
                 label={label}
-                locked={locked || COMMON.some((entry) => entry.outcome === outcome)}
+                locked={locked}
                 onRename={(text) =>
-                  props.edit('outcomes', (entry) => renameOutcome(entry, outcome, text))
+                  props.edit('outcomes', (entry) =>
+                    // What every form knows keeps its key; only its words change.
+                    COMMON.some((known) => known.outcome === outcome)
+                      ? labelOutcome(entry, outcome, text)
+                      : renameOutcome(entry, outcome, text)
+                  )
                 }
               />
               {locked || held.length < 2 ? null : (
@@ -704,7 +719,7 @@ function OutcomeName(props: {
 }): ReactNode {
   const [text, setText] = useState(props.label)
   useEffect(() => setText(props.label), [props.label])
-  if (props.locked) return <span className={css.settingLabel}>{outcomeVerb(props.outcome)}</span>
+  if (props.locked) return <span className={css.settingLabel}>{props.label}</span>
   const settle = (): void => {
     if (text.trim() === '') setText(props.label)
     else if (text.trim() !== props.label) props.onRename(text)
@@ -854,7 +869,10 @@ function Calls({ step }: { readonly step: BuilderStep }): ReactNode {
             Calls {call.operation}
             {call.outcomes.length === 0
               ? ''
-              : ` on ${listed(call.outcomes.map(outcomeVerb), 'or')}`}
+              : ` on ${listed(
+                  call.outcomes.map((outcome) => labelOfOutcome(step, outcome)),
+                  'or'
+                )}`}
           </li>
         ))}
       </ul>

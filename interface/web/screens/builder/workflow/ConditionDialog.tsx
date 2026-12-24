@@ -79,7 +79,7 @@ export function ConditionDialog(props: ConditionDialogProps): ReactNode {
   )
   const [root, setRoot] = useState<DrawnGroup>(() => {
     const held = drawnRoot(value === undefined || !isVisual(value) ? undefined : value)
-    return held.items.length > 0 ? held : { ...held, items: [comparisonOn(readable[0]) as Drawn] }
+    return held.items.length > 0 ? held : { ...held, items: [comparisonOn(undefined) as Drawn] }
   })
   const [source, setSource] = useState(
     started?.source ?? (value === undefined ? '' : toTypeScript(value))
@@ -200,7 +200,7 @@ function GroupRows(
     readonly end?: ReactNode
   }
 ): ReactNode {
-  const { group, set, readable, depth } = props
+  const { group, set, depth } = props
   const change = (items: readonly Drawn[]): void => set({ ...group, items })
   const replace = (at: number, node: Drawn): void =>
     change(group.items.map((item, index) => (index === at ? node : item)))
@@ -273,7 +273,7 @@ function GroupRows(
           variant="ghost"
           icon={<Icon icon={PlusIcon} size="sm" />}
           data-add-condition=""
-          onClick={() => change([...group.items, comparisonOn(readable[0]) as Drawn])}
+          onClick={() => change([...group.items, comparisonOn(undefined) as Drawn])}
         />
         {depth < 3 ? (
           <Button
@@ -284,7 +284,7 @@ function GroupRows(
             onClick={() =>
               change([
                 ...group.items,
-                { kind: 'group', mode: 'any', items: [comparisonOn(readable[0]) as Drawn] },
+                { kind: 'group', mode: 'any', items: [comparisonOn(undefined) as Drawn] },
               ])
             }
           />

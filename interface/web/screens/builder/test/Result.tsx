@@ -7,7 +7,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { DropdownMenu, DropdownMenuItem } from '@astryxdesign/core/DropdownMenu'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { stepName, wordsOf } from '../../../../app/builder/edits.js'
-import type { BuilderModel } from '../../../../app/builder/model.js'
+import type { BuilderModel, BuilderStep } from '../../../../app/builder/model.js'
 import type { DryRunCall, DryRunResult } from '../../../../client/client.js'
 import { conditionWords, count, exactTime, outcomePast, outcomeVerb } from '../../../lib/words.js'
 import { type StepItem, Steps } from '../../../ui/form/index.js'
@@ -15,12 +15,16 @@ import { PageSection } from '../../../ui/page.js'
 import { useBuilder } from '../state/builder.js'
 import {
   decisionWords,
+  inside,
   type LabelledFields,
+  labelOfOutcome,
   listed,
   resultWords,
+  skipWords,
   timeWords,
   whoWords,
 } from '../workflow/facts.js'
+import { useWorkflowPeople } from '../workflow/people.js'
 import { type Choice, choicesAt, routeChange, stepsOfRun, type Tried, walkOf } from './run.js'
 import css from './test.module.css'
 
@@ -44,7 +48,8 @@ export function Result(props: {
   readonly busy: boolean
 }): ReactNode {
   const { result, model, fields } = props
-  const { nameOf, targetWords } = useBuilder()
+  const { nameOf } = useBuilder()
+  const { words: targetWords } = useWorkflowPeople(useBuilder())
   const [tried, setTried] = useState<readonly Tried[]>([])
   // biome-ignore lint/correctness/useExhaustiveDependencies: another run starts another walk
   useEffect(() => setTried([]), [result])
@@ -81,7 +86,7 @@ export function Result(props: {
         note:
           condition === undefined
             ? 'Its condition holds'
-            : `Because ${conditionWords(condition, fields)}`,
+            : `Because ${skipWords(step ?? (model.steps[0] as BuilderStep), fields) ?? conditionWords(condition, fields)}`,
       }
     }
     if (key === first) {
@@ -111,8 +116,10 @@ export function Result(props: {
     const completion = result.completions?.find((entry) => entry.step === key)
     const decision = walk.decided.get(key)
     const names =
-      listed(members.slice(0, 4).map(nameOf), 'or') +
-      (members.length > 4 ? ` or ${members.length - 4} more` : '')
+      listed(
+        members.slice(0, 4).map((id) => inside(nameOf(id))),
+        'or'
+      ) + (members.length > 4 ? ` or ${members.length - 4} more` : '')
     const reason = whoWords(step, index, targetWords)
     const nobody = members.length === 0 && !skipped.has(key)
     const facts = (
@@ -144,14 +151,15 @@ export function Result(props: {
       who: members.length === 0 ? (nobody ? 'No assignee' : reason) : names,
       note:
         walk.current === key ? (
-          <>
+          <span className={css.stacked}>
             {facts}
             <Choices
+              step={step}
               choices={choicesAt(model, result, key)}
               nameOfStep={nameOfStep}
               onChoose={(choice, back) => go(key, choice, back)}
             />
-          </>
+          </span>
         ) : (
           facts
         ),
@@ -187,7 +195,7 @@ export function Result(props: {
             : `The request goes through ${count(steps, 'step')} and starts with ${nameOfStep(result.next)}.`}
         </strong>{' '}
         {result.version === 'draft' ? 'Draft' : `Version ${result.version}`}, submitted by{' '}
-        {nameOf(result.actor)} at {exactTime(result.now)}.
+        {inside(nameOf(result.actor))} at {exactTime(result.now)}.
       </p>
       {change === undefined ? null : (
         <p className={css.change} data-test-change="">
@@ -360,6 +368,7 @@ function CallRow(props: {
 
 /** The outcomes of the open step: a press is a decision of the test. */
 function Choices(props: {
+  readonly step: BuilderStep
   readonly choices: readonly Choice[]
   readonly nameOfStep: (key: string) => string
   readonly onChoose: (choice: Choice, back?: string) => void
@@ -367,7 +376,7 @@ function Choices(props: {
   return (
     <span className={css.choices}>
       {props.choices.map((choice) => {
-        const label = outcomeVerb(choice.outcome)
+        const label = labelOfOutcome(props.step, choice.outcome)
         if (choice.earlier.length > 1) {
           return (
             <DropdownMenu key={choice.outcome} button={{ label, size: 'sm' }} menuWidth={220}>
