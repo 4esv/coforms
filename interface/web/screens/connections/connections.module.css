@@ -1,0 +1,149 @@
+.quiet {
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.error {
+  color: var(--color-text-error);
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+  min-inline-size: 0;
+}
+
+.name > :first-child {
+  flex: none;
+}
+
+.crumbs {
+  flex: none;
+  padding: var(--spacing-3) var(--gutter) 0;
+  margin-block-end: calc(-1 * var(--spacing-2));
+}
+
+.body {
+  padding: var(--spacing-5) var(--gutter) var(--spacing-10);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.body > * {
+  max-inline-size: 1032px;
+}
+
+.body > [role="alert"],
+.body > :first-child:not(section) {
+  margin-block-end: var(--spacing-6);
+}
+
+.break {
+  overflow-wrap: anywhere;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+}
+
+.secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.secret p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  text-align: start;
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-secondary);
+  padding: var(--spacing-1-5) var(--spacing-4) var(--spacing-1-5) 0;
+  border-block-end: 1px solid var(--color-border-emphasized);
+  white-space: nowrap;
+}
+
+.table td {
+  block-size: 40px;
+  box-sizing: border-box;
+  padding: var(--spacing-1) var(--spacing-4) var(--spacing-1) 0;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.table .act {
+  text-align: end;
+  padding-inline-end: 0;
+}
+
+.test,
+.fields,
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.fields {
+  max-inline-size: 560px;
+}
+
+.form > section + section {
+  margin-block-start: var(--spacing-8);
+}
+
+.operations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.operation {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) 104px 112px minmax(0, 1.2fr) minmax(0, 1.2fr) 32px;
+  gap: var(--spacing-3);
+  align-items: start;
+}
+
+.removes {
+  align-self: end;
+}
+
+.submit {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+  margin-block-start: var(--spacing-8);
+}
+
+@media (width < 768px) {
+  .operation {
+    grid-template-columns: 1fr 1fr;
+    padding-block-end: var(--spacing-4);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .operation > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .submit > * {
+    flex: 1;
+  }
+}
