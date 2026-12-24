@@ -15,7 +15,7 @@
   max-inline-size: 100%;
 }
 
-.several > :last-child {
+.several > * + * {
   flex: none;
 }
 
