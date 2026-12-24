@@ -11,6 +11,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context, Hono } from 'hono'
+import { pagePolicy } from './guard.js'
 
 /** The content type of an interface asset, or undefined for an unknown extension. */
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -102,6 +103,7 @@ function serveInterface(c: Context) {
   }
   return c.body(asset.file.endsWith('.ts') ? transpile(source) : source, 200, {
     'content-type': asset.type,
+    ...(asset.file.endsWith('.html') ? { 'content-security-policy': pagePolicy(c, source) } : {}),
   })
 }
 
