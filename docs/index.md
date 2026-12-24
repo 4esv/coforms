@@ -29,6 +29,7 @@ A coordinator builds a form in the browser. A developer can edit the same form a
 | keep a flow in a repository | [A flow as a file](flow-files.md) |
 | show in a pull request that a change keeps the route | [Test a flow](test-a-flow.md) |
 | start or read submissions from a program | [API](api.md) |
+| tell another system, or read from one | [Connections](connectors.md) |
 | run it for real | [Deployment](deployment.md) |
 
 ## Principles

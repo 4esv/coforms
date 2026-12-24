@@ -67,6 +67,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A holder of `flow.edit` renames a form: the pencil beside the title in the builder, `coforms flow rename <slug> "<title>"`, or `PUT /api/v1/flows/{slug}/title`. The log names who did it (#220, I14).
 - A task shows on Home when it arrives, with a count in the navigation and in the title of the tab. A person may follow their own inbox over the realtime channel (VT-1, RT-1, I8).
 - An event keeps when the server received it beside the time the client gave it (`receivedAt`), and the timeline says "made offline" when the two are more than five minutes apart, so a decision cannot be dated back unseen (#246, I14, VT-5).
+- A Connections page for a holder of `org.connectors`: what each connection is for, its operations, a try of one that reads, and its last calls. A webhook, a chat message and any HTTP API can be added there (SE-6, SE-7, ADR 0023).
+- In the builder a step sends to a connection when it is done, with fields, facts of the submission or a text as the values, and a choice field takes its options from a connection (SE-7, FM-6).
+- The page of a submission says what was sent to other systems and whether it arrived, and a call that failed can be sent again (SE-6, I3).
+- A connector secret can be a `signingKey`, which signs each request, or a `path`, the secret part of an address. A call can send a text (`cat`), the number and a link of the submission (SE-6, SE-7).
 
 ### Changed
 
