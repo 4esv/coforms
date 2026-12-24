@@ -11,6 +11,7 @@
 import { STEP_CLAIMED, STEP_COMPLETED } from '../../engine/action.js'
 import type { Grant } from '../../engine/authorize.js'
 import { COMMENT_ADDED, commentsOf } from '../../engine/comments.js'
+import { changeConnector } from '../../engine/connector.js'
 import type { FlowStep, JsonValue } from '../../engine/definition.js'
 import { changeTitle, createFlow, type Flow, publish, push } from '../../engine/flow.js'
 import { addGrant } from '../../engine/grants.js'
@@ -32,6 +33,7 @@ import { EVENT_UNDONE, TASK_REASSIGNED, TASK_RELEASED, UNDOABLE_TYPES } from '..
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from '../../engine/withdraw.js'
 import { grantsFor, resolveClientOperation, resolverFor } from '../intents.js'
 import { type DueTimer, timerFiredOperation, timerRecipient } from '../timers.js'
+import { CONNECTORS } from './connectors.js'
 import { FLOWS, type FlowKey } from './flows/index.js'
 import type { DemoFlow } from './flows/parts.js'
 import { type Moment, SECOND_VERSION, SET_UP, STORIES, type Story } from './history.js'
@@ -182,7 +184,7 @@ class World {
       {
         principal: steward,
         resource: 'org',
-        scopes: ['org.teams', 'org.grants', 'org.impersonate'],
+        scopes: ['org.teams', 'org.grants', 'org.impersonate', 'org.connectors'],
       },
       // The office manager makes new forms, so the grant covers a form that does not exist yet.
       {
@@ -193,6 +195,10 @@ class World {
     ]
     const grants: Grant[] = [...orgGrants]
     for (const grant of orgGrants) this.#append(addGrant(grant, steward, deps))
+    for (const [connector, definition] of Object.entries(CONNECTORS)) {
+      const change = { connector, change: 'configured', definition }
+      this.#append(changeConnector(change, steward, orgGrants, deps))
+    }
     const teams: { name: string; members: readonly string[] }[] = []
     for (const [name, members] of this.#teams) {
       let change = createTeam(name, steward, deps, orgGrants)

@@ -105,6 +105,20 @@ export const purchase: DemoFlow = {
         ],
         editable: ['budget_code', 'po_number', 'finance_note'],
         outcomes: ['approve', 'reject', 'ask_director', 'send_back'],
+        calls: [
+          {
+            operation: 'accounting.book-purchase',
+            outcomes: ['approve'],
+            params: {
+              number: { var: 'context.number' },
+              link: { var: 'context.link' },
+              supplier: { var: 'supplier' },
+              total: { var: 'total' },
+              budget_code: { var: 'budget_code' },
+              po_number: { var: 'po_number' },
+            },
+          },
+        ],
         // Finance can ask the director about a small purchase too.
         transitions: { ...REJECTION, ask_director: { to: 'director', comment: 'required' } },
         rules: [hideReason],
