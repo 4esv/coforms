@@ -21,6 +21,7 @@ import type { FromFrame, Start } from './frame.js'
 import { ORIGIN } from './origin.js'
 import type { DrawPdf } from './pdf.js'
 import { openStorage, readRecord } from './saved.js'
+import { followSwipes } from './swipe.js'
 import { type Scene, TRIES, type Try } from './tries.js'
 import type { DemoPerson, FromWorker, Keeping, ToWorker } from './worker.js'
 
@@ -405,21 +406,17 @@ function openDevice(id: Side): Device {
     class: 'device-edge',
     onClick: () => bringForward(id),
   })
-  const root = h(
-    'section',
-    { class: 'device', dataset: { device: id } },
-    h(
-      'div',
-      { class: 'device-head' },
-      iconButton('left', 'Back', () =>
-        device.frame?.contentWindow?.postMessage({ type: 'back' }, '*')
-      ),
-      h('span', { class: 'device-who' }, who),
-      id === 'right' ? iconButton('close', 'Close this screen', closeSecond) : null
+  const head = h(
+    'div',
+    { class: 'device-head' },
+    iconButton('left', 'Back', () =>
+      device.frame?.contentWindow?.postMessage({ type: 'back' }, '*')
     ),
-    body,
-    edge
+    h('span', { class: 'device-who' }, who),
+    id === 'right' ? iconButton('close', 'Close this screen', closeSecond) : null
   )
+  followSwipes(head, (to) => bringForward(to))
+  const root = h('section', { class: 'device', dataset: { device: id } }, head, body, edge)
   const device: Device = { id, root, who, body, edge, url: '/' }
   devices.push(device)
   stage.append(root)
@@ -774,7 +771,7 @@ const KEEPING: Readonly<Record<Keeping, { readonly short: string; readonly long:
   saving: { short: 'Saving', long: 'The last change is being saved in this browser.' },
   saved: {
     short: 'Saved in this browser',
-    long: 'What you do here is saved in this browser and stays there when you reload or close the page. Nobody else sees it. Erasing the data of this site erases it.',
+    long: 'What you do stays in this browser when you reload or close the page. Nobody else sees it.',
   },
   nowhere: {
     short: 'Not saved here',
@@ -803,12 +800,12 @@ async function about(): Promise<void> {
       { class: 'about' },
       row(
         'What runs',
-        'The CoForms server and its PostgreSQL database, inside this page. The museum and its people are invented, and no mail leaves the page.'
+        'The CoForms server and its PostgreSQL database, inside this page. The museum is invented, and no mail leaves the page.'
       ),
       row(KEEPING[keeping].short, KEEPING[keeping].long),
       row(
         `It is ${demoTime({ weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })} here`,
-        'The demo has a clock of its own. It stops when you close the page and goes on where it was, so nothing gets late while you are away. Move it on one day to see what the reminders do.'
+        'The clock of the demo stops while the page is closed, so nothing gets late while you are away. Move it on one day to see the reminders.'
       ),
       row(
         `CoForms ${version}`,
