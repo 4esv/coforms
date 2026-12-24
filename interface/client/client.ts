@@ -1321,6 +1321,7 @@ export interface InboxItem {
   readonly lastActivityAt?: number
   readonly required?: number
   readonly approvals?: number
+  readonly comments?: number
   readonly newComments?: number
   readonly names?: Readonly<Record<string, string>>
 }
@@ -1378,6 +1379,7 @@ export interface Submission {
   readonly updatedAt?: number
   readonly fields?: Record<string, unknown>
   readonly revisions: number
+  readonly comments?: number
   readonly newComments?: number
 }
 
@@ -1831,6 +1833,7 @@ export interface InboxRequest {
   readonly updatedAt?: number
   readonly fields?: Record<string, unknown>
   readonly revisions: number
+  readonly comments?: number
   readonly newComments?: number
   readonly stepLabel?: string
   readonly outcomeLabels?: Readonly<Record<string, string>>

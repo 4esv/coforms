@@ -285,9 +285,13 @@ test('VT-8 three people talk on a submission, and only the right ones hear a pri
   expect(claimed.status, JSON.stringify(claimed.body)).toBe(201)
 
   // What is new stands in the list and in the inbox until the reader has seen it (A4).
-  const count = async (who: Visitor) =>
+  const row = async (who: Visitor) =>
     (await who.get<{ items: Submission[] }>(`/api/v1/instances?q=${instanceId}`)).body.items[0]
-      ?.newComments
+  const count = async (who: Visitor) => (await row(who))?.newComments
+  // The row counts the comments that the request itself shows the reader, private ones too or not.
+  for (const who of [manager, starter]) {
+    expect((await row(who))?.comments).toBe((await who.conversation(instanceId)).comments.length)
+  }
   const inbox = async (who: Visitor) =>
     (
       await who.get<{ instanceId: string; newComments?: number }[]>('/api/v1/inbox?tab=my')

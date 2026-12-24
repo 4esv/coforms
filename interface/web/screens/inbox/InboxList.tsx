@@ -6,7 +6,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import type { InboxGroup, InboxRow } from '../../data/inbox.js'
-import { duration, humanize } from '../../lib/words.js'
+import { commentWords, duration, humanize } from '../../lib/words.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { Due, Face, useNow } from '../../ui/status.js'
 import css from './inbox.module.css'
@@ -89,7 +89,7 @@ function Row(props: {
   const holder = row.holder ?? row.assignees[0]
   const person = others ? holder : row.part === 'returned' ? undefined : row.starter
   const more = others && row.holder === undefined ? row.assigneeCount - 1 : 0
-  const comments = row.newComments ?? 0
+  const comments = row.comments ?? 0
   return (
     <button
       type="button"
@@ -135,10 +135,14 @@ function Row(props: {
         </span>
         <span className={css.end}>
           {comments === 0 ? null : (
-            <span className={css.comments}>
+            <span
+              className={css.comments}
+              data-comment-count={comments}
+              data-new={row.newComments === undefined ? undefined : ''}
+            >
               <Icon icon={CommentIcon} size="xsm" color="inherit" />
-              {comments}
-              <span className="sr-only">{comments === 1 ? ' new comment' : ' new comments'}</span>
+              <span aria-hidden="true">{comments}</span>
+              <span className="sr-only">{`${commentWords(row)}. `}</span>
             </span>
           )}
           {row.part === 'unclaimed' ? <span className={css.quiet}>Unclaimed</span> : null}

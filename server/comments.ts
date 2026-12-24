@@ -122,13 +122,16 @@ export type CountedInstance = {
   readonly definition: FlowDefinition
 }
 
-/** How many comments are new to a person, for each submission that has any (A4, I8). */
-export async function unseenByInstance(
+/** The comments of one submission that a person may read, and how many of them are new to them. */
+export type CommentCount = { readonly comments: number; readonly newComments?: number }
+
+/** What the row of a submission says of its conversation (VT-8, A4, I8), for each that has one. */
+export async function commentCounts(
   pool: Pool,
   principal: string,
   grants: readonly Grant[],
   instances: ReadonlyMap<string, CountedInstance>
-): Promise<ReadonlyMap<string, number>> {
+): Promise<ReadonlyMap<string, CommentCount>> {
   const events = await readCommentEvents(pool, [...instances.keys()])
   const seen = await seenMarks(pool, principal, [...events.keys()])
   // A comment about a field is new only to a person who sees the field, which
@@ -137,7 +140,7 @@ export async function unseenByInstance(
     pool,
     [...events].flatMap(([id, log]) => (log.some((event) => event.payload.about) ? [id] : []))
   )
-  const counts = new Map<string, number>()
+  const counts = new Map<string, CommentCount>()
   for (const [id, log] of events) {
     const counted = instances.get(id)
     if (counted === undefined) continue
@@ -150,7 +153,11 @@ export async function unseenByInstance(
       grants,
     })
     const unseen = unseenComments(principal, instance, visible, seen.get(id) ?? 0)
-    if (unseen > 0) counts.set(id, unseen)
+    if (visible.length === 0) continue
+    counts.set(id, {
+      comments: visible.length,
+      ...(unseen > 0 ? { newComments: unseen } : {}),
+    })
   }
   return counts
 }

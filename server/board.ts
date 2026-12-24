@@ -40,7 +40,7 @@ import { refreshLive } from '../engine/instances.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { foldedHolds, holdsTerms, searchTerms } from '../engine/search.js'
 import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
-import { type CountedInstance, unseenByInstance } from './comments.js'
+import { type CountedInstance, commentCounts } from './comments.js'
 import { dayOf, isZone, readDay, startOfDay } from './days.js'
 import {
   type BoardVersion,
@@ -292,27 +292,19 @@ export async function listSubmissions(
   const page = pageRows(matching, { ...query, order: orderOf(query), sort: await cellOf() })
   const shown = await asShown(pool, read, requests, page.items, reader.now)
   await names.load(shown.flatMap(peopleOf))
-  const unseen = await unseenByInstance(
-    pool,
-    reader.principal.id,
-    read.grants,
-    countedOf(read, shown)
-  )
+  const talked = await commentCounts(pool, reader.principal.id, read.grants, countedOf(read, shown))
   return {
-    items: shown.map((row) => {
-      const newComments = unseen.get(row.id)
-      const item = {
-        ...submissionOf(row, read.versions, names.of),
-        subject: requests.subjectFor(me, row.id),
-        ...lens?.more(row),
-        ...(query.fields.length === 0
-          ? {}
-          : {
-              fields: shownFields(query.fields, requests.valuesFor(me, row.id), controls, requests),
-            }),
-      }
-      return newComments === undefined ? item : { ...item, newComments }
-    }),
+    items: shown.map((row) => ({
+      ...submissionOf(row, read.versions, names.of),
+      subject: requests.subjectFor(me, row.id),
+      ...lens?.more(row),
+      ...(query.fields.length === 0
+        ? {}
+        : {
+            fields: shownFields(query.fields, requests.valuesFor(me, row.id), controls, requests),
+          }),
+      ...talked.get(row.id),
+    })),
     total: matching.length,
     counts: lens?.counts(rows) ?? countRows(rows),
     seq,

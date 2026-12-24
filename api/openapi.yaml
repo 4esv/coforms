@@ -7163,6 +7163,11 @@ components:
         approvals:
           type: integer
           description: How many approvals a group step has (AS-7); absent on any other step.
+        comments:
+          type: integer
+          description: >-
+            How many comments the reader may read, the ones that the request
+            itself shows them (VT-8). Absent when there are none.
         newComments:
           type: integer
           description: >-
@@ -7314,6 +7319,11 @@ components:
         revisions:
           type: integer
           description: How many times a step sent it back (WF-3).
+        comments:
+          type: integer
+          description: >-
+            How many comments the reader may read, the ones that the request
+            itself shows them (VT-8). Absent when there are none.
         newComments:
           type: integer
           description: >-
@@ -8278,6 +8288,11 @@ components:
         revisions:
           type: integer
           description: How many times a step sent it back (WF-3).
+        comments:
+          type: integer
+          description: >-
+            How many comments the reader may read, the ones that the request
+            itself shows them (VT-8). Absent when there are none.
         newComments:
           type: integer
           description: >-

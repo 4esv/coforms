@@ -275,6 +275,13 @@ export function amount(
   })
 }
 
+/** "2 comments, 1 new": all of them, as the request counts them, and the ones to read. */
+export const commentWords = (row: {
+  readonly comments?: number
+  readonly newComments?: number
+}): string =>
+  `${count(row.comments ?? 0, 'comment')}${row.newComments === undefined ? '' : `, ${row.newComments} new`}`
+
 /** "1 request", "12 requests". */
 export const count = (value: number, one: string, many = `${one}s`): string =>
   `${value.toLocaleString()} ${value === 1 ? one : many}`

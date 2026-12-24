@@ -201,7 +201,12 @@
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-1);
+}
+
+/* Some of them are new to the reader. */
+.comments[data-new] {
   color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .quiet {

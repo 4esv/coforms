@@ -33,7 +33,7 @@
   display: inline;
 }
 
-.fresh {
+.talk {
   flex: none;
   align-self: center;
   display: inline-flex;
@@ -41,6 +41,11 @@
   gap: 2px;
   color: var(--color-text-secondary);
   font-size: var(--text-supporting-size);
+}
+
+/* Some of them are new to the reader. */
+.talk[data-new] {
+  color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
 }
 

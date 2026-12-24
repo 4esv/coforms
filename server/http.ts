@@ -121,12 +121,12 @@ import {
 import { mountBulk } from './bulk.js'
 import {
   type CountedInstance,
+  commentCounts,
   markSeen,
   type OpenInstance,
   personSource,
   readConversation,
   readReaders,
-  unseenByInstance,
 } from './comments.js'
 import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config.js'
 import { connectionsOf, instanceCalls, requeueCall } from './connections.js'
@@ -1961,13 +1961,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         lastActivityAt: row.lastActivityAt,
       })
     }
-    const unseen = await unseenByInstance(pool, auth.principal.id, grants, read)
-    return c.json(
-      items.map((item) => {
-        const newComments = unseen.get(item.instanceId)
-        return newComments === undefined ? item : { ...item, newComments }
-      })
-    )
+    const talked = await commentCounts(pool, auth.principal.id, grants, read)
+    return c.json(items.map((item) => ({ ...item, ...talked.get(item.instanceId) })))
   })
 
   // Issue #252, S08, I10, AS-5, I8: the Unroutable queue. A task whose targets
@@ -2403,6 +2398,8 @@ type InboxItem = {
   readonly lastActivityAt: number
   /** The comments the reader has not seen (VT-8); absent when there are none. */
   readonly newComments?: number
+  /** All the comments that the reader may read; absent when there are none. */
+  readonly comments?: number
 }
 
 /**

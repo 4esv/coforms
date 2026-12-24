@@ -8,7 +8,7 @@ import type { Control, JsonValue } from '../../../app/form.js'
 import type { RequestRow, ViewKey } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import { useSession } from '../../lib/session.js'
-import { duration, exactTime, humanize, statusOf } from '../../lib/words.js'
+import { commentWords, duration, exactTime, humanize, statusOf } from '../../lib/words.js'
 import { answerWords } from '../../ui/answers.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { Due, None, StatusText, useNow, When } from '../../ui/status.js'
@@ -135,11 +135,16 @@ const COLUMNS: readonly RequestColumn[] = [
             {row.subject}
           </Link>
         </span>
-        {row.newComments === undefined || row.newComments === 0 ? null : (
-          <span className={css.fresh} title={`${row.newComments} new comments`}>
+        {row.comments === undefined ? null : (
+          <span
+            className={css.talk}
+            title={commentWords(row)}
+            data-comment-count={row.comments}
+            data-new={row.newComments === undefined ? undefined : ''}
+          >
             <Icon icon={CommentIcon} size="xsm" color="inherit" />
-            {row.newComments}
-            <span className="sr-only"> new comments</span>
+            <span aria-hidden="true">{row.comments}</span>
+            <span className="sr-only">{commentWords(row)}</span>
           </span>
         )}
       </span>
