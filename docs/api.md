@@ -12,7 +12,7 @@ Every read and every write is authorized in the engine from the caller's grants.
 
 ## Start and send a request
 
-This program sends a travel request on a [demo server](demo.md) and prints `waiting manager 240`. Node 26 runs it as it is: `node submit.ts`.
+This program sends a travel request on a [demo server](demo.md) and prints `waiting manager_approval 240`. Node 26 runs it as it is: `node submit.ts`.
 
 ```ts
 const server = 'http://localhost:8080'
@@ -22,7 +22,7 @@ const server = 'http://localhost:8080'
 const signIn = await fetch(`${server}/api/v1/auth/demo`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ principal: 'Arjun Pillai' }),
+  body: JSON.stringify({ principal: 'Christopher Dunn' }),
 })
 const token = signIn.headers.getSetCookie()[0].split(/[=;]/)[1]
 const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' }
@@ -39,17 +39,23 @@ async function post(type: string, payload: object) {
 
 const instanceId = crypto.randomUUID()
 const values = {
+  trip: 'Regional teaching conference',
+  department: 'Electrical Engineering',
   destination: 'Leeds',
-  purpose: 'Conference',
-  leaves: '2027-02-01',
+  region: 'In state',
+  departs: '2027-02-01',
   returns: '2027-02-02',
-  benefit: 'Two suppliers in one trip',
-  transport: 120,
+  purpose: 'Present the results of the new laboratory course',
+  airfare: 120,
   lodging: 90,
+  meals: 30,
+  registration: 0,
   total: 240,
-  paid_by: 'Museum card',
+  payment: 'Reimbursement',
+  fund_type: 'Department operating budget',
+  cost_center: '4120-01',
 }
-await post('instance.started@1', { flow: 'travel-request', instanceId, values })
+await post('instance.started@1', { flow: 'travel-authorization', instanceId, values })
 await post('instance.submitted@1', { instanceId, version: 0, values: {} })
 
 const { status, values: held } = await read(`/instances/${instanceId}`)

@@ -59,12 +59,12 @@ A dry run shows where a submission would go. It sends nothing and stores nothing
 ```text
 $ coforms flow push time-off.flow.ts
 pushed time-off.flow.ts (draft version 1, 4 changes)
-$ coforms flow dry-run time-off --data week.json --as "Arjun Pillai"
-time-off draft, as Arjun Pillai
-  request  starter             Arjun Pillai
-  manager  manager-of:starter  Owen Trask
+$ coforms flow dry-run time-off --data week.json --as "Christopher Dunn"
+time-off draft, as Christopher Dunn
+  request  starter             Christopher Dunn
+  manager  manager-of:starter  Rajesh Iyer
   office   team:facilities     Kofi Mensah, Tomasz Zielinski
-email: assignment to Owen Trask (manager)
+email: assignment to Rajesh Iyer (manager)
 ```
 
 A form can have [tests](docs/test-a-flow.md). They run without a server, so a pull request can run them. Here somebody changed the limit from 2 days to 5:

@@ -7,7 +7,7 @@ A flow is one document. The builder edits it in the browser, and the `coforms` c
 ## Pull, edit, push
 
 ```sh
-coforms login --server http://localhost:8080 --as "Dilys Morgan"
+coforms login --server http://localhost:8080 --as "Eric Halvorsen"
 coforms flow pull travel-request
 # edit travel-request.flow.json
 coforms flow validate travel-request.flow.json
@@ -58,12 +58,12 @@ Lists, the inbox, search and notifications show it. A reader sees only the answe
 ```text
 $ coforms flow push time-off.flow.ts
 pushed time-off.flow.ts (draft version 1, 4 changes)
-$ coforms flow dry-run time-off --data week.json --as "Arjun Pillai"
-time-off draft, as Arjun Pillai
-  request  starter             Arjun Pillai
-  manager  manager-of:starter  Owen Trask
+$ coforms flow dry-run time-off --data week.json --as "Christopher Dunn"
+time-off draft, as Christopher Dunn
+  request  starter             Christopher Dunn
+  manager  manager-of:starter  Rajesh Iyer
   office   team:facilities     Kofi Mensah, Tomasz Zielinski
-email: assignment to Owen Trask (manager)
+email: assignment to Rajesh Iyer (manager)
 ```
 
 `--data` is a JSON object with the values of the request form. `--advance P2D` moves the clock two days on and shows the reminders that go out. `--as` runs it as another person and needs `org.impersonate`.

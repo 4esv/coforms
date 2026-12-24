@@ -235,6 +235,20 @@ export const purchase: DemoFlow = {
         ],
         editable: ['po_number', 'expected_delivery'],
         outcomes: ['issue', 'send_back'],
+        calls: [
+          {
+            operation: 'accounting.book-purchase',
+            outcomes: ['issue'],
+            params: {
+              number: { var: 'context.number' },
+              link: { var: 'context.link' },
+              vendor: { var: 'vendor_name' },
+              total: { var: 'total' },
+              cost_center: { var: 'cost_center' },
+              po_number: { var: 'po_number' },
+            },
+          },
+        ],
         rules: conditions,
         takeover: 'always',
         reminderMinutes: 3 * DAY,

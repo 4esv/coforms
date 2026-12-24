@@ -84,7 +84,6 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
   ] as const
   return (cast) => ({
     schemaVersion: 2,
-    title: '{destination}, {leaves}',
     undoHours: 72,
     steps: [
       {
@@ -124,8 +123,8 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
                   'Trip to ',
                   { var: 'destination' },
                   ' from ',
-                  { var: 'leaves' },
-                  ' is approved. No. ',
+                  { var: 'departs' },
+                  ' is approved. ',
                   { var: 'context.number' },
                   '\n',
                   { var: 'context.link' },

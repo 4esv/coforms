@@ -43,7 +43,7 @@ Another proxy works too when it passes WebSocket on and sets `X-Forwarded-For` t
 ### Everyone's demo, or your own
 
 - A demo that strangers use: `deploy/demo.sh up --reset 'daily 04:00 UTC'` starts it again every night. `--reset off` stops that.
-- A private one whose changes stay: leave `--reset` out, which is the default. `--empty`, at the first `up`, begins with an administrator and without the museum.
+- A private one whose changes stay: leave `--reset` out, which is the default. `--empty`, at the first `up`, begins with an administrator and without the university.
 
 Without a real identity provider, everyone who has the key can act as anyone. Keep real data out, and use an [installation with Keycloak](deployment.md) for work.
 
@@ -63,7 +63,7 @@ The script works on the Compose project `coforms-demo` and on nothing else.
 
 ### What it costs
 
-Measured with the museum loaded and nobody busy: about 170 MB of memory (the server 70, the worker 55, PostgreSQL 40). The limits of the three containers add up to 1 GB. The disk holds about 70 MB of data, at most 15 MB of logs for each container, and the images: 420 MB for CoForms and 670 MB for PostgreSQL. The log of a demo stops at 64 MB and asks for a reset.
+Measured with the university loaded and nobody busy: about 170 MB of memory (the server 70, the worker 55, PostgreSQL 40). The limits of the three containers add up to 1 GB. The disk holds about 70 MB of data, at most 15 MB of logs for each container, and the images: 420 MB for CoForms and 670 MB for PostgreSQL. The log of a demo stops at 64 MB and asks for a reset.
 
 ### What protects it
 

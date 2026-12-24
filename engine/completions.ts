@@ -125,6 +125,7 @@ export function resolveCompletion(
       resolve,
       owner,
       signedAt,
+      log,
     },
     { clock: () => intent.at, ids: () => intent.id },
     intent.payload.comment

@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 178" width="440" height="178" role="img" aria-labelledby="t d"><title id="t">One submission of the travel request</title><desc id="d">The request is sent and the manager has approved it. The finance sheet is open and waits for two people.</desc><style>:root{color-scheme:light dark}text{font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#5a6170}.t{font-weight:650;font-size:15px;fill:#16181d}.n{font-weight:650;fill:#16181d}.p{fill:#fff;stroke:#b9bec7}.o{fill:none;stroke:#16181d;stroke-width:2}.a0{fill:#ffffff;stroke:#b9bec7}.a1{fill:#fdf3a7;stroke:#cdb62f}.a2{fill:#f9cfd6;stroke:#d98594}.a3{fill:#f6cf7a;stroke:#c79222}.a4{fill:#cfe6c9;stroke:#7fae74}@media(prefers-color-scheme:dark){text{fill:#a2a9b5}.t,.n{fill:#eceef2}.p{fill:#16181d;stroke:#4a505a}.o{stroke:#eceef2}.a0{fill:#24272d;stroke:#4a505a}.a1{fill:#4d471b;stroke:#7d732c}.a2{fill:#55303a;stroke:#87505d}.a3{fill:#56401a;stroke:#8a6a2c}.a4{fill:#2d4429;stroke:#4e7346}}</style>
 <rect class="p" x="2" y="2" width="436" height="58"/><rect class="a0" x="2" y="2" width="38" height="58"/>
-<text class="n" x="21" y="36" text-anchor="middle">✓</text><text class="t" x="54" y="27">Request</text><text x="54" y="46">Yusuf Karaca sent it 3 days ago</text>
+<text class="n" x="21" y="36" text-anchor="middle">✓</text><text class="t" x="54" y="27">Request</text><text x="54" y="46">Wei Zhang sent it 3 days ago</text>
 <text x="426" y="27" text-anchor="end">done</text>
 <rect class="p" x="2" y="60" width="436" height="58"/><rect class="a1" x="2" y="60" width="38" height="58"/>
-<text class="n" x="21" y="94" text-anchor="middle">✓</text><text class="t" x="54" y="85">Manager</text><text x="54" y="104">Marcus Adeyemi approved 2 days ago</text>
+<text class="n" x="21" y="94" text-anchor="middle">✓</text><text class="t" x="54" y="85">Manager</text><text x="54" y="104">Diane Kaplan approved 2 days ago</text>
 <text x="426" y="85" text-anchor="end">done</text>
 <rect class="p" x="2" y="118" width="436" height="58"/><rect class="a2" x="2" y="118" width="38" height="58"/>
-<text class="n" x="21" y="152" text-anchor="middle">3</text><text class="t" x="54" y="143">Finance</text><text x="54" y="162">For Beatriz Navarro or Rosalind Pike</text>
+<text class="n" x="21" y="152" text-anchor="middle">3</text><text class="t" x="54" y="143">Finance</text><text x="54" y="162">For Thomas Reyes or Susan Whitaker</text>
 <text x="426" y="143" text-anchor="end">open</text>
 <rect class="o" x="2" y="118" width="436" height="58"/>
 </svg>

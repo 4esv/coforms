@@ -13,6 +13,7 @@ import { configOperation, configType } from './config.js'
 import type { FlowStep } from './definition.js'
 import type { ActorId, Log, Operation, OperationDeps } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
+import { requestNumbers } from './request.js'
 import { compileSql, isPlainSelect, SQL_DIALECTS, type SqlDialect } from './sql.js'
 
 /** The event type of a connector configuration change (I14). */
@@ -369,9 +370,12 @@ export function callEntries(
     readonly outcome?: string
     /** The slug of the flow. */
     readonly form?: string
+    /** The log, which gives the request its number (ADR 0026). */
+    readonly log?: Log
   }
 ): readonly OutboxEntry[] {
-  const { instanceId, values, user, outcome, form } = context
+  if (step.calls === undefined) return []
+  const { instanceId, values, user, outcome, form, log = [] } = context
   const data = {
     ...values,
     context: {
@@ -384,7 +388,7 @@ export function callEntries(
         ? {}
         : {
             submission: instanceId,
-            number: submissionNumber(instanceId),
+            number: requestNumbers(log).get(instanceId) ?? submissionNumber(instanceId),
             ...(form === undefined
               ? {}
               : {

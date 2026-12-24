@@ -24,7 +24,13 @@ import { editableKeys } from './editable.js'
 import { type FieldError, validateField } from './fields.js'
 import { closeRound, currentRound, type Decision, enterRound } from './group.js'
 import { type Instance, recordAssignees } from './instance.js'
-import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
+import {
+  type ActorId,
+  createOperation,
+  type Log,
+  type Operation,
+  type OperationDeps,
+} from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { refreshLiveTargets } from './resolve.js'
 import { route, type TargetResolver } from './routing.js'
@@ -97,6 +103,8 @@ export type CompletionContext = {
   readonly owner?: ActorId
   /** The engine's clock for a signature (FM-8), in milliseconds; absent means the clock of the operation. */
   readonly signedAt?: number
+  /** The log, which gives the request its number in a connector call (ADR 0026). */
+  readonly log?: Log
 }
 
 /**
@@ -392,6 +400,7 @@ export function closeStep(
           user: actor,
           outcome,
           form: context.flow,
+          log: context.log,
         })),
   ]
   const operation =

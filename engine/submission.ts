@@ -103,6 +103,8 @@ export type SubmitContext = {
   readonly owner?: ActorId
   /** The engine's clock for a signature (FM-8), in milliseconds; absent means the clock of the operation. */
   readonly signedAt?: number
+  /** The log, which gives the request its number in a connector call (ADR 0026). */
+  readonly log?: Log
 }
 
 /**
@@ -435,6 +437,7 @@ export function submitInstance(
       values: merged,
       user: actor,
       ...(instance.flow === undefined ? {} : { form: instance.flow }),
+      ...(context.log === undefined ? {} : { log: context.log }),
     }),
   ]
   const operation =
@@ -518,6 +521,7 @@ export function resolveSubmitIntent(
       grants,
       owner,
       signedAt,
+      log,
     },
     { clock: () => intent.at, ids: () => intent.id }
   )

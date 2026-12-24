@@ -43,7 +43,7 @@ export type Museum = {
   readonly stop: () => Promise<void>
 }
 
-/** Start the museum: init, seed and serve, with nothing but PostgreSQL. */
+/** Start the demo organization: init, seed and serve, with nothing but PostgreSQL. */
 export async function openMuseum(name: string): Promise<Museum> {
   const databaseUrl = databaseUrlForRun(testDatabaseUrl(), name)
   const database = new URL(databaseUrl).pathname.slice(1)

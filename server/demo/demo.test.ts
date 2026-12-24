@@ -278,7 +278,7 @@ test('SE-7 an approved trip and an approved purchase are told to a system that d
   )
   const said = calls.find((entry) => entry.operation === 'connector:chat.message')
   expect(JSON.stringify(said?.payload.params)).toMatch(
-    /Trip to \S.* is approved\. No\. \w+\\ncoforms:\/\?flow=travel-request&instance=/
+    /Trip to \S.* is approved\. REQ-\d+\\ncoforms:\/\?flow=travel-authorization&instance=/
   )
 })
 

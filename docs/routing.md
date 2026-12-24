@@ -76,12 +76,13 @@ A task nobody can receive, because a field names a deprovisioned user, a team is
 A dry run prints each step with its target and the people it gives, or why it is skipped:
 
 ```text
-$ coforms flow dry-run travel-request --data small.json
-travel-request draft, as Dilys Morgan
-  request  starter             Dilys Morgan
-  manager  manager-of:starter  Ingrid Solheim
-  finance  skipped when total <= 400
-email: assignment to Ingrid Solheim (manager)
+$ coforms flow dry-run travel-authorization --data small.json
+travel-authorization draft, as Eric Halvorsen
+  request                starter             Eric Halvorsen
+  manager_approval       manager-of:starter  Laura Jennings
+  export_control_review  skipped when region != International
+  cost_review            skipped when total <= 2000
+email: assignment to Laura Jennings (manager_approval)
 timer: reminder at 2026-12-26T14:04:55.089Z
 timer: reminder at 2026-12-28T14:04:55.089Z
 timer: escalation at 2026-12-29T14:04:55.089Z

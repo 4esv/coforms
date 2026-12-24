@@ -24,7 +24,7 @@ Groups and teams are looked up **live**: whoever is in the team when a person op
 
 ## A submission moves through the flow
 
-<img src="assets/sheets-submission.svg" alt="One submission of the travel request: Yusuf Karaca sent it and Marcus Adeyemi approved it, so both sheets have a tick. The third sheet, Finance, is open and waits for Beatriz Navarro or Rosalind Pike." width="440" height="178">
+<img src="assets/sheets-submission.svg" alt="One submission of the travel request: Wei Zhang sent it and Diane Kaplan approved it, so both sheets have a tick. The third sheet, Finance, is open and waits for Thomas Reyes or Susan Whitaker." width="440" height="178">
 
 A **submission** is one request that somebody sent. The API and the CLI call it an **instance**. Until it is sent it is a draft that only its author can read. Then it stands at one step at a time.
 

@@ -513,6 +513,7 @@ function decisionOperation(context: IntentContext, body: Record<string, unknown>
       grants,
       resolve: context.resolver(instance.starter, instance.values ?? {}),
       owner: flowOwner(log, instance.flow) ?? principal.id,
+      log,
     },
     { clock: () => body.at as number, ids: () => body.id as string }
   )

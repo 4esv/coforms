@@ -1,4 +1,4 @@
-// SE-6, SE-7, DE-4, ADR 0023: the systems that the museum tells. Each address
+// SE-6, SE-7, DE-4, ADR 0023: the systems that the university tells. Each address
 // ends in `.example`, which no name server ever answers, and a demo server
 // calls nothing at all: a visitor sees what would go out and that it did not.
 
@@ -6,11 +6,11 @@
 export const CONNECTORS = {
   accounting: {
     kind: 'http',
-    purpose: 'Books an approved purchase, and knows the budget codes',
+    purpose: 'Books a purchase order, and knows the cost centers',
     url: 'https://accounting.example/api',
     operations: [
       { name: 'book-purchase', access: 'write', method: 'POST', path: '/purchases' },
-      { name: 'budget-codes', access: 'read', method: 'GET', path: '/budget-codes' },
+      { name: 'cost-centers', access: 'read', method: 'GET', path: '/cost-centers' },
     ],
   },
   chat: {
