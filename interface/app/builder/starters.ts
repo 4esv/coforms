@@ -7,26 +7,32 @@ import { grantOutcome, grantStart } from './grants.js'
 import { principalOfStarter, splitList } from './model.js'
 import { type Builder, input, messageOf, nameOf, row } from './state.js'
 
+/** Let a principal start the form: the start itself, and the first answer (#232). */
+export async function addStarter(builder: Builder, principal: string): Promise<void> {
+  const first = builder.model.steps[0]
+  if (first === undefined) return
+  await grantStart(builder, principal)
+  await grantOutcome(builder, {
+    step: first.key,
+    target: 'starter',
+    principal,
+    outcome: splitList(first.outcomes)[0] ?? 'submit',
+  })
+  if (!builder.starters.includes(principal)) builder.starters.push(principal)
+}
+
 export function renderStarters(builder: Builder): HTMLElement {
   const href = `/?flow=${encodeURIComponent(builder.slug)}`
   const { starters, directory } = builder
   const add = async (text: string): Promise<void> => {
     const principal = principalOfStarter(text)
-    const first = builder.model.steps[0]
-    if (principal === '' || first === undefined) {
+    if (principal === '') {
       builder.starterMessage = 'Name a person, a group or a team first.'
       builder.render()
       return
     }
     try {
-      await grantStart(builder, principal)
-      await grantOutcome(builder, {
-        step: first.key,
-        target: 'starter',
-        principal,
-        outcome: splitList(first.outcomes)[0] ?? 'submit',
-      })
-      if (!builder.starters.includes(principal)) builder.starters.push(principal)
+      await addStarter(builder, principal)
       builder.starterMessage = `Added ${nameOf(builder, principal)}.`
       builder.starterText = ''
     } catch (error: unknown) {
@@ -46,7 +52,11 @@ export function renderStarters(builder: Builder): HTMLElement {
       'ul',
       { class: 'b-chips', dataset: { starterList: '' } },
       starters.length === 0
-        ? el('li', { dataset: { startersEmpty: '' } }, 'Nobody yet, except people who may build.')
+        ? el(
+            'li',
+            { dataset: { startersEmpty: '' } },
+            'Nobody yet, except the people who may build it.'
+          )
         : starters.map((principal) =>
             el(
               'li',
@@ -75,7 +85,7 @@ export function renderStarters(builder: Builder): HTMLElement {
         ),
     el(
       'div',
-      { class: 'b-actions' },
+      { class: `b-actions${known.length === 0 ? '' : ' b-wide'}` },
       row(
         known.length === 0 ? 'Add someone' : 'Or by id',
         input({

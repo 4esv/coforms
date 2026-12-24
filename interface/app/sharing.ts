@@ -17,6 +17,7 @@ import {
   readFlowGrants,
 } from '../client/client.js'
 import { stepKeys } from './form.js'
+import { humanize } from './format.js'
 
 /** The event type of a grant change (AC-2, I14). */
 const GRANT_CHANGE_TYPE = 'config.grant.changed@1'
@@ -122,6 +123,22 @@ export function describeGrant(grant: Grant): string {
   return `${grant.principal} holds ${grant.scopes.join(', ')} on ${grant.resource}`
 }
 
+/** One grant as a person reads it: who, what in the words of a preset or an answer, and where. */
+export function grantWords(grant: Grant, names: Readonly<Record<string, string>> = {}): string {
+  const who = names[grant.principal] ?? grant.principal.replace(/^(group|team):(.*)$/, '$2 ($1)')
+  const scopes = [...grant.scopes].sort().join(' ')
+  const preset = PRESETS.find((entry) => [...entry.scopes].sort().join(' ') === scopes)
+  const answers = grant.scopes.filter((scope) => scope.startsWith('step.outcome:'))
+  const what =
+    preset !== undefined
+      ? preset.label
+      : answers.length === grant.scopes.length
+        ? `may answer ${answers.map((scope) => humanize(scope.slice('step.outcome:'.length))).join(', ')}`
+        : grant.scopes.join(', ')
+  const step = /\/step:(.+)$/.exec(grant.resource)?.[1]
+  return `${who}: ${what}${step === undefined ? '' : `, at ${humanize(step)}`}`
+}
+
 /**
  * A principal as typed, normalized to the id the engine stores (ID-4): a
  * user is its directory id, as the builder's targets name it, so a `user:`
@@ -149,6 +166,8 @@ export interface SharingOptions {
   readonly clock: () => number
   /** The operation ID source (I1). */
   readonly ids: () => string
+  /** The names of the people, by id. */
+  readonly names?: Readonly<Record<string, string>>
 }
 
 /** The panel's state between renders. */
@@ -159,12 +178,16 @@ type SharingState = SharingOptions & {
 
 /** Mount the sharing panel for one flow below the builder (S02). */
 export async function mountSharing(options: SharingOptions): Promise<void> {
-  const panel = document.createElement('section')
-  panel.className = 'sharing'
+  // Beside the form there is room for it; on a phone it opens at a press.
+  const panel = document.createElement('details')
+  panel.open = window.matchMedia?.('(min-width: 900px)').matches ?? true
+  panel.className = 'sharing b-below'
   panel.dataset.sharing = ''
   const heading = document.createElement('h2')
-  heading.textContent = 'Sharing'
-  panel.appendChild(heading)
+  heading.textContent = 'Permissions'
+  const summary = document.createElement('summary')
+  summary.appendChild(heading)
+  panel.appendChild(summary)
   options.root.appendChild(panel)
   let grants: readonly Grant[]
   let steps: readonly string[] = []
@@ -187,7 +210,7 @@ export async function mountSharing(options: SharingOptions): Promise<void> {
 /** Render the whole panel from its state. */
 function render(state: SharingState, panel: HTMLElement): void {
   for (const node of [...panel.children]) {
-    if (node.tagName !== 'H2') node.remove()
+    if (node.tagName !== 'SUMMARY') node.remove()
   }
   panel.append(renderList(state, panel), renderWhoCan(state), renderAdd(state, panel))
   const status = document.createElement('p')
@@ -202,7 +225,7 @@ function renderList(state: SharingState, panel: HTMLElement): HTMLElement {
   list.dataset.grantList = ''
   if (state.grants.length === 0) {
     const empty = document.createElement('li')
-    empty.textContent = 'Nobody holds a grant on this flow yet.'
+    empty.textContent = 'Nobody has a permission on this form yet.'
     list.appendChild(empty)
   }
   for (const grant of state.grants) {
@@ -212,7 +235,8 @@ function renderList(state: SharingState, panel: HTMLElement): HTMLElement {
     item.dataset.grantResource = grant.resource
     item.dataset.grantScopes = grant.scopes.join(' ')
     const text = document.createElement('span')
-    text.textContent = describeGrant(grant)
+    text.textContent = grantWords(grant, state.names)
+    text.title = describeGrant(grant)
     const revoke = document.createElement('button')
     revoke.type = 'button'
     revoke.textContent = 'Revoke'
@@ -244,7 +268,7 @@ function renderWhoCan(state: SharingState): HTMLElement {
   for (const key of state.steps) {
     const option = document.createElement('option')
     option.value = key
-    option.textContent = key
+    option.textContent = humanize(key)
     step.appendChild(option)
   }
   atLabel.appendChild(step)
@@ -261,7 +285,7 @@ function renderWhoCan(state: SharingState): HTMLElement {
     answer.textContent =
       who.length === 0
         ? `Nobody can ${outcome.value.trim()} at ${step.value}.`
-        : `${who.join(', ')} can ${outcome.value.trim()} at ${step.value}.`
+        : `${who.map((id) => state.names?.[id] ?? id).join(', ')} can ${outcome.value.trim()} at ${step.value}.`
   })
   return form
 }
@@ -271,7 +295,7 @@ function renderAdd(state: SharingState, panel: HTMLElement): HTMLElement {
   const form = document.createElement('form')
   form.className = 'share'
   const principalLabel = document.createElement('label')
-  principalLabel.textContent = 'Principal '
+  principalLabel.textContent = 'Person, group or team '
   const principal = document.createElement('input')
   principal.name = 'principal'
   principal.placeholder = '<user id>, group:<name> or team:<slug>'
@@ -284,33 +308,34 @@ function renderAdd(state: SharingState, panel: HTMLElement): HTMLElement {
   resource.dataset.shareResource = ''
   const flowOption = document.createElement('option')
   flowOption.value = ''
-  flowOption.textContent = 'the whole flow'
+  flowOption.textContent = 'the whole form'
   resource.appendChild(flowOption)
   for (const key of state.steps) {
     const option = document.createElement('option')
     option.value = key
-    option.textContent = `step ${key}`
+    option.textContent = humanize(key)
     resource.appendChild(option)
   }
   onLabel.appendChild(resource)
   const presetLabel = document.createElement('label')
-  presetLabel.textContent = ' Preset '
+  presetLabel.textContent = ' May '
   const preset = document.createElement('select')
   preset.name = 'preset'
   preset.dataset.sharePreset = ''
   const none = document.createElement('option')
   none.value = ''
-  none.textContent = 'none: list the scopes'
+  none.textContent = 'What the scopes below say'
   preset.appendChild(none)
   for (const candidate of PRESETS) {
     const option = document.createElement('option')
     option.value = candidate.key
-    option.textContent = `${candidate.label} (${candidate.scopes.join(', ')})`
+    option.textContent = candidate.label
+    option.title = candidate.scopes.join(', ')
     preset.appendChild(option)
   }
   presetLabel.appendChild(preset)
   const scopesLabel = document.createElement('label')
-  scopesLabel.textContent = ' Scopes '
+  scopesLabel.textContent = ' Or these scopes '
   const scopes = document.createElement('input')
   scopes.name = 'scopes'
   scopes.placeholder = 'instance.read, instance.timeline'
@@ -318,7 +343,7 @@ function renderAdd(state: SharingState, panel: HTMLElement): HTMLElement {
   scopesLabel.appendChild(scopes)
   const add = document.createElement('button')
   add.type = 'submit'
-  add.textContent = 'Add grant'
+  add.textContent = 'Give permission'
   add.dataset.shareAdd = ''
   form.append(principalLabel, onLabel, presetLabel, scopesLabel, ' ', add)
   form.addEventListener('submit', (event) => {
