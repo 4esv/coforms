@@ -3,11 +3,11 @@ import { apply, emptyState } from '../engine/apply.js'
 import type { Grant } from '../engine/authorize.js'
 import type { ConditionData } from '../engine/condition.js'
 import { type FlowDefinition, parse } from '../engine/definition.js'
-import type { Flow } from '../engine/flow.js'
+import { createFlow, type Flow, publish, push } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
-import type { OperationDeps } from '../engine/operation.js'
+import { createOperation, type OperationDeps } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
-import { startInstance } from '../engine/submission.js'
+import { resolveIntent, startInstance } from '../engine/submission.js'
 
 // Issue #187, DX-1, ADR 0004, ADR 0010, I1, I6, I13, FM-7, S06: the log carries
 // the identity of the instance that a change acts on. The client mints the
@@ -81,4 +81,28 @@ test('#187 a start carries the instance id that the client minted (DX-1)', () =>
   let state = apply(started.operation, emptyState)
   state = apply(again.operation, state)
   expect(state.log).toHaveLength(1)
+})
+
+test('FM-6 DX-1 a read for the form of a start does not take its instance id, and a start does', () => {
+  const at = (id: string): OperationDeps => ({ clock: () => 1, ids: () => id })
+  const pushed = push(createFlow(SLUG), definition, at('push'), SAM)
+  const published = publish(pushed.flow, at('publish'), SAM)
+  // The server records the read before the start that asked for it (I13).
+  const read = { instanceId: INSTANCE_ID, step: 'request', operation: 'connector:records.term' }
+  const called = createOperation('connector.called@1', read, at('read'), SAM)
+  const before = [pushed.operation, published.operation, called].reduce(
+    (state, operation) => apply(operation, state),
+    emptyState
+  )
+  const intent = (id: string) => ({
+    id,
+    type: 'instance.started@1',
+    at: 2,
+    actor: SAM,
+    payload: { flow: SLUG, instanceId: INSTANCE_ID, values: {} },
+  })
+  const started = resolveIntent(before.log, intent('start'), resolve, grants)
+  if (started === undefined) throw new Error('the start was not read as an intent')
+  const after = apply(started, before)
+  expect(() => resolveIntent(after.log, intent('again'), resolve, grants)).toThrow('already exists')
 })

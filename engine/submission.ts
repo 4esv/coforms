@@ -247,8 +247,10 @@ export function resolveIntent(
   const intent = asStartIntent(value)
   if (intent === undefined) return undefined
   // A start makes a new instance. A second one on the same id would take the
-  // place of another person's submission in every projection (I4, I8).
-  if (eventsOfInstance(log, intent.payload.instanceId).length > 0) {
+  // place of another person's submission in every projection (I4, I8). The reads
+  // that fill the form of this start name the instance before it exists (FM-6).
+  const held = eventsOfInstance(log, intent.payload.instanceId)
+  if (held.some((event) => event.type === INSTANCE_STARTED)) {
     throw new SubmitRefused(`the instance ${intent.payload.instanceId} already exists (DX-1)`)
   }
   const version = publishedFlow(log, intent.payload.flow)
