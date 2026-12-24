@@ -1,0 +1,92 @@
+build 0   9.66 kB
+interface/dist/assets/RequestPage-CTlPAQBO.js                         58.24 kB │ gzip:  18.85 kB
+interface/dist/assets/index-2KQPww_B.js                               70.97 kB │ gzip:  22.42 kB
+interface/dist/assets/library-D8TBxGzK.js                          1,652.46 kB │ gzip: 539.37 kB
+
+[32m✓ built in 784ms[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 0/?flow=conflict-disclosure
+  Contract review http://localhost:8090/?flow=contract-review
+  Facilities work request http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+approved: {"decided":"Department approval: approved | Next step: Procurement review. | Undo | Next: REQ-1326","status":"waiting","facts":"Purchase requisition Monica Alvarez Submitted Dec 21 Step 3 of 6: Procurement review Assigned to James Caldwell, Nadia Rahman +2 Due Dec 29","focus":"Your decision is saved"}
+undone: {"status":"in-review","facts":"Purchase requisition Monica Alvarez Submitted Dec 21 Step 2 of 6: Department approval Assigned to you Due Dec 26","focus":"Reject","bar":"Your decision on Department approval | Reject | Return for changes | Approve"}
+next: {"status":"waiting","facts":"Travel authorization Sarah Lindholm Submitted Dec 18 Step 2 of 4: Manager approval Assigned to you and Robert Lindqvist 1 day overdue","focus":"Skip to content\nCoForms\nNew request\nWork\nInbox\n13\nRequests\nD","bar":"Your decision on Manager approval | Claim | Reject | Return for changes | Approve"}
+rejected: {"decided":"REQ-1385: rejected | This ended the request. | Undo | Next: REQ-1326","status":"rejected","facts":"Travel authorization Hannah Brooks Submitted Dec 23","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+returned: {"decided":"REQ-1252: returned for changes to Manager approval | Next step: Manager approval. | Undo | Next: REQ-1253","status":"returned","facts":"Position request Monica Alvarez Submitted Dec 1 Step 2 of 6: Manager approval Assigned to Diane Kaplan Due Dec 29","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+returned to Barbara: {"status":"returned","facts":"Position request Monica Alvarez Submitted Dec 1 Step 2 of 6: Manager approval Assigned to you Due Dec 29","focus":"Skip to content\nCoForms\nNew request\nWork\nInbox\n13\nRequests\nD","bar":"Your decision on Manager approval | Claim | Reject | Return for changes | Approve"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+group first: {"decided":"Review committee: approved | Review committee: 2 of 4 approvals, waiting for Michael Tanaka, Caroline Hargrove. | Undo | Next: REQ-1253","status":"in-review","facts":"Contract review Gary Petersen Submitted Dec 17 Step 5 of 7: Review committee Assigned to Michael Tanaka and Caroline Hargrove Due Jan 2, 2027","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests/REQ-1320 Failed to load resource: the server responded with a status of 403 (Forbidden)
+Daniel Okonkwo cannot: {"focus":"Skip to content\nCoForms\nNew request\nWork\nInbox\n3\nRequests\nDr"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests/REQ-1320 Failed to load resource: the server responded with a status of 403 (Forbidden)
+Catherine Brandt cannot: {"focus":"Skip to content\nCoForms\nNew request\nWork\nInbox\n3\nRequests\nDr"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+group Caroline Hargrove: {"decided":"Review committee: approved | Review committee: 3 of 4 approvals, waiting for Michael Tanaka. | Undo | Next: REQ-1254","status":"in-review","facts":"Contract review Gary Petersen Submitted Dec 17 Step 5 of 7: Review committee Assigned to Michael Tanaka Due Jan 2, 2027","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+group Michael Tanaka: {"decided":"Review committee: approved | Next step: Executive signature. | Undo | Next: REQ-1245","status":"waiting","facts":"Contract review Gary Petersen Submitted Dec 17 Step 7 of 7: Executive signature Assigned to Catherine Brandt Due Dec 31","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+sign missing: {"status":"waiting","facts":"Contract review Monica Alvarez Submitted Dec 7 Step 6 of 7: Director signature Assigned to you 22 h overdue","focus":"Type","bar":"Your decision on Director signature | 1 answer needs attention | Claim | Reject | Return for changes | Approve"}
+signed typed: {"decided":"Director signature: approved | The request is completed. | Undo | Next: REQ-1253","status":"completed","facts":"Contract review Monica Alvarez Submitted Dec 7","focus":"Your decision is saved"}
+signed drawn: {"decided":"Finance approval: approved | Next step: Executive approval. | Undo | Next: REQ-1253","status":"waiting","facts":"Purchase requisition Monica Alvarez Submitted Dec 14 Step 5 of 6: Executive approval Assigned to Catherine Brandt Due Dec 31","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+fields missing: {"alert":"Choose an answer Write an answer","status":"in-review","facts":"Policy exception Hannah Brooks Submitted Dec 16 Step 3 of 6: Security policy review Assigned to you Due today, 9:21 PM","focus":"","bar":"Your decision on Security policy review | 2 answers need attention | More decisions | Reject | Return for changes | Approve"}
+approved with conditions: {"decided":"Security policy review: approved with conditions | Next step: Executive approval. | Undo | Next: REQ-1245","status":"waiting","facts":"Policy exception Hannah Brooks Submitted Dec 16 Step 6 of 6: Executive approval Assigned to Catherine Brandt Due Dec 31","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+claimed: {"status":"in-review","facts":"Purchase requisition Monica Alvarez Submitted Dec 21 Step 3 of 6: Procurement review Assigned to you Due Dec 29","focus":"Reject","bar":"Your decision on Procurement review | 1 answer required | More decisions | Reject | Return for changes | Approve"}
+released: {"status":"waiting","facts":"Purchase requisition Monica Alvarez Submitted Dec 21 Step 3 of 6: Procurement review Assigned to you and 3 others Due Dec 29","focus":"More actions","bar":"Your decision on Procurement review | 1 answer required | Claim | More decisions | Reject | Return for changes | Approve"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+held by Nadia: {"status":"in-review","facts":"Purchase requisition Monica Alvarez Submitted Dec 21 Step 3 of 6: Procurement review Assigned to Nadia Rahman Due Dec 29","focus":"Skip to content\nCoForms\nNew request\nWork\nInbox\n14\nRequests\nD"}
+take over offered 1
+james 14
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+reassigned: {"status":"in-review","facts":"Purchase requisition Monica Alvarez Submitted Dec 21 Step 3 of 6: Procurement review Assigned to Gary Petersen Due Dec 29","focus":"More actions"}
+cancelled: {"status":"cancelled","facts":"Purchase requisition Monica Alvarez Submitted Dec 21","focus":"More actions"}
+cancel undone: {"status":"in-review","facts":"Purchase requisition Monica Alvarez Submitted Dec 21 Step 3 of 6: Procurement review Assigned to Gary Petersen Due Dec 29","focus":"Replacement of 24 student workstations in Whitlock 140"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+monica 15
+withdrawn: {"status":"withdrawn","facts":"Facilities work request You Submitted Dec 8","focus":"More actions"}
+withdraw undone: {"status":"in-review","facts":"Facilities work request You Submitted Dec 8 Step 4 of 5: Work Assigned to Gary Petersen Due Dec 30","focus":"Airflow in the soils laboratory"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+STEP records FAILED apiRequestContext.get: Invalid URL
+stress 0   'q0_2', 'con
+{'slug': 'site-programme-33636', 'version': 1, 'contentHash': '46d7842d0e0549a31db36a7d36b98eb6ec2a75587e27ffbb3962717d1a958583', 'definition': {'schemaVersion': 2, 'steps': [{'key': 'request', 'targets': [{'starter': 'starter'}], 'sections': [{'key': 'summary', 'fields': [{'key': 'title', 'control'
+{'seq': 3984, 'operationId': 'd79002c1-5d7e-42aa-ace7-d3d077fbab10', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3985, 'operationId': '22a7255d-f508-4a4f-92b0-708dc34ad400', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3986, 'operationId': '1848d1f3-bdde-4f3b-b3e2-e93dd92bfc07', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3987, 'operationId': '18b7c005-11af-4472-90a7-4ca4f41d2bef', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3988, 'operationId': '42671961-6501-4c6b-9c5f-a451080d8f1b', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3989, 'operationId': '23e3844e-8dee-47a8-85d1-103926140de0', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3990, 'operationId': '4f25f5f6-1b59-4f29-aa6e-748e171acbe4', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3991, 'operationId': '87355297-7e1c-4190-bb5d-b85417107436', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3992, 'operationId': '936e97aa-64be-4a1c-bcb2-88ab31905d50', 'type': 'config.grant.changed@1', 'at': 17981336363
+{'seq': 3993, 'operationId': 'ebcee9eb-5a49-45e1-80cb-4a6059d82efa', 'type': 'instance.started@1', 'at': 1798133636358, 'actor': '322c5838-172e-49ca-bcb3-664d862e0212', 'payload': {'flow': 'site-programme-33636', 'values': {}, 'skipped': [], 'starter': '322c5838-172e-49ca-bcb3-664d862e0212', 'assignees': [{'step': 'request', 'target': {'starter': 'starter'}, 'members': ['322c5838-172e-49ca-bcb3-664d862e0212']}], 'instanceId': '81bfa9f2-d5ff-4c31-9188-48be3ee9f511', 'currentStep': 'request', 'definitionVersion': '46d7842d0e0549a31db36a7d36b98eb6ec2a75587e27ffbb3962717d1a958583'}}
+{'seq': 3994, 'operationId': 'efe06c5b-d699-4cb9-aed2-16f2bcfb4fb8', 'type': 'instance.submitted@1', 'at': 1798133636370, 'actor': '322c5838-172e-49ca-bcb3-664d862e0212', 'payload': {'step': 'request', 'outbox': [{'target': 'connector-smtp', 'payload': {'to': 'ddb3901d-cd78-4c19-abd0-82ffb0aa368e', 'step': 'committee'}, 'operation': 'send-assignment'}, {'target': 'connector-smtp', 'payload': {'to': '6f3b4fcc-1b93-4246-af6c-4ad1db5d96d1', 'step': 'committee'}, 'operation': 'send-assignment'}, {'target': 'connector-smtp', 'payload': {'to': '7fa13bb6-acff-4387-89d8-e413eeb5aeb3', 'step': 'committ
+REQ-1388
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests/REQ-1388 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/requests/REQ-1388 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+phone approved: {"decided":"Manager approval: approved | Next step: Approval of the data owner. | Undo | Next: REQ-1326","status":"waiting","facts":"Hannah Brooks Assigned to Linda Prescott Due Dec 29","focus":"Your decision is saved"}
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done
