@@ -1,0 +1,61 @@
+build 0  11.54 kB
+interface/dist/assets/RequestsPage-Dv--6uZ9.js                        36.91 kB │ gzip:  12.69 kB
+interface/dist/assets/index-BMXxELm7.js                               82.73 kB │ gzip:  26.46 kB
+interface/dist/assets/library-DUxTRtyz.js                          1,696.40 kB │ gzip: 555.74 kB
+
+[32m✓ built in 794ms[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+seed demo --profile organization --config /tmp/c.toml -> 0 0/?flow=conflict-disclosure
+  Contract review http://localhost:8090/?flow=contract-review
+  Facilities work request http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (123 open, 249 done, 3 draft, 8 withdrawn, 4 cancelled)
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+49 people; eric 7adb7648-c08b-476c-a366-79512c29755e monica d34d52c0-bc20-4b72-8318-dbd4e4742566 root 84c288ae-895d-4586-afd3-21b030b965e6
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+draft 200 {"slug":"contract-review","version":2,"draftHash":"93b25f628c70f2908c7c0e62930d4f68017c96b6965f3d063f8045bbdaf675ca","definition":{"schemaVersion":2,"steps":[{"
+after duplicate http://localhost:8090/forms/purchase-requisition-copy/edit/fields
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+rows 100 visible 18 height 37
+entry http://localhost:8090/audit?area=forms&period=2026-09-26..2026-12-24&open=1598
+console http://localhost:8090/audit?area=forms&period=2026-09-26..2026-12-24&open=1598 Applying inline style violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Vl/kHOsgXXVOoitwAJzC/UrsYDjtwG+Tw8C3Z9det8U='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'style-src' was not
+DOWNLOAD audit csv: audit-log.csv 2152 chars
+﻿seq,at,actor,actor_id,action,type,kind,target_type,target,target_id,before,after,changes
+1598,2026-09-29T11:40:00.000Z,Robert Lindqvist,b5373322-4325-4f0c-b797-fa3bfbc75013,Published a form,config.definition.published@1,forms,form,Travel authorization,travel-authorization,,,"/steps/request/sections/estimated_cost/fields/limit_help/label: the label of field limit_help in step request changed
+/steps/request/rules: the rules of step request changed
+/steps/cost_review/skipWhen: the condition of step cost_review changed"
+1597,2026-09-29T11:40:00.000Z,Robert Lindqvist,b5373322-4325-4f0c-b797-fa3bfbc75013,Changed a form,config.definition.changed@1,forms,form,Travel authorization,travel-authoriza
+rows 700 visible 23 height 37
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+stub build 0 00 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+RETRY /api/v1/instances/acfa4c39-4c8c-417e-8c77-b2bf3398609f/calls/k1/retry
+console http://localhost:8090/connections/finance-system?tab=operations Applying inline style violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Vl/kHOsgXXVOoitwAJzC/UrsYDjtwG+Tw8C3Z9det8U='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'style-src' was not
+console http://localhost:8090/connections/identity-directory Applying inline style violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Vl/kHOsgXXVOoitwAJzC/UrsYDjtwG+Tw8C3Z9det8U='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'style-src' was not
+console http://localhost:8090/connections/records?tab=operations Applying inline style violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Vl/kHOsgXXVOoitwAJzC/UrsYDjtwG+Tw8C3Z9det8U='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'style-src' was not
+console http://localhost:8090/connections/new?type=chat Applying inline style violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Vl/kHOsgXXVOoitwAJzC/UrsYDjtwG+Tw8C3Z9det8U='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'style-src' was not
+OPERATION {"connector":"legal-channel","change":"configured","definition":{"kind":"http","url":"https://hooks.example.com","secret":"legal-channel","operations":[{"access":"write","method":"POST","name":"message","path":"/","params":["text"]}]}}
+console http://localhost:8090/connections/finance-system?edit=1 Applying inline style violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Vl/kHOsgXXVOoitwAJzC/UrsYDjtwG+Tw8C3Z9det8U='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'style-src' was not
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+RESEND m7
+RESEND m19
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console http://localhost:8090/classic/?forms=1 Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done

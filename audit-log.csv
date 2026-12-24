@@ -1,0 +1,20 @@
+﻿seq,at,actor,actor_id,action,type,kind,target_type,target,target_id,before,after,changes
+1598,2026-09-29T11:40:00.000Z,Robert Lindqvist,b5373322-4325-4f0c-b797-fa3bfbc75013,Published a form,config.definition.published@1,forms,form,Travel authorization,travel-authorization,,,"/steps/request/sections/estimated_cost/fields/limit_help/label: the label of field limit_help in step request changed
+/steps/request/rules: the rules of step request changed
+/steps/cost_review/skipWhen: the condition of step cost_review changed"
+1597,2026-09-29T11:40:00.000Z,Robert Lindqvist,b5373322-4325-4f0c-b797-fa3bfbc75013,Changed a form,config.definition.changed@1,forms,form,Travel authorization,travel-authorization,,,"/steps/request/sections/estimated_cost/fields/limit_help/label: the label of field limit_help in step request changed
+/steps/request/rules: the rules of step request changed
+/steps/cost_review/skipWhen: the condition of step cost_review changed"
+138,2026-06-17T14:28:07.200Z,Robert Lindqvist,b5373322-4325-4f0c-b797-fa3bfbc75013,Published a form,config.definition.published@1,forms,form,Travel authorization,travel-authorization,,,"/title: the subject of a request changed
+/undoHours: the flow setting undoHours was added
+/steps/request: a step was added: request
+/steps/manager_approval: a step was added: manager_approval
+/steps/export_control_review: a step was added: export_control_review
+/steps/cost_review: a step was added: cost_review"
+137,2026-06-17T14:27:04.400Z,Robert Lindqvist,b5373322-4325-4f0c-b797-fa3bfbc75013,Renamed a form,config.flow.title@1,forms,form,Travel authorization,travel-authorization,,"""Travel authorization""",
+136,2026-06-17T14:25:51.400Z,Robert Lindqvist,b5373322-4325-4f0c-b797-fa3bfbc75013,Changed a form,config.definition.changed@1,forms,form,Travel authorization,travel-authorization,,,"/title: the subject of a request changed
+/undoHours: the flow setting undoHours was added
+/steps/request: a step was added: request
+/steps/manager_approval: a step was added: manager_approval
+/steps/export_control_review: a step was added: export_control_review
+/steps/cost_review: a step was added: cost_review"
