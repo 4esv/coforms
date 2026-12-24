@@ -95,3 +95,35 @@ test('#246 I13 a connector call carries no response body', () => {
   expect(entry?.call).toEqual({ operation: 'send-assignment', time: AT, outcome: 'sent' })
   expect(JSON.stringify(entry)).not.toContain('sam@example.org')
 })
+
+test('#290 VT-6 the feed pages from the newest entry and keeps one kind', () => {
+  const log = [
+    event(1, 'config.definition.published@1', { slug: SLUG, version: 1 }),
+    event(2, 'config.team.changed@1', { team: 'chairs', change: 'member-added', member: 'okafor' }),
+    event(3, 'instance.started@1', { instanceId: 'inst-1', flow: SLUG }),
+    event(4, 'step.claimed@1', { instanceId: 'inst-1', step: 'advisor', holder: SAM }),
+    event(5, 'instance.started@1', { instanceId: 'inst-2', flow: 'other' }),
+    event(6, 'step.claimed@1', { instanceId: 'inst-2', step: 'desk', holder: SAM }),
+  ]
+  const seqs = (filter: Parameters<typeof timelineFor>[1]) =>
+    timelineFor(log, filter).map((entry) => entry.seq)
+
+  expect(seqs({}), 'the log order stays the default (I4)').toEqual([1, 2, 3, 4, 5, 6])
+  expect(seqs({ order: 'desc', limit: 2 })).toEqual([6, 5])
+  expect(seqs({ order: 'desc', limit: 2, before: 5 })).toEqual([4, 3])
+  expect(seqs({ kind: 'forms' })).toEqual([1])
+  expect(seqs({ kind: 'people' })).toEqual([2])
+  expect(seqs({ kind: 'submissions' })).toEqual([3, 4, 5, 6])
+
+  // A step belongs to the flow that its submission runs.
+  expect(seqs({ flow: SLUG })).toEqual([1, 3, 4])
+  expect(timelineFor(log, { flow: 'other', type: 'step.claimed@1' })[0]).toMatchObject({
+    flow: 'other',
+    instance: 'inst-2',
+  })
+  expect(timelineFor(log, { kind: 'people' })[0]).toMatchObject({
+    team: 'chairs',
+    change: 'member-added',
+    person: 'okafor',
+  })
+})

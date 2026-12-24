@@ -70,9 +70,24 @@ import { STEP_SENT_BACK } from '../engine/sendBack.js'
 import { mayRead } from '../engine/status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
-import { flowOf, isConfigChange, timeline, timelineFor } from '../engine/timeline.js'
+import {
+  flowOf,
+  isConfigChange,
+  TIMELINE_KINDS,
+  type TimelineEntry,
+  type TimelineFilter,
+  type TimelineKind,
+  timeline,
+  timelineFor,
+} from '../engine/timeline.js'
 import { rebindDraft } from '../engine/version.js'
-import { type BoardReader, listSubmissions, readBoardQuery, readFlowBoard } from './board.js'
+import {
+  type BoardReader,
+  listSubmissions,
+  readBoardQuery,
+  readFlowBoard,
+  readOpenWork,
+} from './board.js'
 import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
@@ -92,6 +107,7 @@ import {
   listPrincipals,
   type Principal,
   principalById,
+  readDisplayNames,
   readEventByOperation,
   readFlowProjection,
   readInboxRows,
@@ -517,7 +533,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'the principal may not read the directory' }, 403)
     }
-    return c.json(await listDirectoryUsers(config))
+    const [users, work] = await Promise.all([listDirectoryUsers(config), readOpenWork(pool)])
+    return c.json(users.map((user) => ({ ...user, holding: 0, waiting: 0, ...work.get(user.id) })))
   })
 
   // Issue #228, ID-6, DE-1, ADR 0012: an administrator creates a local user
@@ -1364,11 +1381,24 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         403
       )
     }
-    const log = await readLog(pool)
+    const page = readFeedPage((name) => nonEmpty(c.req.query(name)))
+    if ('error' in page) return c.json(page, 400)
+    const entries = timelineFor(await readLog(pool), {
+      ...(flow === undefined ? {} : { flow }),
+      ...(type === undefined ? {} : { type }),
+      ...page,
+    })
+    // A flow owner reads no directory, so the feed names its people itself (ID-4).
+    const principals = (entry: TimelineEntry) =>
+      [entry.actor, entry.person].filter((id): id is string => id !== undefined)
+    const names = await readDisplayNames(pool, [...new Set(entries.flatMap(principals))])
     return c.json(
-      timelineFor(log, {
-        ...(flow === undefined ? {} : { flow }),
-        ...(type === undefined ? {} : { type }),
+      entries.map((entry) => {
+        const known = principals(entry).flatMap((id) => {
+          const name = names.get(id)
+          return name === undefined ? [] : [[id, name]]
+        })
+        return known.length === 0 ? entry : { ...entry, names: Object.fromEntries(known) }
       })
     )
   })
@@ -1447,6 +1477,39 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 
   return app
+}
+
+/** The most entries that one page of the change feed holds (VT-6). */
+const MAX_FEED = 500
+
+/** Read the kind, the order and the page of the change feed, or the reason it is refused (VT-6). */
+function readFeedPage(
+  read: (name: string) => string | undefined
+): Pick<TimelineFilter, 'kind' | 'order' | 'before' | 'limit'> | { readonly error: string } {
+  const kind = read('kind')
+  if (kind !== undefined && !TIMELINE_KINDS.includes(kind as TimelineKind)) {
+    return { error: `kind is one of ${TIMELINE_KINDS.join(', ')}` }
+  }
+  const order = read('order') ?? 'asc'
+  if (order !== 'asc' && order !== 'desc') return { error: 'order is asc or desc' }
+  const whole = (name: string): number | undefined => {
+    const text = read(name)
+    return text === undefined ? undefined : Number(text)
+  }
+  const before = whole('before')
+  if (before !== undefined && !(Number.isSafeInteger(before) && before >= 1)) {
+    return { error: 'before is the seq of an entry' }
+  }
+  const limit = whole('limit')
+  if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1 && limit <= MAX_FEED)) {
+    return { error: `limit is a whole number from 1 to ${MAX_FEED}` }
+  }
+  return {
+    order,
+    ...(kind === undefined ? {} : { kind: kind as TimelineKind }),
+    ...(before === undefined ? {} : { before }),
+    ...(limit === undefined ? {} : { limit }),
+  }
 }
 
 /**

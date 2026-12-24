@@ -831,12 +831,16 @@ paths:
         a flow owner reads it and a requester without the scope answers 403
         (I8). An entry carries its actor (I14), the flow when the event names
         one, the step and the comment when the payload carries them, and the
-        operation, time and outcome of a connector call (I13).
+        operation, time and outcome of a connector call (I13). Without
+        `limit` it answers every entry; a page reads the newest ones with
+        `order=desc` and `limit`, and goes on with `before`.
       parameters:
         - name: flow
           in: query
           required: false
-          description: Keep the entries of this flow slug (VT-6).
+          description: >-
+            Keep the entries of this flow slug (VT-6): its configuration and
+            its submissions.
           schema:
             type: string
         - name: type
@@ -845,6 +849,40 @@ paths:
           description: Keep the entries of this versioned event type (VT-6).
           schema:
             type: string
+        - name: kind
+          in: query
+          required: false
+          description: >-
+            Keep the entries of one kind (VT-6): what happened to
+            `submissions`, to `forms`, or to `people` with their teams and
+            their access.
+          schema:
+            $ref: '#/components/schemas/TimelineKind'
+        - name: order
+          in: query
+          required: false
+          description: The log order, `asc`, or the newest entry first, `desc`.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: before
+          in: query
+          required: false
+          description: >-
+            Keep the entries before this `seq`. The next page of a `desc` read
+            starts before the last `seq` of this one.
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          description: The most entries to answer.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
         - name: actor
           in: query
           required: false
@@ -854,8 +892,14 @@ paths:
           schema:
             type: string
       responses:
+        '400':
+          description: The kind, the order, `before` or the limit is not one of the above.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '200':
-          description: The change feed, in log order
+          description: The change feed, in log order unless `order` says otherwise
           content:
             application/json:
               schema:
@@ -2632,6 +2676,13 @@ components:
         sentAt:
           type: integer
           description: When the worker sent it, in milliseconds since the epoch.
+    TimelineKind:
+      type: string
+      description: >-
+        What an entry of the change feed is about (VT-6): a submission, a form
+        with its versions, templates and connectors, or people with their teams
+        and their access.
+      enum: [submissions, forms, people]
     TimelineEntry:
       type: object
       description: >-
@@ -2689,6 +2740,32 @@ components:
           description: >-
             Whether a compensating event undid this event (S16, D6). The event
             itself stays in the log (I4); the timeline shows it as undone.
+        instance:
+          type: string
+          description: >-
+            On the change feed, the id of the submission that the entry belongs
+            to (VT-6).
+        person:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            On the change feed, the principal that the entry is about when it
+            is not the actor: the member of a team change, the holder of a
+            grant, the one who receives a reassigned task (VT-6).
+        team:
+          type: string
+          description: On the change feed, the team that changed (AS-6).
+        change:
+          type: string
+          description: >-
+            On the change feed, what a team change or a timer did: `created`,
+            `member-added`, `member-removed`, `reminder` or `escalation`.
+        names:
+          type: object
+          description: >-
+            On the change feed, the display names of the principals that the
+            entry names, by id (ID-4). For display only.
+          additionalProperties:
+            type: string
         undoes:
           type: integer
           description: >-
@@ -3436,6 +3513,15 @@ components:
         title:
           type: string
           description: The job title, on the demo directory only (ID-7).
+        holding:
+          type: integer
+          description: >-
+            On the list of users, how many open tasks the user holds (AS-2).
+        waiting:
+          type: integer
+          description: >-
+            On the list of users, how many open tasks the user may take or still
+            has to decide, and that nobody else holds (AS-2, AS-7).
         managerId:
           $ref: '#/components/schemas/ActorId'
           description: >-

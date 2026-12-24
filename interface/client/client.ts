@@ -383,6 +383,12 @@ export interface MailRow {
 }
 
 /**
+ * What an entry of the change feed is about (VT-6): a submission, a form with its versions,
+ * templates and connectors, or people with their teams and their access.
+ */
+export type TimelineKind = string
+
+/**
  * One entry of the timeline (VT-5, S15, #246). It is one event of the log in the one global
  * order (I4): instance events and configuration changes share it, so no two entries have an
  * ambiguous order and `seq` is the position. The entry carries the actor of the change (I14),
@@ -401,6 +407,11 @@ export interface TimelineEntry {
   readonly reason?: string
   readonly call?: TimelineCall
   readonly undone?: boolean
+  readonly instance?: string
+  readonly person?: ActorId
+  readonly team?: string
+  readonly change?: string
+  readonly names?: Readonly<Record<string, string>>
   readonly undoes?: number
   readonly alreadySent?: readonly AlreadySentEffect[]
 }
@@ -647,6 +658,8 @@ export interface DirectoryUser {
   readonly status: string
   readonly groups: readonly ActorId[]
   readonly title?: string
+  readonly holding?: number
+  readonly waiting?: number
   readonly managerId?: ActorId
 }
 
@@ -1501,11 +1514,19 @@ export async function readState(): Promise<State> {
 export async function readTimeline(
   flow?: string,
   type?: string,
+  kind?: TimelineKind,
+  order?: string,
+  before?: number,
+  limit?: number,
   actor?: string
 ): Promise<readonly TimelineEntry[]> {
   const query = new URLSearchParams()
   if (flow !== undefined) query.set('flow', String(flow))
   if (type !== undefined) query.set('type', String(type))
+  if (kind !== undefined) query.set('kind', String(kind))
+  if (order !== undefined) query.set('order', String(order))
+  if (before !== undefined) query.set('before', String(before))
+  if (limit !== undefined) query.set('limit', String(limit))
   if (actor !== undefined) query.set('actor', String(actor))
   const search = query.size === 0 ? '' : `?${query}`
   const url = `${configured().baseUrl}/api/v1/timeline${search}`

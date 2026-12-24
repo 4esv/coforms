@@ -22,6 +22,7 @@ import {
   isOpen,
   matchesFilter,
   matchesText,
+  openWork,
   pageRows,
   passesOf,
   readableInstances,
@@ -29,6 +30,7 @@ import {
 } from '../engine/board.js'
 import type { Target } from '../engine/definition.js'
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
+import type { Log } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
 import {
@@ -41,6 +43,7 @@ import {
   readEventsOfTypes,
   readInstanceEvents,
   readNewestVersion,
+  readOpenTasks,
 } from './db.js'
 import { grantsFor } from './intents.js'
 
@@ -151,6 +154,15 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
   }
 }
 
+/** What each person has open across the flows (AS-2), for the administrator's list of people (ID-6). */
+export async function readOpenWork(pool: Pool): Promise<ReturnType<typeof openWork>> {
+  const [tasks, changes] = await Promise.all([
+    readOpenTasks(pool),
+    readEventsOfTypes(pool, [TEAM_CHANGE_TYPE]),
+  ])
+  return openWork(tasks, teamResolver(changes))
+}
+
 /** The board of one flow (VT-7), or undefined when no version of it is published. */
 export async function readFlowBoard(pool: Pool, reader: BoardReader, slug: string) {
   const newest = await readNewestVersion(pool, slug)
@@ -195,9 +207,7 @@ async function readable(pool: Pool, reader: BoardReader, flow?: string): Promise
     readEventsOfTypes(pool, [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE]),
   ])
   const grants = grantsFor(configuration, principal)
-  const members = new Map(teamsOf(configuration).map((team) => [team.name, team.members]))
-  const teams: TargetResolver = (target: Target) =>
-    'team' in target ? (members.get(target.team) ?? []) : []
+  const teams = teamResolver(configuration)
   const instances = readableInstances(principal.id, candidates, {
     grants,
     // Only the reader's own membership decides a read, and the session holds
@@ -213,6 +223,12 @@ async function readable(pool: Pool, reader: BoardReader, flow?: string): Promise
     ...new Set(instances.map((instance) => instance.definitionVersion)),
   ])
   return { grants, instances, versions, teams }
+}
+
+/** The members that a team holds now (AS-4). Any other target answers nobody. */
+function teamResolver(changes: Log): TargetResolver {
+  const members = new Map(teamsOf(changes).map((team) => [team.name, team.members]))
+  return (target: Target) => ('team' in target ? (members.get(target.team) ?? []) : [])
 }
 
 function versionOf(
