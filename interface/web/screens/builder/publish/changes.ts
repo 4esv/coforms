@@ -322,7 +322,7 @@ function ofStep(
     return {
       ...base,
       words: [
-        `${name} is a new step${before === undefined ? '' : ` after ${stepName(before)}`}, for ${who(step) || 'nobody yet'}`,
+        `${name} is a new step${before === undefined ? '' : ` after ${stepName(before)}`}, for ${who(step) || 'nobody'}`,
         ...(skip === undefined ? [] : [`It is skipped when ${skip}`]),
         ...(step.deadlineMinutes === ''
           ? []

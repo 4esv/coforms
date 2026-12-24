@@ -44,7 +44,7 @@ const STATES = [
   { value: 'failing', label: 'Failing' },
   { value: 'secret-missing', label: 'Secret missing' },
   { value: 'working', label: 'Working' },
-  { value: 'unused', label: 'Not called yet' },
+  { value: 'unused', label: 'Not called' },
 ]
 
 const COLUMNS: readonly DataColumn<Row>[] = [
@@ -197,7 +197,7 @@ export default function ConnectionsPage(): ReactNode {
         <Banner
           status="info"
           container="section"
-          title="This is a demo. No other system is called, and connections cannot be changed."
+          title="Connections are switched off on this server. No other system is called, and they cannot be changed."
         />
       ) : null}
       <FilterBar

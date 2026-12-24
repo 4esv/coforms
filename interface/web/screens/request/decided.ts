@@ -49,6 +49,6 @@ export function detailOf(after: InstanceView, nameOf: (id: string) => string): s
     return `${name}: ${group.approvals} of ${group.required} approvals${waits}.`
   }
   if (status.state === 'draft') return `${nameOf(status.holder ?? '')} can change it now.`
-  if (status.queue !== undefined) return `Next step: ${name}. It has no assignee yet.`
+  if (status.queue !== undefined) return `Next step: ${name}. It has no assignee.`
   return `Next step: ${name}${status.holder === undefined ? '' : `, assigned to ${nameOf(status.holder)}`}.`
 }

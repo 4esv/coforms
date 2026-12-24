@@ -169,7 +169,7 @@ export function Outline(props: { readonly onOpen?: () => void }): ReactNode {
         ) : null}
       </div>
       {items.length === 0 ? (
-        <p className={css.nothing}>No fields yet</p>
+        <p className={css.nothing}>No fields</p>
       ) : (
         <div className={css.tree} data-outline="" {...handlers}>
           <TreeList

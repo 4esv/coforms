@@ -142,7 +142,7 @@ export function Decide(props: {
   if (!decision.acts) {
     if (!decision.mayClaim) return null
     return (
-      <DecisionBar note={<strong>{`${step} is not assigned yet`}</strong>}>
+      <DecisionBar note={<strong>{`${step}: nobody has claimed it`}</strong>}>
         <Button
           label="Claim"
           variant="primary"

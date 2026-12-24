@@ -218,7 +218,7 @@ export default function PublishDialog({ onClose }: { readonly onClose: () => voi
             ) : (
               <Banner
                 status="warning"
-                title="Some assignees may not decide yet"
+                title="Some assignees have no permission to decide"
                 description={`Somebody who manages access has to allow it. ${missingWords(missing, targetWords).join('. ')}`}
               />
             )}

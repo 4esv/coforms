@@ -431,7 +431,7 @@ function Device(): ReactNode {
     >
       <div className={css.rows}>
         <Row
-          label="Changes not sent yet"
+          label="Changes not sent"
           about="They are sent by themselves when there is a connection"
         >
           <span className="tnum" data-unsent={unsent}>
@@ -476,7 +476,7 @@ function Device(): ReactNode {
         description={
           unsent === 0
             ? 'Everything here is on the server, so nothing is lost. The page loads again.'
-            : `${count(unsent, 'change')} that ${unsent === 1 ? 'is' : 'are'} not sent yet will be lost. This cannot be undone.`
+            : `${count(unsent, 'change')} that ${unsent === 1 ? 'is' : 'are'} not sent will be lost. This cannot be undone.`
         }
         actionLabel="Clear local data"
         destructive={unsent > 0}

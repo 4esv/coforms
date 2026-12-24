@@ -198,7 +198,7 @@ export default function TestTab(): ReactNode {
         }}
       />
       <Button type="submit" label="Run test" isLoading={running} width="100%" data-run-test="" />
-      <p className={css.quiet}>Empty questions get an example answer.</p>
+      <p className={css.quiet}>A field without an answer gets an example.</p>
     </form>
   )
   const names = { [me.id]: me.displayName }
@@ -249,7 +249,7 @@ export default function TestTab(): ReactNode {
             />
           ) : runs.now === undefined ? (
             <EmptyState
-              title="No test has run yet"
+              title="No test has run"
               description="A test shows who gets the request, why, and what each decision does."
               action={<Button label="Run test" isLoading={running} onClick={() => void run()} />}
             />

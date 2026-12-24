@@ -63,7 +63,7 @@ export function useWorkflowPeople(builder: Builder): WorkflowPeople {
         grants.data === undefined
           ? undefined
           : names.length === 0
-            ? 'nobody yet'
+            ? 'nobody'
             : names.length > 3
               ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
               : list(names),
