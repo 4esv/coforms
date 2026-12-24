@@ -63,7 +63,7 @@ describe('the words of a step', () => {
   it('says how long, who decides and when it is due', () => {
     expect(lengthOf(1440)).toBe('1 day')
     expect(lengthOf(90)).toBe('90 minutes')
-    expect(timeWords(model.steps[1] as never)).toBe('Due in 5 days, reminder every 1 day')
+    expect(timeWords(model.steps[1] as never)).toBe('Due in 5 days, reminder every day')
     expect(decisionWords(model.steps[1] as never)).toBe('The first person to claim it decides')
     expect(decisionWords(model.steps[2] as never)).toBe('One person decides')
   })
@@ -96,11 +96,13 @@ describe('the diagram', () => {
 
   it('draws one end for each outcome that ends, and one run for each destination', () => {
     expect(graph.ends.map((end) => end.result)).toEqual(['rejected'])
-    const trunks = graph.edges.filter((edge) => edge.id.endsWith('trunk'))
-    expect(trunks.map((edge) => edge.id).sort()).toEqual([
-      'back earlier trunk',
-      'back review trunk',
-      'forward director trunk',
+    const runs = graph.edges.map(
+      (edge) => / trunk \d+$/.exec(edge.id) && edge.id.split(' trunk')[0]
+    )
+    expect([...new Set(runs.filter(Boolean))].sort()).toEqual([
+      'back earlier',
+      'back review',
+      'forward director',
     ])
   })
 
@@ -196,6 +198,7 @@ describe('problems', () => {
     if (review === undefined || finance === undefined) throw new Error('no steps')
     review.completion = '3'
     finance.targets = []
+    finance.raw = { ...finance.raw, targets: [] }
     finance.skipWhen = { kind: 'compare', op: '==', left: 'gone', right: 1 }
     finance.transitions = { approve: { to: 'nowhere' } }
     const found = workflowProblems(broken, people)

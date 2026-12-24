@@ -3,18 +3,14 @@
 // of it is what the reads say; a read that this person may not make says nothing.
 
 import { useMemo } from 'react'
-import {
-  grantOutcome,
-  grantStart,
-  missingGrants,
-  type OutcomeGrant,
-} from '../../../../app/builder/grants.js'
+import { grantOutcome, grantStart, type OutcomeGrant } from '../../../../app/builder/grants.js'
 import { principalOfStarter, splitList, startersOf } from '../../../../app/builder/model.js'
 import { type Grant, listGroups, readFlowGrants } from '../../../../client/client.js'
 import { invalidate, useQuery } from '../../../lib/query.js'
 import { useSession } from '../../../lib/session.js'
 import { outcomeVerb } from '../../../lib/words.js'
 import type { Builder } from '../state/builder.js'
+import { missingAccess, withTeams } from './access.js'
 import { listed } from './facts.js'
 import type { People } from './problems.js'
 
@@ -32,16 +28,30 @@ export interface WorkflowPeople extends People {
 
 export function useWorkflowPeople(builder: Builder): WorkflowPeople {
   const { can, me } = useSession()
-  const { slug, may, members, model, targetWords } = builder
+  const { slug, may, members, model, directory } = builder
+  const say = builder.targetWords
   const groups = useQuery(can('org.grants') ? ['groups'] : null, listGroups, { staleMs: 300_000 })
   const grants = useQuery(may.grant || may.build ? ['forms', slug, 'grants'] : null, () =>
     readFlowGrants(slug)
   )
   return useMemo(() => {
+    // A group or a person that this session may not read by name is said to be one, never by its id.
+    const targetWords = (target: string): string => {
+      const words = say(target)
+      if (!/[0-9a-f]{8}[ -][0-9a-f]{4}[ -]/i.test(words)) return words
+      return target.startsWith('group:') ? 'a group of people' : 'Unknown person'
+    }
+    const held =
+      grants.data === undefined
+        ? undefined
+        : withTeams(
+            grants.data,
+            directory.teams.map((team) => team.target)
+          )
     const inGroups = new Map(
       (groups.data ?? []).map((group) => [`group:${group.id}`, group.members.map((m) => m.id)])
     )
-    const starterIds = grants.data === undefined ? [] : startersOf(grants.data, slug)
+    const starterIds = held === undefined ? [] : startersOf(held, slug)
     const names = starterIds.map((id) =>
       targetWords(/^(user|group|team):/.test(id) ? id : `user:${id}`)
     )
@@ -58,13 +68,7 @@ export function useWorkflowPeople(builder: Builder): WorkflowPeople {
               ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
               : listed(names),
       grants: grants.data,
-      missing:
-        grants.data === undefined
-          ? []
-          : missingGrants(model, grants.data, slug, starterIds, me.id).filter(
-              // The first step is submitted by whoever may start the form.
-              (entry) => entry.target !== 'starter'
-            ),
+      missing: held === undefined ? [] : missingAccess(model, held, slug, starterIds, me.id),
       give: async (wanted) => {
         for (const grant of wanted) {
           await grantOutcome({ slug, actor: me.id, clock: Date.now }, grant)
@@ -86,7 +90,7 @@ export function useWorkflowPeople(builder: Builder): WorkflowPeople {
         invalidate('forms', slug, 'grants')
       },
     }
-  }, [groups.data, grants.data, members, model, slug, targetWords, me.id])
+  }, [groups.data, grants.data, members, directory, model, slug, say, me.id])
 }
 
 /** Missing permissions in words, by step: "Priya Natarajan: Approve, Reject". */

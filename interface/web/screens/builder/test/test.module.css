@@ -54,6 +54,10 @@
   background: var(--color-background-body);
 }
 
+.region[data-view="result"] {
+  background: var(--color-background-surface);
+}
+
 .preview {
   display: flex;
   flex-direction: column;
@@ -90,8 +94,9 @@
   padding-inline: var(--spacing-4);
 }
 
-.sheet h2 {
-  margin: 0 0 var(--spacing-4);
+.sheetStep {
+  margin: 0;
+  color: var(--color-text-secondary);
 }
 
 .choose {
@@ -101,10 +106,8 @@
 }
 
 .result {
-  max-inline-size: 760px;
+  max-inline-size: 808px;
   padding: var(--spacing-5) var(--spacing-6) var(--spacing-10);
-  background: var(--color-background-surface);
-  min-block-size: 100%;
   box-sizing: border-box;
 }
 
@@ -122,6 +125,7 @@
   border-inline-start: 2px solid var(--color-border-control);
 }
 
+.stacked,
 .facts {
   display: flex;
   flex-direction: column;

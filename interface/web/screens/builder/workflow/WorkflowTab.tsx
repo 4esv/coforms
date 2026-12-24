@@ -12,7 +12,7 @@ import { moveStep, removeStep, stepName } from '../../../../app/builder/edits.js
 import { problemOf } from '../../../lib/errors.js'
 import { useSearch } from '../../../lib/router.js'
 import { useShortcut } from '../../../lib/shortcuts.js'
-import { count, fieldWords, outcomeVerb } from '../../../lib/words.js'
+import { count, fieldWords } from '../../../lib/words.js'
 import { SideSheet } from '../../../ui/dialogs.js'
 import { PlusIcon } from '../../../ui/icons.js'
 import { usePhone } from '../../../ui/table.js'
@@ -21,7 +21,7 @@ import { useBuilder } from '../state/builder.js'
 import { partsOf } from '../state/places.js'
 import { addStepAt, orderAfter } from './acts.js'
 import { Diagram, graphOf } from './Diagram.js'
-import { listed } from './facts.js'
+import { labelOfOutcome, listed } from './facts.js'
 import { useWorkflowPeople } from './people.js'
 import { type Problem, workflowProblems } from './problems.js'
 import { StepInspector } from './StepInspector.js'
@@ -33,7 +33,7 @@ const ZOOMS = [0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.5]
 export default function WorkflowTab(): ReactNode {
   const builder = useBuilder()
   const phone = usePhone()
-  const { model, definition, step, may, targetWords, slug } = builder
+  const { model, definition, step, may, slug } = builder
   const people = useWorkflowPeople(builder)
   const fields = useMemo(() => fieldWords(definition), [definition])
   const problems = useMemo(() => workflowProblems(model, people), [model, people])
@@ -47,7 +47,9 @@ export default function WorkflowTab(): ReactNode {
   const wanted = search.get('step')
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the address names a step
   useEffect(() => {
-    if (wanted !== null && model.steps.some((entry) => entry.key === wanted)) builder.select(wanted)
+    if (wanted === null || !model.steps.some((entry) => entry.key === wanted)) return
+    builder.select(wanted)
+    if (phone) setSheet(true)
   }, [wanted])
 
   const select = (key: string): void => {
@@ -86,7 +88,7 @@ export default function WorkflowTab(): ReactNode {
       fields={fields}
       people={people}
       starters={people.starters}
-      missing={[...new Set(own.map((grant) => outcomeVerb(grant.outcome)))]}
+      missing={[...new Set(own.map((grant) => labelOfOutcome(step, grant.outcome)))]}
       onGive={async () => {
         try {
           await people.give(own)
@@ -131,7 +133,7 @@ export default function WorkflowTab(): ReactNode {
       <StepTable
         model={model}
         fields={fields}
-        words={targetWords}
+        words={people.words}
         problems={problems}
         selected={step.key}
         href={(key) =>
@@ -145,7 +147,7 @@ export default function WorkflowTab(): ReactNode {
       toolbar={toolbar}
       model={model}
       fields={fields}
-      words={targetWords}
+      words={people.words}
       problems={problems}
       selected={step.key}
       canBuild={may.build}
@@ -175,7 +177,14 @@ export default function WorkflowTab(): ReactNode {
       {middle}
       <ProblemBar problems={problems} onOpen={(key) => select(key)} />
       {phone ? (
-        <SideSheet open={sheet} title={stepName(step)} onClose={() => setSheet(false)}>
+        <SideSheet
+          open={sheet}
+          title={stepName(step)}
+          onClose={() => {
+            setSheet(false)
+            change({ step: null })
+          }}
+        >
           {inspector}
         </SideSheet>
       ) : null}

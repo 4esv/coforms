@@ -15,6 +15,7 @@ import { to } from '../../../lib/addresses.js'
 import { problemOf } from '../../../lib/errors.js'
 import { useQuery } from '../../../lib/query.js'
 import { useSearch } from '../../../lib/router.js'
+import { usePeople } from '../../../lib/session.js'
 import { count } from '../../../lib/words.js'
 import { Confirm } from '../../../ui/dialogs.js'
 import { EmptyState, ErrorState, TextSkeleton } from '../../../ui/page.js'
@@ -42,6 +43,8 @@ export default function VersionsTab(): ReactNode {
   const [search, change] = useSearch()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [restoring, setRestoring] = useState<number | undefined>(undefined)
+  const people = usePeople()
+  const phone = usePhone()
   const { rows, log } = useVersions(slug, publishedVersion, changes?.length)
   const from = search.get('from')
   const until = search.get('to')
@@ -123,7 +126,7 @@ export default function VersionsTab(): ReactNode {
       label: 'By',
       width: proportional(1, { minWidth: 160 }),
       cell: (row) =>
-        row.by === undefined ? <None /> : <Person id={row.by} name={nameOf(row.by)} />,
+        row.by === undefined ? <None /> : <Person id={row.by} name={people.nameOf(row.by)} />,
     },
     {
       key: 'changes',
@@ -190,8 +193,10 @@ export default function VersionsTab(): ReactNode {
     <div className={css.page}>
       {selected.size === 0 ? (
         <p className={css.hint}>
-          Requests finish on the version they were submitted with. Select two versions to compare
-          them.
+          Requests finish on the version they were submitted with.{' '}
+          {phone
+            ? 'Open a version to see what it changed.'
+            : 'Select two versions to compare them.'}
         </p>
       ) : (
         <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>

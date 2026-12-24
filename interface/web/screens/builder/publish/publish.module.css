@@ -96,3 +96,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.give {
+  margin-block-start: var(--spacing-3);
+}
+
+.give ul {
+  padding-inline-start: 26px;
+  color: var(--color-text-secondary);
+}
