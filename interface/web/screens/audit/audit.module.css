@@ -76,36 +76,22 @@
 }
 
 .changes {
-  inline-size: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
 }
 
-.changes th {
+.changes tbody th {
+  padding-block: var(--spacing-2) 0;
+  border: 0;
   text-align: start;
   font-weight: var(--font-weight-medium);
-  padding: var(--spacing-2) var(--spacing-2) var(--spacing-1) 0;
-}
-
-.changes thead th {
-  color: var(--color-text-secondary);
-  font-size: var(--text-supporting-size);
-  font-weight: var(--font-weight-normal);
-  padding-block: 0 var(--spacing-1);
 }
 
 .changes td {
-  vertical-align: top;
-  padding: 0 var(--spacing-3) var(--spacing-3) 0;
   overflow-wrap: anywhere;
 }
 
 .changes td:not([data-after]) {
   color: var(--color-text-secondary);
-}
-
-.changes tbody {
-  border-block-start: 1px solid var(--color-border);
 }
 
 .said {

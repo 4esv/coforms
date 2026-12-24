@@ -11,6 +11,7 @@ import { to } from '../../lib/addresses.js'
 import { useQuery } from '../../lib/query.js'
 import { humanize, outcomePast } from '../../lib/words.js'
 import { CodeView } from '../../ui/code.js'
+import { InsetFrame } from '../../ui/inset.js'
 import { TextSkeleton } from '../../ui/page.js'
 import { Person } from '../../ui/status.js'
 import css from './audit.module.css'
@@ -139,32 +140,34 @@ function Differences({ differences }: { readonly differences: readonly Differenc
     <section data-changes={differences.length}>
       <h3>{`Changes (${differences.length})`}</h3>
       {sided.length === 0 ? null : (
-        <table className={css.changes}>
-          <thead>
-            <tr>
-              <th scope="col">Before</th>
-              <th scope="col">After</th>
-            </tr>
-          </thead>
-          {sided.map((one, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: two changes can have one title
-            <tbody key={index}>
+        <InsetFrame lines>
+          <table className={css.changes}>
+            <thead>
               <tr>
-                <th scope="rowgroup" colSpan={2}>
-                  {one.title}
-                </th>
+                <th scope="col">Before</th>
+                <th scope="col">After</th>
               </tr>
-              <tr>
-                <td>
-                  <Lines lines={one.before} />
-                </td>
-                <td data-after="">
-                  <Lines lines={one.after} />
-                </td>
-              </tr>
-            </tbody>
-          ))}
-        </table>
+            </thead>
+            {sided.map((one, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two changes can have one title
+              <tbody key={index}>
+                <tr>
+                  <th scope="rowgroup" colSpan={2}>
+                    {one.title}
+                  </th>
+                </tr>
+                <tr>
+                  <td>
+                    <Lines lines={one.before} />
+                  </td>
+                  <td data-after="">
+                    <Lines lines={one.after} />
+                  </td>
+                </tr>
+              </tbody>
+            ))}
+          </table>
+        </InsetFrame>
       )}
       {said.length === 0 ? null : (
         <ul className={css.said}>

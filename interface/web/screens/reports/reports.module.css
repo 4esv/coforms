@@ -120,56 +120,10 @@
   gap: var(--spacing-8) var(--spacing-10);
 }
 
-.table {
-  border-block-start: 1px solid var(--color-border);
-  overflow-x: auto;
-}
-
-.table :global(tbody td) {
-  block-size: 37px;
-  padding-block: 0;
-}
-
-.table :global(th:first-child),
-.table :global(td:first-child) {
-  padding-inline-start: 0;
-}
-
-/* The heading of a number ends where the numbers end. */
-.table :global(th[data-end] div:has(> button)) {
-  flex-direction: row-reverse;
-  justify-content: flex-start;
-}
-
-.narrow {
-  max-inline-size: 720px;
-}
-
 .sheetTitle {
   margin: 0;
   font-size: var(--text-heading-2-size);
   font-weight: var(--font-weight-semibold);
-}
-
-.table :global(th:last-child),
-.table :global(td:last-child) {
-  padding-inline-end: var(--spacing-1);
-}
-
-@media (hover: hover) {
-  .table :global(thead th:not([aria-sort="ascending"], [aria-sort="descending"]) button svg) {
-    opacity: 0;
-  }
-
-  .table
-    :global(
-      thead
-        th:not([aria-sort="ascending"], [aria-sort="descending"]):is(:hover, :focus-within)
-        button
-        svg
-    ) {
-    opacity: 1;
-  }
 }
 
 .phoneNumbers {

@@ -1,11 +1,9 @@
 // The frame of a form that somebody fills in and of its review: the header with
 // the state of the draft, the columns, and the bar with what comes next.
 
-import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
-import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { to } from '../../lib/addresses.js'
@@ -22,7 +20,7 @@ import {
   Steps,
   sectionAnchor,
 } from '../../ui/form/index.js'
-import { usePageTitle } from '../../ui/page.js'
+import { PageHeader } from '../../ui/page.js'
 import { StatusBadge, useNow } from '../../ui/status.js'
 import css from './fill.module.css'
 import type { SaveState } from './session.js'
@@ -71,53 +69,40 @@ export function Frame(props: {
   const online = useOnline()
   const toast = useToast()
   const [asking, setAsking] = useState(false)
-  usePageTitle(review ? `Review ${title}` : title)
   const discard = returned ? 'Withdraw request' : 'Discard draft'
   return (
     <div className={css.page}>
-      <header className={css.header}>
-        <Breadcrumbs variant="supporting">
-          {number === undefined ? (
-            <BreadcrumbItem href={to.newRequest()}>New request</BreadcrumbItem>
-          ) : (
-            <BreadcrumbItem href={to.drafts()}>Drafts</BreadcrumbItem>
-          )}
-          {review ? (
-            <BreadcrumbItem href={to.draft(session.instanceId)}>{number ?? title}</BreadcrumbItem>
-          ) : (
-            <BreadcrumbItem isCurrent>{number ?? title}</BreadcrumbItem>
-          )}
-          {review ? <BreadcrumbItem isCurrent>Review</BreadcrumbItem> : null}
-        </Breadcrumbs>
-        <div className={css.titleLine}>
-          <Heading level={1}>{title}</Heading>
-          {returned ? <StatusBadge status={STATUS.returned} /> : null}
-          <span className={css.headEnd}>
-            <SaveLine save={now.save} />
-            <MoreMenu
-              label="More"
-              size="sm"
-              alignment="end"
-              items={[
-                {
-                  label: 'Copy link to this form',
-                  onClick: () => {
-                    void navigator.clipboard
-                      .writeText(window.location.origin + to.newRequest(session.slug))
-                      .then(() => toast({ body: 'Link copied' }))
-                  },
-                },
-                { type: 'divider' },
-                {
-                  label: discard,
-                  isDisabled: !now.started || !online,
-                  onClick: () => setAsking(true),
-                },
-              ]}
-            />
-          </span>
-        </div>
-      </header>
+      <PageHeader
+        title={title}
+        documentTitle={review ? `Review ${title}` : title}
+        parent={
+          review
+            ? { label: number ?? title, href: to.draft(session.instanceId) }
+            : number === undefined
+              ? { label: 'New request', href: to.newRequest() }
+              : { label: 'Drafts', href: to.drafts() }
+        }
+        {...(review ? { here: 'Review' } : number === undefined ? {} : { here: number })}
+        badge={returned ? <StatusBadge status={STATUS.returned} /> : null}
+        controls={<SaveLine save={now.save} />}
+        moreLabel="More"
+        more={[
+          {
+            label: 'Copy link to this form',
+            onClick: () => {
+              void navigator.clipboard
+                .writeText(window.location.origin + to.newRequest(session.slug))
+                .then(() => toast({ body: 'Link copied' }))
+            },
+          },
+          { type: 'divider' },
+          {
+            label: discard,
+            isDisabled: !now.started || !online,
+            onClick: () => setAsking(true),
+          },
+        ]}
+      />
       <div className={css.scroll} ref={props.scroller}>
         {props.banners === undefined ? null : <div className={css.banners}>{props.banners}</div>}
         {review || fill.form.description === undefined ? null : (

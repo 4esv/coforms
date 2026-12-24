@@ -4,7 +4,6 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -56,16 +55,20 @@ export default function OverviewPage(): ReactNode {
       header={
         <PageHeader
           title="Reports"
-          actions={
-            data === undefined || data.forms.length === 0 ? null : (
-              <Button
-                label="Export CSV"
-                size="sm"
-                icon={<Icon icon={DownloadIcon} size="sm" />}
-                data-export=""
-                href={exportReportUrl(dayText(chosen.period.from), dayText(chosen.period.to - 1))}
-              />
-            )
+          acts={
+            data === undefined || data.forms.length === 0
+              ? []
+              : [
+                  {
+                    label: 'Export CSV',
+                    icon: DownloadIcon,
+                    href: exportReportUrl(
+                      dayText(chosen.period.from),
+                      dayText(chosen.period.to - 1)
+                    ),
+                    mark: 'data-export',
+                  },
+                ]
           }
         />
       }
@@ -76,7 +79,7 @@ export default function OverviewPage(): ReactNode {
             label="Form"
             isLabelHidden
             size="sm"
-            variant="ghost"
+            variant="secondary"
             value={null}
             placeholder="All forms"
             hasClear

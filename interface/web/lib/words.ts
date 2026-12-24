@@ -211,7 +211,7 @@ export interface DueWords {
   readonly tone: 'error' | 'warning' | 'neutral'
 }
 
-/** The due time: "Tomorrow", "28 Dec", "2 days overdue". */
+/** The due time: "Due tomorrow", "28 Dec", "2 days overdue". What is near says so in words. */
 export function dueWords(dueAt: number, now: number): DueWords {
   if (dueAt < now) {
     const days = Math.floor((now - dueAt) / DAY)
@@ -226,13 +226,15 @@ export function dueWords(dueAt: number, now: number): DueWords {
   }
   const days = Math.round((dayOf(dueAt) - dayOf(now)) / DAY)
   const text =
-    days === 0 ? `Today, ${clock(dueAt)}` : days === 1 ? 'Tomorrow' : shortDate(dueAt, now)
-  return { text, tone: days === 0 ? 'warning' : 'neutral' }
+    days === 0 ? `Due today, ${clock(dueAt)}` : days === 1 ? 'Due tomorrow' : shortDate(dueAt, now)
+  return { text, tone: days <= 1 ? 'warning' : 'neutral' }
 }
 
-/** A due time after other words: "Due today, 4:54 PM". */
-export const inSentence = (due: string): string =>
-  due.replace(/^(Today|Tomorrow)/, (day) => day.toLowerCase())
+/** The due time in a sentence: "due tomorrow", "due 28 Dec", "2 days overdue". */
+export function dueInSentence(dueAt: number, now: number): string {
+  const { text, tone } = dueWords(dueAt, now)
+  return tone === 'neutral' ? `due ${text}` : text.replace(/^Due/, 'due')
+}
 
 /** An amount: "$4,345" or "$84.50" when the form names a currency, else two decimals alone. */
 export function amount(

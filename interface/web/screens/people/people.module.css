@@ -1,75 +1,4 @@
-.header {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1-5);
-  padding: var(--spacing-2) var(--gutter) var(--spacing-3);
-  border-block-end: 1px solid var(--color-border);
-}
-
-.header[data-tabs] {
-  padding-block-end: 0;
-}
-
-.headLine {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-  min-block-size: 32px;
-}
-
-.headEnd {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-}
-
-.titleLine {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-3);
-}
-
-.titleLine h1 {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-1) 0;
-  margin: 0;
-  min-block-size: 20px;
-  color: var(--color-text-secondary);
-}
-
-.facts > span:not(:last-child)::after {
-  content: "·";
-  margin-inline: var(--spacing-2);
-}
-
-/* The padding of the first tab stands in the gutter, so its label meets the title. */
-.tabs {
-  margin-block-start: var(--spacing-1);
-  margin-inline-start: calc(-1 * var(--spacing-3));
-}
-
-.tabCount {
-  color: var(--color-text-secondary);
-  font-size: var(--text-supporting-size);
-}
-
 /* The page of one record, as the page of a request has it: the parts in the middle, the facts at the side. */
-.record {
-  --gutter: var(--spacing-6);
-  display: flex;
-  flex-direction: column;
-  block-size: 100%;
-  min-block-size: 0;
-}
-
 .recordRow {
   flex: 1;
   min-block-size: 0;
@@ -158,20 +87,6 @@
   border-radius: 50%;
   background: var(--color-background-muted);
   color: var(--color-text-secondary);
-}
-
-/* A table inside a page that scrolls by itself. */
-.table {
-  margin-inline: calc(-1 * var(--spacing-2));
-}
-
-.table :global(tbody td) {
-  block-size: 37px;
-  padding-block: 0;
-}
-
-.table :global(tbody tr:last-child td) {
-  border-block-end: 0;
 }
 
 .tools {
@@ -272,10 +187,6 @@
 }
 
 @media (width < 768px) {
-  .record {
-    --gutter: var(--spacing-4);
-  }
-
   .ask {
     grid-template-columns: minmax(0, 1fr);
   }

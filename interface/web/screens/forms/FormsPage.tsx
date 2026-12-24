@@ -3,7 +3,6 @@
 // The scopes choose the depth, and the server answers for what they may read.
 
 import { Button } from '@astryxdesign/core/Button'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useForms } from '../../data/requests.js'
@@ -296,23 +295,24 @@ function FormTable(): ReactNode {
       header={
         <PageHeader
           title="Forms"
-          actions={
-            mayCreate ? (
-              <Button
-                label="New form"
-                variant="primary"
-                size="sm"
-                icon={<Icon icon={PlusIcon} size="sm" />}
-                href={to.newForm()}
-                {...{ 'data-new-form': '' }}
-              />
-            ) : null
+          acts={
+            mayCreate
+              ? [
+                  {
+                    label: 'New form',
+                    primary: true,
+                    icon: PlusIcon,
+                    href: to.newForm(),
+                    mark: 'data-new-form',
+                  },
+                ]
+              : []
           }
         />
       }
     >
       <FilterBar
-        search={{ label: 'Search forms', value: q, onChange: (text) => change({ q: text }) }}
+        search={{ label: 'Filter forms', value: q, onChange: (text) => change({ q: text }) }}
         filters={[
           { key: 'status', label: 'Status', value: status, options: STATES },
           {

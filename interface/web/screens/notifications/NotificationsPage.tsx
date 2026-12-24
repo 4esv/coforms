@@ -2,7 +2,6 @@
 // of the reader, the newest first under its day, one entry for each, with filters by kind.
 
 import { Button } from '@astryxdesign/core/Button'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useState } from 'react'
 import {
@@ -19,10 +18,8 @@ import {
 import { to } from '../../lib/addresses.js'
 import { type ScreenProps, useSearch } from '../../lib/router.js'
 import { ViewTabs } from '../../ui/filters.js'
-import { SettingsIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, Page, PageHeader, TextSkeleton } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
-import { usePhone } from '../../ui/table.js'
 import { NoteRow } from './NoteRow.js'
 import css from './notifications.module.css'
 
@@ -34,7 +31,6 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
     unread: search.get('show') === 'unread',
     kind: NOTIFICATION_KINDS.find((entry) => entry.value === search.get('kind'))?.value ?? '',
   }
-  const phone = usePhone()
   const list = useNotifications(filter, PAGE)
   const unread = useUnread()
   const newest = list.data?.items[0]?.seq
@@ -44,24 +40,18 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
       header={
         <PageHeader
           title="Notifications"
-          actions={
-            <>
-              <Button
-                label="Notification settings"
-                variant="ghost"
-                icon={<Icon icon={SettingsIcon} size="sm" />}
-                isIconOnly={phone}
-                href={to.preferences()}
-              />
-              {(list.data?.unread ?? 0) === 0 || newest === undefined ? null : (
-                <Button
-                  label="Mark all as read"
-                  data-mark-all=""
-                  clickAction={() => markRead({ through: newest })}
-                />
-              )}
-            </>
+          acts={
+            (list.data?.unread ?? 0) === 0 || newest === undefined
+              ? []
+              : [
+                  {
+                    label: 'Mark all as read',
+                    onClick: () => void markRead({ through: newest }),
+                    mark: 'data-mark-all',
+                  },
+                ]
           }
+          more={[{ label: 'Notification settings', href: to.preferences('notifications') }]}
           tabs={
             <ViewTabs
               label="Which notifications"

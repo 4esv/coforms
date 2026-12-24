@@ -55,16 +55,16 @@ describe('the columns', () => {
       .join(' ')
 
   it('never show a column that says the same in each row of a view', () => {
-    expect(shown({})).toBe('number subject form status assignee requester updated due')
-    expect(shown({ view: 'assigned' })).toBe('number subject form status requester waiting due')
-    expect(shown({ view: 'mine' })).toBe('number subject form status assignee submitted due')
+    expect(shown({})).toBe('number subject form status assignee due requester')
+    expect(shown({ view: 'assigned' })).toBe('number subject form status due requester waiting')
+    expect(shown({ view: 'mine' })).toBe('number subject form status assignee due')
   })
 
   it('offer the answers of the chosen form, the amount at first', () => {
     const fields = answerFields(definition)
     expect(fields.map((field) => field.key)).toEqual(['title', 'total'])
     expect(shown({ form: 'purchase', fields })).toBe(
-      'number subject status assignee requester field:total updated due'
+      'number subject status assignee field:total due requester'
     )
   })
 

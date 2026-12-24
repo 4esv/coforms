@@ -2,14 +2,12 @@
 // put a failure right. Also the page that makes one and the page that edits one.
 
 import { Banner } from '@astryxdesign/core/Banner'
-import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs'
 import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
-import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type ComponentProps, type FormEvent, type ReactNode, useState } from 'react'
 import { readInstance } from '../../../client/client.js'
 import { to } from '../../lib/addresses.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
@@ -20,6 +18,7 @@ import { count, humanize } from '../../lib/words.js'
 import { CodeView } from '../../ui/code.js'
 import { Confirm, SideSheet } from '../../ui/dialogs.js'
 import { ViewTabs } from '../../ui/filters.js'
+import { InsetFrame } from '../../ui/inset.js'
 import {
   EmptyState,
   ErrorState,
@@ -61,7 +60,7 @@ export default function ConnectionPage({ params }: ScreenProps): ReactNode {
   if (name === 'new') {
     const preset = presetNamed(search.get('type')) ?? 'http'
     return (
-      <Shape title={`New connection: ${PRESETS[preset].label}`} crumb="New connection" width="text">
+      <Shape title={`New connection: ${PRESETS[preset].label}`} width="text">
         <ConnectionForm preset={preset} taken={taken} />
       </Shape>
     )
@@ -69,7 +68,7 @@ export default function ConnectionPage({ params }: ScreenProps): ReactNode {
   const connection = connections.data?.find((one) => one.name === name)
   if (connection === undefined) {
     return (
-      <Shape title={humanize(name)} crumb={humanize(name)}>
+      <Shape title={humanize(name)}>
         {connections.problem !== undefined && connections.data === undefined ? (
           <ErrorState
             problem={connections.problem}
@@ -98,7 +97,7 @@ export default function ConnectionPage({ params }: ScreenProps): ReactNode {
     demoPeople === undefined
   ) {
     return (
-      <Shape title={`Edit ${humanize(name)}`} crumb={humanize(name)} width="text">
+      <Shape title={`Edit ${humanize(name)}`} width="text">
         <ConnectionForm preset={preset} taken={taken} held={{ name, definition }} />
       </Shape>
     )
@@ -108,10 +107,7 @@ export default function ConnectionPage({ params }: ScreenProps): ReactNode {
 
 function Shape(props: {
   readonly title: string
-  readonly crumb: string
-  readonly badge?: ReactNode
-  readonly actions?: ReactNode
-  readonly tabs?: ReactNode
+  readonly head?: Partial<ComponentProps<typeof PageHeader>>
   readonly width?: 'full' | 'text'
   readonly children: ReactNode
 }): ReactNode {
@@ -119,20 +115,11 @@ function Shape(props: {
     <Page
       width={props.width ?? 'full'}
       header={
-        <>
-          <div className={css.crumbs}>
-            <Breadcrumbs variant="supporting">
-              <BreadcrumbItem href={to.connections()}>Connections</BreadcrumbItem>
-              <BreadcrumbItem isCurrent>{props.crumb}</BreadcrumbItem>
-            </Breadcrumbs>
-          </div>
-          <PageHeader
-            title={props.title}
-            badge={props.badge}
-            actions={props.actions}
-            {...(props.tabs === undefined ? {} : { tabs: props.tabs })}
-          />
-        </>
+        <PageHeader
+          parent={{ label: 'Connections', href: to.connections() }}
+          {...props.head}
+          title={props.title}
+        />
       }
     >
       {props.children}
@@ -163,35 +150,26 @@ function Record({ connection }: { readonly connection: Connection }): ReactNode 
   return (
     <Shape
       title={humanize(name)}
-      crumb={humanize(name)}
-      badge={<StatusBadge status={health.state} />}
-      actions={
-        changeable ? (
-          <>
-            {definition?.kind === 'http' ? (
-              <Button label="Edit" size="sm" href={`${to.connections(name)}?edit=1`} />
-            ) : null}
-            <MoreMenu
-              label="More actions"
-              size="sm"
-              alignment="end"
-              items={[{ label: 'Remove connection', onClick: () => setRemoving(true) }]}
-            />
-          </>
-        ) : null
-      }
-      tabs={
-        <ViewTabs
-          label="Parts"
-          value={tab}
-          onChange={(next) => change({ tab: next === 'overview' ? null : next })}
-          views={[
-            { key: 'overview', label: 'Overview' },
-            { key: 'operations', label: 'Operations', count: connection.operations.length },
-            { key: 'calls', label: 'Calls', count: calls.length },
-          ]}
-        />
-      }
+      head={{
+        badge: <StatusBadge status={health.state} />,
+        acts:
+          changeable && definition?.kind === 'http'
+            ? [{ label: 'Edit', href: `${to.connections(name)}?edit=1` }]
+            : [],
+        more: changeable ? [{ label: 'Remove connection', onClick: () => setRemoving(true) }] : [],
+        tabs: (
+          <ViewTabs
+            label="Parts"
+            value={tab}
+            onChange={(next) => change({ tab: next === 'overview' ? null : next })}
+            views={[
+              { key: 'overview', label: 'Overview' },
+              { key: 'operations', label: 'Operations', count: connection.operations.length },
+              { key: 'calls', label: 'Calls', count: calls.length },
+            ]}
+          />
+        ),
+      }}
     >
       <div className={css.body}>
         {problem === undefined ? null : (
@@ -326,7 +304,7 @@ function Operations({ connection }: { readonly connection: Connection }): ReactN
       title="Operations"
       note="A test runs an operation that reads. One that sends data cannot be tested here."
     >
-      <div className={css.scroll}>
+      <InsetFrame>
         <table className={css.table}>
           <thead>
             <tr>
@@ -370,7 +348,7 @@ function Operations({ connection }: { readonly connection: Connection }): ReactN
             ))}
           </tbody>
         </table>
-      </div>
+      </InsetFrame>
       {definition?.kind === 'sql'
         ? definition.operations.map((operation) => (
             <CodeView
@@ -490,7 +468,7 @@ function Calls({ connection }: { readonly connection: Connection }): ReactNode {
   }
   return (
     <PageSection title="Calls" note="The last ten, the newest first.">
-      <div className={css.scroll}>
+      <InsetFrame>
         <table className={css.table}>
           <thead>
             <tr>
@@ -520,7 +498,7 @@ function Calls({ connection }: { readonly connection: Connection }): ReactNode {
             ))}
           </tbody>
         </table>
-      </div>
+      </InsetFrame>
     </PageSection>
   )
 }

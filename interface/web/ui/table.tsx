@@ -5,9 +5,10 @@
 // Keys: J and K move, Enter opens, Space previews, X selects, Shift+X selects
 // the rows from the last one that was selected.
 //
-// Widths: one column takes the room that the others leave. When the window is
-// narrow, the columns with `leaves` go, the highest first, so the columns that
-// decide never scroll out. A person can drag a column, and that width is kept.
+// Widths (fit.ts): a column is as wide as its values and its heading, and one
+// takes the room that the others leave. When the window is narrow, the columns
+// with `leaves` go, the highest first, so the columns that decide never scroll
+// out. A person can drag a column, and that width is kept.
 
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
@@ -16,7 +17,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@astryxdesign/core/DropdownMenu'
-import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -50,13 +50,12 @@ import {
 import type { Problem } from '../lib/errors.js'
 import { usePref } from '../lib/prefs.js'
 import { useShortcut } from '../lib/shortcuts.js'
+import { layout, useFit, useMeasuredWidth } from './fit.js'
 import { EmptyState, ErrorState, useSlow } from './page.js'
+import { usePhone } from './phone.js'
 import css from './table.module.css'
 
-export { pixel, proportional }
-
-/** Below this width a page is a phone page: tables are lists and panels are sheets. */
-export const usePhone = (): boolean => useMediaQuery('(width < 768px)')
+export { pixel, proportional, usePhone }
 
 export interface DataColumn<T> {
   readonly key: string
@@ -66,6 +65,8 @@ export interface DataColumn<T> {
   readonly width: ColumnWidth
   /** The room that the flexible column wants before another one leaves; its `minWidth` is the least. */
   readonly wants?: number
+  /** The widest that its values make it, where that is not 264. */
+  readonly most?: number
   readonly align?: 'start' | 'end'
   /** The name of this order on the server; absent where it cannot sort by it. */
   readonly sort?: string
@@ -261,39 +262,6 @@ export function TableOptions<T>(props: {
   )
 }
 
-/** What a heading needs to show whole, with its arrow; a question as a heading may still be cut. */
-const headingWidth = (column: Pick<DataColumn<never>, 'label' | 'sort'>): number =>
-  Math.min(232, Math.ceil(column.label.length * 6.6) + 16 + (column.sort === undefined ? 0 : 22))
-
-const least = (column: DataColumn<never>, widths: Readonly<Record<string, number>>): number =>
-  widths[column.key] ??
-  (column.width.type === 'pixel'
-    ? Math.max(column.width.value, headingWidth(column))
-    : (column.wants ?? column.width.minWidth ?? 120))
-
-/** The columns that leave a room of so many pixels, the least important first. */
-export function columnsThatLeave(
-  columns: readonly Pick<DataColumn<never>, 'key' | 'label' | 'width' | 'leaves' | 'wants'>[],
-  room: number,
-  widths: Readonly<Record<string, number>> = {},
-  kept: ReadonlySet<string> = new Set()
-): readonly string[] {
-  const width = (column: (typeof columns)[number]): number =>
-    least(column as DataColumn<never>, widths)
-  let wanted = columns.reduce((sum, column) => sum + width(column), 0)
-  const gone: string[] = []
-  const candidates = columns
-    .map((column, index) => ({ column, index }))
-    .filter(({ column }) => column.leaves !== undefined && !kept.has(column.key))
-    .sort((a, b) => (b.column.leaves ?? 0) - (a.column.leaves ?? 0) || b.index - a.index)
-  for (const { column } of candidates) {
-    if (wanted <= room) break
-    gone.push(column.key)
-    wanted -= width(column)
-  }
-  return gone
-}
-
 export interface DataTableProps<T extends object> {
   /** What the rows are, for a screen reader: "Requests". */
   readonly label: string
@@ -346,35 +314,41 @@ const CONTROLS =
 /** The checkbox begins where the title of the page does. */
 const SELECT_WIDTH = 44
 const MENU_WIDTH = 40
-const NO_WIDTHS: Readonly<Record<string, number>> = {}
 const LEAST_WIDTH = 64
 
-/** How wide an element is, as it changes. */
-function useWidth(): readonly [number, (element: HTMLElement | null) => void] {
-  const [width, setWidth] = useState(() => Math.max(320, window.innerWidth - 240))
-  const observer = useRef<ResizeObserver | undefined>(undefined)
-  const measure = useRef((element: HTMLElement | null): void => {
-    observer.current?.disconnect()
-    if (element === null) return
-    setWidth(element.clientWidth)
-    observer.current = new ResizeObserver(() => setWidth(element.clientWidth))
-    observer.current.observe(element)
-  }).current
-  return [width, measure]
-}
-
 /** A text that its cell cuts shows whole at the pointer. */
-function showWhole(event: SyntheticEvent): void {
+export function showWhole(event: SyntheticEvent): void {
   const cell = (event.target as Element).closest<HTMLElement>('.truncate, th, td')
   if (cell === null || cell.title !== '' || cell.closest('[data-row], thead') === null) return
   if (cell.scrollWidth > cell.clientWidth + 1) cell.title = cell.textContent ?? ''
 }
 
+/** The whole heading sorts, not only its arrow; that of a number ends where the numbers end. */
+export const headingThatSorts: NonNullable<TablePlugin<never>['transformHeaderCell']> = (
+  cell,
+  column
+) => ({
+  ...cell,
+  htmlProps: {
+    ...cell.htmlProps,
+    ...({ 'data-end': column.align === 'end' ? '' : undefined } as object),
+    ...(column.sortable === undefined
+      ? {}
+      : {
+          onClick: (event: MouseEvent<HTMLTableCellElement>) => {
+            cell.htmlProps.onClick?.(event)
+            if ((event.target as Element).closest(CONTROLS) !== null) return
+            event.currentTarget.querySelector('button')?.click()
+          },
+        }),
+  },
+})
+
 export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode {
   const { rows, rowKey, settings, selected, onSelect, previewed, onPreview, sort, onSort } = props
   const phone = usePhone()
   const region = useRef<HTMLDivElement>(null)
-  const [width, measure] = useWidth()
+  const [width, measure] = useMeasuredWidth()
   const waiting = useSlow(rows === undefined && props.problem === undefined)
   const data = useMemo(() => [...(rows ?? [])] as (T & Record<string, unknown>)[], [rows])
 
@@ -392,7 +366,14 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
     const sorted = wanted.find((column) => column.sort !== undefined && column.sort === sort?.key)
     return sorted === undefined ? kept : new Set([...kept, sorted.key])
   }, [wanted, sort?.key, kept])
-  const gone = columnsThatLeave(wanted, room, widths, stays).join(' ')
+  const { natural, gone } = useFit({
+    region,
+    columns: wanted as readonly DataColumn<never>[],
+    rows: phone ? undefined : data,
+    room,
+    dragged: widths,
+    kept: stays,
+  })
   useEffect(() => {
     if (tight.join(' ') !== gone) setTight(gone === '' ? [] : gone.split(' '))
   }, [gone, tight, setTight])
@@ -401,22 +382,18 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
   const hasMenu = props.menu !== undefined
   const columns = useMemo<TableColumn<T & Record<string, unknown>>[]>(() => {
     const left = new Set(gone.split(' '))
-    const shownColumns = wanted
-      .filter((column) => !left.has(column.key))
-      .map((column) => {
-        const own = widths[column.key]
-        return {
-          key: column.key,
-          header: column.label,
-          width:
-            column.width.type === 'pixel'
-              ? pixel(own ?? least(column as DataColumn<never>, NO_WIDTHS))
-              : column.width,
-          align: column.align ?? ('start' as const),
-          ...(column.sort === undefined ? {} : { sortable: { sortKey: column.sort } }),
-          renderCell: (row: T) => column.cell(row),
-        }
-      })
+    const stay = wanted.filter((column) => !left.has(column.key))
+    const sizes = layout(stay as readonly DataColumn<never>[], room, natural, widths)
+    const shownColumns = stay.map((column) => {
+      return {
+        key: column.key,
+        header: column.label,
+        width: sizes.get(column.key) ?? column.width,
+        align: column.align ?? ('start' as const),
+        ...(column.sort === undefined ? {} : { sortable: { sortKey: column.sort } }),
+        renderCell: (row: T) => column.cell(row),
+      }
+    })
     if (!hasMenu) return shownColumns
     return [
       ...shownColumns,
@@ -433,7 +410,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
         ),
       },
     ]
-  }, [wanted, gone, widths, hasMenu])
+  }, [wanted, gone, natural, widths, room, hasMenu])
 
   // The plugin writes every width into the cells when a drag ends. Only the
   // column that moved keeps one, so the rest still follow the window.
@@ -516,21 +493,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
   })
   const rowPlugin = useMemo<TablePlugin<T & Record<string, unknown>>>(
     () => ({
-      // The whole heading sorts, not only its arrow.
-      transformHeaderCell: (cell, column) =>
-        column.sortable === undefined
-          ? cell
-          : {
-              ...cell,
-              htmlProps: {
-                ...cell.htmlProps,
-                onClick: (event: MouseEvent<HTMLTableCellElement>) => {
-                  cell.htmlProps.onClick?.(event)
-                  if ((event.target as Element).closest(CONTROLS) !== null) return
-                  event.currentTarget.querySelector('button')?.click()
-                },
-              },
-            },
+      transformHeaderCell: headingThatSorts,
       transformColumns: (all) =>
         all.map((column, index) =>
           index === 0 && onSelect !== undefined ? { ...column, width: pixel(SELECT_WIDTH) } : column
@@ -680,6 +643,12 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
         }}
       />
     )
+  const foot =
+    rows === undefined || rows.length === 0 ? null : props.footer !== undefined ? (
+      <footer className={css.footer}>{props.footer}</footer>
+    ) : (
+      <TableFooter {...props} total={props.total ?? rows.length} phone={phone} />
+    )
   return (
     <div className={css.root}>
       <div
@@ -687,7 +656,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
           region.current = element
           measure(element)
         }}
-        className={css.region}
+        className={`${css.grid} ${css.region}`}
         onPointerDownCapture={remember}
         onKeyDownCapture={remember}
         onClickCapture={(event) => {
@@ -701,12 +670,10 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
       >
         <div className={css.progress} data-on={props.fetching === true ? '' : undefined} />
         {body}
+        {/* A phone has one bar at its end, the navigation: the pages stand under the last row. */}
+        {phone ? foot : null}
       </div>
-      {rows === undefined || rows.length === 0 ? null : props.footer !== undefined ? (
-        <footer className={css.footer}>{props.footer}</footer>
-      ) : (
-        <TableFooter {...props} total={props.total ?? rows.length} phone={phone} />
-      )}
+      {phone ? null : foot}
     </div>
   )
 }
@@ -792,7 +759,12 @@ export function SelectionBar(props: {
 }): ReactNode {
   const phone = usePhone()
   return (
-    <div className={css.selection} role="toolbar" aria-label="Actions on the selected rows">
+    <div
+      className={css.selection}
+      data-phone-bar={phone ? '' : undefined}
+      role="toolbar"
+      aria-label="Actions on the selected rows"
+    >
       <span className={css.selected} data-selected={props.count}>
         {`${props.count} selected`}
       </span>

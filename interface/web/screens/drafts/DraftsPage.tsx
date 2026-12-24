@@ -3,10 +3,9 @@
 
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
-import { Icon } from '@astryxdesign/core/Icon'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { useToast } from '@astryxdesign/core/Toast'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { Submission } from '../../../client/client.js'
 import { useDrafts, useDraftView, useOpenForm, useWaiting } from '../../data/drafts.js'
 import { useForms } from '../../data/requests.js'
@@ -18,7 +17,6 @@ import { usePeople, useSession } from '../../lib/session.js'
 import { count, humanize, STATUS } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { formState } from '../../ui/form/index.js'
-import { PlusIcon } from '../../ui/icons.js'
 import { EmptyState, Page, PageHeader } from '../../ui/page.js'
 import { None, StatusText, When } from '../../ui/status.js'
 import {
@@ -105,27 +103,14 @@ export default function DraftsPage(): ReactNode {
       }),
   ]
   const online = useOnline()
-  const columns = useMemo(() => columnsFor(setAsking, online), [online])
-  const settings = useTableSettings('drafts', columns)
+  const settings = useTableSettings('drafts', COLUMNS)
   const ready = drafts.data !== undefined || (drafts.problem !== undefined && rows.length > 0)
   const nothing = ready && rows.length === 0
   return (
     <Page
       body={phone ? 'scroll' : 'fill'}
       header={
-        <PageHeader
-          title="Drafts"
-          description="Requests that you began and did not submit."
-          actions={
-            phone ? undefined : (
-              <Button
-                label="New request"
-                href={to.newRequest()}
-                icon={<Icon icon={PlusIcon} size="sm" />}
-              />
-            )
-          }
-        />
+        <PageHeader title="Drafts" description="Requests that you began and did not submit." />
       }
     >
       {returned.length === 0 ? null : (
@@ -157,9 +142,25 @@ export default function DraftsPage(): ReactNode {
             onRetry={() => void drafts.reload()}
             rowKey={(row) => row.id}
             rowLabel={(row) => row.subject}
-            columns={columns}
+            columns={COLUMNS}
             settings={settings}
             href={(row) => to.draft(row.id)}
+            menu={(row) => (
+              <MoreMenu
+                label={`More about ${row.subject}`}
+                size="sm"
+                alignment="end"
+                items={[
+                  { label: 'Open', href: to.draft(row.id) },
+                  { type: 'divider' },
+                  {
+                    label: 'Discard draft',
+                    isDisabled: !online || row.where === 'device',
+                    onClick: () => setAsking(row),
+                  },
+                ]}
+              />
+            )}
             empty={
               <EmptyState
                 title="No drafts"
@@ -197,79 +198,49 @@ function firstText(values: Readonly<Record<string, unknown>>): string {
   return typeof found === 'string' ? found : NO_SUBJECT
 }
 
-function columnsFor(
-  discard: (row: DraftRow) => void,
-  online: boolean
-): readonly DataColumn<DraftRow>[] {
-  return [
-    {
-      key: 'subject',
-      label: 'Subject',
-      width: proportional(3),
-      locked: true,
-      cell: (row) => (
-        <RouterLink
-          href={to.draft(row.id)}
-          className={css.link}
-          data-quiet={row.subject === NO_SUBJECT ? '' : undefined}
-        >
-          {row.subject}
-        </RouterLink>
+const COLUMNS: readonly DataColumn<DraftRow>[] = [
+  {
+    key: 'subject',
+    label: 'Subject',
+    width: proportional(1, { minWidth: 200 }),
+    locked: true,
+    cell: (row) => (
+      <RouterLink
+        href={to.draft(row.id)}
+        className={css.link}
+        data-quiet={row.subject === NO_SUBJECT ? '' : undefined}
+      >
+        {row.subject}
+      </RouterLink>
+    ),
+  },
+  { key: 'form', label: 'Form', width: pixel(200), cell: (row) => row.form },
+  {
+    key: 'answers',
+    label: 'Required answers',
+    width: pixel(148),
+    cell: (row) => <AnswersOf row={row} />,
+  },
+  {
+    key: 'state',
+    label: 'State',
+    width: pixel(170),
+    cell: (row) =>
+      row.where === 'server' ? (
+        <StatusText status={{ ...STATUS.draft, label: 'Saved' }} />
+      ) : (
+        <span data-where={row.where}>
+          <StatusText status={{ ...STATUS.draft, tone: 'warning', label: 'On this device only' }} />
+        </span>
       ),
-    },
-    { key: 'form', label: 'Form', width: proportional(2), cell: (row) => row.form },
-    {
-      key: 'answers',
-      label: 'Required answers',
-      width: pixel(148),
-      cell: (row) => <AnswersOf row={row} />,
-    },
-    {
-      key: 'state',
-      label: 'State',
-      width: pixel(170),
-      cell: (row) =>
-        row.where === 'server' ? (
-          <StatusText status={{ ...STATUS.draft, label: 'Saved' }} />
-        ) : (
-          <span data-where={row.where}>
-            <StatusText
-              status={{ ...STATUS.draft, tone: 'warning', label: 'On this device only' }}
-            />
-          </span>
-        ),
-    },
-    {
-      key: 'at',
-      label: 'Last changed',
-      width: pixel(120),
-      cell: (row) => <When at={row.at} />,
-    },
-    {
-      key: 'more',
-      label: 'Actions',
-      width: pixel(72),
-      align: 'end',
-      locked: true,
-      cell: (row) => (
-        <MoreMenu
-          label={`More about ${row.subject}`}
-          size="sm"
-          alignment="end"
-          items={[
-            { label: 'Open', href: to.draft(row.id) },
-            { type: 'divider' },
-            {
-              label: 'Discard draft',
-              isDisabled: !online || row.where === 'device',
-              onClick: () => discard(row),
-            },
-          ]}
-        />
-      ),
-    },
-  ]
-}
+  },
+  {
+    key: 'at',
+    label: 'Last changed',
+    width: pixel(120),
+    cell: (row) => <When at={row.at} />,
+  },
+]
 
 /** How far a draft is: the required answers that it has, of all that its rules ask for now. */
 function AnswersOf({ row }: { readonly row: DraftRow }): ReactNode {

@@ -76,15 +76,14 @@ export default function RolePage({ params }: ScreenProps): ReactNode {
       parent={parent}
       title={role.name}
       facts={[role.description, `Applies to: ${LEVEL[role.level] ?? role.level}`]}
-      actions={
-        <Button
-          label="Assign role"
-          variant="primary"
-          size="sm"
-          onClick={() => setAssigning(true)}
-          data-assign-role=""
-        />
-      }
+      acts={[
+        {
+          label: 'Assign role',
+          primary: true,
+          onClick: () => setAssigning(true),
+          mark: 'data-assign-role',
+        },
+      ]}
     >
       <PageSection title="What it allows">
         <div className={css.areas}>

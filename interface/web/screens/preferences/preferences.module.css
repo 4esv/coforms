@@ -63,21 +63,9 @@
   overflow-wrap: anywhere;
 }
 
-.kinds {
-  inline-size: 100%;
-  border-collapse: collapse;
-}
-
-.kinds :is(th, td) {
-  padding-block: var(--spacing-2);
-  border-block-end: 1px solid var(--color-border);
+.kinds tbody th {
   text-align: start;
   font-weight: var(--font-weight-normal);
-}
-
-.kinds thead th {
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-medium);
 }
 
 .kinds :is(th, td):not(:first-child) {

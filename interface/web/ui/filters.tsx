@@ -15,7 +15,7 @@ import { useShortcut } from '../lib/shortcuts.js'
 import { ActionDialog } from './dialogs.js'
 import css from './filters.module.css'
 import { FilterIcon } from './icons.js'
-import { usePhone } from './table.js'
+import { usePhone } from './phone.js'
 
 export interface ViewTab {
   readonly key: string
@@ -23,19 +23,21 @@ export interface ViewTab {
   readonly count?: number | undefined
 }
 
-/** The views of a list as tabs, each with its count; on a phone one selector. */
+/** The parts of a page, or the views of a list, as tabs with their counts. */
 export function ViewTabs(props: {
   readonly label: string
   readonly views: readonly ViewTab[]
   readonly value: string
   readonly onChange: (key: string) => void
+  /** Many views of one list: a phone has one selector for them, beside the filters. */
+  readonly many?: boolean
   /** After the last tab: what saves or changes a view. */
   readonly end?: ReactNode
 }): ReactNode {
   const phone = usePhone()
-  if (phone) {
+  if (phone && props.many === true) {
     return (
-      <div className={css.viewPhone}>
+      <div>
         <Selector
           label={props.label}
           isLabelHidden
@@ -123,6 +125,7 @@ function FilterControl(props: {
     hasSearch: filter.options.length > 8,
     hasClear: true as const,
     'data-filter': filter.key,
+    'data-set': filter.value === '' ? undefined : '',
   }
   if (filter.many === true) {
     return (
@@ -215,9 +218,10 @@ function DaysDialog(props: {
  */
 export function FilterBar(props: {
   readonly search: {
+    /** "Filter requests": the search of the product stands above it and finds everything. */
     readonly label: string
-    /** Shorter words inside the field, where the label is too long for it. */
-    readonly placeholder?: string
+    /** What it looks at: "number, subject or person". */
+    readonly by?: string
     readonly value: string
     readonly onChange: (text: string) => void
   }
@@ -231,7 +235,7 @@ export function FilterBar(props: {
   readonly extraSet?: boolean
   /** How many rows the filters leave, for the button of the sheet: "Show 9 requests". */
   readonly showing?: string | undefined
-  /** On a phone, in the place of the search field: the views. The search is then behind its icon. */
+  /** On a phone, in the place of the text field: the views. The text is then a filter in the sheet. */
   readonly lead?: ReactNode
   /** On a phone, after the filters. */
   readonly phoneEnd?: ReactNode
@@ -241,7 +245,6 @@ export function FilterBar(props: {
   const [width, measure] = useRoom()
   const [open, setOpen] = useState(false)
   const [more, setMore] = useState(false)
-  const [searching, setSearching] = useState(props.search.value !== '')
   const possible = filters.filter((filter) => filter.shown !== false)
   const set =
     possible.filter((filter) => filter.value !== '').length + (props.extraSet === true ? 1 : 0)
@@ -263,30 +266,17 @@ export function FilterBar(props: {
   )
   const bar = useRef<HTMLElement>(null)
   if (phone) {
-    const field = (
-      <div className={css.search}>
-        <SearchField {...props.search} size="md" focused={props.lead !== undefined && searching} />
-      </div>
-    )
-    const label = set === 0 ? 'Filters' : `Filters (${set})`
+    const text = <TextFilter {...props.search} size="md" />
+    const inSheet = props.lead !== undefined
+    const all = set + (inSheet && props.search.value !== '' ? 1 : 0)
+    const label = all === 0 ? 'Filters' : `Filters (${all})`
     return (
       <search ref={bar} className={css.phone}>
         <div className={css.bar}>
-          {props.lead === undefined ? (
-            field
+          {inSheet ? (
+            <div className={css.lead}>{props.lead}</div>
           ) : (
-            <>
-              <div className={css.lead}>{props.lead}</div>
-              <IconButton
-                label={searching ? 'Close the search' : 'Search'}
-                variant="secondary"
-                icon={<Icon icon={searching ? 'close' : 'search'} size="sm" />}
-                onClick={() => {
-                  if (searching && props.search.value !== '') props.search.onChange('')
-                  setSearching(!searching)
-                }}
-              />
-            </>
+            <div className={css.search}>{text}</div>
           )}
           {possible.length === 0 && props.extra === undefined ? null : props.lead === undefined ? (
             <Button
@@ -304,12 +294,11 @@ export function FilterBar(props: {
                 onClick={() => setOpen(true)}
                 data-filters=""
               />
-              {set === 0 ? null : <span className={css.set}>{set}</span>}
+              {all === 0 ? null : <span className={css.set}>{all}</span>}
             </span>
           )}
           {props.phoneEnd}
         </div>
-        {props.lead !== undefined && searching ? <div className={css.bar}>{field}</div> : null}
         <ActionDialog
           open={open}
           title="Filters"
@@ -318,6 +307,7 @@ export function FilterBar(props: {
           cancelLabel="Clear"
           onCancel={props.onClear}
         >
+          {inSheet ? text : null}
           {possible.map((filter) => control(filter, 'field'))}
           {props.extra}
         </ActionDialog>
@@ -338,7 +328,7 @@ export function FilterBar(props: {
     <search ref={bar} className={css.bar}>
       <div ref={measure} className={css.chips}>
         <div className={css.search}>
-          <SearchField {...props.search} size="sm" />
+          <TextFilter {...props.search} size="sm" />
         </div>
         {[...on, ...beside].map((filter) => control(filter, 'chip'))}
         {props.extra}
@@ -365,7 +355,7 @@ export function FilterBar(props: {
   )
 }
 
-/** What the search, "More filters" and "Clear" take of the line. */
+/** What the text, "More filters" and "Clear" take of the line. */
 const FIXED = 248 + 104 + 66
 /** About how wide a chip is, from its words. */
 function chipWidth(filter: ChoiceFilter): number {
@@ -393,12 +383,10 @@ function useRoom(): readonly [number, (element: HTMLElement | null) => void] {
   return [room, measure]
 }
 
-/** A search that writes the address after a pause, and at once on Enter. `/` goes to it. */
-function SearchField(props: {
+/** Text that narrows the rows of this page. It writes the address after a pause. `/` goes to it. */
+function TextFilter(props: {
   readonly size: 'sm' | 'md'
-  /** It has the focus when it comes, because somebody asked for it. */
-  readonly focused?: boolean
-  readonly placeholder?: string
+  readonly by?: string
   readonly label: string
   readonly value: string
   readonly onChange: (text: string) => void
@@ -422,22 +410,16 @@ function SearchField(props: {
     }, 300)
     return () => clearTimeout(timer)
   }, [text])
-  const { focused = false } = props
-  useEffect(() => {
-    if (focused) input.current?.focus()
-  }, [focused])
-  useShortcut({ keys: '/', label: 'Search in the page', group: 'List' }, () =>
-    input.current?.focus()
-  )
+  useShortcut({ keys: '/', label: 'Filter the list', group: 'List' }, () => input.current?.focus())
   return (
     <TextInput
       ref={input}
       type="search"
-      label={props.label}
+      label={props.by === undefined ? props.label : `${props.label} by ${props.by}`}
       isLabelHidden
-      placeholder={props.size === 'md' ? 'Search' : (props.placeholder ?? props.label)}
+      placeholder={props.label}
       size={props.size}
-      startIcon="search"
+      startIcon={FilterIcon}
       hasClear
       value={text}
       onChange={setText}

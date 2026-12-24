@@ -73,22 +73,15 @@ export function Assignees({ row }: { readonly row: RequestRow }): ReactNode {
   )
 }
 
-/**
- * Where a request stands: an open one names its step, because "Waiting" is true
- * of all of them; a closed one, a returned one and one without an assignee say so.
- */
+/** Where a request stands: its state and, while it is open, the step that it waits at. */
 export function Standing({ row }: { readonly row: RequestRow }): ReactNode {
-  const status = statusOf(row)
-  const named = status.key === 'waiting' || status.key === 'in-review'
-  const step = stepOf(row)
-  if (!named || step === undefined) return <StatusText status={status} />
+  const step = isOpen(row) ? stepOf(row) : undefined
   return (
     <span
       className={css.standing}
-      title={`${status.label}, step ${row.stepIndex} of ${row.stepCount}: ${step}`}
+      title={step === undefined ? undefined : `Step ${row.stepIndex} of ${row.stepCount}: ${step}`}
     >
-      <span className="sr-only">{`${status.label}: `}</span>
-      <StatusText status={{ ...status, label: step }} />
+      <StatusText status={statusOf(row)} at={step} />
     </span>
   )
 }
@@ -132,7 +125,7 @@ const COLUMNS: readonly RequestColumn[] = [
     key: 'subject',
     label: 'Subject',
     width: proportional(1, { minWidth: 168 }),
-    wants: 280,
+    wants: 300,
     locked: true,
     sort: 'subject',
     cell: (row) => (
@@ -165,7 +158,8 @@ const COLUMNS: readonly RequestColumn[] = [
   {
     key: 'status',
     label: 'Status',
-    width: pixel(164),
+    width: pixel(230),
+    most: 320,
     sort: 'step',
     cell: (row) => <Standing row={row} />,
     text: (row) => statusOf(row).label,
@@ -186,7 +180,7 @@ const COLUMNS: readonly RequestColumn[] = [
   },
   {
     key: 'assignee',
-    label: 'Assigned to',
+    label: 'Assignee',
     width: pixel(140),
     sort: 'assignee',
     leaves: 1,
@@ -196,6 +190,14 @@ const COLUMNS: readonly RequestColumn[] = [
         ? (row.holder?.displayName ??
           (row.assignees.map((person) => person.displayName).join('; ') || 'No assignee'))
         : undefined,
+  },
+  {
+    key: 'due',
+    label: 'Due',
+    width: pixel(140),
+    sort: 'due',
+    cell: (row) => (isOpen(row) ? <Due at={row.dueAt} /> : <None label="Closed" />),
+    text: (row) => (isOpen(row) ? day(row.dueAt) : undefined),
   },
   {
     key: 'requester',
@@ -261,14 +263,6 @@ const COLUMNS: readonly RequestColumn[] = [
     cell: (row) => <When at={row.updatedAt} />,
     text: (row) => day(row.updatedAt),
   },
-  {
-    key: 'due',
-    label: 'Due',
-    width: pixel(140),
-    sort: 'due',
-    cell: (row) => (isOpen(row) ? <Due at={row.dueAt} /> : <None label="Closed" />),
-    text: (row) => (isOpen(row) ? day(row.dueAt) : undefined),
-  },
 ]
 
 function Requester({ row }: { readonly row: RequestRow }): ReactNode {
@@ -283,12 +277,12 @@ function Requester({ row }: { readonly row: RequestRow }): ReactNode {
  * rows, as "You" under Assigned to me.
  */
 const AT_FIRST: Readonly<Record<ViewKey, readonly string[]>> = {
-  all: ['form', 'status', 'assignee', 'requester', 'updated', 'due'],
-  assigned: ['form', 'status', 'requester', 'waiting', 'due'],
-  mine: ['form', 'status', 'assignee', 'submitted', 'due'],
-  overdue: ['form', 'status', 'assignee', 'requester', 'waiting', 'due'],
-  'no-assignee': ['form', 'status', 'requester', 'waiting', 'due'],
-  completed: ['form', 'status', 'requester', 'submitted', 'completed', 'updated'],
+  all: ['form', 'status', 'assignee', 'due', 'requester'],
+  assigned: ['form', 'status', 'due', 'requester', 'waiting'],
+  mine: ['form', 'status', 'assignee', 'due'],
+  overdue: ['form', 'status', 'assignee', 'due', 'requester'],
+  'no-assignee': ['form', 'status', 'due', 'requester', 'waiting'],
+  completed: ['form', 'status', 'requester', 'completed'],
 }
 
 export interface AnswerField {
@@ -381,7 +375,7 @@ export function columnsOf(options: {
   const base = COLUMNS.filter((column) => form === '' || column.key !== 'form').map((column) =>
     column.locked === true ? column : { ...column, hidden: !first.has(column.key) }
   )
-  const at = base.findIndex((column) => column.key === 'submitted')
+  const at = base.findIndex((column) => column.key === 'due')
   const all = [
     ...base.slice(0, at),
     ...fields.map((field) => answerColumn(field, field.key === amount?.key)),

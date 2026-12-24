@@ -27,6 +27,7 @@ import { count, exactTime } from '../../lib/words.js'
 import { type ThemeChoice, useThemeChoice } from '../../shell/AccountMenu.js'
 import { Confirm } from '../../ui/dialogs.js'
 import { ViewTabs } from '../../ui/filters.js'
+import { InsetFrame } from '../../ui/inset.js'
 import { ErrorState, Page, PageHeader, PageSection, TextSkeleton } from '../../ui/page.js'
 import { None } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
@@ -287,62 +288,64 @@ function NotificationChoices(): ReactNode {
   }
   return (
     <PageSection title="Notifications" note="The same on every device">
-      <table className={css.kinds}>
-        <thead>
-          <tr>
-            <th scope="col">Notification</th>
-            <th scope="col">In CoForms</th>
-            <th scope="col">Email</th>
-          </tr>
-        </thead>
-        <tbody>
-          {read.data.notifications.map((row) => {
-            const words = kindWords(row.kind)
-            return (
-              <tr key={row.kind} data-kind={row.kind}>
-                <th scope="row">
-                  <span className={css.kindName}>
-                    {words.label}
-                    <Saved on={saved === row.kind} />
-                  </span>
-                  <span className={css.about}>{words.about}</span>
-                  {refused?.kind === row.kind ? (
-                    <span role="alert" className={css.refused}>
-                      <Banner status="error" title={refused.problem.message} />
+      <InsetFrame lines>
+        <table className={css.kinds}>
+          <thead>
+            <tr>
+              <th scope="col">Notification</th>
+              <th scope="col">In CoForms</th>
+              <th scope="col">Email</th>
+            </tr>
+          </thead>
+          <tbody>
+            {read.data.notifications.map((row) => {
+              const words = kindWords(row.kind)
+              return (
+                <tr key={row.kind} data-kind={row.kind}>
+                  <th scope="row">
+                    <span className={css.kindName}>
+                      {words.label}
+                      <Saved on={saved === row.kind} />
                     </span>
-                  ) : null}
-                </th>
-                <td data-channel="inApp">
-                  {row.required ? (
-                    <span className={css.about}>Always on</span>
-                  ) : (
-                    <Switch
-                      label={`${words.label}, in CoForms`}
-                      isLabelHidden
-                      size="sm"
-                      value={row.inApp}
-                      onChange={(on) => void change(row, 'inApp', on)}
-                    />
-                  )}
-                </td>
-                <td data-channel="email">
-                  {row.emailAvailable ? (
-                    <Switch
-                      label={`${words.label}, by email`}
-                      isLabelHidden
-                      size="sm"
-                      value={row.email}
-                      onChange={(on) => void change(row, 'email', on)}
-                    />
-                  ) : (
-                    <span className={css.about}>Not sent</span>
-                  )}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                    <span className={css.about}>{words.about}</span>
+                    {refused?.kind === row.kind ? (
+                      <span role="alert" className={css.refused}>
+                        <Banner status="error" title={refused.problem.message} />
+                      </span>
+                    ) : null}
+                  </th>
+                  <td data-channel="inApp">
+                    {row.required ? (
+                      <span className={css.about}>Always on</span>
+                    ) : (
+                      <Switch
+                        label={`${words.label}, in CoForms`}
+                        isLabelHidden
+                        size="sm"
+                        value={row.inApp}
+                        onChange={(on) => void change(row, 'inApp', on)}
+                      />
+                    )}
+                  </td>
+                  <td data-channel="email">
+                    {row.emailAvailable ? (
+                      <Switch
+                        label={`${words.label}, by email`}
+                        isLabelHidden
+                        size="sm"
+                        value={row.email}
+                        onChange={(on) => void change(row, 'email', on)}
+                      />
+                    ) : (
+                      <span className={css.about}>Not sent</span>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </InsetFrame>
     </PageSection>
   )
 }

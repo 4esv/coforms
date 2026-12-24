@@ -11,7 +11,7 @@ import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer'
 import { type FormEvent, type ReactNode, useId, useState } from 'react'
 import type { Problem } from '../lib/errors.js'
 import css from './dialogs.module.css'
-import { usePhone } from './table.js'
+import { usePhone } from './phone.js'
 
 export interface DialogAct {
   /** What happens, in the words of the title: "Reject request". */

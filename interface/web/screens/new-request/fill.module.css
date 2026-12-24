@@ -6,45 +6,11 @@
   min-block-size: 0;
 }
 
-.header {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1-5);
-  padding: var(--spacing-3) var(--gutter) var(--spacing-3);
-  border-block-end: 1px solid var(--color-border);
-}
-
-.titleLine {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-3);
-  min-block-size: 32px;
-}
-
-.titleLine h1 {
-  min-inline-size: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
 .description {
   margin: 0;
   padding: var(--spacing-4) var(--gutter) 0;
   max-inline-size: 90ch;
   color: var(--color-text-secondary);
-}
-
-.headEnd {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  margin-inline-start: auto;
-  min-inline-size: 0;
 }
 
 .save {

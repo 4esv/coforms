@@ -334,7 +334,7 @@ function Work(props: {
               label="Form"
               isLabelHidden
               size="sm"
-              variant={form === '' ? 'ghost' : 'secondary'}
+              variant="secondary"
               value={form === '' ? null : form}
               placeholder="All forms"
               hasClear
@@ -346,7 +346,7 @@ function Work(props: {
               label="Order"
               isLabelHidden
               size="sm"
-              variant="ghost"
+              variant="secondary"
               value={sort}
               onChange={(value) => setSort((value ?? 'due') as InboxSort)}
               options={INBOX_SORTS.map((option) => ({ ...option }))}

@@ -150,12 +150,10 @@ export default function PatternsPage(): ReactNode {
           title="Patterns"
           description="Every pattern of interface/web/ui with made-up data."
           badge={<StatusBadge status={STATUS['in-review']} />}
-          actions={
-            <>
-              <Button label="Secondary" />
-              <Button label="Primary" variant="primary" />
-            </>
-          }
+          parent={{ label: 'Inbox', href: '/inbox' }}
+          facts={['One fact', 'Another fact']}
+          acts={[{ label: 'Secondary' }, { label: 'Primary', primary: true }]}
+          more={[{ label: 'What seldom happens' }]}
           tabs={
             <ViewTabs
               label="State of the table"

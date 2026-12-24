@@ -218,7 +218,8 @@ export function Delivery(): ReactNode {
       ) : (
         <FilterBar
           search={{
-            label: 'Search person, address or request',
+            label: 'Filter emails',
+            by: 'person, address or request',
             value: filter.q,
             onChange: (q) => change({ q }),
           }}

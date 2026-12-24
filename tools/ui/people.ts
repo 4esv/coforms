@@ -23,7 +23,7 @@ export function peopleScreen(page: Page, origin: string) {
     openPerson: (id: string) => opened(page, `${origin}/people/${encodeURIComponent(id)}`),
     row: (id: string) => page.locator(`[data-row="${id}"]`),
     search: (text: string) =>
-      page.getByRole('searchbox', { name: 'Search name, email or title' }).fill(text),
+      page.getByRole('searchbox', { name: 'Filter people by name, email or title' }).fill(text),
     mayAdd: page.locator('[data-add-person]'),
     /** Add a person, and answer the password that the page shows once (ID-6). */
     add: async (person: { readonly name: string; readonly email: string }) => {

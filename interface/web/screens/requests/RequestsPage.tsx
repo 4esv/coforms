@@ -45,11 +45,11 @@ import { DataTable, NoResult, TableOptions, usePhone, useTableSettings } from '.
 import { Board } from './Board.js'
 import { BulkActions } from './BulkActions.js'
 import {
-  Assignees,
   answerFields,
   columnsOf,
   formOf,
   isOpen,
+  Standing,
   stepWords,
   waitsFor,
 } from './columns.js'
@@ -209,6 +209,7 @@ export default function RequestsPage(): ReactNode {
   const viewTabs = (
     <ViewTabs
       label="Views"
+      many
       value={saved?.id ?? filter.view}
       onChange={openView}
       views={tabs}
@@ -272,7 +273,7 @@ export default function RequestsPage(): ReactNode {
       header={
         <PageHeader
           title="Requests"
-          actions={
+          controls={
             phone ? (
               choose
             ) : (
@@ -324,25 +325,24 @@ export default function RequestsPage(): ReactNode {
                     },
                   ]}
                 />
-                <MoreMenu
-                  label="More actions"
-                  size="sm"
-                  alignment="end"
-                  items={[
-                    ...viewActs.items,
-                    { type: 'divider' },
-                    {
-                      label: 'Copy link to this view',
-                      onClick: () => {
-                        void navigator.clipboard
-                          .writeText(window.location.href)
-                          .then(() => toast({ body: 'Link copied' }))
-                      },
-                    },
-                  ]}
-                />
               </>
             )
+          }
+          more={
+            phone
+              ? []
+              : [
+                  ...viewActs.items,
+                  { type: 'divider' as const },
+                  {
+                    label: 'Copy link to this view',
+                    onClick: () => {
+                      void navigator.clipboard
+                        .writeText(window.location.href)
+                        .then(() => toast({ body: 'Link copied' }))
+                    },
+                  },
+                ]
           }
           {...(phone ? {} : { tabs: viewTabs })}
         />
@@ -353,8 +353,8 @@ export default function RequestsPage(): ReactNode {
       ) : (
         <FilterBar
           search={{
-            label: 'Search number, subject or person',
-            placeholder: 'Number, subject or person',
+            label: 'Filter requests',
+            by: 'number, subject or person',
             value: filter.q,
             onChange: (q) => change({ q, page: null }),
           }}
@@ -470,9 +470,12 @@ export default function RequestsPage(): ReactNode {
                   ),
                 detail: (
                   <>
+                    {isOpen(row) ? (
+                      <Standing row={row} />
+                    ) : (
+                      <span className="truncate">{formOf(row)}</span>
+                    )}
                     <span className="tnum">{row.number}</span>
-                    <span className="truncate">{formOf(row)}</span>
-                    {isOpen(row) && !waitsFor(row, session.me.id) ? <Assignees row={row} /> : null}
                   </>
                 ),
               })}

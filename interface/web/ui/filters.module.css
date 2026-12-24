@@ -21,8 +21,23 @@
   inline-size: 240px;
 }
 
+.chips > * {
+  flex: none;
+}
+
+/* A filter is a grey chip; one that is set is blue, as every selection is. */
 .bar [data-filter] {
   max-inline-size: 260px;
+}
+
+.chips [data-more-filters] {
+  background: var(--color-neutral);
+  box-shadow: none;
+}
+
+.chips [data-filter][data-set] {
+  background: var(--color-info-muted);
+  color: var(--color-on-info-muted);
 }
 
 .more {
@@ -45,12 +60,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The padding of the first tab stands in the gutter, so its label meets the title. */
 .views {
   display: flex;
   align-items: center;
   gap: var(--spacing-1);
-  margin-inline-start: calc(-1 * var(--spacing-3));
 }
 
 .views > :first-child {
@@ -64,10 +77,6 @@
   margin-inline-start: auto;
 }
 
-.viewPhone {
-  padding-block-end: var(--spacing-2);
-}
-
 @media (width < 768px) {
   .bar {
     align-items: center;
@@ -77,10 +86,6 @@
   .lead {
     flex: 1;
     min-inline-size: 0;
-  }
-
-  .lead .viewPhone {
-    padding: 0;
   }
 
   .search {

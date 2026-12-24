@@ -4,32 +4,43 @@
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Icon } from '@astryxdesign/core/Icon'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { type ReactNode, useSyncExternalStore } from 'react'
 import { useSession } from '../lib/session.js'
 import { currentTime } from '../lib/sources.js'
-import {
-  dueWords,
-  exactTime,
-  inSentence,
-  type StatusWords,
-  shortDate,
-  type Tone,
-} from '../lib/words.js'
+import { dueWords, exactTime, type StatusWords, shortDate, type Tone } from '../lib/words.js'
 import css from './status.module.css'
 
 /** A state with its words and tone: that of a request, or of a form, a connection, an email. */
 export type State = Omit<StatusWords, 'key'> & { readonly key: string }
 
-/** A state in a table or a list: a dot and its label. */
-export function StatusText({ status }: { readonly status: State }): ReactNode {
+/**
+ * A state in a table or a list. Three things tell one from another: its word,
+ * its dot (a ring while nobody took it, filled while somebody works on it) and
+ * its weight, which is stronger where somebody has to look.
+ */
+export function StatusText(props: {
+  readonly status: State
+  /** Where it stands, after the state: the step of a request. */
+  readonly at?: string | undefined
+}): ReactNode {
+  const { status, at } = props
+  const strong = status.tone === 'warning' || status.tone === 'error' || status.key === 'in-review'
   return (
     <span className={css.status} data-status={status.key}>
-      <span aria-hidden="true" className={css.dot}>
-        <StatusDot variant={status.tone} label="" />
+      <span
+        aria-hidden="true"
+        className={css.dot}
+        data-tone={status.tone}
+        data-ring={status.key === 'waiting' || status.key === 'draft' ? '' : undefined}
+      />
+      <span
+        className={at === undefined ? 'truncate' : css.word}
+        data-strong={strong ? '' : undefined}
+      >
+        {status.label}
       </span>
-      <span className="truncate">{status.label}</span>
+      {at === undefined ? null : <span className={`truncate ${css.at}`}>{at}</span>}
     </span>
   )
 }
@@ -117,7 +128,7 @@ export function Due(props: {
   readonly at: number | undefined
   /** The step ended, so its due time is history. */
   readonly over?: boolean
-  /** After a word of a sentence: "Due tomorrow". */
+  /** In a line without a heading: "Due 28 Dec". */
   readonly inline?: boolean
 }): ReactNode {
   const now = useNow()
@@ -125,7 +136,7 @@ export function Due(props: {
   if (props.over === true) return <When at={props.at} />
   const words = dueWords(props.at, now)
   const { tone } = words
-  const text = props.inline === true ? inSentence(words.text) : words.text
+  const text = props.inline === true && tone === 'neutral' ? `Due ${words.text}` : words.text
   return (
     <Tooltip content={exactTime(props.at)}>
       <time

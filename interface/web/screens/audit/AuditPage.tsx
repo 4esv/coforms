@@ -196,15 +196,15 @@ export default function AuditPage(): ReactNode {
       header={
         <PageHeader
           title="Audit log"
-          actions={
-            <Button
-              label={phone ? 'Export' : 'Export CSV'}
-              size={phone ? 'md' : 'sm'}
-              icon={<Icon icon={DownloadIcon} size="sm" />}
-              href={exportOf(filter)}
-              {...{ download: '', 'data-export-audit': '' }}
-            />
-          }
+          acts={[
+            {
+              label: 'Export CSV',
+              icon: DownloadIcon,
+              href: exportOf(filter),
+              download: true,
+              mark: 'data-export-audit',
+            },
+          ]}
         />
       }
     >
@@ -218,7 +218,8 @@ export default function AuditPage(): ReactNode {
       ) : null}
       <FilterBar
         search={{
-          label: 'Search action, person or object',
+          label: 'Filter events',
+          by: 'action, person or object',
           value: filter.q,
           onChange: (q) => change({ q, open: null }),
         }}

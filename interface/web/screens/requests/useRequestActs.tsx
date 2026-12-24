@@ -26,6 +26,7 @@ import { operationId, operationTime } from '../../lib/sources.js'
 import { count } from '../../lib/words.js'
 import { ActionDialog, SideSheet } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
+import { InsetFrame } from '../../ui/inset.js'
 import { usePhone } from '../../ui/table.js'
 import { stepOf } from './columns.js'
 import { type ActKind, askOf, doneWord, type Plan, planOf, planWords, resultWords } from './plan.js'
@@ -354,26 +355,28 @@ function Subjects({ rows }: { readonly rows: readonly RequestRow[] }): ReactNode
 function RefusedTable({ refused }: { readonly refused: readonly Refused[] }): ReactNode {
   return (
     <div className={css.refusedBox}>
-      <table className={css.refused} data-refused={refused.length}>
-        <thead>
-          <tr>
-            <th scope="col">Number</th>
-            <th scope="col">Subject</th>
-            <th scope="col">Reason</th>
-          </tr>
-        </thead>
-        <tbody>
-          {refused.map(({ row, reason }) => (
-            <tr key={row.id}>
-              <td className="tnum">
-                <Link href={to.request(row.id)}>{row.number}</Link>
-              </td>
-              <td>{row.subject}</td>
-              <td>{reason}</td>
+      <InsetFrame lines>
+        <table data-refused={refused.length}>
+          <thead>
+            <tr>
+              <th scope="col">Number</th>
+              <th scope="col">Subject</th>
+              <th scope="col">Reason</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {refused.map(({ row, reason }) => (
+              <tr key={row.id}>
+                <td className="tnum">
+                  <Link href={to.request(row.id)}>{row.number}</Link>
+                </td>
+                <td>{row.subject}</td>
+                <td>{reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </InsetFrame>
     </div>
   )
 }
