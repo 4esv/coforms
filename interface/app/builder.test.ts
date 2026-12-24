@@ -208,6 +208,18 @@ test('#264the condition builder round-trips JSON Logic trees and shows them in w
   expect(conditionText(kept, labels)).toBe(JSON.stringify(other))
 })
 
+test('#296 FM-5 the builder keeps a TypeScript rule as it is and shows its label or first line', () => {
+  const labels = new Map([['overload_credits', 'Overload credits']])
+  const node = { js: 'data.a        > 2', label: 'Large overload', ts: 'data.a as number > 2' }
+  expect(treeOf(conditionOf(node))).toEqual(node)
+  expect(conditionText(conditionOf(node), labels)).toBe('Large overload')
+  const group = {
+    and: [{ '>': [{ var: 'overload_credits' }, 2] }, { ts: 'const n = 1\nreturn n > 0' }],
+  }
+  expect(treeOf(conditionOf(group))).toEqual(group)
+  expect(conditionText(conditionOf(group), labels)).toBe('Overload credits > 2 and const n = 1 ...')
+})
+
 // Issue #264, DF-5, S03: the builder reads the signed-in person's grants and
 // disables the structural controls when they hold `flow.edit` and not
 // `flow.build`. The check is a presentation convenience; the server refuses
