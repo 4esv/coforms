@@ -131,6 +131,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A form whose options or defaults a connector reads can be started again: the recorded read no longer counts as a second start of the submission (#79, FM-6, I13).
 - `coforms flow dry-run` works for a person who may not read the directory; people show by their id then (#264, DX-3, DR-1).
 - A signed value that was edited in the database reads as changed at once, on the page and in the PDF, without a restart (FM-8, I4).
+- A submission that comes back to its starter keeps what the later steps wrote when it is sent again. The submit also reads the form's read-only fields, so a required one is no longer reported missing and an unchanged signature stays valid (FM-3, FM-6, FM-7, FM-8, WF-3).
+- An undo tells the people whose email about the undone action went out, the starter of a rejected request among them, and an email that has not gone out yet is not sent (S16, A2, SE-1, SE-2).
+- The numbers over time and the CSV file count an outcome that leads back by its own name, not as `send_back` (VT-9, WF-2).
+- A formula inside a text of the CSV file, after a semicolon, a tab or a line break, gets an apostrophe too (VT-9, I8).
+- `coforms flow test` reads the fields of a step as the person at that step, so a rule on `context.user` answers as on a server (DX-6, FM-2).
 
 ## [0.1.0] - 2026-12-23
 
