@@ -318,6 +318,8 @@ export function FilterBar(props: {
   const on = possible.filter((filter) => filter.value !== '')
   const off = possible.filter((filter) => filter.value === '')
   let room = width - on.reduce((sum, filter) => sum + chipWidth(filter), 0)
+  // Where the ones that are set need the line, the button for the rest is its icon.
+  const tight = room < 0
   const beside = off.filter((filter) => {
     if (filter.more === true) return false
     room -= chipWidth(filter)
@@ -326,7 +328,7 @@ export function FilterBar(props: {
   const behind = off.filter((filter) => !beside.includes(filter))
   return (
     <search ref={bar} className={css.bar}>
-      <div ref={measure} className={css.chips}>
+      <div ref={measure} className={css.chips} data-tight={tight ? '' : undefined}>
         <div className={css.search}>
           <TextFilter {...props.search} size="sm" />
         </div>
@@ -343,7 +345,13 @@ export function FilterBar(props: {
               <div className={css.more}>{behind.map((filter) => control(filter, 'field'))}</div>
             }
           >
-            <Button label="More filters" size="sm" variant="secondary" data-more-filters="" />
+            <Button
+              label="More filters"
+              size="sm"
+              variant="secondary"
+              data-more-filters=""
+              {...(tight ? { isIconOnly: true, icon: <Icon icon={FilterIcon} size="sm" /> } : {})}
+            />
           </Popover>
         )}
         {set === 0 && props.search.value === '' ? null : (

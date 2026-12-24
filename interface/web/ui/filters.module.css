@@ -6,7 +6,7 @@
   padding: var(--spacing-2) var(--gutter, var(--spacing-6));
 }
 
-/* One line always. The text field gives way first; a chip keeps its words. */
+/* One line: the text field gives way, and a chip keeps its words. Only more set filters than fit take a second. */
 .chips {
   flex: 1;
   display: flex;
@@ -21,12 +21,20 @@
 }
 
 .chips > * {
-  flex: 0 1 auto;
+  flex: none;
 }
 
 .chips > .search {
-  flex: 0 1000 240px;
-  min-inline-size: 132px;
+  flex: 0 1 240px;
+  min-inline-size: 0;
+}
+
+.chips[data-tight] {
+  flex-wrap: wrap;
+}
+
+.chips[data-tight] > .search {
+  flex-basis: 148px;
 }
 
 /* A filter is a grey chip; one that is set is blue, as every selection is. */
