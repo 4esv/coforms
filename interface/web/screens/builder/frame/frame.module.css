@@ -34,11 +34,20 @@
   min-inline-size: 0;
 }
 
-.standing {
+/* The way back stays whole; the version goes first when the line is short, and then the title. */
+.names > nav {
   flex: none;
+}
+
+.standing {
+  flex: 0 100 auto;
+  min-inline-size: 0;
+  overflow: hidden;
   margin-inline-start: var(--spacing-1);
   color: var(--color-text-secondary);
   font-size: var(--text-supporting-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .save {
