@@ -52,7 +52,9 @@ export function renderDryRun(builder: Builder): HTMLElement {
     ),
     (builder.model.steps[0]?.fields ?? [])
       .filter((field) => field.key !== '' && field.control !== 'static')
-      .map((field) => row(fieldName(field), renderAnswer(builder, field))),
+      .map((field) =>
+        row(`${fieldName(field)}${field.required ? ' *' : ''}`, renderAnswer(builder, field))
+      ),
     el(
       'details',
       { class: 'b-group-box', key: 'more', dataset: { group: 'dry' } },
@@ -164,6 +166,11 @@ async function run(builder: Builder): Promise<void> {
   const { dry } = builder
   const data: Record<string, unknown> = {}
   for (const field of builder.model.steps[0]?.fields ?? []) {
+    if (field.required && (dry.data.get(field.key) ?? '') === '') {
+      // The engine asks for these, so a run starts from an example that shows in the panel.
+      const example = exampleOf(builder, field)
+      if (example !== undefined) dry.data.set(field.key, example)
+    }
     const text = dry.data.get(field.key)
     if (text !== undefined && text.trim() !== '') data[field.key] = typedValue(field, text)
   }
@@ -186,6 +193,36 @@ async function run(builder: Builder): Promise<void> {
     dry.error = messageOf(error)
   }
   builder.render()
+}
+
+/** An answer for a field that must have one. */
+function exampleOf(builder: Builder, field: BuilderField): string | undefined {
+  switch (field.control) {
+    case 'number':
+    case 'money':
+      return '100'
+    case 'date':
+      return new Date(builder.clock()).toISOString().slice(0, 10)
+    case 'yes-no':
+      return 'yes'
+    case 'checkbox':
+      return 'true'
+    case 'email':
+      return 'someone@example.org'
+    case 'phone':
+      return '555 0100'
+    case 'user':
+      return builder.actor
+    case 'select':
+    case 'radio':
+    case 'multi-select':
+      return optionList(field)[0]
+    case 'text':
+    case 'long-text':
+      return 'Example'
+    default:
+      return undefined
+  }
 }
 
 /** The value an input names, typed by its control (FM-1): a number, a boolean or the text. */

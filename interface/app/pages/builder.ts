@@ -20,10 +20,12 @@ export async function render(ctx: PageContext): Promise<void> {
     clock,
     ids,
     signal,
+    people: ctx.people,
     connect: (handlers) =>
       ctx.watch({ flow: slug }, handlers.onChanged, handlers.onPresence, handlers),
   })
   if (signal.aborted) return
-  await mountSharing({ root: host, slug, actor, clock, ids })
-  await mountDiff({ root: host, slug })
+  const names = await ctx.names()
+  await mountSharing({ root: host, slug, actor, clock, ids, names })
+  await mountDiff({ root: host, slug, names })
 }

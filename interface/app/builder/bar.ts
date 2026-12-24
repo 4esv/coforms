@@ -72,8 +72,8 @@ export function renderBar(builder: Builder): HTMLElement {
               'span',
               { class: 'b-reach', dataset: { reach: '' } },
               builder.publishedVersion === undefined
-                ? 'Not published yet'
-                : `Version ${builder.publishedVersion} is open`
+                ? 'not published'
+                : `version ${builder.publishedVersion} is open`
             )
           : null
       ),
@@ -97,8 +97,8 @@ export function renderBar(builder: Builder): HTMLElement {
             },
           })
     ),
-    renderCommands(builder),
-    renderPeople(builder)
+    renderPeople(builder),
+    renderCommands(builder)
   )
 }
 

@@ -18,7 +18,7 @@ import {
   writeDraft,
 } from '../../client/client.js'
 import type { Changed, Mode, Pointer, Present, Realtime } from '../realtime.js'
-import { toast } from '../ui.js'
+import { type Person, toast } from '../ui.js'
 import { renderBar, renderLines } from './bar.js'
 import { renderCanvas } from './canvas.js'
 import { onCopy, onKey, onPaste } from './commands.js'
@@ -54,6 +54,8 @@ export interface BuilderOptions {
   readonly ids: () => string
   /** Open the realtime channel of the flow (RT-1, RT-2); without it the builder works alone. */
   readonly connect?: (handlers: ChannelHandlers) => Realtime
+  /** The people this person may name, when the directory itself is closed to them. */
+  readonly people?: () => Promise<readonly Person[]>
   /** Fires when the reader leaves the page. */
   readonly signal?: AbortSignal
   /** The pause before an edit is saved, in milliseconds. */
@@ -302,7 +304,10 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
       builder.authors.set(place, author)
     }
     const names = places.map((place) => placeName(builder, place))
-    builder.notice = `${author} changed ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''}.`
+    builder.notice = `${author} changed ${names
+      .slice(0, 3)
+      .map((name) => (name.startsWith('the ') ? name : `“${name}”`))
+      .join(', ')}${names.length > 3 ? ' and more' : ''}.`
     render()
     setTimeout(() => {
       for (const place of places) builder.recent.delete(place)
@@ -413,7 +418,7 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
     where = undefined
     tellWhere()
   }
-  void readDirectory().then(({ directory, names, members }) => {
+  void readDirectory(options.people).then(({ directory, names, members }) => {
     builder.directory = directory
     for (const [team, held] of members) builder.members.set(team, held)
     for (const [id, name] of names) builder.names.set(id, name)
@@ -450,14 +455,16 @@ function hasCompletion(definition: Definition): boolean {
   )
 }
 
+type Named = { readonly id: string; readonly displayName?: string; readonly email?: string }
+
 /** The people, groups and teams a target can name, as far as this person may read them (I8). */
-async function readDirectory(): Promise<{
+async function readDirectory(people?: () => Promise<readonly Person[]>): Promise<{
   readonly directory: Directory
   readonly names: ReadonlyMap<string, string>
   readonly members: ReadonlyMap<string, readonly string[]>
 }> {
   const [users, groups, teams] = await Promise.all([
-    listUsers().catch(() => []),
+    listUsers().catch(async (): Promise<readonly Named[]> => (await people?.()) ?? []),
     listGroups().catch(() => []),
     listTeams().catch(() => []),
   ])

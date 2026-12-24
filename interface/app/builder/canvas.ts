@@ -489,7 +489,9 @@ function renderField(
             duplicateField(builder)
           ),
           press({
-            label: 'Settings',
+            label: 'Field settings',
+            icon: 'settings',
+            iconOnly: true,
             kind: 'quiet',
             class: 'b-narrow',
             dataset: { openField: '' },
