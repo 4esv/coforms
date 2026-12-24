@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/cases/v1.json",
+  "title": "coforms test cases of a flow",
+  "description": "What `coforms flow test` reads (DX-6, DR-1): the people a flow needs, and cases that each name the data one person submits, the actions that follow and what must be true afterwards. engine/cases.ts reads it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "people": {
+      "description": "The people by id, each with the id of a manager. Somebody who is named as a manager, in a team, in a group or as a starter needs no entry.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "manager": { "type": "string" } }
+      }
+    },
+    "teams": { "$ref": "#/$defs/lists" },
+    "groups": { "$ref": "#/$defs/lists" },
+    "starter": {
+      "description": "Who submits, when the case does not say.",
+      "type": "string"
+    },
+    "data": {
+      "description": "The values that every case starts from.",
+      "type": "object"
+    },
+    "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/case" } }
+  },
+  "$defs": {
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "lists": { "type": "object", "additionalProperties": { "$ref": "#/$defs/strings" } },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "expect"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "starter": { "type": "string" },
+        "data": {
+          "description": "Merged over the data of the file. null takes a value away.",
+          "type": "object"
+        },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+        "after": {
+          "description": "How long the submission then waits, as an ISO 8601 duration of days, hours and minutes. The reminders and the escalation of that time are sent.",
+          "type": "string",
+          "pattern": "^P(?=\\d|T\\d)(\\d+D)?(T(\\d+H)?(\\d+M)?)?$"
+        },
+        "expect": { "$ref": "#/$defs/expect" }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["by"],
+      "properties": {
+        "by": {
+          "description": "Who acts on the step where the submission stands.",
+          "type": "string"
+        },
+        "outcome": {
+          "description": "The button. Absent submits the request form again, after a send back to it.",
+          "type": "string"
+        },
+        "data": { "type": "object" },
+        "comment": { "type": "string" },
+        "to": {
+          "description": "The step a send back returns to; the request form when it is left out.",
+          "type": "string"
+        }
+      }
+    },
+    "state": {
+      "enum": ["shown", "hidden", "required", "optional", "locked", "skipped", "collapsed"]
+    },
+    "email": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "to": { "type": "string" },
+        "step": { "type": "string" },
+        "kind": { "enum": ["assigned", "reminder", "escalation", "sent back", "unroutable"] }
+      }
+    },
+    "expect": {
+      "description": "What must follow. Only what a case names is checked.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "route": { "description": "Every step that runs, in order.", "$ref": "#/$defs/strings" },
+        "skipped": {
+          "description": "Every step that a condition skips.",
+          "$ref": "#/$defs/strings"
+        },
+        "who": {
+          "description": "The people a step goes to, by step. An empty list says that nobody can take it.",
+          "$ref": "#/$defs/lists"
+        },
+        "outcomes": { "description": "The buttons of a step, by step.", "$ref": "#/$defs/lists" },
+        "fields": {
+          "description": "The state of fields on a step after its rules, by step and field. A section is section:<key>.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                { "$ref": "#/$defs/state" },
+                { "type": "array", "items": { "$ref": "#/$defs/state" } }
+              ]
+            }
+          }
+        },
+        "emails": {
+          "description": "Every email of the case, in any order. A part that is left out may be anything.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/email" }
+        },
+        "at": {
+          "description": "The step where the submission stands after the actions.",
+          "type": "string"
+        },
+        "done": { "type": "boolean" },
+        "refused": {
+          "description": "The last action, or the submit when there is none, is refused: true, words of the reason, or the message of each field.",
+          "anyOf": [
+            { "const": true },
+            { "type": "string" },
+            { "type": "object", "additionalProperties": { "type": "string" } }
+          ]
+        }
+      }
+    }
+  }
+}
