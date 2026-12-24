@@ -425,10 +425,10 @@ function WorkTable(props: {
   const { person, rows, movable, chosen, onChoose } = props
   const holds = (row: Submission): string =>
     row.holder?.id === person
-      ? 'By them'
+      ? 'Claimed'
       : row.assigneeCount > 1
-        ? `No, ${row.assigneeCount} can`
-        : 'No'
+        ? `By one of ${row.assigneeCount}`
+        : 'Assigned'
   const columns: readonly DataColumn<Submission>[] = [
     {
       key: 'number',

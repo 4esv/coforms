@@ -104,15 +104,13 @@
 }
 
 .about {
-  display: flex;
-  gap: var(--spacing-2);
-  min-inline-size: 0;
   color: var(--color-text-secondary);
   font-size: var(--text-supporting-size);
 }
 
 .about > :first-child {
-  flex: none;
+  margin-inline-end: var(--spacing-2);
+  white-space: nowrap;
 }
 
 /* A button inside the row, over the link that covers it. */

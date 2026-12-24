@@ -173,7 +173,7 @@ function useKeys(commands: Commands): void {
       event.clipboardData?.setData('text/plain', commands.copied())
       event.preventDefault()
       const names = builder.step.fields.filter((field) => builder.fields.includes(field.key))
-      builder.say(`Copied ${nameAll(names)}`)
+      builder.say(`Copied “${nameAll(names)}”`)
       if (event.type === 'cut' && builder.may.build) commands.remove()
     }
     const onPaste = (event: ClipboardEvent): void => {

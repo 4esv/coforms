@@ -490,7 +490,7 @@ export function auditTime(at: number, now: number): string {
     day: 'numeric',
     month: 'short',
     ...(other ? { year: 'numeric' } : {}),
-  })}, ${date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+  })}, ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`
 }
 
 /** The zone of the reader in short: "EST". */

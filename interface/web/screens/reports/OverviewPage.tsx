@@ -520,7 +520,7 @@ function SlowSteps({ steps }: { readonly steps: Steps }): ReactNode {
             },
             {
               key: 'waiting',
-              label: 'Of it waiting',
+              label: 'Unclaimed',
               width: 134,
               by: (row) => row.step.waiting.medianMs,
               cell: (row) => <Took ms={row.step.waiting.medianMs} />,

@@ -13,6 +13,7 @@ import { count } from '../../../lib/words.js'
 import { AccessIcon, ConnectionIcon, PersonIcon, PlusIcon } from '../../../ui/icons.js'
 import css from './diagram.module.css'
 import {
+  callName,
   callsOf,
   decisionWords,
   describeStep,
@@ -84,7 +85,7 @@ export function factsOf(
       : [
           {
             icon: icon(ConnectionIcon),
-            words: `Then calls ${list(calls.map((call) => call.operation))}`,
+            words: `Then calls ${list(calls.map((call) => callName(call.operation)))}`,
           },
         ]),
     ...(worst === undefined || empty

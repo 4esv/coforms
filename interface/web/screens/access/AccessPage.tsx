@@ -62,11 +62,7 @@ const COLUMNS: readonly DataColumn<Role>[] = [
     width: pixel(112),
     align: 'end',
     cell: (role) =>
-      holders(role) === 0 ? (
-        <span className={css.quiet}>Nobody</span>
-      ) : (
-        holders(role).toLocaleString()
-      ),
+      holders(role) === 0 ? <span className={css.quiet}>0</span> : holders(role).toLocaleString(),
   },
 ]
 
@@ -129,7 +125,7 @@ export default function AccessPage(): ReactNode {
                 { key: 'check', label: 'Check access' },
                 ...(others === undefined || others.length === 0
                   ? []
-                  : [{ key: 'other', label: 'Other access', count: others.length }]),
+                  : [{ key: 'other', label: 'Extra permissions', count: others.length }]),
               ]}
             />
           }
@@ -176,7 +172,7 @@ export default function AccessPage(): ReactNode {
                 {`${count(others?.length ?? 0, 'grant')} that ${others?.length === 1 ? 'matches' : 'match'} no role. Assign a role instead where one fits.`}
               </p>
               <HeldTable
-                label="Other access"
+                label="Extra permissions"
                 rows={others ?? []}
                 without="role"
                 last={administrators(held)}

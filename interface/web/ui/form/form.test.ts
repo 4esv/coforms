@@ -137,7 +137,7 @@ test('WF-1 the steps ahead follow the answers', () => {
     'Cost review',
   ])
   const open = routeAhead(definition, {})
-  expect(open[1]?.condition).toBe('Only when Travel region is International')
+  expect(open[1]?.condition).toBe('Only when Region is International')
 })
 
 test('a submit answers for each field that a rule reads', () => {

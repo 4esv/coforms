@@ -22,7 +22,7 @@ const REASONS: Readonly<Record<string, string>> = {
 export function outcomeWords(outcome: string): State {
   if (outcome === 'sent') return { key: 'sent', label: 'Delivered', tone: 'success' }
   if (/\bdemo\b/i.test(outcome)) {
-    return { key: 'suppressed', label: 'Not sent: sending is off', tone: 'neutral' }
+    return { key: 'suppressed', label: 'Sending is off', tone: 'neutral' }
   }
   const status = /^http (\d+)$/.exec(outcome)?.[1]
   const label =

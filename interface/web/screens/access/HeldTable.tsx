@@ -109,7 +109,7 @@ export function HeldTable(props: {
             width: proportional(1, { minWidth: 130 }),
             cell: (entry: Held) => (
               <Link href={to.role(entry.role.key)} color="inherit">
-                {entry.role.key === CUSTOM_ROLE ? 'Other access' : entry.role.name}
+                {entry.role.key === CUSTOM_ROLE ? 'Extra permission' : entry.role.name}
               </Link>
             ),
           },
@@ -184,7 +184,7 @@ export function HeldTable(props: {
             title:
               without === 'principal' ? (
                 entry.role.key === CUSTOM_ROLE ? (
-                  'Other access'
+                  'Extra permission'
                 ) : (
                   entry.role.name
                 )

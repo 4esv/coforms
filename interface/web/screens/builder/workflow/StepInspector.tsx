@@ -49,6 +49,7 @@ import { setOutcomeComment, setOutcomeWay, wayValue } from './acts.js'
 import { ConditionDialog } from './ConditionDialog.js'
 import { readableFields, sourceProblem } from './condition.js'
 import {
+  callName,
   callsOf,
   inside,
   inUnit,
@@ -866,7 +867,7 @@ function Calls({ step }: { readonly step: BuilderStep }): ReactNode {
       <ul className={css.now}>
         {calls.map((call) => (
           <li key={call.operation}>
-            Calls {call.operation}
+            Calls {callName(call.operation)}
             {call.outcomes.length === 0
               ? ''
               : ` on ${list(

@@ -27,7 +27,7 @@ import { CopyIcon, PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { CONTROL_NAMES, CONTROLS } from '../state/controls.js'
-import { conditionSentence, placeOf } from '../state/places.js'
+import { placeOf, ruleSentence } from '../state/places.js'
 import { fieldsInSection, inOrder, sectionName, sectionTarget } from '../state/sections.js'
 import {
   type Access,
@@ -357,7 +357,7 @@ function TypeSelector(props: {
 }
 
 const ACCESS: readonly { readonly value: Access; readonly label: string }[] = [
-  { value: 'edit', label: 'Can be changed' },
+  { value: 'edit', label: 'Editable' },
   { value: 'read', label: 'Read only' },
   { value: 'hidden', label: 'Not shown' },
 ]
@@ -432,13 +432,12 @@ function Rules(props: {
   return (
     <InspectorGroup
       title="Conditions"
-      summary={rules.length === 0 ? 'Always the same' : String(rules.length)}
+      summary={rules.length === 0 ? 'None' : String(rules.length)}
       defaultOpen={rules.length > 0}
     >
       {rules.map((rule) => {
         const at = step.rules.indexOf(rule)
         const others = splitList(rule.targets).filter((entry) => entry !== target)
-        const words = effects.find((entry) => entry.value === rule.effect)?.label ?? 'When'
         return (
           <div key={at} className={css.ruleBox} data-rule={at}>
             {open === at ? (
@@ -481,7 +480,7 @@ function Rules(props: {
               </>
             ) : (
               <button type="button" className={css.ruleWords} onClick={() => setOpen(at)}>
-                <strong>{words}</strong> {conditionSentence(model, rule.when)}
+                {ruleSentence(model, rule)}
               </button>
             )}
             {others.length === 0 ? null : (
@@ -758,7 +757,8 @@ function StepFieldsInspector(): ReactNode {
           </div>
         </dl>
         <p className={css.count}>
-          Select a field to change it. Assignees, outcomes and times are under Workflow.
+          {may.text ? 'Select a field to change it. ' : 'Select a field to read its settings. '}
+          Assignees, outcomes and times are under Workflow.
         </p>
       </InspectorGroup>
       {earlier.length === 0 ? null : (
