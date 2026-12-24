@@ -523,3 +523,118 @@ test('#293 a dry run names the policy and who must decide (DR-1, I7)', () => {
   expect(result.intents.map((entry) => entry.payload.to)).toEqual([LEE, ANA, LEE, ANA])
   expect(rehearse([LEE]).completions?.[0]?.unroutable).toBe(true)
 })
+
+// Random runs against a small model of AS-7 that shares no code with the engine:
+// who must decide, who decided what, and whether the step is open.
+type Model = {
+  deciders: Set<string>
+  readonly decided: Map<string, string>
+  open: boolean
+  /** Who closed the step with a decision of their own, which they may take back. */
+  closer?: string
+}
+
+function modelIsMet(model: Model, completion: StepCompletion): boolean {
+  const approvals = [...model.decided.values()].filter((outcome) => outcome === 'approve').length
+  const everyone = new Set([...model.deciders, ...model.decided.keys()]).size
+  const required = typeof completion === 'object' ? completion.count : everyone
+  return required > 0 && approvals >= required
+}
+
+test('#293 random decisions, undos, reassigns and departures agree with a model (AS-7, I4, I5, WF-5)', () => {
+  let seed = 7
+  const random = (below: number): number => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648
+    return Math.floor((seed / 2_147_483_648) * below)
+  }
+  const people = [LEE, ANA, JORDAN, KIM, 'user:max', 'user:noor']
+  const reached = new Set<string>()
+  for (let round = 0; round < 250; round += 1) {
+    const completion = (['all', { count: 1 }, { count: 2 }, { count: 3 }] as const)[random(4)]
+    const members = people.slice(0, 1 + random(4))
+    const run = new Run(flowOf(completion ?? 'all'), members)
+    const model: Model = { deciders: new Set(members), decided: new Map(), open: true }
+    for (let turn = 0; turn < 14; turn += 1) {
+      const person = people[random(people.length)] ?? LEE
+      const other = people[random(people.length)] ?? LEE
+      const action = ['decide', 'decide', 'decide', 'undo', 'reassign', 'leave'][random(6)] ?? ''
+      const what = `round ${round}, turn ${turn}: ${action} ${person} ${other}`
+      if (action === 'decide') {
+        const outcome = random(8) === 0 ? 'reject' : 'approve'
+        const may = model.open && model.deciders.has(person) && !model.decided.has(person)
+        expect(run.try(person, outcome).event !== undefined, what).toBe(may)
+        if (!may) continue
+        model.decided.set(person, outcome)
+        if (outcome === 'reject' || modelIsMet(model, completion ?? 'all')) {
+          model.open = false
+          model.closer = person
+        }
+      } else if (action === 'undo') {
+        const own = run.state.log.findLast(
+          (event) => event.actor === person && [STEP_DECIDED, STEP_COMPLETED].includes(event.type)
+        )
+        const may = model.open ? model.decided.has(person) : model.closer === person
+        const taken = own !== undefined && run.undo(person, own.seq).operation !== undefined
+        expect(taken, what).toBe(may)
+        if (!may) continue
+        model.decided.delete(person)
+        model.open = true
+        model.closer = undefined
+      } else if (action === 'reassign') {
+        const from = random(2) === 0 ? undefined : other
+        const taken = model.deciders.has(person) || model.decided.has(person)
+        const gone = from === undefined || (model.deciders.has(from) && !model.decided.has(from))
+        const may = model.open && !taken && gone
+        const result = reassign(
+          run.instance,
+          PRIYA,
+          person,
+          'a change',
+          run.instance.version ?? 0,
+          { flow: SLUG, grants: OWNER },
+          run.deps(),
+          from
+        )
+        if (model.open) expect(result.accepted, what).toBe(may)
+        if (!model.open || !may) continue
+        run.add(result.operation)
+        if (from !== undefined) model.deciders.delete(from)
+        model.deciders.add(person)
+      } else {
+        if (!model.open) continue
+        const result = deprovision(person, () => [], [run.instance], run.many(), {
+          contextOf: () => run.context,
+        })
+        for (const operation of result.removals ?? []) run.add(operation)
+        if (!model.deciders.delete(person)) continue
+        if (modelIsMet(model, completion ?? 'all')) model.open = false
+      }
+      reached.add(`${action} ${model.open ? 'open' : 'closed'}`)
+      expect(run.instance.currentStep, what).toBe(model.open ? 'committee' : 'record')
+      if (!model.open) continue
+      const held = currentRound(run.instance)
+      expect([...(held?.deciders ?? [])].sort(), what).toEqual([...model.deciders].sort())
+      expect(
+        Object.fromEntries((held?.decisions ?? []).map(({ actor, outcome }) => [actor, outcome])),
+        what
+      ).toEqual(Object.fromEntries(model.decided))
+    }
+    // However it went, no more closings stand than one.
+    const undone = new Set(run.state.log.map((event) => event.payload.eventId))
+    const closings = run.state.log.filter(
+      (event) =>
+        event.type === STEP_COMPLETED &&
+        event.payload.step === 'committee' &&
+        !undone.has(event.seq)
+    )
+    expect(closings.length).toBe(model.open ? 0 : 1)
+  }
+  expect([...reached].sort()).toEqual([
+    'decide closed',
+    'decide open',
+    'leave closed',
+    'leave open',
+    'reassign open',
+    'undo open',
+  ])
+})
