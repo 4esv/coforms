@@ -208,6 +208,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
     await james.page.getByRole('option', { name: '1100 Laboratory equipment' }).waitFor()
     await james.page.keyboard.type('1100')
     await james.page.keyboard.press('Enter')
+    await james.page.getByRole('listbox').first().waitFor({ state: 'hidden' })
     await task.answer('commodity_code').getByText('1100 Laboratory equipment').first().waitFor()
     // A letter in a control belongs to the control, so Escape leaves it first.
     await james.page.keyboard.press('Escape')
