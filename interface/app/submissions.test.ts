@@ -68,6 +68,8 @@ test('#292 a row says how long, and when it is due', () => {
   const now = 100 * HOUR
   expect(ageOf(item({ stepSince: now - 3 * HOUR }), now)).toBe('3 hours')
   expect(ageOf(item({ state: 'done', doneAt: now - 48 * HOUR }), now)).toBe('Done 2 days ago')
+  const rejected = item({ state: 'done', result: 'rejected', doneAt: now - 48 * HOUR })
+  expect(ageOf(rejected, now)).toBe('Rejected 2 days ago')
   expect(ageOf(item({ state: 'draft' }), now)).toBe('Not sent')
   expect(dueOf(item(), now)).toBeUndefined()
   expect(dueOf(item({ dueAt: now - 2 * HOUR }), now)).toBe('Overdue 2 hours')
