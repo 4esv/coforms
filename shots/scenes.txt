@@ -1,0 +1,90 @@
+    const scene = async (name, path, steps) => {
+      const page = await context.newPage()
+      try {
+        await page.goto(origin + path)
+        await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => undefined)
+        await steps(page)
+        await page.waitForTimeout(500)
+      } catch (error) {
+        notes.push(`${look} SCENE ${name} failed: ${String(error).split('\n')[0]}`)
+      }
+      await page.screenshot({ path: join(out, `${look}-scene-${name}.jpg`), type: 'jpeg', quality: 80 })
+      await page.close()
+    }
+    const soft = { timeout: 5000 }
+    const small = look === 'phone'
+    await scene('filters', '/requests?status=waiting&form=purchase-requisition&due=overdue', async (page) => {
+      if (small) await page.locator('[data-filters]').click(soft)
+    })
+    await scene('more-filters', '/requests', async (page) => {
+      if (!small) await page.locator('[data-more-filters]').click(soft)
+    })
+    await scene('columns', '/requests', async (page) => {
+      if (!small) await page.locator('[data-columns]').click(soft)
+    })
+    await scene('selected', '/requests?view=assigned', async (page) => {
+      if (small) {
+        await page.locator('[data-select]').click(soft)
+        await page.locator('[data-row]').first().click(soft)
+      } else {
+        await page.locator('[data-row] input').first().check({ force: true, ...soft })
+        await page.locator('[data-row] input').nth(1).check({ force: true, ...soft })
+      }
+    })
+    await scene('preview', '/requests', async (page) => {
+      if (!small) await page.locator('[data-row] td').nth(4).click(soft)
+    })
+    await scene('add-person', '/people', async (page) => {
+      await page.locator('[data-add-person]').first().click(soft)
+      await page.getByRole('textbox', { name: 'Name' }).fill('Avery Longname-Whitcombe', soft)
+    })
+    await scene('assign-role', '/access', async (page) => {
+      await page.locator('[data-assign-role]').first().click(soft)
+    })
+    await scene('form-errors', '/requests/new/travel-authorization', async (page) => {
+      await page.getByRole('button', { name: /Review|Continue|Next/ }).last().click(soft)
+    })
+    await scene('review-errors', `/drafts/${draft}/review`, async (page) => {
+      await page.getByRole('button', { name: /Submit/ }).last().click(soft)
+    })
+    await scene('return', `/inbox`, async (page) => {
+      if (small) await page.locator('[data-row]').first().click(soft)
+      await page.locator('[data-open="send-back"], [data-outcome]').first().click(soft)
+    })
+    await scene('no-result-people', '/people?q=zzzz', async () => undefined)
+    await scene('menu', '/requests', async (page) => {
+      if (small) await page.getByRole('button', { name: 'More' }).last().click(soft)
+      else { await page.locator('[data-row]').first().hover(); await page.locator('[data-row-menu] button').first().click(soft) }
+    })
+    await scene('reports-people', '/reports/purchase-requisition', async (page) => {
+      await page.mouse.move(700, 600); await page.mouse.wheel(0, 900)
+    })
+    await scene('group-access', '/groups/managers?tab=access', async () => undefined)
+    await scene('person-access', '/people', async (page) => {
+      await page.locator('[data-row] a').nth(1).click(soft)
+      await page.waitForTimeout(700)
+      await page.goto(`${page.url().split('?')[0]}?tab=access`)
+      await page.waitForTimeout(1200)
+    })
+    await scene('deactivate', '/people', async (page) => {
+      await page.locator('[data-row] a').nth(5).click(soft)
+      await page.waitForTimeout(900)
+      await page.locator('[data-more]').first().click(soft)
+      await page.getByRole('menuitem', { name: 'Deactivate' }).click(soft)
+    })
+    await scene('toast', '/requests', async (page) => {
+      await page.locator('header [data-more]').first().click(soft)
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+      await page.getByRole('menuitem', { name: /Copy link/ }).click(soft)
+    })
+    await scene('board', '/requests?form=purchase-requisition&layout=board', async () => undefined)
+    await scene('from-inbox', '/inbox', async (page) => {
+      await page.locator('[data-inbox-pane] header a, [data-row]').first().click(soft)
+    })
+    await scene('operations', '/connections/accounting?tab=operations', async () => undefined)
+    await scene('email-templates', '/email?tab=templates', async () => undefined)
+    await scene('groups-teams', '/groups?kind=teams', async () => undefined)
+    await scene('builder-test', '/forms/travel-authorization/edit/test', async () => undefined)
+    await scene('fields-selected', '/forms/travel-authorization/edit/fields', async (page) => {
+      await page.locator('[data-field-row]').nth(2).click({ force: true, ...soft })
+    })
