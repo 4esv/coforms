@@ -23,7 +23,7 @@ import {
 } from '../../ui/form/index.js'
 import { type OpenDraft, WithDraft } from './DraftPage.js'
 import { Problems, RefusedLine } from './Form.js'
-import { aheadItems, FormBar, Frame, useAhead } from './Frame.js'
+import { aheadItems, FormBar, Frame, goesTo, useAhead } from './Frame.js'
 import css from './fill.module.css'
 import { type Fill, isSigning, useSubmit } from './useFill.js'
 import { useSubmitted } from './useSubmitted.js'
@@ -89,9 +89,7 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
             ) : steps[0] === undefined ? (
               'Nobody decides on it after you.'
             ) : (
-              <span>
-                Goes to {steps[0].who} for {steps[0].title.toLowerCase()}
-              </span>
+              <span>{`Goes to ${goesTo(String(steps[0].who))} for ${lower(steps[0].title)}`}</span>
             )
           }
         >
@@ -160,6 +158,8 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
     </Frame>
   )
 }
+
+const lower = (words: string): string => (words[0] ?? '').toLowerCase() + words.slice(1)
 
 /** Before anybody tries, the review names what is missing in the form and not the open signature. */
 const openOf = (

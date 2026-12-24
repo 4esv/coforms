@@ -23,7 +23,7 @@
 }
 
 .label {
-  font-weight: var(--text-label-weight);
+  color: var(--color-text-secondary);
   padding: 0;
 }
 
@@ -148,6 +148,18 @@
   padding-block: var(--spacing-1);
 }
 
+.rows :is(th, td) {
+  padding-inline: var(--spacing-1);
+}
+
+.rows :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.rows :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
 .rows [data-cell],
 .rows [data-cell] * {
   min-inline-size: 0;
@@ -184,7 +196,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-3);
-  margin-block-start: var(--spacing-1);
+  margin-block-start: var(--spacing-2);
 }
 
 .total {
@@ -389,4 +401,9 @@
 
 .tone[data-tone="neutral"] {
   color: var(--color-text-secondary);
+}
+
+/* The tick says that a choice is made; a band of colour would say it twice. */
+.field[data-control="multi-select"] :global(.astryx-checkbox-list-item) {
+  background-color: transparent;
 }

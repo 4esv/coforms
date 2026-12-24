@@ -64,6 +64,8 @@ export function answerSections(
         label: labelOf(field),
         control: field.control,
         value: values[field.key] ?? field.value,
+        titled:
+          section.title !== '' && labelOf(field) === section.title && field.control === 'repeating',
       })),
     ...(action === undefined ? {} : { action: action(section.key) }),
   }))

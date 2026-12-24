@@ -34,6 +34,7 @@
 
 .description {
   margin: 0;
+  padding: var(--spacing-4) var(--gutter) 0;
   max-inline-size: 90ch;
   color: var(--color-text-secondary);
 }
@@ -79,8 +80,8 @@
 
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 640px);
-  gap: var(--spacing-10);
+  grid-template-columns: minmax(0, 680px);
+  gap: var(--spacing-8);
   padding: var(--spacing-4) var(--gutter) var(--spacing-12);
 }
 
@@ -100,7 +101,7 @@
 /* The sections stand beside the form, then what happens next on a wide page. */
 @container (width >= 880px) {
   .columns:has(> .start) {
-    grid-template-columns: 200px minmax(0, 640px);
+    grid-template-columns: 184px minmax(0, 680px);
   }
 
   .start {
@@ -121,11 +122,11 @@
 
 @container (width >= 1160px) {
   .columns {
-    grid-template-columns: minmax(0, 640px) 280px;
+    grid-template-columns: minmax(0, 680px) 248px;
   }
 
   .columns:has(> .start) {
-    grid-template-columns: 200px minmax(0, 640px) 280px;
+    grid-template-columns: 184px minmax(0, 680px) 248px;
   }
 
   .end {
@@ -359,4 +360,8 @@
   gap: var(--spacing-4);
   padding-block: var(--spacing-5);
   border-block-start: 1px solid var(--color-border);
+}
+
+.formAbout {
+  white-space: normal;
 }

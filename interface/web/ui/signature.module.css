@@ -21,7 +21,7 @@
 }
 
 .label {
-  font-weight: var(--text-label-weight);
+  color: var(--color-text-secondary);
 }
 
 .quiet,

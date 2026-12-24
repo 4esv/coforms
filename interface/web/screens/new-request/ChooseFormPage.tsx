@@ -68,7 +68,9 @@ export default function ChooseFormPage(): ReactNode {
       href={to.newRequest(form.slug)}
       data-form={form.slug}
       label={titleOf(form)}
-      {...(form.description === undefined ? {} : { description: form.description })}
+      {...(form.description === undefined
+        ? {}
+        : { description: <span className={css.formAbout}>{form.description}</span> })}
       {...(last === undefined || last === 0
         ? {}
         : {
