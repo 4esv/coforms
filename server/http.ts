@@ -1193,6 +1193,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       step,
       now: operationDeps.clock(),
       view,
+      names: await displayNames(pool, view),
       timeline: timeline(log.filter((event) => event.payload.instanceId === instanceId)),
     })
     return c.body(new Uint8Array(pdf), 200, {
@@ -1629,6 +1630,7 @@ async function displayNames(pool: Pool, view: InstanceView): Promise<Record<stri
     view.closedBy,
     view.undoable?.actor,
     ...view.notes.map((note) => note.actor),
+    ...(view.signatures ?? []).map((signature) => signature.signer),
     ...view.tracker.flatMap((step) => [
       step.holder,
       ...(step.decisions ?? []).map((decision) => decision.actor),

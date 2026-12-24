@@ -20,6 +20,7 @@ import PDFDocument from 'pdfkit'
 import { isTsNode, tsNodeText } from './condition.js'
 import type { JsonValue } from './definition.js'
 import type { InstanceView } from './instances.js'
+import { SIGNATURE_BOX, type SignatureView } from './signature.js'
 import type { TimelineEntry } from './timeline.js'
 import type { TrackerStep } from './tracker.js'
 
@@ -39,6 +40,8 @@ export type InstancePdfInput = {
   readonly now: number
   /** The form and the status as the engine read them for this actor and step (FM-3, I8). */
   readonly view: InstanceView
+  /** The display names of the signers, by principal; a signer without one shows as the principal. */
+  readonly names?: Readonly<Record<string, string>>
   /** The instance's own timeline entries, in log order (VT-5, I4). */
   readonly timeline: readonly TimelineEntry[]
 }
@@ -80,6 +83,7 @@ export function renderInstancePdf(input: InstancePdfInput): Buffer {
 
   writeHeader(document, input)
   writeForm(document, input)
+  writeSignatures(document, input)
   writeHistory(document, input)
   writeFooters(document)
 
@@ -134,10 +138,88 @@ function writeForm(document: PDFKit.PDFDocument, input: InstancePdfInput): void 
         ? ''
         : ` options: ${field.options.map((option) => ascii(option)).join(', ')}`
     line(document, `  Control: ${field.control}${required}${options}`)
-    line(document, `  Value: ${valueText(input.view.values[field.key])}`)
+    line(document, `  Value: ${fieldText(input.view, field)}`)
     document.moveDown(0.25)
   }
   document.moveDown(0.5)
+}
+
+/** The value of one field; a signature points to its own section (FM-8). */
+function fieldText(view: InstanceView, field: InstanceView['fields'][number]): string {
+  if (field.control !== 'signature') return valueText(view.values[field.key])
+  const signed = view.signatures?.some((entry) => entry.field === field.key)
+  return signed === true ? 'signed, see Signatures' : 'not signed'
+}
+
+/** The width of a drawn signature on the page (points). */
+const SIGNATURE_WIDTH = 210
+
+/** The signatures: the mark, who, when, what it means and what the check found (FM-8, ADR 0020). */
+function writeSignatures(document: PDFKit.PDFDocument, input: InstancePdfInput): void {
+  const signatures = input.view.signatures ?? []
+  if (signatures.length === 0) return
+  heading(document, 'Signatures')
+  for (const signature of signatures) {
+    // The mark and its lines stay on one page.
+    if (document.y + 190 > document.page.height - MARGIN) document.addPage()
+    document.fontSize(BODY_SIZE).fillColor('#111111').text(ascii(signature.statement))
+    document.moveDown(0.25)
+    drawMark(document, signature)
+    const signer = input.names?.[signature.signer]
+    line(
+      document,
+      `Signed by ${signer === undefined ? signature.signer : `${signer} (${signature.signer})`}`
+    )
+    line(document, `Time: ${timestampText(signature.at)}`)
+    line(document, `Step: ${signature.step} Method: ${signature.method}`)
+    if (signature.hash !== undefined) line(document, `Hash: ${signature.hash.slice(0, 16)}`)
+    line(document, `Check: ${checkText(signature)}`)
+    document.moveDown(0.6)
+  }
+}
+
+/** Draw the mark on a line: the strokes from their numbers, or the name in italics. */
+function drawMark(document: PDFKit.PDFDocument, signature: SignatureView): void {
+  const top = document.y
+  const scale = SIGNATURE_WIDTH / SIGNATURE_BOX.width
+  const height = SIGNATURE_BOX.height * scale
+  if (signature.strokes === undefined) {
+    document
+      .font('Times-Italic')
+      .fontSize(22)
+      .fillColor('#111111')
+      .text(ascii(signature.name ?? ''), MARGIN, top)
+      .font('Helvetica')
+  } else {
+    document.save().translate(MARGIN, top).scale(scale)
+    for (const stroke of signature.strokes) {
+      document.moveTo(stroke[0], stroke[1])
+      for (let index = 2; index < stroke.length; index += 2) {
+        document.lineTo(stroke[index], stroke[index + 1])
+      }
+      document.lineWidth(4).lineCap('round').lineJoin('round').stroke('#111111')
+    }
+    document.restore()
+    document.y = top + height
+  }
+  const bottom = document.y + 2
+  document
+    .moveTo(MARGIN, bottom)
+    .lineTo(MARGIN + SIGNATURE_WIDTH, bottom)
+    .lineWidth(0.5)
+    .stroke('#666666')
+  document.x = MARGIN
+  document.y = bottom + 5
+}
+
+/** What the check found, in words. */
+function checkText(signature: SignatureView): string {
+  if (signature.state === 'valid') return 'valid, nothing changed since the signature'
+  const names = signature.changed.map((field) => ascii(field.label ?? field.key))
+  if (signature.otherChange === true) {
+    names.push(names.length === 0 ? 'the form or a field that is not shown' : 'more')
+  }
+  return `changed after signing: ${names.join(', ')}`
 }
 
 /** The step history: the tracker states and the instance's timeline (VT-2, VT-5, I4). */
