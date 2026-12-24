@@ -73,6 +73,7 @@ function cost(limit: number): Section {
 function definition(limit: number): (cast: Cast) => FlowDefinition {
   return (cast) => ({
     schemaVersion: 2,
+    title: '{destination}, {leaves}',
     undoHours: 72,
     steps: [
       {

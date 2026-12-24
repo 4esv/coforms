@@ -90,6 +90,7 @@ export const proposal: DemoFlow = {
   owner: 'marcus',
   definition: (cast) => ({
     schemaVersion: 2,
+    title: '{title}',
     finalStep: 'committee',
     steps: [
       {

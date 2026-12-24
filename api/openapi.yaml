@@ -9,7 +9,9 @@ info:
     configuration change is an operation whose type is
     `config.<kind>.changed@1` (I14), not a separate endpoint. A request
     authenticates with the browser session cookie or with a bearer token, and
-    both map to one principal and one session (ADR 0012).
+    both map to one principal and one session (ADR 0012). A request number,
+    such as `REQ-1042`, stands wherever a path, a query or a payload names an
+    `instanceId` (ADR 0026); an answer always carries the id.
 servers:
   - url: /api/v1
 security:
@@ -462,7 +464,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Text to find in the starter's name, the short number or the id.
+          description: Text to find in the subject, the starter's name, the number or the id.
           schema:
             type: string
         - name: sort
@@ -706,7 +708,7 @@ paths:
           in: query
           required: false
           description: >-
-            Text to find in the starter's name, the short number or the id.
+            Text to find in the subject, the starter's name, the number or the id.
           schema:
             type: string
       responses:
@@ -798,7 +800,7 @@ paths:
           in: query
           required: false
           description: >-
-            Text to find in the starter's name, the short number or the id.
+            Text to find in the subject, the starter's name, the number or the id.
           schema:
             type: string
       responses:
@@ -3755,6 +3757,9 @@ components:
           description: >-
             On the change feed, the id of the submission that the entry belongs
             to (VT-6).
+        number:
+          type: string
+          description: On the change feed, the number of that submission (ADR 0026).
         person:
           $ref: '#/components/schemas/ActorId'
           description: >-
@@ -3932,6 +3937,8 @@ components:
         its `editable`, `required`, `outcomes` and `allowedOutcomes` are empty.
       required:
         - instanceId
+        - number
+        - subject
         - status
         - tracker
         - visible
@@ -3955,6 +3962,15 @@ components:
         instanceId:
           type: string
           description: The id of the instance the view describes (DX-1, #187).
+        number:
+          type: string
+          description: The number that people say for the request, such as `REQ-1042` (ADR 0026).
+        subject:
+          type: string
+          description: >-
+            What the request is about, for this reader (ADR 0026): the `title`
+            template of the form, else the title of the form and the first text
+            answer. An answer that the reader may not see is left out (I8).
         version:
           type: integer
           minimum: 0
@@ -5374,11 +5390,14 @@ components:
       description: >-
         One open task in the Unroutable queue (I10, AS-5). It names the step
         that resolved to nobody, so the flow owner sees what waits and why.
-      required: [instanceId, flowSlug, step, state, lastActivityAt]
+      required: [instanceId, number, flowSlug, step, state, lastActivityAt]
       properties:
         instanceId:
           type: string
           description: The id of the instance that the task belongs to (DX-1).
+        number:
+          type: string
+          description: The number that people say for the request, such as `REQ-1042` (ADR 0026).
         flowSlug:
           type: string
           description: The slug of the flow that the instance runs (ID-1).
@@ -5402,12 +5421,21 @@ components:
         step of one instance with its state, its holder, its due time and the
         last activity on it, so the reader sees whether nobody opened the task
         yet, who holds it, and how long it sits there (VT-2, AS-2).
-      required: [instanceId, flowSlug, step, state]
+      required: [instanceId, number, subject, flowSlug, step, state]
       properties:
         instanceId:
           type: string
           description: >-
             The id of the instance that the task belongs to (DX-1, #187).
+        number:
+          type: string
+          description: The number that people say for the request, such as `REQ-1042` (ADR 0026).
+        subject:
+          type: string
+          description: >-
+            What the request is about, for this reader (ADR 0026): the `title`
+            template of the form, else the title of the form and the first text
+            answer. An answer that the reader may not see is left out (I8).
         flowSlug:
           type: string
           description: The slug of the flow that the instance runs (ID-1).
@@ -5488,6 +5516,7 @@ components:
       required:
         - id
         - number
+        - subject
         - flowSlug
         - version
         - starter
@@ -5506,8 +5535,15 @@ components:
         number:
           type: string
           description: >-
-            The short number that people say, from the id. Two submissions may
-            share one, so the id stays the key.
+            The number that people say, such as `REQ-1042` (ADR 0026): one
+            sequence for the installation, given when the request is started and
+            never given again.
+        subject:
+          type: string
+          description: >-
+            What the request is about, for this reader (ADR 0026): the `title`
+            template of the form, else the title of the form and the first text
+            answer. An answer that the reader may not see is left out (I8).
         flowSlug:
           type: string
         flowTitle:

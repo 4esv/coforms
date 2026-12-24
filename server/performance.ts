@@ -288,8 +288,7 @@ function commonCells(
 ): readonly Cell[] {
   const open = matchesFilter(row, 'waiting')
   return [
-    // As it is printed. A bare 71E234 would turn into a power of ten in a spreadsheet.
-    `No. ${row.number}`,
+    row.number,
     row.id,
     row.flow,
     version?.version,

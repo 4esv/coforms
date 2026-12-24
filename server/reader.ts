@@ -1,0 +1,46 @@
+// I8, AS-4, ID-5, ADR 0021: one person as the reads that load many requests need
+// them. The grants and the live targets come from the log and the session, so
+// every such read lets the person see what the read of one request does.
+
+import type { Grant } from '../engine/authorize.js'
+import type { Target } from '../engine/definition.js'
+import type { Log } from '../engine/operation.js'
+import type { TargetResolver } from '../engine/routing.js'
+import { teamsOf } from '../engine/teams.js'
+import type { Principal } from './db.js'
+import { grantsFor } from './intents.js'
+
+/** Who reads, with the grants that apply to them and the teams and groups that they are in now. */
+export type Reader = {
+  readonly id: string
+  readonly grants: readonly Grant[]
+  readonly resolve: TargetResolver
+}
+
+/** The reader that a principal is. `log` holds the grant changes and the team changes at least. */
+export function readerOf(principal: Principal, log: Log): Reader {
+  return {
+    id: principal.id,
+    grants: grantsFor(log, principal),
+    resolve: readerResolver(principal, teamResolver(log)),
+  }
+}
+
+/**
+ * The live targets as a read needs them: only the reader's own membership
+ * decides it, and the session holds the groups of the reader (ID-5).
+ */
+function readerResolver(principal: Principal, teams: TargetResolver): TargetResolver {
+  return (target) =>
+    'group' in target
+      ? principal.groups.includes(target.group)
+        ? [principal.id]
+        : []
+      : teams(target)
+}
+
+/** The members that a team holds now (AS-4). Any other target answers nobody. */
+export function teamResolver(changes: Log): TargetResolver {
+  const members = new Map(teamsOf(changes).map((team) => [team.name, team.members]))
+  return (target: Target) => ('team' in target ? (members.get(target.team) ?? []) : [])
+}

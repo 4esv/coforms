@@ -235,6 +235,12 @@ export type FlowStep = {
 export type FlowDefinition = {
   readonly schemaVersion: number
   /**
+   * What a request of this flow is about, as text with field keys in braces,
+   * for example `Travel to {destination}` (VT-7, ADR 0026). Absent means the
+   * title of the form and the first text answer.
+   */
+  readonly title?: string
+  /**
    * Whether a visitor who is not signed in may open the form (ID-3). The
    * setting is explicit and per flow; absent means false, so the default sends
    * the visitor to SSO (ID-2).
@@ -387,6 +393,7 @@ function readV2Definition(body: unknown): FlowDefinition {
   if (!Array.isArray(body.steps)) throw new Error('flow definition: steps must be an array')
   const definition: {
     schemaVersion: number
+    title?: string
     anonymous?: boolean
     undoHours?: number
     finalStep?: string
@@ -394,6 +401,8 @@ function readV2Definition(body: unknown): FlowDefinition {
   } = { schemaVersion: SCHEMA_VERSION, steps: body.steps.map(readV2Step) }
   refuseGroupRequest(definition.steps[0])
   checkTransitions(definition.steps)
+  const title = readTitle(body.title, definition.steps)
+  if (title !== undefined) definition.title = title
   const anonymous = readAnonymous(body.anonymous)
   if (anonymous !== undefined) definition.anonymous = anonymous
   const undoHours = readUndoHours(body.undoHours)
@@ -401,6 +410,27 @@ function readV2Definition(body: unknown): FlowDefinition {
   const finalStep = readFinalStep(body.finalStep, definition.steps)
   if (finalStep !== undefined) definition.finalStep = finalStep
   return definition
+}
+
+/**
+ * Read the optional subject template of a flow (VT-7, ADR 0026). Each key in
+ * braces names a field of the flow, and every brace belongs to a key, so a
+ * misspelled key is refused here and not printed on every request.
+ */
+function readTitle(body: unknown, steps: readonly FlowStep[]): string | undefined {
+  if (body === undefined) return undefined
+  if (typeof body !== 'string' || body.trim() === '' || body.length > 200) {
+    throw new Error('flow definition: title must be text of 1 to 200 characters')
+  }
+  const known = new Set(steps.flatMap(fieldsOf).map((field) => field.key))
+  const text = body.replace(/\{([^{}]*)\}/g, (_, key: string) => {
+    if (!known.has(key.trim())) {
+      throw new Error(`flow definition: title names the field ${key.trim()}, which no step has`)
+    }
+    return ''
+  })
+  if (/[{}]/.test(text)) throw new Error('flow definition: title has a brace without a pair')
+  return body
 }
 
 /**
@@ -973,6 +1003,7 @@ function readOutcomes(body: unknown): readonly string[] | undefined {
 /** The canonical value of a definition: the fixed key order of the flow format. */
 function canonicalDefinition(definition: FlowDefinition): JsonValue {
   const canonical: Record<string, JsonValue> = { schemaVersion: definition.schemaVersion }
+  if (definition.title !== undefined) canonical.title = definition.title
   if (definition.anonymous !== undefined) canonical.anonymous = definition.anonymous
   if (definition.undoHours !== undefined) canonical.undoHours = definition.undoHours
   if (definition.finalStep !== undefined) canonical.finalStep = definition.finalStep

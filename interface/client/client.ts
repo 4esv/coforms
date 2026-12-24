@@ -572,6 +572,7 @@ export interface TimelineEntry {
   readonly call?: TimelineCall
   readonly undone?: boolean
   readonly instance?: string
+  readonly number?: string
   readonly person?: ActorId
   readonly team?: string
   readonly change?: string
@@ -649,6 +650,8 @@ export interface Ending {
  */
 export interface InstanceView {
   readonly instanceId: string
+  readonly number: string
+  readonly subject: string
   readonly version: number
   readonly status: Status
   readonly ended?: Ending
@@ -1235,6 +1238,7 @@ export interface DirectoryGroup {
  */
 export interface UnroutableItem {
   readonly instanceId: string
+  readonly number: string
   readonly flowSlug: string
   readonly step: string
   readonly state: string
@@ -1248,6 +1252,8 @@ export interface UnroutableItem {
  */
 export interface InboxItem {
   readonly instanceId: string
+  readonly number: string
+  readonly subject: string
   readonly flowSlug: string
   readonly step: string
   readonly state: string
@@ -1288,6 +1294,7 @@ export interface SubmissionStep {
 export interface Submission {
   readonly id: string
   readonly number: string
+  readonly subject: string
   readonly flowSlug: string
   readonly flowTitle?: string
   readonly version: number

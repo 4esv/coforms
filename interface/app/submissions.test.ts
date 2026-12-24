@@ -23,7 +23,8 @@ const ana = { id: 'ana', displayName: 'Ana Ruiz' }
 const lee = { id: 'lee', displayName: 'Lee Park' }
 const item = (over: Partial<Submission> = {}): Submission => ({
   id: 'one',
-  number: '0001',
+  number: 'REQ-1001',
+  subject: 'Course overload',
   flowSlug: 'overload',
   version: 1,
   starter: { id: 'sam', displayName: 'Sam' },

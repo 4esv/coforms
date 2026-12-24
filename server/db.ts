@@ -779,7 +779,7 @@ async function rebuildIn(
   // row is never queued again and a retry of it stays a no-op (I3, SE-1).
   const delivered = delivery ?? (await readOutboxDelivery(client))
   await client.query(
-    'truncate grants, principals, flows, flow_versions, instances, tasks, teams, team_members, outbox, timers'
+    'truncate grants, principals, flows, flow_versions, instances, tasks, teams, team_members, outbox, timers, request_numbers'
   )
   const events = await readLogWith(client)
   for (const event of events) await projectEvent(client, event)
@@ -1364,10 +1364,11 @@ export async function readBoardInstances(
       previous_step: string | null
       closed_at: string | null
       result: string | null
+      number: number | null
     }>(
       `select id, flow_slug, definition_version, current_step, starter, holder, submitted, done,
-              queue, revisions, withdrawal, previous_step, closed_at, result
-       from instances
+              queue, revisions, withdrawal, previous_step, closed_at, result, n.number
+       from instances left join request_numbers n on n.instance_id = id
        where (status <> 'draft' or starter = $1)
          and ($2::text is null or flow_slug = $2)
          and id not in (
@@ -1402,6 +1403,7 @@ export async function readBoardInstances(
     const endedAt = row.withdrawal !== null ? row.closed_at : row.done ? times?.moved_at : null
     return {
       instanceId: row.id,
+      ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
       flow: row.flow_slug,
       definitionVersion: row.definition_version,
       connectorCalls: [],
@@ -2130,6 +2132,14 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
   }
   if (event.type === INSTANCE_STARTED) {
     const start = readStart(event)
+    // The number counts the starts on the log (ADR 0026). The append has the
+    // log's turn, so no two starts read the same highest number.
+    await client.query(
+      `insert into request_numbers (instance_id, number, seq)
+       select $1, coalesce(max(number), 1000) + 1, $2 from request_numbers
+       on conflict (instance_id) do nothing`,
+      [start.instanceId, event.seq]
+    )
     // A start is a private draft (ADR 0014): the row records the request form
     // as the current step and the starter, with no task row and no timer,
     // until the submit routes it.

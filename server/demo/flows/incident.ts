@@ -90,6 +90,7 @@ export const incident: DemoFlow = {
   owner: 'tomasz',
   definition: (cast) => ({
     schemaVersion: 2,
+    title: '{kind}, {happened_on}',
     steps: [
       {
         key: 'report',

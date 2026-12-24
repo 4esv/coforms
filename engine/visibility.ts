@@ -15,7 +15,11 @@ import { mayRead, type StatusContext } from './status.js'
  * The events by which a person had a step as its holder or decider. They are
  * literals, because the modules that define them import this one (an ESM cycle).
  */
-const ACTED: ReadonlySet<string> = new Set(['step.claimed@1', 'step.completed@1', 'step.decided@1'])
+export const ACTED: ReadonlySet<string> = new Set([
+  'step.claimed@1',
+  'step.completed@1',
+  'step.decided@1',
+])
 
 /** Whether a person reads the submissions of the whole flow, with every step of them (AC-1, I8). */
 export function readsWholeFlow(context: StatusContext): boolean {

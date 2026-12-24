@@ -42,6 +42,7 @@ export const leave: DemoFlow = {
   owner: 'dilys',
   definition: () => ({
     schemaVersion: 2,
+    title: '{kind}, {first_day} to {last_day}',
     undoHours: 72,
     steps: [
       {

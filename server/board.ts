@@ -28,12 +28,10 @@ import {
   readableInstances,
   readCursor,
 } from '../engine/board.js'
-import type { Target } from '../engine/definition.js'
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
-import type { Log } from '../engine/operation.js'
-import { refreshLiveTargets } from '../engine/resolve.js'
+import { refreshLive } from '../engine/instances.js'
 import type { TargetResolver } from '../engine/routing.js'
-import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
+import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
 import { type CountedInstance, unseenByInstance } from './comments.js'
 import {
   type BoardVersion,
@@ -47,7 +45,8 @@ import {
   readNewestVersion,
   readOpenTasks,
 } from './db.js'
-import { grantsFor } from './intents.js'
+import { type Reader, readerOf, teamResolver } from './reader.js'
+import { type RequestIndex, readRequests } from './requests.js'
 
 /** Who reads the board, when, and how the directory answers a name that the cache lacks. */
 export type BoardReader = {
@@ -118,7 +117,7 @@ export function readBoardQuery(
 
 /** One page of the submissions that the principal may read (VT-7, I8). */
 export async function listSubmissions(pool: Pool, reader: BoardReader, query: BoardQuery) {
-  const { read, rows, names } = await filteredRows(pool, reader, query)
+  const { read, rows, names, requests } = await filteredRows(pool, reader, query)
   const matching = rows.filter((row) => matchesFilter(row, query.state))
   const page = pageRows(matching, query)
   const shown = await withHistory(pool, read, page.items, reader.now)
@@ -132,7 +131,10 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
   return {
     items: shown.map((row) => {
       const newComments = unseen.get(row.id)
-      const item = submissionOf(row, read.versions, names.of)
+      const item = {
+        ...submissionOf(row, read.versions, names.of),
+        subject: requests.subjectFor(read.reader, row.id),
+      }
       return newComments === undefined ? item : { ...item, newComments }
     }),
     total: matching.length,
@@ -150,6 +152,7 @@ export async function filteredRows(
   const read = await readable(pool, reader, query.flow)
   const me = (id: string): string => (id === 'me' ? reader.principal.id : id)
   const names = nameSource(pool, reader)
+  const requests = await readRequests(pool)
   // The open rows need their events: the age and the due time decide the
   // counts and the order. The rest get theirs when a page shows them.
   const events = await readInstanceEvents(
@@ -171,9 +174,29 @@ export async function filteredRows(
   const text = query.q
   if (text !== undefined) {
     await names.load(rows.map((row) => row.starter ?? ''))
-    rows = rows.filter((row) => matchesText(row, text, names.of(row.starter ?? '')))
+    rows = rows.filter((row) => {
+      const starter = names.of(row.starter ?? '')
+      return (
+        matchesText(row, text, starter) ||
+        (maySubjectHold(requests, row.id, text) &&
+          matchesText(row, text, starter, requests.subjectFor(read.reader, row.id)))
+      )
+    })
   }
-  return { read, rows, names }
+  return { read, rows, names, requests }
+}
+
+/**
+ * A first look at whether the subject of a request can hold a text, without its
+ * rules: each word of the text is in an answer, the title of the form or its
+ * template. The caller then reads the subject that the reader may see.
+ */
+export function maySubjectHold(requests: RequestIndex, id: string, text: string): boolean {
+  const entry = requests.get(id)
+  if (entry === undefined) return false
+  const fixed = requests.wordsOf(id)
+  const words = text.trim().toLowerCase().split(/\s+/)
+  return words.every((word) => entry.text.includes(word) || fixed.includes(word))
 }
 
 /** What each person has open across the flows (AS-2), for the administrator's list of people (ID-6). */
@@ -215,13 +238,13 @@ export async function readFlowBoard(pool: Pool, reader: BoardReader, slug: strin
 
 /** What the principal may read of one flow, or of all. */
 export type Readable = {
-  readonly grants: ReturnType<typeof grantsFor>
+  readonly grants: Reader['grants']
   readonly instances: readonly BoardInstance[]
   readonly versions: ReadonlyMap<string, BoardVersion>
   /** The members a team holds now (AS-4), for the people a row names. */
   readonly teams: TargetResolver
-  /** Whether the reader is a member of a team or a group now, for what they may read (I8). */
-  readonly mine: TargetResolver
+  /** The principal with their grants and their own teams and groups of now, for what they may read (I8). */
+  readonly reader: Reader
 }
 
 /** Load the instances and keep the ones that the engine lets the principal read (I8). */
@@ -231,32 +254,27 @@ export async function readable(pool: Pool, reader: BoardReader, flow?: string): 
     readBoardInstances(pool, principal.id, flow),
     readEventsOfTypes(pool, [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE]),
   ])
-  const grants = grantsFor(configuration, principal)
-  const teams = teamResolver(configuration)
-  // Only the reader's own membership decides a read, and the session holds
-  // the groups of the reader (ID-5).
-  const mine: TargetResolver = (target) =>
-    'group' in target
-      ? principal.groups.includes(target.group)
-        ? [principal.id]
-        : []
-      : teams(target)
-  const instances = readableInstances(principal.id, candidates, { grants, resolve: mine })
+  const own = readerOf(principal, configuration)
   const versions = await readBoardVersions(pool, [
-    ...new Set(instances.map((instance) => instance.definitionVersion)),
+    ...new Set(candidates.map((instance) => instance.definitionVersion)),
   ])
-  return { grants, instances, versions, teams, mine }
+  const instances = readableInstances(own.id, candidates, {
+    ...own,
+    definitionOf: (instance) => versionOf(instance, versions)?.definition,
+  })
+  const teams = teamResolver(configuration)
+  return { grants: own.grants, instances, versions, teams, reader: own }
 }
 
-/** An instance with the live targets that name the reader now (AS-4), for the engine's rule on fields. */
-export function asRead(instance: BoardInstance, read: Readable): BoardInstance {
-  return { ...instance, assignees: refreshLiveTargets(instance.assignees, read.mine) }
-}
-
-/** The members that a team holds now (AS-4). Any other target answers nobody. */
-function teamResolver(changes: Log): TargetResolver {
-  const members = new Map(teamsOf(changes).map((team) => [team.name, team.members]))
-  return (target: Target) => ('team' in target ? (members.get(target.team) ?? []) : [])
+/** An instance with the live targets that name the reader now (AS-4), as the read of one request has it. */
+export function asRead(
+  instance: BoardInstance,
+  read: Pick<Readable, 'reader' | 'versions'>
+): BoardInstance {
+  const definition = versionOf(instance, read.versions)?.definition
+  return definition === undefined
+    ? instance
+    : refreshLive(instance, read.reader.resolve, definition)
 }
 
 export function versionOf(

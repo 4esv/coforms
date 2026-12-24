@@ -43,6 +43,16 @@ coforms flow publish travel-request
 
 A `$schema` key in the flow file itself would not last: it is no part of the flow, so the next pull writes the file without it.
 
+## The subject of a request
+
+`title` says what one request is about. It is text with field keys in braces:
+
+```json
+{ "schemaVersion": 2, "title": "Travel to {destination}", "steps": [] }
+```
+
+Lists, the inbox, search and notifications show it. A reader sees only the answers that they may read. Without a `title`, the title of the form and the first text answer make the subject.
+
 ## Dry run
 
 ```text

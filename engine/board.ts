@@ -11,8 +11,9 @@
 import type { Grant } from './authorize.js'
 import type { FlowDefinition } from './definition.js'
 import type { Assignee, Instance } from './instance.js'
+import { refreshLive } from './instances.js'
 import type { ActorId, Log } from './operation.js'
-import { isLiveTarget, refreshLiveTargets } from './resolve.js'
+import { isLiveTarget } from './resolve.js'
 import type { TargetResolver } from './routing.js'
 import { mayRead, type StatusState, status } from './status.js'
 import { staysOf } from './stays.js'
@@ -22,6 +23,8 @@ import { REJECTED } from './transitions.js'
 /** One instance as the board loads it: the projection, without its form values (VT-4). */
 export type BoardInstance = Instance & {
   readonly instanceId: string
+  /** Its number (ADR 0026); a store without one gives the short form of the id. */
+  readonly number?: string
   readonly flow: string
   /** When the starter first submitted it; absent for a draft. */
   readonly submittedAt?: number
@@ -112,23 +115,28 @@ const NO_DEFINITION: FlowDefinition = { schemaVersion: 2, steps: [] }
 /**
  * The instances that one actor may read (I8, AC-5, AS-2, VT-4): the rule of
  * `mayRead`, with the group and the team targets read again through the
- * resolver (AS-4), as the instance read does.
+ * resolver (AS-4), as the instance read does. The people of a step that several
+ * people decide are the ones at its entry (ADR 0017), which only the definition
+ * tells, so without `definitionOf` such a step reads its group again.
  */
 export function readableInstances<T extends BoardInstance>(
   actor: ActorId,
   instances: readonly T[],
-  context: { readonly grants: readonly Grant[]; readonly resolve?: TargetResolver }
+  context: {
+    readonly grants: readonly Grant[]
+    readonly resolve?: TargetResolver
+    readonly definitionOf?: (instance: T) => FlowDefinition | undefined
+  }
 ): readonly T[] {
-  const { grants, resolve } = context
-  return instances.filter((instance) =>
-    mayRead(
+  const { grants, resolve, definitionOf } = context
+  return instances.filter((instance) => {
+    const definition = definitionOf?.(instance) ?? NO_DEFINITION
+    return mayRead(
       actor,
-      resolve === undefined
-        ? instance
-        : { ...instance, assignees: refreshLiveTargets(instance.assignees, resolve) },
-      { flow: instance.flow, definition: NO_DEFINITION, log: [], grants }
+      resolve === undefined ? instance : refreshLive(instance, resolve, definition),
+      { flow: instance.flow, definition, log: [], grants }
     )
-  )
+  })
 }
 
 /** Whether a step of the instance is open: it is submitted, and neither finished nor closed. */
@@ -164,7 +172,7 @@ export function boardRow(
   const dueAt = open ? current?.dueAt : undefined
   return {
     id: instance.instanceId,
-    number: submissionNumber(instance.instanceId),
+    number: instance.number ?? submissionNumber(instance.instanceId),
     flow: instance.flow,
     definitionVersion: instance.definitionVersion,
     ...(instance.starter === undefined ? {} : { starter: instance.starter }),
@@ -225,11 +233,17 @@ export function countRows(
   return counts as Record<BoardFilter | 'all', number>
 }
 
-/** Whether a row holds the search text: in its starter's name, its number or its id. */
-export function matchesText(row: BoardRow, text: string, starterName: string): boolean {
+/** Whether a row holds the search text: in its subject, its starter's name, its number or its id. */
+export function matchesText(
+  row: BoardRow,
+  text: string,
+  starterName: string,
+  subject = ''
+): boolean {
   const wanted = text.trim().toLowerCase()
   if (wanted === '') return true
   if (starterName.toLowerCase().includes(wanted)) return true
+  if (subject.toLowerCase().includes(wanted)) return true
   if (row.id.toLowerCase().startsWith(wanted)) return true
   // "No. 2C86EB" and "2c86eb" name the same submission.
   const number = wanted.replace(/^no\.\s*/, '')
@@ -362,7 +376,7 @@ export function bottleneckOf(steps: readonly BoardStep[]): FlowBoard['bottleneck
 }
 
 /**
- * The short number that people say for an instance. An id that ends in a
+ * The short form of an id, for a store that gives no number (ADR 0026). An id that ends in a
  * number gives that number; any other gives its first six characters, so the
  * number leads back to the id and claims no sequence. It is the rule of
  * `serialOf` in the interface kit. The id stays the key.

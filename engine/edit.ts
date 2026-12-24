@@ -63,6 +63,16 @@ export function classifyChange(
       after: next.schemaVersion,
     })
   }
+  if (previous.title !== next.title) {
+    // Words about a request, as a label is: they change no route and no right (DF-5).
+    changes.push({
+      class: 'edit',
+      message: 'the subject of a request changed',
+      path: '/title',
+      ...(previous.title === undefined ? {} : { before: previous.title }),
+      ...(next.title === undefined ? {} : { after: next.title }),
+    })
+  }
   for (const setting of ['anonymous', 'undoHours', 'finalStep'] as const) {
     changes.push(
       ...classifyValue(
