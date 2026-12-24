@@ -52,11 +52,15 @@ import {
   changeTitle,
   createFlow,
   type Flow,
+  MAX_TITLE,
+  mayRename,
   publish,
   publishedByHash,
   publishedFlow,
   publishedVersion,
   push,
+  readTitle,
+  renameFlow,
   STARTER_DEFINITION,
 } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
@@ -739,6 +743,31 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       { slug: input.slug, version: 1, definition: pushed.flow.draft ?? STARTER_DEFINITION },
       201
     )
+  })
+
+  // The title is configuration beside the definition (#220, I14): a rename
+  // moves no draft version and publishes nothing.
+  app.put('/api/v1/flows/:slug/title', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    if (!csrfOk(c, auth)) return csrfRefused(c)
+    const title = readTitle((await readJsonObject(c))?.title)
+    if (title === undefined) {
+      return c.json({ error: `the body needs a title of 1 to ${MAX_TITLE} characters` }, 400)
+    }
+    const slug = c.req.param('slug')
+    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    if (!mayRename(grants, slug)) {
+      return c.json({ error: `renaming a flow requires the scope flow.edit on flow:${slug}` }, 403)
+    }
+    const stored = await readFlowProjection(pool, slug)
+    if (stored === undefined) {
+      return c.json({ error: `there is no flow with the slug ${slug}` }, 404)
+    }
+    if (stored.title !== title) {
+      await appendOperation(pool, renameFlow(slug, title, operationDeps, auth.principal.id, grants))
+    }
+    return c.json({ slug, title })
   })
 
   app.get('/api/v1/flows/:slug/draft', async (c) => {

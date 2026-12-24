@@ -126,6 +126,41 @@ export function changeTitle(
   return createOperation(FLOW_TITLE, payload, deps, actor)
 }
 
+/** The longest title of a flow: it stands on one line of a list and in the subject of an email. */
+export const MAX_TITLE = 120
+
+/** The title as it is recorded: one line without spaces around it, or undefined when it cannot be one. */
+export function readTitle(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const title = value.replace(/\s+/g, ' ').trim()
+  return title === '' || title.length > MAX_TITLE ? undefined : title
+}
+
+/**
+ * Give a flow another title (#220, DF-5, I8, I14). A title is an edit-class
+ * change: it needs `flow.edit`, and `flow.build` covers it (D2). The slug, the
+ * draft and the versions stay as they are.
+ */
+export function renameFlow(
+  flow: string,
+  title: string,
+  deps: OperationDeps,
+  actor: ActorId,
+  grants: readonly Grant[]
+): Operation {
+  const read = readTitle(title)
+  if (read === undefined) throw new Error(`flow: a title has 1 to ${MAX_TITLE} characters`)
+  if (!mayRename(grants, flow)) {
+    throw new Error(`flow: the title is an edit-class change; it requires the scope flow.edit`)
+  }
+  return changeTitle(flow, read, deps, actor)
+}
+
+/** Whether the grants allow another title for a flow (DF-5, D2). */
+export function mayRename(grants: readonly Grant[], flow: string): boolean {
+  return ['flow.edit', 'flow.build'].some((scope) => authorize(grants, scope, `flow:${flow}`))
+}
+
 /**
  * Validate a definition file (DF-1). It parses the file and returns the
  * definition; an invalid file throws with the error that names the offending

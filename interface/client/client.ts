@@ -904,6 +904,21 @@ export interface CreateFlow {
 }
 
 /**
+ * The new title of a flow.
+ */
+export interface RenameFlow {
+  readonly title: string
+}
+
+/**
+ * A flow and the title it has now.
+ */
+export interface FlowTitle {
+  readonly slug: string
+  readonly title: string
+}
+
+/**
  * One flow in the list that `listFlows` returns (DF-1, DE-4). It summarizes the engine's flow
  * state: the draft version is the version that the current draft would publish as, which is the
  * published version plus one, and 1 when nothing is published yet (DF-2, DF-4).
@@ -1946,6 +1961,17 @@ export async function readTimeline(
 
 export function realtimeUrl(): string {
   return `${configured().baseUrl}/api/v1/realtime`
+}
+
+export async function renameFlow(renameFlow: RenameFlow, slug: string): Promise<FlowTitle> {
+  const url = `${configured().baseUrl}/api/v1/flows/${slug}/title`
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(renameFlow),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as FlowTitle
 }
 
 export async function resendInstanceMail(instanceId: string, mailId: string): Promise<MailRow> {

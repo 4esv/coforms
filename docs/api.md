@@ -89,6 +89,7 @@ A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000
 | `GET /api/v1/flows/{slug}` | The published flow; `?version=n` for one version. |
 | `GET /api/v1/flows/{slug}/draft` | The draft definition and its version. |
 | `PUT /api/v1/flows/{slug}/draft` | Writes the draft; needs the current version. Edits to different parts merge; a change to the same path answers `409` with the conflicting paths. |
+| `PUT /api/v1/flows/{slug}/title` | Gives the form another title. |
 | `POST /api/v1/flows/{slug}/publish` | Publishes the draft as the next version. |
 | `GET /api/v1/flows/{slug}/diff?from=&to=` | The differences between two versions, or a version and the draft. |
 | `POST /api/v1/flows/{slug}/dry-run` | Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers. `as` needs `org.impersonate`. |

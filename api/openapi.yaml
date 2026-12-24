@@ -1806,6 +1806,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/flows/{slug}/title:
+    put:
+      operationId: renameFlow
+      summary: Rename a flow
+      description: >-
+        Gives a flow another title (I14). The title is not part of the
+        definition: the slug, the draft and the versions stay as they are, and
+        the log records who changed it. The request needs `flow.edit` or
+        `flow.build` on the flow (DF-5, D2). A title that the flow already has
+        records nothing.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: The flow slug (ID-1).
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameFlow'
+      responses:
+        '200':
+          description: The flow with its title.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowTitle'
+        '400':
+          description: The body has no title, or one that is too long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The principal does not hold `flow.edit` on the flow (DF-5, I8).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No flow has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/flows/{slug}/draft:
     get:
       operationId: readDraft
@@ -4505,6 +4554,27 @@ components:
         title:
           type: string
           description: The name that the builder shows for the flow.
+    RenameFlow:
+      type: object
+      description: The new title of a flow.
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The name of the form. Spaces around it are dropped.
+    FlowTitle:
+      type: object
+      description: A flow and the title it has now.
+      required: [slug, title]
+      properties:
+        slug:
+          type: string
+          description: The flow slug (ID-1).
+        title:
+          type: string
+          description: The title.
     FlowSummary:
       type: object
       description: >-

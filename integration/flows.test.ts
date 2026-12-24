@@ -312,6 +312,53 @@ test('#232 an administrator reads the flow grants and a non-admin may not', asyn
   expect(denied.status, await denied.text()).toBe(403)
 })
 
+test('#220 I14 a holder of flow.edit renames the form, and the log says who did', async () => {
+  const { config, databaseUrl, publicUrl } = requireSetup()
+  const editor = {
+    username: `editor-${RUN}`,
+    email: `editor-${RUN}@test.local`,
+    firstName: 'Label',
+    lastName: 'Editor',
+    password: 'label-editor-password',
+  }
+  await createUser(config, await keycloakAdminToken(config), editor)
+  const token = await passwordToken(config, editor.username, editor.password)
+  const { principal } = await readSession(publicUrl, token)
+  const rename = (title: unknown): Promise<Response> =>
+    fetch(`${publicUrl}/api/v1/flows/${SLUG}/title`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ title }),
+    })
+  const renames = (): readonly unknown[] =>
+    queryDatabase(
+      databaseUrl,
+      `select actor from events where type = 'config.flow.title@1' and payload->>'title' = 'Course overload 2027'`
+    )
+  expect((await rename('Mine')).status, 'without the scope').toBe(403)
+  await adminJson('/api/v1/operations', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: randomUUID(),
+      type: 'config.grant.changed@1',
+      at: Date.now(),
+      actor: 'ignored',
+      payload: { principal: principal.id, scopes: ['flow.edit'], resource: `flow:${SLUG}` },
+    }),
+  })
+  expect((await rename('   ')).status, 'an empty title').toBe(400)
+  const renamed = await rename('  Course   overload 2027 ')
+  expect(await renamed.json()).toEqual({ slug: SLUG, title: 'Course overload 2027' })
+  expect(renames()).toEqual([principal.id])
+  expect((await rename('Course overload 2027')).status, 'the same title again').toBe(200)
+  expect(renames(), 'and it records nothing').toHaveLength(1)
+  const list = await adminJson<readonly FlowSummary[]>('/api/v1/flows')
+  expect(list.find((flow) => flow.slug === SLUG)).toMatchObject({
+    title: 'Course overload 2027',
+    publishedVersion: 1,
+  })
+})
+
 test('#220 coforms admin rebuild reproduces the list and the draft from the log (I4)', async () => {
   const { configPath } = requireSetup()
   const beforeList = await adminJson<readonly FlowSummary[]>('/api/v1/flows')

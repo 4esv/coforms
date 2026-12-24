@@ -7,6 +7,7 @@ import { showKeys } from './commands.js'
 import { el, press } from './dom.js'
 import { renderPeople } from './presence.js'
 import { publish } from './publish.js'
+import { renderTitle } from './rename.js'
 import { type Builder, placeOfPath } from './state.js'
 import type { SaveState } from './sync.js'
 
@@ -48,7 +49,7 @@ export function renderBar(builder: Builder): HTMLElement {
     el(
       'div',
       { class: 'b-heading', key: 'heading' },
-      el('h1', { dataset: { builderTitle: '' } }, builder.title),
+      renderTitle(builder),
       el(
         'p',
         {
