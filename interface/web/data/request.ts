@@ -92,17 +92,13 @@ export function useRequest(id: string): RequestReads {
   const instanceId = view.data?.instanceId
   const known = instanceId !== undefined
   const row = useQuery(known ? ['request', id, 'row'] : null, async () => {
-    const answer = await listInstances(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      instanceId,
-      undefined,
-      2
-    )
-    return (answer.items.find((entry) => entry.id === instanceId) ?? null) as Submission | null
+    const find = async (state?: string): Promise<Submission | undefined> => {
+      const none = undefined
+      const answer = await listInstances(none, none, state, none, none, instanceId, none, 2)
+      return answer.items.find((entry) => entry.id === instanceId)
+    }
+    // The list leaves out drafts, and a request that came back to its requester is one.
+    return ((await find()) ?? (await find('draft')) ?? null) as Submission | null
   })
   const slug = row.data?.flowSlug
   const version = row.data?.version

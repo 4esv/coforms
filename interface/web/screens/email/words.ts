@@ -9,7 +9,7 @@ export const MAIL_STATUS: Readonly<Record<MailStatus, State>> = {
   failed: { key: 'failed', label: 'Failed', tone: 'error' },
   queued: { key: 'queued', label: 'Queued', tone: 'accent' },
   sent: { key: 'sent', label: 'Sent', tone: 'success' },
-  suppressed: { key: 'suppressed', label: 'Not sent: sending is off', tone: 'neutral' },
+  suppressed: { key: 'suppressed', label: 'Sending is off', tone: 'neutral' },
 }
 
 /** The ones that did not arrive first, then the newest. */

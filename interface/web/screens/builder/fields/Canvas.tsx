@@ -31,7 +31,7 @@ import { usePhone } from '../../../ui/table.js'
 import { Here } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { GripIcon } from '../state/icons.js'
-import { conditionSentence, placeOf } from '../state/places.js'
+import { placeOf, ruleSentence } from '../state/places.js'
 import { partsOfStep, sectionName, sectionTarget } from '../state/sections.js'
 import { accessOf } from '../state/shared.js'
 import { type Spot, stepLine, useFieldsTab } from './commands.js'
@@ -76,7 +76,7 @@ export function Canvas(): ReactNode {
   const conditions = (target: string): readonly string[] =>
     step.rules
       .filter((rule) => splitList(rule.targets).includes(target))
-      .map((rule) => `${EFFECT[rule.effect]} when ${conditionSentence(model, rule.when)}`)
+      .map((rule) => ruleSentence(model, rule))
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a press on the empty ground selects nothing
@@ -225,15 +225,6 @@ export function Canvas(): ReactNode {
       ) : null}
     </div>
   )
-}
-
-const EFFECT: Readonly<Record<string, string>> = {
-  show: 'Shown',
-  hide: 'Hidden',
-  collapse: 'Closed',
-  require: 'Required',
-  lock: 'Locked',
-  skip: 'Skipped',
 }
 
 /** The field as the real form gets it. */

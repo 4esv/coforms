@@ -74,7 +74,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
             {standing(builder.publishedVersion, amount)}
           </span>
         </div>
-        <SaveState />
+        {may.text ? <SaveState /> : null}
         <Others />
         <div className={css.acts}>
           {may.text ? (
@@ -280,7 +280,7 @@ function Others(): ReactNode {
         {followed !== undefined
           ? `Following ${followed.displayName}`
           : people.length === 1 && only?.where !== undefined
-            ? `${only.displayName}: ${placeName(model, only.where)}`
+            ? `${only.displayName} is at ${placeName(model, only.where)}`
             : ''}
       </span>
     </section>

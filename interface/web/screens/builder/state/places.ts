@@ -95,16 +95,41 @@ export function partName(path: string): string {
 }
 
 /** A condition as a sentence: "Total is more than 10,000 and Funding source is Grant". */
-export function conditionSentence(model: BuilderModel, condition: Condition): string {
-  const fields = new Map<string, { label: string; control: string }>()
+export function conditionSentence(
+  model: BuilderModel,
+  condition: Condition,
+  wanted = true
+): string {
+  const fields = new Map<string, { label: string; control: string; currency?: string }>()
   for (const step of model.steps) {
     for (const field of step.fields) {
       if (!fields.has(field.key))
-        fields.set(field.key, { label: fieldName(field), control: field.control })
+        fields.set(field.key, {
+          label: fieldName(field),
+          control: field.control,
+          ...(typeof field.raw?.currency === 'string' ? { currency: field.raw.currency } : {}),
+        })
     }
   }
-  return conditionWords(treeOf(condition), fields)
+  return conditionWords(treeOf(condition), fields, { wanted })
 }
+
+const EFFECT: Readonly<Record<string, string>> = {
+  show: 'Shown',
+  collapse: 'Closed',
+  require: 'Required',
+  lock: 'Locked',
+  skip: 'Skipped',
+}
+
+/** A condition with what it does. "Hidden when it is not" reads as "Shown when it is". */
+export const ruleSentence = (
+  model: BuilderModel,
+  rule: { readonly effect: string; readonly when: Condition }
+): string =>
+  rule.effect === 'hide'
+    ? `Shown when ${conditionSentence(model, rule.when, false)}`
+    : `${EFFECT[rule.effect] ?? 'Changes'} when ${conditionSentence(model, rule.when)}`
 
 /** What a sentence about a value needs: the form, and the names of people. */
 export interface Named {

@@ -201,7 +201,9 @@ export function duration(milliseconds: number): string {
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours} h`
   const days = Math.floor(hours / 24)
-  return hours % 24 === 0 || days > 2 ? `${days} d` : `${days} d ${hours % 24} h`
+  // From three days on the hours are gone, so the day is the nearest one: a chart beside it agrees.
+  if (days > 2) return `${Math.round(minutes / 1440)} d`
+  return hours % 24 === 0 ? `${days} d` : `${days} d ${hours % 24} h`
 }
 
 export interface DueWords {

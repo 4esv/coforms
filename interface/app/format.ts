@@ -324,8 +324,8 @@ export type FieldWords = ReadonlyMap<string, { readonly label: string; readonly 
 /** The labels and controls of every field a definition holds. */
 export function fieldWords(
   definition: Readonly<Record<string, unknown>> | undefined
-): Map<string, { label: string; control?: string }> {
-  const words = new Map<string, { label: string; control?: string }>()
+): Map<string, { label: string; control?: string; currency?: string }> {
+  const words = new Map<string, { label: string; control?: string; currency?: string }>()
   const steps = Array.isArray(definition?.steps) ? definition.steps.filter(isRecord) : []
   for (const step of steps) {
     const groups = Array.isArray(step.sections) ? step.sections.filter(isRecord) : [step]
@@ -336,6 +336,7 @@ export function fieldWords(
       words.set(key, {
         label: typeof field.label === 'string' ? field.label : humanize(key),
         ...(typeof field.control === 'string' ? { control: field.control } : {}),
+        ...(typeof field.currency === 'string' ? { currency: field.currency } : {}),
       })
     }
   }

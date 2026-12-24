@@ -194,7 +194,7 @@ export default function VersionsTab(): ReactNode {
       {selected.size === 0 ? (
         <p className={css.hint}>
           Requests finish on the version they were submitted with.{' '}
-          {phone
+          {phone || rows.filter((row) => row.number !== undefined).length < 2
             ? 'Open a version to see what it changed.'
             : 'Select two versions to compare them.'}
         </p>

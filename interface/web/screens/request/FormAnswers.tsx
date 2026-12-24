@@ -10,7 +10,7 @@ import type { Answer } from '../../data/request.js'
 import { to } from '../../lib/addresses.js'
 import type { Act } from '../../lib/intents.js'
 import { usePeople, useSession } from '../../lib/session.js'
-import { count, exactTime } from '../../lib/words.js'
+import { count, exactTime, statusOfView } from '../../lib/words.js'
 import { Answers, answerWords } from '../../ui/answers.js'
 import { Field, Fields } from '../../ui/fields.js'
 import { labelledColumns } from '../../ui/form/rows.js'
@@ -114,13 +114,20 @@ export function FormAnswers(props: {
     }))
 
   if (view.status.state === 'draft') {
+    const back = statusOfView(view).key === 'returned'
     return (
       <PageSection
-        title="Draft"
-        note="Only the requester can see it until it is submitted."
-        actions={<Button label="Continue" size="sm" href={to.draft(view.instanceId)} />}
+        title={back ? 'Returned to you' : 'Draft'}
+        note="Only you can see it until you submit it."
+        actions={
+          <Button
+            label={back ? 'Change and submit again' : 'Continue'}
+            variant="primary"
+            href={to.draft(view.instanceId)}
+          />
+        }
       >
-        <Answers answers={answers} names={view.names} />
+        <Answers answers={entries(answers)} names={view.names} />
       </PageSection>
     )
   }

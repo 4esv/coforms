@@ -349,10 +349,12 @@ function ShareOpens(props: {
 
 /* ---- Where the time goes ------------------------------------------------------ */
 
-const few = (row: StepRow): string =>
-  row.step.time.count === 0
-    ? 'Nothing finished'
-    : `Too few for a median: ${fewWords(row.step.time)}`
+const few = (row: StepRow): ReactNode =>
+  row.step.time.count === 0 ? (
+    'Nothing finished'
+  ) : (
+    <span title={fewWords(row.step.time)}>Too few for a median</span>
+  )
 
 function StepTimes({ steps }: { readonly steps: readonly StepRow[] }): ReactNode {
   const shown = steps.filter((row) => !row.step.form)

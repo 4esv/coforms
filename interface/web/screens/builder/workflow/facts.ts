@@ -199,6 +199,13 @@ export function callsOf(
   })
 }
 
+/** An operation of a connection as people read it: "chat.message" is "Chat: message". */
+export const callName = (operation: string): string => {
+  const [connection = '', ...rest] = operation.split('.')
+  const what = humanize(rest.join(' ')).toLowerCase()
+  return what === '' ? humanize(connection) : `${humanize(connection)}: ${what}`
+}
+
 /** Everything about a step in one sentence, for a screen reader and a tooltip. */
 export function describeStep(
   model: BuilderModel,

@@ -156,7 +156,7 @@ export function Outline(props: { readonly onOpen?: () => void }): ReactNode {
         ))}
       </List>
       <div className={css.outlineHead}>
-        <h2 className="truncate">Fields of {stepName(step)}</h2>
+        <h2 className="truncate">Fields</h2>
         {may.build ? (
           <IconButton
             label="Add section"

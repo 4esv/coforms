@@ -93,19 +93,9 @@
 .titleLine :is(h1, h2) {
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* A phone wraps the whole title: nobody can hover it for the rest. */
-@media (width < 768px) {
-  .titleLine :is(h1, h2) {
-    display: block;
-    overflow: visible;
-  }
+  /* The whole title, on as many lines as it needs: nobody can hover it for the rest. */
+  display: block;
+  overflow: visible;
 }
 
 /* The dot before the first fact of each line is cut off. */
