@@ -219,20 +219,22 @@ export function missingSignature(
 
 /**
  * The signatures of an instance as one actor may read them (FM-3, I8). A step
- * hides from the reader what it hides from them in the form.
+ * hides from the reader what it hides from them in the form, and `reads` says
+ * which fields the reader has at all (ADR 0021).
  */
 export function signatureViews(
   actor: ActorId,
   instance: Instance,
-  definition: FlowDefinition
+  definition: FlowDefinition,
+  reads: (key: string) => boolean
 ): readonly SignatureView[] {
   const held = instance.signatures
   if (held === undefined) return []
   return definition.steps.flatMap((step) =>
     signatureFields(step).flatMap((field): readonly SignatureView[] => {
       const signature = held[field.key]
-      if (signature === undefined || signature.step !== step.key) return []
-      const visible = visibleOrNone(instance, step, actor)
+      if (signature === undefined || signature.step !== step.key || !reads(field.key)) return []
+      const visible = visibleOrNone(instance, step, actor)?.filter((entry) => reads(entry.key))
       if (visible !== undefined && !visible.some((entry) => entry.key === field.key)) return []
       const shown = new Map((visible ?? []).map((entry) => [entry.key, entry]))
       const check = checkSignature(instance, field.key, signature)

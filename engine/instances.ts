@@ -83,6 +83,7 @@ import {
   undoneSeqs,
 } from './undo.js'
 import { DRAFT_REBOUND, type Misfit } from './version.js'
+import { fieldReader, visibleSteps } from './visibility.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from './withdraw.js'
 
 /**
@@ -341,7 +342,7 @@ export function readInstance(
   resolve?: TargetResolver
 ): InstanceView | undefined {
   const key = instance.currentStep ?? lastStepOf(instance, context)
-  const view = viewForStep(actor, instance, context, key, resolve)
+  const view = viewForStep(actor, instance, context, key, resolve, true)
   if (view === undefined || instance.currentStep !== undefined) return view
   // A closed instance keeps its form and takes nothing more.
   return { ...view, editable: [], required: [], outcomes: [], allowedOutcomes: [] }
@@ -349,8 +350,9 @@ export function readInstance(
 
 /**
  * The step that a closed instance shows (#290, FM-7): the last one that it
- * entered, with that step's rules (FM-2, FM-3). Whoever may read the instance
- * read the same fields while the step was open (I8).
+ * entered, with that step's rules (FM-2, FM-3). Whoever
+ * had that step reads it, and anybody else reads the last step that was theirs
+ * (ADR 0021).
  */
 function lastStepOf(instance: ProjectedInstance, context: StatusContext): string | undefined {
   return trackerOf(instance, context.definition, context.log).findLast(
@@ -365,7 +367,8 @@ function lastStepOf(instance: ProjectedInstance, context: StatusContext): string
  * undefined. The form is the named definition step with the instance's values
  * and the same rules; the status, the tracker and the history stay the
  * instance's current state (I4). The caller names a step that the pinned
- * definition has; an absent step renders no form.
+ * definition has; an absent step renders no form, and neither does a step that
+ * the actor never had (`mayReadStep`, ADR 0021).
  */
 export function readInstanceStep(
   actor: ActorId,
@@ -377,18 +380,39 @@ export function readInstanceStep(
   return viewForStep(actor, instance, context, stepKey, resolve)
 }
 
-/** The shared read of one step's form with the instance's status and history. */
+/** Whether an actor may read the form of one step of an instance (ADR 0021, OU-1, I8). */
+export function mayReadStep(
+  actor: ActorId,
+  instance: ProjectedInstance,
+  context: StatusContext,
+  stepKey: string,
+  resolve?: TargetResolver
+): boolean {
+  const current =
+    resolve === undefined ? instance : refreshLive(instance, resolve, context.definition)
+  return visibleSteps(actor, current, context).some((step) => step.key === stepKey)
+}
+
+/**
+ * The shared read of one step's form with the instance's status and history. A
+ * person who never had the step reads none of its fields (ADR 0021): the form
+ * is empty, or with `orOwn` it is the last step that was theirs.
+ */
 function viewForStep(
   actor: ActorId,
   instance: ProjectedInstance,
   context: StatusContext,
   formStepKey: string | undefined,
-  resolve?: TargetResolver
+  resolve?: TargetResolver,
+  orOwn = false
 ): InstanceView | undefined {
   const current =
     resolve === undefined ? instance : refreshLive(instance, resolve, context.definition)
   if (!mayRead(actor, current, context)) return undefined
-  const formStep = stepOf(context.definition, formStepKey)
+  const asked = stepOf(context.definition, formStepKey)
+  const own = visibleSteps(actor, current, context)
+  const formStep =
+    own.find((step) => step === asked) ?? (orOwn && asked !== undefined ? own.at(-1) : undefined)
   const currentStep = stepOf(context.definition, current.currentStep)
   let visible: readonly string[] = []
   let editable: readonly string[] = []
@@ -402,8 +426,11 @@ function viewForStep(
     visible = fieldKeys(formStep).filter(
       (key) => state.fields[key].visible && !state.fields[key].skipped
     )
-    editable = editableKeys(actor, current, formStep).filter((key) => !state.fields[key].locked)
-    required = fieldKeys(formStep).filter((key) => state.fields[key].required)
+    // The form of an earlier step takes nothing while another one is open.
+    if (formStep === asked) {
+      editable = editableKeys(actor, current, formStep).filter((key) => !state.fields[key].locked)
+      required = fieldKeys(formStep).filter((key) => state.fields[key].required)
+    }
     collapsed = (formStep.sections ?? [])
       .filter((section) => state.sections[section.key].collapsed)
       .map((section) => section.key)
@@ -416,15 +443,23 @@ function viewForStep(
         ...(field.statement === undefined ? {} : { statement: field.statement }),
         ...(field.options === undefined ? {} : { options: [...field.options] }),
       }))
-    outcomes = formStep.outcomes ?? []
-    const resource = `flow:${context.flow}/step:${formStep.key}`
+  }
+  // The outcomes say what can happen next, not what somebody wrote.
+  if (asked !== undefined) {
+    outcomes = asked.outcomes ?? []
+    const resource = `flow:${context.flow}/step:${asked.key}`
     allowedOutcomes = outcomes.filter((outcome) =>
       authorize(context.grants, `step.outcome:${outcome}`, resource)
     )
   }
   // Whatever a value holds at the key of a signature field, it is no signature.
   const signs = signatureKeys(context.definition)
-  const signatures = signatureViews(actor, current, context.definition)
+  const signatures = signatureViews(
+    actor,
+    current,
+    context.definition,
+    fieldReader(actor, current, context)
+  )
   const takeover = takeoverView(current, actor, currentStep, context.log)
   return {
     instanceId: current.instanceId,
@@ -443,7 +478,7 @@ function viewForStep(
     fields,
     outcomes,
     allowedOutcomes,
-    ...(formStep?.transitions === undefined ? {} : { transitions: formStep.transitions }),
+    ...(asked?.transitions === undefined ? {} : { transitions: asked.transitions }),
     version: current.version ?? 0,
     previousSteps: stepsBefore(context.definition, current.currentStep),
     notes: visibleNotes(

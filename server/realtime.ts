@@ -268,7 +268,8 @@ export function createHub(): Hub {
     // A lost message costs no task: the page reads its inbox again when it is opened.
     void tellInboxes(event).catch(() => undefined)
     for (const scope of scopesOfEvent(event)) {
-      if (isRestricted(event)) void inform(scope, event)
+      // A comment may be for the people who decide, or about a field that not everyone sees.
+      if (isRestricted(event) || event.type.startsWith('comment.')) void inform(scope, event)
       else broadcast(scope, changedMessage(event, scope))
     }
   }

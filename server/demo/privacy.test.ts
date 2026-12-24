@@ -1,0 +1,234 @@
+import { expect, test } from 'vitest'
+import type { Grant } from '../../engine/authorize.js'
+import { visibleComments } from '../../engine/comments.js'
+import { type FlowDefinition, fieldsOf } from '../../engine/definition.js'
+import { exportedValues } from '../../engine/export.js'
+import { publishedByHash } from '../../engine/flow.js'
+import {
+  instanceOf,
+  mayReadStep,
+  type ProjectedInstance,
+  readInstance,
+  readInstanceStep,
+} from '../../engine/instances.js'
+import { readableLog } from '../../engine/logRead.js'
+import type { Log } from '../../engine/operation.js'
+import { readableEvents } from '../../engine/readable.js'
+import { evaluateRules } from '../../engine/rules.js'
+import { timelineFor } from '../../engine/timeline.js'
+import { grantsFor } from '../intents.js'
+import { addressOf, GROUPS, PEOPLE, type PersonKey } from './people.js'
+import { replayHistory } from './replay.js'
+
+// VT-3, VT-4, FM-3, I8, ADR 0021: no way out of a submission says more than its
+// read. Every person of the demo organization reads every submission by every
+// way, first with their own grants and then with random ones, and the test
+// works out on its own, from the events, what each may see.
+
+const users = Object.fromEntries(PEOPLE.map(({ key }) => [key, `u-${key}`])) as Record<
+  PersonKey,
+  string
+>
+const { log, instances } = replayHistory({
+  users,
+  addresses: Object.fromEntries(PEOPLE.map((person) => [person.key, addressOf(person)])) as Record<
+    PersonKey,
+    string
+  >,
+  groups: { staff: 'g-staff', committee: 'g-committee' },
+  seed: 'test',
+  now: Date.UTC(2027, 2, 10, 15, 30),
+})
+
+type Case = {
+  readonly person: string
+  readonly grants: readonly Grant[]
+  readonly instance: ProjectedInstance
+  readonly definition: FlowDefinition
+}
+
+/** The keys of the fields that a person has, from the events alone. */
+function expectedFields({ person, grants, instance, definition }: Case): ReadonlySet<string> {
+  const whole = grants.some(
+    (grant) =>
+      grant.scopes.includes('instance.read') &&
+      ['*', `flow:${instance.flow}`, 'flow:*'].includes(grant.resource)
+  )
+  const had = new Set<unknown>(
+    instance.assignees.filter((entry) => entry.members.includes(person)).map((entry) => entry.step)
+  )
+  for (const event of log) {
+    if (event.payload.instanceId === instance.instanceId && event.actor === person) {
+      if (/^step\.(claimed|completed|decided)/.test(event.type)) had.add(event.payload.step)
+    }
+  }
+  if (person === instance.starter) had.add(definition.steps[0]?.key)
+  if (instance.submitted === false && person !== instance.starter) return new Set()
+  return new Set(
+    definition.steps.flatMap((step) => {
+      if (!whole && !had.has(step.key)) return []
+      const { fields } = evaluateRules(step, instance.values ?? {}, person)
+      return fieldsOf(step)
+        .map(({ key }) => key)
+        .filter((key) => whole || (fields[key]?.visible && !fields[key].skipped))
+    })
+  )
+}
+
+/** Every key under a `values`, a `signatures` or a `covers` anywhere in an answer. */
+function keysIn(answer: unknown, found = new Set<string>()): ReadonlySet<string> {
+  if (Array.isArray(answer)) for (const entry of answer) keysIn(entry, found)
+  else if (typeof answer === 'object' && answer !== null) {
+    for (const [name, value] of Object.entries(answer)) {
+      if (['values', 'signatures', 'covers'].includes(name) && !Array.isArray(value)) {
+        for (const key of Object.keys(value ?? {})) found.add(key)
+      }
+      keysIn(value, found)
+    }
+  }
+  return found
+}
+
+function leaksOf(one: Case, raw = false): readonly string[] {
+  const { person, grants, instance, definition } = one
+  const context = { flow: instance.flow, definition, log, grants }
+  const id = instance.instanceId
+  const own = log.filter((event) => event.payload.instanceId === id)
+  const view = readInstance(person, instance, context)
+  const forms = definition.steps.map((step) =>
+    mayReadStep(person, instance, context, step.key)
+      ? readInstanceStep(person, instance, context, step.key)
+      : undefined
+  )
+  const reached = new Set(definition.steps.map((step) => step.key))
+  const events = {
+    log: readableLog(log, person, { grants, instanceId: id }),
+    timeline: timelineFor(readableEvents(own, person, log, grants), {}),
+    // The administrator's state and the change feed pass the events by themselves.
+    state: readableEvents(own, person, log, grants),
+  }
+  const answers: Record<string, unknown> = {
+    read: view,
+    forms: forms.map((form) => ({ values: form?.values, signatures: form?.signatures })),
+    csv: { values: exportedValues(person, instance, context, reached) },
+    ...events,
+    ...(raw ? { raw: own } : {}),
+  }
+  const may = expectedFields(one)
+  const hidden = Object.entries(instance.values ?? {}).filter(([key]) => !may.has(key))
+  const open = JSON.stringify(Object.entries(instance.values ?? {}).filter(([key]) => may.has(key)))
+  // What people wrote to each other may repeat an answer; whoever reads the words may.
+  const notes = [
+    ...(view?.notes ?? []).map((note) => note.comment),
+    ...(view?.ended?.comment === undefined ? [] : [view.ended.comment]),
+    ...visibleComments(person, instance, context).flatMap(({ text, original }) => [
+      text,
+      original ?? text,
+    ]),
+  ]
+  const written = own.flatMap(({ payload }) =>
+    [payload.comment, payload.text].filter((text) => typeof text === 'string')
+  )
+  const leaks: string[] = []
+  for (const [way, answer] of Object.entries(answers)) {
+    if (answer === undefined) continue
+    for (const key of keysIn(answer)) if (!may.has(key)) leaks.push(`${way}: the field ${key}`)
+    const text = JSON.stringify(answer)
+    for (const [key, value] of hidden) {
+      const said = JSON.stringify(value)
+      if (said.length > 14 && !open.includes(said) && text.includes(said)) {
+        leaks.push(`${way}: the text of ${key}`)
+      }
+    }
+    for (const comment of written) {
+      if (!notes.includes(comment) && text.includes(JSON.stringify(comment))) {
+        leaks.push(`${way}: the comment "${comment}"`)
+      }
+    }
+  }
+  return leaks.map((leak) => `${person} ${instance.flow} ${id} ${leak}`)
+}
+
+const cases = instances.map(({ id }) => {
+  const instance = instanceOf(log, id)
+  const definition = instance && publishedByHash(log, instance.definitionVersion)?.definition
+  if (!instance || !definition) throw new Error('the log lost a submission')
+  return { instance, definition }
+})
+
+const actingOf = (key: PersonKey) => ({
+  id: users[key],
+  groups: [
+    'g-staff',
+    ...((GROUPS.committee.members as readonly PersonKey[]).includes(key) ? ['g-committee'] : []),
+  ],
+})
+
+test('VT-4 I8 no way out of a submission holds what its read hides from a person', () => {
+  let hidden = 0
+  const leaks = PEOPLE.flatMap(({ key }) => {
+    const person = actingOf(key)
+    const grants = grantsFor(log, person)
+    return cases.flatMap((one) => {
+      const full = { ...one, person: person.id, grants }
+      hidden += Object.keys(one.instance.values ?? {}).length - expectedFields(full).size
+      return leaksOf(full)
+    })
+  })
+  expect(leaks).toEqual([])
+  expect(hidden, 'the demo hides something').toBeGreaterThan(100)
+  // The check sees a leak when there is one: the events as the log holds them.
+  const reader = { ...cases[0], person: 'u-nobody', grants: [] } as Case
+  expect(leaksOf(reader, true).length).toBeGreaterThan(3)
+})
+
+test('VT-4 I8 the same holds for random grants and random assignees', () => {
+  const random = numbers(20_261_224)
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)] as T
+  const scopes = ['instance.read', 'instance.timeline', 'org.grants', 'task.reassign', 'flow.read']
+  const leaks: string[] = []
+  for (let round = 0; round < 600; round += 1) {
+    const { instance, definition } = pick(cases)
+    const person = users[pick(PEOPLE).key]
+    const grants = Array.from({ length: Math.floor(random() * 4) }, (): Grant => {
+      const scope = pick(scopes)
+      const step = pick(definition.steps)
+      return random() < 0.3
+        ? {
+            principal: person,
+            scopes: [`step.outcome:${pick(step.outcomes ?? ['approve'])}`],
+            resource: `flow:${instance.flow}/step:${step.key}`,
+          }
+        : {
+            principal: person,
+            scopes: [scope],
+            resource: scope === 'org.grants' ? 'org' : pick(['*', `flow:${instance.flow}`]),
+          }
+    })
+    leaks.push(...leaksOf({ person, grants, instance, definition }))
+  }
+  expect(leaks).toEqual([])
+})
+
+/** A stream of numbers from a seed, so a failure repeats (I6). */
+function numbers(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0
+    return state / 2 ** 32
+  }
+}
+
+test('VT-4 the log is untouched, and a reader of the flow gets it whole but for drafts', () => {
+  const before = JSON.stringify(log)
+  const grants: readonly Grant[] = [
+    { principal: 'u-x', scopes: ['org.grants', 'instance.read'], resource: '*' },
+  ]
+  const read = readableLog(log as Log, 'u-x', { grants })
+  expect(JSON.stringify(log)).toBe(before)
+  const submits = (events: Log) => events.filter(({ type }) => type === 'instance.submitted@1')
+  expect(submits(read)).toEqual(submits(log))
+  const typed = read.filter(({ type }) => /^(draft\.edited|instance\.started)/.test(type))
+  expect(typed.length).toBeGreaterThan(10)
+  expect(typed.every(({ payload }) => payload.values === undefined)).toBe(true)
+})

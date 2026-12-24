@@ -10,6 +10,7 @@ import {
   CORRECTION_MS,
   commentsOf,
   decides,
+  readableOf,
   unseenComments,
   visibleComments,
 } from '../engine/comments.js'
@@ -21,7 +22,7 @@ import { deprovisionedOf, USER_DEPROVISIONED, USER_PROVISIONED } from '../engine
 import type { Event, Log } from '../engine/operation.js'
 import { mayRead } from '../engine/status.js'
 import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
-import { listPrincipals, type Principal, readDisplayNames } from './db.js'
+import { listPrincipals, type Principal, readDisplayNames, readInstanceValues } from './db.js'
 import { type ActingPrincipal, grantsFor } from './intents.js'
 
 /** One readable submission, as a route checked it. */
@@ -123,15 +124,24 @@ export async function unseenByInstance(
 ): Promise<ReadonlyMap<string, number>> {
   const events = await readCommentEvents(pool, [...instances.keys()])
   const seen = await seenMarks(pool, principal, [...events.keys()])
+  // A comment about a field is new only to a person who sees the field, which
+  // the rules decide on the values (FM-2); a list loads none of its own.
+  const values = await readInstanceValues(
+    pool,
+    [...events].flatMap(([id, log]) => (log.some((event) => event.payload.about) ? [id] : []))
+  )
   const counts = new Map<string, number>()
   for (const [id, log] of events) {
     const counted = instances.get(id)
     if (counted === undefined) continue
-    const { instance, flow, definition } = counted
-    const inside = decides(principal, instance, { flow, definition, log, grants })
-    const visible = commentsOf(log, id).filter(
-      (comment) => comment.audience === 'everyone' || comment.actor === principal || inside
-    )
+    const { flow, definition } = counted
+    const instance = { ...counted.instance, values: values.get(id) ?? counted.instance.values }
+    const visible = readableOf(principal, commentsOf(log, id), instance, {
+      flow,
+      definition,
+      log,
+      grants,
+    })
     const unseen = unseenComments(principal, instance, visible, seen.get(id) ?? 0)
     if (unseen > 0) counts.set(id, unseen)
   }

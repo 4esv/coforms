@@ -1243,8 +1243,9 @@ const proposals: readonly Story[] = [
         yearly_cost: 5100,
         fund: 'Donor restricted fund',
       })),
+      // Leilani, who asks for the bridge, never sees the cost, so she does not see this thread (ADR 0021).
       say(
-        'leilani',
+        'rosalind',
         [5, '09:50'],
         'The volunteer lead starts at Easter. Does 5,100 count a whole year?',
         {

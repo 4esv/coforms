@@ -11,6 +11,7 @@ import { type Cell, csvLine, exportedValues, valueCell } from '../engine/export.
 import { flowPerformance } from '../engine/performance.js'
 import { type Stay, staysOf } from '../engine/stays.js'
 import {
+  asRead,
   type BoardQuery,
   type BoardReader,
   filteredRows,
@@ -184,12 +185,16 @@ export async function exportSubmissions(pool: Pool, reader: BoardReader, query: 
         const log = events.get(row.id) ?? []
         const stays = version === undefined ? [] : staysOf(version.definition, log)
         const held: Readonly<Record<string, JsonValue>> = values.get(row.id) ?? {}
-        const form = version?.definition.steps[0]?.key ?? ''
-        const reached = new Set([form, ...stays.map((stay) => stay.step)])
+        const instance = instances.get(row.id)
         const shown =
-          version === undefined
+          version === undefined || instance === undefined
             ? {}
-            : exportedValues(reader.principal.id, version.definition, held, reached)
+            : exportedValues(
+                reader.principal.id,
+                { ...asRead(instance, read), values: held },
+                { flow: row.flow, definition: version.definition, log, grants: read.grants },
+                new Set(stays.map((stay) => stay.step))
+              )
         return { row, version, stays, shown }
       })
       const people = new Set(columns?.fields.filter((field) => field.person).map(({ key }) => key))

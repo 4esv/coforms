@@ -31,6 +31,7 @@ import {
 import type { Target } from '../engine/definition.js'
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
 import type { Log } from '../engine/operation.js'
+import { refreshLiveTargets } from '../engine/resolve.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
 import { type CountedInstance, unseenByInstance } from './comments.js'
@@ -219,6 +220,8 @@ export type Readable = {
   readonly versions: ReadonlyMap<string, BoardVersion>
   /** The members a team holds now (AS-4), for the people a row names. */
   readonly teams: TargetResolver
+  /** Whether the reader is a member of a team or a group now, for what they may read (I8). */
+  readonly mine: TargetResolver
 }
 
 /** Load the instances and keep the ones that the engine lets the principal read (I8). */
@@ -230,21 +233,24 @@ export async function readable(pool: Pool, reader: BoardReader, flow?: string): 
   ])
   const grants = grantsFor(configuration, principal)
   const teams = teamResolver(configuration)
-  const instances = readableInstances(principal.id, candidates, {
-    grants,
-    // Only the reader's own membership decides a read, and the session holds
-    // the groups of the reader (ID-5).
-    resolve: (target) =>
-      'group' in target
-        ? principal.groups.includes(target.group)
-          ? [principal.id]
-          : []
-        : teams(target),
-  })
+  // Only the reader's own membership decides a read, and the session holds
+  // the groups of the reader (ID-5).
+  const mine: TargetResolver = (target) =>
+    'group' in target
+      ? principal.groups.includes(target.group)
+        ? [principal.id]
+        : []
+      : teams(target)
+  const instances = readableInstances(principal.id, candidates, { grants, resolve: mine })
   const versions = await readBoardVersions(pool, [
     ...new Set(instances.map((instance) => instance.definitionVersion)),
   ])
-  return { grants, instances, versions, teams }
+  return { grants, instances, versions, teams, mine }
+}
+
+/** An instance with the live targets that name the reader now (AS-4), for the engine's rule on fields. */
+export function asRead(instance: BoardInstance, read: Readable): BoardInstance {
+  return { ...instance, assignees: refreshLiveTargets(instance.assignees, read.mine) }
 }
 
 /** The members that a team holds now (AS-4). Any other target answers nobody. */
@@ -292,7 +298,16 @@ function countedOf(
         : undefined
       return version === undefined
         ? []
-        : [[instance.instanceId, { instance, flow: instance.flow, definition: version.definition }]]
+        : [
+            [
+              instance.instanceId,
+              {
+                instance: asRead(instance, read),
+                flow: instance.flow,
+                definition: version.definition,
+              },
+            ],
+          ]
     })
   )
 }

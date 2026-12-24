@@ -34,13 +34,7 @@ import {
 import type { Pool } from 'pg'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
-import {
-  COMMENT_ADDED,
-  COMMENT_CORRECTED,
-  decides,
-  isRestricted,
-  withoutRestricted,
-} from '../engine/comments.js'
+import { COMMENT_ADDED, COMMENT_CORRECTED, decides, isRestricted } from '../engine/comments.js'
 import { compileRules } from '../engine/compile.js'
 import { RuleFailed } from '../engine/condition.js'
 import { STEP_DECIDED } from '../engine/decide.js'
@@ -67,6 +61,7 @@ import { contentHash } from '../engine/instance.js'
 import {
   type InstanceView,
   instanceOf,
+  mayReadStep,
   type ProjectedInstance,
   readInstance,
   readInstanceStep,
@@ -82,6 +77,7 @@ import {
   type OperationDeps,
 } from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
+import { readableEvents } from '../engine/readable.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
@@ -314,7 +310,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     receives: async (principal, event) => {
       const log = await readLog(pool)
       const grants = grantsFor(log, principal)
-      return withoutRestricted([event], principal.id, log, grants).length > 0
+      const recorded = log.filter((entry) => entry.seq === event.seq)
+      return readableEvents(recorded, principal.id, log, grants).length > 0
     },
     concerns: (event) => readConcerned(pool, event),
     head: () => readHead(pool),
@@ -1231,9 +1228,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'the state needs org.grants on org' }, 403)
     }
-    // An administrator who started a submission does not read what the people
-    // who decide wrote to each other about it (VT-8).
-    const shown = withoutRestricted(log, auth.principal.id, log, grants)
+    // An administrator reads that everything happened, and what each event says
+    // only as far as they may read its submission (VT-8, ADR 0021).
+    const shown = readableEvents(log, auth.principal.id, log, grants)
     return c.json({ applied: shown.map((event) => event.operationId), log: shown })
   })
 
@@ -1434,6 +1431,17 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (view === undefined) {
       return c.json({ error: 'the principal may not read the instance' }, 403)
     }
+    if (
+      requested !== undefined &&
+      !mayReadStep(auth.principal.id, instance, context, requested, resolver)
+    ) {
+      return c.json(
+        {
+          error: `the form of the step ${requested} is for the people who had that step, or for a holder of instance.read on flow:${instance.flow}`,
+        },
+        403
+      )
+    }
     const stored = await readFlowProjection(pool, instance.flow)
     const step = requested ?? view.status.currentStep ?? view.status.state
     const pdf = renderInstancePdf({
@@ -1447,7 +1455,13 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       names: await displayNames(pool, view),
       // A file travels, so it never holds what only the people who decide may read (VT-8, I8).
       timeline: timeline(
-        log.filter((event) => event.payload.instanceId === instanceId && !isRestricted(event))
+        readableEvents(
+          log.filter((event) => event.payload.instanceId === instanceId && !isRestricted(event)),
+          auth.principal.id,
+          log,
+          context.grants,
+          (recorded) => refreshLive(recorded, resolver, published.definition)
+        )
       ),
     })
     return c.body(new Uint8Array(pdf), 200, {
@@ -1509,7 +1523,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
           isConfigChange(event.type) &&
           (flowOf(event) === instance.flow || event.type === TEAM_CHANGE_TYPE))
     )
-    return c.json(timeline(withoutRestricted(events, auth.principal.id, log, grants)))
+    return c.json(timeline(readableEvents(events, auth.principal.id, log, grants)))
   })
 
   // Issue #269, SE-1, I8, I14: the messages of an instance with their
@@ -1658,7 +1672,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if ('error' in page) return c.json(page, 400)
     // What only the people who decide may read stays out for everybody else (VT-8, I8).
     const log = await readLog(pool)
-    const entries = timelineFor(withoutRestricted(log, auth.principal.id, log, grants), {
+    const entries = timelineFor(readableEvents(log, auth.principal.id, log, grants), {
       ...(flow === undefined ? {} : { flow }),
       ...(type === undefined ? {} : { type }),
       reader: auth.principal.id,

@@ -11,10 +11,10 @@
 // <id> --limit <n>` (S16, DX-3). The function is pure and deterministic (I6).
 
 import { authorize, type Grant } from './authorize.js'
-import { withoutRestricted } from './comments.js'
 import { publishedByHash } from './flow.js'
 import { instanceOf, type ProjectedInstance } from './instances.js'
 import type { ActorId, Event, Log } from './operation.js'
+import { readableEvents } from './readable.js'
 import { refreshLiveTargets } from './resolve.js'
 import type { TargetResolver } from './routing.js'
 import { mayRead } from './status.js'
@@ -41,7 +41,8 @@ export type LogReadOptions = {
  * live targets refreshed through the resolver), a configuration change of a
  * flow is readable with `instance.timeline` on that flow, and any other event
  * is not. The instance filter keeps that instance's events, and the limit
- * keeps the newest ones.
+ * keeps the newest ones. What each event says is what the read of the instance
+ * says (readable.ts, ADR 0021), also to an administrator.
  */
 export function readableLog(log: Log, actor: ActorId, options: LogReadOptions): readonly Event[] {
   const admin = authorize(options.grants, 'org.grants', 'org')
@@ -72,7 +73,7 @@ export function readableLog(log: Log, actor: ActorId, options: LogReadOptions): 
     const instanceId = event.payload.instanceId
     return typeof instanceId === 'string' ? instanceOf(log, instanceId)?.flow : undefined
   }
-  const readableEvents = log.filter((event) => {
+  const allowed = log.filter((event) => {
     if (!flowMatches(event)) return false
     const instanceId = event.payload.instanceId
     if (typeof instanceId === 'string') {
@@ -85,8 +86,8 @@ export function readableLog(log: Log, actor: ActorId, options: LogReadOptions): 
     const flow = flowOf(event)
     return flow !== undefined && authorize(options.grants, 'instance.timeline', `flow:${flow}`)
   })
-  // A comment for the people who decide needs more than the instance (VT-8, ADR 0019).
-  const events = withoutRestricted(readableEvents, actor, log, options.grants, (instance) =>
+  // The values and the comments of an event need more than the instance (ADR 0021).
+  const events = readableEvents(allowed, actor, log, options.grants, (instance) =>
     refreshLive(instance, options.resolve)
   )
   if (options.limit === undefined || options.limit < 0 || options.limit >= events.length)

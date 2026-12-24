@@ -82,9 +82,19 @@ const values = { why: 'train', cost: 40, code: 'T1', secret: 'x', stray: 'y' }
 
 test('VT-9 FM-3 I8 the values are those that the reached steps show', () => {
   const read = (steps: readonly string[], over = {}) =>
-    exportedValues('sam', definition, { ...values, ...over }, new Set(steps))
+    exportedValues(
+      'sam',
+      { definitionVersion: '', assignees: [], connectorCalls: [], values: { ...values, ...over } },
+      {
+        flow: 'trip',
+        definition,
+        log: [],
+        grants: [{ principal: 'sam', scopes: ['instance.read'], resource: 'flow:trip' }],
+      },
+      new Set(steps)
+    )
   expect(read(['request'])).toEqual({ why: 'train', cost: 40 })
   expect(read(['request', 'finance'])).toEqual({ why: 'train', cost: 40, code: 'T1' })
   expect(read(['request'], { why: 'free' }), 'a rule hides the cost').toEqual({ why: 'free' })
-  expect(read([])).toEqual({})
+  expect(read([]), 'the request form is always reached').toEqual(read(['request']))
 })

@@ -12,7 +12,6 @@ import {
   MENTION_EMAIL,
   unseenComments,
   visibleComments,
-  withoutRestricted,
 } from '../engine/comments.js'
 import { parse } from '../engine/definition.js'
 import { createFlow, publish, push } from '../engine/flow.js'
@@ -21,6 +20,7 @@ import { instanceOf } from '../engine/instances.js'
 import { readableLog } from '../engine/logRead.js'
 import type { OperationDeps } from '../engine/operation.js'
 import { outboxOfEvent } from '../engine/outbox.js'
+import { readableEvents } from '../engine/readable.js'
 import { timeline } from '../engine/timeline.js'
 import {
   grantsFor,
@@ -49,7 +49,8 @@ const definition = parse(`{
   "steps": [
     { "key": "request", "targets": [{ "starter": "starter" }],
       "fields": [{ "key": "cost", "control": "money", "label": "Cost" }] },
-    { "key": "advisor", "targets": [{ "user": "user:okafor" }], "outcomes": ["approve", "send_back"] },
+    { "key": "advisor", "targets": [{ "user": "user:okafor" }], "outcomes": ["approve", "send_back"],
+      "fields": [{ "key": "cost", "control": "money", "label": "Cost", "editable": false }] },
     { "key": "registrar", "targets": [{ "user": "user:lee" }], "outcomes": ["approve"] }
   ]
 }
@@ -181,9 +182,7 @@ test('VT-8 I8 a comment for the people who decide is absent for the starter in e
     COMMENT_ADDED
   )
   expect(
-    timeline(withoutRestricted(log, SAM, log, asAdmin)).some(
-      (entry) => entry.audience !== undefined
-    )
+    timeline(readableEvents(log, SAM, log, asAdmin)).some((entry) => entry.audience !== undefined)
   ).toBe(false)
   expect(timeline(log).findLast((entry) => entry.type === COMMENT_ADDED)).toMatchObject({
     comment: 'Is 40 usual for a day out?',

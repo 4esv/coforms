@@ -3,9 +3,11 @@
 // A cell never runs in a spreadsheet: text that starts like a formula gets an
 // apostrophe in front, which a spreadsheet hides and shows as text.
 
-import { type FlowDefinition, fieldsOf, type JsonValue } from './definition.js'
+import type { JsonValue } from './definition.js'
+import type { Instance } from './instance.js'
 import type { ActorId } from './operation.js'
-import { evaluateRules } from './rules.js'
+import type { StatusContext } from './status.js'
+import { fieldsOnSteps, visibleSteps } from './visibility.js'
 
 /** What a spreadsheet reads as the start of a formula, also behind spaces and in the wide forms. */
 const FORMULA = /^\s*[=+\-@＝＋－＠]|^[\t\r]/
@@ -62,30 +64,20 @@ function isList(value: JsonValue): value is readonly JsonValue[] {
 }
 
 /**
- * The values of one submission that a reader may see (FM-3, I8), when they may
- * read the submission at all: what the steps that it reached show them, less
- * the fields that those steps hide. It is the rule of the instance read for
- * each of those steps. A rule that gives no answer shows nothing of its step.
+ * The values of one submission that a reader may see (FM-3, I8, ADR 0021): what
+ * their steps show them, less the steps that the submission never reached. It
+ * reaches the request form always.
  */
 export function exportedValues(
   actor: ActorId,
-  definition: FlowDefinition,
-  values: Readonly<Record<string, JsonValue>>,
+  instance: Instance,
+  context: StatusContext,
   reached: ReadonlySet<string>
 ): Readonly<Record<string, JsonValue>> {
-  const shown: Record<string, JsonValue> = {}
-  for (const step of definition.steps) {
-    if (!reached.has(step.key)) continue
-    let state: ReturnType<typeof evaluateRules>
-    try {
-      state = evaluateRules(step, values, actor)
-    } catch {
-      continue
-    }
-    for (const { key } of fieldsOf(step)) {
-      const field = state.fields[key]
-      if (field?.visible && !field.skipped && key in values) shown[key] = values[key]
-    }
-  }
-  return shown
+  const form = context.definition.steps[0]?.key
+  const steps = visibleSteps(actor, instance, context).filter(
+    (step) => step.key === form || reached.has(step.key)
+  )
+  const shown = fieldsOnSteps(actor, instance, steps)
+  return Object.fromEntries(Object.entries(instance.values ?? {}).filter(([key]) => shown.has(key)))
 }

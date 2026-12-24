@@ -166,6 +166,23 @@ export function visibleNotes(
 }
 
 /**
+ * Whether an actor may read the comment that an event carries (VT-3, I8), so
+ * that the log and the timeline agree with the notes of the read. The comment
+ * of the decision that ended the instance says why it ended, so everyone who
+ * reads the instance reads it, as the ending of the read shows it (ADR 0018).
+ */
+export function readsNoteOf(
+  actor: ActorId,
+  event: Event,
+  context: StatusContext,
+  starter?: ActorId
+): boolean {
+  if (event.payload.result !== undefined) return true
+  const note = readNote(event)
+  return note !== undefined && visibleNotes(actor, [note], context, starter).length > 0
+}
+
+/**
  * The guarded values that one actor may read (VT-4, I8). Each value names the
  * scope and the resource that read it, and the engine authorizes the read
  * exactly as it authorizes a write (AC-1): a value whose scope the actor does

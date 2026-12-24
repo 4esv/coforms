@@ -7,13 +7,14 @@
 //
 // Every read passes the rules below (I8). A comment for "the people who
 // decide" is absent for the starter in the conversation, the timeline, the log,
-// the message list and the realtime channel. The functions are pure (I6).
+// the message list and the realtime channel, and so is a comment about a field
+// for a person whom no step shows that field (ADR 0021). `readable.ts` applies
+// it to the events. The functions are pure (I6).
 
 import { authorize, type Grant } from './authorize.js'
 import { fieldsOf } from './definition.js'
-import { publishedByHash } from './flow.js'
 import type { Instance } from './instance.js'
-import { instanceOf, type ProjectedInstance } from './instances.js'
+import type { ProjectedInstance } from './instances.js'
 import {
   type ActorId,
   createOperation,
@@ -25,6 +26,7 @@ import {
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { mayRead, type StatusContext } from './status.js'
 import { EMAIL_CONNECTOR } from './submission.js'
+import { fieldReader } from './visibility.js'
 
 /** The event type of a comment (VT-8). */
 export const COMMENT_ADDED = 'comment.added@1'
@@ -154,51 +156,37 @@ export function visibleComments(
   context: StatusContext
 ): readonly Comment[] {
   if (!mayRead(actor, instance, context)) return []
+  return readableOf(actor, commentsOf(context.log, instance.instanceId), instance, context)
+}
+
+/**
+ * The comments of one instance that a reader of it may read (I8): not the ones
+ * for the people who decide, unless they are one, and not a thread about a
+ * field that no step shows them (ADR 0021). An author reads their own.
+ */
+export function readableOf(
+  actor: ActorId,
+  comments: readonly Comment[],
+  instance: Instance,
+  context: StatusContext
+): readonly Comment[] {
   const inside = decides(actor, instance, context)
-  return commentsOf(context.log, instance.instanceId).filter(
-    (comment) => comment.audience === 'everyone' || comment.actor === actor || inside
+  const reads = fieldReader(actor, instance, context)
+  const threads = new Map(comments.map((comment) => [comment.id, comment]))
+  const pointsAtHidden = (comment: Comment | undefined): boolean =>
+    comment?.about !== undefined && 'field' in comment.about && !reads(comment.about.field)
+  return comments.filter(
+    (comment) =>
+      comment.actor === actor ||
+      ((comment.audience === 'everyone' || inside) &&
+        !pointsAtHidden(comment) &&
+        !pointsAtHidden(threads.get(comment.replyTo ?? '')))
   )
 }
 
 /** Whether an event is for the people who decide only (I8). */
 export function isRestricted(event: Pick<Event, 'payload'>): boolean {
   return event.payload.audience === 'deciders'
-}
-
-/**
- * The events without the restricted ones that the actor may not read (I8). The
- * timeline, the log, the state and the realtime channel all pass it. The caller
- * has authorized the read of each instance; `log` is the whole log, and
- * `refresh` reads the live targets as the caller's own read does (AS-4).
- */
-export function withoutRestricted(
-  events: readonly Event[],
-  actor: ActorId,
-  log: Log,
-  grants: readonly Grant[],
-  refresh: (instance: ProjectedInstance) => ProjectedInstance = (instance) => instance
-): readonly Event[] {
-  const inside = new Map<string, boolean>()
-  return events.filter((event) => {
-    if (!isRestricted(event) || event.actor === actor) return true
-    const id = String(event.payload.instanceId)
-    const known = inside.get(id)
-    if (known !== undefined) return known
-    const instance = instanceOf(log, id)
-    const published =
-      instance === undefined ? undefined : publishedByHash(log, instance.definitionVersion)
-    const allowed =
-      instance !== undefined &&
-      published !== undefined &&
-      decides(actor, refresh(instance), {
-        flow: instance.flow,
-        definition: published.definition,
-        log,
-        grants,
-      })
-    inside.set(id, allowed)
-    return allowed
-  })
 }
 
 /**
@@ -220,10 +208,8 @@ export function addComment(
   const text = draft.text.trim()
   const wrong = textError(text)
   if (wrong !== undefined) return refused(400, wrong)
-  const answered =
-    draft.replyTo === undefined
-      ? undefined
-      : visibleComments(actor, instance, context).find((entry) => entry.id === draft.replyTo)
+  const shown = draft.replyTo === undefined ? [] : visibleComments(actor, instance, context)
+  const answered = shown.find((entry) => entry.id === draft.replyTo)
   if (draft.replyTo !== undefined && answered === undefined) {
     return refused(400, 'the submission has no comment to answer with that id')
   }
@@ -234,7 +220,9 @@ export function addComment(
   if (audience === 'deciders' && !decides(actor, instance, context)) {
     return refused(403, 'only a person who decides on this submission may write to the others')
   }
-  if (draft.about !== undefined && !exists(draft.about, context)) {
+  const first = shown.find((entry) => entry.id === answered?.replyTo) ?? answered
+  const about = [draft.about, first?.about].filter((entry) => entry !== undefined)
+  if (draft.about !== undefined && !exists(actor, draft.about, instance, context)) {
     return refused(400, 'the form has no such field or step to comment on')
   }
   const mentions = [...new Set(draft.mentions ?? [])].filter((person) => person !== actor)
@@ -242,7 +230,7 @@ export function addComment(
     return refused(400, `a comment may name at most ${MAX_MENTIONS} people`)
   }
   for (const person of mentions) {
-    const reason = mentionRefusal(person, instance, audience, context)
+    const reason = mentionRefusal(person, instance, audience, about, context)
     if (reason !== undefined) return refused(400, reason)
   }
   const id = deps.ids()
@@ -344,6 +332,7 @@ function mentionRefusal(
   person: ActorId,
   instance: ProjectedInstance,
   audience: Audience,
+  about: readonly About[],
   context: CommentContext
 ): string | undefined {
   const grants = context.grantsOf(person)
@@ -353,6 +342,9 @@ function mentionRefusal(
   }
   if (audience === 'deciders' && !decides(person, instance, reader)) {
     return `${person} does not decide on this submission, so a comment for the people who decide cannot name them`
+  }
+  if (!about.every((place) => exists(person, place, instance, reader))) {
+    return `${person} does not see that field, so a comment about it cannot name them`
   }
   return undefined
 }
@@ -365,12 +357,13 @@ function textError(text: string): string | undefined {
   return undefined
 }
 
-/** Whether the form has the field or the step that a comment points at. */
-function exists(about: About, context: StatusContext): boolean {
+/** Whether the form, as an actor has it, holds the field or the step that a comment points at (I8). */
+function exists(actor: ActorId, about: About, instance: Instance, context: StatusContext): boolean {
   const { steps } = context.definition
   return 'step' in about
     ? steps.some((step) => step.key === about.step)
-    : steps.some((step) => fieldsOf(step).some((field) => field.key === about.field))
+    : steps.some((step) => fieldsOf(step).some((field) => field.key === about.field)) &&
+        fieldReader(actor, instance, context)(about.field)
 }
 
 function audienceOf(event: Event): Audience {

@@ -9,9 +9,10 @@
 
 import { expect, test } from 'vitest'
 import { authorize, type Grant } from '../../engine/authorize.js'
-import { visibleComments, withoutRestricted } from '../../engine/comments.js'
+import { visibleComments } from '../../engine/comments.js'
 import { readableLog } from '../../engine/logRead.js'
 import type { ActorId } from '../../engine/operation.js'
+import { readableEvents } from '../../engine/readable.js'
 import {
   COMMENT_ADDED,
   definition,
@@ -140,7 +141,7 @@ function heard(actor: ActorId, admin = false): readonly number[] {
   return [
     visibleComments(actor, tripIn({ applied: new Set(), log }), context).length,
     readableLog(log, actor, { grants }).filter((event) => event.type === COMMENT_ADDED).length,
-    withoutRestricted(comments, actor, log, grants).length,
+    readableEvents(comments, actor, log, grants).length,
   ]
 }
 

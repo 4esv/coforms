@@ -235,17 +235,13 @@ test('#76 FM-3 the read reflects the instance log, and another instance never le
   expect(instance.submitted).toBe(true)
   expect(instance.values).toEqual({ summary: 'first again' })
 
-  // `review` declares no `visible`, so every field of the step is visible. The
-  // starter may read the instance but is not an assignee of `review`, so it
-  // shows no editable field (FM-3).
+  // The starter never had `review`, so they read their own request form while
+  // it is open, and nothing of it is editable (FM-3, ADR 0021).
   const view = readInstance(SAM, instance, context(state, samGrants))
-  expect(view?.visible).toEqual(['summary', 'decision'])
+  expect(view?.visible).toEqual(['summary'])
   expect(view?.editable).toEqual([])
   expect(view?.values).toEqual({ summary: 'first again' })
-  expect(view?.fields).toEqual([
-    { key: 'summary', control: 'text', label: 'Summary' },
-    { key: 'decision', control: 'select', label: 'Decision', options: ['approve', 'reject'] },
-  ])
+  expect(view?.fields).toEqual([{ key: 'summary', control: 'text', label: 'Summary' }])
   expect(view?.outcomes).toEqual(['approve', 'reject'])
 
   // The second instance never saw the first instance's events (I4, I6).
