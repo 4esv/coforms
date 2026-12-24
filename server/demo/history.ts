@@ -349,6 +349,33 @@ const travel: readonly Story[] = [
     ],
   },
   {
+    name: 'how another museum moves its school groups',
+    flow: 'travel',
+    by: 'leilani',
+    at: [7, '09:26'],
+    values: (x) => ({
+      destination: 'Corran Bay Museum of the Sea',
+      purpose: 'Supplier or site visit',
+      leaves: x.date(12),
+      returns: x.date(13),
+      benefit:
+        'They take 2,000 children through in one week with four people. I want to stand at the door for a day and see how.',
+      transport: 184,
+      lodging: 236,
+      total: 512,
+      paid_by: 'Museum card',
+      quote: 'corran-bay-train-and-room.pdf',
+    }),
+    acts: [
+      submit([7, '09:41']),
+      say(
+        'priyanka',
+        [6, '16:20'],
+        'I read it on the bus with a school group. The answer is probably yes. I will do it when I am back at a desk.'
+      ),
+    ],
+  },
+  {
     name: 'model makers meeting',
     flow: 'travel',
     by: 'yusuf',
@@ -938,6 +965,135 @@ const equipment: readonly Story[] = [
 
 const proposals: readonly Story[] = [
   {
+    name: 'a stone from the sky',
+    flow: 'proposal',
+    by: 'yusuf',
+    at: [31, '13:12'],
+    values: (x) => ({
+      title: 'Hold a meteorite',
+      gallery: 'Earth hall',
+      summary:
+        'A piece of iron that fell from the sky, on a chain, at the height of a child. Next to it lies a kitchen weight of the same size. People lift one and then the other.',
+      audience: ['Primary schools', 'Families', 'Adults'],
+      opens_on: x.date(15),
+      floor_area: 4,
+      hands_on: 'yes',
+      hazards:
+        'It weighs 6 kg and can fall on a foot. It holds nickel, and some people react to it.',
+      sketch: 'meteorite-stand.pdf',
+    }),
+    acts: [
+      submit([31, '13:30']),
+      ...decide('marcus', [31, '16:48'], 'approve', () => ({
+        plan_fit: 'Strong',
+        curator_note: 'Hana checked the piece. It has no research value, so it may be touched.',
+      })),
+      ...decide('kofi', [29, '10:09'], 'approve', () => ({
+        safety_controls:
+          'A chain that stops it 20 cm above the floor, a rubber mat, and a line about nickel on the label.',
+        safety_signature: MARKS.kofi,
+      })),
+      ...decide('beatriz', [27, '14:52'], 'approve', () => ({
+        build_cost: 780,
+        yearly_cost: 40,
+        fund: 'Exhibition fund',
+      })),
+      ...committee(
+        ['hana', [27, '16:05'], 'approve', 'I would have asked for this myself.'],
+        ['rosalind', [26, '08:44'], 'approve', 'The cheapest thing we have ever approved.'],
+        ['tomasz', [25, '13:20'], 'approve', 'With the chain, yes.'],
+        ['priyanka', [23, '11:31'], 'approve', 'The guides want it on the first stop of the tour.']
+      ),
+    ],
+  },
+  {
+    name: 'forty years of lost property',
+    flow: 'proposal',
+    by: 'arjun',
+    at: [26, '15:55'],
+    values: (x) => ({
+      title: 'Left behind',
+      gallery: 'Temporary gallery',
+      summary:
+        'What people forgot here in forty years: 212 umbrellas, one wedding shoe, a trumpet. Each has the date and the place where we found it. Whoever knows their own thing may take it home.',
+      audience: ['Families', 'Adults'],
+      opens_on: x.date(25),
+      floor_area: 35,
+      hands_on: 'no',
+      sketch: 'lost-property-shelves.pdf',
+    }),
+    acts: [
+      submit([26, '16:10']),
+      ...decide('marcus', [24, '09:33'], 'approve', () => ({
+        plan_fit: 'Reasonable',
+        curator_note: 'It is not in the plan and I do not care. Everybody I told it to smiled.',
+      })),
+      ...decide('beatriz', [21, '10:20'], 'approve', () => ({
+        build_cost: 1350,
+        yearly_cost: 0,
+        fund: 'Exhibition fund',
+      })),
+      ...committee(
+        ['priyanka', [20, '09:02'], 'approve', 'Arjun should write the labels. Nobody else.'],
+        ['tomasz', [19, '14:36'], 'approve', 'The shelves from the old shop will carry it.'],
+        ['hana', [17, '15:11'], 'approve', 'Leave out anything with a name or an address on it.'],
+        ['rosalind', [16, '09:27'], 'approve', 'Yes. Budget the trumpet as priceless.']
+      ),
+    ],
+  },
+  {
+    name: 'fog in the water lab',
+    flow: 'proposal',
+    by: 'leilani',
+    at: [23, '10:41'],
+    values: (x) => ({
+      title: 'Inside a cloud',
+      gallery: 'Water lab',
+      summary:
+        'A small room full of cold fog. You lose sight of your own hand, and then a fan clears it in ten seconds. A child who stood in it knows what a cloud is.',
+      audience: ['Under fives', 'Primary schools', 'Families'],
+      opens_on: x.date(50),
+      floor_area: 12,
+      hands_on: 'yes',
+      hazards:
+        'A wet floor, people who bump into each other, and fear in a small room without a view.',
+      sketch: 'fog-room-section.pdf',
+    }),
+    acts: [
+      submit([23, '11:02']),
+      ...decide('marcus', [22, '12:18'], 'approve', () => ({
+        plan_fit: 'Strong',
+        curator_note: 'It uses the chiller that we already own and nobody uses.',
+      })),
+      ...decide('tomasz', [18, '16:31'], 'approve', () => ({
+        safety_controls:
+          'Six people at most, a grating instead of a floor, a light strip to the exit and a stop button on both sides.',
+        safety_signature: MARKS.tomasz,
+      })),
+      ...decide('rosalind', [16, '15:07'], 'approve', () => ({
+        build_cost: 9700,
+        yearly_cost: 1800,
+        fund: 'Donor restricted fund',
+      })),
+      ...committee(
+        [
+          'tomasz',
+          [15, '10:14'],
+          'approve',
+          'My conditions are in the check. No room without them.',
+        ],
+        [
+          'priyanka',
+          [14, '13:25'],
+          'approve',
+          'Schools will queue for it, so plan the queue as well.',
+        ],
+        ['rosalind', [13, '09:50'], 'approve', 'The donor asked for something about weather.'],
+        ['hana', [10, '14:03'], 'approve', 'Yes, away from the paper collection. Fog travels.']
+      ),
+    ],
+  },
+  {
     name: 'sound you can see',
     flow: 'proposal',
     by: 'yusuf',
@@ -1239,6 +1395,102 @@ const proposals: readonly Story[] = [
 ]
 
 const purchases: readonly Story[] = [
+  {
+    name: 'the till that loses the date',
+    flow: 'purchase',
+    by: 'owen',
+    at: [30, '08:51'],
+    values: (x) => ({
+      supplier: 'Counter and Coin',
+      supplier_email: 'hello@counter-coin.example.org',
+      lines: [
+        { item: 'Till with card reader', quantity: 2, unit_price: 2480 },
+        { item: 'Move of the old sales records', quantity: 1, unit_price: 420 },
+      ],
+      total: 5380,
+      needed_by: x.date(-16),
+      why: 'Till 2 thinks that it is 1999. Every evening somebody corrects the day by hand.',
+      only_supplier: 'no',
+      quotes: 'tills-three-quotes.pdf',
+    }),
+    acts: [
+      submit([30, '09:07']),
+      ...decide('priyanka', [30, '15:39'], 'approve'),
+      ...decide('beatriz', [28, '11:12'], 'approve', () => ({
+        budget_code: '2200 Visitor services',
+        po_number: 'MSM-2216',
+        finance_note: 'The middle quote, and the only one that moves the old records.',
+      })),
+      ...decide('ingrid', [25, '18:22'], 'approve', () => ({
+        director_note: 'Yes. I have paid with a till receipt from 1999 myself.',
+        director_signature: MARKS.ingrid,
+      })),
+    ],
+  },
+  {
+    name: 'a projector for the lecture theatre',
+    flow: 'purchase',
+    by: 'leilani',
+    at: [24, '14:17'],
+    values: (x) => ({
+      supplier: 'Brightwater Stage and Sound',
+      supplier_email: 'quotes@brightwater-stage.example.org',
+      lines: [
+        { item: 'Laser projector', quantity: 1, unit_price: 6150 },
+        { item: 'Ceiling mount and fitting', quantity: 1, unit_price: 700 },
+      ],
+      total: 6850,
+      needed_by: x.date(5),
+      why: 'The lamp of the old one costs 480 and lasts one term. In the last talk the slides on red algae were brown.',
+      only_supplier: 'no',
+      quotes: 'projector-three-quotes.pdf',
+    }),
+    acts: [
+      submit([24, '14:40']),
+      ...decide('priyanka', [22, '09:16'], 'approve'),
+      ...decide('rosalind', [19, '16:44'], 'approve', () => ({
+        budget_code: '2100 Schools and learning',
+        po_number: 'MSM-2227',
+        finance_note: 'It pays for itself in lamps after four years. I did the sum twice.',
+      })),
+      ...decide('ingrid', [15, '17:35'], 'approve', () => ({
+        director_note: 'Yes. Keep the old one for the school workshops while its last lamp lives.',
+        director_signature: MARKS.ingrid,
+      })),
+    ],
+  },
+  {
+    name: 'glass over the staircase',
+    flow: 'purchase',
+    by: 'tomasz',
+    at: [16, '07:48'],
+    values: (x) => ({
+      supplier: 'Ashdown Roof Glazing',
+      supplier_email: 'office@ashdown-glazing.example.org',
+      lines: [
+        { item: 'Roof light, laminated glass', quantity: 1, unit_price: 8900 },
+        { item: 'Scaffold for three days', quantity: 1, unit_price: 2300 },
+      ],
+      total: 11200,
+      needed_by: x.date(6),
+      why: 'It leaks onto the main staircase when the wind is in the west. We have used the same bucket since August.',
+      only_supplier: 'no',
+      quotes: 'roof-light-three-quotes.pdf',
+    }),
+    acts: [
+      submit([16, '08:02']),
+      ...decide('ingrid', [15, '17:52'], 'approve'),
+      ...decide('beatriz', [13, '10:47'], 'approve', () => ({
+        budget_code: '3100 Building and safety',
+        po_number: 'MSM-2235',
+        finance_note: 'Three quotes. The lowest one had no scaffold in it.',
+      })),
+      ...decide('ingrid', [11, '08:36'], 'approve', () => ({
+        director_note: 'Yes, and please keep the bucket. It belongs in a museum.',
+        director_signature: MARKS.ingrid,
+      })),
+    ],
+  },
   {
     name: 'acrylic for the wave tank',
     flow: 'purchase',
