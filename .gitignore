@@ -157,3 +157,5 @@ vite.config.ts.timestamp-*
 .vitest/
 # Site output
 site/
+# The browser edition (tools/preview/build.mjs)
+preview-site/

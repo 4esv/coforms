@@ -1,0 +1,59 @@
+// The small parts of Node that the server calls at the edges, for the browser
+// edition: the file reads of the migrations and of the version come from the
+// files that the build embeds, a delay is a timer, and what a real installation
+// does over the network (OpenID Connect, HTTP, WebSocket upgrades) is not here.
+
+// @ts-expect-error: the build answers this module (tools/preview/build.mjs)
+import embedded from 'virtual:files'
+
+const files = embedded as Readonly<Record<string, string>>
+
+/** The process that the server modules see. */
+export const process = {
+  env: {} as Record<string, string | undefined>,
+  versions: {},
+  platform: 'browser',
+  stderr: { write: (line: string) => console.debug(line.trimEnd()) },
+  stdout: { write: (line: string) => console.debug(line.trimEnd()) },
+}
+
+// node:fs
+export function existsSync(path: string): boolean {
+  return files[path] !== undefined
+}
+export function readFileSync(path: string): string {
+  const text = files[path.replace(/\/+/g, '/')]
+  if (text === undefined) throw new Error(`preview: no such file: ${path}`)
+  return text
+}
+export function readdirSync(path: string): string[] {
+  const root = path.endsWith('/') ? path : `${path}/`
+  return Object.keys(files)
+    .filter((file) => file.startsWith(root))
+    .map((file) => file.slice(root.length))
+}
+
+// node:url and node:path
+export function fileURLToPath(url: string | URL): string {
+  return new URL(url).pathname
+}
+export function dirname(path: string): string {
+  return path.slice(0, path.lastIndexOf('/')) || '/'
+}
+export function join(...parts: string[]): string {
+  return parts.join('/').replace(/\/+/g, '/')
+}
+
+// node:timers/promises
+export function setTimeout(ms: number): Promise<void> {
+  return new Promise((resolve) => globalThis.setTimeout(resolve, ms))
+}
+
+/** What has no place in a page says so when it is called. */
+export function unavailable(): never {
+  throw new Error('preview: this call needs a server')
+}
+export { unavailable as chmodSync, unavailable as mkdirSync, unavailable as writeFileSync }
+
+/** `static.ts`: the page brings the interface itself. */
+export function mountInterface(): void {}
