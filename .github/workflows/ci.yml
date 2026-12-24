@@ -1,4 +1,4 @@
-name: CI
+name: CI trial
 
 # The complete local check on every pull request, and the two rules of
 # MVP.md section 4 and 9.5. `main` accepts pull requests only (MVP.md 11.5).
@@ -8,9 +8,7 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-  pull_request:
+    branches: [shots-p-ci]
 
 permissions:
   contents: read
