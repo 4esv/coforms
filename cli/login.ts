@@ -115,7 +115,11 @@ export function normalizeServer(server: string): string {
 export async function cliAuth(server: string, fetchImpl: typeof fetch): Promise<CliAuth> {
   const response = await fetchImpl(`${normalizeServer(server)}/api/v1/auth/cli`)
   if (!response.ok) {
-    throw new Error(`login: ${server} did not describe its sign-in (HTTP ${response.status})`)
+    // A demo server has no device sign-in and says what to run instead (ID-7).
+    const reason = await errorOf(response)
+    throw new Error(
+      `login: ${server} did not describe its sign-in (${reason ?? `HTTP ${response.status}`})`
+    )
   }
   const body = (await response.json()) as Partial<CliAuth>
   if (
@@ -129,6 +133,53 @@ export async function cliAuth(server: string, fetchImpl: typeof fetch): Promise<
     clientId: body.clientId,
     deviceAuthorizationEndpoint: body.deviceAuthorizationEndpoint,
     tokenEndpoint: body.tokenEndpoint,
+  }
+}
+
+/** The reason in an error answer of the CoForms server, when it has one. */
+async function errorOf(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => ({}))) as { readonly error?: unknown }
+  return typeof body?.error === 'string' ? body.error : undefined
+}
+
+/**
+ * Sign in to a demo server as one of its people (ID-7, ADR 0016), by full
+ * name, address or id. The session cookie is the credential: it has no
+ * refresh, so an expired one asks for a new sign-in.
+ */
+export async function demoLogin(
+  options: Sources & {
+    readonly server: string
+    readonly person: string
+    readonly key?: string
+  }
+): Promise<Credential> {
+  const response = await options.fetch(`${normalizeServer(options.server)}/api/v1/auth/demo`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      principal: options.person,
+      ...(options.key === undefined ? {} : { key: options.key }),
+    }),
+  })
+  if (!response.ok) {
+    const reason = await errorOf(response)
+    if (response.status === 404 && (reason === undefined || reason === 'not found')) {
+      throw new Error(
+        `login: ${options.server} is not a demo server; run coforms login without --as`
+      )
+    }
+    throw new Error(`login: the sign-in was refused (${reason ?? `HTTP ${response.status}`})`)
+  }
+  const session = (await response.json()) as { readonly expiresAt?: number }
+  const cookie = response.headers.getSetCookie()[0]?.split(';')[0] ?? ''
+  const accessToken = cookie.slice(cookie.indexOf('=') + 1)
+  if (accessToken === '') throw new Error('login: the server opened no session')
+  return {
+    accessToken,
+    expiresAt: session.expiresAt ?? options.now(),
+    tokenEndpoint: '',
+    clientId: '',
   }
 }
 
