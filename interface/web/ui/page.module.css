@@ -85,8 +85,9 @@
 
 .sectionHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--spacing-3);
+  gap: 0 var(--spacing-3);
 }
 
 .empty {
