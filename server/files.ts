@@ -32,7 +32,7 @@ export function postgresFiles(pool: Pool): FileStore {
     put: async (client, id, bytes) => {
       await client.query('insert into file_contents (id, bytes) values ($1, $2)', [
         id,
-        Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        Buffer.from(bytes),
       ])
     },
     get: async (id) => {

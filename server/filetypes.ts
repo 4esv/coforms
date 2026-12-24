@@ -98,7 +98,8 @@ function contentIs(type: string, bytes: Uint8Array): boolean {
         : type.includes('spreadsheet')
           ? 'xl/'
           : 'ppt/'
-      const names = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      // The names of the parts stand in the file as they are, whatever is packed behind them.
+      const names = new TextDecoder('latin1').decode(bytes)
       return names.includes('[Content_Types].xml') && names.includes(folder)
     }
   }
