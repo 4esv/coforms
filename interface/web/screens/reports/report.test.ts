@@ -63,12 +63,12 @@ describe('the period of a report', () => {
 
 describe('the comparison', () => {
   it('says how many more or fewer, and nothing about nothing', () => {
-    expect(countChange(4, 13)).toBe('9 fewer')
-    expect(countChange(13, 4)).toBe('9 more')
-    expect(countChange(4, 4)).toBe('the same')
-    expect(timeChange(2 * DAY, DAY)).toBe('1 d longer')
-    expect(timeChange(5 * DAY + 60_000 * 20, 5 * DAY)).toBe('the same')
-    expect(shareChange(0.31, 0.32)).toBe('1 point lower')
+    expect(countChange(4, 13)).toBe('9 fewer than before (13)')
+    expect(countChange(13, 4)).toBe('9 more than before (4)')
+    expect(countChange(4, 4)).toBe('the same as before')
+    expect(timeChange(2 * DAY, DAY)).toBe('1 d longer than before')
+    expect(timeChange(5 * DAY + 60_000 * 20, 5 * DAY)).toBe('the same as before')
+    expect(shareChange(0.31, 0.32)).toBe('1 point lower than before')
   })
   it('knows when the period before has no or not all of its requests', () => {
     const before = { from: at('2026-06-28'), to: at('2026-09-26') }

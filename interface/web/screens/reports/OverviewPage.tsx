@@ -7,7 +7,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { Selector } from '@astryxdesign/core/Selector'
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { weekLabel } from '../../../app/performance.js'
 import type { Submission } from '../../../client/client.js'
 import { MOST_REQUESTS, type Overview, useOpenOf, useOverview } from '../../data/reports.js'
@@ -187,8 +187,7 @@ function Report(props: {
   const medianBefore = data.cut ? undefined : medianOf(doneBefore.map(tookMs))
   const first = firstRequest(forms, before)
   const gap = noCompare(before, first)
-  const than = (words: string): string | undefined =>
-    gap === 'none' ? undefined : `${words} than before`.replace('the same than', 'the same as')
+  const against = (words: string): string | undefined => (gap === 'none' ? undefined : words)
   const late = lateShare(steps)
   const lateBefore = lateShare(
     steps.flatMap((row) => (row.before === undefined ? [] : [{ ...row, step: row.before }]))
@@ -212,13 +211,13 @@ function Report(props: {
       key: 'submitted',
       label: 'Submitted',
       value: <Opens count={sum('started')} show="submitted" label="requests submitted" />,
-      note: than(countChange(sum('started'), sum('started', 'before'))),
+      note: against(countChange(sum('started'), sum('started', 'before'))),
     },
     {
       key: 'finished',
       label: 'Finished',
       value: <Opens count={sum('finished')} show="finished" label="requests finished" />,
-      note: than(countChange(sum('finished'), sum('finished', 'before'))),
+      note: against(countChange(sum('finished'), sum('finished', 'before'))),
     },
     {
       key: 'median',
@@ -229,7 +228,7 @@ function Report(props: {
           ? 'Too few for a median'
           : medianBefore === undefined
             ? undefined
-            : than(timeChange(medianMs, medianBefore)),
+            : against(timeChange(medianMs, medianBefore)),
     },
     {
       key: 'on-time',
@@ -238,7 +237,7 @@ function Report(props: {
       note:
         late === undefined || lateBefore === undefined
           ? undefined
-          : than(shareChange(1 - late, 1 - lateBefore)),
+          : against(shareChange(1 - late, 1 - lateBefore)),
     },
   ]
   return (
@@ -344,7 +343,7 @@ const FORM_COLUMNS: readonly NumberColumn<FormRow>[] = [
   {
     key: 'overdue',
     label: 'Overdue',
-    width: 92,
+    width: 100,
     by: (row) => row.overdue,
     cell: (row) => (
       <Opens
@@ -371,7 +370,7 @@ const FORM_COLUMNS: readonly NumberColumn<FormRow>[] = [
   {
     key: 'submitted',
     label: 'Submitted',
-    width: 104,
+    width: 112,
     by: (row) => row.submitted,
     cell: (row) => (
       <Opens
@@ -397,14 +396,14 @@ const FORM_COLUMNS: readonly NumberColumn<FormRow>[] = [
   {
     key: 'median',
     label: 'Median time',
-    width: 116,
+    width: 128,
     by: (row) => row.medianMs,
     cell: (row) => <Took ms={row.medianMs} />,
   },
   {
     key: 'slowest',
     label: 'Slowest tenth',
-    width: 124,
+    width: 138,
     by: (row) => row.slowestMs,
     cell: (row) => <Took ms={row.slowestMs} />,
   },
@@ -471,7 +470,7 @@ function LateNow({ steps }: { readonly steps: readonly StepRow[] }): ReactNode {
           {
             key: 'overdue',
             label: 'Overdue',
-            width: 92,
+            width: 100,
             by: (row) => row.step.overdue,
             cell: (row) => <OverdueAt row={row} />,
           },
@@ -556,14 +555,14 @@ function SlowSteps({ steps }: { readonly steps: readonly StepRow[] }): ReactNode
             {
               key: 'waiting',
               label: 'Of it waiting',
-              width: 124,
+              width: 134,
               by: (row) => row.step.waiting.medianMs,
               cell: (row) => <Took ms={row.step.waiting.medianMs} />,
             },
             {
               key: 'before',
               label: 'Period before',
-              width: 124,
+              width: 134,
               by: (row) => row.before?.time.medianMs,
               cell: (row) => <Took ms={row.before?.time.medianMs} />,
             },
@@ -591,7 +590,7 @@ interface WorkRow {
   readonly forms: number
 }
 
-/** Who has how much open now, in the order of the names. It knows no speed. */
+/** Who has how much open now, the most first. It knows no speed (VT-9). */
 export function workRows(forms: Overview['forms']): readonly WorkRow[] {
   const people = new Map<string, { name: string; holds: number; mayTake: number; forms: number }>()
   for (const person of forms.flatMap((form) => form.now.people)) {
@@ -608,13 +607,23 @@ export function workRows(forms: Overview['forms']): readonly WorkRow[] {
   }
   return [...people]
     .map(([id, held]) => ({ id, ...held }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort(
+      (a, b) =>
+        b.holds + b.mayTake - (a.holds + a.mayTake) ||
+        b.holds - a.holds ||
+        a.name.localeCompare(b.name)
+    )
 }
+
+/** How many people show at first. */
+const FIRST = 10
 
 export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): ReactNode {
   const rows = useMemo(() => workRows(data.forms), [data.forms])
+  const [all, setAll] = useState(false)
   if (rows.length === 0) return null
   const several = data.forms.length > 1
+  const shown = all ? rows : rows.slice(0, FIRST)
   return (
     <section className={css.section} aria-label="Open work">
       <div className={css.sectionHead}>
@@ -623,7 +632,8 @@ export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): 
       </div>
       <NumbersTable
         label="Open work now"
-        rows={rows}
+        narrow
+        rows={shown}
         rowKey={(row) => row.id}
         phoneFirst="all"
         columns={[
@@ -670,6 +680,16 @@ export function OpenWork({ data }: { readonly data: Pick<Overview, 'forms'> }): 
             : []),
         ]}
       />
+      {rows.length <= FIRST ? null : (
+        <div>
+          <Button
+            label={all ? 'Show fewer' : `Show all ${rows.length} people`}
+            size="sm"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+          />
+        </div>
+      )}
     </section>
   )
 }

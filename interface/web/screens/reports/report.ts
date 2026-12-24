@@ -7,6 +7,7 @@ import type { FormReport, Period, StepFacts } from '../../data/reports.js'
 import { count, dateLocale, duration, humanize, outcomePast } from '../../lib/words.js'
 
 export const DAY = 86_400_000
+const HOUR = 3_600_000
 
 /** From this many values on, a median says something (engine/performance.ts). */
 export const FEWEST = 5
@@ -145,25 +146,26 @@ export function firstRequest(forms: readonly FormReport[], before: Period): numb
 const hasAny = (read: FormReport['now']): boolean =>
   read.totals.started + read.totals.finished + read.totals.withdrawn + read.totals.cancelled > 0
 
-/** "9 fewer", "12 more", "the same". */
+/** "9 fewer than before (13)", "the same as before". */
 export const countChange = (now: number, before: number): string =>
   now === before
-    ? 'the same'
-    : `${Math.abs(now - before).toLocaleString()} ${now > before ? 'more' : 'fewer'}`
+    ? 'the same as before'
+    : `${Math.abs(now - before).toLocaleString()} ${now > before ? 'more' : 'fewer'} than before (${before.toLocaleString()})`
 
-/** "1 d 4 h longer". */
+/** "1 d 4 h longer than before". From an hour on, whole hours say enough. */
 export function timeChange(now: number, before: number): string {
   const apart = Math.abs(now - before)
   // Less than an hour in a time of days is no change that anybody notices.
-  if (apart < 60_000 || (apart < 3_600_000 && before > DAY)) return 'the same'
-  return `${duration(apart)} ${now > before ? 'longer' : 'shorter'}`
+  if (apart < 60_000 || (apart < HOUR && before > DAY)) return 'the same as before'
+  const about = apart < HOUR ? apart : Math.round(apart / HOUR) * HOUR
+  return `${duration(about)} ${now > before ? 'longer' : 'shorter'} than before`
 }
 
-/** "3 points higher", for two shares. */
+/** "3 points higher than before", for two shares. */
 export function shareChange(now: number, before: number): string {
   const points = Math.round(now * 100) - Math.round(before * 100)
-  if (points === 0) return 'the same'
-  return `${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'} ${points > 0 ? 'higher' : 'lower'}`
+  if (points === 0) return 'the same as before'
+  return `${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'} ${points > 0 ? 'higher' : 'lower'} than before`
 }
 
 export const percent = (share: number): string => `${Math.round(share * 100)}%`
@@ -343,7 +345,6 @@ export function weeksOf(forms: readonly FormReport[]): readonly Week[] {
   return all
 }
 
-const HOUR = 3_600_000
 const WIDTHS = [HOUR, 2 * HOUR, 4 * HOUR, 12 * HOUR, DAY, 2 * DAY, 4 * DAY, 7 * DAY, 14 * DAY]
 
 export interface Bin {

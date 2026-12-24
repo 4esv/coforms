@@ -4,7 +4,12 @@
 
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Selector } from '@astryxdesign/core/Selector'
-import { Table, type TableColumn, useTableSortable } from '@astryxdesign/core/Table'
+import {
+  Table,
+  type TableColumn,
+  type TablePlugin,
+  useTableSortable,
+} from '@astryxdesign/core/Table'
 import { type ReactNode, useMemo, useState } from 'react'
 import { pixel, proportional, usePhone } from '../../ui/table.js'
 import css from './reports.module.css'
@@ -32,6 +37,8 @@ export function NumbersTable<T extends object>(props: {
   readonly phoneFirst: string
   /** Under the name, on a phone. */
   readonly phoneDetail?: (row: T) => ReactNode
+  /** Few and short columns: the table does not take the whole width. */
+  readonly narrow?: boolean
   readonly sort?: { readonly key: string; readonly descending: boolean }
 }): ReactNode {
   const { rows, columns, rowKey } = props
@@ -71,13 +78,28 @@ export function NumbersTable<T extends object>(props: {
       })
     },
   })
+  // The arrow of an order stands before the heading of a number, so the
+  // heading ends where its numbers end.
+  const ends = useMemo<TablePlugin<Row<T>>>(
+    () => ({
+      transformHeaderCell: (cell, column) => ({
+        ...cell,
+        htmlProps: {
+          ...cell.htmlProps,
+          ...({ 'data-end': column.align === 'end' ? '' : undefined } as object),
+        },
+      }),
+    }),
+    []
+  )
   const [name, ...figures] = columns
   if (phone) {
     const shown = figures.find((column) => column.key === figure) ?? figures[0]
     return (
       <div className={css.phoneNumbers}>
         <Selector
-          label="Figure"
+          label={`Figure of ${props.label}`}
+          isLabelHidden
           value={shown?.key ?? ''}
           onChange={(value: string | null) => {
             if (value === null) return
@@ -87,7 +109,12 @@ export function NumbersTable<T extends object>(props: {
           }}
           options={figures.map((column) => ({ value: column.key, label: column.label }))}
         />
-        <List hasDividers density="balanced" aria-label={`${props.label}, ${shown?.label}`}>
+        <List
+          hasDividers
+          edge="flush"
+          density="balanced"
+          aria-label={`${props.label}, ${shown?.label}`}
+        >
           {sorted.map((row) => (
             <ListItem
               key={rowKey(row)}
@@ -110,7 +137,7 @@ export function NumbersTable<T extends object>(props: {
     renderCell: (row: T) => column.cell(row),
   }))
   return (
-    <div className={css.table}>
+    <div className={props.narrow === true ? `${css.table} ${css.narrow}` : css.table}>
       <Table
         data={sorted}
         columns={shape}
@@ -119,7 +146,7 @@ export function NumbersTable<T extends object>(props: {
         textOverflow="truncate"
         hasHover
         aria-label={props.label}
-        plugins={{ sortable }}
+        plugins={{ sortable, ends }}
       />
     </div>
   )

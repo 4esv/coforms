@@ -211,6 +211,9 @@ export function apart(places: readonly number[], gap: number): readonly number[]
     above.y = middle - gap / 2
     here.y = middle + gap / 2
   }
+  // Two labels that were pushed under the last line of the chart move up together.
+  const low = Math.max(0, (order.at(-1)?.y ?? 0) - Math.max(...places))
+  for (const each of order) each.y -= low
   const out: number[] = []
   for (const { y, at } of order) out[at] = y
   return out

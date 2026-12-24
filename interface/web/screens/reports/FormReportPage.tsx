@@ -25,6 +25,7 @@ import { LineChart } from '../../ui/charts/LineChart.js'
 import { DownloadIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, Page, PageHeader, useSlow } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
+import { usePhone } from '../../ui/table.js'
 import { type NumberColumn, NumbersTable } from './NumbersTable.js'
 import { OpenAt, OpenWork, OverdueAt, PersonSheet } from './OverviewPage.js'
 import { Behind, type Figure, Figures, Opens, PeriodFilter, ReportSkeleton, Took } from './parts.js'
@@ -71,6 +72,7 @@ export default function FormReportPage({ params }: ScreenProps): ReactNode {
   useLive({ flow: slug }, () => invalidate('reports', 'form', slug))
   const slow = useSlow(read.loading)
   const forms = useForms()
+  const phone = usePhone()
   const { data } = read
   const title =
     data?.title ?? forms.data?.find((form) => form.slug === slug)?.title ?? humanize(slug)
@@ -79,18 +81,13 @@ export default function FormReportPage({ params }: ScreenProps): ReactNode {
       header={
         <PageHeader
           title={title}
-          description={
-            <>
-              <Link href={`${to.reports()}${keep(search)}`}>Reports</Link>
-              {' / '}
-              {title}
-            </>
-          }
+          description={<Link href={`${to.reports()}${keep(search)}`}>All reports</Link>}
           actions={
             data === undefined ? null : (
               <>
                 <Button
                   label="Export CSV"
+                  isIconOnly={phone}
                   size="sm"
                   icon={<Icon icon={DownloadIcon} size="sm" />}
                   href={exportFlowUrl(
@@ -101,7 +98,9 @@ export default function FormReportPage({ params }: ScreenProps): ReactNode {
                   )}
                   {...{ download: '', 'data-export': '' }}
                 />
-                <Button label="Open requests" size="sm" href={to.requests({ form: slug })} />
+                {phone ? null : (
+                  <Button label="Open requests" size="sm" href={to.requests({ form: slug })} />
+                )}
               </>
             )
           }
@@ -184,10 +183,8 @@ function Report(props: {
   const first = firstRequest([data], before)
   const gap = noCompare(before, first)
   const old = data.before.totals
-  const than = (words: string | undefined): string | undefined =>
-    gap === 'none' || words === undefined
-      ? undefined
-      : `${words} than before`.replace('the same than', 'the same as')
+  const against = (words: string | undefined): string | undefined =>
+    gap === 'none' ? undefined : words
   const overdue = steps.reduce((sum, row) => sum + row.step.overdue, 0)
   const returned = done.filter(wasReturned).length
   const rejected = done.filter(wasRejected).length
@@ -197,7 +194,7 @@ function Report(props: {
     if (share === undefined) return `of ${count(whole, 'finished request')}`
     return shareOld === undefined
       ? `${part} of ${whole} finished`
-      : `${part} of ${whole} finished, ${shareChange(share, shareOld)}`
+      : `${part} of ${whole}, ${shareChange(share, shareOld)}`
   }
   const late = [lateHereLine(steps), lateStepLine(steps)].filter((line) => line !== undefined)
   const { endToEnd } = totals
@@ -226,13 +223,13 @@ function Report(props: {
       key: 'submitted',
       label: 'Submitted',
       value: <Opens count={totals.started} show="submitted" label="requests submitted" />,
-      note: than(countChange(totals.started, old.started)),
+      note: against(countChange(totals.started, old.started)),
     },
     {
       key: 'finished',
       label: 'Finished',
       value: <Opens count={totals.finished} show="finished" label="requests finished" />,
-      note: than(countChange(totals.finished, old.finished)),
+      note: against(countChange(totals.finished, old.finished)),
     },
     {
       key: 'median',
@@ -243,7 +240,7 @@ function Report(props: {
           ? 'Too few for a median'
           : old.endToEnd.medianMs === undefined
             ? undefined
-            : than(timeChange(endToEnd.medianMs, old.endToEnd.medianMs)),
+            : against(timeChange(endToEnd.medianMs, old.endToEnd.medianMs)),
     },
     {
       key: 'returned',
@@ -324,7 +321,11 @@ function ShareOpens(props: {
   const query = new URLSearchParams(search)
   query.set('show', props.show)
   return (
-    <Link href={`?${query}`} aria-label={`${percent(share)}, ${props.part} ${props.label}`}>
+    <Link
+      type="inherit"
+      href={`?${query}`}
+      aria-label={`${percent(share)}, ${props.part} ${props.label}`}
+    >
       {percent(share)}
     </Link>
   )
@@ -384,11 +385,7 @@ function StepTimes({ steps }: { readonly steps: readonly StepRow[] }): ReactNode
             ...(time.medianMs === undefined || row.before?.time.medianMs === undefined
               ? {}
               : {
-                  note: `${timeChange(time.medianMs, row.before.time.medianMs)} ${
-                    timeChange(time.medianMs, row.before.time.medianMs) === 'the same'
-                      ? 'as before'
-                      : 'than before'
-                  }`,
+                  note: timeChange(time.medianMs, row.before.time.medianMs),
                 }),
           }
         })}
@@ -417,7 +414,7 @@ const STEP_COLUMNS: readonly NumberColumn<StepRow>[] = [
   {
     key: 'overdue',
     label: 'Overdue',
-    width: 90,
+    width: 100,
     by: (row) => row.step.overdue,
     cell: (row) => <OverdueAt row={row} />,
   },
@@ -431,42 +428,42 @@ const STEP_COLUMNS: readonly NumberColumn<StepRow>[] = [
   {
     key: 'passes',
     label: 'Decided',
-    width: 88,
+    width: 100,
     by: (row) => row.step.passes,
     cell: (row) => number(row.step.passes),
   },
   {
     key: 'late',
     label: 'After due',
-    width: 96,
+    width: 110,
     by: (row) => row.step.late,
     cell: (row) => (row.timed ? number(row.step.late) : <Took ms={undefined} few="No due time" />),
   },
   {
     key: 'median',
     label: 'Median time',
-    width: 114,
+    width: 128,
     by: (row) => row.step.time.medianMs,
     cell: (row) => <Took ms={row.step.time.medianMs} />,
   },
   {
     key: 'slowest',
     label: 'Slowest tenth',
-    width: 122,
+    width: 138,
     by: (row) => row.step.time.slowestTenthMs,
     cell: (row) => <Took ms={row.step.time.slowestTenthMs} />,
   },
   {
     key: 'returned',
     label: 'Returned',
-    width: 96,
+    width: 106,
     by: (row) => row.step.sentBack,
     cell: (row) => number(row.step.sentBack),
   },
   {
     key: 'takeovers',
     label: 'Taken over',
-    width: 104,
+    width: 116,
     by: (row) => row.step.takeovers,
     cell: (row) => number(row.step.takeovers),
   },
@@ -550,7 +547,8 @@ function Durations(props: {
   const bins = binsOf(done)
   const whole = bins.at(-1)?.to ?? 1
   const medianMs = medianOf(done.map(tookMs)) ?? 0
-  const { period } = chosen
+  // The picture starts with the first request, not with months that have none.
+  const period = { from: data.now.from, to: chosen.period.to }
   const place = (at: number): number => (at - period.from) / (period.to - period.from)
   const inOrder = [...done].sort((a, b) => (a.doneAt ?? 0) - (b.doneAt ?? 0))
   const dots: readonly Dot[] = inOrder.map((row) => ({
@@ -591,7 +589,7 @@ function Durations(props: {
       </ChartFrame>
       <ChartFrame
         title="Trend"
-        note="Each dot is a finished request, each line the median of a month"
+        note="Each dot is a finished request, each line the median of a month with five or more"
         name="trend"
         table={{
           columns: ['Month', 'Finished', 'Median time'],
@@ -787,7 +785,7 @@ function Versions(props: { readonly data: OneForm; readonly chosen: Chosen }): R
 
 const versionChange = (now: number, before: number): string => {
   const words = timeChange(now, before)
-  return words === 'the same' ? 'as long as on' : `${words} than on`
+  return words.startsWith('the same') ? 'as long as on' : words.replace('before', 'on')
 }
 
 /* ---- The requests behind a number ----------------------------------------------------------- */

@@ -15,6 +15,7 @@ import { count, duration, statusOf } from '../../lib/words.js'
 import { SideSheet } from '../../ui/dialogs.js'
 import { EmptyState, TextSkeleton } from '../../ui/page.js'
 import { Due, None, StatusText, useNow, When } from '../../ui/status.js'
+import { usePhone } from '../../ui/table.js'
 import { type Chosen, DAY, dayText, isOpen, PERIODS, periodWords, tookMs } from './report.js'
 import css from './reports.module.css'
 
@@ -115,6 +116,7 @@ export function Opens(props: {
   if (props.show !== undefined) query.set('show', props.show)
   return (
     <Link
+      type="inherit"
       href={props.href ?? `?${query}`}
       aria-label={`${text} ${props.label}`}
       className={`${css.opens} tnum`}
@@ -136,10 +138,12 @@ export function Behind(props: {
 }): ReactNode {
   const [, change] = useSearch()
   const [most, setMost] = useState(50)
+  const phone = usePhone()
   const { rows } = props
   return (
     <SideSheet open title={props.title} width={520} onClose={() => change({ show: null })}>
       <div className={css.behind} data-behind={rows?.length}>
+        {phone ? <h2 className={css.sheetTitle}>{props.title}</h2> : null}
         {props.about === undefined ? null : <p className={css.quiet}>{props.about}</p>}
         {rows === undefined ? (
           <TextSkeleton lines={8} />
@@ -156,7 +160,7 @@ export function Behind(props: {
                 </>
               )}
             </p>
-            <List hasDividers density="compact" aria-label={props.title}>
+            <List hasDividers edge="flush" density="compact" aria-label={props.title}>
               {rows.slice(0, most).map((row) => (
                 <ListItem
                   key={row.id}

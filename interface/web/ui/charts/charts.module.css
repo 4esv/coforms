@@ -17,7 +17,7 @@
 
 .title {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: var(--text-heading-2-size);
   font-weight: var(--font-weight-semibold);
   line-height: 1.4;
 }
@@ -253,13 +253,13 @@
 
 .bars {
   --name: minmax(120px, 220px);
-  --value: 150px;
+  --value: 230px;
   display: grid;
   gap: var(--spacing-3);
 }
 
 .bars[data-wide] {
-  --value: minmax(200px, 360px);
+  --value: minmax(200px, 400px);
 }
 
 .barKey {

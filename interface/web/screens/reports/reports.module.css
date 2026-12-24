@@ -27,7 +27,7 @@
 .lead {
   display: grid;
   gap: var(--spacing-1);
-  max-inline-size: 78ch;
+  max-inline-size: 96ch;
 }
 
 .finding {
@@ -65,13 +65,14 @@
 .value {
   margin: 0;
   font-size: 20px;
+  letter-spacing: -0.01em;
   font-weight: var(--font-weight-semibold);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
 .value a {
-  font: inherit;
+  font-weight: inherit;
 }
 
 .value[data-late],
@@ -108,7 +109,7 @@
 
 .section h2 {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: var(--text-heading-2-size);
   font-weight: var(--font-weight-semibold);
   line-height: 1.4;
 }
@@ -132,6 +133,22 @@
 .table :global(th:first-child),
 .table :global(td:first-child) {
   padding-inline-start: 0;
+}
+
+/* The heading of a number ends where the numbers end. */
+.table :global(th[data-end] > div) {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+
+.narrow {
+  max-inline-size: 720px;
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: var(--text-heading-2-size);
+  font-weight: var(--font-weight-semibold);
 }
 
 .table :global(th:last-child),
@@ -162,6 +179,7 @@
 
 .behind {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-3);
   padding-block-start: var(--spacing-2);
 }
