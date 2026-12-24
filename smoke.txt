@@ -1,0 +1,4 @@
+smoke -> 0 in 161152 ms
+coforms: serving http://127.0.0.1:37717 on 127.0.0.1:37717
+coforms: this is a demo; anyone who can reach it can act as anyone (set COFORMS_DEMO_KEY to ask for a key)
+126 pages, 0 faults

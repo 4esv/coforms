@@ -1,0 +1,20 @@
+journeys -> 0 in 145331 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-journey-purchase.test.ts (2 tests) 55635ms
+   ✓ S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order 30401ms
+   ✓ S18 WF-2 a refusal says why to the person who asked 11336ms
+ ✓  integration  integration/web-journey-people.test.ts (2 tests) 33596ms
+   ✓ S17 AS-7 A4 a committee decides at the same moment, and the late vote is told so 5010ms
+   ✓ ID-5 WF-5 a manager leaves, and the work goes to the next one 14612ms
+ ✓  integration  integration/web-journey-phone.test.ts (1 test) 26553ms
+   ✓ S07 S09 I2 two approvals on a phone survive a connection that drops 16920ms
+ ✓  integration  integration/web-journey-form.test.ts (1 test) 27473ms
+   ✓ S04 FM-5 two people change a form together, and an open request keeps its route 17851ms
+
+ Test Files  4 passed (4)
+      Tests  6 passed (6)
+   Start at  20:36:14
+   Duration  144.82s (tests 99%, import 1%)
+

@@ -1,0 +1,67 @@
+web -> 1 in 88488 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ❯  integration  integration/deprovision.test.ts (4 tests | 4 failed) 13ms
+   × #267 S08 AS-1 manager-of:starter resolves to the manager the directory names, who claims the task 9ms
+   × #267 ID-5 an administrator deprovisions the manager: the account is disabled, the task returns to the pool with the reason, and the log records it 0ms
+   × #267 S08 I10 a later submit that names the deprovisioned manager routes to Unroutable and alerts the owner 0ms
+   × #267 ID-5 the scheduled synchronization deprovisions a user the directory disabled and provisions them once enabled again 0ms
+ ✓  integration  integration/web-request.test.ts (9 tests) 31177ms
+   ✓ S09 S14 VT-2 AS-2 the advisor reads where a request stands, claims it and approves it 2869ms
+   ✓ S11 WF-3 VT-3 I8 the advisor returns a request with a reason, and loses the draft it becomes 6592ms
+   ✓ S13 WF-4 WF-5 AC-5 the requester withdraws, the reader cancels, and each takes it back 5109ms
+   ✓ S10 AS-3 WF-5 a colleague takes over after the idle time, not before, and the first holder reads why 3508ms
+   ✓ S16 WF-5 I4 an approval is undone with a reason, and the history keeps both 3054ms
+   ✓ S15 VT-5 I4 I8 the audit log is the log of the request in order, and the changes of the form need their scope 1453ms
+   ✓ RT-1 RT-2 A4 two people look at one request: each sees the other, and a claim shows at once 2635ms
+   ✓ I5 A4 a decision on an old view is refused beside the button, and the comment stays 1509ms
+   ✓ OU-1 the request offers its PDF, which the reader may read 895ms
+ ✓  integration  integration/web-requests.test.ts (9 tests) 47109ms
+   ✓ VT-7 A9 the list shows what the API answers, in its order, and a filter is an address 7435ms
+   ✓ VT-7 a person chooses columns and keeps a set of filters as a view 4628ms
+   ✓ VT-7 I8 a person sees their own requests and no others 3452ms
+   ✓ AS-2 one press approves several requests 2186ms
+   ✓ A9 FM-4 a request that needs answers is not approved from the list, and the menu says why 1866ms
+   ✓ AS-7 WF-1 a committee decides together: the bar counts, and a second vote is not offered 1567ms
+   ✓ VT-8 I8 people talk on a request, and the requester does not read the private part 3065ms
+   ✓ RT-4 S07 the list opens without a connection, says so, and comes back 7158ms
+   ✓ VT-7 on a phone the same requests are a list, and a decision stands at the thumb 1674ms
+ ✓  integration  integration/web-inbox.test.ts (3 tests) 7978ms
+   ✓ VT-1 AS-2 S09 a task goes from Available to Assigned to me, and leaves with the decision 1960ms
+   ✓ S16 WF-5 the inbox takes a decision back 1316ms
+   ✓ RT-1 A4 a request that arrives while the inbox is open is announced and does not move the list 1418ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   integration  integration/deprovision.test.ts > #267 S08 AS-1 manager-of:starter resolves to the manager the directory names, who claims the task
+ FAIL   integration  integration/deprovision.test.ts > #267 ID-5 an administrator deprovisions the manager: the account is disabled, the task returns to the pool with the reason, and the log records it
+ FAIL   integration  integration/deprovision.test.ts > #267 S08 I10 a later submit that names the deprovisioned manager routes to Unroutable and alerts the owner
+ FAIL   integration  integration/deprovision.test.ts > #267 ID-5 the scheduled synchronization deprovisions a user the directory disabled and provisions them once enabled again
+Error: integration: set COFORMS_TEST_KEYCLOAK_URL to run the integration suite
+ ❯ required integration/config.ts:103:11
+    101|   const value = process.env[name]
+    102|   if (value === undefined || value === '') {
+    103|     throw new Error(`integration: set ${name} to run the integration s…
+       |           ^
+    104|   }
+    105|   return value
+ ❯ testConfig integration/config.ts:33:18
+ ❯ integration/deprovision.test.ts:92:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  4 failed | 21 passed (25)
+   Start at  20:36:14
+   Duration  87.89s (tests 99%, import 1%)
+
+
+::error file=/home/runner/work/coforms/coforms/integration/config.ts,title=[integration] integration/deprovision.test.ts > #267 S08 AS-1 manager-of%3Astarter resolves to the manager the directory names%2C who claims the task,line=103,column=11::Error: integration: set COFORMS_TEST_KEYCLOAK_URL to run the integration suite%0A ❯ required integration/config.ts:103:11%0A ❯ testConfig integration/config.ts:33:18%0A ❯ integration/deprovision.test.ts:92:20%0A%0A
+
+::error file=/home/runner/work/coforms/coforms/integration/config.ts,title=[integration] integration/deprovision.test.ts > #267 ID-5 an administrator deprovisions the manager%3A the account is disabled%2C the task returns to the pool with the reason%2C and the log records it,line=103,column=11::Error: integration: set COFORMS_TEST_KEYCLOAK_URL to run the integration suite%0A ❯ required integration/config.ts:103:11%0A ❯ testConfig integration/config.ts:33:18%0A ❯ integration/deprovision.test.ts:92:20%0A%0A
+
+::error file=/home/runner/work/coforms/coforms/integration/config.ts,title=[integration] integration/deprovision.test.ts > #267 S08 I10 a later submit that names the deprovisioned manager routes to Unroutable and alerts the owner,line=103,column=11::Error: integration: set COFORMS_TEST_KEYCLOAK_URL to run the integration suite%0A ❯ required integration/config.ts:103:11%0A ❯ testConfig integration/config.ts:33:18%0A ❯ integration/deprovision.test.ts:92:20%0A%0A
+
+::error file=/home/runner/work/coforms/coforms/integration/config.ts,title=[integration] integration/deprovision.test.ts > #267 ID-5 the scheduled synchronization deprovisions a user the directory disabled and provisions them once enabled again,line=103,column=11::Error: integration: set COFORMS_TEST_KEYCLOAK_URL to run the integration suite%0A ❯ required integration/config.ts:103:11%0A ❯ testConfig integration/config.ts:33:18%0A ❯ integration/deprovision.test.ts:92:20%0A%0A
