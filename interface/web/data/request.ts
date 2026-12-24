@@ -34,6 +34,8 @@ export interface FormFieldWords {
   readonly label: string
   readonly control: Control
   readonly step: string
+  /** The part of the step that holds it, when the form has parts. */
+  readonly section: string | undefined
 }
 
 export interface PublishedForm {
@@ -61,6 +63,7 @@ function fieldsOf(definition: Readonly<Record<string, unknown>>): readonly FormF
           label: words.get(key)?.label ?? key,
           control: (words.get(key)?.control ?? 'text') as Control,
           step: String(step.key),
+          section: group === step ? undefined : String(group.key ?? ''),
         })
       }
     }
@@ -143,6 +146,7 @@ export interface Answer {
   readonly label: string
   readonly control: Control
   readonly step: string | undefined
+  readonly section: string | undefined
   readonly value: JsonValue | undefined
 }
 
@@ -164,6 +168,7 @@ export function answersOf(view: InstanceView, form: PublishedForm | undefined): 
         label: field.label ?? words?.label ?? field.key,
         control: field.control as Control,
         step: words?.step,
+        section: words?.section,
         value: values[field.key],
       }
     })
