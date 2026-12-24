@@ -335,22 +335,8 @@
   cursor: pointer;
 }
 
-.perf-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: start;
-  justify-content: space-between;
-}
-
 .perf-table {
   min-width: 0;
-}
-
-/* Open, the tables take the whole width and the file moves below them. */
-.perf-table[open] {
-  flex: 1 0 100%;
-  max-width: 100%;
 }
 
 .perf-numbers {
@@ -372,6 +358,12 @@
 .perf-scroll :is(th, td) {
   font-size: var(--small);
   white-space: nowrap;
+}
+
+/* The heads break over two lines, so a wide screen shows every column. */
+.perf-scroll thead th {
+  vertical-align: bottom;
+  white-space: normal;
 }
 
 .perf-scroll td {

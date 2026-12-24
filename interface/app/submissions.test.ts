@@ -125,8 +125,11 @@ test('#292 the board names the step that holds the flow up in words', () => {
   expect(bottleneckLine({ ...board, steps: [{ ...step, overdue: 3 }] })).toBe(
     'Cs chair holds this up: all 3 there are overdue.'
   )
+  expect(bottleneckLine({ ...board, steps: [{ ...step, waiting: 2 }] })).toBe(
+    'Cs chair holds this up: both there are overdue.'
+  )
   expect(bottleneckLine({ ...board, bottleneck: { step: 'cs-chair', reason: 'slowest' } })).toBe(
-    'Cs chair takes the longest: 2 days for a typical submission.'
+    'Cs chair takes the longest: 2.1 days for a typical submission.'
   )
   expect(bottleneckLine({ ...board, bottleneck: undefined })).toBeUndefined()
   expect(totalsOf(board).map((entry) => `${entry.value} ${entry.label}`)).toEqual([

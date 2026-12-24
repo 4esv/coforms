@@ -19,7 +19,18 @@ import { reasonOf } from '../format.js'
 import { type Listed, personPicker } from '../picker.js'
 import { reload } from '../router.js'
 import type { PageContext } from '../shell.js'
-import { avatar, button, type Child, field, h, menu, tabs, toast } from '../ui.js'
+import {
+  avatar,
+  button,
+  type Child,
+  empty,
+  field,
+  h,
+  linkButton,
+  menu,
+  tabs,
+  toast,
+} from '../ui.js'
 
 /** The versioned event type of a team change (AS-6, I14). */
 const TEAM_CHANGED = 'config.team.changed@1'
@@ -62,7 +73,17 @@ async function renderUsers(ctx: PageContext): Promise<void> {
   try {
     users = await listUsers()
   } catch (error: unknown) {
-    host.append(heading, refused('usersRefused', error))
+    host.append(
+      heading,
+      ctx.can('org.grants')
+        ? refused('usersRefused', error)
+        : empty({
+            title: 'Only an administrator sees everyone',
+            body: 'You can still see who is in each team.',
+            action: linkButton({ label: 'Show the teams', href: '/?teams=1' }),
+            dataset: { usersRefused: '' },
+          })
+    )
     return
   }
   // The teams of a person are a help on the row; the list shows without them.

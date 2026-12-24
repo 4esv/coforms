@@ -34,6 +34,8 @@ import { avatar, empty, h, linkButton, ply } from '../ui.js'
 
 export interface PerformanceView {
   readonly element: HTMLElement
+  /** The numbers as a file, for the head of the page. */
+  readonly file: HTMLElement
   /** Draw the numbers, and keep what the reader opened or focused. */
   readonly paint: (read: FlowPerformance, now: number) => void
 }
@@ -60,7 +62,11 @@ export function performanceView(options: {
     const { version: _before, ...rest } = shown()
     choose(version.value === '' ? rest : { ...rest, version: Number(version.value) })
   })
-  const file = h('a', { class: 'btn', download: '', dataset: { perfExport: '' } }, 'Export CSV')
+  const file = h(
+    'a',
+    { class: 'btn btn-quiet sub-file', download: '', hidden: true, dataset: { perfExport: '' } },
+    'Export CSV'
+  )
   const tools = h(
     'form',
     { class: 'perf-tools', onSubmit: (event) => event.preventDefault() },
@@ -75,16 +81,11 @@ export function performanceView(options: {
     h('summary', null, 'Show the numbers'),
     numbers
   )
-  const element = h(
-    'div',
-    { class: 'perf' },
-    tools,
-    main,
-    h('div', { class: 'perf-foot' }, table, file)
-  )
+  const element = h('div', { class: 'perf' }, tools, main, table)
 
   return {
     element,
+    file,
     paint: (read, now) => {
       const chosen = shown()
       version.replaceChildren(

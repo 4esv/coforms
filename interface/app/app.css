@@ -1994,8 +1994,14 @@ q.quote {
 }
 
 .avatar-none {
+  color: var(--muted);
   background: none;
-  border: 1px dashed var(--line-strong);
+  border: 1px solid var(--line);
+}
+
+.avatar-none > .icon {
+  width: 60%;
+  height: 60%;
 }
 
 .undo-form {
@@ -2118,6 +2124,10 @@ q.quote {
   overflow-wrap: anywhere;
 }
 
+.people-set-head h3::first-letter {
+  text-transform: uppercase;
+}
+
 .people-set-head .menu {
   margin-left: auto;
 }
@@ -2236,16 +2246,47 @@ td {
 .sub-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
+  align-items: center;
   gap: 4px 16px;
+}
+
+.sub-head > h1 {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The file stands beside the title; on a phone the tabs take the line below. */
+.sub-head > .sub-file {
+  flex: none;
+  padding-inline: 8px;
+  margin-block: -6px;
+}
+
+.sub-head > :is(.tabs, .sub-views) {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.sub-head > .sub-views:empty {
+  display: none;
+}
+
+.sub-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+.sub-saved .sub-chips {
+  align-items: center;
+  min-width: 0;
 }
 
 .sub-body {
   display: grid;
   gap: 12px;
   min-width: 0;
-  margin-top: 12px;
 }
 
 .sub-bad {
@@ -2717,6 +2758,13 @@ a.sub-row:hover {
   /* The line above the columns says it already. */
   .board-facts b {
     display: none;
+  }
+}
+
+@media (min-width: 700px) {
+  .sub-head > :is(.tabs, .sub-views) {
+    flex: none;
+    margin-block: -6px;
   }
 }
 

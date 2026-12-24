@@ -21,7 +21,7 @@ import {
   type SubmissionStep,
 } from '../../client/client.js'
 import { newCommentsChip } from '../comments.js'
-import { firstDay, shownOf } from '../performance.js'
+import { firstDay, shownOf, span } from '../performance.js'
 import type { Scope } from '../realtime.js'
 import { navigate, reload, rewrite } from '../router.js'
 import {
@@ -107,7 +107,8 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
   const heading = h('h1', null, 'Submissions')
   const views = h('div', { class: 'sub-views' })
   const viewAction = h('span', { class: 'sub-view' })
-  const saved = h('nav', { class: 'sub-chips sub-saved', aria: { label: 'Saved views' } })
+  const file = exportLink()
+  const saved = h('nav', { class: 'sub-chips', aria: { label: 'Saved views' } })
 
   const choose = (next: Filters): void => {
     filters = next
@@ -162,6 +163,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     const kept = readSaved(ctx.actor)
     saved.hidden = kept.length === 0
     saved.replaceChildren(
+      h('span', { class: 'muted small' }, 'Saved'),
       ...kept.map((view) =>
         h(
           'a',
@@ -175,7 +177,9 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
         )
       )
     )
-    viewAction.replaceChildren(...viewButton(kept, here))
+    const actions = viewButton(kept, here)
+    viewAction.replaceChildren(...actions)
+    savedRow.hidden = kept.length + actions.length === 0
   }
 
   const keep = (next: readonly SavedView[]): void => {
@@ -317,12 +321,20 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     const { items, total } = data
     rows.hidden = items.length === 0
     status.textContent = total === 0 ? '' : countLine(items.length, total)
+    file.hidden = total === 0
+    file.href = exportInstancesUrl(
+      filters.flow,
+      filters.step,
+      filters.state === 'all' ? undefined : filters.state,
+      filters.who === 'holder' ? 'me' : undefined,
+      filters.who === 'starter' ? 'me' : undefined,
+      filters.q
+    )
     below.replaceChildren(
       ...(total === 0
-        ? [nothing(filters, data, choose, search), viewAction]
+        ? [nothing(filters, data, choose, search)]
         : [
             status,
-            viewAction,
             h('p', { class: 'sub-keys muted small' }, 'j and k move, Enter opens, / finds'),
             ...(items.length < total
               ? [
@@ -333,23 +345,6 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
                   }),
                 ]
               : []),
-            h(
-              'a',
-              {
-                class: 'btn btn-quiet',
-                download: '',
-                href: exportInstancesUrl(
-                  filters.flow,
-                  filters.step,
-                  filters.state === 'all' ? undefined : filters.state,
-                  filters.who === 'holder' ? 'me' : undefined,
-                  filters.who === 'starter' ? 'me' : undefined,
-                  filters.q
-                ),
-                dataset: { subExport: '' },
-              },
-              'Export CSV'
-            ),
           ])
     )
   }
@@ -401,10 +396,10 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     rows.children[before]?.querySelector('a')?.focus()
   }
 
+  const savedRow = h('div', { class: 'sub-saved', hidden: true }, saved, viewAction)
   const body = h(
     'div',
     { class: 'sub-body' },
-    saved,
     chips,
     h(
       'form',
@@ -413,11 +408,12 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
       flow,
       who
     ),
+    savedRow,
     notice,
     rows,
     below
   )
-  ctx.host.append(h('header', { class: 'sub-head' }, heading, views), body)
+  ctx.host.append(h('header', { class: 'sub-head' }, heading, file, views), body)
   paintHead()
   rows.setAttribute('aria-busy', 'true')
   rows.append(...skeleton(6))
@@ -620,7 +616,7 @@ async function board(ctx: SubmissionsContext, slug: string): Promise<void> {
           : [h('b', null, read.bottleneck.reason === 'overdue' ? 'Most overdue' : 'Slowest step')]),
         ...facts([
           step.retired ? 'Not in the newest version' : undefined,
-          step.medianMs === undefined ? undefined : `Typically ${duration(step.medianMs)}`,
+          step.medianMs === undefined ? undefined : `Typically ${span(step.medianMs)}`,
           step.oldestSince === undefined ? undefined : `Oldest ${duration(now - step.oldestSince)}`,
         ]),
         ...(step.overdue === 0 ? [] : [h('span', { class: 'sub-bad' }, `${step.overdue} overdue`)])
@@ -722,7 +718,10 @@ async function board(ctx: SubmissionsContext, slug: string): Promise<void> {
     )
 
   ctx.title('Board')
-  ctx.host.append(h('header', { class: 'sub-head' }, heading, viewTabs(slug, 'board')), body)
+  const file = exportLink()
+  file.href = exportInstancesUrl(slug)
+  file.hidden = false
+  ctx.host.append(h('header', { class: 'sub-head' }, heading, file, viewTabs(slug, 'board')), body)
   held.hidden = true
   columns.append(
     ...[1, 2, 3].map((index) =>
@@ -861,7 +860,10 @@ async function overTime(ctx: SubmissionsContext, slug: string): Promise<void> {
   })
   const body = h('div', { class: 'sub-body' }, notice, view.element)
   ctx.title('Over time')
-  ctx.host.append(h('header', { class: 'sub-head' }, heading, viewTabs(slug, 'time')), body)
+  ctx.host.append(
+    h('header', { class: 'sub-head' }, heading, view.file, viewTabs(slug, 'time')),
+    body
+  )
   view.element.setAttribute('aria-busy', 'true')
   follow(
     ctx,
@@ -879,6 +881,15 @@ const VIEWS = [
   { view: 'list', label: 'List' },
   { view: 'time', label: 'Over time' },
 ] as const
+
+/** The numbers on show as a file. It stands beside the title on every view. */
+function exportLink(): HTMLAnchorElement {
+  return h(
+    'a',
+    { class: 'btn btn-quiet sub-file', download: '', hidden: true, dataset: { subExport: '' } },
+    'Export CSV'
+  )
+}
 
 function viewTabs(slug: string, current: Filters['view']): HTMLElement {
   return tabs(

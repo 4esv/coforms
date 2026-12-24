@@ -33,6 +33,7 @@ import {
   type Child,
   empty,
   h,
+  icon,
   linkButton,
   relativeTime,
   serial,
@@ -367,10 +368,10 @@ function feedEntry(entry: TimelineEntry, given: FeedNames, raw: boolean): HTMLEl
   )
 }
 
-/** The person beside a line; what nobody did by hand has an empty mark. */
+/** The person beside a line; what nobody did by hand has a clock. */
 function mark(id: string | undefined, names: FeedNames): HTMLElement {
   return id === undefined
-    ? h('span', { class: 'avatar avatar-none', aria: { hidden: 'true' } })
+    ? h('span', { class: 'avatar avatar-none', aria: { hidden: 'true' } }, icon('clock'))
     : avatar({ id, displayName: whoIs(id, names) })
 }
 
@@ -398,7 +399,7 @@ function clockTime(at: number): HTMLElement {
   return h(
     'time',
     { class: 'timeline-at', dateTime: date.toISOString(), title: date.toLocaleString() },
-    date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   )
 }
 

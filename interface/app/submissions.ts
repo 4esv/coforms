@@ -4,6 +4,7 @@
 
 import type { FlowBoard, Submission, SubmissionCounts } from '../client/client.js'
 import { resultLabel } from './format.js'
+import { span } from './performance.js'
 import { duration } from './ui.js'
 
 /** The kinds the page filters by; `all` is every submission that is not a draft. */
@@ -213,10 +214,10 @@ export function bottleneckLine(board: FlowBoard): string | undefined {
   const name = stepName(step.key)
   if (bottleneck.reason === 'overdue') {
     return step.overdue === step.waiting
-      ? `${name} holds this up: ${step.waiting === 1 ? 'the one submission there is' : `all ${step.waiting} there are`} overdue.`
+      ? `${name} holds this up: ${step.waiting === 1 ? 'the one submission there is' : `${step.waiting === 2 ? 'both' : `all ${step.waiting}`} there are`} overdue.`
       : `${name} holds this up: ${step.overdue} of ${step.waiting} there are overdue.`
   }
-  return `${name} takes the longest: ${duration(step.medianMs ?? 0)} for a typical submission.`
+  return `${name} takes the longest: ${span(step.medianMs ?? 0)} for a typical submission.`
 }
 
 /** The numbers of a flow, each with its words. */
@@ -237,6 +238,6 @@ export function totalsOf(board: FlowBoard): readonly {
     ...(totals.rejected === 0 ? [] : [{ value: String(totals.rejected), label: 'rejected' }]),
     ...(totals.medianMs === undefined
       ? []
-      : [{ value: duration(totals.medianMs), label: 'from sent to done, typically', extra: true }]),
+      : [{ value: span(totals.medianMs), label: 'from sent to done, typically', extra: true }]),
   ]
 }
