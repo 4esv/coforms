@@ -31,6 +31,8 @@ export type BoardInstance = Instance & {
   readonly endedAt?: number
   /** The time of its newest event. */
   readonly updatedAt?: number
+  /** The people that its open group step still waits for (AS-7); absent on a step for one person. */
+  readonly pending?: readonly ActorId[]
 }
 
 /** The kinds of submission that the list filters by (VT-7). */
@@ -441,6 +443,8 @@ function actingOn(
   instance: BoardInstance,
   resolve: TargetResolver | undefined
 ): readonly ActorId[] {
+  // Who has decided a group step waits for nobody, so the step is not theirs any more (AS-7).
+  if (instance.pending !== undefined) return instance.pending
   return membersNow(
     instance.assignees.filter((assignee) => assignee.step === instance.currentStep),
     resolve
