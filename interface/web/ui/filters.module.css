@@ -47,6 +47,7 @@
   box-shadow: none;
 }
 
+.chips :global(:is(.astryx-selector, .astryx-multi-selector)):has([data-filter][data-set]),
 .chips [data-filter][data-set] {
   background: var(--color-info-muted);
   color: var(--color-on-info-muted);
