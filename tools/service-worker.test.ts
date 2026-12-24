@@ -106,3 +106,15 @@ test('RT-4 a screen that was never opened here has its page without a connection
   // A read that is not kept fails; it never answers with a page.
   expect(await get('/api/v1/views')).toBeUndefined()
 })
+
+test('D5 I11 a file that the server says not to keep leaves no copy on the device', async () => {
+  const { get, kept } = worker(
+    (path) =>
+      new Response(path, {
+        headers: path.includes('/files/') ? { 'cache-control': 'private, no-store' } : {},
+      })
+  )
+  expect(await get('/api/v1/instances/inst-1/files/quotation')).toContain('quotation')
+  await get('/api/v1/instances/inst-1')
+  expect([...kept.keys()]).toEqual([`${ORIGIN}/api/v1/instances/inst-1`])
+})

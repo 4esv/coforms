@@ -76,6 +76,9 @@ async function keep(url, response) {
     }
   }
   if (!response.ok) return
+  // The server says of a file that nobody keeps it (ADR 0031): a device that is
+  // shared, or a redaction, must not leave a copy behind.
+  if (/\bno-store\b/.test(response.headers.get('cache-control') ?? '')) return
   await cache.put(keyOf(url), response.clone())
   if (await isShell(url, response)) await cache.put(SHELL, response.clone())
 }
