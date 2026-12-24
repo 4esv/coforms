@@ -159,3 +159,4 @@ vite.config.ts.timestamp-*
 site/
 # The browser edition (tools/preview/build.mjs)
 preview-site/
+smoke/
