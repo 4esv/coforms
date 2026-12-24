@@ -1,0 +1,19 @@
+seed demo --profile organization --config /tmp/c.toml -> 0  http://localhost:8090/?flow=exhibit-proposal
+  Purchase over 250 http://localhost:8090/?flow=purchase-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 65 (21 open, 39 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+console Beatriz Navarro http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+before title=(2) Home - CoForms badge=2 rows=3
+console Beatriz Navarro http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Leilani Kahale http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+after title=(3) Home - CoForms badge=3 rows=4
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+empty: Give the form a title.
+phone title now Book a room phone dialog=0
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+empty: Give the form a title.
+desk title now Book a room desk dialog=0
+console Marcus Adeyemi http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
