@@ -121,12 +121,12 @@ export function Frame(props: {
             />
           </span>
         </div>
-        {review || fill.form.description === undefined ? null : (
-          <p className={css.description}>{fill.form.description}</p>
-        )}
       </header>
       <div className={css.scroll} ref={props.scroller}>
         {props.banners === undefined ? null : <div className={css.banners}>{props.banners}</div>}
+        {review || fill.form.description === undefined ? null : (
+          <p className={css.description}>{fill.form.description}</p>
+        )}
         <div className={css.columns} data-review={review ? '' : undefined}>
           {props.start === undefined ? null : <div className={css.start}>{props.start}</div>}
           <div className={css.main}>{props.children}</div>
@@ -279,6 +279,19 @@ export function SectionButton(props: {
     </>
   )
 }
+
+/** Whom a request goes to, inside a sentence: "your manager", "the Payables team". */
+export const goesTo = (who: string): string =>
+  who
+    .split(', ')
+    .map((name) =>
+      /^(You|Your manager|A group|The )/.test(name)
+        ? name[0]?.toLowerCase() + name.slice(1)
+        : name.endsWith(' team')
+          ? `the ${name}`
+          : name
+    )
+    .join(', ')
 
 /** The words of the route for the person who asks. */
 const mine = (who: string): string =>

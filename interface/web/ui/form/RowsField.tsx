@@ -112,6 +112,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
           <TextInput
             {...shared}
             value={value === undefined || value === null ? '' : String(value)}
+            hasClear={false}
             onChange={(next) => change(at, column.key, next)}
           />
         ) : (
@@ -204,7 +205,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
             <Table density="compact" dividers="rows" verticalAlign="top">
               <TableHeader>
                 <TableRow>
-                  <TableHeaderCell style={{ inlineSize: 32 }}>
+                  <TableHeaderCell style={{ inlineSize: 28 }}>
                     <span className="sr-only">Row</span>
                   </TableHeaderCell>
                   {columns.map((column) => (
@@ -214,18 +215,18 @@ export function RowsField(props: RowsFieldProps): ReactNode {
                       style={
                         column.kind === 'text'
                           ? {}
-                          : { inlineSize: column.kind === 'money' ? 128 : 88 }
+                          : { inlineSize: column.kind === 'money' ? 124 : 84 }
                       }
                     >
                       {column.key === TEXT_COLUMN ? title : column.label}
                     </TableHeaderCell>
                   ))}
                   {totals?.amounts === undefined ? null : (
-                    <TableHeaderCell data-number="" style={{ inlineSize: 112 }}>
+                    <TableHeaderCell data-number="" style={{ inlineSize: 100 }}>
                       Amount
                     </TableHeaderCell>
                   )}
-                  <TableHeaderCell style={{ inlineSize: 80 }}>
+                  <TableHeaderCell style={{ inlineSize: 68 }}>
                     <span className="sr-only">Actions</span>
                   </TableHeaderCell>
                 </TableRow>

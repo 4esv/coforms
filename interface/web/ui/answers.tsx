@@ -185,6 +185,8 @@ export interface AnswerEntry {
   readonly label: string
   readonly control: Control
   readonly value: JsonValue | undefined
+  /** The title over it says the same, so the label is for a screen reader only. */
+  readonly titled?: boolean
   /** After the value: a comment count, "Changed". */
   readonly end?: ReactNode
 }
@@ -209,7 +211,7 @@ export function Answers(props: {
               data-wide={wide && !blank(answer.value) ? '' : undefined}
               data-field-row={answer.key}
             >
-              <dt>
+              <dt className={answer.titled === true ? 'sr-only' : undefined}>
                 {answer.control === 'repeating' ? labelledColumns(answer).title : answer.label}
               </dt>
               <dd>
