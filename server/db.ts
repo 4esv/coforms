@@ -50,7 +50,6 @@ import { STEP_SENT_BACK } from '../engine/sendBack.js'
 import {
   assignmentEmails,
   DRAFT_EDITED,
-  EMAIL_CONNECTOR,
   INSTANCE_STARTED,
   INSTANCE_SUBMITTED,
 } from '../engine/submission.js'
