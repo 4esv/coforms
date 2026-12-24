@@ -40,6 +40,10 @@ Every change is attributed, versioned and appended to one log in one global orde
 
 The one exception the design reserves is **redaction**: a legal deletion is a redaction event that requires `org.redact`, is attributed, and is not reversible. The event type is defined; no command or route issues it yet.
 
+## Signatures
+
+A signature field ([Forms](forms.md#signatures)) records the acting principal of the session, the server's time and a SHA-256 hash over the form version and the values the signer saw. Nobody can sign for another person through the API: a client cannot name a signer or a time, and a takeover, a reassignment or a dry run never makes one. Each read recomputes the hash, so an edit of a value or of the record in the database shows as changed. A person who can write to the database can also rewrite the hash; to detect that, keep copies of the log elsewhere. A drawing is stored as numbers and never as markup. A reader who may not see every signed field gets no hash, because a short answer could be guessed from it.
+
 ## Dry runs
 
 A dry run stores nothing of its run and never shows in live views. Running as another person requires `org.impersonate`, and the log records each use, so impersonation is always visible.

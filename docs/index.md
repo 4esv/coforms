@@ -18,7 +18,7 @@ CoForms is a self-hosted system for forms with steps, approvals and routing. A p
 - [Quick setup](quick-setup.md): a running installation with a demo organization in under ten minutes.
 - [Concepts](concepts.md): flows, steps, targets, scopes, instances and the log.
 - [The builder](builder.md): design a flow in the browser, share it, dry-run it and publish it.
-- [Forms and conditions](forms.md): the sixteen controls, sections, and the rules that show, require, lock or skip fields.
+- [Forms and conditions](forms.md): the seventeen controls, signatures, sections, and the rules that show, require, lock or skip fields.
 - [Routing](routing.md): targets, teams, live resolution, reminders, escalation and the Unroutable queue.
 - [Acting on work](acting.md): the inbox, claiming, approving, sending back, takeover, release, reassign, withdraw and undo.
 - [Realtime and offline](realtime-offline.md): what the interface does on a good, a bad and no connection.

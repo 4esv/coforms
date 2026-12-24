@@ -1,6 +1,6 @@
 # Forms and conditions
 
-<!-- description: The sixteen form controls of CoForms, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or skip fields from one JSON expression tree the visual condition builder writes. -->
+<!-- description: The seventeen form controls of CoForms, signatures, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or skip fields from one JSON expression tree the visual condition builder writes. -->
 
 Each step of a flow shows a form. The form is part of the flow definition, so it is versioned, diffable and the same whether it was built in the browser or in a file. The server runs every rule and every validation again at each submission; it never trusts the client's view of the form.
 
@@ -24,8 +24,29 @@ Each step of a flow shows a form. The form is part of the flow definition, so it
 | `user` | A person from the directory. A step can target the person chosen here (`field:<key>`). |
 | `static` | Text the form shows and does not capture. |
 | `repeating` | A section the author can repeat: a list of rows with the same fields. |
+| `signature` | A signature, typed or drawn, with who signed, when and what they signed ([Signatures](#signatures)). |
 
 Each field has a key, a label, optional help text, and whether it is required. Choice controls have an option list. A person with `flow.edit` can change labels, help text and options; adding or removing a field needs `flow.build`.
+
+## Signatures
+
+A person signs a `signature` field by typing their name or drawing with a finger, a pen or a mouse. The `statement` of the field says what they sign; without one the label does.
+
+```json
+{ "key": "approval", "control": "signature", "label": "Signature", "statement": "I approve this purchase", "required": true }
+```
+
+The signature is made when the person sends the step. The server, not the page, records the signed-in person, its own time, the statement, and a SHA-256 hash over the form version and every value the person could see at that moment. A client sends only the mark, `{ "typed": "Ingrid Soto" }` or `{ "drawn": [[x, y, x, y, ...]] }` with whole numbers in a box of 600 by 200, and any other key is refused.
+
+Each read checks the signature again. It is **valid**, or it says **changed after signing** and names the fields. After a send back and a change, a required signature must be made again. So must one that another person made: a takeover or a reassignment never carries a signature over. Undoing the completion removes its signature. The signatures stand in the instance read under `signatures` and not under `values`, on the submission page and in the PDF.
+
+What to know when you build a form:
+
+- A field that the signer saw empty and that a later step fills in counts as a change. Show such a field on the later step only.
+- A draft holds no signature, and a step that needs several decisions takes none.
+- A rule or a skip condition cannot read a signature. Set `required` to demand one.
+
+A signature here is evidence with an audit trail: this account sent this mark over these values at this time. It is not a digital certificate, and CoForms makes no claim that it meets a law or a regulation such as 21 CFR Part 11, eIDAS or the ESIGN Act. On a demo server, where anyone acts as anyone, it proves nothing. [ADR 0020](adr/0020-signature-control.md) has the exact record and hash.
 
 ## Sections
 
@@ -105,4 +126,4 @@ The server validates each submission against the published version the instance 
 
 ## Printing
 
-Each instance renders as a PDF for the current step (`/api/v1/instances/<id>/pdf`), with the same visibility rules as the page. The task page links to it.
+Each instance renders as a PDF for the current step (`/api/v1/instances/<id>/pdf`), with the same visibility rules as the page. The task page links to it. It shows each signature with the person, the time, the statement, the start of the hash and the result of the check.

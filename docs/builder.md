@@ -10,7 +10,7 @@ Choose **New flow** on the flows list (`/?new=1`), name it, and pick what to sta
 
 ## The canvas
 
-The steps stand in a row, each as a sheet in its own colour with who acts, the buttons, when it is skipped and who must decide. Choose a sheet to see its form below, as the person who fills it in sees it. Edit the words of a field where they stand, add a field from the palette of sixteen, and move a field or a step by its handle, with the arrow keys on the handle, or with the buttons. The settings of the field, the step or the form stand beside the canvas; on a phone they open as a sheet.
+The steps stand in a row, each as a sheet in its own colour with who acts, the buttons, when it is skipped and who must decide. Choose a sheet to see its form below, as the person who fills it in sees it. Edit the words of a field where they stand, add a field from the palette of seventeen, and move a field or a step by its handle, with the arrow keys on the handle, or with the buttons. The settings of the field, the step or the form stand beside the canvas; on a phone they open as a sheet.
 
 Edits save by themselves after a short pause. The line under the title always says what is true: Saving, Saved, Offline or Conflict. **Undo** (Ctrl or Cmd and Z) and **Redo** take back your own edits and leave what others did since. Nothing reaches the people who fill in the form until you publish.
 
@@ -33,7 +33,7 @@ The flow itself has settings for the undo window in hours, the final step, and w
 
 ## Sections, fields and conditions
 
-A step's form is a list of fields, optionally grouped in sections. The sixteen controls and the rules that show, hide, collapse, require, lock or skip a field or a section are described in [Forms and conditions](forms.md).
+A step's form is a list of fields, optionally grouped in sections. The seventeen controls and the rules that show, hide, collapse, require, lock or skip a field or a section are described in [Forms and conditions](forms.md).
 
 ## Editing together
 
