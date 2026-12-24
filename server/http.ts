@@ -59,6 +59,7 @@ import {
   push,
   STARTER_DEFINITION,
 } from '../engine/flow.js'
+import { grantsOf, hasAdministrator } from '../engine/grants.js'
 import { contentHash } from '../engine/instance.js'
 import {
   type InstanceView,
@@ -69,6 +70,7 @@ import {
   refreshLive,
 } from '../engine/instances.js'
 import { readableLog } from '../engine/logRead.js'
+import { deprovisionedOf } from '../engine/membership.js'
 import { definitionByHash, mergeDefinitions } from '../engine/merge.js'
 import {
   createOperation,
@@ -585,6 +587,13 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const user = await directoryUser(config, id)
     if (user === undefined && (await principalById(pool, id)) === undefined) {
       return c.json({ error: `neither the directory nor the log knows ${id}` }, 404)
+    }
+    // The refusal comes before the directory is touched (I8).
+    const log = await readLog(pool)
+    const held = grantsOf(log)
+    const gone = deprovisionedOf(log)
+    if (hasAdministrator(held, gone) && !hasAdministrator(held, new Set([...gone, id]))) {
+      return c.json({ error: 'at least one administrator must remain' }, 409)
     }
     if (user !== undefined) await disableDirectoryUser(config, id)
     try {
