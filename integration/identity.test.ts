@@ -281,6 +281,10 @@ test('#72 ID-4 a browser sign-in records the group ids of the directory', async 
   try {
     const page = await (await browser.newContext()).newPage()
     await page.goto(publicUrl)
+    // The product may show its own page first, whose one button leads to the provider.
+    const own = page.locator('[data-sign-in]')
+    await page.locator('#username').or(own).first().waitFor({ timeout: 30_000 })
+    if ((await own.count()) > 0) await own.click()
     await page.fill('#username', email)
     await page.fill('#password', PASSWORD)
     await page.click('#kc-login')
