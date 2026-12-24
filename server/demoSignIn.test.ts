@@ -138,6 +138,21 @@ test('#291 a demo with a key names nobody before the key, and sends the visitor 
   expect(wrong.headers.get('set-cookie')).toBeNull()
 })
 
+test('ID-7 the link of a first visit loses its key before the page loads', async () => {
+  const keyed: Config = { ...demo, identity: { provider: 'demo', demoKey: 'sesame' } }
+  const app = createApp(keyed, store('demo', true))
+  const visit = await app.request('/requests/REQ-1042?key=sesame&panel=files')
+  expect(visit.status).toBe(303)
+  const login = String(visit.headers.get('location'))
+  expect(login.startsWith('/api/v1/auth/login?returnTo=')).toBe(true)
+  const page = await app.request(login)
+  const back = encodeURIComponent('/requests/REQ-1042?panel=files')
+  expect(page.headers.get('location')).toBe(`/sign-in?returnTo=${back}`)
+  expect(page.headers.get('set-cookie')).toContain(demoKeyProof('sesame'))
+  const open = createApp(demo, store('demo', true))
+  expect((await open.request('/requests?key=sesame')).status).not.toBe(303)
+})
+
 test('ID-2 another installation says that it signs in with its provider', async () => {
   const app = createApp(defaultConfig, store('keycloak', true))
   const options = await app.request('/api/v1/auth/options')
