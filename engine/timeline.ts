@@ -76,6 +76,24 @@ export type TimelineEntry = {
   readonly undoes?: number
   /** The side effects of the undone event that already occurred, which the undo did not reverse (S16, A2). */
   readonly alreadySent?: readonly AlreadySentEffect[]
+  /** On the change feed, the submission that the entry belongs to (VT-6). */
+  readonly instance?: string
+  /** On the change feed, the principal that the entry is about, when it is not the actor (VT-6). */
+  readonly person?: ActorId
+  /** On the change feed, the team that changed (AS-6). */
+  readonly team?: string
+  /** On the change feed, what a team change or a timer did (AS-6, SE-3). */
+  readonly change?: string
+}
+
+/** What an entry of the change feed is about (VT-6). */
+export const TIMELINE_KINDS = ['submissions', 'forms', 'people'] as const
+export type TimelineKind = (typeof TIMELINE_KINDS)[number]
+
+/** The kind of one event type (VT-6). What names no form and no person belongs to a submission. */
+export function kindOf(type: string): TimelineKind {
+  if (/^(identity|config\.(grant|team))\./.test(type)) return 'people'
+  return isConfigChange(type) ? 'forms' : 'submissions'
 }
 
 /** The filter of the change feed (VT-6): by flow slug and by event type. */
@@ -84,6 +102,14 @@ export type TimelineFilter = {
   readonly flow?: string
   /** The event type to keep (VT-6); absent keeps every type. */
   readonly type?: string
+  /** The kind to keep (VT-6); absent keeps every kind. */
+  readonly kind?: TimelineKind
+  /** Keep the entries before this position of the log (I4). */
+  readonly before?: number
+  /** The most entries to answer. */
+  readonly limit?: number
+  /** `desc` answers the newest entry first; the default is the log order (I4). */
+  readonly order?: 'asc' | 'desc'
 }
 
 /**
@@ -101,11 +127,62 @@ export function timeline(log: Log): readonly TimelineEntry[] {
 /**
  * The change feed, filtered (VT-6, S15). It keeps the entries that name the
  * flow and the entries of the event type, in log order; an absent filter keeps
- * every entry. It is a projection of the log (I4), so it reads no second
- * store, and it is pure and deterministic (I6).
+ * every entry. An event of a submission belongs to the flow that the submission
+ * runs, and names the submission. It is a projection of the log (I4), so it
+ * reads no second store, and it is pure and deterministic (I6).
  */
 export function timelineFor(log: Log, filter: TimelineFilter): readonly TimelineEntry[] {
-  return timeline(log).filter((entry) => matches(entry, filter))
+  const undone = undoneSeqs(log)
+  const flows = new Map<string, string>()
+  const kept: Event[] = []
+  for (const event of log) {
+    const { instanceId, flow } = event.payload
+    if (typeof instanceId === 'string' && typeof flow === 'string') flows.set(instanceId, flow)
+    if (filter.type !== undefined && event.type !== filter.type) continue
+    if (filter.kind !== undefined && kindOf(event.type) !== filter.kind) continue
+    if (filter.before !== undefined && event.seq >= filter.before) continue
+    if (filter.flow !== undefined && feedFlow(event, flows) !== filter.flow) continue
+    kept.push(event)
+  }
+  if (filter.order === 'desc') kept.reverse()
+  return kept.slice(0, filter.limit ?? kept.length).map((event) => {
+    const flow = feedFlow(event, flows)
+    return { ...entryOf(event, undone), ...(flow === undefined ? {} : { flow }), ...aboutOf(event) }
+  })
+}
+
+/** The flow of an event on the change feed: the one it names, else the one its submission runs. */
+function feedFlow(event: Event, flows: ReadonlyMap<string, string>): string | undefined {
+  const { instanceId } = event.payload
+  return flowOf(event) ?? (typeof instanceId === 'string' ? flows.get(instanceId) : undefined)
+}
+
+/** Whom and what an entry of the change feed is about, beside its actor (VT-6). */
+function aboutOf(event: Event): Pick<TimelineEntry, 'instance' | 'person' | 'team' | 'change'> {
+  const { payload, type } = event
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string' && value !== '' ? value : undefined
+  const instance = text(payload.instanceId)
+  const team = type.startsWith('config.team.') ? text(payload.team) : undefined
+  const change =
+    team !== undefined
+      ? text(payload.change)
+      : type.startsWith('timer.')
+        ? text(payload.kind)
+        : undefined
+  // A send back names a step as `to`; the other moves name a person.
+  const person =
+    (team === undefined ? undefined : text(payload.member)) ??
+    (type.startsWith('config.grant.') ? text(payload.principal) : undefined) ??
+    (type.startsWith('identity.') ? text(payload.id) : undefined) ??
+    (type.startsWith('task.reassigned') ? text(payload.to) : undefined) ??
+    (type.startsWith('step.taken-over') ? text(payload.from) : undefined)
+  return {
+    ...(instance === undefined ? {} : { instance }),
+    ...(person === undefined || person === event.actor ? {} : { person }),
+    ...(team === undefined ? {} : { team }),
+    ...(change === undefined ? {} : { change }),
+  }
 }
 
 /** Project one event of the log into one entry of the timeline (VT-5, VT-6, I13). */
@@ -138,13 +215,6 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
     ...(undoes === undefined ? {} : { undoes }),
     ...(alreadySent.length === 0 ? {} : { alreadySent }),
   }
-}
-
-/** Whether one entry passes the filter of the change feed (VT-6). */
-function matches(entry: TimelineEntry, filter: TimelineFilter): boolean {
-  if (filter.flow !== undefined && entry.flow !== filter.flow) return false
-  if (filter.type !== undefined && entry.type !== filter.type) return false
-  return true
 }
 
 /**

@@ -11,7 +11,7 @@
 import { STEP_COMPLETED } from './action.js'
 import type { Grant } from './authorize.js'
 import type { FlowDefinition } from './definition.js'
-import type { Instance } from './instance.js'
+import type { Assignee, Instance } from './instance.js'
 import type { ActorId, Log } from './operation.js'
 import { isLiveTarget, refreshLiveTargets } from './resolve.js'
 import type { TargetResolver } from './routing.js'
@@ -407,15 +407,55 @@ function actingOn(
   instance: BoardInstance,
   resolve: TargetResolver | undefined
 ): readonly ActorId[] {
+  return membersNow(
+    instance.assignees.filter((assignee) => assignee.step === instance.currentStep),
+    resolve
+  )
+}
+
+/** The members that some assignees name now (AS-4). */
+function membersNow(
+  assignees: readonly Assignee[],
+  resolve: TargetResolver | undefined
+): readonly ActorId[] {
   const members = new Set<ActorId>()
-  for (const assignee of instance.assignees) {
-    if (assignee.step !== instance.currentStep) continue
+  for (const assignee of assignees) {
     const live = resolve !== undefined && isLiveTarget(assignee.target)
     const now = live ? resolve(assignee.target) : []
     // A directory that does not answer leaves the members the task recorded.
     for (const member of now.length > 0 ? now : assignee.members) members.add(member)
   }
   return [...members]
+}
+
+/** One open task, as the count of a person's work reads it (AS-2, AS-7). */
+export type OpenTask = {
+  readonly holder?: ActorId
+  readonly assignees: readonly Assignee[]
+  /** The people that a group step still waits for (AS-7). */
+  readonly pending?: readonly ActorId[]
+}
+
+/** What each person has open (AS-2): the tasks they hold, and those they may take or must decide. */
+export function openWork(
+  tasks: readonly OpenTask[],
+  resolve: TargetResolver
+): ReadonlyMap<ActorId, { readonly holding: number; readonly waiting: number }> {
+  const work = new Map<ActorId, { holding: number; waiting: number }>()
+  const of = (id: ActorId) => {
+    const found = work.get(id) ?? { holding: 0, waiting: 0 }
+    work.set(id, found)
+    return found
+  }
+  for (const task of tasks) {
+    if (task.holder !== undefined) of(task.holder).holding += 1
+    else {
+      for (const id of new Set(task.pending ?? membersNow(task.assignees, resolve))) {
+        of(id).waiting += 1
+      }
+    }
+  }
+  return work
 }
 
 /** The sort keys of a row; a smaller one comes first. */
