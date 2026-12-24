@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from 'node:http'
 import type { Duplex } from 'node:stream'
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 import { type WebSocket, WebSocketServer } from 'ws'
 import type { Event } from '../engine/operation.js'
 import { flowOf } from '../engine/timeline.js'
@@ -391,35 +391,62 @@ export function attachRealtime(server: Server, hub: Hub): void {
   })
 }
 
+/** How long to wait before the log is followed again after its connection was lost. */
+const REFOLLOW_MS = 1000
+
 /**
  * Follow the log across processes (ADR 0003): every append notifies the log
  * channel, and this process publishes each event after the last seq it saw,
  * so a write by another process or by the worker reaches the subscribers of
- * this one. The answer stops following.
+ * this one. A lost connection, as in a restart of PostgreSQL, is opened again
+ * and the events since then are published. The answer stops following.
  */
 export async function followLog(hub: Hub, pool: Pool): Promise<() => Promise<void>> {
-  const client = await pool.connect()
   let last = await hub.deps().head()
+  let stopped = false
+  let client: PoolClient | undefined
+  let retry: ReturnType<typeof setTimeout> | undefined
   let draining: Promise<void> = Promise.resolve()
+
   const drain = (): Promise<void> => {
-    draining = draining.then(async () => {
-      const events = await readEventsAfter(pool, last)
-      for (const event of events) {
-        last = Math.max(last, event.seq)
-        hub.publish(event)
-      }
-    })
+    draining = draining
+      .then(async () => {
+        for (const event of await readEventsAfter(pool, last)) {
+          last = Math.max(last, event.seq)
+          hub.publish(event)
+        }
+      })
+      // The next notification or the next connection reads the same events.
+      .catch(() => undefined)
     return draining
   }
-  client.on('notification', () => {
-    void drain()
-  })
-  await client.query(`listen ${LOG_CHANNEL}`)
+  const again = (): void => {
+    if (stopped) return
+    clearTimeout(retry)
+    retry = setTimeout(() => void open().catch(again), REFOLLOW_MS)
+  }
+  const open = async (): Promise<void> => {
+    const opened = await pool.connect()
+    opened.on('notification', () => void drain())
+    opened.once('error', (error) => {
+      if (client !== opened) return
+      client = undefined
+      opened.release(error)
+      again()
+    })
+    client = opened
+    await opened.query(`listen ${LOG_CHANNEL}`)
+    await drain()
+  }
+
+  await open()
   return async () => {
-    try {
-      await client.query(`unlisten ${LOG_CHANNEL}`)
-    } finally {
-      client.release()
-    }
+    stopped = true
+    clearTimeout(retry)
+    const held = client
+    client = undefined
+    // The connection listens, so it does not go back to the pool.
+    held?.release(true)
+    await draining
   }
 }

@@ -96,6 +96,7 @@ import {
   principalById,
   readEventByOperation,
   readFlowProjection,
+  readHead,
   readInboxRows,
   readInstanceMail,
   readLog,
@@ -228,7 +229,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       })
       return readable ? 'ok' : 'refused'
     },
-    head: async () => (await readLog(pool)).length,
+    head: () => readHead(pool),
   })
 
   // The Server-Sent Events fallback (RT-1, ADR 0006): one scope per stream,
