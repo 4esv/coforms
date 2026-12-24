@@ -6,6 +6,16 @@ import { useCallback, useSyncExternalStore } from 'react'
 const listeners = new Set<() => void>()
 const held = new Map<string, unknown>()
 
+// Another tab of this device changed a choice, so this one follows.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', ({ key }) => {
+    if (key !== null && !key.startsWith('coforms.pref.')) return
+    if (key === null) held.clear()
+    else held.delete(key.slice('coforms.pref.'.length))
+    for (const listener of [...listeners]) listener()
+  })
+}
+
 function read<T>(name: string, fallback: T): T {
   if (held.has(name)) return held.get(name) as T
   let value: unknown = fallback
