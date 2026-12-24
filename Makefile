@@ -26,8 +26,10 @@ typecheck:
 test:
 	pnpm exec vitest run --project unit --project invariants --project stories
 
-# The browser suite: `gui` mode drives Chromium (#27).
+# The browser suite: `gui` mode drives Chromium (#27), on the classic pages and
+# on the built interface (ADR 0025).
 browser:
+	pnpm build:web
 	pnpm exec vitest run --project browser
 
 # The rules that CI runs next to `make check`: the document rule of STORIES.md
@@ -62,6 +64,7 @@ stories:
 # the stack; CI starts the services first and runs `make integration PART=1/3`
 # and so on, one part on each machine.
 integration:
+	pnpm build:web
 	pnpm exec vitest run --project integration $(if $(PART),--shard=$(PART))
 
 stack:

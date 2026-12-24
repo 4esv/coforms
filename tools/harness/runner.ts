@@ -335,7 +335,7 @@ async function guiRun(scenario: Scenario, options: RunOptions): Promise<RunOutco
  * agree without a second convention, and it JSON-escapes the id, so the
  * injected source returns exactly the string the step declares.
  */
-function guiSources(step: Step, index: number, clock: StepClock): string {
+export function guiSources(step: Step, index: number, clock: StepClock): string {
   const instanceId = step.payload.instanceId
   const instanceIds =
     typeof instanceId === 'string' ? `, instanceIds: () => ${JSON.stringify(instanceId)}` : ''
@@ -564,7 +564,7 @@ async function fillField(page: Page, field: string, value: GuiFillValue): Promis
 }
 
 /** Wait for the in-process server to reach `length` events (one async browser submit). */
-async function waitForEvent(api: Api, length: number): Promise<void> {
+export async function waitForEvent(api: Api, length: number): Promise<void> {
   const deadline = Date.now() + 5000
   while (api.state().log.length < length) {
     if (Date.now() > deadline) {
@@ -580,7 +580,7 @@ async function waitForEvent(api: Api, length: number): Promise<void> {
  * the seed too; a replay from the empty state renumbers them 1..n, exactly as
  * api mode produces them (I4).
  */
-function replayPrefix(serverState: State, seedLength: number): State {
+export function replayPrefix(serverState: State, seedLength: number): State {
   let state = emptyState
   for (const event of serverState.log.slice(seedLength)) {
     state = apply(
