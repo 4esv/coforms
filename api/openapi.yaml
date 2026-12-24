@@ -1838,6 +1838,8 @@ components:
               description: >-
                 The values the request form captured, merged over what the
                 draft holds (FM-7). Absent means the draft's values as they are.
+                A `signature` field takes a SignatureMark (FM-8): the engine
+                records who signed, when and what.
               additionalProperties: true
     DraftEditIntent:
       type: object
@@ -2266,6 +2268,8 @@ components:
                 The values the step captured: one field key to one JSON value
                 (FM-7). The engine refuses a key the current step does not
                 make editable (FM-3, FM-4).
+                A `signature` field takes a SignatureMark (FM-8): the engine
+                records who signed, when and what.
               additionalProperties: true
     SendBackIntent:
       type: object
@@ -2867,6 +2871,16 @@ components:
             The values the instance holds, restricted to the visible field
             keys (FM-3, FM-7).
           additionalProperties: true
+        signatures:
+          type: array
+          description: >-
+            The newest signature of each signature field of the flow, checked
+            again at this read (FM-8, ADR 0020), in definition order. The
+            values never hold a signature. A signature whose field the actor
+            may not see on its step is absent (FM-3), and so is the list when
+            nobody signed.
+          items:
+            $ref: '#/components/schemas/Signature'
         fields:
           type: array
           description: >-
@@ -3160,6 +3174,110 @@ components:
             closed.
           items:
             $ref: '#/components/schemas/ActorId'
+    SignatureStrokes:
+      type: array
+      description: >-
+        A signature drawn by hand (FM-8, ADR 0020): one list for each stroke,
+        with the x and the y of each point in turn, as whole numbers in a box
+        of 600 by 200. A drawing has at most 1,200 points in all. It is never
+        markup.
+      minItems: 1
+      maxItems: 64
+      items:
+        type: array
+        minItems: 4
+        maxItems: 2400
+        items:
+          type: integer
+          minimum: 0
+          maximum: 600
+    SignatureMark:
+      description: >-
+        The value a client sends for a `signature` field in a submit or a
+        completion (FM-8, ADR 0020): the name the person typed, or the strokes
+        they drew, and nothing else. The engine adds the signer, the time and
+        the hash, and refuses any other key. A draft takes no signature.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [typed]
+          properties:
+            typed:
+              type: string
+              minLength: 2
+              maxLength: 120
+        - type: object
+          additionalProperties: false
+          required: [drawn]
+          properties:
+            drawn:
+              $ref: '#/components/schemas/SignatureStrokes'
+    Signature:
+      type: object
+      description: >-
+        One signature, as the engine recorded it and checked it again at this
+        read (FM-8, ADR 0020). It is evidence with an audit trail, and makes no
+        claim of meeting a law or a regulation.
+      required: [field, step, signer, at, method, statement, definitionVersion, state, changed]
+      properties:
+        field:
+          type: string
+          description: The key of the signature field.
+        label:
+          type: string
+          description: The label of the field, when it has one.
+        step:
+          type: string
+          description: The step on which the person signed.
+        signer:
+          $ref: '#/components/schemas/ActorId'
+        at:
+          type: integer
+          description: When, in milliseconds since the epoch, from the clock of the server.
+        method:
+          type: string
+          enum: [typed, drawn]
+        name:
+          type: string
+          description: The name as typed; absent for a drawing.
+        strokes:
+          $ref: '#/components/schemas/SignatureStrokes'
+        statement:
+          type: string
+          description: What the person signed, for example "I approve this purchase".
+        definitionVersion:
+          type: string
+          description: The content hash of the form version that was signed (DF-2).
+        hash:
+          type: string
+          description: >-
+            The SHA-256 of the record, in lowercase hex. Absent for a reader
+            who may not see every covered field (I8).
+        state:
+          type: string
+          enum: [valid, changed]
+          description: >-
+            `valid` when the values, the form version and the record are what
+            was signed; `changed` otherwise.
+        changed:
+          type: array
+          description: The covered fields whose value changed after the signature, in form order.
+          items:
+            $ref: '#/components/schemas/ChangedField'
+        otherChange:
+          type: boolean
+          description: >-
+            True when something changed that `changed` does not name: a field
+            that the reader may not see, the form version or the record.
+    ChangedField:
+      type: object
+      description: A field whose value changed after a signature (FM-8), and its label when it has one.
+      required: [key]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
     InstanceField:
       type: object
       description: >-
@@ -3192,11 +3310,17 @@ components:
             - user
             - static
             - repeating
+            - signature
         label:
           type: string
           description: >-
             The human label the form shows; absent means the form shows the
             key (FM-1).
+        statement:
+          type: string
+          description: >-
+            What a person signs in a `signature` field (FM-8); absent means
+            the label, then the step's key.
         options:
           type: array
           description: >-

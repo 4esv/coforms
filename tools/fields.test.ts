@@ -109,6 +109,12 @@ const FILE = `{
         {
           "key": "courses",
           "control": "repeating"
+        },
+        {
+          "key": "approval",
+          "control": "signature",
+          "label": "Approval",
+          "statement": "I approve this request"
         }
       ]
     }
@@ -134,6 +140,7 @@ const VALID: Record<ControlType, unknown> = {
   user: 'user:okafor',
   static: undefined,
   repeating: [{ key: 'value' }],
+  signature: { typed: 'Sam Okafor' },
 }
 
 /** Values that a field of each control refuses (FM-1). */
@@ -154,6 +161,7 @@ const INVALID: Record<ControlType, readonly unknown[]> = {
   user: [''],
   static: ['text'],
   repeating: ['x', [1]],
+  signature: ['Sam Okafor', { typed: 'Sam Okafor', signer: 'user:lin' }],
 }
 
 /** One field of the control, with an option list for a choice control (FM-1). */
@@ -165,7 +173,7 @@ function fieldFor(control: ControlType): Field {
   return { key, control }
 }
 
-test('#74 FM-1 the sixteen controls parse, round-trip and validate', () => {
+test('#74 FM-1 the controls parse, round-trip and validate', () => {
   // (a) A definition that uses each of the sixteen controls parses, and the
   // canonical round trip reproduces the file byte for byte (I9). The fields
   // come back in order, one for each control.
@@ -221,5 +229,11 @@ test('#74 FM-1 the sixteen controls parse, round-trip and validate', () => {
   })
   expect(schema.$defs.field.required).toEqual(['key', 'control'])
   expect(schema.$defs.field.additionalProperties).toBe(false)
-  expect(schema.$defs.control.enum).toEqual([...CONTROL_TYPES])
+  // v1 is closed: the signature came with v2 (FM-8, ADR 0020).
+  expect(schema.$defs.control.enum).toEqual(
+    CONTROL_TYPES.filter((control) => control !== 'signature')
+  )
+  expect(() => parse(step('[ { "key": "x", "control": "signature" } ]'))).toThrow(
+    /not a control type/
+  )
 })

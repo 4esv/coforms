@@ -291,6 +291,14 @@ function classifyFields(
     }
     changes.push(
       ...classifyValue(
+        `${fieldPath}/statement`,
+        `the statement of field ${field.key} in step ${step}`,
+        earlier.statement,
+        field.statement
+      )
+    )
+    changes.push(
+      ...classifyValue(
         `${fieldPath}/required`,
         `the required setting of field ${field.key} in step ${step}`,
         earlier.required,

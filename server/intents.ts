@@ -196,7 +196,14 @@ export function resolveClientOperation(
       const values = { ...instance?.values, ...(isRecord(payload.values) ? payload.values : {}) }
       const resolver = context.resolver(instance?.starter, values)
       const owner = instance === undefined ? actor : (flowOwner(log, instance.flow) ?? actor)
-      const operation = resolveSubmitIntent(log, { ...body, actor }, resolver, grants, owner)
+      const operation = resolveSubmitIntent(
+        log,
+        { ...body, actor },
+        resolver,
+        grants,
+        owner,
+        context.now()
+      )
       if (operation === undefined) {
         return {
           status: 400,
@@ -216,7 +223,14 @@ export function resolveClientOperation(
       const instance = instanceId === undefined ? undefined : instanceOf(log, instanceId)
       const resolver = context.resolver(instance?.starter, instance?.values ?? {})
       const owner = instance === undefined ? actor : (flowOwner(log, instance.flow) ?? actor)
-      const operation = resolveCompletion(log, { ...body, actor }, resolver, grants, owner)
+      const operation = resolveCompletion(
+        log,
+        { ...body, actor },
+        resolver,
+        grants,
+        owner,
+        context.now()
+      )
       if (operation === undefined) {
         return {
           status: 400,

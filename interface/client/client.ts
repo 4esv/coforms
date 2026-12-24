@@ -452,6 +452,7 @@ export interface InstanceView {
   readonly required: readonly string[]
   readonly collapsed: readonly string[]
   readonly values: Record<string, unknown>
+  readonly signatures?: readonly Signature[]
   readonly fields: readonly InstanceField[]
   readonly outcomes: readonly string[]
   readonly allowedOutcomes: readonly string[]
@@ -526,6 +527,49 @@ export interface TrackerStep {
 }
 
 /**
+ * A signature drawn by hand (FM-8, ADR 0020): one list for each stroke, with the x and the y of
+ * each point in turn, as whole numbers in a box of 600 by 200. A drawing has at most 1,200
+ * points in all. It is never markup.
+ */
+export type SignatureStrokes = readonly (readonly number[])[]
+
+/**
+ * The value a client sends for a `signature` field in a submit or a completion (FM-8, ADR
+ * 0020): the name the person typed, or the strokes they drew, and nothing else. The engine adds
+ * the signer, the time and the hash, and refuses any other key. A draft takes no signature.
+ */
+export type SignatureMark = { readonly typed: string } | { readonly drawn: SignatureStrokes }
+
+/**
+ * One signature, as the engine recorded it and checked it again at this read (FM-8, ADR 0020).
+ * It is evidence with an audit trail, and makes no claim of meeting a law or a regulation.
+ */
+export interface Signature {
+  readonly field: string
+  readonly label?: string
+  readonly step: string
+  readonly signer: ActorId
+  readonly at: number
+  readonly method: string
+  readonly name?: string
+  readonly strokes?: SignatureStrokes
+  readonly statement: string
+  readonly definitionVersion: string
+  readonly hash?: string
+  readonly state: string
+  readonly changed: readonly ChangedField[]
+  readonly otherChange?: boolean
+}
+
+/**
+ * A field whose value changed after a signature (FM-8), and its label when it has one.
+ */
+export interface ChangedField {
+  readonly key: string
+  readonly label?: string
+}
+
+/**
  * One visible field of the current step, as the instance read returns it (#228, #230, FM-1,
  * FM-3): the key, the human label when the definition carries one, the control the form
  * renders, and the options of a choice control. It carries no hidden field.
@@ -534,6 +578,7 @@ export interface InstanceField {
   readonly key: string
   readonly control: string
   readonly label?: string
+  readonly statement?: string
   readonly options?: readonly string[]
 }
 

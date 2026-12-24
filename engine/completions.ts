@@ -77,6 +77,9 @@ export class CompletionRefused extends Error {
  * survive because they are the injected sources (I1, I6): the function reads
  * no clock and no random source of its own.
  *
+ * `signedAt` is the server's clock, which a signature records instead of the
+ * client's time (FM-8).
+ *
  * It answers `undefined` when `value` is not a completion intent, so an
  * already resolved operation keeps the low-level append path. A value shaped
  * as a completion intent that cannot be resolved throws a named `intent: ...`
@@ -88,7 +91,8 @@ export function resolveCompletion(
   value: unknown,
   resolve?: TargetResolver,
   grants?: readonly Grant[],
-  owner?: ActorId
+  owner?: ActorId,
+  signedAt?: number
 ): Operation | undefined {
   const intent = asCompletionIntent(value)
   if (intent === undefined) return undefined
@@ -110,7 +114,7 @@ export function resolveCompletion(
     // The version the client read (I5, #222): a stale view is refused at once
     // rather than overwriting a newer decision.
     intent.payload.version,
-    { flow: instance.flow, definition: published.definition, grants, resolve, owner },
+    { flow: instance.flow, definition: published.definition, grants, resolve, owner, signedAt },
     { clock: () => intent.at, ids: () => intent.id }
   )
   if (!result.accepted || result.operation === undefined) {
