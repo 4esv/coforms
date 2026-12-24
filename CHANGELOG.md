@@ -82,6 +82,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Two actions on one instance at the same moment no longer both land on the same state: the server appends an operation only if the instance has no newer event than the one the engine decided on, and otherwise decides again. Two people who claimed a task at once could both be told that they hold it (#293, I5, AS-2).
 - An instance read carries `names`, as the API document says (#293, VT-3).
 - A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).
+### Added
+
+- A condition can be written in TypeScript (#296, FM-5): a `{ "ts": "data.credits > 2" }` node stands wherever a condition does, in a step's skip condition or a rule and inside `and`, `or` and `not`, with an optional `label` for people. It runs in a sandbox without a clock, a network or any part of the server, with counted limits on work, memory and stack. A push refuses a syntax error with the rule, line and column, and so does `coforms flow validate`; a rule that gives no answer refuses the submission and is named.
+
+### Fixed
+
+- A condition that the builder writes with "One of" or "not" now runs: the engine knows the operators `in` and `!` (#296, FM-5).
+- A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).
 
 ## [0.1.0] - 2026-12-23
 
