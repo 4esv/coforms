@@ -64,6 +64,8 @@ export function signaturePad(options: {
   })
   const undo = button({
     label: 'Undo last line',
+    icon: 'undo',
+    iconOnly: true,
     kind: 'quiet',
     dataset: { signatureUndo: field },
     onClick: () => {
@@ -81,12 +83,8 @@ export function signaturePad(options: {
     dataset: { signatureName: field },
     aria: { label: 'Type your full name to sign' },
   })
-  const draw = h(
-    'div',
-    { class: 'signature-draw' },
-    surface,
-    h('div', { class: 'signature-tools' }, undo, clear)
-  )
+  const draw = h('div', { class: 'signature-draw' }, surface)
+  const tools = h('span', { class: 'signature-tools' }, undo, clear)
   const type = h('div', { class: 'signature-type' }, input)
   const modes = (['drawn', 'typed'] as const).map((each) =>
     button({
@@ -102,12 +100,23 @@ export function signaturePad(options: {
   const refresh = (): void => {
     draw.hidden = mode !== 'drawn'
     type.hidden = mode !== 'typed'
+    tools.hidden = draw.hidden
     clear.disabled = undo.disabled = strokes.length === 0
     surface.classList.toggle('signed', strokes.length > 0)
     for (const [index, each] of modes.entries()) {
       each.setAttribute('aria-pressed', String((index === 0 ? 'drawn' : 'typed') === mode))
     }
     note.textContent = 'Your signature is recorded when you send this step.'
+    unsent()
+  }
+
+  // A live change must not take a signature away before it is sent: the page
+  // reads again when nothing is unsent (whenIdle).
+  const unsent = (): void => {
+    const had = element.dataset.unsent !== undefined
+    if (mark() === undefined) delete element.dataset.unsent
+    else element.dataset.unsent = ''
+    if (had && element.dataset.unsent === undefined) element.dispatchEvent(new Event('unsent'))
   }
 
   // One finger, pen or mouse draws; a second finger changes nothing. The
@@ -158,27 +167,34 @@ export function signaturePad(options: {
   }
   surface.addEventListener('pointerup', end)
   surface.addEventListener('pointercancel', end)
-  refresh()
 
   const { held } = options
   const element = h(
     'div',
     { class: 'signature-pad', dataset: { signatureField: field } },
-    statement === undefined ? null : h('p', { class: 'signature-statement' }, statement),
-    h('div', { class: 'signature-modes', role: 'group' }, modes),
+    held !== undefined
+      ? h('p', null, 'Sign again if you still stand by it.')
+      : statement === undefined
+        ? null
+        : h('p', { class: 'signature-statement' }, statement),
+    h('div', { class: 'signature-modes', role: 'group' }, modes, tools),
     draw,
     type,
     note
   )
   // A mark is no saved edit: the form's own listeners would say it is (I15).
   for (const name of ['input', 'change']) {
-    element.addEventListener(name, (event) => event.stopPropagation())
+    element.addEventListener(name, (event) => {
+      event.stopPropagation()
+      unsent()
+    })
   }
   const mark = (): JsonValue | undefined => {
     if (mode === 'drawn') return strokes.length === 0 ? undefined : { drawn: strokes }
     const name = input.value.trim()
     return name === '' ? undefined : { typed: name }
   }
+  refresh()
   if (held === undefined) return { element, mark }
 
   // An earlier signature stays in view. One that still holds is enough.
