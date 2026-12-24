@@ -408,7 +408,7 @@ test('VT-10 DF-1 the name of a request, a form and a step fits a column of a lis
     const definition = publishedByHash(log, instance?.definitionVersion ?? '')?.definition
     if (instance === undefined || definition === undefined) throw new Error('lost an instance')
     for (const step of definition.steps) {
-      expect(step.label?.length, step.label).toBeLessThanOrEqual(18)
+      expect(step.label?.length, step.label).toBeLessThanOrEqual(22)
       for (const { control, label, currency } of fieldsOf(step)) {
         if (control === 'money') expect(currency, label).toBe('USD')
         if (control !== 'static') expect(label, 'a label is a noun phrase').not.toMatch(/[?.]$/)

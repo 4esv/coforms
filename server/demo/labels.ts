@@ -16,7 +16,11 @@ type Words = {
   readonly description: string
   /** What a request is called in a list: what is asked, and for what. */
   readonly title: string
-  /** The name of every step after the request, short enough for a column. */
+  /**
+   * The name of every step after the request. It stands in sentences beside
+   * people and forms, so it says what is done, and not who does it: at most 22
+   * characters, which is what a column holds.
+   */
   readonly steps: Readonly<Record<string, string>>
   /** A section whose key does not say it. */
   readonly sections?: Readonly<Record<string, string>>
@@ -26,8 +30,8 @@ type Words = {
 }
 
 const DEANS = {
-  dean_of_engineering: 'Dean, Engineering',
-  dean_of_arts_and_sciences: 'Dean, Arts & Sci.',
+  dean_of_engineering: 'Engineering approval',
+  dean_of_arts_and_sciences: 'Arts & Sci. approval',
 } as const
 
 const WORDS: Readonly<Record<FlowKey, Words>> = {
@@ -37,10 +41,10 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
       'Buy equipment, supplies, software or a service. Finance reviews a total above $10,000, and the Vice President one above $100,000.',
     title: 'Purchase: {title}',
     steps: {
-      department_approval: 'Manager',
-      procurement_review: 'Procurement',
-      finance_approval: 'Finance',
-      executive_approval: 'Vice President',
+      department_approval: 'Manager approval',
+      procurement_review: 'Procurement review',
+      finance_approval: 'Finance approval',
+      executive_approval: 'Executive approval',
       purchase_order: 'Purchase order',
     },
     sections: { requisition: 'Request', order: 'Purchase order', executive: 'Authorization' },
@@ -58,9 +62,9 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     description: 'Set up a company or a person that the University pays for the first time.',
     title: 'New vendor: {legal_name}',
     steps: {
-      vendor_screening: 'Screening',
+      vendor_screening: 'Vendor screening',
       security_review: 'Security review',
-      procurement_approval: 'Procurement',
+      procurement_approval: 'Procurement approval',
       vendor_record: 'Vendor record',
     },
     sections: { vendor_contact: 'Contact', record: 'Vendor record' },
@@ -78,8 +82,8 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     description: 'Get a trip approved before you book it, also when somebody else pays for it.',
     title: 'Travel: {trip}, {destination}',
     steps: {
-      manager_approval: 'Manager',
-      export_control_review: 'Export control',
+      manager_approval: 'Manager approval',
+      export_control_review: 'Export control review',
       cost_review: 'Cost review',
     },
     under: { limit_help: 'total' },
@@ -96,7 +100,7 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     description: 'Open a new position, fill one that is vacant or extend one that ends.',
     title: '{request_type}: {position_title}',
     steps: {
-      manager_approval: 'Manager',
+      manager_approval: 'Manager approval',
       ...DEANS,
       classification: 'Classification',
       position_control: 'Position control',
@@ -114,10 +118,10 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     description: 'Ask for access to a system that holds University data, or change what you have.',
     title: 'Access: {summary}',
     steps: {
-      manager_approval: 'Manager',
-      data_owner_approval: 'Data owner',
+      manager_approval: 'Manager approval',
+      data_owner_approval: 'Data owner approval',
       security_review: 'Security review',
-      ciso_approval: 'CISO',
+      ciso_approval: 'CISO approval',
       provisioning: 'Provisioning',
     },
     under: { owner_help: 'data_owner' },
@@ -133,11 +137,11 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
       'Route a proposal through the University before it goes to the sponsor. Start at least ten workdays before the deadline.',
     title: 'Proposal: {proposal_title}',
     steps: {
-      department_approval: 'Manager',
+      department_approval: 'Manager approval',
       ...DEANS,
-      compliance_review: 'Compliance',
-      sponsored_programs_review: 'Sponsored programs',
-      sponsor_submission: 'Submission',
+      compliance_review: 'Compliance review',
+      sponsored_programs_review: 'Proposal review',
+      sponsor_submission: 'Sponsor submission',
     },
     under: { rate_help: 'indirect_rate' },
     help: {
@@ -150,9 +154,9 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     description: 'Tell the University about an outside interest that could affect your work.',
     title: 'Disclosure: {subject}',
     steps: {
-      manager_review: 'Manager',
-      compliance_review: 'Compliance',
-      committee_decision: 'Committee',
+      manager_review: 'Manager review',
+      compliance_review: 'Compliance review',
+      committee_decision: 'Committee decision',
       plan_acceptance: 'Plan acceptance',
     },
     under: { policy_help: 'disclosure_type' },
@@ -166,12 +170,12 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     description: 'Have an agreement reviewed and signed for the University.',
     title: 'Contract: {agreement_title}',
     steps: {
-      department_approval: 'Manager',
-      legal_review: 'Legal',
+      department_approval: 'Manager approval',
+      legal_review: 'Legal review',
       security_review: 'Security review',
-      review_committee: 'Review committee',
+      review_committee: 'Committee review',
       director_signature: 'Director signature',
-      executive_signature: 'Vice President',
+      executive_signature: 'Executive signature',
     },
     sections: { execution: 'Signature' },
     under: { draft_help: 'draft' },
@@ -191,7 +195,7 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     steps: {
       assignment: 'Assignment',
       cost_approval: 'Cost approval',
-      work: 'Work',
+      work: 'Work completion',
       confirmation: 'Confirmation',
     },
     under: { emergency_help: 'priority' },
@@ -205,11 +209,11 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
     description: 'Ask to depart from a University policy for a limited time.',
     title: 'Exception: {summary}',
     steps: {
-      manager_approval: 'Manager',
-      security_policy_review: 'Security policy',
-      procurement_policy_review: 'Procurement policy',
-      employment_policy_review: 'Employment policy',
-      executive_approval: 'Vice President',
+      manager_approval: 'Manager approval',
+      security_policy_review: 'Security review',
+      procurement_policy_review: 'Procurement review',
+      employment_policy_review: 'Employment review',
+      executive_approval: 'Executive approval',
     },
     under: { term_help: 'term' },
     help: {
