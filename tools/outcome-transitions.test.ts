@@ -29,6 +29,8 @@ import { type Transitions, transitionWarnings } from '../engine/transitions.js'
 import { undoAction } from '../engine/undo.js'
 import { renderMail } from '../server/mail.js'
 
+const SITE = { publicUrl: 'https://forms.test', timeZone: 'UTC', now: 0 }
+
 // S18, WF-1, WF-2, WF-3, ADR 0018: an outcome says where the submission goes.
 
 const repo = join(import.meta.dirname, '..')
@@ -289,10 +291,10 @@ test('ADR 0018: an end closes the instance at once with its result, who and why 
       recipient: 's@x.test',
       facts: { form: 'Purchase', actor: 'Lee Okafor' },
     },
-    'https://forms.test'
+    SITE
   )
-  expect(mail.subject).toBe('Your request was rejected: Purchase')
-  expect(mail.text).toContain('Lee Okafor rejected Purchase at the Finance step.')
+  expect(mail.subject).toBe('Rejected: Purchase')
+  expect(mail.text).toContain('Lee Okafor rejected your request at Finance.')
   expect(mail.text).toContain('Over budget')
 })
 
@@ -317,11 +319,13 @@ test('SE-2: the starter hears that the last step is done, and what was said', ()
   expect(outboxOfEvent(event)).toMatchObject([{ operation: COMPLETED_NOTIFICATION, payload }])
   const entry = { id: 'm', effect: COMPLETED_NOTIFICATION, payload, recipient: 's@x.test' }
   const facts = { form: 'Purchase', actor: 'Lee Okafor' }
-  const mail = renderMail({ ...entry, facts }, 'https://forms.test')
-  expect(mail.subject).toBe('Your request is complete: Purchase')
-  expect(mail.text).toContain('Purchase is complete. Lee Okafor finished the last step, Record.')
+  const mail = renderMail({ ...entry, facts }, SITE)
+  expect(mail.subject).toBe('Completed: Purchase')
+  expect(mail.text).toContain(
+    'Your request is complete. Lee Okafor finished the last step, Record.'
+  )
   expect(mail.text).toContain('> Filed under 2027')
-  expect(mail.text).toContain('Answer: Approve')
+  expect(mail.text).toContain('Outcome: Approved')
 })
 
 test('SE-2: a starter who does the last step alone gets no message about it', () => {

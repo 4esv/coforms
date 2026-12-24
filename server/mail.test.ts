@@ -1,66 +1,156 @@
 import { expect, test } from 'vitest'
+import { COMPLETED_NOTIFICATION, ENDED_NOTIFICATION } from '../engine/action.js'
+import { MENTION_EMAIL } from '../engine/comments.js'
+import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
+import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
 import { ASSIGNMENT_EMAIL } from '../engine/submission.js'
+import { TAKEOVER_NOTIFICATION } from '../engine/takeover.js'
+import { UNDO_NOTIFICATION } from '../engine/undo.js'
+import { WITHDRAW_CANCEL_NOTIFICATION } from '../engine/withdraw.js'
 import { defaultConfig } from './config.js'
-import { checkMail, renderMail } from './mail.js'
+import { checkMail, type MailEntry, type MailFacts, type MailSite, renderMail } from './mail.js'
 
-// Issue #240, SE-2: the templates are deterministic and escaped. Each entry
-// renders from its own payload and the flow/instance link, never from a form
-// value, and the HTML body escapes every value.
+// Issue #240, SE-2, I6, I8: a message is a pure function of its outbox row, the
+// facts that the worker read for its reader and the installation. It says what
+// happened and who did it, and the HTML body escapes every value.
 
-/** The public URL that `coforms init` writes (SE-2). */
-const PUBLIC_URL = 'https://forms.example.test'
+const SITE: MailSite = {
+  publicUrl: 'https://forms.example.test/',
+  organization: 'Harrowfield State University',
+  timeZone: 'America/New_York',
+  now: Date.UTC(2026, 11, 24, 15),
+}
 
-test('#240 SE-2 the assignment template carries the recipient, the step and the link', () => {
-  const mail = renderMail(
+const FACTS: MailFacts = {
+  number: 'REQ-1323',
+  subject: 'Records Specialist',
+  form: 'Position request',
+  starter: 'Steven Cho',
+}
+
+const mailOf = (effect: string, more: Partial<MailEntry> = {}, site = SITE) =>
+  renderMail(
     {
       id: 'op-1:0',
-      effect: ASSIGNMENT_EMAIL,
-      recipient: 'okafor@example.test',
-      payload: { to: 'principal-1', step: 'advisor' },
+      effect,
+      recipient: 'rebecca@example.test',
+      payload: { to: 'rebecca', step: 'position_control' },
       instanceId: 'instance-1',
-      flowSlug: 'course overload',
-      facts: {
-        form: 'Course Overload',
-        starter: 'Sam Rivera',
-        dueAt: Date.UTC(2027, 0, 15, 17),
-        outcomes: ['approve', 'send_back'],
-      },
+      flowSlug: 'position-request',
+      facts: FACTS,
+      ...more,
     },
-    PUBLIC_URL
+    site
   )
-  expect(mail.to).toBe('okafor@example.test')
-  expect(mail.subject).toBe('Your turn: Course Overload from Sam Rivera (Advisor)')
+
+test('#240 SE-2 the email of a task says who asks for what, by when, and why it came', () => {
+  const mail = mailOf(ASSIGNMENT_EMAIL, {
+    facts: {
+      ...FACTS,
+      dueAt: Date.UTC(2027, 0, 2, 22),
+      outcomes: ['approve', 'reject', 'send_back'],
+      answers: [['Salary range, maximum', '$92,000.00']],
+    },
+  })
+  expect(mail.to).toBe('rebecca@example.test')
+  expect(mail.subject).toBe('Approval needed: REQ-1323 Records Specialist, due Jan 2')
   expect(mail.text).toBe(
     [
-      'Course Overload No. 0001 waits for you at the Advisor step.',
+      'REQ-1323: Records Specialist',
       '',
-      'From: Sam Rivera',
-      'Due: Friday 15 January, 17:00 UTC',
-      'Your answer: Approve or Send back',
+      'Steven Cho asks for your approval at Position control.',
       '',
-      'Open No. 0001: https://forms.example.test/app/?flow=course%20overload&instance=instance-1',
+      'Requester:             Steven Cho',
+      'Form:                  Position request',
+      'Salary range, maximum: $92,000.00',
+      'Due:                   Sat, Jan 2, 2027, 5:00 PM EST',
+      'You can:               Approve, Reject or Return for changes',
+      '',
+      'Open REQ-1323:',
+      'https://forms.example.test/requests/REQ-1323',
+      '',
+      '-- ',
+      'CoForms of Harrowfield State University sent this because Position control is assigned to you.',
+      'Choose which emails you get: https://forms.example.test/preferences',
     ].join('\n')
   )
-  expect(mail.html).toContain('course%20overload&amp;instance=instance-1')
 })
 
-test('#240 SE-2 the sent-back template escapes the comment in the HTML body', () => {
-  const mail = renderMail(
-    {
-      id: 'op-2:0',
-      effect: SENT_BACK_NOTIFICATION,
-      recipient: 'sam@example.test',
-      payload: { to: 'principal-2', step: 'request', comment: '<script>alert(1)</script>' },
-      instanceId: 'instance-2',
-      flowSlug: 'flow-2',
-    },
-    PUBLIC_URL
+test('SE-2 both bodies hold the same facts', () => {
+  const { html, text } = mailOf(SENT_BACK_NOTIFICATION, {
+    payload: { to: 'steven', step: 'request', comment: 'Add the grade' },
+    facts: { ...FACTS, own: true, from: 'Position control', actor: 'Rebecca Stein' },
+  })
+  for (const said of [
+    'Records Specialist',
+    'Rebecca Stein returned your request for changes at Position control.',
+    'Rebecca Stein wrote:',
+    'Add the grade',
+    'Open REQ-1323',
+    'https://forms.example.test/requests/REQ-1323',
+    'https://forms.example.test/preferences',
+    'because you submitted this request.',
+  ]) {
+    expect(text, said).toContain(said)
+    expect(html, said).toContain(said)
+  }
+})
+
+test('SE-2 the subject names the need, then the request, and a long one leaves room for the day', () => {
+  const act = { ...FACTS, actor: 'Rebecca Stein' }
+  const subject = (effect: string, payload = {}, facts: MailFacts = act) =>
+    mailOf(effect, { payload: { step: 'position_control', ...payload }, facts }).subject
+  const name = 'REQ-1323 Records Specialist'
+  expect(subject(ASSIGNMENT_EMAIL)).toBe(`Action needed: ${name}`)
+  expect(mailOf(ASSIGNMENT_EMAIL, { eventType: 'task.reassigned@1', facts: act }).subject).toBe(
+    `Assigned to you: ${name}`
   )
-  expect(mail.subject).toBe('Sent back to you: Flow 2 (Request)')
-  expect(mail.text).toContain('<script>alert(1)</script>')
-  expect(mail.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-  expect(mail.html).not.toContain('<script>alert(1)</script>')
+  expect(subject(SENT_BACK_NOTIFICATION)).toBe(`Returned for changes: ${name}`)
+  expect(subject(ENDED_NOTIFICATION, { result: 'rejected' })).toBe(`Rejected: ${name}`)
+  expect(subject(COMPLETED_NOTIFICATION)).toBe(`Completed: ${name}`)
+  expect(subject(TAKEOVER_NOTIFICATION)).toBe(`Taken over: ${name}`)
+  expect(subject(WITHDRAW_CANCEL_NOTIFICATION, {}, { ...act, closed: 'cancelled' })).toBe(
+    `Cancelled: ${name}`
+  )
+  expect(subject(UNDO_NOTIFICATION)).toBe(`Undone: ${name}`)
+  expect(subject(MENTION_EMAIL)).toBe(`Rebecca Stein mentioned you: ${name}`)
+  expect(subject(UNROUTABLE_ALERT)).toBe(`No assignee: ${name}`)
+  const dueAt = Date.UTC(2026, 11, 22, 22)
+  expect(subject(ESCALATION_EMAIL, {}, { ...FACTS, dueAt })).toBe(`Overdue: ${name}, due Dec 22`)
+  const long = subject(REMINDER_EMAIL, {}, { ...FACTS, subject: 'x'.repeat(160), dueAt })
+  expect(long).toMatch(/^Reminder: REQ-1323 x+…, due Dec 22$/)
+  expect(long.length).toBeLessThan(110)
+})
+
+test('SE-2 a time is in the zone of the organization and names it', () => {
+  const facts = { ...FACTS, dueAt: Date.UTC(2027, 0, 2, 22) }
+  const zurich = mailOf(REMINDER_EMAIL, { facts }, { ...SITE, timeZone: 'Europe/Zurich' })
+  expect(zurich.text).toContain('Sat, Jan 2, 2027, 11:00 PM GMT+1')
+})
+
+test('I8 a reader who may not read the request gets its number and its form alone', () => {
+  const { subject: _, ...known } = FACTS
+  const mail = mailOf(TAKEOVER_NOTIFICATION, { facts: { ...known, actor: 'Lee Okafor' } })
+  expect(mail.subject).toBe('Taken over: REQ-1323 Position request')
+  expect(mail.text).not.toContain('Records Specialist')
+})
+
+test('VT-8 a comment for the people who decide says that it is for them', () => {
+  const payload = { step: 'review', comment: 'Too high', audience: 'deciders' }
+  const mail = mailOf(MENTION_EMAIL, { payload, facts: { ...FACTS, actor: 'Rebecca Stein' } })
+  expect(mail.text).toContain('Only the people who decide on the request can read this comment.')
+})
+
+test('#240 SE-2 the HTML body escapes what people wrote', () => {
+  const mail = mailOf(SENT_BACK_NOTIFICATION, {
+    payload: { step: 'request', comment: '<script>alert(1)</script>\nand "more"' },
+    facts: { ...FACTS, subject: '<b>Bold</b>', organization: 'A & B' } as MailFacts,
+  })
+  expect(mail.text).toContain('> <script>alert(1)</script>\n> and "more"')
+  expect(mail.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;<br>and &quot;more&quot;')
+  expect(mail.html).toContain('&lt;b&gt;Bold&lt;/b&gt;')
+  expect(mail.html).not.toMatch(/<script|<b>/)
 })
 
 test('#240 SE-2 an unknown operation renders a generic message without its payload', () => {
@@ -71,36 +161,28 @@ test('#240 SE-2 an unknown operation renders a generic message without its paylo
       recipient: 'person@example.test',
       payload: { to: 'principal-3', secret: 'restricted value' },
     },
-    PUBLIC_URL
+    SITE
   )
-  expect(mail.subject).toBe('Notification: A submission')
-  expect(mail.text).toContain('send-something-new')
-  expect(mail.text).not.toContain('restricted value')
+  expect(mail.subject).toBe('Update: Request')
+  expect(mail.text).toContain('https://forms.example.test/inbox')
+  expect(`${mail.text}${mail.html}`).not.toMatch(/restricted value|something-new/)
 })
 
-test('#290 SE-2 a message without the facts of its submission still names the form and the step', () => {
-  const mail = renderMail(
-    {
-      id: 'op-5:0',
-      effect: ASSIGNMENT_EMAIL,
-      recipient: 'okafor@example.test',
-      payload: { to: 'principal-1', step: 'dept-chair' },
-      instanceId: 'instance-5',
-      flowSlug: 'course-overload',
-    },
-    PUBLIC_URL
-  )
-  expect(mail.subject).toBe('Your turn: Course overload (Dept chair)')
-  expect(mail.text).not.toContain('undefined')
+test('#290 SE-2 a message without facts still names the form and the step, and leads to the request', () => {
+  const mail = mailOf(ASSIGNMENT_EMAIL, {
+    payload: { step: 'dept-chair' },
+    flowSlug: 'course-overload',
+    facts: {},
+  })
+  expect(mail.subject).toBe('Action needed: Course overload')
+  expect(mail.text).toContain('This request needs your action at Dept chair.')
+  expect(mail.text).toContain('https://forms.example.test/requests/instance-1')
+  expect(`${mail.text}${mail.html}`).not.toContain('undefined')
 })
 
 test('#240 SE-1 a row without a resolved email address is refused', () => {
-  expect(() =>
-    renderMail(
-      { id: 'op-4:0', effect: ASSIGNMENT_EMAIL, payload: { to: 'principal-4', step: 'request' } },
-      PUBLIC_URL
-    )
-  ).toThrow(/no email address/)
+  const row = { id: 'op-4:0', effect: ASSIGNMENT_EMAIL, payload: { step: 'request' } }
+  expect(() => renderMail(row, SITE)).toThrow(/no email address/)
 })
 
 test('#240 SE-1 doctor reports a missing SMTP configuration as optional', async () => {

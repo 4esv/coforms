@@ -29,15 +29,27 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
-import { SENT_OUTCOME } from '../engine/undo.js'
+import type { Event } from '../engine/operation.js'
+import { SENT_OUTCOME, UNDO_NOTIFICATION } from '../engine/undo.js'
+import { humanize, outcomePast } from '../engine/wording.js'
 import { type Config, demoResetTime } from './config.js'
 import { callConnector, egressOf, readConnectors } from './connectors.js'
-import { appendOperation, createPool, fireDueTimers, SAVE_QUIET_MS, settleDrafts } from './db.js'
+import {
+  appendOperation,
+  createPool,
+  fireDueTimers,
+  principalById,
+  readLog,
+  SAVE_QUIET_MS,
+  settleDrafts,
+} from './db.js'
 import { resetDemo } from './demo/reset.js'
 import { isDemo, listDirectoryGroups } from './directory.js'
 import { DEMO_CALLS_NOTHING } from './egress.js'
-import { createMailer, type MailEntry, type Mailer } from './mail.js'
+import { createMailer, type MailEntry, type Mailer, type MailFacts } from './mail.js'
 import { unwantedMessages } from './notifications.js'
+import { readerOf } from './reader.js'
+import { readRequests } from './requests.js'
 import { syncDirectory } from './sync.js'
 
 /** The idle poll interval of the worker, in milliseconds. */
@@ -267,27 +279,35 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       actor: string | null
       closed: 'withdrawn' | 'cancelled' | null
       due_at: string | null
-      outcomes: readonly unknown[] | null
+      own: boolean | null
+      step: { label?: unknown; outcomes?: unknown; outcomeLabels?: unknown } | null
+      from_label: string | null
       event_type: string | null
+      event_reason: string | null
     }>(
       `select o.id, o.effect, o.payload, o.instance_id, o.flow_slug, o.attempts,
-              (select e.type from events e where e.seq = o.seq) as event_type,
+              e.type as event_type, e.payload->>'reason' as event_reason,
               p.email as recipient, f.title as form, n.number, i.withdrawal as closed,
               nullif(s.display_name, '') as starter, nullif(a.display_name, '') as actor,
+              i.starter = o.payload->>'to' as own,
               (select max(t.fire_at) from timers t
                where t.kind = 'escalation' and t.cancelled_at is null
                  and t.instance_id = o.instance_id and t.step = o.payload->>'step') as due_at,
-              (select step.value->'outcomes'
-               from flow_versions v, jsonb_array_elements(v.definition->'steps') step
-               where v.slug = i.flow_slug and v.content_hash = i.definition_version
-                 and step.value->>'key' = o.payload->>'step' limit 1) as outcomes
+              jsonb_path_query_first(v.definition, '$.steps[*] ? (@.key == $key)',
+                jsonb_build_object('key', o.payload->>'step')) as step,
+              jsonb_path_query_first(v.definition, '$.steps[*] ? (@.key == $key)',
+                jsonb_build_object('key', o.payload->>'from'))->>'label' as from_label
        from outbox o
+       left join events e on e.seq = o.seq
        left join principals p on p.id = o.payload->>'to'
        left join instances i on i.id = o.instance_id
        left join flows f on f.slug = o.flow_slug
+       left join flow_versions v on v.slug = i.flow_slug and v.content_hash = i.definition_version
        left join request_numbers n on n.instance_id = o.instance_id
        left join principals s on s.id = i.starter
-       left join principals a on a.id = o.payload->>'actor'
+       -- A message about a reassigned task names nobody; its event does (WF-5).
+       left join principals a on a.id = coalesce(o.payload->>'actor',
+         case when e.type = 'task.reassigned@1' then e.actor end)
        where o.status in ('queued', 'failed')
          and o.attempts < $1
          and o.next_attempt_at <= $2
@@ -331,6 +351,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       attempts: row.attempts,
       ...(row.instance_id === null ? {} : { instanceId: row.instance_id }),
       ...(row.flow_slug === null ? {} : { flowSlug: row.flow_slug }),
+      ...(row.event_type === null ? {} : { eventType: row.event_type }),
       facts: {
         ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
         ...(row.form === null ? {} : { form: row.form }),
@@ -338,9 +359,12 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
         ...(row.actor === null ? {} : { actor: row.actor }),
         ...(row.closed === null ? {} : { closed: row.closed }),
         ...(row.due_at === null ? {} : { dueAt: Number(row.due_at) }),
-        ...(row.outcomes === null
-          ? {}
-          : { outcomes: row.outcomes.filter((name) => typeof name === 'string') }),
+        ...(row.own === true ? { own: true } : {}),
+        ...(row.event_reason === null ? {} : { reason: row.event_reason }),
+        ...stepFacts(row.step),
+        ...(typeof row.payload.from === 'string'
+          ? { from: row.from_label ?? humanize(row.payload.from) }
+          : {}),
       },
     }))
   } catch (error) {
@@ -349,6 +373,60 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
   } finally {
     client.release()
   }
+}
+
+/** What the definition calls the step of a message, and what the step may answer (WF-2). */
+function stepFacts(
+  step: { label?: unknown; outcomes?: unknown; outcomeLabels?: unknown } | null
+): Pick<MailFacts, 'step' | 'outcomes' | 'outcomeLabels'> {
+  const { label, outcomes, outcomeLabels } = step ?? {}
+  return {
+    ...(typeof label === 'string' ? { step: label } : {}),
+    ...(Array.isArray(outcomes) ? { outcomes } : {}),
+    ...(typeof outcomeLabels === 'object' && outcomeLabels !== null
+      ? { outcomeLabels: { ...outcomeLabels } }
+      : {}),
+  }
+}
+
+/**
+ * The facts of a message that depend on who reads it (SE-2, I8, ADR 0021): the
+ * subject, the answers that the form sends along and the action that was undone.
+ * The engine decides them at the time of the send, so a person who may not read
+ * the request any more gets its number and its form only.
+ */
+async function readerFacts(pool: Pool, row: OutboxRow): Promise<MailFacts> {
+  const { instanceId, payload } = row
+  const person = typeof payload.to === 'string' ? await principalById(pool, payload.to) : undefined
+  if (instanceId === undefined || person === undefined) return {}
+  const [log, requests] = await Promise.all([readLog(pool), readRequests(pool)])
+  const reader = readerOf(person, log)
+  if (!requests.mayRead(reader, instanceId)) return {}
+  const undone =
+    row.effect === UNDO_NOTIFICATION
+      ? undoneWords(log.find(({ seq }) => seq === payload.eventId))
+      : undefined
+  return {
+    subject: requests.subjectFor(reader, instanceId),
+    answers: requests.emailAnswersFor(reader, instanceId),
+    ...(undone === undefined ? {} : { undone }),
+  }
+}
+
+/** The undone action as history says it: "Approved at Finance approval". */
+function undoneWords(event: Event | undefined): string | undefined {
+  if (event === undefined) return undefined
+  const { outcome, step } = event.payload
+  const done = typeof outcome === 'string' ? outcomePast(outcome) : UNDONE[event.type]
+  if (done === undefined) return undefined
+  return typeof step === 'string' ? `${done} at ${humanize(step)}` : done
+}
+
+const UNDONE: Readonly<Record<string, string>> = {
+  'step.sent-back@1': 'Returned for changes',
+  'step.taken-over@1': 'Taken over',
+  'task.reassigned@1': 'Assigned to another person',
+  'instance.submitted@1': 'Submitted',
 }
 
 /** Send one claimed row and record the result (SE-1, I3). */
@@ -361,7 +439,7 @@ async function deliver(pool: Pool, mailer: Mailer, row: OutboxRow): Promise<void
     return
   }
   try {
-    await mailer.send(row)
+    await mailer.send({ ...row, facts: { ...row.facts, ...(await readerFacts(pool, row)) } })
     await markSent(pool, row.id, Date.now())
     process.stderr.write(`coforms worker: sent ${row.effect} ${row.id}\n`)
   } catch (error) {

@@ -34,7 +34,14 @@ import {
 import type { Pool } from 'pg'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
-import { COMMENT_ADDED, COMMENT_CORRECTED, decides, isRestricted } from '../engine/comments.js'
+import {
+  COMMENT_ADDED,
+  COMMENT_CORRECTED,
+  commentsOf,
+  decides,
+  isRestricted,
+  readableOf,
+} from '../engine/comments.js'
 import { compileRules } from '../engine/compile.js'
 import { RuleFailed } from '../engine/condition.js'
 import { STEP_DECIDED } from '../engine/decide.js'
@@ -187,12 +194,13 @@ import {
   useDirectoryPool,
 } from './directory.js'
 import type { Door } from './door.js'
+import { readFont } from './fonts.js'
 import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { mountWriteLimit } from './limits.js'
-import { templateCatalog } from './mail.js'
+import { siteOf, templateCatalog } from './mail.js'
 import { mountNotifications, peopleToTell } from './notifications.js'
 import { exportSubmissions, readFlowPerformance, readPeriodQuery } from './performance.js'
 import { readerOf } from './reader.js'
@@ -630,7 +638,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'reading the templates requires the scope org.grants on org' }, 403)
     }
-    return c.json(templateCatalog(config.publicUrl))
+    return c.json(templateCatalog(siteOf(config)))
   })
 
   app.get('/api/v1/admin/groups', async (c) => {
@@ -1486,17 +1494,21 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         403
       )
     }
-    const stored = await readFlowProjection(pool, instance.flow)
-    const step = requested ?? view.status.currentStep ?? view.status.state
+    const requests = await readRequests(pool)
+    const number = requests.get(instanceId)?.number ?? 'Request'
     const pdf = renderInstancePdf({
-      flowSlug: instance.flow,
-      ...(stored?.title === undefined ? {} : { flowTitle: stored.title }),
-      instanceId,
-      actor: auth.principal.id,
-      step,
+      form: requests.titleOf(instance.flow),
+      number,
+      subject: requests.subjectFor(readerOf(auth.principal, log), instanceId),
+      organization: config.organization,
+      timeZone: config.timeZone,
+      printedBy: auth.principal.displayName,
       now: operationDeps.clock(),
+      definition: published.definition,
+      ...(requested === undefined ? {} : { step: requested }),
+      ...(instance.starter === undefined ? {} : { starter: instance.starter }),
       view,
-      names: await displayNames(pool, view),
+      names: Object.fromEntries(requests.people().map((one) => [one.id, one.displayName])),
       // A file travels, so it never holds what only the people who decide may read (VT-8, I8).
       timeline: timeline(
         readableEvents(
@@ -1507,10 +1519,18 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
           (recorded) => refreshLive(recorded, resolver, published.definition)
         )
       ),
+      comments: readableOf(
+        auth.principal.id,
+        commentsOf(log, instanceId),
+        refreshLive(instance, resolver, published.definition),
+        context
+      ).filter(({ audience }) => audience === 'everyone'),
+      fonts: readFont,
     })
+    const file = requested === undefined ? number : `${number}-${requested}`
     return c.body(new Uint8Array(pdf), 200, {
       'content-type': 'application/pdf',
-      'content-disposition': `inline; filename="${pdfFilename(instance.flow, instanceId, step)}"`,
+      'content-disposition': `inline; filename="${file.replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf"`,
     })
   })
 
@@ -2784,13 +2804,6 @@ function versionRefOf(value: string | undefined): VersionRef | undefined | null 
   if (text === 'draft') return 'draft'
   const number = Number(text)
   return Number.isInteger(number) && number >= 1 ? number : null
-}
-
-/** The filename of an instance PDF: the flow, the instance and the step, ASCII and safe (OU-1). */
-function pdfFilename(flow: string, instanceId: string, step: string): string {
-  const safe = (value: string): string =>
-    value.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'instance'
-  return `coforms-${safe(flow)}-${safe(instanceId)}-${safe(step)}.pdf`
 }
 
 /** The message of an unknown error. */

@@ -73,7 +73,8 @@ export function classifyChange(
       ...(next.title === undefined ? {} : { after: next.title }),
     })
   }
-  for (const setting of ['anonymous', 'undoHours', 'finalStep'] as const) {
+  // What leaves in an email is a right to read, so it is no edit of words (SE-2, I8).
+  for (const setting of ['emailFields', 'anonymous', 'undoHours', 'finalStep'] as const) {
     changes.push(
       ...classifyValue(
         `/${setting}`,

@@ -15,7 +15,13 @@ import { exportedValues } from '../engine/export.js'
 import type { Assignee, Instance } from '../engine/instance.js'
 import { refreshLive } from '../engine/instances.js'
 import type { Event } from '../engine/operation.js'
-import { requestNumber, requestOrdinal, subjectOf, subjectWords } from '../engine/request.js'
+import {
+  emailAnswers,
+  requestNumber,
+  requestOrdinal,
+  subjectOf,
+  subjectWords,
+} from '../engine/request.js'
 import { fold } from '../engine/search.js'
 import { mayRead, type StatusContext } from '../engine/status.js'
 import { ACTED } from '../engine/visibility.js'
@@ -84,6 +90,11 @@ export type RequestIndex = {
   readonly valuesFor: (reader: Reader, id: string) => Readonly<Record<string, JsonValue>>
   /** What the request is about, for one reader who may read it (I8). */
   readonly subjectFor: (reader: Reader, id: string) => string
+  /** The answers that an email to one reader may hold (SE-2, I8, ADR 0034). */
+  readonly emailAnswersFor: (
+    reader: Reader,
+    id: string
+  ) => readonly (readonly [label: string, value: string])[]
 }
 
 const held = new WeakMap<Pool, Held>()
@@ -169,6 +180,12 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
       const read = readAs(reader, id)
       if (read === undefined) return form
       return subjectOf(reader.id, { ...read, form, reached: reachedOf(id), nameOf: index.nameOf })
+    },
+    emailAnswersFor: (reader, id) => {
+      const read = readAs(reader, id)
+      return read === undefined
+        ? []
+        : emailAnswers(reader.id, { ...read, reached: reachedOf(id), nameOf: index.nameOf })
     },
   }
   return index

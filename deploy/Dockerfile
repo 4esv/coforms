@@ -26,6 +26,8 @@ RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 COPY --from=build /app/dist ./dist
 COPY schemas ./schemas
 COPY server/migrations ./server/migrations
+# The type faces of a printed request (OU-1).
+COPY server/fonts ./server/fonts
 # ADR 0025: the server serves the built interface at the site root. The classic
 # interface has no build step, so its sources go along until the rebuild is
 # complete, and the server strips their types on the way out.

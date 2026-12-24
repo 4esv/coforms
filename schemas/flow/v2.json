@@ -16,6 +16,14 @@
       "minLength": 1,
       "maxLength": 200
     },
+    "emailFields": {
+      "description": "The answers that an email about a request may hold, by field key (SE-2, ADR 0034). A reader gets only the ones that their steps show them. Absent means that an email holds no answer but the subject.",
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
     "anonymous": {
       "type": "boolean"
     },

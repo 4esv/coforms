@@ -6,6 +6,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { parse, stringify } from 'smol-toml'
+import { isTimeZone } from '../engine/wording.js'
 
 /** The identity provider settings of an installation (ADR 0012). */
 export type KeycloakConfig = {
@@ -145,6 +146,8 @@ export type ConnectorSecret =
 
 /** The configuration that `serve`, `migrate`, `worker`, `admin` and `doctor` read. */
 export type Config = {
+  /** The name of the organization, as the interface shows it; empty shows none. */
+  readonly organization: string
   readonly publicUrl: string
   readonly httpAddr: string
   readonly databaseUrl: string
@@ -159,6 +162,11 @@ export type Config = {
   /** `[connectorSecrets.<name>]`, or `COFORMS_CONNECTOR_SECRETS` as JSON. */
   readonly connectorSecrets: Readonly<Record<string, ConnectorSecret>>
   readonly logLevel: string
+  /**
+   * The time zone of the organization, by its name in the IANA list. Emails and
+   * printed requests show their times in it, because they cannot ask the reader.
+   */
+  readonly timeZone: string
 }
 
 /** The path that `coforms init` writes when no `--config` is given (ADR 0011). */
@@ -166,6 +174,7 @@ export const DEFAULT_CONFIG_PATH = '/etc/coforms/coforms.toml'
 
 /** The configuration before any file, environment or flag. */
 export const defaultConfig: Config = {
+  organization: '',
   publicUrl: 'http://localhost:8080',
   httpAddr: '0.0.0.0:8080',
   databaseUrl: 'postgres://coforms:coforms@localhost:5432/coforms',
@@ -210,14 +219,17 @@ export const defaultConfig: Config = {
   },
   connectorSecrets: {},
   logLevel: 'info',
+  timeZone: 'UTC',
 }
 
 /** The flags that name a configuration value, and the key it sets. */
 const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  '--organization': ['organization'],
   '--public-url': ['publicUrl'],
   '--http-addr': ['httpAddr'],
   '--database-url': ['databaseUrl'],
   '--log-level': ['logLevel'],
+  '--time-zone': ['timeZone'],
   '--identity-provider': ['identity', 'provider'],
   '--demo-key': ['identity', 'demoKey'],
   '--keycloak-url': ['keycloak', 'url'],
@@ -238,10 +250,12 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 /** The environment variables that name a configuration value, and the key they set. */
 const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  COFORMS_ORGANIZATION: ['organization'],
   COFORMS_PUBLIC_URL: ['publicUrl'],
   COFORMS_HTTP_ADDR: ['httpAddr'],
   COFORMS_DATABASE_URL: ['databaseUrl'],
   COFORMS_LOG_LEVEL: ['logLevel'],
+  COFORMS_TIME_ZONE: ['timeZone'],
   COFORMS_IDENTITY_PROVIDER: ['identity', 'provider'],
   COFORMS_DEMO_KEY: ['identity', 'demoKey'],
   COFORMS_KEYCLOAK_URL: ['keycloak', 'url'],
@@ -276,10 +290,12 @@ const OIDC_ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 /** A mutable copy of the configuration keyed by the flat names above. */
 type Draft = {
+  organization: string
   publicUrl: string
   httpAddr: string
   databaseUrl: string
   logLevel: string
+  timeZone: string
   identity: {
     provider: string
     demoKey: string
@@ -483,10 +499,12 @@ function sectionOf(value: unknown): Record<string, unknown> | undefined {
 
 /** Apply a nested value map to a draft. */
 function applyValues(draft: Draft, values: Record<string, unknown>): void {
+  draft.organization = text(values.organization, draft.organization)
   draft.publicUrl = text(values.publicUrl, draft.publicUrl)
   draft.httpAddr = text(values.httpAddr, draft.httpAddr)
   draft.databaseUrl = text(values.databaseUrl, draft.databaseUrl)
   draft.logLevel = text(values.logLevel, draft.logLevel)
+  draft.timeZone = text(values.timeZone, draft.timeZone)
 
   const identity = section(values.identity)
   if (identity !== undefined) {
@@ -579,10 +597,12 @@ function section(value: unknown): Record<string, unknown> | undefined {
 /** A mutable copy of a configuration. */
 function draftOf(config: Config): Draft {
   return {
+    organization: config.organization,
     publicUrl: config.publicUrl,
     httpAddr: config.httpAddr,
     databaseUrl: config.databaseUrl,
     logLevel: config.logLevel,
+    timeZone: config.timeZone,
     identity: { ...config.identity },
     demo: { ...config.demo },
     keycloak: { ...config.keycloak },
@@ -598,10 +618,12 @@ function draftOf(config: Config): Draft {
 /** The configuration as a plain object, with the numeric fields coerced. */
 function finalize(draft: Draft): Config {
   return {
+    organization: String(draft.organization).trim(),
     publicUrl: String(draft.publicUrl).replace(/\/+$/, ''),
     httpAddr: String(draft.httpAddr),
     databaseUrl: String(draft.databaseUrl),
     logLevel: String(draft.logLevel),
+    timeZone: zoneOf(String(draft.timeZone)),
     identity: {
       provider: providerOf(draft.identity.provider),
       demoKey: String(draft.identity.demoKey),
@@ -674,6 +696,16 @@ function secretOf(name: string, value: unknown): ConnectorSecret {
   return { origin, ...(Object.fromEntries(held) as { readonly [key: string]: string }) }
 }
 
+/** The time zone of the organization, or an error that shows the form of its name. */
+function zoneOf(name: string): string {
+  if (!isTimeZone(name)) {
+    throw new Error(
+      `invalid timeZone: ${name}; write a name of the IANA list, such as America/New_York`
+    )
+  }
+  return name
+}
+
 /** The schedule of the demo reset, or an error that shows the one form it has. */
 function resetOf(value: string): string {
   if (value !== '' && demoResetTime(value) === undefined) {
@@ -709,10 +741,12 @@ function positiveNumber(value: unknown, field: string): number {
 /** The TOML shape, with the numeric fields as numbers. */
 function tomlOf(config: Config): Record<string, unknown> {
   return {
+    organization: config.organization,
     publicUrl: config.publicUrl,
     httpAddr: config.httpAddr,
     databaseUrl: config.databaseUrl,
     logLevel: config.logLevel,
+    timeZone: config.timeZone,
     identity: { ...config.identity },
     demo: { ...config.demo },
     keycloak: { ...config.keycloak },
