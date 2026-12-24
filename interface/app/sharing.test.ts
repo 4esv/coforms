@@ -27,6 +27,8 @@ type Sharing = {
   ) => readonly string[]
   describeGrant: (grant: Grant) => string
   principalOf: (text: string) => string
+  idOf: (text: string, names: Record<string, string>) => string
+  grantWords: (grant: Grant, names?: Record<string, string>) => string
 }
 
 const SHARING_MODULE = new URL('./sharing.js', import.meta.url).href
@@ -154,4 +156,24 @@ test('#264 S02 AC-4 the panel answers who can choose an outcome at a step from t
   expect(principalOf('user:lee')).toBe('lee')
   expect(principalOf('group:CS-Chairs')).toBe('group:CS-Chairs')
   expect(principalOf('team:registrar-office')).toBe('team:registrar-office')
+})
+
+test('#294 AC-3 a grant reads as a person, a preset and a step, and a name leads to its id', async () => {
+  const { grantWords, idOf } = await sharing()
+  const names = { 'u-1': 'Hana Watabe', 'u-2': 'Sam Lee', 'u-3': 'Sam Lee' }
+  const step = 'flow:hall/step:chair_review'
+  expect(
+    grantWords(
+      { principal: 'u-1', scopes: ['step.outcome:reject', 'step.outcome:approve'], resource: step },
+      names
+    )
+  ).toBe('Hana Watabe: Approver, at Chair review')
+  expect(
+    grantWords({ principal: 'team:finance', scopes: ['step.outcome:send_back'], resource: step })
+  ).toBe('finance (team): Reviewer, at Chair review')
+  expect(idOf('hana watabe', names)).toBe('u-1')
+  expect(idOf('Sam Lee', names), 'two people with one name stay for the server to refuse').toBe(
+    'Sam Lee'
+  )
+  expect(idOf('team:finance', names)).toBe('team:finance')
 })

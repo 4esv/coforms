@@ -149,6 +149,13 @@ export function principalOf(text: string): string {
   return trimmed.startsWith('user:') ? trimmed.slice('user:'.length) : trimmed
 }
 
+/** The id of the only person with a name, or the text as it is. */
+export function idOf(text: string, names: Readonly<Record<string, string>> = {}): string {
+  const wanted = text.trim().toLowerCase()
+  const ids = Object.keys(names).filter((id) => names[id]?.toLowerCase() === wanted)
+  return ids.length === 1 && ids[0] !== undefined ? ids[0] : text
+}
+
 /** The entries of a comma or space separated list, trimmed and non-empty. */
 function splitList(text: string): string[] {
   return text
@@ -298,9 +305,18 @@ function renderAdd(state: SharingState, panel: HTMLElement): HTMLElement {
   principalLabel.textContent = 'Person, group or team '
   const principal = document.createElement('input')
   principal.name = 'principal'
-  principal.placeholder = '<user id>, group:<name> or team:<slug>'
+  principal.placeholder = 'A name, group:<name> or team:<name>'
   principal.dataset.sharePrincipal = ''
-  principalLabel.appendChild(principal)
+  // A name leads to its id; an id, a group and a team stay as typed.
+  const known = document.createElement('datalist')
+  known.id = 'share-people'
+  for (const name of Object.values(state.names ?? {})) {
+    const option = document.createElement('option')
+    option.value = name
+    known.appendChild(option)
+  }
+  principal.setAttribute('list', known.id)
+  principalLabel.append(principal, known)
   const onLabel = document.createElement('label')
   onLabel.textContent = ' On '
   const resource = document.createElement('select')
@@ -350,7 +366,7 @@ function renderAdd(state: SharingState, panel: HTMLElement): HTMLElement {
     event.preventDefault()
     const grant = grantFor({
       slug: state.slug,
-      principal: principal.value,
+      principal: idOf(principal.value, state.names),
       ...(resource.value === '' ? {} : { step: resource.value }),
       ...(preset.value === '' ? {} : { preset: preset.value }),
       scopes: scopes.value,
