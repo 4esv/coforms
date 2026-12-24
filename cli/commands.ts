@@ -28,7 +28,7 @@ import type { RunSources } from '../engine/run.js'
 import { versionDiff } from '../engine/version.js'
 import { runFlow } from '../engine/workflow.js'
 import { bootstrap } from '../server/bootstrap.js'
-import { configPath, loadConfig, writeConfig } from '../server/config.js'
+import { type Config, configPath, loadConfig, writeConfig } from '../server/config.js'
 import { newEncryptionKey, validEncryptionKey } from '../server/crypto.js'
 import {
   createDatabaseIfMissing,
@@ -40,7 +40,7 @@ import {
   runMigrations,
   type StoreBackup,
 } from '../server/db.js'
-import { checkIdentityProvider } from '../server/directory.js'
+import { checkIdentityProvider, claimStore, isDemo, storeRefusal } from '../server/directory.js'
 import { serveHttp } from '../server/http.js'
 import { checkMail } from '../server/mail.js'
 import { clearDemo, seedDemo } from '../server/seed.js'
@@ -412,7 +412,7 @@ function printHelp(): void {
       '  flow init|validate|pull|push|publish|diff|dry-run',
       '',
       'Story commands (through the server; sign in first):',
-      '  login [--server <url>] [--username <name> --password <secret>], logout',
+      '  login [--server <url>] [--username <name> --password <secret> | --as <demo person>], logout',
       '  grant add|list|revoke',
       '  instance list|start|edit|submit|show|timeline|withdraw|cancel|undo',
       '  task list|show|claim|complete|takeover|release|reassign',
@@ -459,7 +459,7 @@ async function commandInit(args: Args, json: boolean): Promise<number> {
         }
       : loaded
   const email = flag(args, '--admin-email', usage)
-  const password = flag(args, '--admin-password', usage)
+  const password = administratorPassword(args, config, usage)
   writeConfig(config, path)
   const admin = await bootstrap(config, { email, password })
   report(
@@ -469,6 +469,12 @@ async function commandInit(args: Args, json: boolean): Promise<number> {
   )
   if (has(args, '--no-serve')) return 0
   return serveUntilStopped(config)
+}
+
+/** The administrator's password. The demo directory has none, so it needs none (ID-7). */
+function administratorPassword(args: Args, config: Config, usage: string): string {
+  if (isDemo(config)) return ''
+  return flagAny(args, ['--admin-password', '--password'], usage)
 }
 
 /** `coforms serve`: refuse pending migrations unless `--auto-migrate` (ADR 0011). */
@@ -519,10 +525,29 @@ async function commandMigrate(args: Args, json: boolean): Promise<number> {
 /** `coforms worker`: poll the outbox and timers until SIGTERM (ADR 0011, ADR 0013). */
 async function commandWorker(args: Args): Promise<number> {
   const config = loadConfig(args.flags)
+  await claimWhenMigrated(config)
   const worker = startWorker(config)
   process.stderr.write('coforms worker: delivering the outbox\n')
   await waitForSignal(async () => worker.stop())
   return 0
+}
+
+/**
+ * Wait for the server to migrate the store, then check that the store belongs
+ * to the configured provider (ID-7). A directory pass against the other
+ * provider would find nobody and deprovision everybody.
+ */
+async function claimWhenMigrated(config: Config): Promise<void> {
+  const pool = createPool(config.databaseUrl)
+  try {
+    for (let waiting = false; (await migrationStatus(pool)).pending.length > 0; waiting = true) {
+      if (!waiting) process.stderr.write('coforms worker: waiting for the migrations\n')
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+    await claimStore(pool, config)
+  } finally {
+    await pool.end()
+  }
 }
 
 /**
@@ -542,6 +567,7 @@ async function commandAdmin(
     const config = loadConfig(args.flags)
     const pool = createPool(config.databaseUrl)
     try {
+      await claimStore(pool, config)
       const report = await syncDirectory(pool, config, Date.now())
       report_(json, report)
       return 0
@@ -552,8 +578,8 @@ async function commandAdmin(
   if (action === 'create') {
     const usage = 'coforms admin create --admin-email <email> --admin-password <password>'
     const email = flagAny(args, ['--admin-email', '--email'], usage)
-    const password = flagAny(args, ['--admin-password', '--password'], usage)
     const config = loadConfig(args.flags)
+    const password = administratorPassword(args, config, usage)
     const admin = await bootstrap(config, { email, password })
     report(json, { ok: true, admin }, `created ${email}`)
     return 0
@@ -583,6 +609,9 @@ async function commandAdmin(
 async function commandBackup(args: Args, json: boolean): Promise<number> {
   const file = flag(args, '--out', 'coforms admin backup --out <file>')
   const config = loadConfig(args.flags)
+  if (isDemo(config)) {
+    throw new Error('the backup does not hold the demo directory; copy a demo with pg_dump')
+  }
   const pool = createPool(config.databaseUrl)
   try {
     const backup = await exportStore(pool, VERSION, Date.now())
@@ -643,8 +672,11 @@ async function commandSeed(action: string | undefined, args: Args, json: boolean
     if (status.pending.length > 0) {
       throw new Error(`pending migrations: ${status.pending.join(', ')}; run coforms migrate`)
     }
+    await claimStore(pool, config)
     if (action === 'demo') {
       const result = await seedDemo(config, pool)
+      // Name the demo people before the first page load, not at the next pass (ID-7).
+      if (isDemo(config)) await syncDirectory(pool, config, Date.now())
       report(json, { ok: true, ...result }, demoText(result))
       return 0
     }
@@ -683,10 +715,14 @@ function demoText(result: Awaited<ReturnType<typeof seedDemo>>): string {
   const lines = [
     `demo seed: profile demo run ${result.run ?? ''}`,
     `flow: ${result.flow?.title ?? ''} ${result.flow?.url ?? ''}`,
-    'users (the password is shown once):',
+    // The demo directory has no passwords: a visitor chooses a person (ID-7).
+    result.users?.some((user) => user.password !== '')
+      ? 'users (the password is shown once):'
+      : 'people (choose one on the sign-in page):',
   ]
   for (const user of result.users ?? []) {
-    lines.push(`  ${user.email} ${user.password} ${user.id} (${user.displayName}, ${user.role})`)
+    const password = user.password === '' ? '' : ` ${user.password}`
+    lines.push(`  ${user.email}${password} ${user.id} (${user.displayName}, ${user.role})`)
   }
   lines.push('instances:')
   for (const instance of result.instances ?? []) {
@@ -712,7 +748,8 @@ function clearText(result: Awaited<ReturnType<typeof clearDemo>>): string {
 /** `coforms doctor`: check the configuration, the database, the identity provider and email (DE-5). */
 async function commandDoctor(args: Args, json: boolean): Promise<number> {
   const config = loadConfig(args.flags)
-  const keyOk = validEncryptionKey(config.session.encryptionKey)
+  // A demo server stores no refresh token, so it needs no key (ID-7).
+  const keyOk = validEncryptionKey(config.session.encryptionKey) || isDemo(config)
   const checks: { readonly name: string; readonly ok: boolean; readonly detail: string }[] = [
     { name: 'version', ok: true, detail: versionLine() },
     { name: 'config', ok: true, detail: `${configPath(args.flags)} -> ${config.publicUrl}` },
@@ -720,7 +757,9 @@ async function commandDoctor(args: Args, json: boolean): Promise<number> {
       name: 'session encryption key',
       ok: keyOk,
       detail: keyOk
-        ? '32-byte key in base64'
+        ? isDemo(config)
+          ? 'not used by the demo directory'
+          : '32-byte key in base64'
         : 'missing or not a 32-byte key in base64; run coforms init or set session.encryptionKey',
     },
   ]
@@ -737,6 +776,8 @@ async function commandDoctor(args: Args, json: boolean): Promise<number> {
           ? `${status.applied.length} migration(s) applied`
           : `pending migrations: ${status.pending.join(', ')}`,
     })
+    const refusal = status.pending.length === 0 ? await storeRefusal(pool, config) : undefined
+    if (refusal !== undefined) checks.push({ name: 'store identity', ok: false, detail: refusal })
   } catch (error) {
     checks.push({ name: 'database', ok: false, detail: messageOf(error) })
   } finally {
@@ -771,6 +812,13 @@ async function commandDoctor(args: Args, json: boolean): Promise<number> {
 async function serveUntilStopped(config: ReturnType<typeof loadConfig>): Promise<number> {
   const service = await serveHttp(config)
   process.stderr.write(`coforms: serving ${config.publicUrl} on ${config.httpAddr}\n`)
+  if (isDemo(config)) {
+    process.stderr.write(
+      config.identity.demoKey === ''
+        ? 'coforms: this is a demo; anyone who can reach it can act as anyone (set COFORMS_DEMO_KEY to ask for a key)\n'
+        : 'coforms: this is a demo; a first visit needs the demo key\n'
+    )
+  }
   await waitForSignal(() => service.close())
   return 0
 }
