@@ -298,7 +298,12 @@ function compare(
   for (const [key, states] of Object.entries(expect.fields ?? {})) {
     const step = stepOf(definition, key)
     const values = step === definition.steps[0] ? data : all
-    compareFields(world, step, states, values, miss)
+    // The person at the step reads its form, and a rule may ask who that is (FM-2).
+    const reader =
+      step === definition.steps[0]
+        ? undefined
+        : dry?.assignees.find((entry) => entry.step === step.key)?.members[0]
+    compareFields(step, states, values, reader ?? world.starter, miss)
   }
 
   // After a step that went wrong, where the case stands says nothing more.
@@ -359,15 +364,15 @@ function compareRefusal(one: Case, { refusal }: Walked, miss: Miss): boolean {
 
 /** Hold the state of each named field and section of a step against its rules (FM-2). */
 function compareFields(
-  world: World,
   step: FlowStep,
   expected: Readonly<Record<string, FieldState | readonly FieldState[]>>,
   values: Data,
+  reader: string,
   miss: Miss
 ): void {
   let state: ReturnType<typeof evaluateRules>
   try {
-    state = evaluateRules(step, values, world.starter)
+    state = evaluateRules(step, values, reader)
   } catch (error) {
     const reason = messageOf(error)
     miss(`fields of ${step.key}`, 'an answer from every rule', reason, hintOf(reason))

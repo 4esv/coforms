@@ -91,7 +91,7 @@ Only what you name is checked.
 
 | Key | Holds when |
 |---|---|
-| `route` | these are all the steps that run, in this order |
+| `route` | these are all the steps that the data leads through, in this order; an outcome that ends the request or sends it elsewhere does not change it, so check that with `at` and `done` |
 | `skipped` | these are all the steps that a condition skips |
 | `who` | each step you name goes to these people; `[]` says that nobody can take it |
 | `outcomes` | each step you name has these buttons |

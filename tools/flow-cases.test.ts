@@ -232,3 +232,15 @@ test('DX-6 the schema of a case file and its reader know the same words', () => 
     expect(() => readCases(body), JSON.stringify(body)).toThrow(/^cases: /)
   }
 })
+
+test('FM-2 a rule that asks who reads the form gets the person at the step, as on a server', () => {
+  const hidden = { when: { '==': [{ var: 'context.user' }, 'ana'] }, effect: 'hide' } as const
+  const definition: FlowDefinition = {
+    ...LIMITED,
+    steps: LIMITED.steps.map((step) =>
+      step.key === 'finance' ? step : { ...step, rules: [{ ...hidden, targets: ['total'] }] }
+    ),
+  }
+  const fields = { request: { total: 'hidden' }, manager: { total: 'shown' } } as const
+  expect(mismatches({ fields }, {}, definition)).toEqual([])
+})
