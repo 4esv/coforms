@@ -1406,9 +1406,12 @@ export async function readBoardInstances(
        order by id`,
       [actor, flow ?? null]
     ),
-    pool.query<{ instance_id: string; assignees: readonly Assignee[] }>(
-      'select instance_id, assignees from tasks'
-    ),
+    pool.query<{
+      instance_id: string
+      step: string
+      assignees: readonly Assignee[]
+      pending: readonly string[] | null
+    }>("select instance_id, step, assignees, completion->'pending' as pending from tasks"),
     pool.query<{
       id: string
       submitted_at: string | null
@@ -1426,7 +1429,9 @@ export async function readBoardInstances(
     ),
   ])
   const assigned = new Map<string, Assignee[]>()
+  const pending = new Map<string, readonly string[]>()
   for (const task of tasks.rows) {
+    if (task.pending !== null) pending.set(`${task.instance_id} ${task.step}`, task.pending)
     const held = assigned.get(task.instance_id)
     if (held === undefined) assigned.set(task.instance_id, [...task.assignees])
     else held.push(...task.assignees)
@@ -1436,8 +1441,10 @@ export async function readBoardInstances(
     const times = moved.get(row.id)
     const submittedAt = times?.submitted_at ?? null
     const endedAt = row.withdrawal !== null ? row.closed_at : row.done ? times?.moved_at : null
+    const waitsFor = pending.get(`${row.id} ${row.current_step}`)
     return {
       instanceId: row.id,
+      ...(waitsFor === undefined ? {} : { pending: waitsFor }),
       ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
       flow: row.flow_slug,
       definitionVersion: row.definition_version,
