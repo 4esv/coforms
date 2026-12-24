@@ -337,6 +337,14 @@ test('SE-2: a starter who does the last step alone gets no message about it', ()
   expect(event === undefined ? undefined : outboxOfEvent(event)).toEqual([])
 })
 
+test('WF-2: a scope does not add an outcome that the step does not list', () => {
+  const run = new Run(flowOf({ lead: { outcomes: ['approve', 'reject'] } }))
+  const { event, reason } = run.choose('escalate')
+  expect(event).toBeUndefined()
+  expect(reason).toBe('step lead: escalate is not an outcome of the step (WF-2)')
+  expect(run.choose('approve').event).toBeDefined()
+})
+
 test('ADR 0018: a rejection needs no answers, and the values it carries are still checked (FM-4)', () => {
   const fields = [
     { key: 'code', control: 'text', required: true },
