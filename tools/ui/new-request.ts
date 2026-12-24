@@ -37,7 +37,9 @@ export function newRequestScreen(page: Page, origin: string) {
     /** An amount or a number stands when the focus leaves its field. */
     writeNumber: async (field: string, value: number) => {
       const box = row(field).locator('input:visible').first()
-      await box.fill(String(value))
+      await box.click()
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type(String(value))
       await box.blur()
     },
     /** A date is typed the way a person writes it, and stands when the focus leaves. */
