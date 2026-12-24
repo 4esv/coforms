@@ -35,13 +35,14 @@ type Actor = Seat & { readonly screen: RequestScreen }
 /** Run a test with people at their own browsers, and expect that no page broke. */
 async function people<const K extends keyof Story['cast']>(
   roles: readonly K[],
-  body: (seats: Readonly<Record<K, Actor>>) => Promise<void>
+  body: (seats: Readonly<Record<K, Actor>>) => Promise<void>,
+  options: Parameters<Story['seat']>[1] = {}
 ): Promise<void> {
   const { cast, seat, origin } = stage()
   const seats: Partial<Record<K, Actor>> = {}
   try {
     for (const role of roles) {
-      const taken = await seat(cast[role].id)
+      const taken = await seat(cast[role].id, options)
       seats[role] = { ...taken, screen: requestScreen(taken.page, origin) }
     }
     await body(seats as Record<K, Actor>)
@@ -72,8 +73,8 @@ test('S09 S14 VT-2 AS-2 the advisor reads where a request stands, claims it and 
     expect(await screen.steps()).toEqual([
       ['request', 'completed'],
       ['advisor', 'unopened'],
-      ['chair', 'unopened'],
-      ['registrar', 'unopened'],
+      ['chair', 'not-reached'],
+      ['registrar', 'not-reached'],
     ])
     await screen.claim()
     await screen.becomes('in-review')
@@ -351,25 +352,30 @@ test('RT-1 RT-2 A4 two people look at one request: each sees the other, and a cl
 test('I5 A4 a decision on an old view is refused beside the button, and the comment stays', async () => {
   const { request, cast } = stage()
   const id = await request('registrar')
-  await people(['ana', 'lee'], async ({ ana, lee }) => {
-    await ana.screen.open(id)
-    await ana.screen.claim()
-    await ana.screen.comment('The seats are there.')
-    // The page of Ana hears nothing while her colleague acts.
-    await ana.page.route('**/api/v1/instances/**', (route) =>
-      route.request().method() === 'GET' ? route.abort() : route.continue()
-    )
-    const { version } = await read(ana, id)
-    await must(ana.api.act('task.released@1', { instanceId: id, version }))
-    await must(lee.api.act('step.claimed@1', { instanceId: id, expectedVersion: version + 1 }))
-    await ana.screen.decide('approve')
-    await ana.screen.refusal.waitFor()
-    expect(await ana.page.locator('[data-outcome-comment]').inputValue()).toBe(
-      'The seats are there.'
-    )
-    expect((await read(lee, id)).status).toMatchObject({ holder: cast.lee.id })
-    expect((await read(lee, id)).status.state, 'nothing was appended').not.toBe('done')
-  })
+  await people(
+    ['ana', 'lee'],
+    async ({ ana, lee }) => {
+      await ana.screen.open(id)
+      await ana.screen.claim()
+      await ana.screen.comment('The seats are there.')
+      // The page of Ana hears nothing while her colleague acts.
+      await ana.page.route('**/api/v1/instances/**', (route) =>
+        route.request().method() === 'GET' ? route.abort() : route.continue()
+      )
+      const { version } = await read(ana, id)
+      await must(ana.api.act('task.released@1', { instanceId: id, version }))
+      await must(lee.api.act('step.claimed@1', { instanceId: id, expectedVersion: version + 1 }))
+      await ana.screen.decide('approve')
+      await ana.screen.refusal.waitFor()
+      expect(await ana.page.locator('[data-outcome-comment]').inputValue()).toBe(
+        'The seats are there.'
+      )
+      expect((await read(lee, id)).status).toMatchObject({ holder: cast.lee.id })
+      expect((await read(lee, id)).status.state, 'nothing was appended').not.toBe('done')
+      // The worker answers for the page and cannot be cut off, so it stays out.
+    },
+    { serviceWorkers: 'block' }
+  )
 }, 120_000)
 
 test('OU-1 the request offers its PDF, which the reader may read', async () => {
