@@ -196,6 +196,7 @@ test('#292 VT-7 the kinds overlap as the filters say, and a draft is in none by 
     overdue: 1,
     unroutable: 1,
     done: 1,
+    rejected: 0,
     withdrawn: 1,
     cancelled: 0,
     draft: 1,
@@ -296,6 +297,7 @@ test('#292 VT-7 the board counts each step and names the one that holds the flow
     overdue: 1,
     doneThisWeek: 1,
     done: 2,
+    rejected: 0,
     medianMs: 8 * HOUR,
   })
   expect(board.bottleneck).toEqual({ step: 'registrar', reason: 'overdue' })

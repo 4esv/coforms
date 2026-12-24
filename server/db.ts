@@ -1134,9 +1134,10 @@ export async function readBoardInstances(
       withdrawal: 'withdrawn' | 'cancelled' | null
       previous_step: string | null
       closed_at: string | null
+      result: string | null
     }>(
       `select id, flow_slug, definition_version, current_step, starter, holder, submitted, done,
-              queue, revisions, withdrawal, previous_step, closed_at
+              queue, revisions, withdrawal, previous_step, closed_at, result
        from instances
        where (status <> 'draft' or starter = $1)
          and ($2::text is null or flow_slug = $2)
@@ -1178,6 +1179,7 @@ export async function readBoardInstances(
       assignees: assigned.get(row.id) ?? [],
       submitted: row.submitted,
       done: row.done,
+      ...(row.result === null ? {} : { result: row.result }),
       revisions: row.revisions,
       ...(row.starter === null ? {} : { starter: row.starter }),
       ...(row.current_step === null ? {} : { currentStep: row.current_step }),
@@ -2007,7 +2009,8 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
     await client.query(
       `update instances
        set current_step = $2, holder = null, done = $3, status = $4,
-           queue = $5, version = version + 1, seq = $6, values = values || $7::jsonb
+           queue = $5, version = version + 1, seq = $6, values = values || $7::jsonb,
+           result = $8
        where id = $1`,
       [
         completion.instanceId,
@@ -2017,6 +2020,7 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
         completion.queue ?? null,
         event.seq,
         JSON.stringify(readJsonRecord(event.payload.values)),
+        typeof event.payload.result === 'string' ? event.payload.result : null,
       ]
     )
     await client.query(
@@ -2662,7 +2666,7 @@ async function reprojectInstance(
   await client.query(
     `update instances
      set current_step = $2, holder = $3, status = $4, done = $5, submitted = $6,
-         queue = $7, version = $8, values = $9::jsonb, seq = $10
+         queue = $7, version = $8, values = $9::jsonb, seq = $10, result = $11
      where id = $1`,
     [
       instanceId,
@@ -2675,6 +2679,7 @@ async function reprojectInstance(
       instance.version ?? 0,
       JSON.stringify(instance.values ?? {}),
       event.seq,
+      instance.result ?? null,
     ]
   )
   const tracker = trackerOf(instance, published.definition, log)

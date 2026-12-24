@@ -407,6 +407,7 @@ export interface TimelineEntry {
   readonly flow?: string
   readonly step?: string
   readonly outcome?: string
+  readonly result?: string
   readonly comment?: string
   readonly reason?: string
   readonly call?: TimelineCall
@@ -438,8 +439,38 @@ export interface Status {
   readonly currentStep?: string
   readonly holder?: ActorId
   readonly state: string
+  readonly result?: string
   readonly queue?: string
   readonly skipped: readonly Record<string, unknown>[]
+}
+
+/**
+ * Where the outcomes of a step lead (WF-2, ADR 0018), by outcome. An outcome with no entry goes
+ * to the next step.
+ */
+export type Transitions = Readonly<Record<string, Transition>>
+
+/**
+ * Where one outcome leads. Exactly one of `next`, `to` and `end` is present.
+ */
+export interface Transition {
+  readonly next?: boolean
+  readonly to?: string
+  readonly end?: string
+  readonly comment?: string
+}
+
+/**
+ * How an outcome ended an instance (WF-2, ADR 0018). Everyone who may read the instance reads
+ * the comment.
+ */
+export interface Ending {
+  readonly result: string
+  readonly step: string
+  readonly outcome: string
+  readonly by?: ActorId
+  readonly at: number
+  readonly comment?: string
 }
 
 /**
@@ -454,6 +485,7 @@ export interface InstanceView {
   readonly instanceId: string
   readonly version: number
   readonly status: Status
+  readonly ended?: Ending
   readonly tracker: readonly TrackerStep[]
   readonly visible: readonly string[]
   readonly editable: readonly string[]
@@ -463,6 +495,7 @@ export interface InstanceView {
   readonly fields: readonly InstanceField[]
   readonly outcomes: readonly string[]
   readonly allowedOutcomes: readonly string[]
+  readonly transitions?: Transitions
   readonly previousSteps: readonly string[]
   readonly notes: readonly Note[]
   readonly withdrawal?: string
@@ -519,6 +552,7 @@ export interface TrackerStep {
   readonly state: string
   readonly holder?: ActorId
   readonly condition?: Record<string, unknown>
+  readonly outcome?: string
   readonly comment?: string
   readonly startAt?: number
   readonly lastActivityAt?: number
@@ -828,6 +862,20 @@ export interface DryRunResult {
   readonly reads: readonly DryRunCall[]
   readonly writes: readonly DryRunCall[]
   readonly completions?: readonly DryRunCompletion[]
+  readonly outcomes?: readonly DryRunOutcome[]
+}
+
+/**
+ * Where one outcome leads: to the step `to`, or to an end. `end` is the result, or `done` when
+ * the outcome completes the last step.
+ */
+export interface DryRunOutcome {
+  readonly step: string
+  readonly outcome: string
+  readonly to?: string
+  readonly back?: boolean
+  readonly end?: string
+  readonly comment?: string
 }
 
 /**
@@ -865,7 +913,8 @@ export interface DryRunRoute {
 
 export interface DryRunSkipped {
   readonly step: string
-  readonly condition: Record<string, unknown>
+  readonly condition?: Record<string, unknown>
+  readonly outcome?: string
 }
 
 /**
@@ -978,7 +1027,8 @@ export interface InboxItem {
 }
 
 /**
- * One kind of submission that the list shows (VT-7).
+ * One kind of submission that the list shows (VT-7). `rejected` is one that an outcome ended as
+ * rejected (ADR 0018); `done` leaves it out.
  */
 export type SubmissionFilter = string
 
@@ -1009,6 +1059,7 @@ export interface Submission {
   readonly version: number
   readonly starter: PersonRef
   readonly state: string
+  readonly result?: string
   readonly currentStep?: string
   readonly stepIndex: number
   readonly stepCount: number
@@ -1036,6 +1087,7 @@ export interface SubmissionCounts {
   readonly overdue: number
   readonly unroutable: number
   readonly done: number
+  readonly rejected: number
   readonly withdrawn: number
   readonly cancelled: number
   readonly draft: number
@@ -1077,6 +1129,7 @@ export interface BoardTotals {
   readonly overdue: number
   readonly doneThisWeek: number
   readonly done: number
+  readonly rejected: number
   readonly medianMs?: number
 }
 

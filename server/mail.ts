@@ -12,11 +12,13 @@
 // installation's server in production); there is no fake sink in this path.
 
 import { createTransport, type Transporter } from 'nodemailer'
+import { ENDED_NOTIFICATION } from '../engine/action.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
 import { ASSIGNMENT_EMAIL } from '../engine/submission.js'
 import { TAKEOVER_NOTIFICATION } from '../engine/takeover.js'
+import { REJECTED } from '../engine/transitions.js'
 import { UNDO_NOTIFICATION } from '../engine/undo.js'
 import { WITHDRAW_CANCEL_NOTIFICATION } from '../engine/withdraw.js'
 import type { Config } from './config.js'
@@ -135,8 +137,8 @@ type Template = {
 }
 
 /**
- * The template of one connector operation (SE-2). The eight event types that
- * SE-2 names each have a template; an unknown operation gets a generic
+ * The template of one connector operation (SE-2). Each event type that SE-2
+ * names has a template; an unknown operation gets a generic
  * notification that carries no payload value.
  */
 function templateOf(entry: MailEntry): Template {
@@ -154,6 +156,18 @@ function templateOf(entry: MailEntry): Template {
       subject: (step) => `coforms: task sent back${stepSuffix(step)}`,
       lines: (step) => [
         `A task was sent back to you${step === undefined ? '' : ` at the ${step} step`}.`,
+        ...reasonLine(entry, 'comment'),
+        ...actorLine(entry),
+      ],
+    }
+  }
+  if (entry.effect === ENDED_NOTIFICATION) {
+    const result = textOf(entry.payload.result) ?? 'done'
+    const said = result === REJECTED ? 'Your request was rejected' : `Your request ended: ${result}`
+    return {
+      subject: () => `coforms: ${said.charAt(0).toLowerCase()}${said.slice(1)}`,
+      lines: (step) => [
+        `${said}${step === undefined ? '' : ` at the ${step} step`}.`,
         ...reasonLine(entry, 'comment'),
         ...actorLine(entry),
       ],
@@ -275,7 +289,7 @@ export type MailTemplate = {
   readonly preview: { readonly subject: string; readonly text: string; readonly html: string }
 }
 
-/** The eight effects that SE-2 names, each with its label and the variables its template reads. */
+/** The effects that SE-2 names, each with its label and the variables its template reads. */
 const TEMPLATE_CATALOG: readonly {
   readonly effect: string
   readonly label: string
@@ -286,6 +300,11 @@ const TEMPLATE_CATALOG: readonly {
     effect: SENT_BACK_NOTIFICATION,
     label: 'Sent back',
     variables: ['step', 'comment', 'actor', 'link'],
+  },
+  {
+    effect: ENDED_NOTIFICATION,
+    label: 'Ended by an outcome',
+    variables: ['step', 'result', 'comment', 'actor', 'link'],
   },
   {
     effect: TAKEOVER_NOTIFICATION,
@@ -320,6 +339,7 @@ export function templateCatalog(publicUrl: string): readonly MailTemplate[] {
       flowSlug: 'sample-flow',
       payload: {
         step: 'review',
+        ...(variables.includes('result') ? { result: REJECTED } : {}),
         ...(variables.includes('comment') ? { comment: 'Please add the missing attachment.' } : {}),
         ...(variables.includes('reason') ? { reason: 'A sample reason.' } : {}),
         ...(variables.includes('actor') ? { actor: 'user:sample' } : {}),
