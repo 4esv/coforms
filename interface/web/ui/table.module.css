@@ -66,6 +66,7 @@
 .region :global(thead th button) {
   inline-size: 16px;
   min-inline-size: 16px;
+  margin: 0;
   padding: 0;
 }
 
@@ -220,10 +221,20 @@
 
 .phoneDetail {
   display: flex;
-  flex-wrap: wrap;
+  white-space: nowrap;
   gap: 0 var(--spacing-2);
   color: var(--color-text-secondary);
   font-size: var(--text-supporting-size);
+}
+
+@media (width < 768px) {
+  .selection {
+    padding-block: var(--spacing-2);
+  }
+
+  .phoneDetail > :not(:nth-child(2)) {
+    flex: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -251,7 +262,7 @@
 }
 
 @media (hover: hover) {
-  .region :global(tr[data-row]:not(:hover, :focus-within)) .menu {
+  .region :global(tr[data-row]:not(:hover)) .menu:not(:focus-within) {
     opacity: 0;
   }
 
