@@ -11,8 +11,11 @@ import { useSession } from '../lib/session.js'
 import { dueWords, exactTime, type StatusWords, shortDate, type Tone } from '../lib/words.js'
 import css from './status.module.css'
 
-/** The state of a request in a table or a list: a dot and its label. */
-export function StatusText({ status }: { readonly status: StatusWords }): ReactNode {
+/** A state with its words and tone: that of a request, or of a form, a connection, an email. */
+export type State = Omit<StatusWords, 'key'> & { readonly key: string }
+
+/** A state in a table or a list: a dot and its label. */
+export function StatusText({ status }: { readonly status: State }): ReactNode {
   return (
     <span className={css.status} data-status={status.key}>
       <span aria-hidden="true" className={css.dot}>
@@ -32,7 +35,7 @@ const BADGE: Readonly<Record<Tone, 'neutral' | 'info' | 'success' | 'warning' | 
 }
 
 /** The state of the one thing that a page is about, beside its title. */
-export function StatusBadge({ status }: { readonly status: StatusWords }): ReactNode {
+export function StatusBadge({ status }: { readonly status: State }): ReactNode {
   return (
     <span data-status={status.key}>
       <Badge variant={BADGE[status.tone]} label={status.label} />
