@@ -24,8 +24,10 @@ on:
 permissions:
   contents: read
 
+# The runs that deploy share one group. A pull request only builds, so it has
+# its own group and never cancels a deploy of main.
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: true
 
 jobs:
