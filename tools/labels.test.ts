@@ -4,6 +4,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js'
 import { expect, test } from 'vitest'
 import { parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
+import { contentHash } from '../engine/instance.js'
 import { keyWords, outcomeName, stepName } from '../engine/labels.js'
 import { FLOWS, type FlowKey } from '../server/demo/flows/index.js'
 import { labelled } from '../server/demo/labels.js'
@@ -145,4 +146,18 @@ test('DE-4 the forms of the demo have a label everywhere and help where it helps
     helps += helped.length
   }
   expect(helps).toBeGreaterThan(9)
+})
+
+test('DF-2 I9 the order of the outcome labels in a store changes no content hash', () => {
+  const step = (outcomeLabels: Record<string, string>) =>
+    parse(
+      JSON.stringify({
+        schemaVersion: 2,
+        steps: [{ key: 'check', targets: [], outcomes: ['send_back', 'approve'], outcomeLabels }],
+      })
+    )
+  const written = step({ send_back: 'Return', approve: 'Approve' })
+  // A jsonb column keeps an object with its shortest keys first.
+  const stored = step({ approve: 'Approve', send_back: 'Return' })
+  expect(contentHash(stored)).toBe(contentHash(written))
 })
