@@ -8,7 +8,7 @@
 
 ## Context
 
-People first ask for two things: "post this to my address when it is approved" and "tell our channel". The connector model could call an HTTP API but not write a sentence, link to the submission, sign a request, or keep a chat webhook's address off the log.
+People first ask for two things: post an approved request to an address of theirs, and tell a chat channel about it. The connector model could call an HTTP API but not write a sentence, link to the submission, sign a request, or keep a chat webhook's address off the log.
 
 ## Decision
 
