@@ -113,3 +113,22 @@ test.fails('#300 every repository link of the site names a file that exists', ()
     }
   }
 })
+
+test.fails('#300 a block that scrolls takes the keyboard focus', () => {
+  for (const page of pages) {
+    expect(page.html, page.path).not.toMatch(/<(pre|table)>/)
+  }
+})
+
+test.fails('#300 the text comes before the sidebar, so a phone shows it first', () => {
+  for (const page of pages) {
+    expect(page.html.indexOf('<main '), page.path).toBeLessThan(page.html.indexOf('<aside '))
+  }
+})
+
+test.fails('#300 the site names the product CoForms', () => {
+  for (const page of pages) {
+    expect(page.html, page.path).toContain('<meta property="og:site_name" content="CoForms">')
+    expect(page.html, page.path).toContain('>CoForms</a>')
+  }
+})
