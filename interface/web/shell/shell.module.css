@@ -61,7 +61,7 @@
   border-color: var(--color-border-control);
 }
 
-.searchBox > span:nth-of-type(1) {
+.searchWords {
   flex: 1;
   text-align: start;
 }
@@ -72,6 +72,12 @@
 .bottom :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
+}
+
+.drawerEnd {
+  margin-block-start: var(--spacing-4);
+  padding-block-start: var(--spacing-3);
+  border-block-start: 1px solid var(--color-border);
 }
 
 .barEnd {
@@ -123,6 +129,17 @@
   font-size: var(--text-supporting-size);
 }
 
+.menuWho {
+  display: flex;
+  flex-direction: column;
+  padding: var(--spacing-2) var(--spacing-3);
+  line-height: 1.4;
+}
+
+.menuWho strong {
+  font-weight: var(--font-weight-medium);
+}
+
 .menuNote {
   padding: var(--spacing-2) var(--spacing-3);
 }
@@ -135,8 +152,8 @@
 .unread[data-count]::after {
   content: attr(data-count);
   position: absolute;
-  inset-block-start: 1px;
-  inset-inline-end: 0;
+  inset-block-start: calc(50% - 15px);
+  inset-inline-start: calc(50% + 1px);
   min-inline-size: 15px;
   padding-inline: 3px;
   box-sizing: border-box;
@@ -243,4 +260,33 @@
   .bar {
     padding-inline: var(--spacing-3);
   }
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(560px, 80vh);
+}
+
+.notesHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 44px;
+  padding-inline: var(--spacing-4) var(--spacing-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.notesHead strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.notesList {
+  overflow: auto;
+  padding-inline: var(--spacing-2);
+}
+
+.note[data-unread] {
+  font-weight: var(--font-weight-semibold);
 }

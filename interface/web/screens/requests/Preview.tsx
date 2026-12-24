@@ -24,7 +24,7 @@ export function Preview(props: {
   readonly onClose: () => void
 }): ReactNode {
   const { row } = props
-  const { view, form } = useRequest(row.id)
+  const { view, form, timeline } = useRequest(row.id)
   const answers =
     view.data === undefined
       ? []
@@ -45,7 +45,7 @@ export function Preview(props: {
             onClick={props.onClose}
           />
         </div>
-        <Heading level={2}>{row.subject ?? formOf(row)}</Heading>
+        <Heading level={2}>{row.subject}</Heading>
         <Button label="Open request" size="sm" href={to.request(row.id)} />
       </div>
       <MetadataList columns="single" label={{ position: 'start', width: 104 }}>
@@ -79,7 +79,7 @@ export function Preview(props: {
         <>
           <section>
             <h3>Approvals</h3>
-            <Approvals view={view.data} compact />
+            <Approvals view={view.data} row={row} timeline={timeline.data} compact />
           </section>
           {answers.length === 0 ? null : (
             <section>

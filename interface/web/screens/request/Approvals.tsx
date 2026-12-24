@@ -4,7 +4,7 @@
 import { Icon } from '@astryxdesign/core/Icon'
 import type { ReactNode } from 'react'
 import { groupOf } from '../../../app/format.js'
-import type { InstanceView, TrackerStep } from '../../../client/client.js'
+import type { InstanceView, TimelineEntry, TrackerStep } from '../../../client/client.js'
 import type { PublishedForm } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
 import { usePeople } from '../../lib/session.js'
@@ -32,6 +32,8 @@ export function Approvals(props: {
   readonly view: InstanceView
   readonly row?: RequestRow | undefined
   readonly form?: PublishedForm | undefined
+  /** The history names who acted on a step that ended, and with what outcome. */
+  readonly timeline?: readonly TimelineEntry[] | undefined
   /** One line for each step: for a preview. */
   readonly compact?: boolean
 }): ReactNode {
@@ -39,9 +41,27 @@ export function Approvals(props: {
   const { nameOf } = usePeople()
   const fields = new Map((props.form?.fields ?? []).map((field) => [field.key, field] as const))
   const first = view.tracker[0]?.key
+  const acts = new Map<string, TimelineEntry>()
+  for (const entry of props.timeline ?? []) {
+    if (entry.step === undefined || entry.undone === true) continue
+    if (entry.type === 'step.completed@1' || entry.type === 'step.decided@1')
+      acts.set(entry.step, entry)
+    if (entry.type === 'step.sent-back@1') acts.delete(entry.step)
+  }
   return (
     <ol className={css.steps} data-tracker="">
-      {view.tracker.map((step) => {
+      {view.tracker.map((tracked) => {
+        const act =
+          tracked.state === 'completed' && groupOf(tracked) === undefined
+            ? acts.get(tracked.key)
+            : undefined
+        const outcomeOf = tracked.outcome ?? act?.outcome
+        const holder = tracked.holder ?? act?.actor
+        const step: TrackerStep = {
+          ...tracked,
+          ...(outcomeOf === undefined ? {} : { outcome: outcomeOf }),
+          ...(holder === undefined ? {} : { holder }),
+        }
         const look = lookOf(step, view)
         const group = groupOf(step)
         const outcome =

@@ -51,9 +51,9 @@
   gap: var(--spacing-1);
 }
 
-.facts > span:not(:last-child)::after {
+.facts > span:not(:first-child)::before {
   content: "·";
-  margin-inline: var(--spacing-2);
+  margin-inline: var(--spacing-2) calc(var(--spacing-2) - var(--spacing-1));
 }
 
 .side {
@@ -63,6 +63,7 @@
 }
 
 .side > :first-child {
+  flex: none;
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
@@ -448,9 +449,19 @@
   }
 
   .titleLine {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--spacing-1);
+    justify-content: space-between;
+  }
+
+  .facts {
+    gap: var(--spacing-1) var(--spacing-4);
+  }
+
+  .facts > span:not(:first-child)::before {
+    content: none;
+  }
+
+  .header nav[aria-label] {
+    margin-inline: calc(-1 * var(--spacing-3));
   }
 
   .composer {

@@ -312,7 +312,13 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
     ) : rows.length === 0 ? (
       props.empty
     ) : phone ? (
-      <List hasDividers density="balanced" edge="padded" aria-label={props.label}>
+      <List
+        hasDividers
+        density="balanced"
+        edge="padded"
+        aria-label={props.label}
+        className={css.phoneList}
+      >
         {data.map((row) => {
           const { title, fact, detail } = props.phone(row)
           return (

@@ -15,6 +15,7 @@ import {
   PAGE_SIZES,
   type RequestRow,
   STATUS_FILTERS,
+  startsDescending,
   useForms,
   useRequests,
   useViewCounts,
@@ -33,8 +34,10 @@ import { BulkActions } from './BulkActions.js'
 import { Assignees, COLUMNS, formOf, isOpen } from './columns.js'
 import { Preview } from './Preview.js'
 import css from './requests.module.css'
+import { addressOf, NO_FILTER, SavedViewActions, useSavedViews } from './SavedViews.js'
 
 const key = (row: RequestRow): string => row.id
+const BESIDE = new Set(['number', 'subject', 'status', 'assignee', 'due'])
 
 export default function RequestsPage(): ReactNode {
   const [search, change] = useSearch()
@@ -44,6 +47,7 @@ export default function RequestsPage(): ReactNode {
   const toast = useToast()
   const list = useRequests(filter)
   const counts = useViewCounts()
+  const saved = useSavedViews()
   const forms = useForms()
   const settings = useTableSettings('requests', COLUMNS)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -78,11 +82,11 @@ export default function RequestsPage(): ReactNode {
     () => (filter.form === '' ? COLUMNS : COLUMNS.filter((column) => column.key !== 'form')),
     [filter.form]
   )
-  const without = rows?.every((row) => row.subject === undefined) === true
+  const beside = previewed !== undefined
   const shownColumns = useMemo(
-    // A server that names no subject leaves the column out rather than repeat the form.
-    () => (without ? columns.filter((column) => column.key !== 'subject') : columns),
-    [columns, without]
+    // The preview says the rest, so the table beside it keeps what tells rows apart.
+    () => (beside ? columns.filter((column) => BESIDE.has(column.key)) : columns),
+    [columns, beside]
   )
 
   return (
@@ -130,20 +134,28 @@ export default function RequestsPage(): ReactNode {
           tabs={
             <ViewTabs
               label="Views"
-              value={filter.view}
-              onChange={(next) =>
+              value={filter.saved === '' ? filter.view : filter.saved}
+              onChange={(next) => {
+                const kept = saved.data?.find((entry) => entry.id === next)
                 change(
-                  {
-                    view: next === 'all' ? null : next,
-                    sort: null,
-                    status: null,
-                    page: null,
-                    open: null,
-                  },
+                  kept === undefined
+                    ? { ...NO_FILTER, view: next === 'all' ? null : next }
+                    : { ...NO_FILTER, ...addressOf(kept), saved: kept.id },
                   { push: true }
                 )
+              }}
+              views={[
+                ...views.map((entry) => ({ ...entry, count: counts[entry.key] })),
+                ...(saved.data ?? []).map((entry) => ({ key: entry.id, label: entry.name })),
+              ]}
+              end={
+                <SavedViewActions
+                  filter={filter}
+                  saved={saved.data?.find((entry) => entry.id === filter.saved)}
+                  onOpen={(id) => change({ saved: id })}
+                  onLeave={() => change(NO_FILTER)}
+                />
               }
-              views={views.map((entry) => ({ ...entry, count: counts[entry.key] }))}
             />
           }
         />
@@ -154,7 +166,7 @@ export default function RequestsPage(): ReactNode {
       ) : (
         <FilterBar
           search={{
-            label: 'Search number or person',
+            label: 'Search number, subject or person',
             value: filter.q,
             onChange: (q) => change({ q, page: null }),
           }}
@@ -187,7 +199,7 @@ export default function RequestsPage(): ReactNode {
             change({ [name]: value, page: null, ...(name === 'form' ? { step: null } : {}) })
           }
           onClear={clear}
-          end={<TableOptions settings={settings} columns={shownColumns} />}
+          end={<TableOptions settings={settings} columns={columns} />}
         />
       )}
       <div className={css.region}>
@@ -218,8 +230,14 @@ export default function RequestsPage(): ReactNode {
                 />
               )
             }
-            sort={{ key: filter.sort, descending: filter.sort === 'submitted' }}
-            onSort={(sort) => change({ sort: sort === view?.sort ? null : sort, page: null })}
+            sort={{ key: filter.sort, descending: filter.descending }}
+            onSort={(sort, descending) =>
+              change({
+                sort: sort === view?.sort ? null : sort,
+                order: descending === startsDescending(sort) ? null : descending ? 'desc' : 'asc',
+                page: null,
+              })
+            }
             selected={selected}
             onSelect={setSelected}
             previewed={previewed?.id}
@@ -233,7 +251,7 @@ export default function RequestsPage(): ReactNode {
             }
             onSize={(size) => change({ size: size === 50 ? null : String(size), page: null })}
             phone={(row) => ({
-              title: row.subject ?? formOf(row),
+              title: row.subject,
               fact:
                 isOpen(row) && row.dueAt !== undefined ? (
                   <Due at={row.dueAt} />
@@ -243,7 +261,7 @@ export default function RequestsPage(): ReactNode {
               detail: (
                 <>
                   <span className="tnum">{row.number}</span>
-                  <span>{row.subject === undefined ? row.starter.displayName : formOf(row)}</span>
+                  <span>{formOf(row)}</span>
                   {isOpen(row) ? <Assignees row={row} /> : null}
                 </>
               ),

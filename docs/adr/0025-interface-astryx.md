@@ -33,5 +33,5 @@ Astryx is a beta. Its packages, StyleX and React are pinned to exact versions, a
 - Easier: a screen is composed from patterns that already have their loading, empty, error, keyboard, phone and dark forms.
 - Harder: `pnpm build` is needed before the server has an interface. Without it the server says which command to run. `pnpm dev:web` serves the sources with fast reload against a running server.
 - Harder: the library is a beta, so an upgrade may need work. The pins mean that this happens only when somebody chooses it.
-- The page loads about 400 KB of compressed script and style once; the names of the files hold their hash and a browser keeps them.
+- The page loads about 600 KB of compressed script and style once; the names of the files hold their hash and a browser keeps them.
 - Until the rebuild is complete, the interface of ADR 0009 answers under `/classic/`. It goes with the last screen that replaces it.

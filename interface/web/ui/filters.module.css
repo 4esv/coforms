@@ -26,6 +26,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The padding of the first tab stands in the gutter, so its label meets the title. */
+.views {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  margin-inline-start: calc(-1 * var(--spacing-3));
+}
+
+.views > :first-child {
+  min-inline-size: 0;
+}
+
 .viewPhone {
   padding-block-end: var(--spacing-2);
 }

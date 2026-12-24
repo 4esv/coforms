@@ -16,6 +16,7 @@ import { useShortcut } from '../../lib/shortcuts.js'
 import { humanize, outcomeVerb, refuses } from '../../lib/words.js'
 import { DecisionBar } from '../../ui/detail.js'
 import { ActionDialog } from '../../ui/dialogs.js'
+import { usePhone } from '../../ui/table.js'
 import css from './request.module.css'
 import type { Decision } from './useDecision.js'
 
@@ -42,6 +43,7 @@ export function Decide(props: {
   const { view, decision, number, acting, problem } = props
   const { nameOf } = usePeople()
   const online = useOnline()
+  const phone = usePhone()
   const [asking, setAsking] = useState<'return' | string | undefined>(undefined)
   const [commenting, setCommenting] = useState(false)
   const [to, setTo] = useState<string | undefined>(undefined)
@@ -91,8 +93,28 @@ export function Decide(props: {
     )
   }
   const others = outcomes.slice(0, -1)
-  const inBar = others.length + (decision.mayReturn ? 1 : 0) > 3 ? others.slice(0, 1) : others
-  const inMenu = others.filter((outcome) => !inBar.includes(outcome))
+  const beside = others.length + (decision.mayReturn ? 1 : 0)
+  // A phone has room for the primary button and one beside it; the rest is a menu.
+  const inBar = phone
+    ? others.slice(0, decision.mayReturn ? 0 : 1)
+    : beside > 3
+      ? others.slice(0, 1)
+      : others
+  const inMenu = [
+    ...others
+      .filter((outcome) => !inBar.includes(outcome))
+      .map((outcome) => ({
+        label: outcomeVerb(outcome),
+        isDisabled: !online,
+        onClick: () => choose(outcome),
+      })),
+    ...(phone && !commenting && decision.comment === ''
+      ? [{ label: 'Add comment', onClick: () => setCommenting(true) }]
+      : []),
+    ...(phone && !decision.holds && decision.mayClaim
+      ? [{ label: 'Claim', onClick: () => void decision.claim() }]
+      : []),
+  ]
   const blocked = online ? {} : { isDisabled: true, tooltip: 'You are offline' }
   const steps = view.previousSteps
   const target = to ?? steps[0]
@@ -102,9 +124,9 @@ export function Decide(props: {
       <DecisionBar
         note={
           <>
-            <strong className={css.turn}>{`Your decision on ${step}`}</strong>
+            <strong className={`truncate ${css.turn}`}>{`Your decision on ${step}`}</strong>
             {group === undefined ? null : (
-              <span>{` ${group.approvals} of ${group.required} approvals so far`}</span>
+              <span className="truncate">{`${group.approvals} of ${group.required} approvals`}</span>
             )}
           </>
         }
@@ -135,10 +157,10 @@ export function Decide(props: {
           </>
         }
       >
-        {commenting || decision.comment !== '' ? null : (
+        {phone || commenting || decision.comment !== '' ? null : (
           <Button label="Add comment" variant="ghost" onClick={() => setCommenting(true)} />
         )}
-        {decision.holds || !decision.mayClaim ? null : (
+        {phone || decision.holds || !decision.mayClaim ? null : (
           <Button
             label="Claim"
             variant="ghost"
@@ -147,15 +169,7 @@ export function Decide(props: {
             onClick={() => void decision.claim()}
           />
         )}
-        {inMenu.length === 0 ? null : (
-          <MoreMenu
-            label="More decisions"
-            items={inMenu.map((outcome) => ({
-              label: outcomeVerb(outcome),
-              onClick: () => choose(outcome),
-            }))}
-          />
-        )}
+        {inMenu.length === 0 ? null : <MoreMenu label="More decisions" items={inMenu} />}
         {decision.mayReturn ? (
           <Button
             label="Return for changes"

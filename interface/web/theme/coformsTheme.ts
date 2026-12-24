@@ -49,6 +49,16 @@ export const coformsTheme = defineTheme({
     '--color-border-emphasized': ['#cfd3d9', '#3b4047'],
     '--color-border-control': ['#8a919b', '#69707a'],
 
+    // The surfaces of a status: enough to see, never louder than the text on them.
+    '--color-info-muted': ['#e8eefa', '#1f2c47'],
+    '--color-on-info-muted': ['#1b4a9c', '#a9c4fb'],
+    '--color-success-muted': ['#e4f3e8', '#1a3324'],
+    '--color-on-success-muted': ['#1d6134', '#93d3a6'],
+    '--color-warning-muted': ['#fbf0d3', '#3a2f14'],
+    '--color-on-warning-muted': ['#6f4a00', '#ebc777'],
+    '--color-error-muted': ['#fce9e8', '#42211f'],
+    '--color-on-error-muted': ['#9c1f22', '#ffaaa0'],
+
     '--radius-inner': '3px',
     '--radius-element': '5px',
     '--radius-container': '6px',
@@ -61,6 +71,33 @@ export const coformsTheme = defineTheme({
       '0 12px 32px light-dark(rgb(15 20 28 / 18%), rgb(0 0 0 / 65%)), 0 0 0 1px light-dark(rgb(15 20 28 / 8%), rgb(255 255 255 / 10%))',
   },
   components: {
+    badge: {
+      base: { borderRadius: 'var(--radius-inner)' },
+      'variant:info': {
+        backgroundColor: 'var(--color-info-muted)',
+        color: 'var(--color-on-info-muted)',
+      },
+      'variant:success': {
+        backgroundColor: 'var(--color-success-muted)',
+        color: 'var(--color-on-success-muted)',
+      },
+      'variant:warning': {
+        backgroundColor: 'var(--color-warning-muted)',
+        color: 'var(--color-on-warning-muted)',
+      },
+      'variant:error': {
+        backgroundColor: 'var(--color-error-muted)',
+        color: 'var(--color-on-error-muted)',
+      },
+    },
+    'checkbox-indicator': {
+      'size:sm': { width: '16px', height: '16px' },
+      'size:md': { width: '18px', height: '18px' },
+    },
+    'radio-indicator': {
+      'size:sm': { width: '16px', height: '16px' },
+      'size:md': { width: '18px', height: '18px' },
+    },
     'table-header-cell': {
       base: { color: 'var(--color-text-secondary)', fontWeight: 'var(--font-weight-medium)' },
     },

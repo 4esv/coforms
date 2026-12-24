@@ -1,7 +1,7 @@
 .status,
 .person {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--spacing-1-5);
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -11,6 +11,7 @@
 .avatar {
   display: inline-flex;
   flex: none;
+  align-self: center;
 }
 
 .person [data-strong] {
@@ -21,9 +22,13 @@
   white-space: nowrap;
 }
 
+.due > :not(:only-child) {
+  align-self: center;
+}
+
 .due {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--spacing-1);
   white-space: nowrap;
 }

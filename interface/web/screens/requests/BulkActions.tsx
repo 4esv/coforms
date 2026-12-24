@@ -1,13 +1,17 @@
-// What a selection of requests can do. Each request is one intent of its own
-// and the engine answers each (I2); what it refused stays selected with the
-// reason. `POST /bulk` takes the place of the loop when the server has it.
+// What a selection of requests can do. The server answers each request on its
+// own (POST /bulk, I2); what it refused stays selected with the reason.
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useState } from 'react'
-import { appendOperation, readInstance } from '../../../client/client.js'
+import {
+  appendOperation,
+  applyBulk,
+  type BulkIntent,
+  readInstance,
+} from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
 import { changedRequest, INTENT } from '../../lib/intents.js'
@@ -18,7 +22,12 @@ import { PersonField } from '../../ui/fields.js'
 import { SelectionBar } from '../../ui/table.js'
 import { isOpen } from './columns.js'
 
-type Kind = 'claim' | 'reassign' | 'cancel'
+type Kind = 'approve' | 'remind' | 'reassign' | 'cancel'
+
+const refusedAs = (status: number, message: string | undefined): Problem => ({
+  ...problemOf(new Error(message ?? 'It did not change.')),
+  message: message ?? (status === 404 ? 'You do not have access to it.' : 'It did not change.'),
+})
 
 export function BulkActions(props: {
   readonly rows: readonly RequestRow[]
@@ -29,55 +38,76 @@ export function BulkActions(props: {
   const toast = useToast()
   const [asking, setAsking] = useState<Kind | undefined>(undefined)
   const [person, setPerson] = useState<string | undefined>(undefined)
-  const [reason, setReason] = useState('')
+  const [words, setWords] = useState('')
   const [refused, setRefused] = useState<readonly { row: RequestRow; problem: Problem }[]>([])
   const open = rows.filter(isOpen)
   const free = open.filter((row) => row.holder === undefined)
   const reassignable = open.filter((row) => session.can('task.reassign', row.flowSlug))
   const cancellable = open.filter((row) => session.can('instance.cancel', row.flowSlug))
 
-  const run = async (kind: Kind, over: readonly RequestRow[], done: string): Promise<undefined> => {
+  const finish = (
+    stood: number,
+    failed: readonly { row: RequestRow; problem: Problem }[],
+    done: string
+  ): undefined => {
+    changedRequest()
+    setWords('')
+    setPerson(undefined)
+    setRefused(failed)
+    props.onDone(new Set(failed.map((entry) => entry.row.id)))
+    if (stood > 0) toast({ body: `${count(stood, 'request')} ${done}` })
+    return undefined
+  }
+  /** One call for all of them: the server answers each and says why it refused one. */
+  const run = async (
+    intent: BulkIntent,
+    over: readonly RequestRow[],
+    done: string
+  ): Promise<Problem | undefined> => {
+    try {
+      const answer = await applyBulk({
+        id: crypto.randomUUID(),
+        requests: over.map((row) => row.id),
+        intent,
+      })
+      const failed = answer.results.flatMap((result, index) => {
+        const row = over[index]
+        return result.ok || row === undefined
+          ? []
+          : [{ row, problem: refusedAs(result.status, result.error) }]
+      })
+      return finish(answer.applied, failed, done)
+    } catch (error: unknown) {
+      return problemOf(error)
+    }
+  }
+  /** A cancel is not a bulk action of the server, so each is an intent of its own. */
+  const cancelAll = async (): Promise<undefined> => {
     const failed: { row: RequestRow; problem: Problem }[] = []
-    for (const row of over) {
+    for (const row of cancellable) {
       try {
         const { version } = await readInstance(row.id)
         await appendOperation({
           id: crypto.randomUUID(),
-          type:
-            kind === 'claim'
-              ? INTENT.claimed
-              : kind === 'cancel'
-                ? INTENT.cancelled
-                : INTENT.reassigned,
+          type: INTENT.cancelled,
           at: Date.now(),
           actor: session.me.id,
-          payload:
-            kind === 'claim'
-              ? { instanceId: row.id, expectedVersion: version }
-              : kind === 'cancel'
-                ? { instanceId: row.id, version, reason }
-                : { instanceId: row.id, version, to: person, reason },
+          payload: { instanceId: row.id, version, reason: words },
         })
       } catch (error: unknown) {
         failed.push({ row, problem: problemOf(error) })
       }
     }
-    changedRequest()
-    setReason('')
-    setPerson(undefined)
-    setRefused(failed)
-    props.onDone(new Set(failed.map((entry) => entry.row.id)))
-    const stood = over.length - failed.length
-    if (stood > 0) toast({ body: `${count(stood, 'request')} ${done}` })
-    return undefined
+    return finish(cancellable.length - failed.length, failed, 'cancelled')
   }
+  const comment = words.trim() === '' ? {} : { comment: words.trim() }
   /** Say what an action leaves out, before it runs. */
   const partly = (part: readonly RequestRow[], can: string): string | undefined =>
     part.length === rows.length
       ? undefined
       : `${part.length} of ${rows.length} can be ${can}. The others are closed or not yours to change.`
   const reasonField = (
-    <TextArea label="Reason" isRequired rows={3} value={reason} onChange={setReason} />
+    <TextArea label="Reason" isRequired rows={3} value={words} onChange={setWords} />
   )
   return (
     <>
@@ -87,8 +117,21 @@ export function BulkActions(props: {
           size="sm"
           variant="ghost"
           isDisabled={free.length === 0}
-          clickAction={() => run('claim', free, 'claimed')}
+          clickAction={async () => {
+            const problem = await run({ type: 'claim' }, free, 'claimed')
+            if (problem !== undefined) toast({ body: problem.message })
+          }}
         />
+        <Button
+          label="Approve"
+          size="sm"
+          variant="ghost"
+          isDisabled={open.length === 0}
+          onClick={() => setAsking('approve')}
+        />
+        {reassignable.length === 0 ? null : (
+          <Button label="Remind" size="sm" variant="ghost" onClick={() => setAsking('remind')} />
+        )}
         {reassignable.length === 0 ? null : (
           <Button
             label="Reassign"
@@ -123,14 +166,46 @@ export function BulkActions(props: {
         </Banner>
       )}
       <ActionDialog
+        open={asking === 'approve'}
+        title={`Approve ${count(open.length, 'request')}`}
+        description={
+          partly(open, 'approved') ??
+          'A request with fields to fill in is not approved here. Open it to answer them.'
+        }
+        onClose={() => setAsking(undefined)}
+        action={{
+          label: 'Approve',
+          onAction: () => run({ type: 'approve', ...comment }, open, 'approved'),
+        }}
+      >
+        <TextArea label="Comment" isOptional rows={3} value={words} onChange={setWords} />
+      </ActionDialog>
+      <ActionDialog
+        open={asking === 'remind'}
+        title={`Remind the assignees of ${count(reassignable.length, 'request')}`}
+        description={partly(reassignable, 'reminded')}
+        onClose={() => setAsking(undefined)}
+        action={{
+          label: 'Send reminders',
+          onAction: () => run({ type: 'remind', ...comment }, reassignable, 'reminded'),
+        }}
+      >
+        <TextArea label="Message" isOptional rows={3} value={words} onChange={setWords} />
+      </ActionDialog>
+      <ActionDialog
         open={asking === 'reassign'}
         title={`Reassign ${count(reassignable.length, 'request')}`}
         description={partly(reassignable, 'reassigned')}
         onClose={() => setAsking(undefined)}
         action={{
           label: 'Reassign',
-          disabled: person === undefined || reason.trim() === '',
-          onAction: () => run('reassign', reassignable, 'reassigned'),
+          disabled: person === undefined || words.trim() === '',
+          onAction: () =>
+            run(
+              { type: 'reassign', to: person ?? '', reason: words.trim() },
+              reassignable,
+              'reassigned'
+            ),
         }}
       >
         <PersonField label="Assign to" isRequired value={person} onChange={setPerson} />
@@ -145,8 +220,8 @@ export function BulkActions(props: {
         action={{
           label: 'Cancel requests',
           destructive: true,
-          disabled: reason.trim() === '',
-          onAction: () => run('cancel', cancellable, 'cancelled'),
+          disabled: words.trim() === '',
+          onAction: cancelAll,
         }}
       >
         {reasonField}

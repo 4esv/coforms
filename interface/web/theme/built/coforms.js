@@ -194,16 +194,16 @@ export const coformsTheme = {
     "--color-on-error": "light-dark(#ffffff, #111111)",
     "--color-on-warning": "#111111",
     "--color-info": "light-dark(#0074e2, #6d9cfe)",
-    "--color-info-muted": "light-dark(#b9d7ff, #88bcff3D)",
+    "--color-info-muted": "light-dark(#e8eefa, #1f2c47)",
     "--color-on-info": "light-dark(#ffffff, #111111)",
     "--color-text-info": "light-dark(#0067ce, #a1caff)",
     "--color-text-success": "light-dark(#2f7d33, #90ca90)",
     "--color-text-warning": "light-dark(#836700, #eec448)",
     "--color-text-error": "light-dark(#c0262c, #ffaea7)",
-    "--color-on-info-muted": "light-dark(#003978, #a1caff)",
-    "--color-on-success-muted": "light-dark(#00490b, #90ca90)",
-    "--color-on-warning-muted": "light-dark(#4b3900, #eec448)",
-    "--color-on-error-muted": "light-dark(#76000c, #ffaea7)",
+    "--color-on-info-muted": "light-dark(#1b4a9c, #a9c4fb)",
+    "--color-on-success-muted": "light-dark(#1d6134, #93d3a6)",
+    "--color-on-warning-muted": "light-dark(#6f4a00, #ebc777)",
+    "--color-on-error-muted": "light-dark(#9c1f22, #ffaaa0)",
     "--color-icon-accent": "light-dark(#1f56b5, #8fb2f7)",
     "--color-icon-primary": "light-dark(#2b3037, #d5d9de)",
     "--color-icon-secondary": "light-dark(#5f6670, #a3aab4)",
@@ -211,9 +211,9 @@ export const coformsTheme = {
     "--color-success": "light-dark(#198100, #64af4c)",
     "--color-warning": "#ffce2f",
     "--color-error": "light-dark(#c9303a, #ff705d)",
-    "--color-success-muted": "light-dark(#bce0bb, #90ca903D)",
-    "--color-error-muted": "light-dark(#ffc4be, #ff98903D)",
-    "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
+    "--color-success-muted": "light-dark(#e4f3e8, #1a3324)",
+    "--color-error-muted": "light-dark(#fce9e8, #42211f)",
+    "--color-warning-muted": "light-dark(#fbf0d3, #3a2f14)",
     "--color-border": "light-dark(#e3e5e9, #2a2e33)",
     "--color-border-emphasized": "light-dark(#cfd3d9, #3b4047)",
     "--color-border-control": "light-dark(#8a919b, #69707a)",
@@ -450,6 +450,25 @@ export const coformsTheme = {
       "variant:gray": {
         "backgroundColor": "var(--color-background-gray)",
         "color": "var(--color-text-gray)"
+      },
+      "base": {
+        "borderRadius": "var(--radius-inner)"
+      },
+      "variant:info": {
+        "backgroundColor": "var(--color-info-muted)",
+        "color": "var(--color-on-info-muted)"
+      },
+      "variant:success": {
+        "backgroundColor": "var(--color-success-muted)",
+        "color": "var(--color-on-success-muted)"
+      },
+      "variant:warning": {
+        "backgroundColor": "var(--color-warning-muted)",
+        "color": "var(--color-on-warning-muted)"
+      },
+      "variant:error": {
+        "backgroundColor": "var(--color-error-muted)",
+        "color": "var(--color-on-error-muted)"
       }
     },
     "segmented-control": {
@@ -562,6 +581,26 @@ export const coformsTheme = {
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "checkbox-indicator": {
+      "size:sm": {
+        "width": "16px",
+        "height": "16px"
+      },
+      "size:md": {
+        "width": "18px",
+        "height": "18px"
+      }
+    },
+    "radio-indicator": {
+      "size:sm": {
+        "width": "16px",
+        "height": "16px"
+      },
+      "size:md": {
+        "width": "18px",
+        "height": "18px"
       }
     },
     "table-header-cell": {
