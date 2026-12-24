@@ -30,6 +30,12 @@
   overflow: hidden;
 }
 
+.back {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: calc(-1 * var(--spacing-3));
+}
+
 .neighbours {
   display: inline-flex;
   align-items: center;
@@ -805,5 +811,25 @@
     inset-block-end: calc(-1 * var(--spacing-10));
     margin: var(--spacing-4) calc(-1 * var(--spacing-4)) calc(-1 * var(--spacing-10));
     padding-inline: var(--spacing-4);
+  }
+}
+
+/* A printed request is the request: no navigation, no tabs, nothing to press. */
+@media print {
+  .view {
+    block-size: auto;
+  }
+
+  body:has(.view) :is(nav, aside, [role="tablist"], button),
+  .headEnd,
+  .onHover {
+    display: none;
+  }
+
+  body:has(.view),
+  body:has(.view) *:has(.view) {
+    display: block;
+    block-size: auto;
+    overflow: visible;
   }
 }

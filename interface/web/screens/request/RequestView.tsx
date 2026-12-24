@@ -288,7 +288,17 @@ function Loaded(
         header={
           <header className={css.header} data-tabs={narrow ? '' : undefined}>
             <div className={css.headLine}>
-              {page ? (
+              {page && phone ? (
+                <span className={css.back}>
+                  <IconButton
+                    label="Back to requests"
+                    variant="ghost"
+                    icon={<Icon icon="chevronLeft" size="sm" />}
+                    href={to.requests()}
+                  />
+                  <span className="tnum">{number}</span>
+                </span>
+              ) : page ? (
                 <Breadcrumbs variant="supporting">
                   <BreadcrumbItem href={to.requests()}>Requests</BreadcrumbItem>
                   <BreadcrumbItem isCurrent>{number}</BreadcrumbItem>
