@@ -701,7 +701,7 @@ export const LOG_CHANNEL = 'coforms_log'
 export const DRAFT_CHANNEL = 'coforms_draft'
 
 /** One row of `events`. */
-type EventRow = {
+export type EventRow = {
   readonly seq: string
   readonly operation_id: string
   readonly type: string
@@ -712,7 +712,7 @@ type EventRow = {
 }
 
 /** One event as the engine reads it (I4). */
-function eventOf(row: EventRow): Event {
+export function eventOf(row: EventRow): Event {
   return {
     seq: Number(row.seq),
     operationId: row.operation_id,

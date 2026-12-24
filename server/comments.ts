@@ -22,7 +22,14 @@ import { deprovisionedOf, USER_DEPROVISIONED, USER_PROVISIONED } from '../engine
 import type { Event, Log } from '../engine/operation.js'
 import { mayRead } from '../engine/status.js'
 import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
-import { listPrincipals, type Principal, readDisplayNames, readInstanceValues } from './db.js'
+import {
+  type EventRow,
+  eventOf,
+  listPrincipals,
+  type Principal,
+  readDisplayNames,
+  readInstanceValues,
+} from './db.js'
 import { type ActingPrincipal, grantsFor } from './intents.js'
 
 /** One readable submission, as a route checked it. */
@@ -183,14 +190,7 @@ async function readCommentEvents(
   instanceIds: readonly string[]
 ): Promise<ReadonlyMap<string, readonly Event[]>> {
   if (instanceIds.length === 0) return new Map()
-  const result = await pool.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>(
+  const result = await pool.query<EventRow>(
     `select seq, operation_id, type, at, received_at, actor, payload from events
      where payload->>'instanceId' = any($1::text[]) and type = any($2::text[])
      order by seq`,
@@ -200,14 +200,7 @@ async function readCommentEvents(
   for (const row of result.rows) {
     const id = String(row.payload.instanceId)
     const own = events.get(id) ?? []
-    own.push({
-      seq: Number(row.seq),
-      operationId: row.operation_id,
-      type: row.type,
-      at: Number(row.at),
-      ...(row.actor === null ? {} : { actor: row.actor }),
-      payload: row.payload,
-    })
+    own.push(eventOf(row))
     events.set(id, own)
   }
   return events
