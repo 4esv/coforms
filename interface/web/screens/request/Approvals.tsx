@@ -30,6 +30,12 @@ function lookOf(step: TrackerStep, view: InstanceView): Look {
   return 'later'
 }
 
+/** "Approved"; an outcome that is no act, as "No conflict", stands as it is. */
+const ended = (outcome: string, label: string | undefined): string => {
+  const past = outcomePast(outcome, label)
+  return past.startsWith('Chose') ? (label ?? humanize(outcome)) : past
+}
+
 const MARK: Partial<Record<Look, 'check' | 'close'>> = { done: 'check', refused: 'close' }
 
 export function Approvals(props: {
@@ -130,7 +136,7 @@ export function Approvals(props: {
                 ? 'Submitted'
                 : humanize(step.outcome) === humanize(step.key)
                   ? 'Completed'
-                  : outcomePast(step.outcome, act?.outcomeLabel)
+                  : ended(step.outcome, act?.outcomeLabel)
     const waits =
       look === 'current' && step.holder === undefined && group === undefined
         ? (row?.assignees ?? [])
