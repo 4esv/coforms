@@ -327,7 +327,8 @@ await step('slow network', async () => {
 
 /** The path of the purchase of $62,592: the Vice President reviews only what is over $100,000. */
 async function saysThePath(main) {
-  const executive = main.locator('[data-step=executive_approval]')
+  // The second list of the steps is for the paper.
+  const executive = main.locator('[data-step=executive_approval]').first()
   assert.match(await executive.textContent(), /Not needed: only when Total is over \$100,000/)
   const line = main.locator('[data-status-line]')
   if (/Step/.test(await line.textContent())) assert.match(await line.textContent(), /Step 2 of 5: /)
@@ -339,8 +340,8 @@ await step('undo from the history', async () => {
   await task(page, 'approve')
   await live(page)
   const main = product(page)
-  const waiting = async () =>
-    Number((await main.locator('a[href="/inbox"]').first().textContent()).replace(/\D/g, ''))
+  const inbox = main.locator('a[href="/inbox"]', { hasText: /^Inbox/ }).first()
+  const waiting = async () => Number((await inbox.textContent()).replace(/\D/g, ''))
   const before = await waiting()
   await main.locator('[data-outcome=approve]').first().click()
   await main.locator('[data-decided]').waitFor()
