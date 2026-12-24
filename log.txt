@@ -1,0 +1,263 @@
+$ shellcheck deploy/demo.sh
+
+In deploy/demo.sh line 102:
+  url= port= network= reset= empty= image=
+      ^-- SC1007 (warning): Remove space after = if trying to assign a value (for empty string, use var='' ... ).
+            ^-- SC1007 (warning): Remove space after = if trying to assign a value (for empty string, use var='' ... ).
+                     ^-- SC1007 (warning): Remove space after = if trying to assign a value (for empty string, use var='' ... ).
+                            ^-- SC1007 (warning): Remove space after = if trying to assign a value (for empty string, use var='' ... ).
+                                   ^-- SC1007 (warning): Remove space after = if trying to assign a value (for empty string, use var='' ... ).
+
+For more information:
+  https://www.shellcheck.net/wiki/SC1007 -- Remove space after = if trying to...
+[exit 1, 177 ms]
+
+$ docker --version; docker compose version
+Docker version 29.4.2, build 055a478
+Docker Compose version v5.1.3
+[exit 0, 1614 ms]
+
+$ deploy/demo.sh up --url https://coforms.example.org --port 8099
+https://coforms.example.org/?key=...
+building the image from this checkout
+ Image postgres:17.12 Pulling 
+ Image postgres:17.12 Pulled 
+ Network coforms-demo_front Creating 
+ Network coforms-demo_front Created 
+ Network coforms-demo_demo Creating 
+ Network coforms-demo_demo Created 
+ Volume coforms-demo_demo-data Creating 
+ Volume coforms-demo_demo-data Created 
+ Container coforms-demo-postgres-1 Creating 
+ Container coforms-demo-postgres-1 Created 
+ Container coforms-demo-setup-1 Creating 
+ Container coforms-demo-setup-1 Created 
+ Container coforms-demo-server-1 Creating 
+ Container coforms-demo-worker-1 Creating 
+ Container coforms-demo-server-1 Created 
+ Container coforms-demo-worker-1 Created 
+ Container coforms-demo-postgres-1 Starting 
+ Container coforms-demo-postgres-1 Started 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-setup-1 Starting 
+ Container coforms-demo-setup-1 Started 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-server-1 Starting 
+ Container coforms-demo-worker-1 Starting 
+ Container coforms-demo-worker-1 Started 
+ Container coforms-demo-server-1 Started 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-server-1 Waiting 
+ Container coforms-demo-worker-1 Waiting 
+ Container coforms-demo-worker-1 Healthy 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-server-1 Healthy 
+the demo runs; the proxy sends https://coforms.example.org to 127.0.0.1:8099
+the link for a first visit, shown once (the key stays in deploy/demo.env):
+[exit 0, 39202 ms]
+
+$ deploy/demo.sh status
+address: https://coforms.example.org (port 8099 on 127.0.0.1; the key is in deploy/demo.env)
+reset:   never; changes are kept
+SERVICE    STATUS
+postgres   Up 13 seconds (healthy)
+server     Up 5 seconds (healthy)
+worker     Up 5 seconds
+NAME                      MEM USAGE / LIMIT
+coforms-demo-postgres-1   35.82MiB / 256MiB
+coforms-demo-server-1     67.58MiB / 384MiB
+coforms-demo-worker-1     57.04MiB / 384MiB
+50M	/var/lib/postgresql/data
+[exit 0, 2373 ms]
+
+$ deploy/demo.sh update
+ Container coforms-demo-setup-run-adcd55a94183 Creating 
+ Container coforms-demo-setup-run-adcd55a94183 Created 
+wrote /tmp/backup.json: 526 event(s)
+backup of the old version: /home/runner/work/coforms/coforms/deploy/demo-backup.json
+building the image from this checkout
+ Container coforms-demo-postgres-1 Running 
+ Container coforms-demo-setup-1 Recreate 
+ Container coforms-demo-setup-1 Recreated 
+ Container coforms-demo-server-1 Recreate 
+ Container coforms-demo-worker-1 Recreate 
+ Container coforms-demo-worker-1 Recreated 
+ Container coforms-demo-server-1 Recreated 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-setup-1 Starting 
+ Container coforms-demo-setup-1 Started 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-worker-1 Starting 
+ Container coforms-demo-server-1 Starting 
+ Container coforms-demo-worker-1 Started 
+ Container coforms-demo-server-1 Started 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-server-1 Waiting 
+ Container coforms-demo-worker-1 Waiting 
+ Container coforms-demo-worker-1 Healthy 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-server-1 Healthy 
+updated: coforms 0.1.0
+[exit 0, 19393 ms]
+
+$ deploy/demo.sh backup /tmp/b.json && ls -l /tmp/b.json
+-rw------- 1 runner runner 472936 Dec 24 15:30 /tmp/b.json
+ Container coforms-demo-setup-run-aae6ce8552cc Creating 
+ Container coforms-demo-setup-run-aae6ce8552cc Created 
+wrote /tmp/backup.json: 526 event(s)
+[exit 0, 903 ms]
+
+$ deploy/demo.sh reset --yes
+the demo started again: 530 event(s) in 0.9 s
+[exit 0, 1668 ms]
+
+$ deploy/demo.sh restore /tmp/b.json --yes
+the demo holds the backup: 526 event(s) in 0.7 s
+ Container coforms-demo-setup-run-7ce15cbd9de2 Creating 
+ Container coforms-demo-setup-run-7ce15cbd9de2 Created 
+[exit 0, 1739 ms]
+
+$ curl -si http://127.0.0.1:8099/api/v1/auth/login | head -20
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'
+content-type: text/html; charset=UTF-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+Content-Length: 2493
+Date: Thu, 24 Dec 2026 15:30:46 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Enter the demo key - CoForms demo</title>
+<style>
+[exit 0, 14 ms]
+
+$ docker image inspect coforms:demo -f "{{.Size}}"
+91795747
+[exit 0, 28 ms]
+
+$ deploy/demo.sh down
+ Container coforms-demo-server-1 Stopping 
+ Container coforms-demo-worker-1 Stopping 
+ Container coforms-demo-worker-1 Stopped 
+ Container coforms-demo-worker-1 Removing 
+ Container coforms-demo-worker-1 Removed 
+ Container coforms-demo-server-1 Stopped 
+ Container coforms-demo-server-1 Removing 
+ Container coforms-demo-server-1 Removed 
+ Container coforms-demo-setup-1 Stopping 
+ Container coforms-demo-setup-1 Stopped 
+ Container coforms-demo-setup-1 Removing 
+ Container coforms-demo-setup-1 Removed 
+ Container coforms-demo-postgres-1 Stopping 
+ Container coforms-demo-postgres-1 Stopped 
+ Container coforms-demo-postgres-1 Removing 
+ Container coforms-demo-postgres-1 Removed 
+ Network coforms-demo_demo Removing 
+ Network coforms-demo_front Removing 
+ Network coforms-demo_front Removed 
+ Network coforms-demo_demo Removed 
+stopped; the data stays, and deploy/demo.sh up starts it again
+[exit 0, 10484 ms]
+
+$ deploy/demo.sh up
+ Network coforms-demo_demo Creating 
+ Network coforms-demo_demo Created 
+ Network coforms-demo_front Creating 
+ Network coforms-demo_front Created 
+ Container coforms-demo-postgres-1 Creating 
+ Container coforms-demo-postgres-1 Created 
+ Container coforms-demo-setup-1 Creating 
+ Container coforms-demo-setup-1 Created 
+ Container coforms-demo-worker-1 Creating 
+ Container coforms-demo-server-1 Creating 
+ Container coforms-demo-worker-1 Created 
+ Container coforms-demo-server-1 Created 
+ Container coforms-demo-postgres-1 Starting 
+ Container coforms-demo-postgres-1 Started 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-setup-1 Starting 
+ Container coforms-demo-setup-1 Started 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-worker-1 Starting 
+ Container coforms-demo-server-1 Starting 
+ Container coforms-demo-worker-1 Started 
+ Container coforms-demo-server-1 Started 
+ Container coforms-demo-setup-1 Waiting 
+ Container coforms-demo-server-1 Waiting 
+ Container coforms-demo-worker-1 Waiting 
+ Container coforms-demo-postgres-1 Waiting 
+ Container coforms-demo-worker-1 Healthy 
+ Container coforms-demo-setup-1 Exited 
+ Container coforms-demo-postgres-1 Healthy 
+ Container coforms-demo-server-1 Healthy 
+the demo runs; the proxy sends https://coforms.example.org to 127.0.0.1:8099
+[exit 0, 12725 ms]
+
+$ deploy/demo.sh down --volumes --yes
+ Container coforms-demo-worker-1 Stopping 
+ Container coforms-demo-server-1 Stopping 
+ Container coforms-demo-worker-1 Stopped 
+ Container coforms-demo-worker-1 Removing 
+ Container coforms-demo-worker-1 Removed 
+ Container coforms-demo-server-1 Stopped 
+ Container coforms-demo-server-1 Removing 
+ Container coforms-demo-server-1 Removed 
+ Container coforms-demo-setup-1 Stopping 
+ Container coforms-demo-setup-1 Stopped 
+ Container coforms-demo-setup-1 Removing 
+ Container coforms-demo-setup-1 Removed 
+ Container coforms-demo-postgres-1 Stopping 
+ Container coforms-demo-postgres-1 Stopped 
+ Container coforms-demo-postgres-1 Removing 
+ Container coforms-demo-postgres-1 Removed 
+ Volume coforms-demo_demo-data Removing 
+ Network coforms-demo_front Removing 
+ Network coforms-demo_demo Removing 
+ Network coforms-demo_demo Removed 
+ Network coforms-demo_front Removed 
+ Volume coforms-demo_demo-data Removed 
+[exit 0, 10580 ms]
+
+$ docker ps -a; docker volume ls; git status --short; ls deploy
+CONTAINER ID   IMAGE         COMMAND                  CREATED         STATUS                   PORTS                                         NAMES
+54e29b74d0ba   postgres:17   "docker-entrypoint.s…"   2 minutes ago   Up 2 minutes (healthy)   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp   3e80ff5444a546eb9c8fac27265100a9_postgres17_1e0dca
+DRIVER    VOLUME NAME
+local     b5e26ec780a1e168a871e91c934462b5f1a7e367987ec5115f2e927cef4e5229
+Dockerfile
+README.md
+caddy.example
+compose.demo.proxy.yaml
+compose.demo.yaml
+compose.yaml
+demo-backup.json
+demo.sh
+keycloak
+postgres
+systemd
+[exit 0, 54 ms]
+
