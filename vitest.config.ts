@@ -33,7 +33,7 @@ export default defineConfig({
         test: {
           name: 'stories',
           include: ['stories/**/*.test.ts'],
-          exclude: ['stories/**/gui.test.ts'],
+          exclude: ['stories/**/gui.test.ts', 'stories/**/web.test.ts'],
           // An operator suite runs every variant of a golden path through the
           // harness API, and the Actor operator alone runs one api run per
           // person and step; under the load of the whole check that exceeds
@@ -45,7 +45,7 @@ export default defineConfig({
       {
         test: {
           name: 'browser',
-          include: ['stories/**/gui.test.ts'],
+          include: ['stories/**/gui.test.ts', 'stories/**/web.test.ts'],
           testTimeout: 60_000,
         },
       },
