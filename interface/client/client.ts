@@ -202,6 +202,92 @@ export interface DecisionIntent {
 }
 
 /**
+ * Who reads a comment (VT-8, ADR 0019): `everyone` who may read the instance, or only the
+ * `deciders`: the assignees and the holders of an outcome scope of its steps, the flow owner
+ * and an administrator, never the starter.
+ */
+export type CommentAudience = string
+
+/**
+ * What a comment points at (VT-8), one field or one step, never both.
+ */
+export interface CommentAbout {
+  readonly field?: string
+  readonly step?: string
+}
+
+/**
+ * A comment on an instance (VT-8, ADR 0019). It carries the operation ID (I1), the type
+ * `comment.added@1`, the actor, the instance and the text. The server stamps the time. It names
+ * no version, so it never makes a view stale (I5), and it is allowed after the end. A person in
+ * `mentions` gets one email; a person who may not read the comment answers 400 and nothing is
+ * appended (I8). A comment for the `deciders` from somebody who is not one answers 403.
+ */
+export interface CommentIntent {
+  readonly id: OperationId
+  readonly type: string
+  readonly at: number
+  readonly actor: ActorId
+  readonly payload: Record<string, unknown>
+}
+
+/**
+ * An author's correction of their own comment (VT-8, A2, I4), within 15 minutes on the server
+ * clock. The first text stays readable. A later correction answers 409.
+ */
+export interface CommentCorrectionIntent {
+  readonly id: OperationId
+  readonly type: string
+  readonly at: number
+  readonly actor: ActorId
+  readonly payload: Record<string, unknown>
+}
+
+/**
+ * One comment as the reader may see it (VT-8).
+ */
+export interface InstanceComment {
+  readonly id: string
+  readonly seq: number
+  readonly at: number
+  readonly actor: ActorId
+  readonly text: string
+  readonly audience: CommentAudience
+  readonly about?: CommentAbout
+  readonly replyTo?: string
+  readonly mentions: readonly ActorId[]
+  readonly correctedAt?: number
+  readonly original?: string
+  readonly correctUntil?: number
+}
+
+/**
+ * The conversation on an instance as the reader may see it (VT-8, I8).
+ */
+export interface Conversation {
+  readonly comments: readonly InstanceComment[]
+  readonly names: Readonly<Record<string, string>>
+  readonly restrict: boolean
+  readonly unseen: number
+}
+
+/**
+ * How far a reader has read a conversation (VT-8).
+ */
+export interface SeenMark {
+  readonly seq: number
+}
+
+/**
+ * One person who may read an instance (VT-8, I8).
+ */
+export interface InstanceReader {
+  readonly id: string
+  readonly displayName: string
+  readonly decides: boolean
+}
+
+/**
  * The completion policy of a group step (AS-7): `all` deciders, or a stated number of them. A
  * step that its first claimant completes has none.
  */
@@ -415,6 +501,8 @@ export interface TimelineEntry {
   readonly outcome?: string
   readonly result?: string
   readonly comment?: string
+  readonly audience?: CommentAudience
+  readonly about?: CommentAbout
   readonly reason?: string
   readonly call?: TimelineCall
   readonly undone?: boolean
@@ -1084,6 +1172,7 @@ export interface InboxItem {
   readonly lastActivityAt?: number
   readonly required?: number
   readonly approvals?: number
+  readonly newComments?: number
   readonly names?: Readonly<Record<string, string>>
 }
 
@@ -1135,6 +1224,7 @@ export interface Submission {
   readonly overdue: boolean
   readonly doneAt?: number
   readonly revisions: number
+  readonly newComments?: number
 }
 
 /**
@@ -1367,6 +1457,16 @@ export async function listGroups(): Promise<readonly DirectoryGroup[]> {
   return (await response.json()) as readonly DirectoryGroup[]
 }
 
+export async function listInstanceReaders(instanceId: string): Promise<readonly InstanceReader[]> {
+  const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/readers`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as readonly InstanceReader[]
+}
+
 export async function listInstances(
   flow?: string,
   step?: string,
@@ -1455,6 +1555,17 @@ export async function logout(): Promise<void> {
   if (![204].includes(response.status)) throw await refusal(response)
 }
 
+export async function markCommentsSeen(seenMark: SeenMark, instanceId: string): Promise<SeenMark> {
+  const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/comments/seen`
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(seenMark),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as SeenMark
+}
+
 export async function publishFlow(
   publishDraft: PublishDraft,
   slug: string
@@ -1477,6 +1588,16 @@ export async function readCliAuth(): Promise<CliAuth> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as CliAuth
+}
+
+export async function readComments(instanceId: string): Promise<Conversation> {
+  const url = `${configured().baseUrl}/api/v1/instances/${instanceId}/comments`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Conversation
 }
 
 export async function readDraft(slug: string): Promise<DraftFlow> {

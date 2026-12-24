@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/comment.corrected@1.json",
+  "title": "coforms comment.corrected@1 event payload",
+  "description": "The payload of a comment.corrected@1 event (VT-8, A2, I4, ADR 0019): an author corrected their comment. The first event stays, so the first text stays readable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "corrects", "text"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance (DX-1).",
+      "type": "string"
+    },
+    "corrects": {
+      "description": "The id of the comment.",
+      "type": "string"
+    },
+    "text": {
+      "description": "What the comment says now.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "audience": {
+      "description": "Present when only the people who decide read it (I8); absent means everyone who may read the instance.",
+      "const": "deciders"
+    }
+  }
+}

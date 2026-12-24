@@ -79,7 +79,10 @@ paths:
         principal with `org.teams` on `org` (AS-6). A
         `config.connector.changed@1` intent (`ConnectorIntent`) configures or
         removes a connector, for a principal with `org.connectors` on `org`
-        (SE-6). A raw start, a raw completion,
+        (SE-6). A comment (`CommentIntent`, `comment.added@1`) and its
+        correction (`CommentCorrectionIntent`, `comment.corrected@1`) carry no
+        version, because a comment is no action on a step (VT-8, I5). A raw
+        start, a raw completion,
         a raw send back, a raw close or undo, any other configuration event or
         any other operation is refused. The appended event keeps the client's
         ID and time.
@@ -731,6 +734,127 @@ paths:
           description: >-
             The actor may not read the instance, or asked for the flow's
             configuration changes without `instance.timeline` on the flow (I8)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The log holds no such instance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/{instanceId}/comments:
+    get:
+      operationId: readComments
+      summary: Read the conversation on an instance
+      description: >-
+        The comments of the instance that the reader may read (VT-8, ADR
+        0019), in the order of the log. Whoever may read the instance reads
+        the conversation (`mayRead`, I8). A comment for the people who decide
+        is absent for everybody else, and always for the starter. A comment is
+        written with `appendOperation`.
+      parameters:
+        - name: instanceId
+          in: path
+          required: true
+          description: The id of the instance (DX-1, #187).
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '403':
+          description: The actor may not read the instance (I8)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The log holds no such instance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/{instanceId}/comments/seen:
+    put:
+      operationId: markCommentsSeen
+      summary: Record how far the reader has read the conversation
+      description: >-
+        Moves the reader's own mark to the comment at `seq` (VT-8, A4). The
+        mark is personal: it changes nothing for anybody else, it never moves
+        back, and it is not an event. A client sends it when `unseen` is not
+        zero and the reader has the comments on the screen.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: instanceId
+          in: path
+          required: true
+          description: The id of the instance (DX-1, #187).
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeenMark'
+      responses:
+        '200':
+          description: The mark as recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeenMark'
+        '400':
+          description: The body names no position in the log
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The actor may not read the instance (I8), or the CSRF token is missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The log holds no such instance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/{instanceId}/readers:
+    get:
+      operationId: listInstanceReaders
+      summary: Read who may read an instance
+      description: >-
+        The people who may read the instance, without the reader (VT-8, I8):
+        the ones a comment may name. The people on the submission come first.
+        A person without a profile, or whom the directory no longer holds, is
+        absent.
+      parameters:
+        - name: instanceId
+          in: path
+          required: true
+          description: The id of the instance (DX-1, #187).
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The people
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InstanceReader'
+        '403':
+          description: The actor may not read the instance (I8)
           content:
             application/json:
               schema:
@@ -2264,6 +2388,191 @@ components:
             comment:
               type: string
               description: What the decider wants to say with it.
+    CommentAudience:
+      type: string
+      enum: [everyone, deciders]
+      description: >-
+        Who reads a comment (VT-8, ADR 0019): `everyone` who may read the
+        instance, or only the `deciders`: the assignees and the holders of an
+        outcome scope of its steps, the flow owner and an administrator, never
+        the starter.
+    CommentAbout:
+      type: object
+      description: What a comment points at (VT-8), one field or one step, never both.
+      properties:
+        field:
+          type: string
+          description: The key of the field.
+        step:
+          type: string
+          description: The key of the step.
+    CommentIntent:
+      type: object
+      description: >-
+        A comment on an instance (VT-8, ADR 0019). It carries the operation ID
+        (I1), the type `comment.added@1`, the actor, the instance and the text.
+        The server stamps the time. It names no version, so it never makes a
+        view stale (I5), and it is allowed after the end. A person in
+        `mentions` gets one email; a person who may not read the comment
+        answers 400 and nothing is appended (I8). A comment for the `deciders`
+        from somebody who is not one answers 403.
+      required: [id, type, at, actor, payload]
+      properties:
+        id:
+          $ref: '#/components/schemas/OperationId'
+        type:
+          type: string
+          description: The versioned event type, `comment.added@1`.
+          examples:
+            - comment.added@1
+        at:
+          type: number
+          description: Milliseconds since the epoch; the server clock replaces it.
+        actor:
+          $ref: '#/components/schemas/ActorId'
+        payload:
+          type: object
+          required: [instanceId, text]
+          properties:
+            instanceId:
+              type: string
+              description: The ID of the instance (DX-1).
+            text:
+              type: string
+              maxLength: 4000
+              description: The comment, as plain text.
+            audience:
+              $ref: '#/components/schemas/CommentAudience'
+            about:
+              $ref: '#/components/schemas/CommentAbout'
+            replyTo:
+              type: string
+              description: >-
+                The id of the comment it answers. An answer to an answer joins
+                the first comment of the thread.
+            mentions:
+              type: array
+              maxItems: 20
+              description: The people it names (ID-4).
+              items:
+                $ref: '#/components/schemas/ActorId'
+    CommentCorrectionIntent:
+      type: object
+      description: >-
+        An author's correction of their own comment (VT-8, A2, I4), within 15
+        minutes on the server clock. The first text stays readable. A later
+        correction answers 409.
+      required: [id, type, at, actor, payload]
+      properties:
+        id:
+          $ref: '#/components/schemas/OperationId'
+        type:
+          type: string
+          description: The versioned event type, `comment.corrected@1`.
+          examples:
+            - comment.corrected@1
+        at:
+          type: number
+          description: Milliseconds since the epoch; the server clock replaces it.
+        actor:
+          $ref: '#/components/schemas/ActorId'
+        payload:
+          type: object
+          required: [instanceId, corrects, text]
+          properties:
+            instanceId:
+              type: string
+              description: The ID of the instance (DX-1).
+            corrects:
+              type: string
+              description: The id of the comment.
+            text:
+              type: string
+              maxLength: 4000
+              description: What it should say.
+    InstanceComment:
+      type: object
+      description: One comment as the reader may see it (VT-8).
+      required: [id, seq, at, actor, text, audience, mentions]
+      properties:
+        id:
+          type: string
+          description: The id of the operation that added it (I1).
+        seq:
+          type: integer
+          description: Its position in the log (I4).
+        at:
+          type: integer
+          description: When it was written, in milliseconds since the epoch.
+        actor:
+          $ref: '#/components/schemas/ActorId'
+        text:
+          type: string
+          description: The text, with its newest correction.
+        audience:
+          $ref: '#/components/schemas/CommentAudience'
+        about:
+          $ref: '#/components/schemas/CommentAbout'
+        replyTo:
+          type: string
+          description: The id of the first comment of its thread, on an answer.
+        mentions:
+          type: array
+          description: The people it names (ID-4).
+          items:
+            $ref: '#/components/schemas/ActorId'
+        correctedAt:
+          type: integer
+          description: When its author last corrected it.
+        original:
+          type: string
+          description: What it said before the first correction (I4).
+        correctUntil:
+          type: integer
+          description: Until when the reader may correct it; only on their own comments.
+    Conversation:
+      type: object
+      description: The conversation on an instance as the reader may see it (VT-8, I8).
+      required: [comments, names, restrict, unseen]
+      properties:
+        comments:
+          type: array
+          description: The comments, oldest first.
+          items:
+            $ref: '#/components/schemas/InstanceComment'
+        names:
+          type: object
+          description: The display names of the authors and the people they name, by id.
+          additionalProperties:
+            type: string
+        restrict:
+          type: boolean
+          description: Whether the reader is one of the people who decide, so they may write to them alone.
+        unseen:
+          type: integer
+          description: How many comments of others are new to the reader.
+    SeenMark:
+      type: object
+      description: How far a reader has read a conversation (VT-8).
+      required: [seq]
+      properties:
+        seq:
+          type: integer
+          minimum: 0
+          description: The position in the log of the last comment they saw.
+    InstanceReader:
+      type: object
+      description: One person who may read an instance (VT-8, I8).
+      required: [id, displayName, decides]
+      properties:
+        id:
+          type: string
+          description: The immutable directory ID (ID-4).
+        displayName:
+          type: string
+        decides:
+          type: boolean
+          description: Whether they read a comment for the people who decide.
     Completion:
       description: >-
         The completion policy of a group step (AS-7): `all` deciders, or a
@@ -2799,8 +3108,12 @@ components:
         comment:
           type: string
           description: >-
-            The comment that the payload carries, for a note or a send back
-            (VT-5, VT-6).
+            The comment that the payload carries, for a note, a send back or
+            a comment on the submission (VT-5, VT-6, VT-8).
+        audience:
+          $ref: '#/components/schemas/CommentAudience'
+        about:
+          $ref: '#/components/schemas/CommentAbout'
         reason:
           type: string
           description: >-
@@ -4471,6 +4784,12 @@ components:
         approvals:
           type: integer
           description: How many approvals a group step has (AS-7); absent on any other step.
+        newComments:
+          type: integer
+          description: >-
+            How many comments of others the reader has not seen (VT-8, ADR
+            0019), when the reader takes part in the submission. Absent when
+            there are none.
         names:
           type: object
           description: >-
@@ -4590,6 +4909,12 @@ components:
         revisions:
           type: integer
           description: How many times a step sent it back (WF-3).
+        newComments:
+          type: integer
+          description: >-
+            How many comments of others the reader has not seen (VT-8, ADR
+            0019), when the reader takes part in the submission. Absent when
+            there are none.
     SubmissionCounts:
       type: object
       description: >-
