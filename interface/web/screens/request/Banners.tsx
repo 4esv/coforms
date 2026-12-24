@@ -20,6 +20,8 @@ export function Banners(props: {
   readonly revisions: readonly Revision[]
   readonly labelOf: (field: string) => string
   readonly onShow: (panel: PanelKey) => void
+  /** The form again with these answers, for the person who asked. */
+  readonly again: string | undefined
 }): ReactNode {
   const { view, act, revisions } = props
   const { me } = useSession()
@@ -39,6 +41,13 @@ export function Banners(props: {
         status={ended.result === 'rejected' ? 'error' : 'info'}
         title={`${words}${ended.by === undefined ? '' : `, decided by ${who(ended.by)}`} at ${stepName(view, ended.step)}, ${exactTime(ended.at)}`}
         {...(ended.comment === undefined ? {} : { description: ended.comment })}
+        {...(props.again === undefined || ended.result !== 'rejected'
+          ? {}
+          : {
+              endContent: (
+                <Button label="Copy to a new request" size="sm" href={props.again} data-again="" />
+              ),
+            })}
       />
     )
   }

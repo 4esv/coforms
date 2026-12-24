@@ -237,14 +237,16 @@ export function Decide(props: {
         above={
           problem === undefined || refused.length > 0 ? (
             writes ? (
-              <DecisionComment decision={decision} focus={commenting} />
+              <DecisionComment decision={decision} focus={commenting} step={step} />
             ) : null
           ) : (
             <>
               <div role="alert">
                 <Banner status="error" title={problem.message} />
               </div>
-              {writes ? <DecisionComment decision={decision} focus={commenting} /> : null}
+              {writes ? (
+                <DecisionComment decision={decision} focus={commenting} step={step} />
+              ) : null}
             </>
           )
         }
@@ -381,6 +383,9 @@ export function Decide(props: {
             }
             isRequired={decision.needsComment(asking)}
             isOptional={!decision.needsComment(asking)}
+            {...(refuses(asking) || view.transitions?.[asking]?.end !== undefined
+              ? {}
+              : { description: readBy(step) })}
             rows={4}
             hasAutoFocus
             value={words}
@@ -408,13 +413,19 @@ function whatFollows(person: string | undefined, first: boolean, last: boolean):
     : `${who} ${verb} asked to decide again. After that it goes through the next steps again.`
 }
 
+/** Who reads the words of a decision that does not end the request (ADR 0021). */
+const readBy = (step: string): string =>
+  `Only people who decide at ${step} read this. Write a comment to tell everyone on the request.`
+
 function DecisionComment(props: {
+  readonly step: string
   readonly decision: Decision
   readonly focus: boolean
 }): ReactNode {
   return (
     <TextArea
       label="Comment with your decision"
+      description={readBy(props.step)}
       rows={2}
       value={props.decision.comment}
       onChange={props.decision.setComment}
