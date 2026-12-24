@@ -11,7 +11,7 @@
 import { STEP_CLAIMED, STEP_COMPLETED } from '../../engine/action.js'
 import type { Grant } from '../../engine/authorize.js'
 import { COMMENT_ADDED, commentsOf } from '../../engine/comments.js'
-import type { FlowStep, JsonValue } from '../../engine/definition.js'
+import type { FlowDefinition, FlowStep, JsonValue } from '../../engine/definition.js'
 import { changeTitle, createFlow, type Flow, publish, push } from '../../engine/flow.js'
 import { addGrant } from '../../engine/grants.js'
 import { uuidv7 } from '../../engine/id.js'
@@ -134,6 +134,11 @@ const SAME_TASK: ReadonlySet<string> = new Set([
   COMMENT_ADDED,
 ])
 
+/** A definition whose requests are named by the subject field of the form (VT-10). */
+function named(flow: DemoFlow, definition: FlowDefinition): FlowDefinition {
+  return { ...definition, title: `{${flow.subject}}` }
+}
+
 /** The log in memory, the directory that the history reads, and the worker's timers. */
 class World {
   readonly operations: Operation[] = []
@@ -211,7 +216,7 @@ class World {
     const flows: { slug: string; title: string }[] = []
     for (const [key, flow] of Object.entries(FLOWS) as [FlowKey, DemoFlow][]) {
       const slug = slugOf(key)
-      const definition = (flow.earlier ?? flow.definition)(this.#cast)
+      const definition = named(flow, (flow.earlier ?? flow.definition)(this.#cast))
       const flowGrants = this.#grantsOf(flow, slug, definition.steps)
       for (const grant of flowGrants) this.#append(addGrant(grant, steward, deps))
       grants.push(...flowGrants)
@@ -238,7 +243,7 @@ class World {
       at,
       run: () => {
         const deps = { clock: () => at, ids: () => uuidv7(at, this.#random) }
-        const definition = flow.definition(this.#cast)
+        const definition = named(flow, flow.definition(this.#cast))
         const pushed = push(state, definition, deps, owner, own)
         this.#append(pushed.operation)
         this.#append(publish(pushed.flow, deps, owner, own).operation)
