@@ -51,11 +51,41 @@ export type ServerMessage = Record<string, unknown> & { readonly type: string }
 const POINTER_BURST = 10
 const POINTER_PER_SECOND = 25
 
+/** The largest message that a client may send, in bytes (#260). */
+const MAX_MESSAGE_BYTES = 4096
+
+/** How many messages of any kind one connection may send in a burst, and how many a second after it. */
+const MESSAGE_BURST = 400
+const MESSAGES_PER_SECOND = 60
+
+/** How many scopes one connection may follow, and how many connections one person may hold. */
+const MAX_SUBSCRIPTIONS = 32
+const MAX_CONNECTIONS = 200
+
+/** How often an open connection proves again who it is and what it may read (ID-5, I8). */
+export const RECHECK_MS = 30_000
+
 /** The longest name of an element that a presence or a pointer may carry (#294). */
 const MAX_ELEMENT_NAME = 200
 
 /** One listener of a scope: an SSE stream or a WebSocket connection. */
 type Listener = (message: ServerMessage) => void
+
+/** A budget of messages: a burst, then so many a second. `take` answers false when it is spent. */
+function budget(burst: number, perSecond: number): { readonly take: () => boolean } {
+  let tokens = burst
+  let refilled = Date.now()
+  return {
+    take: () => {
+      const now = Date.now()
+      tokens = Math.min(burst, tokens + ((now - refilled) / 1000) * perSecond)
+      refilled = now
+      if (tokens < 1) return false
+      tokens -= 1
+      return true
+    },
+  }
+}
 
 /** One connection's presence on a scope. */
 type Presence = { readonly person: Person; readonly where?: string }
@@ -114,8 +144,15 @@ export type Hub = {
   readonly publish: (event: Pick<Event, 'seq' | 'type' | 'payload'>) => void
   /** Listen to one scope (the SSE fallback); the answer unsubscribes. */
   readonly subscribe: (scope: Scope, listener: Listener) => () => void
-  /** Serve one WebSocket connection of a signed-in person. */
-  readonly connect: (socket: WebSocket, person: Person) => void
+  /**
+   * Serve one WebSocket connection of a signed-in person. `still` answers who
+   * the connection is now; it closes when that is nobody or another person.
+   */
+  readonly connect: (
+    socket: WebSocket,
+    person: Person,
+    still?: () => Promise<Person | undefined>
+  ) => void
   /** How many WebSocket connections are open. */
   readonly connections: () => number
   /** Who is on a scope now (RT-2). */
@@ -133,6 +170,8 @@ export function createHub(): Hub {
   // them, not to the SSE streams and not back to its sender (#294, I8).
   const pointers = new Map<string, Map<object, Listener>>()
   let open = 0
+  /** The open connections of each person. */
+  const held = new Map<string, number>()
 
   const required = (): HubDeps => {
     if (deps === undefined) throw new Error('realtime: the hub is not configured')
@@ -187,7 +226,12 @@ export function createHub(): Hub {
     for (const scope of scopesOfEvent(event)) broadcast(scope, changedMessage(event, scope))
   }
 
-  const connect = (socket: WebSocket, person: Person): void => {
+  const connect: Hub['connect'] = (socket, person, still) => {
+    if ((held.get(person.id) ?? 0) >= MAX_CONNECTIONS) {
+      socket.close(1008, 'too many connections')
+      return
+    }
+    held.set(person.id, (held.get(person.id) ?? 0) + 1)
     open += 1
     const owner = {}
     const subscriptions = new Map<string, { scope: Scope; off: () => void }>()
@@ -195,17 +239,10 @@ export function createHub(): Hub {
     const send = (message: ServerMessage): void => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
     }
-    // A token bucket for the pointer (#294): what exceeds it is dropped.
-    let tokens = POINTER_BURST
-    let refilled = Date.now()
-    const allowed = (): boolean => {
-      const now = Date.now()
-      tokens = Math.min(POINTER_BURST, tokens + ((now - refilled) / 1000) * POINTER_PER_SECOND)
-      refilled = now
-      if (tokens < 1) return false
-      tokens -= 1
-      return true
-    }
+    // A pointer over its budget is dropped (#294). A connection over the budget
+    // of all messages is closed: no page sends that many.
+    const pointer = budget(POINTER_BURST, POINTER_PER_SECOND)
+    const messages = budget(MESSAGE_BURST, MESSAGES_PER_SECOND)
     /** Listen to a scope: its changes and presence, and the pointers of the others. */
     const join = (scope: Scope): (() => void) => {
       const off = subscribe(scope, send)
@@ -228,12 +265,37 @@ export function createHub(): Hub {
       }
       subscriptions.clear()
     }
+    /** Drop what the person may no longer read, and the connection of a session that ended. */
+    const recheck = async (): Promise<void> => {
+      const now = still === undefined ? person : await still()
+      if (now?.id !== person.id) {
+        socket.close(1008, 'the session ended')
+        return
+      }
+      for (const [key, { scope, off }] of [...subscriptions]) {
+        if ((await required().authorize(now, scope)) === 'ok') continue
+        off()
+        subscriptions.delete(key)
+        if (presence.get(key)?.has(owner)) setPresence(owner, scope, undefined)
+        refuse('not readable', scope)
+      }
+    }
+    // A read that fails decides nothing; the next round asks again.
+    const rechecking = setInterval(() => void recheck().catch(() => undefined), RECHECK_MS)
     socket.on('close', () => {
+      clearInterval(rechecking)
       open -= 1
+      const left = (held.get(person.id) ?? 1) - 1
+      if (left === 0) held.delete(person.id)
+      else held.set(person.id, left)
       leave()
     })
     socket.on('error', () => socket.close())
     socket.on('message', async (raw) => {
+      if (!messages.take()) {
+        socket.close(1008, 'too many messages')
+        return
+      }
       let message: Record<string, unknown>
       try {
         const parsed: unknown = JSON.parse(String(raw))
@@ -289,7 +351,13 @@ export function createHub(): Hub {
             }
             return
           }
+          if (!subscriptions.has(key) && subscriptions.size >= MAX_SUBSCRIPTIONS) {
+            refuse(`a connection follows at most ${MAX_SUBSCRIPTIONS} scopes`, scope)
+            return
+          }
           const decision = await required().authorize(person, scope)
+          // The connection may have closed in the meantime; nobody would leave the scope then.
+          if (socket.readyState !== socket.OPEN) return
           if (decision !== 'ok') {
             refuse(decision === 'missing' ? 'not found' : 'not readable', scope)
             return
@@ -331,7 +399,7 @@ export function createHub(): Hub {
           }
           // Leaving always passes, so no pointer stays behind on a screen.
           if (position === null) point(owner, scope, person, {})
-          else if (allowed()) point(owner, scope, person, position)
+          else if (pointer.take()) point(owner, scope, person, position)
           return
         }
         refuse(`unknown message type ${String(message.type)}`)
@@ -363,7 +431,7 @@ export const REALTIME_PATH = '/api/v1/realtime'
  * cookie, or a bearer token), and refused with 401 without a session.
  */
 export function attachRealtime(server: Server, hub: Hub): void {
-  const wss = new WebSocketServer({ noServer: true })
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES })
   server.on('upgrade', async (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const path = (request.url ?? '').split('?')[0]
     if (path !== REALTIME_PATH) {
@@ -375,9 +443,12 @@ export function attachRealtime(server: Server, hub: Hub): void {
       if (typeof value === 'string') headers.set(name, value)
       else if (Array.isArray(value)) headers.set(name, value.join(', '))
     }
+    // The upgrade fails while the person is looked up when the client leaves.
+    socket.on('error', () => socket.destroy())
+    const authenticate = (): Promise<Person | undefined> => hub.deps().authenticate(headers)
     let person: Person | undefined
     try {
-      person = await hub.deps().authenticate(headers)
+      person = await authenticate()
     } catch {
       person = undefined
     }
@@ -387,7 +458,7 @@ export function attachRealtime(server: Server, hub: Hub): void {
       return
     }
     const who = person
-    wss.handleUpgrade(request, socket, head, (ws) => hub.connect(ws, who))
+    wss.handleUpgrade(request, socket, head, (ws) => hub.connect(ws, who, authenticate))
   })
 }
 
