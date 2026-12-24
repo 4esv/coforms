@@ -3,7 +3,7 @@
 // host serves it, with a strict policy and in a sandboxed frame.
 //
 //   node tools/preview/prove-page.mjs <built folder> [--out <folder for the pictures>] [--only <part of a step>]
-//     [--browser chromium|webkit|firefox]
+//     [--skip <part of a step>] [--browser chromium|webkit|firefox]
 //
 // People sign in, approve, submit, build and publish, read what was sent and
 // open a PDF. Then the page loads again and everything is there. It fails on an
@@ -22,6 +22,7 @@ const { values: flags, positionals } = parseArgs({
   options: {
     out: { type: 'string', default: 'preview-proof' },
     only: { type: 'string', default: '' },
+    skip: { type: 'string', default: '' },
     browser: { type: 'string', default: 'chromium' },
   },
 })
@@ -153,7 +154,7 @@ async function shot(page, name) {
 }
 const failed = []
 async function step(name, run) {
-  if (!name.includes(flags.only)) return
+  if (!name.includes(flags.only) || (flags.skip !== '' && name.includes(flags.skip))) return
   const began = Date.now()
   try {
     await run()
@@ -531,6 +532,78 @@ await step('people and sign-in', async () => {
   )
   await settled(page)
 })
+
+/** Every page opens from its address alone, as after a reload or from a link in an email. */
+async function rooms(options, at, scheme, wanted) {
+  const page = await open({ ...options, colorScheme: scheme }, `${PAGE}#/requests`)
+  await ready(page)
+  await live(page)
+  await viewAs(page, 'eric.halvorsen@example.org')
+  const ask = (path) =>
+    page
+      .frames()
+      .findLast((frame) => frame.url().includes('app.html'))
+      .evaluate(async (address) => (await fetch(`/api/v1${address}`)).json(), path)
+  const numberOf = async (subject) =>
+    (await ask(`/instances?q=${encodeURIComponent(subject)}&limit=2`)).items[0].number
+  const signed = await numberOf('Identity governance software subscription')
+  const returned = await numberOf('Digital twins for aging highway bridges')
+  const everybody = await ask('/admin/users')
+  const diane = (everybody.items ?? everybody).find((each) => each.displayName === 'Diane Kaplan')
+  const pages = {
+    requests: '/requests',
+    overdue: '/requests?view=overdue',
+    completed: `/requests/${signed}`,
+    returned: `/requests/${returned}?panel=activity`,
+    forms: '/forms',
+    'builder-fields': '/forms/purchase-requisition/edit/fields',
+    'builder-workflow': '/forms/travel-authorization/edit/workflow',
+    'builder-permissions': '/forms/purchase-requisition/edit/permissions',
+    reports: '/reports',
+    'report-of-a-form': '/reports/purchase-requisition',
+    'audit-log': '/audit',
+    people: '/people',
+    person: `/people/${diane.id}`,
+    groups: '/groups',
+    access: '/access',
+    connections: '/connections',
+    email: '/email',
+    search: '/search?q=workstations',
+  }
+  for (const [name, address] of Object.entries(pages)) {
+    if (!wanted.includes('all') && !wanted.includes(name)) continue
+    await page.evaluate((to) => {
+      location.hash = to
+    }, `#${address}`)
+    await until(`${address} opens`, async () => (await addressOf(page))?.includes(address) === true)
+    await settled(page)
+    await page.waitForTimeout(900)
+    const failure = product(page).getByText(/did not load|does not exist|session has ended/)
+    if ((await failure.count()) > 0) {
+      failed.push(address)
+      say(`FAIL  ${at}: ${address} says ${await failure.first().textContent()}`)
+    }
+    await shot(page, `${at}-${name}`)
+    if (name === 'completed') {
+      const mark = product(page).locator('[data-signature]').last()
+      await mark.scrollIntoViewIfNeeded({ timeout: 2_000 }).catch(() => {})
+      await shot(page, `${at}-${name}-signature`)
+    }
+  }
+}
+await step('light pages', () => rooms(DESK, 'desk', 'light', ['all']))
+await step('dark pages', () =>
+  rooms({ ...DESK, viewport: { width: 1280, height: 800 } }, 'laptop-dark', 'dark', [
+    'requests',
+    'completed',
+    'returned',
+    'builder-workflow',
+    'reports',
+    'audit-log',
+    'connections',
+  ])
+)
+await step('phone pages', () => rooms(PHONE, 'phone', 'light', ['all']))
 
 await step('theme and reload', async () => {
   const context = await browser.newContext({ locale: 'en-US', ...DESK })
