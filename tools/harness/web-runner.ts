@@ -95,7 +95,9 @@ export async function webRun(
         } finally {
           await context.close()
         }
-        if (faults.length > 0) throw new Error(`${what}: the page broke\n${faults.join('\n')}`)
+        // The harness has no realtime channel, so the page goes down its ladder (RT-1).
+        const broken = faults.filter((fault) => !fault.includes('/api/v1/realtime'))
+        if (broken.length > 0) throw new Error(`${what}: the page broke\n${broken.join('\n')}`)
       }
       const { log } = api.state()
       if (log.length !== seeded + first + covered) {

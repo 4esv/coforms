@@ -52,7 +52,9 @@ export function requestsScreen(page: Page, origin: string) {
     preview: page.locator('[data-preview]'),
 
     select: (id: string) => row(id).getByRole('checkbox').check({ force: true }),
-    selected: page.locator('[data-selected]'),
+    selected: page
+      .getByRole('toolbar', { name: 'Actions on the selected rows' })
+      .locator('[data-selected]'),
     /** Approve the chosen requests; the ones that the engine refuses stay chosen. */
     approveSelected: async (comment = '') => {
       const bar = page.getByRole('toolbar', { name: 'Actions on the selected rows' })
@@ -68,7 +70,7 @@ export function requestsScreen(page: Page, origin: string) {
       await act(page, 'Save view')
     },
     exportAddress: () => page.getByRole('link', { name: 'Export' }).getAttribute('href'),
-    noMatch: page.getByText('No requests match these filters'),
+    noMatch: page.getByRole('heading', { name: 'No requests match these filters' }),
     offline: page.getByText(/^You are offline/),
     /** The page and its reads are on the device (RT-4). */
     keptOnDevice: () =>
