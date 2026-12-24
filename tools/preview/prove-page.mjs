@@ -79,7 +79,8 @@ const host = await listen((request, response) => {
   }
   response.writeHead(200, {
     'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-    'content-security-policy': STRICT,
+    // WebKit reads 'self' as nothing in a frame without an origin.
+    'content-security-policy': STRICT.replaceAll("'self'", `'self' ${host}`),
     // A frame without an origin of its own asks for every module and font across origins.
     'access-control-allow-origin': '*',
     'cache-control': 'public, max-age=600',
