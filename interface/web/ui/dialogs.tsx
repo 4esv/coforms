@@ -97,7 +97,7 @@ export function ActionDialog(props: {
       >
         <h2 className={css.sheetTitle}>{title}</h2>
         {body}
-        {actions}
+        <div className={css.sheetEnd}>{actions}</div>
       </BottomSheet>
     )
   }

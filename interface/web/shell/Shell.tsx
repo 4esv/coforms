@@ -124,12 +124,20 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
             {sections}
           </SideNav>
         }
-        mobileNav={
-          <MobileNav isOpen={drawer} onOpenChange={setDrawer} header={head} label="Navigation">
-            {sections}
-            <AccountMenu collapsed={false} onKeys={() => setKeys(true)} />
-          </MobileNav>
-        }
+        // The bar of a phone is the screen's own (TopBar), so the shell adds none.
+        mobileNav={{
+          hasToggle: false,
+          isOpen: drawer,
+          onOpenChange: setDrawer,
+          content: (
+            <MobileNav isOpen={drawer} onOpenChange={setDrawer} header={head} label="Navigation">
+              {sections}
+              <div className={css.drawerEnd}>
+                <AccountMenu collapsed={false} onKeys={() => setKeys(true)} />
+              </div>
+            </MobileNav>
+          ),
+        }}
       >
         <div className={css.main}>
           <TopBar onSearch={() => setSearching(true)} phone={phone} />
@@ -161,7 +169,7 @@ function TopBar(props: { readonly onSearch: () => void; readonly phone: boolean 
       ) : (
         <button type="button" className={css.searchBox} onClick={props.onSearch} data-search="">
           <Icon icon="search" size="sm" color="secondary" />
-          <span className="truncate">Search requests, forms and people</span>
+          <span className={`truncate ${css.searchWords}`}>Search requests, forms and people</span>
           <Kbd keys="mod+k" />
         </button>
       )}

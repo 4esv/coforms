@@ -11,14 +11,8 @@ import {
 } from '../../client/client.js'
 import { type Query, readOnce, useQuery } from '../lib/query.js'
 
-/**
- * One row. `subject` and `updatedAt` come with the read that names them; until
- * the server sends them the row does without, and the column stays away.
- */
-export type RequestRow = Submission & {
-  readonly subject?: string
-  readonly updatedAt?: number
-}
+/** One row of the list. */
+export type RequestRow = Submission
 
 export type ViewKey = 'all' | 'mine' | 'assigned' | 'overdue' | 'no-assignee' | 'completed'
 
@@ -30,13 +24,30 @@ export interface RequestFilter {
   readonly status: string
   readonly step: string
   readonly sort: SortKey
+  readonly descending: boolean
+  /** The saved view that the filters came from, if any. */
+  readonly saved: string
   readonly page: number
   readonly size: number
 }
 
 /** The orders that the server knows. The client never sorts a page by itself: it would lie. */
-export const SORTS = ['age', 'submitted', 'due'] as const
+export const SORTS = [
+  'submitted',
+  'due',
+  'updated',
+  'number',
+  'subject',
+  'form',
+  'step',
+  'assignee',
+  'requester',
+  'age',
+] as const
 export type SortKey = (typeof SORTS)[number]
+const NEWEST_FIRST: ReadonlySet<string> = new Set(['submitted', 'updated', 'number', 'age'])
+/** The direction of an order when nobody chose one: times newest first, words from A. */
+export const startsDescending = (sort: string): boolean => NEWEST_FIRST.has(sort)
 
 export interface BuiltInView {
   readonly key: ViewKey
@@ -58,6 +69,7 @@ export const STATUS_FILTERS: readonly { readonly value: string; readonly label: 
   { value: 'waiting', label: 'Open' },
   { value: 'unclaimed', label: 'Waiting, not claimed' },
   { value: 'overdue', label: 'Overdue' },
+  { value: 'unroutable', label: 'No assignee' },
   { value: 'done', label: 'Completed' },
   { value: 'rejected', label: 'Rejected' },
   { value: 'withdrawn', label: 'Withdrawn' },
@@ -77,6 +89,9 @@ export function filterOf(search: URLSearchParams): RequestFilter {
     status: search.get('status') ?? '',
     step: search.get('step') ?? '',
     sort,
+    descending:
+      search.get('order') === null ? startsDescending(sort) : search.get('order') === 'desc',
+    saved: search.get('saved') ?? '',
     page: Math.max(1, Math.trunc(Number(search.get('page'))) || 1),
     size: PAGE_SIZES.find((entry) => entry === size) ?? 50,
   }
@@ -91,6 +106,7 @@ function stateOf(filter: RequestFilter): string | undefined {
     overdue: 'overdue',
     'no-assignee': 'unroutable',
     completed: 'done',
+    assigned: 'waiting',
   }
   return states[filter.view]
 }
@@ -102,7 +118,6 @@ function stateOf(filter: RequestFilter): string | undefined {
 const cursors = new Map<string, (string | undefined)[]>()
 
 export async function readRequests(filter: RequestFilter): Promise<SubmissionList> {
-  if (filter.view === 'assigned') return readAssigned(filter)
   const read = (limit: number, cursor?: string): Promise<SubmissionList> =>
     listInstances(
       some(filter.form),
@@ -113,9 +128,11 @@ export async function readRequests(filter: RequestFilter): Promise<SubmissionLis
       some(filter.q),
       filter.sort,
       limit,
-      cursor
+      cursor,
+      filter.descending ? 'desc' : 'asc',
+      filter.view === 'assigned' ? 'me' : undefined
     )
-  const name = JSON.stringify({ ...filter, page: 0 })
+  const name = JSON.stringify({ ...filter, page: 0, saved: '' })
   const known = cursors.get(name) ?? [undefined]
   let at = Math.min(filter.page, known.length)
   for (;;) {
@@ -128,36 +145,15 @@ export async function readRequests(filter: RequestFilter): Promise<SubmissionLis
   }
 }
 
-/**
- * What waits on the reader: the server names those requests in the inbox, and
- * the list gives their rows. Both reads are already cut to the reader (I8).
- */
-async function readAssigned(filter: RequestFilter): Promise<SubmissionList> {
-  const [held, free, list] = await Promise.all([
-    readInbox('my'),
-    readInbox('available'),
-    listInstances(
-      some(filter.form),
-      some(filter.step),
-      some(filter.status) ?? 'waiting',
-      undefined,
-      undefined,
-      some(filter.q),
-      filter.sort,
-      200
-    ),
-  ])
-  const mine = new Set([...held, ...free].map((item) => item.instanceId))
-  const items = list.items.filter((row) => mine.has(row.id))
-  const start = (filter.page - 1) * filter.size
-  return { ...list, total: items.length, items: items.slice(start, start + filter.size) }
-}
-
 export function useRequests(filter: RequestFilter): Query<SubmissionList> {
-  return useQuery(['requests', 'list', JSON.stringify(filter)], () => readRequests(filter), {
-    keep: true,
-    pollMs: 30_000,
-  })
+  return useQuery(
+    ['requests', 'list', JSON.stringify({ ...filter, saved: '' })],
+    () => readRequests(filter),
+    {
+      keep: true,
+      pollMs: 30_000,
+    }
+  )
 }
 
 /** The number beside each view. */
@@ -193,21 +189,6 @@ export function useInboxItems(): readonly InboxItem[] | undefined {
     { pollMs: 30_000 }
   )
   return items.data
-}
-
-/** The rows that a search in the header finds: a number, a subject, a requester. */
-export async function findRequests(text: string): Promise<readonly RequestRow[]> {
-  const answer = await listInstances(
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    text,
-    'submitted',
-    8
-  )
-  return answer.items
 }
 
 /** The forms the reader may see, by slug. */

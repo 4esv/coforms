@@ -56,8 +56,9 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'number',
     label: 'Number',
-    width: pixel(112),
+    width: pixel(100),
     locked: true,
+    sort: 'number',
     cell: (row) => (
       <Link href={to.request(row.id)} data-request={row.id}>
         <span className="tnum">{row.number}</span>
@@ -67,10 +68,13 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'subject',
     label: 'Subject',
-    width: proportional(3, { minWidth: 220 }),
+    width: proportional(3, { minWidth: 200 }),
+    sort: 'subject',
     cell: (row) => (
       <span className={css.subject}>
-        <span className="truncate">{row.subject ?? formOf(row)}</span>
+        <Link href={to.request(row.id)} color="inherit" className="truncate">
+          {row.subject}
+        </Link>
         {row.newComments === undefined || row.newComments === 0 ? null : (
           <span className={css.fresh} title={`${row.newComments} new comments`}>
             {row.newComments}
@@ -80,35 +84,44 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
       </span>
     ),
   },
-  { key: 'form', label: 'Form', width: proportional(2, { minWidth: 140 }), cell: formOf },
+  {
+    key: 'form',
+    label: 'Form',
+    width: proportional(1.2, { minWidth: 128 }),
+    sort: 'form',
+    cell: formOf,
+  },
   {
     key: 'status',
     label: 'Status',
-    width: pixel(124),
+    width: pixel(116),
     cell: (row) => <StatusText status={statusOf(row)} />,
   },
   {
     key: 'step',
     label: 'Step',
-    width: proportional(1.6, { minWidth: 140 }),
+    width: proportional(1, { minWidth: 124 }),
+    sort: 'step',
     cell: (row) => <StepOf row={row} />,
   },
   {
     key: 'assignee',
     label: 'Assigned to',
-    width: proportional(1.8, { minWidth: 160 }),
+    width: proportional(1.2, { minWidth: 148 }),
+    sort: 'assignee',
     cell: (row) => <Assignees row={row} />,
   },
   {
     key: 'requester',
     label: 'Requester',
-    width: proportional(1.6, { minWidth: 150 }),
-    cell: (row) => <Person id={row.starter.id} name={row.starter.displayName} />,
+    width: proportional(1, { minWidth: 124 }),
+    sort: 'requester',
+    cell: (row) => <Person bare id={row.starter.id} name={row.starter.displayName} />,
   },
   {
     key: 'submitted',
     label: 'Submitted',
-    width: pixel(112),
+    width: pixel(104),
     sort: 'submitted',
     cell: (row) => <When at={row.submittedAt} />,
   },
@@ -118,6 +131,14 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
     width: pixel(136),
     sort: 'due',
     cell: (row) => (isOpen(row) ? <Due at={row.dueAt} /> : <None label="Closed" />),
+  },
+  {
+    key: 'updated',
+    label: 'Updated',
+    width: pixel(104),
+    sort: 'updated',
+    hidden: true,
+    cell: (row) => <When at={row.updatedAt} />,
   },
   {
     key: 'waiting',

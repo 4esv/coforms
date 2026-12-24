@@ -6,11 +6,11 @@ import { CommandPalette, CommandPaletteInput } from '@astryxdesign/core/CommandP
 import { Icon } from '@astryxdesign/core/Icon'
 import type { SearchableItem, SearchSource } from '@astryxdesign/core/Typeahead'
 import { type ComponentType, type ReactNode, type SVGProps, useMemo } from 'react'
-import { findRequests, readForms } from '../data/requests.js'
+import { search as searchAll } from '../../client/client.js'
+import { readForms } from '../data/requests.js'
 import { to } from '../lib/addresses.js'
 import { navigate } from '../lib/router.js'
-import { usePeople, useSession } from '../lib/session.js'
-import { humanize, statusOf } from '../lib/words.js'
+import { humanize } from '../lib/words.js'
 import { FormIcon, PeopleIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
 import type { NavGroup } from './nav.js'
 import css from './shell.module.css'
@@ -29,13 +29,19 @@ const has = (text: string, query: string): boolean =>
     .split(/\s+/)
     .every((part) => text.toLowerCase().includes(part))
 
+const FOUND: Readonly<Record<string, string>> = {
+  waiting: 'Waiting',
+  'in-progress': 'In review',
+  done: 'Completed',
+}
+const foundStatus = (state: string, result: string | undefined): string =>
+  humanize(result ?? FOUND[state] ?? state)
+
 export function CommandMenu(props: {
   readonly open: boolean
   readonly onClose: () => void
   readonly groups: readonly NavGroup[]
 }): ReactNode {
-  const session = useSession()
-  const { people } = usePeople()
   const { groups } = props
   const source = useMemo<SearchSource<Item>>(() => {
     const pages: readonly (Item & { readonly words: string })[] = [
@@ -70,42 +76,63 @@ export function CommandMenu(props: {
         .slice(0, 5)
     return {
       bootstrap: async () => [...pages, ...(await forms(''))],
+      // The server searches and cuts every group to what the reader may see (I8).
       search: async (query) => {
         const text = query.trim()
-        const [rows, starts] = await Promise.all([
-          text.length < 2 ? [] : findRequests(text).catch(() => []),
-          forms(text),
-        ])
+        const own = pages.filter((page) => has(page.words, text))
+        if (text === '') return own
+        const found = await searchAll(text).catch(() => undefined)
+        if (found === undefined) return [...own, ...(await forms(text))]
         return [
-          ...rows.map((row) => ({
+          ...found.requests.map((row) => ({
             id: `request:${row.id}`,
-            label: `${row.number}  ${row.subject ?? row.flowTitle ?? humanize(row.flowSlug)}`,
+            label: `${row.number}  ${row.subject}`,
             auxiliaryData: {
               group: 'Requests',
               href: to.request(row.id),
-              note: `${row.starter.displayName}, ${statusOf(row).label}`,
+              note: `${row.requester.displayName}, ${foundStatus(row.state, row.result)}`,
               icon: RequestsIcon,
             },
           })),
-          ...pages.filter((page) => has(page.words, text)),
-          ...starts,
-          ...(session.can('org.grants') ? people : [])
-            .filter((person) => has(`${person.displayName} ${person.title ?? ''}`, text))
-            .slice(0, 5)
-            .map((person) => ({
-              id: `person:${person.id}`,
-              label: person.displayName,
+          ...own,
+          ...found.forms
+            .filter((form) => form.mayStart)
+            .map((form) => ({
+              id: `form:${form.slug}`,
+              label: form.title,
               auxiliaryData: {
-                group: 'People',
-                href: to.people(person.id),
-                icon: PeopleIcon,
-                ...(person.title === undefined ? {} : { note: person.title }),
+                group: 'New request from a form',
+                href: to.newRequest(form.slug),
+                icon: FormIcon,
               },
             })),
+          ...found.people.map((person) => ({
+            id: `person:${person.id}`,
+            label: person.displayName,
+            auxiliaryData: {
+              group: 'People',
+              href: to.people(person.id),
+              icon: PeopleIcon,
+              ...(person.email === undefined ? {} : { note: person.email }),
+            },
+          })),
+          ...(found.requests.length === 0
+            ? []
+            : [
+                {
+                  id: 'all',
+                  label: `Show all requests for “${text}”`,
+                  auxiliaryData: {
+                    group: 'Requests',
+                    href: `${to.requests()}?q=${encodeURIComponent(text)}`,
+                    icon: RequestsIcon,
+                  },
+                },
+              ]),
         ]
       },
     }
-  }, [groups, people, session])
+  }, [groups])
   const known = useMemo(() => new Map<string, string>(), [])
   return (
     <CommandPalette<Item>

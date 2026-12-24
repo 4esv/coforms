@@ -49,6 +49,8 @@
 
 .barNote {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   min-inline-size: 0;
   color: var(--color-text-secondary);
 }
@@ -63,13 +65,19 @@
     --gutter: var(--spacing-4);
   }
 
+  .barNote {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+  }
+
   .barRow {
     flex-direction: column;
     align-items: stretch;
     gap: var(--spacing-2);
   }
 
-  .barActions > * {
+  .barActions > :last-child {
     flex: 1;
   }
 }

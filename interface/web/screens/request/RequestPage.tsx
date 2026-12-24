@@ -41,9 +41,9 @@ import { RequestActions } from './RequestActions.js'
 import css from './request.module.css'
 import { type Decision, useDecision } from './useDecision.js'
 
-/** What the server numbers it, on the row or, with a newer server, on the read. */
+/** The number, which a page that lost its access still names. */
 const numberOf = (view: InstanceView | undefined, row: RequestRow | undefined): string =>
-  (view as { readonly number?: string } | undefined)?.number ?? row?.number ?? 'Request'
+  view?.number ?? row?.number ?? 'Request'
 
 export default function RequestPage({ params }: ScreenProps): ReactNode {
   const id = params.id ?? ''
@@ -89,11 +89,7 @@ function Loaded(props: {
   const intent = useIntent(view.instanceId)
   const decision = useDecision(view, row, intent.act)
   const number = numberOf(view, row)
-  const subject =
-    (view as { readonly subject?: string }).subject ??
-    row?.subject ??
-    row?.flowTitle ??
-    humanize(row?.flowSlug ?? 'Request')
+  const { subject } = view
   usePageTitle(`${number} ${subject}`)
   const { present, say } = useLive({ instance: view.instanceId }, () => changedRequest())
   const step = view.status.currentStep
@@ -232,7 +228,7 @@ function Loaded(props: {
             <Heading level={1}>{subject}</Heading>
             <StatusBadge status={statusOfView(view)} />
           </div>
-          <Facts view={view} row={row} />
+          <Facts view={view} row={row} subject={subject} phone={phone} />
           {phone ? tabs : null}
         </header>
       }
@@ -273,9 +269,12 @@ function Loaded(props: {
 function Facts(props: {
   readonly view: InstanceView
   readonly row: RequestRow | undefined
+  readonly subject: string
+  readonly phone: boolean
 }): ReactNode {
-  const { view, row } = props
+  const { view, row, phone } = props
   const step = view.status.currentStep
+  const formTitle = row === undefined ? '' : (row.flowTitle ?? humanize(row.flowSlug))
   const open = step !== undefined && view.status.state !== 'draft'
   const tracker = view.tracker.find((entry) => entry.key === step)
   return (
@@ -284,11 +283,12 @@ function Facts(props: {
         <Skeleton width={320} height={14} />
       ) : (
         <>
-          <span>{row.flowTitle ?? humanize(row.flowSlug)}</span>
+          {/* A phone keeps the facts that decide; the rest stands under Approvals. */}
+          {phone || formTitle === props.subject ? null : <span>{formTitle}</span>}
           <span>
             <Person id={row.starter.id} name={row.starter.displayName} />
           </span>
-          {row.submittedAt === undefined ? null : (
+          {phone || row.submittedAt === undefined ? null : (
             <span>
               Submitted <When at={row.submittedAt} />
             </span>
@@ -381,6 +381,12 @@ function Banners(props: { readonly view: InstanceView; readonly act: Act }): Rea
   return banners.slice(0, 2)
 }
 
+const answered = (value: Answer['value']): boolean =>
+  value !== undefined &&
+  value !== null &&
+  value !== '' &&
+  !(Array.isArray(value) && value.length === 0)
+
 /** The form: the answers by the step that gave them, then what the reader must fill in. */
 function Main(props: {
   readonly view: InstanceView
@@ -426,25 +432,35 @@ function Main(props: {
   }
   return (
     <>
-      {groups.map((group) => {
-        const step = view.tracker.find((entry) => entry.key === group.step)
-        return (
-          <PageSection
-            key={group.step ?? 'form'}
-            title={group.step === undefined ? 'Form' : humanize(group.step)}
-            note={
-              step?.holder === undefined || step.state !== 'completed' ? undefined : (
-                <>
-                  {nameOf(step.holder, view.names)}
-                  {step.lastActivityAt === undefined ? null : `, ${exactTime(step.lastActivityAt)}`}
-                </>
-              )
-            }
-          >
-            <Answers answers={group.answers} names={view.names} />
-          </PageSection>
+      {groups
+        // A step that nobody reached, or that ended without answers, has nothing to read.
+        .filter(
+          (group) =>
+            group.step === undefined ||
+            group.step === view.tracker[0]?.key ||
+            group.answers.some((answer) => answered(answer.value))
         )
-      })}
+        .map((group) => {
+          const step = view.tracker.find((entry) => entry.key === group.step)
+          return (
+            <PageSection
+              key={group.step ?? 'form'}
+              title={group.step === undefined ? 'Form' : humanize(group.step)}
+              note={
+                step?.holder === undefined || step.state !== 'completed' ? undefined : (
+                  <>
+                    {nameOf(step.holder, view.names)}
+                    {step.lastActivityAt === undefined
+                      ? null
+                      : `, ${exactTime(step.lastActivityAt)}`}
+                  </>
+                )
+              }
+            >
+              <Answers answers={group.answers} names={view.names} />
+            </PageSection>
+          )
+        })}
       {decision.fields.length === 0 ? null : (
         <PageSection
           title={`Your step: ${humanize(view.status.currentStep ?? '')}`}
@@ -482,7 +498,7 @@ function Overview(props: {
     <div className={css.overview}>
       <section aria-label="Approvals">
         <h3>Approvals</h3>
-        <Approvals view={view} row={row} form={reads.form} />
+        <Approvals view={view} row={row} form={reads.form} timeline={reads.timeline.data} />
       </section>
       {row === undefined ? null : (
         <section aria-label="Details">

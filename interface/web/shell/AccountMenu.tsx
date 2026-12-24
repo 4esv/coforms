@@ -38,7 +38,8 @@ export function AccountMenu(props: {
   const [theme, setTheme] = useThemeChoice()
   const mode = useLiveMode()
   const online = useOnline()
-  const about = [session.title, session.role].filter(Boolean).join(' · ')
+  // The line has room for one of them; the menu says both.
+  const about = session.title ?? session.role
   return (
     <DropdownMenu
       placement="above"
@@ -64,6 +65,14 @@ export function AccountMenu(props: {
         </button>
       )}
     >
+      <div className={css.menuWho}>
+        <strong>{me.displayName}</strong>
+        {session.title === undefined || session.title === session.role ? null : (
+          <span className={css.quiet}>{session.title}</span>
+        )}
+        <span className={css.quiet}>{session.role}</span>
+      </div>
+      <DropdownMenuDivider />
       {demoPeople === undefined ? null : (
         <>
           <DropdownMenuSubMenu label="View as" description="Demo only" icon={SwitchIcon}>

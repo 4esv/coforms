@@ -25,6 +25,8 @@ export function ViewTabs(props: {
   readonly views: readonly ViewTab[]
   readonly value: string
   readonly onChange: (key: string) => void
+  /** After the last tab: what saves or changes a view. */
+  readonly end?: ReactNode
 }): ReactNode {
   const phone = usePhone()
   if (phone) {
@@ -44,28 +46,25 @@ export function ViewTabs(props: {
     )
   }
   return (
-    <TabList
-      value={props.value}
-      onChange={props.onChange}
-      aria-label={props.label}
-      size="sm"
-      edge="outset"
-    >
-      {props.views.map((view) => (
-        <Tab
-          key={view.key}
-          value={view.key}
-          label={view.label}
-          endContent={
-            view.count === undefined ? null : (
-              <span className={css.count} data-view-count={view.key}>
-                {view.count.toLocaleString()}
-              </span>
-            )
-          }
-        />
-      ))}
-    </TabList>
+    <div className={css.views}>
+      <TabList value={props.value} onChange={props.onChange} aria-label={props.label} size="sm">
+        {props.views.map((view) => (
+          <Tab
+            key={view.key}
+            value={view.key}
+            label={view.label}
+            endContent={
+              view.count === undefined ? null : (
+                <span className={css.count} data-view-count={view.key}>
+                  {view.count.toLocaleString()}
+                </span>
+              )
+            }
+          />
+        ))}
+      </TabList>
+      {props.end}
+    </div>
   )
 }
 
@@ -121,7 +120,7 @@ export function FilterBar(props: {
   return (
     <search className={css.bar}>
       <div className={css.search}>
-        <SearchField {...props.search} />
+        <SearchField {...props.search} size={phone ? 'md' : 'sm'} />
       </div>
       {phone ? (
         <>
@@ -156,6 +155,7 @@ export function FilterBar(props: {
 
 /** A search that writes the address after a pause, and at once on Enter. `/` goes to it. */
 function SearchField(props: {
+  readonly size: 'sm' | 'md'
   readonly label: string
   readonly value: string
   readonly onChange: (text: string) => void
@@ -189,7 +189,7 @@ function SearchField(props: {
       label={props.label}
       isLabelHidden
       placeholder={props.label}
-      size="sm"
+      size={props.size}
       startIcon="search"
       hasClear
       value={text}

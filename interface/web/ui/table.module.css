@@ -134,6 +134,10 @@
   block-size: 64px;
 }
 
+.phoneList {
+  padding-inline: var(--spacing-2);
+}
+
 .phoneTitle {
   display: -webkit-box;
   -webkit-line-clamp: 2;
