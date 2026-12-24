@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isTsNode, tsNodeText } from '../engine/condition.js'
 import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine/definition.js'
+import { minutesOfDuration } from '../engine/duration.js'
 import { classifyChange } from '../engine/edit.js'
 import { versionDiff } from '../engine/version.js'
 import {
@@ -21,6 +22,8 @@ import {
   type Submission,
 } from '../interface/client/client.js'
 import { type Args, flag, has, optionalFlag, report, required } from './args.js'
+import { FLOW_SUFFIX, readFlowFile, slugOfFile } from './flowfile.js'
+import { typesOf } from './flowtypes.js'
 import {
   type Credential,
   credentialsPath,
@@ -72,13 +75,11 @@ const USAGE = {
   flowPull: 'flow pull <slug>',
   flowPush: 'flow push <file>',
   flowPublish: 'flow publish <slug>',
+  flowTypes: 'flow types <slug | flow file> [--version <v|draft>] [--out <file>]',
   flowDiff: 'flow diff <slug> --from <v|draft> --to <v|draft>',
   flowDryRun:
     'flow dry-run <slug> --data <file> [--version <v|draft>] [--as <principal>] [--advance <P1D|PT4H>]',
 } as const
-
-/** The canonical definition file suffix (DF-1). */
-const FILE_SUFFIX = '.flow.json'
 
 /** The server of a command that needs one, or the message that says how to sign in. */
 function requireServer(args: Args, env: NodeJS.ProcessEnv): string {
@@ -634,28 +635,6 @@ export async function runLog(args: Args, json: boolean, env: NodeJS.ProcessEnv):
   return 0
 }
 
-/**
- * The minutes of an ISO 8601 duration of days, hours and minutes (DR-4):
- * `P1D`, `PT4H`, `P3DT12H`, `PT90M`. A month or a year has no fixed length,
- * so the parser refuses them.
- */
-export function minutesOfDuration(text: string): number {
-  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(text.trim())
-  if (match === null || text.trim() === 'P' || text.trim() === 'PT') {
-    throw new Error(`--advance takes an ISO 8601 duration of days, hours and minutes, not ${text}`)
-  }
-  const [, days, hours, minutes] = match
-  return Number(days ?? 0) * 24 * 60 + Number(hours ?? 0) * 60 + Number(minutes ?? 0)
-}
-
-/** The slug of a definition file: its base name without the canonical suffix (DF-4). */
-function slugOfFile(file: string): string {
-  const base = file.split('/').pop() ?? file
-  if (!base.endsWith(FILE_SUFFIX))
-    throw new Error(`flow file: ${base} must end with ${FILE_SUFFIX}`)
-  return base.slice(0, -FILE_SUFFIX.length)
-}
-
 /** The definition of a draft read, or an error when the draft is still empty (DF-4). */
 function draftDefinition(
   draft: { readonly definition?: Record<string, unknown> },
@@ -686,6 +665,23 @@ async function remoteSide(
   }
 }
 
+/** Write the types of a flow to standard output, or to the file that `--out` names (DX-3). */
+export function writeTypes(
+  args: Args,
+  json: boolean,
+  cwd: string,
+  slug: string,
+  source: string,
+  definition: FlowDefinition
+): number {
+  const types = typesOf(slug, source, definition)
+  const out = optionalFlag(args, '--out')
+  if (out !== undefined) writeFileSync(resolve(cwd, out), types)
+  const body = out === undefined ? { types } : { path: out }
+  report(json, { ok: true, slug, ...body }, out === undefined ? types.trimEnd() : `wrote ${out}`)
+  return 0
+}
+
 /**
  * The `flow` commands that go to the server once signed in (S01, S03, DF-2,
  * DF-4, DF-6): pull writes the draft as the canonical file, push writes the
@@ -704,7 +700,7 @@ export async function runRemoteFlow(
   if (action === 'pull') {
     const slug = required(name, USAGE.flowPull)
     const draft = await readDraft(slug)
-    const file = `${slug}${FILE_SUFFIX}`
+    const file = `${slug}${FLOW_SUFFIX}`
     writeFileSync(join(cwd, file), serialize(draftDefinition(draft, slug)))
     report(
       json,
@@ -716,7 +712,7 @@ export async function runRemoteFlow(
   if (action === 'push') {
     const file = required(name, USAGE.flowPush)
     const slug = slugOfFile(file)
-    const definition = parse(readFileSync(resolve(cwd, file), 'utf8'))
+    const definition = await readFlowFile(file, cwd)
     let draft: { readonly version: number }
     try {
       draft = await readDraft(slug)
@@ -766,7 +762,9 @@ export async function runRemoteFlow(
         version,
         data,
         ...(as === undefined ? {} : { as }),
-        ...(advance === undefined ? {} : { advanceMinutes: minutesOfDuration(advance) }),
+        ...(advance === undefined
+          ? {}
+          : { advanceMinutes: minutesOfDuration(advance, '--advance') }),
       },
       slug
     )
@@ -795,6 +793,24 @@ export async function runRemoteFlow(
     }
     report(json, { ok: true, ...result }, lines.join('\n'))
     return 0
+  }
+  if (action === 'types') {
+    const slug = required(name, USAGE.flowTypes)
+    const version = optionalFlag(args, '--version')
+    if (version !== undefined && !/^([1-9][0-9]*|draft)$/.test(version)) {
+      throw new Error(`flow types: --version is a version number or draft, not ${version}`)
+    }
+    // Submissions run on a published version, so the newest one is the default.
+    const published =
+      version === 'draft'
+        ? undefined
+        : await readFlow(slug, version === undefined ? undefined : Number(version))
+    const definition =
+      published === undefined
+        ? draftDefinition(await readDraft(slug), slug)
+        : parse(JSON.stringify(published.definition))
+    const source = `${slug}, ${published === undefined ? 'the draft' : `version ${published.version}`}`
+    return writeTypes(args, json, cwd, slug, source, definition)
   }
   if (action === 'diff') {
     const slug = required(name, USAGE.flowDiff)
