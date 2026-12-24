@@ -761,6 +761,14 @@ form > label {
   color: var(--muted);
 }
 
+.app-demo .menu-list {
+  width: min(320px, calc(100vw - 24px));
+}
+
+.field:has(> .error) :is(input, select, textarea) {
+  border-color: var(--error);
+}
+
 /* One row on a phone: the mark stands for the name, the dot for the mode. */
 @media (max-width: 599px) {
   .app-header {
@@ -1162,7 +1170,7 @@ main:focus {
 }
 
 .route-strip > li + li {
-  border-left: 0;
+  margin-left: -1px;
 }
 
 .route-strip > li:first-child {
@@ -1518,15 +1526,31 @@ main:focus {
   --stamp: var(--error);
 }
 
-/* The moment after an action: what happened, Undo, and the next task. */
+/* The moment after an action: what happened, Undo, and the next task. After a
+   decision it takes the place of the decision; else it stays under the header. */
 .after {
-  position: fixed;
-  z-index: 25;
-  inset: auto 0 calc(var(--nav-height) + env(safe-area-inset-bottom));
+  position: sticky;
+  z-index: 15;
+  top: 60px;
   display: grid;
   color: var(--ink);
   background: var(--good-soft);
-  border-top: 2px solid var(--good);
+  border: 1px solid var(--good);
+  border-radius: var(--radius);
+}
+
+@media (max-width: 899px) {
+  .after-onward {
+    position: fixed;
+    z-index: 25;
+    inset: auto 0 calc(var(--nav-height) + env(safe-area-inset-bottom));
+    border-width: 2px 0 0;
+    border-radius: 0;
+  }
+
+  .submission:has(.after-onward) {
+    padding-bottom: 110px;
+  }
 }
 
 .toast {
@@ -1558,27 +1582,14 @@ main:focus {
   text-decoration: underline;
 }
 
-.submission:has(.after) {
-  padding-bottom: 110px;
-}
-
 @media (min-width: 900px) {
   .after {
-    position: sticky;
-    top: 65px;
-    bottom: auto;
     grid-template-columns: auto minmax(0, 1fr);
-    border: 1px solid var(--good);
-    border-radius: var(--radius);
   }
 
   .after-next:not(:empty) {
     border-top: 0;
     border-left: 1px solid color-mix(in srgb, var(--good) 30%, transparent);
-  }
-
-  .submission:has(.after) {
-    padding-bottom: 0;
   }
 }
 
@@ -1831,6 +1842,32 @@ q.quote {
   display: flex;
   align-items: start;
   gap: 8px;
+}
+
+.claim-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin-block: -8px;
+}
+
+.claim-line .btn {
+  min-height: 36px;
+  padding: 4px 8px;
+}
+
+[data-more] .icon {
+  stroke-width: 3;
+}
+
+/* The close below says all of it. */
+.instance-status:is([data-standing="withdrawn"], [data-standing="cancelled"]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .takeover {

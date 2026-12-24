@@ -5,10 +5,11 @@
 
 import type { InstanceView } from '../client/client.js'
 import { groupOf, humanize, nameOf, namesOr } from './format.js'
+import { endingOf, resultLabel } from './submission/outcomes.js'
 import type { Person, Tone } from './ui.js'
 
 export interface Standing {
-  readonly key: 'draft' | 'open' | 'late' | 'stuck' | 'done' | 'withdrawn' | 'cancelled'
+  readonly key: 'draft' | 'open' | 'late' | 'stuck' | 'done' | 'ended' | 'withdrawn' | 'cancelled'
   /** One or two words, for the chip. */
   readonly label: string
   readonly tone: Tone
@@ -16,6 +17,8 @@ export interface Standing {
   readonly sentence: string
   /** Which step of how many, while one is open. */
   readonly place?: string
+  /** The words that came with an end. */
+  readonly reason?: string
   /** An end that is stamped on the set, in place of the chip. */
   readonly stamp?: string
 }
@@ -40,12 +43,29 @@ export function standingOf(view: InstanceView, reader: Reader): Standing {
       sentence: 'Draft, not submitted yet.',
     }
   }
+  const ending = endingOf(view)
+  if (ending !== undefined) {
+    const label = resultLabel(ending.result)
+    const by = ending.by === undefined ? '' : ` by ${nameOf(ending.by, names)}`
+    return {
+      key: 'ended',
+      label,
+      tone: ending.result === 'rejected' ? 'bad' : 'plain',
+      sentence: `${label}${by} at ${humanize(ending.step)}.`,
+      ...(ending.comment === undefined ? {} : { reason: ending.comment }),
+      stamp: label,
+    }
+  }
   if (status.state === 'done') {
+    const skipped = view.tracker.filter((step) => step.state === 'skipped').length
     return {
       key: 'done',
       label: 'Done',
       tone: 'good',
-      sentence: `Done: all ${total} steps completed.`,
+      sentence:
+        skipped === 0
+          ? `Done: all ${total} steps completed.`
+          : `Done: ${total - skipped} steps completed, ${skipped} skipped.`,
       stamp: 'Done',
     }
   }

@@ -29,11 +29,12 @@ function part(
   name: string,
   label: string,
   dataset: Readonly<Record<string, string>>,
+  open: boolean,
   ...children: Child[]
 ): HTMLElement {
   return h(
     'details',
-    { class: 'more-part', open: wide(), dataset: { part: name, ...dataset } },
+    { class: 'more-part', open, dataset: { part: name, ...dataset } },
     h('summary', null, h('h2', null, label)),
     children
   )
@@ -97,6 +98,7 @@ export function log(desk: Desk, facts: Facts): HTMLElement {
     'history',
     'History',
     { timelineSection: '' },
+    wide(),
     h('label', { class: 'timeline-toggle' }, toggle, 'Include configuration changes'),
     undoCount,
     status,
@@ -155,6 +157,8 @@ export function messages(desk: Desk, facts: Facts): HTMLElement | null {
     'messages',
     'Messages',
     { mail: '' },
+    // Mail that never left says nothing new.
+    wide() && mail.some((row) => row.status !== 'suppressed'),
     h(
       'ul',
       { class: 'mail' },

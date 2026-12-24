@@ -297,13 +297,25 @@ export function showRefusal(
   clearErrors(form)
   delete status.dataset.calm
   if (error instanceof RequestRefused && error.errors.length > 0) {
-    status.textContent = reasonOf(error)
+    let text = reasonOf(error)
+    let first: HTMLElement | undefined
     for (const failure of error.errors) {
-      const host = row(failure.path) ?? form
-      host.appendChild(
-        h('p', { class: 'error', dataset: { errorFor: failure.path } }, failure.message)
-      )
+      const host = row(failure.path)
+      const note = h('p', { class: 'error', dataset: { errorFor: failure.path } }, failure.message)
+      ;(host ?? form).appendChild(note)
+      first ??= host
+      // The engine names the field by its key; a person knows its label.
+      const label = host?.querySelector('label')?.firstChild?.textContent?.trim()
+      if (label !== undefined && label !== '') {
+        text = text.replace(new RegExp(`\\b${failure.path.replace(/\W/g, '\\$&')}\\b`, 'i'), label)
+      }
     }
+    status.textContent = text
+    // The refusal is about an answer: go there.
+    first?.scrollIntoView?.({ block: 'center' })
+    first
+      ?.querySelector<HTMLElement>('input, select, textarea, button')
+      ?.focus({ preventScroll: true })
     return
   }
   status.textContent = reasonOf(error)
