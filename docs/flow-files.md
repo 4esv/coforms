@@ -160,7 +160,7 @@ A `.flow.ts` file is a program that runs with your rights. Read one from somebod
 
 ## Types for the values
 
-A program that reads submissions through the [API](api.md) can have their types:
+A program that reads requests through the [API](api.md) can have their types:
 
 ```text
 $ coforms flow types time-off --version draft

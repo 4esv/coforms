@@ -58,7 +58,7 @@ time-off.flow.ts
 
 ## What a case does
 
-The engine runs each case in memory. First it does a dry run, which gives the whole route. Then it submits the data as the starter and takes the actions in order, with the code that a live server runs. So a case is refused where the server would refuse it: a missing field, a wrong control type, a person who is not an assignee, an outcome the step does not have.
+The engine runs each case in memory. First it does a dry run, which gives the whole route. Then it submits the data as the requester and takes the actions in order, with the code that a live server runs. So a case is refused where the server would refuse it: a missing field, a wrong control type, a person who is not an assignee, an outcome the step does not have.
 
 It uses no server, no database and no network. The clock starts at zero and moves only by `after`, so a case gives the same answer on every machine.
 
@@ -68,7 +68,7 @@ A case does not check grants, because they are not in the flow file. A person wh
 
 | Key | Holds |
 |---|---|
-| `people` | The people by id, each with a `manager` if they have one. Somebody named in a team, in a group, as a manager or as a starter needs no entry. |
+| `people` | The people by id, each with a `manager` if they have one. Somebody named in a team, in a group, as a manager or as a requester needs no entry. |
 | `teams`, `groups` | The members of each team and group that the flow names. |
 | `starter` | Who submits, when a case does not say. |
 | `data` | The values that every case starts from. Give a complete request here, so that a case names only what it is about. |
@@ -78,12 +78,12 @@ A case has a `name`, an `expect`, and any of these:
 
 | Key | Holds |
 |---|---|
-| `starter` | Another starter. |
+| `starter` | Another requester. |
 | `data` | Values on top of the shared ones. `null` takes one away. |
 | `actions` | Who does what after the submit: `by`, `outcome`, and `data`, `comment` and `to` where the action needs them. The person claims the task first where one person completes it. |
-| `after` | How long the submission then waits, such as `P2D` or `PT4H`. Reminders and the escalation go out. |
+| `after` | How long the request then waits, such as `P2D` or `PT4H`. Reminders and the escalation go out. |
 
-After a send back to the request form, an action without an `outcome` submits it again.
+After a return to the request form, an action without an `outcome` submits it again.
 
 ## What a case can expect
 
@@ -97,11 +97,11 @@ Only what you name is checked.
 | `outcomes` | each step you name has these buttons |
 | `fields` | each field you name is in this state on this step: `shown`, `hidden`, `required`, `optional`, `locked`, `skipped`; a section is `section:<key>` and can be `collapsed` |
 | `emails` | these are all the emails of the case, in any order; `to`, `step` and `kind` can each be left out |
-| `at` | the submission stands at this step after the actions |
-| `done` | the submission is done, or with `false` it is not |
+| `at` | the request stands at this step after the actions |
+| `done` | the request is done, or with `false` it is not |
 | `refused` | the last action is refused, or the submit when there is none: `true`, some words of the reason, or `{ "field": "message" }` |
 
-The kinds of email are `assigned`, `reminder`, `escalation`, `sent back`, `unroutable`, `ended` (an outcome ended the submission) and `completed` (the last step is done).
+The kinds of email are `assigned`, `reminder`, `escalation`, `sent back`, `unroutable`, `ended` (an outcome ended the request) and `completed` (the last step is done).
 
 A word that the file format does not have is an error with its place, so a misspelled expectation cannot pass.
 

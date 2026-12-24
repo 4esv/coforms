@@ -66,8 +66,8 @@ make seed-clear  # coforms seed clear --yes
 ```
 
 `make seed` loads the demo organization that `docs/quick-setup.md` describes:
-13 people, four teams, two groups, seven flows and about fifty submissions with
-a history. A first run uses plain names (`travel-request`); a run after a clear
+48 people, ten teams, four groups, ten flows and about 380 requests with a
+history. A first run uses plain names (`travel-authorization`); a run after a clear
 adds `-2`, `-3` and so on, because the log keeps the cleared names.
 
 `coforms seed demo` without a profile loads the small `story` demo that the

@@ -6,35 +6,35 @@ CoForms can tell another system that a step is done, and take the choices of a f
 
 ## Add one
 
-Open **Connections** in the navigation, or on a phone in the menu under your name. You see it when you may configure connections (the scope `org.connectors`). There are three ready-made shapes:
+Open **Connections**. You see it when you may configure connections (the scope `org.connectors`). Press **New connection** and choose what it is:
 
-- **Webhook**: posts the facts of the submission and the fields you choose to an address, signed.
+- **Webhook**: posts the facts of the request and the fields you choose to an address, signed.
 - **Chat message**: posts a message to a channel through an incoming webhook, as Slack and Mattermost make them.
-- **Another system**: any HTTP API. You name what it can do: each operation reads or sends, with its method and path.
+- **HTTP API**: any other system. You name what it can do: each operation reads or sends, with its method and path.
 
-A connection can need a secret: a key, a token, or the address of a chat webhook. A secret never goes through this page. The page shows the lines that whoever runs the server adds to its configuration, and says when the secret is missing.
+A connection can need a secret: a key, a token, or the address of a chat webhook. A secret never goes through this page. The page shows the lines that whoever runs the server adds to its configuration, and says **Secret missing** until they are there.
 
-Beside an operation that reads, **Try it** asks the other system now and shows the answer. Under each connection stand its last ten calls and what became of them.
+**Test** asks an operation that reads for its answer now. **Calls** holds the last ten calls and what became of them, and the list says which connections work and which ones fail.
 
 A SQL connection shows here with its queries. You add or change one with the API, below.
 
 ## Send something when a step is done
 
-In the builder, select the step and open **When this step is done, send**.
+In the builder, open **Workflow**, select the step and open **When completed**.
 
 1. Pick where to send it.
-2. Pick the answers that send it. Without a choice, every answer does.
-3. Pick what each value is: a fact of the submission (its number, form, step, answer or link), a field of the form, or a text.
+2. Pick the outcomes that send it. Without a choice, every outcome does.
+3. Pick what each value is: a fact of the request (its number, form, step, outcome or link), a field of the form, or a text.
 
-In a text, `{{destination}}` stands for the answer to the field `destination`, and `{{number}}`, `{{form}}`, `{{step}}`, `{{outcome}}` and `{{link}}` for the facts. **Put an answer in the text** writes them for you. An answer that nobody gave leaves its place empty.
+In a text, `{{destination}}` stands for the answer to the field `destination`, and `{{number}}`, `{{form}}`, `{{step}}`, `{{outcome}}` and `{{link}}` for the facts. An answer that nobody gave leaves its place empty.
 
 ## Take the options of a field from another system
 
-Select a field with choices and use **Take the options from**. The list in the form stays as the fallback for when the other system does not answer.
+Select a field with options and choose the connection as their **Source**. The list in the form stays as the fallback for when the other system does not answer.
 
 ## See whether it arrived
 
-The page of a submission lists what was **Sent to other systems** and whether it arrived. A call that fails is tried five times, with a growing delay. After that, a person who may reassign its tasks or configure connections presses **Send again**. A call that arrived cannot be sent twice.
+A call that fails is tried five times, with a growing delay. After that, a person who may reassign the request or configure connections presses **Send again**. A call that arrived cannot be sent twice.
 
 A demo calls no other system. It shows what would go out and says that it was not sent.
 
@@ -165,7 +165,7 @@ The server runs the read when a person opens the form, and again when they start
 | A JSON array | each string or number, or the `value` of each object | the first item |
 | One JSON string or number | none | that value |
 
-A default applies when the submission starts, to a field of the request form that the start does not set. An HTTP read answers JSON of at most 1 MB.
+A default applies when the request starts, to a field of the request form that the start does not set. An HTTP read answers JSON of at most 1 MB.
 
 A read that fails supplies nothing, so the field keeps what the flow file holds. A `write` operation never runs for a field.
 
@@ -188,7 +188,7 @@ Each parameter is a [JSON Logic](forms.md#one-expression-format) expression over
 { "text": { "cat": ["Trip to ", { "var": "destination" }, " is approved. ", { "var": "context.link" }] } }
 ```
 
-The log holds a link as `coforms:/?flow=…`, and the worker puts the public URL in its place when it sends. A dry run has no submission yet, so its values have no number and no link.
+The log holds a link as `coforms:/?flow=…`, and the worker puts the public URL in its place when it sends. That address opens the page of the request. A dry run has no request yet, so its values have no number and no link.
 
 `outcomes` limits the call to those outcomes. Without it, every completion calls. A flow holds no SQL: a push refuses a `sql` or `query` key and names its path.
 
@@ -225,11 +225,11 @@ The `Idempotency-Key` header stays the same when a call is tried or sent again, 
 
 ```json
 {
-  "number": "3F2A91",
+  "number": "REQ-1042",
   "form": "travel-request",
   "step": "manager",
   "outcome": "approve",
-  "link": "https://forms.example.edu/?flow=travel-request&instance=3f2a91…",
+  "link": "https://forms.example.edu/?flow=travel-request&instance=6f1c0d52…",
   "destination": "Lyon"
 }
 ```
@@ -238,7 +238,7 @@ A chat webhook is a connector with `path` in its secret and the operation `{ "na
 
 ## In a dry run
 
-A [dry run](builder.md#dry-run) makes the reads and none of the writes. The dry-run panel of the builder lists them under **Connector calls**, and a write shows there as "Would have sent" with its values and the outcomes that make it. From a terminal, `coforms flow dry-run --json` holds the same.
+A [dry run](builder.md#preview-and-test) makes the reads and none of the writes. **Preview and test** in the builder lists them under **Connection calls**, and a write shows there as "Would have sent" with its values and the outcomes that make it. From a terminal, `coforms flow dry-run --json` holds the same.
 
 The reads of the request form run as the person the dry run acts as, and their defaults take part in the route. A later step has no submitted data in a dry run, so a value that only that step supplies is left out.
 
@@ -248,7 +248,7 @@ The reads of the request form run as the person the dry run acts as, and their d
 |---|---|---|
 | `GET /api/v1/connectors` | The names, operations and parameters; for `org.connectors` also the definition, whether the secret is set, and the last ten calls | `flow.build` on any flow, or `org.connectors` |
 | `POST /api/v1/connectors/{connector}/operations/{operation}/try` | Runs one `read` now and answers it. A write is refused | `org.connectors` |
-| `GET /api/v1/instances/{id}/calls` | What a submission sent, with status, attempts and last error | who may read the submission |
+| `GET /api/v1/instances/{id}/calls` | What a request sent, with status, attempts and last error | who may read the request |
 | `POST /api/v1/instances/{id}/calls/{call}/retry` | Queues a failed call again, with the same key, and records `connector.retried@1` | `task.reassign` on the flow, `org.connectors` or `org.grants` |
 
 [ADR 0023](adr/0023-connections.md) has the reasons.

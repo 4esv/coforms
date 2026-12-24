@@ -246,13 +246,13 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 
 | ID | Requirement | Traces to |
 |---|---|---|
-| VT-1 | The inbox has three tabs: My tasks, Available, Started by me. | A4 |
+| VT-1 | The inbox shows what waits for the reader by due time, what nobody has claimed, what came back to them, and what they submitted that waits for others, each with its count. | A4 |
 | VT-2 | Each instance has a step tracker. Each step shows one state: not reached, unopened, opened (with last activity), completed, skipped or sent back. Each step shows the holder, the start time and the due time. | A4 |
 | VT-3 | Each instance has a status line in plain language. | A4 |
 | VT-4 | Draft contents are private until submission. Activity status is visible, for example "In progress by Sam, last active 2 minutes ago". | A4, A5 |
 | VT-5 | The log supplies the instance timeline. A toggle adds the changes to the flow definition and configuration, in the same order. | A8, I14 |
 | VT-6 | A global change feed shows attributed changes. It can filter by flow and by type. | A8 |
-| VT-7 | A board lists every submission that the reader may see, with its step, holder, age and due time. Each submission has a number and a subject. The board filters by flow, step, state, holder and time, sorts by each column, and shows the count and the median time of each step. | A4, A8, I8 |
+| VT-7 | A list shows every submission that the reader may see, with its step, holder, age and due time. Each submission has a number and a subject. The list filters by flow, step, state, holder and time, and sorts by each column. A board shows one flow by step, with the count and the median time of each. | A4, A8, I8 |
 | VT-8 | People who may read a submission can comment on it and mention each other. A comment is an event: attributed, in order, and never deleted. A mention sends an email. | A5, A8, I8 |
 | VT-9 | A flow shows how it performs over time: how many submissions start and finish, how long each step takes, and which outcomes people choose. The rows behind it export as CSV. | A8, I8 |
 | VT-10 | A search finds requests by number, subject and requester, forms by title, and people for a reader of the directory. It never says that something exists which the reader may not read. | A8, I8 |
@@ -298,7 +298,7 @@ Each item is excluded on purpose. To add an item, amend this document (section 1
 | Custom PDF templates. Fill-in of existing PDFs. | The default PDF (OU-1) is sufficient for 1.0. |
 | Reporting views beyond VT-7 and VT-9, and BI integration | After 1.0. The API and the log are the integration points. |
 | Delegation and out-of-office | Takeover (AS-3) covers this need for now. |
-| Notification digests and preferences | |
+| Notification digests | Preferences for each kind are in scope (VT-11). |
 | SCIM provisioning | Synchronization (ID-5) covers deprovisioning. |
 | Slack and Teams notifications | |
 | Inbound webhooks | |
@@ -345,16 +345,22 @@ These requirements are on `main` or on the branch that goes there, and in no rel
 
 | ID | What is there | What is not |
 |---|---|---|
-| ID-7 | The demo directory, its sign-in page and its key. | |
+| The interface (ADR 0025) | Every screen is new. S09 to S16 pass in it in a browser (`stories/**/web.test.ts`, `integration/web-*.test.ts`), with checks of names, contrast, focus and the keyboard. | S01 to S08 and S18 have no suite that drives the new interface. The `gui` suites of S06 and S07 drive the one before it, which stays under `/classic/` until then. |
+| ID-7 | The demo directory, its sign-in page and its key, and `deploy/demo.sh`. | |
+| DF-1, DF-5 | A name, a description and a category for a form, and labels for its steps, outcomes and sections (ADR 0032). | |
+| FM-1 | A file field with content (ADR 0031) and an amount with a currency (ADR 0033). | A malware scan. Files outside the database. |
 | FM-5 | The TypeScript rule in its sandbox (tools/sandbox.test.ts, tools/ts-rules.test.ts). Work, memory and stack have a counted limit in place of a time limit. | |
 | FM-6, SE-6, SE-7, DR-2 | HTTP and SQL connectors, options and defaults from a read, calls when a step completes, both in a dry run, and a page for connections (integration/connections.test.ts). | A SQL connector on that page. A test against a real SQL Server. |
 | FM-8 | The signature control. | |
-| WF-2 | An outcome leads to the next step, a named step or an end (S18). | A `gui` suite. |
-| AS-7 | Every assignee or a stated number of them decides (S17). | A `gui` suite. |
-| VT-7, VT-8 | The board, comments and mentions. | |
-| VT-9 | A form over time and its CSV file. | |
-| VT-10 to VT-13, AC-6 | Search, notifications, saved views, bulk actions, the read of access and the audit log, over the API (integration/platform.test.ts). | A `gui` suite. |
+| WF-2 | An outcome leads to the next step, a named step or an end (S18). | A suite in the interface. |
+| AS-7 | Every assignee or a stated number of them decides (S17, integration/web-requests.test.ts). | |
+| SE-1, SE-2 | A page for the delivery of every email. A form names the answers that its emails hold (ADR 0034). | The status `bounced`: the worker reads no bounces. |
+| OU-1 | A printed request with its answers, approvals, signatures and comments, in a type face that has the letters of every name. | |
+| VT-1, VT-7, VT-8 | The inbox, the list and the board of requests, comments and mentions. | |
+| VT-9 | A report over all forms or for one, and its CSV file. | |
+| VT-10 to VT-13, AC-6 | Search, notifications, saved views, bulk actions, the read of access and the audit log (integration/platform.test.ts), each with its page. | A suite in the interface for VT-10, VT-11 and AC-6. |
 | DX-5, DX-6 | A flow in TypeScript, the types of its values, and its test cases. | A published package. |
+| DE-5 | Backup and restore with attached files, and the migration of a store that 0.1.0 filled. | A test in CI that upgrades from the released image. |
 
 ## 9. Versioning
 
@@ -527,3 +533,4 @@ This ledger is append-only. The newest entry is last.
 | 2026-12-24 | 5.11 gains DX-5, a flow in TypeScript, and DX-6, the test cases of a flow. | DX-5, DX-6, DF-4, DR-1 | A developer who keeps a flow in a repository had no check on a misspelled field key, and no way to show in a pull request that a change keeps the route. |
 | 2026-12-24 | Section 8 gains 8.1: what exists after `0.1.0`, with what is missing. FM-8, ID-7, AS-7, VT-7 to VT-9, DX-5 and DX-6 have no milestone of their own; they go out with the next release. | ID-7, FM-5, FM-6, FM-8, WF-2, AS-7, SE-6, SE-7, DR-2, VT-7 to VT-9, DX-5, DX-6 | The requirements that this ledger gained after `0.1.0` stood in no release plan, so a reader could not see which of them exist. |
 | 2026-12-24 | 5.10 gains VT-10 to VT-13: search, notifications, saved views and bulk actions. VT-7 gains the number, the subject and the order by each column. 5.6 gains AC-6, the read of access and the audit log. | VT-7, VT-10, VT-11, VT-12, VT-13, AC-6 | People who work in the product all day had to open requests one at a time, learned of work by email only, and said six characters of an id to each other. An administrator could not see who may do what. |
+| 2026-12-24 | VT-1 names what the inbox shows in place of three fixed tabs. VT-7 separates the list from the board. Section 6 keeps notification digests out and no longer preferences, which VT-11 has. 8.1 says what the new interface has and has not. | VT-1, VT-7, VT-11 | The interface was rebuilt (ADR 0025), and the text described the screens before it. |

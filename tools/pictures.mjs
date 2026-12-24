@@ -32,6 +32,9 @@ const MAIN = { approver: 'Diane Kaplan', requester: 'Monica Alvarez', owner: 'Er
 
 const read = (page, path) => page.evaluate(async (at) => (await fetch(`/api/v1${at}`)).json(), path)
 
+/** One that this person can approve at once, with no field to fill in. */
+const mayApprove = (item) => item.allowedOutcomes?.includes('approve') && !item.needsAnswers
+
 /** Open the first request that `fits`, among the ones that wait for this person. */
 const openOwn = async (page, fits) => {
   const { items } = await read(page, '/inbox/requests?tab=assigned&limit=100')
@@ -42,7 +45,21 @@ const openOwn = async (page, fits) => {
 
 const PICTURES = [
   { name: 'sign-in', on: PHONE, open: async () => {} },
-  { name: 'inbox', person: MAIN.approver, on: DESK, open: (page) => page.goto(`${url}/inbox`) },
+  {
+    name: 'inbox',
+    person: MAIN.approver,
+    on: DESK,
+    open: async (page) => {
+      await page.goto(`${url}/inbox`)
+      const { items } = await read(page, '/inbox/requests?tab=assigned&limit=100')
+      const ready = items.find(
+        (item) => mayApprove(item) && item.flowSlug === 'purchase-requisition'
+      )
+      if (ready !== undefined)
+        await page.locator(`[data-inbox-list] [data-row="${ready.id}"]`).click()
+      await page.locator('[data-outcome="approve"]:visible').first().waitFor()
+    },
+  },
   { name: 'requests', person: MAIN.owner, on: DESK, open: (page) => page.goto(`${url}/requests`) },
   {
     name: 'request',
@@ -54,7 +71,7 @@ const PICTURES = [
       await page.goto(`${url}/requests/${found.number}`)
     },
   },
-  { name: 'decide', person: MAIN.approver, on: PHONE, open: (page) => openOwn(page, () => true) },
+  { name: 'decide', person: MAIN.approver, on: PHONE, open: (page) => openOwn(page, mayApprove) },
   {
     name: 'committee',
     person: 'Robert Lindqvist',

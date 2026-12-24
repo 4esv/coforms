@@ -14,7 +14,7 @@ coforms doctor --config /etc/coforms/coforms.toml
 ok version: coforms 0.1.0
 ok config: /etc/coforms/coforms.toml -> https://forms.example.com
 ok session encryption key: 32-byte key in base64
-ok database: 15 migration(s) applied
+ok database: 20 migration(s) applied
 ok identity provider: https://sso.example.com/realms/coforms
 ok email: smtp://mail.example.com:587
 ```
@@ -87,7 +87,7 @@ Truncates every projection and folds the log again, in one transaction. It keeps
 
 ## The worker
 
-`coforms worker` runs beside the server and does four things on a schedule: makes the [connector calls](connectors.md) of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording `queued`, `sent` or `failed` with the attempt count and the last error on each message; fires the timers that are due, exactly once each; and synchronizes group membership from the identity provider. A flow owner sends a message again from the submission ("Send again"), or through `POST /api/v1/instances/{id}/mail/{mailId}/resend`: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.
+`coforms worker` runs beside the server and does four things on a schedule: makes the [connector calls](connectors.md) of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording `queued`, `sent` or `failed` with the attempt count and the last error on each message; fires the timers that are due, exactly once each; and synchronizes group membership from the identity provider. A flow owner sends a message again from the request ("Send again"), or through `POST /api/v1/instances/{id}/mail/{mailId}/resend`: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.
 
 ## Directory sync and deprovisioning
 

@@ -9,7 +9,7 @@ docker build -f deploy/Dockerfile -t coforms:local .
 docker compose -f deploy/compose.demo.yaml up -d --wait
 ```
 
-The sign-in page lists the demo people. One tap makes you that person, and signing out returns to the list. There is no password, so anyone who can reach the server can act as anyone. The server listens on `127.0.0.1` only.
+The sign-in page lists the demo people. One press makes you that person, and **View as** in the menu under your name switches to another one. There is no password, so anyone who can reach the server can act as anyone. The server listens on `127.0.0.1` only.
 
 ## Start again
 
@@ -32,18 +32,18 @@ You need a Linux server with Docker and Compose 2, a reverse proxy that ends TLS
     deploy/demo.sh up --url https://coforms.example.org
     ```
 
-    The script checks what it needs, builds the image, starts the containers and prints the link for a first visit with a new key, once. The key and the settings stay in `deploy/demo.env`, which only you can read. The demo listens on `127.0.0.1:8080`; `--port` takes another port.
+    The script checks what it needs, builds the image, starts the containers and prints the link for a first visit with a new key, once. Without `--url` it serves `http://localhost:8080` on the machine itself. The key and the settings stay in `deploy/demo.env`, which only you can read. The demo listens on `127.0.0.1:8080`; `--port` takes another port.
 
 2. Give the proxy the site. [`deploy/caddy.example`](../deploy/caddy.example) is one for Caddy: put it in your Caddyfile with your name and reload Caddy. Caddy that runs in a container cannot reach `127.0.0.1` of the server. Name its network with `deploy/demo.sh up --network <name>`, and use `reverse_proxy coforms-demo:8080`.
 
-3. Open the link. The key goes into a cookie as a proof and leaves the address. Send the same link to the people you invite.
+3. Open the link. The server puts a proof of the key into a cookie and sends the browser on to an address without the key. Send the same link to the people you invite.
 
-Another proxy works too when it passes WebSocket on and sets `X-Forwarded-For` to the address that it sees. CoForms reads that header from private addresses only, because the port is open on the server itself only, and takes the last address that is not a proxy. It does not read `X-Forwarded-Proto`: an `https` public address makes the cookies secure.
+Another proxy works too when it passes WebSocket on, takes bodies of 20 MB for attached files, and sets `X-Forwarded-For` to the address that it sees. CoForms reads that header from private addresses only, because the port is open on the server itself only, and takes the last address that is not a proxy. It does not read `X-Forwarded-Proto`: an `https` public address makes the cookies secure.
 
 ### Everyone's demo, or your own
 
 - A demo that strangers use: `deploy/demo.sh up --reset 'daily 04:00 UTC'` starts it again every night. `--reset off` stops that.
-- A private one whose changes stay: leave `--reset` out, which is the default. `--empty`, at the first `up`, begins with an administrator and without the university.
+- A private one whose changes stay: leave `--reset` out, which is the default. `--empty`, at the first `up`, begins with an administrator and without the university. `--name "Example Works"` and `--time-zone Europe/Oslo` say whose it is, on the pages, in emails and on printed requests. The administrator then adds the people under **People**.
 
 Without a real identity provider, everyone who has the key can act as anyone. Keep real data out, and use an [installation with Keycloak](deployment.md) for work.
 
@@ -53,8 +53,8 @@ Without a real identity provider, everyone who has the key can act as anyone. Ke
 |---|---|
 | `deploy/demo.sh status` | Shows the address, the state, the memory and the disk. |
 | `git pull && deploy/demo.sh update` | Backs up to `deploy/demo-backup.json`, builds the new image and starts it. The demo is away for some seconds. |
-| `deploy/demo.sh reset --yes` | Starts the demo organization again from nothing, in about five seconds, while the old one still answers. |
-| `deploy/demo.sh backup <file>` | Writes the log, the people and the groups to a file. |
+| `deploy/demo.sh reset --yes` | Starts the demo organization again from nothing, in less than half a minute, while the old one still answers. |
+| `deploy/demo.sh backup <file>` | Writes the log, the attached files, the people and the groups to a file, which only you can read. |
 | `deploy/demo.sh restore <file> --yes` | Puts a backup in the place of what the demo holds now. |
 | `deploy/demo.sh down` | Stops it and keeps the data. `up` starts it again. |
 | `deploy/demo.sh down --volumes --yes` | Removes it with its data, key and settings; `deploy/demo-backup.json` stays when an update wrote one. Then remove the image with `docker image rm coforms:demo` and the site from the proxy. |
@@ -63,7 +63,7 @@ The script works on the Compose project `coforms-demo` and on nothing else.
 
 ### What it costs
 
-Measured with the university loaded and nobody busy: about 170 MB of memory (the server 70, the worker 55, PostgreSQL 40). The limits of the three containers add up to 1 GB. The disk holds about 70 MB of data, at most 15 MB of logs for each container, and the images: 420 MB for CoForms and 670 MB for PostgreSQL. The log of a demo stops at 64 MB and asks for a reset.
+Measured with the university loaded: about 200 MB of memory when nobody is busy and 290 MB while eight people work (the server 120, the worker 60, PostgreSQL 110). The limits of the three containers add up to 1 GB, and a start, a backup or a restore may take up to 1 GB more while it runs. The disk holds 100 MB of data at first and up to 250 MB, at most 15 MB of logs for each container, and the images: 430 MB for CoForms and 670 MB for PostgreSQL. The log and the files of a demo stop at 64 MB together. The server then refuses changes until you reset it.
 
 ### What protects it
 
