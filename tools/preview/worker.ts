@@ -15,6 +15,7 @@ import { appendAdministratorGrants } from '../../server/bootstrap.js'
 import { type Config, defaultConfig } from '../../server/config.js'
 import { createPool, grantsOfPrincipal, runMigrations } from '../../server/db.js'
 import { seedOrganization } from '../../server/demo/organization.js'
+import { addressOf, MAIN_PEOPLE, ORGANIZATION, PEOPLE } from '../../server/demo/people.js'
 import { claimStore, listDirectoryUsers, useDirectoryPool } from '../../server/directory.js'
 import { createApp } from '../../server/http.js'
 import { createHub, followLog } from '../../server/realtime.js'
@@ -45,6 +46,8 @@ export type DemoPerson = {
   readonly displayName: string
   readonly email: string
   readonly title?: string
+  /** What the people whose work shows the product first do in it. */
+  readonly does?: string
 }
 
 /** The files that the worker starts from. `snapshot` is not read when a saved database opens. */
@@ -90,7 +93,7 @@ export type FromWorker =
   | {
       readonly type: 'ready'
       readonly people: readonly DemoPerson[]
-      /** The administrator, who can do the most: the page starts as this person. */
+      /** The person that the page starts as: the administrator, who can open every page. */
       readonly start: string
       /** How far the clock of the demo is ahead of the device's; it is behind when negative. */
       readonly ahead: number
@@ -105,6 +108,7 @@ export type FromWorker =
       readonly type: 'dumped'
       readonly at: number
       readonly control: string
+      readonly organization: string
       readonly snapshot: ArrayBuffer
     }
   | { readonly type: 'failed'; readonly error: string }
@@ -122,7 +126,7 @@ const config: Config = {
   publicUrl: ORIGIN,
   identity: { ...defaultConfig.identity, provider: 'demo' },
   session: { ...defaultConfig.session, idleMinutes: 500_000, absoluteHours: 9_000 },
-  mail: { smtpUrl: 'smtp://preview', from: 'coforms@preview' },
+  mail: { smtpUrl: 'smtp://preview', from: 'no-reply@example.org' },
 }
 
 const RealDate = Date
@@ -273,12 +277,15 @@ async function boot(message: Boot): Promise<void> {
   onMessage((mail) => scope.postMessage({ type: 'mail', at: Date.now(), message: mail }))
   startWorker(config)
   ready((port, jar) => serveDevice(port, jar, app, hub, ORIGIN))
-  const people = await listDirectoryUsers(config)
+  const people = (await listDirectoryUsers(config)).map(({ id, displayName, email, title }) => {
+    const does = DOES.get(email)
+    return { id, displayName, email, title, ...(does === undefined ? {} : { does }) }
+  })
   const record = opened?.record
   scope.postMessage({
     type: 'ready',
     start: await administrator(pool),
-    people: people.map(({ id, displayName, email, title }) => ({ id, displayName, email, title })),
+    people,
     ahead,
     ...(record === undefined ? {} : { saved: { build: record.build, page: record.page } }),
   })
@@ -318,9 +325,16 @@ async function dump(): Promise<void> {
     return tree
   })
   const snapshot = pack(tree).buffer
-  scope.postMessage({ type: 'dumped', at: Date.now(), control: controlOf(tree), snapshot }, [
-    snapshot,
-  ])
+  scope.postMessage(
+    {
+      type: 'dumped',
+      at: Date.now(),
+      control: controlOf(tree),
+      organization: ORGANIZATION,
+      snapshot,
+    },
+    [snapshot]
+  )
 }
 
 /** How long the database rests before a save, and the longest that a busy one waits. */
@@ -381,6 +395,14 @@ function keep(saver: Saver, { build, control }: Boot): void {
 
 /** The page has something new to keep. */
 let onKeep: () => void = () => {}
+
+/** What each main person does, by address (server/demo/people.ts). */
+const DOES = new Map(
+  MAIN_PEOPLE.flatMap(({ key, does }) => {
+    const person = PEOPLE.find((each) => each.key === key)
+    return person === undefined ? [] : [[addressOf(person), does] as const]
+  })
+)
 
 /** The person who holds the grants of the demo organization. */
 async function administrator(pool: Pool): Promise<string> {

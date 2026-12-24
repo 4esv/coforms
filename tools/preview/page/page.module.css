@@ -1,0 +1,373 @@
+/* The browser edition: the page around the product. Every value is a token of
+   the theme (interface/web/theme/coformsTheme.ts). */
+
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--color-background-body);
+  color: var(--color-text-primary);
+}
+
+.bar {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-3);
+  block-size: 40px;
+  padding-inline: var(--spacing-4) var(--spacing-2);
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-background-body);
+  font-size: 13px;
+}
+
+.what {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--spacing-3);
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.what strong {
+  flex: none;
+  font-weight: var(--font-weight-semibold);
+}
+
+.organization {
+  flex: none;
+}
+
+.data {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+}
+
+.data[data-keeping="nowhere"],
+.data[data-keeping="elsewhere"] {
+  color: var(--color-text-warning);
+}
+
+.quiet {
+  color: var(--color-text-secondary);
+}
+
+.person {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--spacing-1-5);
+  min-inline-size: 0;
+  block-size: 28px;
+  padding-inline: var(--spacing-2);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-element);
+  background: var(--color-background-surface);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.person:hover {
+  border-color: var(--color-border-control);
+}
+
+.person:focus-visible,
+.tasks button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.personName {
+  overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+}
+
+.personTitle {
+  overflow: hidden;
+  max-inline-size: 240px;
+  text-overflow: ellipsis;
+}
+
+.menuSearch {
+  padding: var(--spacing-2);
+}
+
+.menuAbout {
+  display: grid;
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.menuAbout strong {
+  font-weight: var(--font-weight-medium);
+}
+
+.menuAbout span {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.count {
+  margin-inline-start: var(--spacing-1-5);
+  min-inline-size: 18px;
+  padding-inline: 5px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mailIcon {
+  position: relative;
+  display: inline-flex;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.panes {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* The product keeps running behind the outbox, and takes no part in the page. */
+.stage[data-view="outbox"] .panes {
+  visibility: hidden;
+}
+
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* The second person has the width of a tablet at most, so the first one keeps a desk. */
+.panes[data-panes="2"] .pane:last-child {
+  flex: 0 0 clamp(390px, 36%, 720px);
+  border-inline-start: 1px solid var(--color-border-emphasized);
+}
+
+.paneHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  block-size: 40px;
+  padding-inline: var(--spacing-3) var(--spacing-1);
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-background-body);
+  font-size: 13px;
+}
+
+.frames {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  background: var(--color-background-surface);
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+}
+
+/* The next page draws behind the one that still shows. */
+.frame[data-waiting] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tasks {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: var(--spacing-3);
+  inset-inline-end: var(--spacing-3);
+  box-sizing: border-box;
+  inline-size: 400px;
+  max-block-size: calc(100% - var(--spacing-6));
+  overflow: auto;
+  border-radius: var(--radius-container);
+  background: var(--color-background-popover);
+  box-shadow: var(--shadow-med);
+}
+
+.tasks header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-2) var(--spacing-3) var(--spacing-4);
+}
+
+.tasks h2 {
+  margin: 0;
+  font-size: var(--text-heading-3-size);
+  line-height: var(--text-heading-3-leading);
+}
+
+.tasks p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.tasks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks li {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.tasks button[data-task] {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  inline-size: 100%;
+  padding: var(--spacing-2-5, 10px) var(--spacing-3) var(--spacing-2-5, 10px) var(--spacing-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tasks button[data-task]:hover {
+  background: var(--color-overlay-hover);
+}
+
+.tasks button[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.taskText {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.taskText strong {
+  font-weight: var(--font-weight-medium);
+}
+
+.taskText span,
+.taskDone {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  line-height: 1.5;
+}
+
+.about {
+  display: grid;
+  margin: 0;
+  padding-block: var(--spacing-2) var(--spacing-4);
+}
+
+.about > div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: var(--spacing-3);
+  padding-block: var(--spacing-3);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.about dt {
+  color: var(--color-text-secondary);
+}
+
+.about dd {
+  margin: 0;
+}
+
+.aboutEnd {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (width < 1360px) {
+  .data {
+    display: none;
+  }
+
+  .data[data-keeping="nowhere"],
+  .data[data-keeping="elsewhere"] {
+    display: inline;
+  }
+}
+
+@media (width < 768px) {
+  .bar {
+    justify-content: space-between;
+    padding-inline: var(--spacing-2);
+  }
+
+  .person {
+    border-color: transparent;
+    background: none;
+    font-size: 14px;
+  }
+
+  .mailIcon[data-unread]::after {
+    content: "";
+    position: absolute;
+    inset-block-start: -2px;
+    inset-inline-end: -3px;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-background-body);
+  }
+
+  .tasks {
+    inset: auto 0 0;
+    inline-size: auto;
+    max-block-size: 80%;
+    padding-block-end: var(--spacing-2);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  /* Who does it is in the bar as soon as the task opens. */
+  .taskText span:last-child {
+    display: none;
+  }
+
+  .about > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

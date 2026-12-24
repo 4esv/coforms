@@ -9,5 +9,5 @@
     "skipLibCheck": true
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "interface/web", "interface/dist", "**/dist"]
+  "exclude": ["node_modules", "tools/preview/page", "interface/web", "interface/dist", "**/dist"]
 }

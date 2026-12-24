@@ -1,9 +1,10 @@
 // The browser edition: what the interface finds in place of the browser's own
-// globals. The build binds `fetch`, `WebSocket`, `location`, `history` and the
-// others below to this module (tools/preview/build.mjs), so the interface runs
-// as it is, in an iframe that has no server, no address of its own and perhaps
-// no storage. A call goes through a port to the server in the worker
-// (bridge.ts), and a move of the page changes a URL that lives in memory.
+// globals, in an iframe that has no server, no address of its own and perhaps
+// no storage. `install` puts them on the window of the frame. `location` is the
+// one that a page cannot replace, so the build binds that name to `address`
+// (tools/preview/build.mjs). A call goes through a port to the server in the
+// worker (bridge.ts), and a move changes a URL that lives in memory; the page
+// around the frame keeps the history, so the Back of the browser works.
 
 import type { FromDevice, ToDevice } from './bridge.js'
 import { ORIGIN } from './origin.js'
@@ -16,24 +17,35 @@ export type Start = {
   readonly ahead: number
   /** The person to become before the interface starts. */
   readonly principal?: string
+  /** What the interface kept on this device before. */
+  readonly stored: Readonly<Record<string, string>>
 }
+
+/** What the page tells a device that runs. */
+export type ToFrame =
+  /** Show an address of the history again. */
+  | { readonly type: 'travel'; readonly url: string }
+  /** The other device of this visitor kept something; `null` when it let it go. */
+  | { readonly type: 'stored'; readonly key: string; readonly value: string | null }
 
 /** What a device tells the page. */
 export type FromFrame =
   | { readonly type: 'hello' }
-  | { readonly type: 'url'; readonly url: string }
+  /** The first screen shows. */
+  | { readonly type: 'shown' }
+  | { readonly type: 'url'; readonly url: string; readonly how: 'push' | 'replace' }
+  /** Go back or on in the history, which the page keeps. */
+  | { readonly type: 'go'; readonly by: number }
   /** Start this device again at an address, as a load of a document does. */
   | { readonly type: 'load'; readonly url: string }
   | { readonly type: 'person'; readonly id: string }
-  | { readonly type: 'signed-out'; readonly returnTo: string }
-  /** Somebody else changed what this device shows. */
-  | { readonly type: 'changed' }
-  /** A finger moved across this device: the visitor wants the screen on that side. */
-  | { readonly type: 'swipe'; readonly to: 'left' | 'right' }
+  | { readonly type: 'title'; readonly title: string }
+  | { readonly type: 'stored'; readonly key: string; readonly value: string | null }
   | { readonly type: 'file'; readonly name: string; readonly bytes: ArrayBuffer }
+  /** The interface asked for what a frame cannot do. */
+  | { readonly type: 'refused'; readonly what: 'print' | 'file' }
 
-const page = window
-const tell = (message: FromFrame): void => page.parent.postMessage(message, '*')
+const tell = (message: FromFrame): void => window.parent.postMessage(message, '*')
 
 let port: MessagePort | undefined
 let url = new URL('/', ORIGIN)
@@ -48,11 +60,12 @@ const pending = new Map<number, Pending>()
 const sockets = new Map<number, PortSocket>()
 const post = (message: FromDevice): void => port?.postMessage(message)
 
-/** Start this device: its port, its address and its clock. */
+/** Start this device: its port, its address, its clock and what it kept. */
 export function connect(start: Start, to: MessagePort): void {
   port = to
   url = new URL(start.url, ORIGIN)
   ahead = start.ahead
+  for (const [key, value] of Object.entries(start.stored)) kept.hold(key, value)
   to.onmessage = (event: MessageEvent<ToDevice>) => receive(event.data)
 }
 
@@ -77,9 +90,9 @@ function receive(message: ToDevice): void {
 
 async function send(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request =
-    input instanceof page.Request
-      ? new page.Request(input, init)
-      : new page.Request(new URL(String(input), url), init)
+    input instanceof Request
+      ? new Request(input, init)
+      : new Request(new URL(String(input), url), init)
   const target = new URL(request.url)
   const body = /^(GET|HEAD)$/.test(request.method) ? undefined : await request.arrayBuffer()
   next += 1
@@ -144,7 +157,6 @@ class PortSocket extends EventTarget {
   }
 
   received(data: string): void {
-    if (data.includes('"type":"changed"')) tell({ type: 'changed' })
     this.#emit('message', { data })
   }
 
@@ -162,11 +174,13 @@ class PortSocket extends EventTarget {
   }
 }
 
-/** Load the document of a URL: the sign-in is the page's, a file is shown, the rest starts again. */
+/** Load the document of a URL: a file is shown by the page, the rest starts again. */
 function load(href: string | URL): void {
   const to = new URL(href, url)
-  if (['/api/v1/auth/login', '/sign-in', '/signed-out'].includes(to.pathname)) {
-    tell({ type: 'signed-out', returnTo: to.searchParams.get('returnTo') ?? '/' })
+  if (to.origin !== ORIGIN) window.open(to, '_blank', 'noopener')
+  else if (to.pathname === '/api/v1/auth/login') {
+    const returnTo = to.searchParams.get('returnTo') ?? '/'
+    load(`/sign-in?${new URLSearchParams({ returnTo })}`)
   } else if (to.pathname.startsWith('/api/')) void openFile(to)
   else {
     for (const socket of [...sockets.values()]) socket.close()
@@ -175,9 +189,13 @@ function load(href: string | URL): void {
 }
 
 async function openFile(file: URL): Promise<void> {
-  const response = await send(file)
-  const named = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')
-  tell({ type: 'file', name: named?.[1] ?? 'file', bytes: await response.arrayBuffer() })
+  const response = await send(file).catch(() => undefined)
+  if (response?.ok !== true) return tell({ type: 'refused', what: 'file' })
+  const header = response.headers.get('content-disposition') ?? ''
+  const plain = /filename="([^"]+)"/.exec(header)?.[1]
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
+  const name = encoded === undefined ? (plain ?? 'file') : decodeURIComponent(encoded)
+  tell({ type: 'file', name, bytes: await response.arrayBuffer() })
 }
 
 /** The address of the device, with the parts of `Location` that a page reads. */
@@ -192,45 +210,87 @@ for (const part of ['origin', 'protocol', 'host', 'hostname', 'pathname', 'searc
 }
 Object.defineProperty(address, 'href', { get: () => url.href, set: load })
 
-const back: URL[] = []
+export { address as location }
+
+function move(how: 'push' | 'replace', to?: string | URL | null): void {
+  if (to !== undefined && to !== null) url = new URL(to, url)
+  tell({ type: 'url', url: url.href, how })
+}
+
+/** The history of the device. The page around it holds the entries. */
 const travels = {
-  get length(): number {
-    return back.length + 1
-  },
+  length: 1,
   state: null as unknown,
   scrollRestoration: 'auto',
   pushState(state: unknown, _title: string, to?: string | URL | null): void {
-    back.push(url)
-    travels.replaceState(state, '', to)
+    travels.length += 1
+    travels.state = state
+    move('push', to)
   },
   replaceState(state: unknown, _title: string, to?: string | URL | null): void {
-    if (to !== undefined && to !== null) url = new URL(to, url)
     travels.state = state
-    tell({ type: 'url', url: url.href })
+    move('replace', to)
   },
-  back(): void {
-    const to = back.pop()
-    if (to === undefined) return
-    url = to
-    travels.state = null
-    tell({ type: 'url', url: url.href })
-    page.dispatchEvent(new PopStateEvent('popstate', { state: null }))
-  },
-  go(): void {
-    travels.back()
-  },
-  forward(): void {},
+  go: (by = 0): void => (by === 0 ? load(url) : tell({ type: 'go', by })),
+  back: (): void => tell({ type: 'go', by: -1 }),
+  forward: (): void => tell({ type: 'go', by: 1 }),
 }
 
-/** A tab's storage in memory: a sandboxed page may refuse its own. */
-function memoryStorage() {
-  const held = new Map<string, string>()
-  return {
-    getItem: (key: string) => held.get(key) ?? null,
-    setItem: (key: string, value: string) => void held.set(key, String(value)),
-    removeItem: (key: string) => void held.delete(key),
-    clear: () => held.clear(),
+/** The page went to another entry of the history. */
+export function travel(to: string): void {
+  url = new URL(to, ORIGIN)
+  travels.state = null
+  window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+}
+
+/** A storage in memory: a sandboxed page may refuse its own. Its keys are properties, as in a browser. */
+class Kept {
+  readonly #changed: (key: string, value: string | null) => void
+  constructor(changed: (key: string, value: string | null) => void = () => {}) {
+    this.#changed = changed
   }
+  get length(): number {
+    return Object.keys(this).length
+  }
+  key(index: number): string | null {
+    return Object.keys(this)[index] ?? null
+  }
+  getItem(key: string): string | null {
+    return Object.hasOwn(this, key) ? (this as unknown as Record<string, string>)[key] : null
+  }
+  /** Take a value that came from the page. */
+  hold(key: string, value: string | null): void {
+    if (value === null) Reflect.deleteProperty(this, key)
+    else {
+      Object.defineProperty(this, key, {
+        value,
+        configurable: true,
+        enumerable: true,
+        writable: true,
+      })
+    }
+  }
+  setItem(key: string, value: string): void {
+    this.hold(key, String(value))
+    this.#changed(key, String(value))
+  }
+  removeItem(key: string): void {
+    if (this.getItem(key) === null) return
+    this.hold(key, null)
+    this.#changed(key, null)
+  }
+  clear(): void {
+    for (const key of Object.keys(this)) this.removeItem(key)
+  }
+}
+
+/** What the interface keeps on this device, such as the theme; the page saves it with the database. */
+const kept = new Kept((key, value) => tell({ type: 'stored', key, value }))
+
+/** The other device kept something: hear it as a second tab does. */
+export function hearStored(key: string, value: string | null): void {
+  kept.hold(key, value)
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }))
 }
 
 const RealDate = globalThis.Date
@@ -247,36 +307,107 @@ class DemoDate extends RealDate {
   }
 }
 
-/** Follow the links that the interface leaves to the browser. */
-export function followLinks(): void {
-  page.addEventListener('click', (event) => {
-    const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-    const href = link?.getAttribute('href') ?? '#'
-    if (event.defaultPrevented || href.startsWith('#')) return
-    const to = new URL(href, url)
-    if (to.origin !== ORIGIN) return
-    event.preventDefault()
-    load(to)
+/** The files that the interface made for a download, by their address. */
+const made = new Map<string, Blob>()
+
+/** A click on a link that saves a file: the page shows the file. */
+function follow(link: HTMLAnchorElement): boolean {
+  const href = link.getAttribute('href') ?? '#'
+  if (href.startsWith('#')) return false
+  const blob = made.get(href)
+  if (blob !== undefined) {
+    const name = link.download === '' ? 'file' : link.download
+    void blob.arrayBuffer().then((bytes) => tell({ type: 'file', name, bytes }))
+    return true
+  }
+  if (!URL.canParse(href, url)) return false
+  const to = new URL(href, url)
+  if (to.origin !== ORIGIN) return false
+  load(to)
+  return true
+}
+
+/** Copy a text. A frame may be refused the clipboard, and the older command then often works. */
+async function copy(text: string): Promise<void> {
+  try {
+    await navigatorClipboard?.writeText(text)
+    if (navigatorClipboard !== undefined) return
+  } catch {
+    // The older command, below.
+  }
+  const before = document.activeElement
+  const area = document.createElement('textarea')
+  area.value = text
+  area.className = 'copied'
+  document.body.append(area)
+  area.select()
+  const done = document.execCommand('copy')
+  area.remove()
+  if (before instanceof HTMLElement) before.focus()
+  if (!done) throw new DOMException('The page may not write to the clipboard', 'NotAllowedError')
+}
+let navigatorClipboard: Clipboard | undefined
+
+/** Put the edges of this device in place of the browser's own. */
+export function install(): void {
+  navigatorClipboard = navigator.clipboard
+  const put = (on: object, name: string, value: unknown): void => {
+    Object.defineProperty(on, name, { value, configurable: true, writable: true })
+  }
+  put(window, 'fetch', send)
+  put(window, 'WebSocket', PortSocket)
+  put(window, 'history', travels)
+  put(window, 'localStorage', kept)
+  put(window, 'sessionStorage', new Kept())
+  put(window, 'Date', DemoDate)
+  // The socket is always there, so the one-way fallback of RT-1 never opens,
+  // and without IndexedDB the interface sends every edit at once (RT-3).
+  put(window, 'EventSource', undefined)
+  put(window, 'indexedDB', undefined)
+  put(window, 'print', () => tell({ type: 'refused', what: 'print' }))
+  const openWindow = window.open.bind(window)
+  put(window, 'open', (to?: string | URL, target?: string, features?: string) => {
+    if (to !== undefined && new URL(to, url).origin !== ORIGIN)
+      return openWindow(to, target, features)
+    if (to !== undefined) load(to)
+    return null
   })
-  page.addEventListener('pagehide', () => {
+  // The server in the page is there without a connection, and no worker of a site serves it.
+  put(navigator, 'onLine', true)
+  put(navigator, 'clipboard', { writeText: copy })
+  Reflect.deleteProperty(Navigator.prototype, 'serviceWorker')
+
+  const makeAddress = URL.createObjectURL.bind(URL)
+  put(URL, 'createObjectURL', (object: Blob | MediaSource) => {
+    const at = makeAddress(object)
+    if (object instanceof Blob) made.set(at, object)
+    return at
+  })
+  const revoke = URL.revokeObjectURL.bind(URL)
+  put(URL, 'revokeObjectURL', (at: string) => {
+    made.delete(at)
+    revoke(at)
+  })
+  const press = HTMLAnchorElement.prototype.click
+  put(HTMLAnchorElement.prototype, 'click', function (this: HTMLAnchorElement) {
+    // A link that is not in the page has no listener above it.
+    if (this.isConnected || !this.hasAttribute('download') || !follow(this)) press.call(this)
+  })
+  followLinks()
+}
+
+/** Follow the links that the interface leaves to the browser. */
+function followLinks(): void {
+  const hear = (event: MouseEvent): void => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null
+    if (event.defaultPrevented || event.button > 1 || !(link instanceof HTMLAnchorElement)) return
+    if (follow(link)) event.preventDefault()
+  }
+  window.addEventListener('click', hear)
+  window.addEventListener('auxclick', hear)
+  window.addEventListener('pagehide', () => {
     for (const socket of [...sockets.values()]) socket.close()
   })
 }
 
-const device = { onLine: true, language: page.navigator.language, userAgent: 'CoForms preview' }
-const nothing = undefined
-
-export {
-  address as location,
-  DemoDate as Date,
-  device as navigator,
-  // The socket is always there, so the one-way fallback of RT-1 never opens,
-  // and without IndexedDB the interface sends every edit at once (RT-3).
-  nothing as EventSource,
-  nothing as indexedDB,
-  PortSocket as WebSocket,
-  send as fetch,
-  travels as history,
-}
-export const sessionStorage = memoryStorage()
-export const localStorage = memoryStorage()
+export { send as fetch }

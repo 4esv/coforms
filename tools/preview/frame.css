@@ -1,11 +1,4 @@
-/* The browser edition: the head of each screen says who it acts as and
-   switches the person, so the interface's own strip would say it twice. */
-
-/* The interface marks a demo in its own header. */
-.demo-word,
-.app-demo > .menu {
-  display: none;
-}
+/* The browser edition: a device inside the page (frame.ts). */
 
 /* A phone zooms into a control with smaller text, and a frame cannot zoom back. */
 @media (pointer: coarse) {
@@ -17,14 +10,8 @@
   }
 }
 
-/* The page around this frame slides between two screens (frame.ts). */
-html {
-  touch-action: pan-y pinch-zoom;
-}
-
-/* A screen beside the edge of another one is narrower than any phone. */
-@media (max-width: 370px) {
-  .app-nav a {
-    font-size: 10px;
-  }
+/* A text on its way to the clipboard. */
+.copied {
+  position: fixed;
+  opacity: 0;
 }

@@ -1,0 +1,295 @@
+/* The browser edition: the outline of the product while it starts. It loads
+   before the library, so the values of the theme that it needs stand here
+   (interface/web/theme/coformsTheme.ts). */
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+}
+
+#loading {
+  --line: light-dark(#e3e5e9, #2a2e33);
+  --shape: light-dark(#eceef1, #23272c);
+  --quiet: light-dark(#565d66, #a3aab4);
+  --accent: light-dark(#1f56b5, #3a6fd8);
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-block-start: env(safe-area-inset-top);
+  background: light-dark(#fff, #16181b);
+  color: light-dark(#15181c, #e8eaed);
+  font:
+    14px / 20px Figtree,
+    system-ui,
+    sans-serif;
+}
+
+#loading[hidden],
+#loading [hidden] {
+  display: none;
+}
+
+#loading i {
+  display: block;
+  flex: none;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--shape);
+}
+
+#loading .o-top {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding-inline: 16px;
+  border-block-end: 1px solid var(--line);
+  background: light-dark(#f6f7f8, #0f1113);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.o-top strong {
+  font-weight: 600;
+}
+
+.o-line {
+  overflow: hidden;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+/* How far the start is, on the line under the bar. */
+#loading .o-meter {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 0;
+  background: var(--accent);
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+  transition: transform 0.3s ease-out;
+}
+
+.o-app {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.o-nav {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 20px;
+  width: 233px;
+  padding: 12px 16px;
+  border-inline-end: 1px solid var(--line);
+}
+
+.o-brand,
+.o-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-brand b {
+  width: 72px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--shape);
+}
+
+#loading .o-nav .o-button {
+  height: 28px;
+  margin: -8px -8px 4px;
+  border-radius: 5px;
+}
+
+#loading .o-nav i {
+  width: 104px;
+}
+
+#loading .o-nav .o-button {
+  width: auto;
+}
+
+#loading .o-nav i:nth-of-type(even) {
+  width: 78px;
+}
+
+#loading .o-nav .o-group {
+  width: 56px;
+  margin-block-start: 12px;
+  opacity: 0.6;
+}
+
+.o-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.o-bar {
+  box-sizing: border-box;
+  height: 48px;
+  padding-inline: 24px;
+  border-block-end: 1px solid var(--line);
+}
+
+.o-bar img {
+  display: none;
+}
+
+#loading .o-bar i {
+  width: min(440px, 100%);
+  height: 32px;
+  border-radius: 5px;
+}
+
+.o-head {
+  display: grid;
+  gap: 18px;
+  padding: 24px 24px 12px;
+}
+
+#loading .o-title {
+  width: 120px;
+  height: 18px;
+}
+
+#loading .o-tabs {
+  width: min(520px, 90%);
+}
+
+#loading .o-search {
+  width: 260px;
+  height: 28px;
+  border-radius: 5px;
+}
+
+.o-rows i {
+  box-sizing: content-box;
+}
+
+/* A row of the list is a line with a shape in it. */
+#loading .o-rows i {
+  height: 37px;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
+  background:
+    linear-gradient(var(--shape) 0 0) 24px 50% / 64px 10px no-repeat,
+    linear-gradient(var(--shape) 0 0) 140px 50% / 22% 10px no-repeat,
+    linear-gradient(var(--shape) 0 0) 46% 50% / 12% 10px no-repeat,
+    linear-gradient(var(--shape) 0 0) 70% 50% / 8% 10px no-repeat,
+    linear-gradient(var(--shape) 0 0) 92% 50% / 6% 10px no-repeat;
+}
+
+.o-rows {
+  animation: o-wait 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes o-wait {
+  to {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o-rows {
+    animation: none;
+  }
+}
+
+/* The start failed: the reason stands where the product would. */
+#loading[data-failed] .o-app,
+#loading[data-failed] .o-meter {
+  display: none;
+}
+
+.o-problem {
+  max-width: 560px;
+  padding: 48px 24px;
+}
+
+.o-problem h1 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.o-problem p {
+  margin: 0 0 16px;
+  color: var(--quiet);
+}
+
+.o-problem pre {
+  max-height: 200px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.o-problem button {
+  min-height: 36px;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+}
+
+@media (width < 768px) {
+  .o-nav {
+    display: none;
+  }
+
+  .o-bar {
+    padding-inline: 20px;
+  }
+
+  .o-bar img {
+    display: block;
+  }
+
+  #loading .o-bar i {
+    width: 72px;
+    height: 12px;
+  }
+
+  .o-head {
+    padding-inline: 16px;
+  }
+
+  #loading .o-search,
+  #loading .o-tabs {
+    width: auto;
+    height: 40px;
+    border-radius: 5px;
+  }
+
+  #loading .o-rows i {
+    height: 80px;
+    background:
+      linear-gradient(var(--shape) 0 0) 16px 22px / 52% 12px no-repeat,
+      linear-gradient(var(--shape) 0 0) calc(100% - 16px) 22px / 22% 12px no-repeat,
+      linear-gradient(var(--shape) 0 0) 16px 48px / 40% 10px no-repeat;
+  }
+}
