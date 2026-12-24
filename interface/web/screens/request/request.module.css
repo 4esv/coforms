@@ -148,6 +148,13 @@
   color: var(--color-text-secondary);
 }
 
+.copyable {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  margin-block: -4px;
+}
+
 .quiet {
   color: var(--color-text-secondary);
 }
@@ -189,6 +196,18 @@
 .was {
   color: var(--color-text-secondary);
   font-size: var(--text-supporting-size);
+}
+
+.part + .part {
+  margin-block-start: var(--spacing-5);
+}
+
+.part h3 {
+  margin: 0 0 var(--spacing-3);
+  padding-block-end: var(--spacing-1);
+  border-block-end: 1px solid var(--color-border);
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-semibold);
 }
 
 .coming {

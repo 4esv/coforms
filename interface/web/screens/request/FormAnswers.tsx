@@ -141,7 +141,12 @@ export function FormAnswers(props: {
                       .join(', ')
               }
             >
-              <Answers answers={entries(group.answers)} names={view.names} />
+              {partsOf(group.answers).map((part) => (
+                <div key={part.name ?? ''} className={css.part}>
+                  {part.name === undefined ? null : <h3>{humanize(part.name)}</h3>}
+                  <Answers answers={entries(part.answers)} names={view.names} />
+                </div>
+              ))}
             </PageSection>
           )
         })}
@@ -173,6 +178,16 @@ export function FormAnswers(props: {
       )}
     </>
   )
+}
+
+/** The answers of a step by the parts of its form. One part alone needs no title. */
+function partsOf(
+  answers: readonly Answer[]
+): readonly { readonly name: string | undefined; readonly answers: readonly Answer[] }[] {
+  const shown = answers.filter((answer) => answer.control !== 'static')
+  const names = [...new Set(shown.map((answer) => answer.section))]
+  if (names.length < 2) return [{ name: undefined, answers: shown }]
+  return names.map((name) => ({ name, answers: shown.filter((one) => one.section === name) }))
 }
 
 /** Bring a field into view and put the focus on its control. */
