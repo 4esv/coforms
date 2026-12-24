@@ -1,0 +1,281 @@
+.sized {
+  margin-inline: auto;
+}
+
+.diagram {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-border-control);
+  stroke-width: 1.25;
+}
+
+.line[data-kind="back"] {
+  stroke-dasharray: 5 4;
+}
+
+.line[data-on] {
+  stroke: var(--color-icon-accent);
+  stroke-width: 1.75;
+}
+
+.head {
+  fill: var(--color-border-control);
+}
+
+.head[data-on] {
+  fill: var(--color-icon-accent);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pill,
+.end {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--spacing-3);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-full);
+  background: var(--color-background-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  white-space: nowrap;
+}
+
+.pill {
+  translate: -50% 0;
+  max-inline-size: 336px;
+  color: var(--color-text-primary);
+}
+
+:dir(rtl) .pill {
+  translate: 50% 0;
+}
+
+.end[data-on] {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-control);
+}
+
+.node {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  text-align: start;
+  font: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-background-surface);
+  /* The edge is a shadow, so the rows stand on the pixels that graph.ts counts. */
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-border-control);
+  border-radius: var(--radius-container);
+  cursor: pointer;
+}
+
+.node:hover {
+  box-shadow: 0 0 0 1px var(--color-text-secondary);
+}
+
+.node[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--color-icon-accent);
+}
+
+.node:focus-visible {
+  outline: 2px solid var(--color-icon-accent);
+  outline-offset: 3px;
+}
+
+.node[data-dragging] {
+  opacity: 0.5;
+}
+
+.name {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding-inline: var(--spacing-3);
+  font-weight: var(--font-weight-semibold);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.number {
+  flex: none;
+  min-inline-size: 20px;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.name > :last-child:not(:nth-child(2)) {
+  margin-inline-start: auto;
+}
+
+/* 6 px over and 6 px under the facts: FACTS_PAD in graph.ts. */
+.facts {
+  flex: none;
+  padding-block: 6px;
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding-inline: var(--spacing-3);
+  font-size: var(--text-supporting-size);
+}
+
+.factIcon {
+  flex: none;
+  inline-size: 20px;
+  display: inline-flex;
+  color: var(--color-icon-secondary);
+}
+
+.fact[data-tone="error"],
+.outcome[data-tone="error"] {
+  color: var(--color-text-error);
+}
+
+.fact[data-tone="error"] .factIcon {
+  color: var(--color-icon-error);
+}
+
+.fact[data-tone="warning"] .factIcon {
+  color: var(--color-icon-warning);
+}
+
+.outcome {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding-inline: calc(var(--spacing-3) + 28px) var(--spacing-3);
+  border-block-start: 1px solid var(--color-border);
+  font-size: var(--text-supporting-size);
+}
+
+.outcomeNote {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.onward {
+  position: absolute;
+  translate: -50% -50%;
+  max-inline-size: 300px;
+  padding-inline: var(--spacing-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--workflow-canvas);
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+:dir(rtl) .onward {
+  translate: 50% -50%;
+}
+
+.onward[data-on] {
+  color: var(--color-text-primary);
+}
+
+.skip {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: end;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  line-height: 1.45;
+}
+
+.skip > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
+.skip strong {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.gap {
+  position: absolute;
+  translate: 0 -50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  block-size: 24px;
+}
+
+.gap[data-dropping] {
+  block-size: 56px;
+}
+
+.gap[data-over]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: 2px solid var(--color-icon-accent);
+}
+
+.addStep {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 22px;
+  block-size: 22px;
+  padding: 0;
+  color: var(--color-icon-secondary);
+  background: var(--color-background-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+/* The target is larger than the mark. */
+.addStep::after {
+  content: "";
+  position: absolute;
+  inset: -6px -20px;
+}
+
+.addStep:hover,
+.addStep:focus-visible {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.addStep:focus-visible {
+  outline: 2px solid var(--color-icon-accent);
+  outline-offset: 2px;
+}
