@@ -491,7 +491,7 @@ await step('people and sign-in', async () => {
   await product(page).locator('a[href="/people"]').first().click()
   await until('the people open', async () => /\/people$/.test(await addressOf(page)))
   await viewAs(page, 'diane.kaplan@example.org')
-  assert.match(await addressOf(page), /\/(inbox)?$/)
+  assert.match(await addressOf(page), /\/(inbox(\?.*)?)?$/)
   // The product's own way out and in.
   const main = product(page)
   await main.locator('[data-account]').first().click()

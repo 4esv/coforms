@@ -15,7 +15,7 @@ async function readInbox(read) {
   const api = '/api/v1'
   await read(`${api}/session`)
   await read(`${api}/flows`)
-  await read(`${api}/notifications?unread=true&limit=100`)
+  await read(`${api}/notifications?unread=1&limit=100`)
   await read(`${api}/instances?state=draft&starter=me&limit=1`)
   const inbox = `${api}/inbox/requests?limit=200`
   const assigned = await read(inbox.replace('?', '?tab=assigned&'))
