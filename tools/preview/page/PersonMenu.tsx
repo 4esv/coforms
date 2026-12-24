@@ -64,7 +64,8 @@ export function PersonMenu({
         placement="below"
         alignment="start"
         menuWidth={340}
-        menuMaxHeight={520}
+        // `menuMaxHeight` limits the box to the height of its list too, and the last row hangs out.
+        style={{ maxHeight: 'min(440px, 60dvh)' }}
         isMenuOpen={open}
         onOpenChange={(next) => {
           setOpen(next)
