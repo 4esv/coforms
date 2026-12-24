@@ -8,6 +8,7 @@ import type { JsonValue } from '../../engine/definition.js'
 import type { FlowKey } from './flows/index.js'
 import { COMMITTEE_NEEDS_EVERYONE } from './flows/proposal.js'
 import type { PersonKey } from './people.js'
+import { MARKS } from './signatures.js'
 
 /** Workdays before today, and a time of day. */
 export type Moment = readonly [workdays: number, clock: string]
@@ -593,6 +594,7 @@ const equipment: readonly Story[] = [
         returned_on: x.date(-21),
         condition_back: 'Good',
         cases_wiped: true,
+        received_by: MARKS.kofi,
       })),
     ],
   },
@@ -625,6 +627,7 @@ const equipment: readonly Story[] = [
         returned_on: x.date(-23),
         condition_back: 'Good',
         repair_note: 'The microphone cable cuts out near the plug. I put a new one on order.',
+        received_by: MARKS.kofi,
       })),
     ],
   },
@@ -650,6 +653,7 @@ const equipment: readonly Story[] = [
         returned_on: x.date(-14),
         condition_back: 'Something is missing',
         repair_note: 'Slide clips are gone on M-024 and M-029. Hana found one in the sand tray.',
+        received_by: MARKS.tomasz,
       })),
     ],
   },
@@ -772,6 +776,7 @@ const proposals: readonly Story[] = [
       ...decide('tomasz', [28, '15:18'], 'approve', () => ({
         safety_controls:
           'Limit the output to 80 dB at the rail, put a brush and mat under the plate, and close the amplifier in a vented box.',
+        safety_signature: MARKS.tomasz,
       })),
       ...decide('beatriz', [25, '11:32'], 'approve', () => ({
         build_cost: 6400,
@@ -872,6 +877,7 @@ const proposals: readonly Story[] = [
       ...decide('kofi', [15, '14:12'], 'approve', () => ({
         safety_controls:
           'Foam floor to 1.5 m on every side, no block above 40 cm, and a barrier on the loom side.',
+        safety_signature: MARKS.kofi,
       })),
       ...decide('beatriz', [12, '09:37'], 'approve', () => ({
         build_cost: 11200,
@@ -962,6 +968,58 @@ const proposals: readonly Story[] = [
     ],
   },
   {
+    // The signature of the safety check stands over a plan that grew after it.
+    name: 'a marble run that grew',
+    flow: 'proposal',
+    by: 'leilani',
+    at: [13, '10:07'],
+    values: (x) => ({
+      title: 'The long marble run',
+      gallery: 'Machines hall',
+      summary:
+        'Visitors clip wooden tracks to a wall and race a marble from the top. A class can build one run together in ten minutes.',
+      audience: ['Primary schools', 'Families'],
+      opens_on: x.date(45),
+      floor_area: 9,
+      hands_on: 'yes',
+      hazards: 'Marbles on the floor. A track that comes off the wall at head height.',
+      sketch: 'marble-wall-front.pdf',
+    }),
+    acts: [
+      submit([13, '10:21']),
+      ...decide('marcus', [12, '14:12'], 'approve', () => ({
+        plan_fit: 'Strong',
+        curator_note: 'Schools will ask for it by name. The tracks come from our own workshop.',
+      })),
+      ...decide('kofi', [11, '08:39'], 'approve', () => ({
+        safety_controls:
+          'A lip of 5 cm along the floor, marbles of 45 mm or more, and no track above 1.6 m.',
+        safety_signature: MARKS.kofi,
+      })),
+      ...sendBack(
+        'beatriz',
+        [8, '11:14'],
+        'proposal',
+        'The price is for 9 square metres and the drawing shows two walls. Which one is it? I cannot cost both.'
+      ),
+      {
+        do: 'submit',
+        at: [6, '15:31'],
+        values: () => ({
+          floor_area: 18,
+          hazards:
+            'Marbles on the floor. A track that comes off the wall at head height. With two walls, people walk backwards into each other.',
+          sketch: 'marble-two-walls.pdf',
+        }),
+      },
+      ...decide('marcus', [5, '09:26'], 'approve', () => ({
+        plan_fit: 'Strong',
+        curator_note:
+          'Two walls it is. The second one can wait until spring if the money is short.',
+      })),
+    ],
+  },
+  {
     name: 'half a draft about clouds',
     flow: 'proposal',
     by: 'hana',
@@ -1043,6 +1101,7 @@ const purchases: readonly Story[] = [
         'approve',
         () => ({
           director_note: 'Yes. Fit it on a Monday when we are closed.',
+          director_signature: MARKS.ingrid,
         }),
         3
       ),
@@ -1082,6 +1141,7 @@ const purchases: readonly Story[] = [
         () => ({
           director_note:
             'Not from the reserve. Repair the two that do not close now, and put four new cases in next year’s budget. I will support it there.',
+          director_signature: MARKS.ingrid,
         }),
         12
       ),

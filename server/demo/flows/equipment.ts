@@ -114,10 +114,24 @@ export const equipment: DemoFlow = {
             control: 'checkbox',
             label: 'Cases wiped down and batteries on charge',
           },
+          {
+            key: 'received_by',
+            control: 'signature',
+            label: 'Received by',
+            statement: 'I checked what came back, and this is its condition',
+            required: true,
+          },
         ],
-        // The last field shows only for a loan that left the building.
-        visible: [...keysOf(loan), 'asset_tags', 'returned_on', 'condition_back', 'repair_note'],
-        editable: ['returned_on', 'condition_back', 'repair_note', 'cases_wiped'],
+        // The wiped cases show only for a loan that left the building.
+        visible: [
+          ...keysOf(loan),
+          'asset_tags',
+          'returned_on',
+          'condition_back',
+          'repair_note',
+          'received_by',
+        ],
+        editable: ['returned_on', 'condition_back', 'repair_note', 'cases_wiped', 'received_by'],
         outcomes: ['returned'],
         rules: [{ when: offSite, effect: 'show', targets: ['cases_wiped'] }],
         takeover: 'always',
