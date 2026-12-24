@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { beforeAll, expect, test } from 'vitest'
 import { claim, complete } from '../engine/action.js'
-import { compileRules } from '../engine/compile.js'
+import { compileRules, MAX_TS_RULES } from '../engine/compile.js'
 import { evaluate, RuleFailed, tsNodeText } from '../engine/condition.js'
 import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine/definition.js'
 import { createFlow, publish, push } from '../engine/flow.js'
@@ -206,4 +206,13 @@ test('#296 FM-5 schemas/flow/v2.json describes the node', () => {
   expect(valid(document({ '<=': [{ var: 'credits' }, 2] })), 'JSON Logic').toBe(true)
   expect(valid(document({ ts: 'data.a', other: 1 })), 'an unknown key').toBe(false)
   expect(valid(document({ ts: 1 })), 'a source that is no text').toBe(false)
+})
+
+test('#296 FM-5 a definition holds a bounded number of TypeScript rules, over all its steps', () => {
+  const many = (count: number): JsonValue => ({
+    or: Array.from({ length: count }, (_, index) => ({ ts: `data.credits === ${index}` })),
+  })
+  const half = MAX_TS_RULES / 2
+  expect(compileRules(flow(many(half), many(half))).steps.length).toBe(3)
+  expect(() => compileRules(flow(many(half), many(half + 1)))).toThrow(`at most ${MAX_TS_RULES}`)
 })

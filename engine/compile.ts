@@ -17,6 +17,13 @@ export type EraseTypes = (source: string) => string
 
 const MAX_LABEL = 200
 
+/**
+ * How many TypeScript rules one definition may hold. Each has its own fuel, and
+ * a read runs those of its step one after the other, so without a limit one
+ * published flow could keep the server busy for minutes.
+ */
+export const MAX_TS_RULES = 40
+
 /** Whether a definition holds a TypeScript rule, so a command knows to load the sandbox. */
 export function hasTsRules(definition: FlowDefinition): boolean {
   let found = false
@@ -35,7 +42,14 @@ export function compileRules(
   definition: FlowDefinition,
   erase: EraseTypes | null = installedEraser()
 ): FlowDefinition {
-  return mapRules(definition, (node) => compileNode(node, erase))
+  let count = 0
+  return mapRules(definition, (node) => {
+    count += 1
+    if (count > MAX_TS_RULES) {
+      throw new SandboxError(`a definition holds at most ${MAX_TS_RULES} TypeScript rules`)
+    }
+    return compileNode(node, erase)
+  })
 }
 
 function mapRules(definition: FlowDefinition, change: (node: TsNode) => JsonValue): FlowDefinition {

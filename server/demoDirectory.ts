@@ -52,11 +52,27 @@ type PersonRow = {
 
 const PERSON_COLUMNS = 'id, email, display_name, title, manager_id, disabled'
 
-/** Create one person. The address is unique, as in Keycloak. There is no password. */
+/** One address, and not a list of them, in a domain that no mail server serves (RFC 2606, RFC 6761, RFC 6762). */
+const UNSERVED =
+  /^[^\s@,;:<>()"]+@([\w-]+\.)*(example\.(com|net|org)|example|test|invalid|localhost|local)$/i
+
+/** An address that may belong to somebody. */
+export class DirectoryAddressRefused extends Error {
+  constructor() {
+    super('a demo takes an address of an example domain, such as name@example.org')
+  }
+}
+
+/**
+ * Create one person. The address is unique, as in Keycloak. There is no
+ * password. Every visitor of a demo can do this, and the demo sends mail with
+ * words that a visitor chose, so the address is one that reaches nobody.
+ */
 export async function createDirectoryUser(
   config: Config,
   input: CreateDirectoryUserInput
 ): Promise<CreatedDirectoryUser> {
+  if (!UNSERVED.test(input.email)) throw new DirectoryAddressRefused()
   const id = randomUUID()
   const inserted = await poolOf(config).query(
     `insert into demo_people (id, email, display_name, title, manager_id)

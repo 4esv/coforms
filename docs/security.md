@@ -17,6 +17,7 @@ Browser sessions are server-side, with an idle limit (30 minutes by default) and
 A server with `identity.provider = "demo"` has no real sign-in ([Deployment](deployment.md#the-demo)). Every visitor can act as every demo person, the administrator included. Use it for evaluation only and keep real data out of it.
 
 - The server refuses the demo directory on a database that Keycloak people have used, and refuses Keycloak on a demo database. Nobody can open a real installation this way.
+- A demo takes people with addresses of example domains only, such as `name@example.org`, so nobody can make it write to a stranger. Its log stops at 64 MiB, and the server then refuses writes until the owner starts it again from nothing.
 - `identity.demoKey` keeps strangers out of a public demo. The server compares it in constant time and never logs it, and the cookie holds a proof, not the key. A key in a link still shows in the access log of a reverse proxy, so treat it as a door code and not as a password.
 - A choice of person is a write: the server refuses it from another origin, and a switch needs the CSRF token of the session it ends. Everything after the choice is authorized as in any installation.
 
