@@ -30,4 +30,8 @@ const script = readFileSync(workerData.script, 'utf8')
 for (const name of ['process', 'setImmediate', 'eval', 'Function']) {
   Object.defineProperty(globalThis, name, { value: undefined, configurable: true })
 }
+// The page brings every file, so the worker asks the network for nothing.
+globalThis.fetch = () => {
+  throw new Error('the worker of the browser edition called fetch')
+}
 runInThisContext(script, { filename: 'server.js' })
