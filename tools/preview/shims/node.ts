@@ -62,3 +62,8 @@ export function mountInterface(): void {}
 export async function runSql(): Promise<string> {
   return 'a page reaches no database'
 }
+
+/** `egress.ts`: a page has no network of its own to protect; a demo makes no connector call. */
+export const DEMO_CALLS_NOTHING = 'a demo server calls no other system'
+export class EgressRefused extends Error {}
+export { unavailable as addressList, unavailable as isPrivateAddress, unavailable as send }

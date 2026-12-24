@@ -127,7 +127,7 @@ const page = {
     if (Object.hasOwn(ABSENT, id) || id.startsWith('virtual:')) return `\0${id}`
     // A database on Node's disk or in the browser's private files is not used.
     if (/\/fs\/(nodefs|opfs-ahp)\.js$/.test(id)) return '\0virtual:none'
-    if (/^\.\/(static|sql)\.js$/.test(id) && importer?.startsWith(join(root, 'server'))) {
+    if (/^\.\/(static|sql|egress)\.js$/.test(id) && importer?.startsWith(join(root, 'server'))) {
       return shim('node.ts')
     }
     if (id.startsWith('/app/') || id.startsWith('/client/')) {
