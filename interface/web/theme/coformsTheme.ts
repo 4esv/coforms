@@ -90,6 +90,36 @@ export const coformsTheme = defineTheme({
         color: 'var(--color-on-error-muted)',
       },
     },
+    // An edge and no fill: a grey fill is a control that is off, or a filter.
+    button: {
+      'variant:secondary': {
+        backgroundColor: 'var(--color-background-surface)',
+        boxShadow: 'inset 0 0 0 1px var(--color-border-emphasized)',
+      },
+      // Filled red stands in the question before it happens, and nowhere else.
+      'variant:destructive': {
+        backgroundColor: 'var(--color-error)',
+        color: 'var(--color-on-error)',
+      },
+    },
+    // A refusal at a field: its red border and small words under it, no box.
+    'field-status': {
+      base: {
+        backgroundColor: 'transparent',
+        fontSize: 'var(--text-supporting-size)',
+        lineHeight: '16px',
+        paddingInline: '0',
+        paddingBlock: '0',
+        marginBlockStart: 'var(--spacing-1)',
+      },
+      'type:error': { color: 'var(--color-text-error)' },
+      'type:warning': { color: 'var(--color-text-warning)' },
+      'type:success': { color: 'var(--color-text-success)' },
+    },
+    'field-status-icon': { base: { width: '14px', height: '14px' } },
+    'input-status-icon': { base: { display: 'none' } },
+    // A finger moves the tabs and the keyboard reaches each; no arrow floats over one.
+    'tab-scroll-button': { base: { display: 'none' } },
     // A menu over a table needs an edge of its own.
     popover: { base: { boxShadow: 'var(--shadow-med)' } },
     'dropdown-menu': { base: { boxShadow: 'var(--shadow-med)' } },

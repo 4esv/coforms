@@ -402,8 +402,12 @@ export const coformsTheme = {
     },
     "button": {
       "variant:destructive": {
-        "backgroundColor": "var(--color-error-muted)",
-        "color": "var(--color-on-error-muted)"
+        "backgroundColor": "var(--color-error)",
+        "color": "var(--color-on-error)"
+      },
+      "variant:secondary": {
+        "backgroundColor": "var(--color-background-surface)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-emphasized)"
       }
     },
     "badge": {
@@ -581,6 +585,41 @@ export const coformsTheme = {
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "field-status": {
+      "base": {
+        "backgroundColor": "transparent",
+        "fontSize": "var(--text-supporting-size)",
+        "lineHeight": "16px",
+        "paddingInline": "0",
+        "paddingBlock": "0",
+        "marginBlockStart": "var(--spacing-1)"
+      },
+      "type:error": {
+        "color": "var(--color-text-error)"
+      },
+      "type:warning": {
+        "color": "var(--color-text-warning)"
+      },
+      "type:success": {
+        "color": "var(--color-text-success)"
+      }
+    },
+    "field-status-icon": {
+      "base": {
+        "width": "14px",
+        "height": "14px"
+      }
+    },
+    "input-status-icon": {
+      "base": {
+        "display": "none"
+      }
+    },
+    "tab-scroll-button": {
+      "base": {
+        "display": "none"
       }
     },
     "popover": {
