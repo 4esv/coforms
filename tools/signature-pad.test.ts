@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { MAX_POINTS, MAX_STROKES, readMark, SIGNATURE_BOX } from '../../engine/signature.js'
-import { checkWords, pathOf, simplify, toBox } from './signature.js'
+import { MAX_POINTS, MAX_STROKES, readMark, SIGNATURE_BOX } from '../engine/signature.js'
+import { checkWords, pathOf, simplify, toBox } from '../interface/app/signature.js'
 
 // FM-8, ADR 0020: the geometry of a drawn signature and the words of a check.
 
