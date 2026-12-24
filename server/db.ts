@@ -1135,6 +1135,18 @@ export async function revokeSession(
   return result.rows[0] === undefined ? undefined : sessionRow(result.rows[0])
 }
 
+/** Revoke every session of one principal, so a deprovision signs the person out (ID-5). */
+export async function revokeSessionsOfPrincipal(
+  pool: Pool,
+  principalId: string,
+  at: number
+): Promise<void> {
+  await pool.query(
+    'update sessions set revoked_at = $2 where principal_id = $1 and revoked_at is null',
+    [principalId, at]
+  )
+}
+
 /** Store the state, verifier and return path of one sign-in attempt (ADR 0012). */
 export async function createOidcAttempt(
   pool: Pool,

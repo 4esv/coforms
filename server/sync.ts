@@ -33,6 +33,7 @@ import {
   instancesHeldBy,
   listPrincipals,
   readLog,
+  revokeSessionsOfPrincipal,
   upsertPrincipal,
 } from './db.js'
 import { newOperationId } from './ids.js'
@@ -78,6 +79,7 @@ export async function deprovisionPrincipal(
 ): Promise<DeprovisionOutcome> {
   const log = await readLog(pool)
   if (deprovisionedOf(log).has(principal)) {
+    await revokeSessionsOfPrincipal(pool, principal, now)
     return { principal, released: [], alreadyDeprovisioned: true }
   }
   const held: ProjectedInstance[] = []
@@ -97,6 +99,8 @@ export async function deprovisionPrincipal(
     throw new DeprovisionRefused(result.reason ?? 'the deprovision was refused')
   }
   await appendOperations(pool, [...result.releases, result.operation])
+  // A browser session outlives the directory account unless it is revoked.
+  await revokeSessionsOfPrincipal(pool, principal, now)
   const released = result.operation.payload.released
   return {
     principal,

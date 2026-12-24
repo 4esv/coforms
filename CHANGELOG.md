@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A deprovision signs the person out: their open browser sessions are revoked (ID-5).
 - The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).
 - A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).

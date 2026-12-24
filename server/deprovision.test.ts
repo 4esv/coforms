@@ -257,3 +257,19 @@ test('#267 I1 a second deprovision of the same account appends nothing and says 
   })
   expect(appended).toEqual([])
 })
+
+test('#267 ID-5 a deprovision ends every browser session of the account', async () => {
+  stubDirectory({ [OKAFOR]: true })
+  const pool = sessionPool([administrator])
+  const revoked: unknown[] = []
+  const query = pool.query.bind(pool) as (text: string, values?: unknown[]) => Promise<unknown>
+  Object.assign(pool, {
+    query: (text: string, values?: unknown[]) => {
+      if (text.startsWith('update sessions set revoked_at')) revoked.push(values?.[0])
+      return query(text, values)
+    },
+  })
+  const response = await deprovisionRequest(pool, OKAFOR)
+  expect(response.status, await response.text()).toBe(200)
+  expect(revoked).toEqual([OKAFOR])
+})
