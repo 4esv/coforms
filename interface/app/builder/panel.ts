@@ -196,6 +196,22 @@ function renderFieldTab(builder: Builder, step: BuilderStep, field: BuilderField
           })
         )
       : null,
+    field.control === 'signature'
+      ? row(
+          'What the person signs',
+          el('textarea', {
+            value: field.statement ?? '',
+            rows: 2,
+            maxLength: 500,
+            placeholder: 'I approve this request',
+            dataset: { fieldStatement: '', field: `${place}/statement` },
+            onInput: (event) => {
+              const text = (event.currentTarget as HTMLTextAreaElement).value
+              change('statement', (held) => (held.statement = text), true)
+            },
+          })
+        )
+      : null,
     field.control === 'static'
       ? null
       : check({

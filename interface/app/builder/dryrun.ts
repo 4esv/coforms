@@ -40,7 +40,7 @@ export function renderDryRun(builder: Builder): HTMLElement {
       })
     ),
     (builder.model.steps[0]?.fields ?? [])
-      .filter((field) => field.key !== '' && field.control !== 'static')
+      .filter((field) => field.key !== '' && !['static', 'signature'].includes(field.control))
       .map((field) =>
         row(
           fieldName(field),
