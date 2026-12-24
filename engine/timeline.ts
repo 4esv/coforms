@@ -10,6 +10,14 @@
 // and never a response body (I13). The functions are pure and deterministic
 // (I6): they read no clock, no random source and no I/O.
 
+import {
+  type About,
+  type Audience,
+  COMMENT_ADDED,
+  COMMENT_CORRECTED,
+  isRestricted,
+  readAbout,
+} from './comments.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { STEP_SENT_BACK } from './sendBack.js'
 import { type AlreadySentEffect, EVENT_UNDONE, readAlreadySent, undoneSeqs } from './undo.js'
@@ -66,6 +74,10 @@ export type TimelineEntry = {
   readonly result?: string
   /** The comment that the payload carries, for a note or a send back (VT-5, VT-6). */
   readonly comment?: string
+  /** Who reads a comment, when that is not everyone who reads the submission (VT-8). */
+  readonly audience?: Audience
+  /** The answer or the step that a comment points at (VT-8). */
+  readonly about?: About
   /** The reason that the payload carries, for a release, a reassign, a takeover, a close or an undo (VT-5, WF-5). */
   readonly reason?: string
   /** The connector call, when the event records one (I13). */
@@ -210,6 +222,7 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
   const comment = commentOf(event)
   const outcome = typeof event.payload.outcome === 'string' ? event.payload.outcome : undefined
   const result = typeof event.payload.result === 'string' ? event.payload.result : undefined
+  const about = event.type === COMMENT_ADDED ? readAbout(event.payload.about) : undefined
   const reason = reasonOf(event)
   const call = event.type === CONNECTOR_CALLED ? callOf(event) : undefined
   const undoes =
@@ -227,6 +240,8 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
     ...(event.type === CONNECTOR_CALLED || outcome === undefined ? {} : { outcome }),
     ...(result === undefined ? {} : { result }),
     ...(comment === undefined ? {} : { comment }),
+    ...(isRestricted(event) ? { audience: 'deciders' as const } : {}),
+    ...(about === undefined ? {} : { about }),
     ...(reason === undefined ? {} : { reason }),
     ...(call === undefined ? {} : { call }),
     ...(undone.has(event.seq) ? { undone: true } : {}),
@@ -266,9 +281,12 @@ function stepOf(event: Event): string | undefined {
   return typeof to === 'string' ? to : undefined
 }
 
-/** The comment that one event's payload carries, when it carries one (VT-5, WF-3). */
+/** The comment that one event's payload carries, when it carries one (VT-5, VT-8, WF-3). */
 function commentOf(event: Event): string | undefined {
-  const comment = event.payload.comment
+  const comment =
+    event.type === COMMENT_ADDED || event.type === COMMENT_CORRECTED
+      ? event.payload.text
+      : event.payload.comment
   return typeof comment === 'string' ? comment : undefined
 }
 

@@ -34,6 +34,13 @@ import {
 import type { Pool } from 'pg'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { authorize, type Grant } from '../engine/authorize.js'
+import {
+  COMMENT_ADDED,
+  COMMENT_CORRECTED,
+  decides,
+  isRestricted,
+  withoutRestricted,
+} from '../engine/comments.js'
 import { compileRules } from '../engine/compile.js'
 import { RuleFailed } from '../engine/condition.js'
 import { STEP_DECIDED } from '../engine/decide.js'
@@ -59,6 +66,7 @@ import {
   type ProjectedInstance,
   readInstance,
   readInstanceStep,
+  refreshLive,
 } from '../engine/instances.js'
 import { readableLog } from '../engine/logRead.js'
 import { definitionByHash, mergeDefinitions } from '../engine/merge.js'
@@ -95,6 +103,15 @@ import {
   readFlowBoard,
   readOpenWork,
 } from './board.js'
+import {
+  type CountedInstance,
+  markSeen,
+  type OpenInstance,
+  personSource,
+  readConversation,
+  readReaders,
+  unseenByInstance,
+} from './comments.js'
 import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config.js'
 import { readConnectors } from './connectors.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
@@ -112,6 +129,7 @@ import {
   groupMembersFromPrincipals,
   type InboxTab,
   isClearedSeedRecord,
+  isRestrictedMail,
   listFlowSummaries,
   listPrincipals,
   type Principal,
@@ -202,6 +220,9 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
   STEP_SENT_BACK,
   STEP_CLAIMED,
   STEP_DECIDED,
+  // A comment routes nothing, but who reads it follows the live teams and groups (VT-8, AS-4).
+  COMMENT_ADDED,
+  COMMENT_CORRECTED,
 ])
 
 /**
@@ -209,6 +230,9 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
  * character in a text, and a number that is no whole one or out of its range.
  */
 const STORAGE_REFUSALS: ReadonlySet<string> = new Set(['22P05', '22P02', '22021', '22003'])
+
+/** The intents of the conversation (VT-8). */
+const COMMENT_TYPES: ReadonlySet<string> = new Set([COMMENT_ADDED, COMMENT_CORRECTED])
 
 /** How often one request decides again after another action on the instance landed first (I5). */
 const MAX_APPEND_ATTEMPTS = 25
@@ -276,6 +300,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       })
       return readable ? 'ok' : 'refused'
     },
+    receives: async (principal, event) => {
+      const log = await readLog(pool)
+      const grants = grantsFor(log, principal)
+      return withoutRestricted([event], principal.id, log, grants).length > 0
+    },
     head: () => readHead(pool),
   })
 
@@ -310,9 +339,13 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
           seq: head,
         }),
       })
-      const off = hub.subscribe(scope, (message) => {
-        void stream.writeSSE({ event: message.type, data: JSON.stringify(message) })
-      })
+      const off = hub.subscribe(
+        scope,
+        (message) => {
+          void stream.writeSSE({ event: message.type, data: JSON.stringify(message) })
+        },
+        auth.principal
+      )
       const keepAlive = setInterval(() => {
         void stream.writeSSE({ event: 'ping', data: '{"type":"ping"}' })
       }, 25_000)
@@ -1156,10 +1189,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
     const log = await readLog(pool)
-    if (!authorize(grantsFor(log, auth.principal), 'org.grants', 'org')) {
+    const grants = grantsFor(log, auth.principal)
+    if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'the state needs org.grants on org' }, 403)
     }
-    return c.json({ applied: log.map((event) => event.operationId), log })
+    // An administrator who started a submission does not read what the people
+    // who decide wrote to each other about it (VT-8).
+    const shown = withoutRestricted(log, auth.principal.id, log, grants)
+    return c.json({ applied: shown.map((event) => event.operationId), log: shown })
   })
 
   // Issue #292, VT-7, VT-4, I8: where every submission stands, as a list over
@@ -1329,7 +1366,10 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       now: operationDeps.clock(),
       view,
       names: await displayNames(pool, view),
-      timeline: timeline(log.filter((event) => event.payload.instanceId === instanceId)),
+      // A file travels, so it never holds what only the people who decide may read (VT-8, I8).
+      timeline: timeline(
+        log.filter((event) => event.payload.instanceId === instanceId && !isRestricted(event))
+      ),
     })
     return c.body(new Uint8Array(pdf), 200, {
       'content-type': 'application/pdf',
@@ -1390,23 +1430,18 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
           isConfigChange(event.type) &&
           (flowOf(event) === instance.flow || event.type === TEAM_CHANGE_TYPE))
     )
-    return c.json(timeline(events))
+    return c.json(timeline(withoutRestricted(events, auth.principal.id, log, grants)))
   })
 
   // Issue #269, SE-1, I8, I14: the messages of an instance with their
   // delivery status, and a flow owner's resend. The read is authorized like
   // the instance read; the resend needs task.reassign on the flow or
   // org.grants, queues the row again and records one attributed event.
-  const mailInstance = async (
+  const openInstance = async (
     c: Context,
     instanceId: string
   ): Promise<
-    | {
-        readonly kind: 'ok'
-        readonly instance: ProjectedInstance
-        readonly grants: readonly Grant[]
-        readonly principal: string
-      }
+    | ({ readonly kind: 'ok' } & OpenInstance)
     | { readonly kind: 'answer'; readonly response: Response }
   > => {
     const auth = await authenticate(c, pool, config)
@@ -1415,40 +1450,72 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return { kind: 'answer', response: c.json({ error: 'the log holds no such instance' }, 404) }
     }
     const log = await readLog(pool)
-    const instance = instanceOf(log, instanceId)
+    const recorded = instanceOf(log, instanceId)
     const published =
-      instance === undefined ? undefined : publishedByHash(log, instance.definitionVersion)
-    if (instance === undefined || published === undefined) {
+      recorded === undefined ? undefined : publishedByHash(log, recorded.definitionVersion)
+    if (recorded === undefined || published === undefined) {
       return { kind: 'answer', response: c.json({ error: 'the log holds no such instance' }, 404) }
     }
+    const { definition } = published
+    const instance = refreshLive(
+      recorded,
+      await resolverForRequest(config, pool, log, recorded.starter, recorded.values ?? {}),
+      definition
+    )
     const grants = grantsFor(log, auth.principal)
-    if (
-      !mayRead(auth.principal.id, instance, {
-        flow: instance.flow,
-        definition: published.definition,
-        log,
-        grants,
-      })
-    ) {
+    if (!mayRead(auth.principal.id, instance, { flow: instance.flow, definition, log, grants })) {
       return {
         kind: 'answer',
         response: c.json({ error: 'the principal may not read the instance' }, 403),
       }
     }
-    return { kind: 'ok', instance, grants, principal: auth.principal.id }
+    return { kind: 'ok', log, instance, definition, grants, principal: auth.principal.id }
   }
+
+  // VT-8, I8, A4, ADR 0019: the conversation on a submission, the people a
+  // comment may name, and the mark of how far the reader has read. The page
+  // moves the mark only when something is new, so a view writes nothing.
+  app.get('/api/v1/instances/:instanceId/comments', async (c) => {
+    const checked = await openInstance(c, c.req.param('instanceId'))
+    if (checked.kind === 'answer') return checked.response
+    return c.json(await readConversation(pool, checked))
+  })
+
+  app.get('/api/v1/instances/:instanceId/readers', async (c) => {
+    const checked = await openInstance(c, c.req.param('instanceId'))
+    if (checked.kind === 'answer') return checked.response
+    return c.json(await readReaders(pool, checked))
+  })
+
+  app.put('/api/v1/instances/:instanceId/comments/seen', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    if (!csrfOk(c, auth)) return csrfRefused(c)
+    const seq = (await readJsonObject(c))?.seq
+    if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0) {
+      return c.json({ error: 'seq is the position of the last comment you saw' }, 400)
+    }
+    const checked = await openInstance(c, c.req.param('instanceId'))
+    if (checked.kind === 'answer') return checked.response
+    // A mark past the log would hide the comments that come next.
+    const last = Math.min(seq, checked.log.at(-1)?.seq ?? 0)
+    await markSeen(pool, checked.principal, checked.instance.instanceId, last)
+    return c.json({ seq: last })
+  })
 
   app.get('/api/v1/instances/:instanceId/mail', async (c) => {
     const instanceId = c.req.param('instanceId')
-    const checked = await mailInstance(c, instanceId)
+    const checked = await openInstance(c, instanceId)
     if (checked.kind === 'answer') return checked.response
-    return c.json(await readInstanceMail(pool, instanceId))
+    const { principal, instance, log, definition, grants } = checked
+    const inside = decides(principal, instance, { flow: instance.flow, definition, log, grants })
+    return c.json(await readInstanceMail(pool, instanceId, inside))
   })
 
   app.post('/api/v1/instances/:instanceId/mail/:mailId/resend', async (c) => {
     const instanceId = c.req.param('instanceId')
     const mailId = c.req.param('mailId')
-    const checked = await mailInstance(c, instanceId)
+    const checked = await openInstance(c, instanceId)
     if (checked.kind === 'answer') return checked.response
     const owner =
       authorize(checked.grants, 'task.reassign', `flow:${checked.instance.flow}`) ||
@@ -1461,13 +1528,21 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         403
       )
     }
-    const row = await requeueMail(pool, instanceId, mailId)
+    const { principal, instance, log, definition, grants } = checked
+    const inside = decides(principal, instance, { flow: instance.flow, definition, log, grants })
+    const restricted = await isRestrictedMail(pool, mailId)
+    const row = restricted && !inside ? undefined : await requeueMail(pool, instanceId, mailId)
     if (row === undefined) return c.json({ error: 'the instance has no such message' }, 404)
     await appendOperation(
       pool,
       createOperation(
         'mail.resent@1',
-        { instanceId, mailId, effect: row.effect },
+        {
+          instanceId,
+          mailId,
+          effect: row.effect,
+          ...(restricted ? { audience: 'deciders' } : {}),
+        },
         operationDeps,
         checked.principal
       )
@@ -1502,7 +1577,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     }
     const page = readFeedPage((name) => nonEmpty(c.req.query(name)))
     if ('error' in page) return c.json(page, 400)
-    const entries = timelineFor(await readLog(pool), {
+    // What only the people who decide may read stays out for everybody else (VT-8, I8).
+    const log = await readLog(pool)
+    const entries = timelineFor(withoutRestricted(log, auth.principal.id, log, grants), {
       ...(flow === undefined ? {} : { flow }),
       ...(type === undefined ? {} : { type }),
       reader: auth.principal.id,
@@ -1538,6 +1615,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const log = await readLog(pool)
     const grants = grantsFor(log, auth.principal)
     const items: InboxItem[] = []
+    const read = new Map<string, CountedInstance>()
     const cleared = await clearedSeedIds(pool, 'instance')
     for (const row of await readInboxRows(pool, tab, auth.principal.id)) {
       if (cleared.has(row.instanceId)) continue
@@ -1555,6 +1633,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       ) {
         continue
       }
+      read.set(row.instanceId, {
+        instance,
+        flow: instance.flow,
+        definition: published.definition,
+      })
       items.push({
         instanceId: row.instanceId,
         flowSlug: row.flowSlug,
@@ -1567,7 +1650,13 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         lastActivityAt: row.lastActivityAt,
       })
     }
-    return c.json(items)
+    const unseen = await unseenByInstance(pool, auth.principal.id, grants, read)
+    return c.json(
+      items.map((item) => {
+        const newComments = unseen.get(item.instanceId)
+        return newComments === undefined ? item : { ...item, newComments }
+      })
+    )
   })
 
   // Issue #252, S08, I10, AS-5, I8: the Unroutable queue. A task whose targets
@@ -1689,6 +1778,7 @@ async function serveOperation(
     user: auth.principal.id,
     instanceId: read?.instanceId,
   })
+  const person = COMMENT_TYPES.has(String(body.type)) ? await personSource(pool, log) : undefined
   const payload = isRecord(body.payload) ? body.payload : {}
   const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
   // The append lands only on the state the engine decided on (I5, ADR 0017).
@@ -1710,6 +1800,7 @@ async function serveOperation(
         resolver: (starter, data) =>
           resolverFor(starter, data, teamMembers, groupMembers, directory),
         now: () => Date.now(),
+        ...(person === undefined ? {} : { person }),
       },
       intent
     )
@@ -1835,7 +1926,7 @@ function routingStarters(
   body: Record<string, unknown>,
   actor: string
 ): readonly (string | undefined)[] {
-  if (body.type === STEP_CLAIMED) return []
+  if (body.type === STEP_CLAIMED || COMMENT_TYPES.has(String(body.type))) return []
   if (body.type === INSTANCE_STARTED) return [actor]
   const payload = isRecord(body.payload) ? body.payload : {}
   const instanceId = payload.instanceId
@@ -1887,6 +1978,8 @@ type InboxItem = {
   readonly required?: number
   readonly approvals?: number
   readonly lastActivityAt: number
+  /** The comments the reader has not seen (VT-8); absent when there are none. */
+  readonly newComments?: number
 }
 
 /**

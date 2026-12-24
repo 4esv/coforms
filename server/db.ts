@@ -3361,10 +3361,14 @@ export type MailRow = {
   readonly sentAt?: number
 }
 
-/** The messages the engine recorded for one instance, oldest first (SE-1). */
+/**
+ * The messages the engine recorded for one instance, oldest first (SE-1). The
+ * ones about a comment for the people who decide need `restricted` (VT-8, I8).
+ */
 export async function readInstanceMail(
   pool: Pool,
-  instanceId: string
+  instanceId: string,
+  restricted = false
 ): Promise<readonly MailRow[]> {
   const result = await pool.query<{
     id: string
@@ -3378,10 +3382,20 @@ export async function readInstanceMail(
   }>(
     `select id, effect, payload, status, attempts, last_error, created_at, sent_at
      from outbox where instance_id = $1 and effect not like 'connector:%'
+       and ($2 or payload->>'audience' is distinct from 'deciders')
      order by created_at, seq, id`,
-    [instanceId]
+    [instanceId, restricted]
   )
   return result.rows.map((row) => mailRowOf(row))
+}
+
+/** Whether a message carries a comment for the people who decide only (VT-8, I8). */
+export async function isRestrictedMail(pool: Pool, mailId: string): Promise<boolean> {
+  const result = await pool.query(
+    `select 1 from outbox where id = $1 and payload->>'audience' = 'deciders'`,
+    [mailId]
+  )
+  return (result.rowCount ?? 0) > 0
 }
 
 /** Queue one message again with its attempts reset (SE-1); undefined when the row is not the instance's. */

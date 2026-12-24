@@ -7,8 +7,10 @@
 
 import { expect, test } from 'vitest'
 import { apply, emptyState, rebuild, type State } from '../../engine/apply.js'
+import { COMMENT_CORRECTED, commentsOf } from '../../engine/comments.js'
 import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation, type Log, type Operation } from '../../engine/operation.js'
+import { OKAFOR, said, waiting } from '../conversation.js'
 import { instanceIn } from '../group-step.js'
 import { after } from '../outcomes.js'
 
@@ -88,4 +90,19 @@ test('S18 the log alone says how an instance ended and which steps it passed ove
   expect(instanceIn(after('escalate')).currentStep).toBe('director')
   const log = after('escalate').log
   expect(log[log.length - 1]?.payload.skipped).toEqual([{ step: 'finance', outcome: 'escalate' }])
+})
+
+test('VT-8 a correction adds an event, and the first text of the comment stays (I4)', () => {
+  const state = said(waiting(), OKAFOR, 'Which buss?')
+  const [comment] = commentsOf(state.log, 'trip')
+  const correction = createOperation(
+    COMMENT_CORRECTED,
+    { instanceId: 'trip', corrects: comment.id, text: 'Which bus?' },
+    { clock: () => NOW, ids: () => 'correction' },
+    OKAFOR
+  )
+  assertAppendOnly(state, correction)
+  expect(commentsOf(apply(correction, state).log, 'trip')).toMatchObject([
+    { text: 'Which bus?', original: 'Which buss?' },
+  ])
 })

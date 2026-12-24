@@ -33,6 +33,7 @@ import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
 import type { Log } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
+import { type CountedInstance, unseenByInstance } from './comments.js'
 import {
   type BoardVersion,
   boardVersionKey,
@@ -146,8 +147,18 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
   const page = pageRows(matching, query)
   const shown = await withHistory(pool, read, page.items, reader.now)
   await names.load(shown.flatMap(peopleOf))
+  const unseen = await unseenByInstance(
+    pool,
+    reader.principal.id,
+    read.grants,
+    countedOf(read, shown)
+  )
   return {
-    items: shown.map((row) => submissionOf(row, read.versions, names.of)),
+    items: shown.map((row) => {
+      const newComments = unseen.get(row.id)
+      const item = submissionOf(row, read.versions, names.of)
+      return newComments === undefined ? item : { ...item, newComments }
+    }),
     total: matching.length,
     counts: countRows(rows),
     ...(page.next === undefined ? {} : { nextCursor: encodeCursor(page.next) }),
@@ -255,6 +266,24 @@ function rowOf(
       resolve: read.teams,
     }),
   ]
+}
+
+/** What the unread count of the shown rows reads (VT-8): each was authorized by `readable`. */
+function countedOf(
+  read: Readable,
+  rows: readonly BoardRow[]
+): ReadonlyMap<string, CountedInstance> {
+  const shown = new Set(rows.map((row) => row.id))
+  return new Map(
+    read.instances.flatMap((instance) => {
+      const version = shown.has(instance.instanceId)
+        ? versionOf(instance, read.versions)
+        : undefined
+      return version === undefined
+        ? []
+        : [[instance.instanceId, { instance, flow: instance.flow, definition: version.definition }]]
+    })
+  )
 }
 
 /** The rows of a page with the step states of the finished ones, whose events the list left out. */
