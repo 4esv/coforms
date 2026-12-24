@@ -1,0 +1,92 @@
+seed demo --profile organization --config /tmp/c.toml -> 0  http://localhost:8090/?flow=exhibit-proposal
+  Purchase over 250 http://localhost:8090/?flow=purchase-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 52 (19 open, 28 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+server: (node:3656) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/?flow=hall-booking&builder=1 Failed to load resource: the server responded with a status of 404 (Not Found)
+HTTP 404 GET /api/v1/flows/hall-booking {"error":"no published flow has the slug hall-booking"}
+phone url http://localhost:8090/?flow=hall-booking&builder=1
+phone after add text, focus: step:request/field:field_4b6063/label
+phone after add date, focus: step:request/field:field_f3c8b1/label
+phone after add money, focus: step:request/field:field_db0e8f/label
+phone after add select, focus: step:request/field:field_10357d/label
+phone after add long-text, focus: step:request/field:field_8e7fbc/label
+phone after add yes-no, focus: step:request/field:field_390bb0/label
+phone order ["What do you need?","Why do you need it?","What is it for?","First day","Cost","Which hall","Anything else","Is it urgent?"]
+phone drag ["What do you need?","Why do you need it?","What is it for?","First day","Cost","Which hall","Anything else","Is it urgent?"] -> ["What do you need?","Why do you need it?","Cost","What is it for?","First day","Which hall","Anything else","Is it urgent?"]
+phone targets: Add someone | The starter’s manager | Managers | Finance | Facilities | Exhibits | All Staff | Exhibits Committee | CoForms Administrator | Ingrid Solheim | Marcus Adeyemi | Rosalind Pike | Tomasz Zielinski | Priyanka Deshmukh | Dilys Morgan | Owen Trask | Yusuf Karaca | Hana Watabe | Leilani Kahale | Beatriz Navarro | Kofi Mensah | Arjun Pillai
+phone lefts What do you need?,Why do you need it?,Cost,What is it for?,First day,Which hall,Anything else,Is it urgent?,Note,Step,User
+unsure after: 0
+phone ways Then Committee,Then it ends as “Rejected”,Then back to Request = end
+phone dry fields 8
+dry:  Ran the draft as you.RouteRequest YouApproval Marcus AdeyemiCommittee skipped, because Cost ≤ 100It goes to Approval first.EmailsAssignment to Marcus Adeyemi, for ApprovalReminders and deadlinesNo reminder and no deadline.
+starters Only people who may build it,All Staff (group),Exhibits Committee (group),Managers (team),Finance (team),Facilities (team),Exhibits (team)
+phone said Published / Published version 1, content 0336a895
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 404 (Not Found)
+HTTP 404 GET /api/v1/flows/hall-hire {"error":"no published flow has the slug hall-hire"}
+desk url http://localhost:8090/?flow=hall-hire&builder=1
+desk after add text, focus: step:request/field:field_01ee5b/label
+desk after add date, focus: step:request/field:field_606991/label
+desk after add money, focus: step:request/field:field_df1a5b/label
+desk after add select, focus: step:request/field:field_959b4d/label
+desk after add long-text, focus: step:request/field:field_770e5e/label
+desk after add yes-no, focus: step:request/field:field_38cbb1/label
+desk order ["What do you need?","Why do you need it?","What is it for?","First day","Cost","Which hall","Anything else","Is it urgent?"]
+desk drag ["What do you need?","Why do you need it?","What is it for?","First day","Cost","Which hall","Anything else","Is it urgent?"] -> ["What do you need?","Why do you need it?","Cost","What is it for?","First day","Which hall","Anything else","Is it urgent?"]
+desk targets: Add someone | The starter’s manager | Managers | Finance | Facilities | Exhibits | All Staff | Exhibits Committee | CoForms Administrator | Ingrid Solheim | Marcus Adeyemi | Rosalind Pike | Tomasz Zielinski | Priyanka Deshmukh | Dilys Morgan | Owen Trask | Yusuf Karaca | Hana Watabe | Leilani Kahale | Beatriz Navarro | Kofi Mensah | Arjun Pillai
+desk lefts What do you need?,Why do you need it?,Cost,What is it for?,First day,Which hall,Anything else,Is it urgent?,Note,Step,User
+unsure after: 0
+desk ways Then Committee,Then it ends as “Rejected”,Then back to Request = end
+desk dry fields 8
+dry:  Ran the draft as you.RouteRequest YouApproval Marcus AdeyemiCommittee skipped, because Cost ≤ 100It goes to Approval first.EmailsAssignment to Marcus Adeyemi, for ApprovalReminders and deadlinesNo reminder and no deadline.
+dup ["What do you need?","Why do you need it?","Why do you need it?","Cost","What is it for?","First day","Which hall","Anything else","Is it urgent?"]
+moved ["What do you need?","Why do you need it?","Cost","Why do you need it?","What is it for?","First day","Which hall","Anything else","Is it urgent?"]
+undone ["What do you need?","Why do you need it?","Cost","What is it for?","First day","Which hall","Anything else","Is it urgent?"]
+starters Only people who may build it,All Staff (group),Exhibits Committee (group),Managers (team),Finance (team),Facilities (team),Exhibits (team)
+desk said Published / Published version 1, content 0336a895
+console Yusuf Karaca http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+instance 1cadcc52-2b17-4914-8af1-2f0f0f07dae1 http://localhost:8090/?flow=hall-booking&instance=1cadcc52-2b17-4914-8af1-2f0f0f07dae1
+console Marcus Adeyemi http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Marcus Adeyemi sees {"id":"1cadcc52-2b17-4914-8af1-2f0f0f07dae1","number":"1CADCC","state":"waiting","currentStep":"approval","stepIndex":2,"stepCount":3,"steps":[{"key":"request","state":"completed"},{"key":"approval","state":"unopened"},{"key":"committee","state":"not-reached"}],"unroutable":false,"submittedAt":17981
+console Rosalind Pike http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Rosalind Pike sees {"id":"1cadcc52-2b17-4914-8af1-2f0f0f07dae1","number":"1CADCC","state":"waiting","currentStep":"committee","stepIndex":3,"stepCount":3,"steps":[{"key":"request","state":"completed"},{"key":"approval","state":"completed"},{"key":"committee","state":"unopened"}],"unroutable":false,"submittedAt":179812
+share Granted flow.build, flow.edit, flow.dryrun, instance.read, instance.timeline, task.reassign to 2f44d2b3-44e0-4ce1-bea0-28711cd6d8e5 on flow:hall-hire
+console Marcus Adeyemi http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+HTTP 403 GET /api/v1/flows/hall-hire/grants {"error":"reading the grants requires the scope org.grants on org or flow.grant on flow:hall-hire"}
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+HTTP 403 GET /api/v1/admin/users {"error":"the principal may not read the directory"}
+HTTP 403 GET /api/v1/admin/groups {"error":"the principal may not read the directory"}
+HTTP 403 GET /api/v1/flows/hall-hire/grants {"error":"reading the grants requires the scope org.grants on org or flow.grant on flow:hall-hire"}
+two: a ["What do you need?","Why do you need it? (short)","Cost or later","What is it for?","First day","Which hall","Anything else","Is it urgent?"] b ["What do you need?","Why do you need it? (short)","Cost or later","What is it for?","First day","Which hall","Anything else","Is it urgent?"]
+console Dilys Morgan http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+state Conflict: 1 place needs your choice. The rest is saved 
+resolved a ["What should we book?","Why do you need it? (short)","Cost or later","What is it for?","First day","Which hall","Anything else","Is it urgent?"] b ["What should we book?","Why do you need it? (short)","Cost or later","What is it for?","First day","Which hall","Anything else","Is it urgent?"]
+console Marcus Adeyemi http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+HTTP 403 GET /api/v1/flows/hall-hire/grants {"error":"reading the grants requires the scope org.grants on org or flow.grant on flow:hall-hire"}
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+HTTP 403 GET /api/v1/admin/groups {"error":"the principal may not read the directory"}
+HTTP 403 GET /api/v1/admin/users {"error":"the principal may not read the directory"}
+HTTP 403 GET /api/v1/flows/hall-hire/grants {"error":"reading the grants requires the scope org.grants on org or flow.grant on flow:hall-hire"}
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Marcus Adeyemi http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+HTTP 403 GET /api/v1/flows/hall-hire/grants {"error":"reading the grants requires the scope org.grants on org or flow.grant on flow:hall-hire"}
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+console Marcus Adeyemi http://localhost:8090/?flow=hall-hire&builder=1 Failed to load resource: the server responded with a status of 403 (Forbidden)
+HTTP 403 GET /api/v1/admin/users {"error":"the principal may not read the directory"}
+HTTP 403 GET /api/v1/admin/groups {"error":"the principal may not read the directory"}
+HTTP 403 GET /api/v1/flows/hall-hire/grants {"error":"reading the grants requires the scope org.grants on org or flow.grant on flow:hall-hire"}
+done
