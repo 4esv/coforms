@@ -66,7 +66,7 @@ Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <top
 | A titled part | `PageSection` | `ui/page` |
 | Records | `DataTable`, `useTableSettings`, `TableOptions` | `ui/table` |
 | Actions on several rows | `SelectionBar` in the place of the `FilterBar` | `ui/table` |
-| Views and filters | `ViewTabs`, `FilterBar` over `useSearch` | `ui/filters` |
+| Views and filters | `ViewTabs`, `FilterBar` over `useSearch`; `screens/requests/SavedViews.tsx` shows how a view is saved | `ui/filters` |
 | A record with a side panel and a decision | `DetailLayout`, `DecisionBar` | `ui/detail` |
 | Fields to fill in | `Fields`, `Field` (all seventeen controls), `PersonField` | `ui/fields` |
 | Answers to read | `Answers`, `AnswerValue`, `answerWords` | `ui/answers` |
@@ -87,6 +87,7 @@ A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog
 - `invalidate('requests')` makes every key that starts so stale; what shows reads again. `changedRequest()` does it for all that shows requests.
 - `useLive({ instance })` or `{ flow }` follows the server's notices.
 - `const { act, acting, problem } = useIntent(instanceId)`, then `await act({ type: INTENT.released, payload: { version } })`. It answers `undefined` when the intent stands, else the `Problem`. Show it where the person acted: `ActionDialog` does so when `onAction` returns it.
+- Many at once: `applyBulk` with one intent, as `screens/requests/BulkActions.tsx` does. It answers for each request, and the refused ones stay selected with the reason.
 - `patch(key, change)` changes an answer at once and returns the way back. Use it only for what the engine cannot refuse for a reason that the person must read.
 - A `Problem` has a `kind`, a `message` for people and `fields` by key. Nothing else reaches a screen.
 - Never work out a permission. Show what `allowedOutcomes`, `canReassign` and the scopes (`useSession().can`) say; a refusal is a normal answer (A9).

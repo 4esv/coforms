@@ -83,7 +83,9 @@ export function Approvals(props: {
                     : 'Completed'
                   : step.key === first && step.outcome === 'submit'
                     ? 'Submitted'
-                    : outcomePast(step.outcome)
+                    : humanize(step.outcome) === humanize(step.key)
+                      ? 'Completed'
+                      : outcomePast(step.outcome)
         const waits =
           look === 'current' && step.holder === undefined && group === undefined
             ? (row?.assignees ?? [])
@@ -108,7 +110,7 @@ export function Approvals(props: {
                   {look === 'current' ? (
                     step.dueAt === undefined ? null : (
                       <span className={css.quiet}>
-                        Due <Due at={step.dueAt} />
+                        Due <Due inline at={step.dueAt} />
                       </span>
                     )
                   ) : (

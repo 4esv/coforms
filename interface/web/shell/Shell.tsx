@@ -9,8 +9,9 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { MobileNav } from '@astryxdesign/core/MobileNav'
 import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
-import { type ReactNode, useMemo, useState } from 'react'
-import { useInboxItems } from '../data/requests.js'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { keepOffline } from '../../app/sync.js'
+import { useDraftCount, useInboxItems } from '../data/requests.js'
 import { to } from '../lib/addresses.js'
 import { useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
@@ -40,6 +41,9 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   const [keys, setKeys] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const groups = useMemo(() => navFor(session), [session])
+  const drafts = useDraftCount()
+  // The page and the last reads stay on the device, so it opens without a connection (RT-4).
+  useEffect(keepOffline, [])
 
   useShortcut({ keys: 'mod+k', label: 'Search and go to', group: 'Everywhere' }, () =>
     setSearching(true)
@@ -61,7 +65,8 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   const sections = groups.map((group) => (
     <SideNavSection key={group.title} title={group.title}>
       {group.entries.map((entry) => {
-        const count = entry.count === 'inbox' ? inbox?.length : undefined
+        const count =
+          entry.count === 'inbox' ? inbox?.length : entry.count === 'drafts' ? drafts : undefined
         return (
           <SideNavItem
             key={entry.href}

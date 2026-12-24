@@ -290,3 +290,8 @@
 .note[data-unread] {
   font-weight: var(--font-weight-semibold);
 }
+
+/* The one field of the menu always has the focus, so its frame says nothing. */
+:global(.astryx-command-palette-input) input:focus-visible {
+  outline: none;
+}

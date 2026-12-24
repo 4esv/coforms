@@ -460,7 +460,7 @@
     content: none;
   }
 
-  .header nav[aria-label] {
+  .phoneTabs {
     margin-inline: calc(-1 * var(--spacing-3));
   }
 

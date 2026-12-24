@@ -13,7 +13,7 @@ import {
   readInstance,
 } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
-import { type Problem, problemOf } from '../../lib/errors.js'
+import { Problem, problemOf, sentence } from '../../lib/errors.js'
 import { changedRequest, INTENT } from '../../lib/intents.js'
 import { useSession } from '../../lib/session.js'
 import { count } from '../../lib/words.js'
@@ -24,10 +24,18 @@ import { isOpen } from './columns.js'
 
 type Kind = 'approve' | 'remind' | 'reassign' | 'cancel'
 
-const refusedAs = (status: number, message: string | undefined): Problem => ({
-  ...problemOf(new Error(message ?? 'It did not change.')),
-  message: message ?? (status === 404 ? 'You do not have access to it.' : 'It did not change.'),
-})
+/** Why one request of many did not change, in words for the person who asked. */
+function refusedAs(status: number, reason: string | undefined): Problem {
+  const words =
+    status === 404
+      ? 'You do not have access to it.'
+      : reason === undefined || /is not an assignee|has already decided/.test(reason)
+        ? 'It does not wait for you.'
+        : /open the request/.test(reason)
+          ? 'This step asks for more than an approval. Open the request.'
+          : sentence(reason)
+  return new Problem(status === 403 ? 'no-access' : 'refused', words, {}, status)
+}
 
 export function BulkActions(props: {
   readonly rows: readonly RequestRow[]

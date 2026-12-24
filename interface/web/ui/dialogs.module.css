@@ -19,7 +19,8 @@
 /* The buttons stay at the thumb while a long form scrolls under them. */
 .sheetEnd {
   position: sticky;
-  inset-block-end: calc(-1 * var(--spacing-4));
+  inset-block-end: 0;
+  z-index: 1;
   margin: 0 calc(-1 * var(--spacing-4)) calc(-1 * var(--spacing-4));
   padding: var(--spacing-3) var(--spacing-4) max(var(--spacing-3), env(safe-area-inset-bottom));
   border-block-start: 1px solid var(--color-border);

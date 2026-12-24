@@ -66,6 +66,7 @@ export function problemOf(error: unknown): Problem {
 export function sentence(text: string): string {
   const trimmed = text.trim()
   if (trimmed === '') return trimmed
+  if (/^is required\.?$/i.test(trimmed)) return 'This field is required.'
   const words = trimmed[0]?.toUpperCase() + trimmed.slice(1)
   return /[.!?]$/.test(words) ? words : `${words}.`
 }

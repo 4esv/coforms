@@ -33,10 +33,13 @@ function worker(respond: (path: string) => Response | undefined) {
       addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
     },
   })
-  const get = async (path: string): Promise<string | undefined> => {
+  const get = async (path: string, mode = 'cors'): Promise<string | undefined> => {
     let answer: Promise<Response> | undefined
+    const request = new Request(ORIGIN + path)
+    // Only a browser may make a request that navigates.
+    Object.defineProperty(request, 'mode', { value: mode })
     listeners.get('fetch')?.({
-      request: new Request(ORIGIN + path),
+      request,
       respondWith: (response: Promise<Response>) => {
         answer = response
       },
@@ -85,4 +88,21 @@ test('I11 the next person finds no read of the one before, also without a connec
   who = undefined
   await get('/api/v1/session')
   expect([...kept.keys()]).toEqual([`${ORIGIN}/`])
+})
+
+test('RT-4 a screen that was never opened here has its page without a connection', async () => {
+  let online = true
+  const page = '<div id="root"></div>'
+  const html = (text: string): Response =>
+    new Response(text, { headers: { 'content-type': 'text/html; charset=UTF-8' } })
+  const { get } = worker((path) =>
+    online ? html(path.startsWith('/classic/') ? 'the classic page' : page) : undefined
+  )
+  await get('/requests', 'navigate')
+  await get('/classic/', 'navigate')
+  online = false
+  expect(await get('/requests/REQ-1042', 'navigate')).toBe(page)
+  expect(await get('/classic/other', 'navigate')).toBeUndefined()
+  // A read that is not kept fails; it never answers with a page.
+  expect(await get('/api/v1/views')).toBeUndefined()
 })

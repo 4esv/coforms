@@ -10,6 +10,10 @@
 // transport mode (A4).
 
 const CACHE = 'coforms-shell-v1'
+/** The one page of the interface: every screen address answers it (ADR 0025). */
+const SHELL = `${self.location.origin}/.shell`
+/** The lists that a screen starts with; a search or a later page is not kept. */
+const LISTS = ['/api/v1/instances', '/api/v1/inbox', '/api/v1/flows', '/api/v1/notifications']
 
 /** Whether a request is one the worker serves from the cache when offline. */
 function cacheable(request) {
@@ -21,6 +25,9 @@ function cacheable(request) {
   if (url.pathname.startsWith('/api/v1/')) {
     return (
       url.pathname === '/api/v1/session' ||
+      (LISTS.includes(url.pathname) &&
+        !url.searchParams.has('q') &&
+        !url.searchParams.has('cursor')) ||
       url.pathname.startsWith('/api/v1/flows/') ||
       url.pathname.startsWith('/api/v1/instances/')
     )
@@ -68,7 +75,16 @@ async function keep(url, response) {
       }
     }
   }
-  if (response.ok) await cache.put(keyOf(url), response.clone())
+  if (!response.ok) return
+  await cache.put(keyOf(url), response.clone())
+  if (await isShell(url, response)) await cache.put(SHELL, response.clone())
+}
+
+/** Whether an answer is the page that shows every screen, and not one of the classic pages. */
+async function isShell(url, response) {
+  if (url.pathname.startsWith('/api/')) return false
+  if (!(response.headers.get('content-type') ?? '').startsWith('text/html')) return false
+  return (await response.clone().text()).includes('id="root"')
 }
 
 // The page names the resources it loaded before the worker controlled it
@@ -115,6 +131,12 @@ self.addEventListener('fetch', (event) => {
       } catch (error) {
         const cached = await (await caches.open(CACHE)).match(keyOf(url))
         if (cached !== undefined) return cached
+        // A screen that was never opened here still has its page; its reads say what is missing.
+        const page =
+          request.mode === 'navigate' && !/^\/(api|classic|app)\//.test(url.pathname)
+            ? await (await caches.open(CACHE)).match(SHELL)
+            : undefined
+        if (page !== undefined) return page
         throw error
       }
       // A device without room keeps nothing; the page still gets its answer.

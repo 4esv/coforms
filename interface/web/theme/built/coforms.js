@@ -269,7 +269,7 @@ export const coformsTheme = {
     "--radius-chat": "28px",
     "--radius-full": "9999px",
     "--shadow-low": "0 1px 2px light-dark(rgb(15 20 28 / 8%), rgb(0 0 0 / 40%))",
-    "--shadow-med": "0 2px 8px light-dark(rgb(15 20 28 / 12%), rgb(0 0 0 / 50%)), 0 0 0 1px light-dark(rgb(15 20 28 / 8%), rgb(255 255 255 / 9%))",
+    "--shadow-med": "0 6px 20px light-dark(rgb(15 20 28 / 16%), rgb(0 0 0 / 55%)), 0 0 0 1px light-dark(rgb(15 20 28 / 13%), rgb(255 255 255 / 13%))",
     "--shadow-high": "0 12px 32px light-dark(rgb(15 20 28 / 18%), rgb(0 0 0 / 65%)), 0 0 0 1px light-dark(rgb(15 20 28 / 8%), rgb(255 255 255 / 10%))",
     "--shadow-inset-hover": "inset 0px 0px 0px 2px #0074e24D",
     "--shadow-inset-selected": "inset 0px 0px 0px 2px #0074e280",
