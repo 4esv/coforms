@@ -191,7 +191,26 @@ export type SeedClearResult = {
 
 /** Create the connection pool that the server and the worker share. */
 export function createPool(databaseUrl: string): Pool {
-  return new Pool({ connectionString: databaseUrl, max: 10 })
+  const pool = new Pool({ connectionString: databaseUrl, max: 10 })
+  // An idle connection that PostgreSQL drops, as in a restart, is replaced on
+  // the next query. Without a listener the event would end the process.
+  pool.on('error', (error) => {
+    process.stderr.write(`coforms: a database connection was lost: ${error.message}\n`)
+  })
+  return pool
+}
+
+/** The advisory lock of the log, one number for every process on the database. */
+const LOG_LOCK = 0x0c0f0245
+
+/**
+ * Take the log's turn until this transaction ends (I4, RT-1). PostgreSQL gives
+ * out `seq` before a commit, so without a turn event 11 could show before
+ * event 10, and a reader that continues after 11 would never see 10. Every
+ * transaction that may append takes the turn first, before any row lock.
+ */
+async function takeLogTurn(client: PoolClient): Promise<void> {
+  await client.query('select pg_advisory_xact_lock($1)', [LOG_LOCK])
 }
 
 /** Create the database that a URL names, when it does not exist (DE-1). */
@@ -297,6 +316,7 @@ export async function appendOperations(
   const client = await pool.connect()
   try {
     await client.query('begin')
+    await takeLogTurn(client)
     await assertBasis(client, basis)
     const results: AppendResult[] = []
     for (const operation of operations) results.push(await appendOperationIn(client, operation))
@@ -379,9 +399,16 @@ export async function fireDueTimers(
   limit = 20,
   groupMembers?: ReadonlyMap<string, readonly string[]>
 ): Promise<number> {
+  const waiting = await pool.query(
+    `select 1 from timers
+     where cancelled_at is null and fired_at is null and fire_at <= $1 limit 1`,
+    [now]
+  )
+  if (waiting.rows.length === 0) return 0
   const client = await pool.connect()
   try {
     await client.query('begin')
+    await takeLogTurn(client)
     const due = await client.query<{
       id: string
       kind: 'reminder' | 'escalation'
@@ -543,45 +570,39 @@ export async function rebuild(pool: Pool): Promise<number> {
   const client = await pool.connect()
   try {
     await client.query('begin')
-    // The outbox rows are derived state (I4), but their delivery columns are
-    // operational state beside the log: a rebuild saves them by the
-    // deterministic row id and restores them after the fold, so a delivered
-    // row is never queued again and a retry of it stays a no-op (I3, SE-1).
-    const delivery = await readOutboxDelivery(client)
-    await client.query(
-      'truncate grants, principals, flows, flow_versions, instances, tasks, teams, team_members, outbox, timers'
-    )
-    const events = await client.query<{
-      seq: string
-      operation_id: string
-      type: string
-      at: string
-      actor: string | null
-      payload: Record<string, unknown>
-    }>('select seq, operation_id, type, at, actor, payload from events order by seq')
-    for (const row of events.rows) {
-      await projectEvent(client, {
-        seq: Number(row.seq),
-        operationId: row.operation_id,
-        type: row.type,
-        at: Number(row.at),
-        actor: row.actor ?? undefined,
-        payload: row.payload,
-      })
-    }
-    // The seed record is operational state beside the log. Re-apply every
-    // cleared record after the fold, so a rebuild never resurrects a demo
-    // that `coforms seed clear` removed (DE-4, I4).
-    await deleteClearedSeedProjections(client)
-    await restoreOutboxDelivery(client, delivery)
+    await takeLogTurn(client)
+    const events = await rebuildIn(client)
     await client.query('commit')
-    return events.rowCount ?? events.rows.length
+    return events
   } catch (error) {
     await client.query('rollback')
     throw error
   } finally {
     client.release()
   }
+}
+
+/** Rebuild inside an open transaction. `delivery` is what a backup saved, else what the store holds. */
+async function rebuildIn(
+  client: PoolClient,
+  delivery?: readonly OutboxDelivery[]
+): Promise<number> {
+  // The outbox rows are derived state (I4), but their delivery columns are
+  // operational state beside the log: a rebuild saves them by the
+  // deterministic row id and restores them after the fold, so a delivered
+  // row is never queued again and a retry of it stays a no-op (I3, SE-1).
+  const delivered = delivery ?? (await readOutboxDelivery(client))
+  await client.query(
+    'truncate grants, principals, flows, flow_versions, instances, tasks, teams, team_members, outbox, timers'
+  )
+  const events = await readLogWith(client)
+  for (const event of events) await projectEvent(client, event)
+  // The seed record is operational state beside the log. Re-apply every
+  // cleared record after the fold, so a rebuild never resurrects a demo
+  // that `coforms seed clear` removed (DE-4, I4).
+  await deleteClearedSeedProjections(client)
+  await restoreOutboxDelivery(client, delivered)
+  return events.length
 }
 
 /**
@@ -607,24 +628,34 @@ export async function groupMembersFromPrincipals(
   return members
 }
 
-/** Read the append-only log, in order (I4). It is the engine's `Log`. */
-export async function readLog(pool: Pool): Promise<readonly Event[]> {
-  const result = await pool.query<{
-    seq: string
-    operation_id: string
-    type: string
-    at: string
-    actor: string | null
-    payload: Record<string, unknown>
-  }>('select seq, operation_id, type, at, actor, payload from events order by seq')
-  return result.rows.map((row) => ({
-    seq: Number(row.seq),
-    operationId: row.operation_id,
-    type: row.type,
-    at: Number(row.at),
-    actor: row.actor ?? undefined,
-    payload: row.payload,
-  }))
+/** The log that each pool read last. The log only grows, so the next read asks for what is new. */
+const readLogs = new WeakMap<Pool, Log>()
+
+/**
+ * Read the append-only log, in order (I4). It is the engine's `Log`. The read
+ * starts at the last event of the one before, which shows that it is the same
+ * log. `takeLogTurn` makes an event visible only after every earlier one, so
+ * nothing before that event is missing.
+ */
+export async function readLog(pool: Pool): Promise<Log> {
+  const held = readLogs.get(pool) ?? []
+  const last = held.at(-1)
+  const read = await readEventsAfter(pool, last === undefined ? 0 : last.seq - 1)
+  const same = read[0]?.seq === last?.seq && read[0]?.operationId === last?.operationId
+  if (last !== undefined && same && read.length === 1) return held
+  // Another log under the same pool is read from its start.
+  const log =
+    last === undefined ? read : same ? [...held, ...read.slice(1)] : await readEventsAfter(pool, 0)
+  readLogs.set(pool, log)
+  return log
+}
+
+/** The position of the newest event (I4), without a read of the log. */
+export async function readHead(pool: Pool): Promise<number> {
+  const result = await pool.query<{ seq: string }>(
+    'select seq from events order by seq desc limit 1'
+  )
+  return Number(result.rows[0]?.seq ?? 0)
 }
 
 /**
@@ -672,6 +703,7 @@ export async function appendSeedRun(
   const client = await pool.connect()
   try {
     await client.query('begin')
+    await takeLogTurn(client)
     const seqs: number[] = []
     for (const operation of operations) {
       const result = await appendOperationIn(
@@ -726,6 +758,7 @@ export async function clearSeedRecords(
   const client = await pool.connect()
   try {
     await client.query('begin')
+    await takeLogTurn(client)
     const live = await client.query<{
       profile: string
       kind: SeedRecordKind
@@ -3186,6 +3219,7 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
   const client = await pool.connect()
   try {
     await client.query('begin')
+    await takeLogTurn(client)
     const existing = await client.query<{ count: string }>('select count(*) as count from events')
     if (Number(existing.rows[0]?.count ?? 0) > 0) {
       throw new Error(
@@ -3210,26 +3244,17 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
         [record.profile, record.kind, record.id, record.createdAt, record.clearedAt]
       )
     }
+    // One transaction with the events: a worker never sees the messages of the
+    // past without the record of what was sent or suppressed (I3, SE-1).
+    const events = await rebuildIn(client, backup.outboxDelivery)
     await client.query('commit')
+    return events
   } catch (error) {
     await client.query('rollback').catch(() => undefined)
     throw error
   } finally {
     client.release()
   }
-  const events = await rebuild(pool)
-  const client2 = await pool.connect()
-  try {
-    await client2.query('begin')
-    await restoreOutboxDelivery(client2, backup.outboxDelivery)
-    await client2.query('commit')
-  } catch (error) {
-    await client2.query('rollback').catch(() => undefined)
-    throw error
-  } finally {
-    client2.release()
-  }
-  return events
 }
 
 /** The log through one client, in order (I4). */
