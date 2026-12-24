@@ -184,6 +184,7 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 | AC-3 | The GUI can show named presets, such as "Approver". A preset expands to scopes when the grant is made. The engine stores only scopes. Presets have no meaning in the engine. | A9 |
 | AC-4 | A target of a step can claim the tasks of that step. Scopes of the form `step.outcome:<name>` control which outcomes that person can choose. Thus reviewers and approvers can share one step. | A9 |
 | AC-5 | A starter can always read their own instances. A starter can withdraw an instance if the flow allows it. | A4 |
+| AC-6 | An administrator reads who holds which access and where, and an audit log of who changed what, with the state before and after. | A8, I14 |
 
 **Scopes**
 
@@ -251,9 +252,13 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 | VT-4 | Draft contents are private until submission. Activity status is visible, for example "In progress by Sam, last active 2 minutes ago". | A4, A5 |
 | VT-5 | The log supplies the instance timeline. A toggle adds the changes to the flow definition and configuration, in the same order. | A8, I14 |
 | VT-6 | A global change feed shows attributed changes. It can filter by flow and by type. | A8 |
-| VT-7 | A board lists every submission that the reader may see, with its step, holder, age and due time. It filters by flow, step, state and holder, and shows the count and the median time of each step. | A4, A8, I8 |
+| VT-7 | A board lists every submission that the reader may see, with its step, holder, age and due time. Each submission has a number and a subject. The board filters by flow, step, state, holder and time, sorts by each column, and shows the count and the median time of each step. | A4, A8, I8 |
 | VT-8 | People who may read a submission can comment on it and mention each other. A comment is an event: attributed, in order, and never deleted. A mention sends an email. | A5, A8, I8 |
 | VT-9 | A flow shows how it performs over time: how many submissions start and finish, how long each step takes, and which outcomes people choose. The rows behind it export as CSV. | A8, I8 |
+| VT-10 | A search finds requests by number, subject and requester, forms by title, and people for a reader of the directory. It never says that something exists which the reader may not read. | A8, I8 |
+| VT-11 | The product tells a person what concerns them: a task, a return, a mention, an answer to their request. The person chooses the product, the email or both for each kind. | A4, A8, I8 |
+| VT-12 | A person saves a view of the board: filters, columns and an order. They keep it private or share it with a team. | A5, I14 |
+| VT-13 | One action applies to many requests. Each request is authorized, decided and answered on its own. A person can remind the ones that a request waits for. | A1, I1, I8 |
 
 ### 5.11 Developer surface (DX)
 
@@ -520,3 +525,4 @@ This ledger is append-only. The newest entry is last.
 | 2026-12-24 | 5.10 gains VT-8, comments and mentions, and section 6 loses that row. 5.10 gains VT-9, the flow's performance over time. 5.3 gains FM-8, the signature control. | VT-8, VT-9, FM-8 | People asked each other questions outside the submission, so the timeline missed the reason for a decision. A flow owner needs to see where time goes. Many approvals need a signature that names what was signed. |
 | 2026-12-24 | 5.11 gains DX-5, a flow in TypeScript, and DX-6, the test cases of a flow. | DX-5, DX-6, DF-4, DR-1 | A developer who keeps a flow in a repository had no check on a misspelled field key, and no way to show in a pull request that a change keeps the route. |
 | 2026-12-24 | Section 8 gains 8.1: what exists after `0.1.0`, with what is missing. FM-8, ID-7, AS-7, VT-7 to VT-9, DX-5 and DX-6 have no milestone of their own; they go out with the next release. | ID-7, FM-5, FM-6, FM-8, WF-2, AS-7, SE-6, SE-7, DR-2, VT-7 to VT-9, DX-5, DX-6 | The requirements that this ledger gained after `0.1.0` stood in no release plan, so a reader could not see which of them exist. |
+| 2026-12-24 | 5.10 gains VT-10 to VT-13: search, notifications, saved views and bulk actions. VT-7 gains the number, the subject and the order by each column. 5.6 gains AC-6, the read of access and the audit log. | VT-7, VT-10, VT-11, VT-12, VT-13, AC-6 | People who work in the product all day had to open requests one at a time, learned of work by email only, and said six characters of an id to each other. An administrator could not see who may do what. |
