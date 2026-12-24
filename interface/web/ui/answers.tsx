@@ -54,6 +54,8 @@ function dayWords(value: string): string {
 export function AnswerValue(props: {
   readonly control: Control
   readonly value: JsonValue | undefined
+  /** The label of the question: it lists the columns of a table in their order. */
+  readonly label?: string | undefined
   /** The names that the read carries. */
   readonly names?: Readonly<Record<string, string>> | undefined
 }): ReactNode {
@@ -81,7 +83,7 @@ export function AnswerValue(props: {
     case 'signature':
       return <SignatureView value={value} names={names} />
     case 'repeating':
-      return <Rows value={value} />
+      return <Rows value={value} label={props.label ?? ''} />
     default:
       return <span className="tnum">{answerWords(value, control)}</span>
   }
@@ -116,9 +118,10 @@ function LongText({ text }: { readonly text: string }): ReactNode {
 }
 
 /** The rows of a repeating section, with the amount of each and a total under a column of amounts. */
-function Rows({ value }: { readonly value: JsonValue | undefined }): ReactNode {
+function Rows(props: { readonly value: JsonValue | undefined; readonly label: string }): ReactNode {
+  const { value, label } = props
   const rows = filledRows(rowsOf(value))
-  const columns = columnsOf({ key: '', label: '' }, rows)
+  const columns = columnsOf({ key: '', label }, rows)
   const totals = totalsOf(columns, rows)
   if (rows.length === 0) return <span className={css.blank}>Not answered</span>
   const last = columns.length + (totals?.amounts === undefined ? 0 : 1)
@@ -210,7 +213,12 @@ export function Answers(props: {
                 {answer.control === 'repeating' ? labelledColumns(answer).title : answer.label}
               </dt>
               <dd>
-                <AnswerValue control={answer.control} value={answer.value} names={props.names} />
+                <AnswerValue
+                  control={answer.control}
+                  value={answer.value}
+                  label={answer.label}
+                  names={props.names}
+                />
                 {answer.end}
               </dd>
             </div>
