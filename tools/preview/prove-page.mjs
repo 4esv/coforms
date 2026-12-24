@@ -325,6 +325,39 @@ await step('slow network', async () => {
   )
 })
 
+/** The path of the purchase of $62,592: the Vice President reviews only what is over $100,000. */
+async function saysThePath(main) {
+  const executive = main.locator('[data-step=executive_approval]')
+  assert.match(await executive.textContent(), /Not needed: only when Total is over \$100,000/)
+  const line = main.locator('[data-status-line]')
+  if (/Step/.test(await line.textContent())) assert.match(await line.textContent(), /Step 2 of 5: /)
+}
+
+await step('undo from the history', async () => {
+  const page = await open(DESK)
+  await ready(page)
+  await task(page, 'approve')
+  await live(page)
+  const main = product(page)
+  const waiting = async () =>
+    Number((await main.locator('a[href="/inbox"]').first().textContent()).replace(/\D/g, ''))
+  const before = await waiting()
+  await main.locator('[data-outcome=approve]').first().click()
+  await main.locator('[data-decided]').waitFor()
+  assert.equal(await waiting(), before - 1, 'the number follows in the same moment')
+  await main.getByRole('tab', { name: 'Activity' }).click()
+  await main.locator('[data-undo-action]').first().click()
+  await main.locator('[data-undo-reason]').fill('The quotation is out of date')
+  await main.getByRole('dialog').getByRole('button', { name: /^Undo/ }).click()
+  await main
+    .locator('[data-news]', { hasText: 'Your decision was undone. This is waiting on you again.' })
+    .waitFor()
+  assert.equal(await main.locator('[data-toast-id]').count(), 0, 'nothing covers the page')
+  await until('the request is back', async () => (await waiting()) === before)
+  await settled(page)
+  await shot(page, 'desk-undone')
+})
+
 await step('approve', async () => {
   const page = await open(DESK)
   await ready(page)
@@ -332,6 +365,11 @@ await step('approve', async () => {
   assert.match(await who(page).textContent(), /Diane Kaplan/)
   await shot(page, 'desk-approve')
   const main = product(page)
+  await saysThePath(main)
+  // One number of comments: the row of the list and the tab of the request.
+  const [row] = (await ask(page, '/instances?q=24%20student%20workstations&limit=1')).items
+  const tab = await main.getByRole('tab', { name: /^Comments/ }).textContent()
+  assert.equal(Number(tab.replace(/\D/g, '')), row.comments)
   await main
     .locator('[data-print-pdf]')
     .first()
@@ -733,6 +771,10 @@ for (const colorScheme of ['light', 'dark']) {
     await shot(page, `phone-${colorScheme}-tasks`)
     await task(page, 'approve')
     await shot(page, `phone-${colorScheme}-approve`)
+    await product(page).getByRole('tab', { name: 'Steps' }).click()
+    await saysThePath(product(page))
+    await shot(page, `phone-${colorScheme}-steps`)
+    await product(page).getByRole('tab', { name: 'Request' }).click()
     await product(page).locator('[data-outcome=approve]').first().click()
     await page.waitForTimeout(1_800)
     await shot(page, `phone-${colorScheme}-approved`)
