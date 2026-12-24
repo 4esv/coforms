@@ -14,6 +14,9 @@
 /** The name under which the session storage holds the key (I11, ADR 0007). */
 export const SESSION_KEY_NAME = 'coforms.session.key'
 
+/** The name under which the session storage holds whose key it is (I11). */
+const OWNER_NAME = 'coforms.session.person'
+
 /** The sync state of a held draft (I15). */
 export type SyncState = 'saved' | 'synced'
 
@@ -174,14 +177,36 @@ async function open(key: CryptoKey, sealed: string): Promise<string | undefined>
   }
 }
 
-/** Open the local store over a storage and a secret store. */
+/** The place of this session's queue. Another tab has another key, so it could neither read nor keep this one. */
+async function queueKeyOf(secrets: SecretStore): Promise<string> {
+  const raw = new TextEncoder().encode(secrets.get(SESSION_KEY_NAME) ?? '')
+  const digest = new Uint8Array(await subtle().digest('SHA-256', raw as BufferSource))
+  return `${QUEUE_KEY}:${toBase64(digest.slice(0, 9))}`
+}
+
+/**
+ * Open the local store over a storage and a secret store. A store that belongs
+ * to another person is destroyed first (I11): a session can end and another
+ * person can sign in within the same tab, and their page must neither show the
+ * drafts of the first nor send the operations that wait.
+ */
 export async function openLocal(options: {
   readonly storage: KeyValueStore | Map<string, string>
   readonly secrets: SecretStore | Map<string, string>
+  readonly person?: string
 }): Promise<LocalStore> {
   const storage = options.storage instanceof Map ? memoryStore(options.storage) : options.storage
   const secrets = options.secrets instanceof Map ? memorySecrets(options.secrets) : options.secrets
+  if (options.person !== undefined) {
+    const owner = secrets.get(OWNER_NAME) ?? ''
+    if (owner !== '' && owner !== options.person) {
+      secrets.delete(SESSION_KEY_NAME)
+      await storage.clear()
+    }
+    secrets.set(OWNER_NAME, options.person)
+  }
   const key = await sessionKey(secrets)
+  const queueKey = await queueKeyOf(secrets)
 
   // The queue is read, changed and written as one step (I15): one mutation
   // at a time, so an enqueue during a flush never overwrites the other.
@@ -193,7 +218,7 @@ export async function openLocal(options: {
   }
 
   const readQueue = async (): Promise<QueuedOperation[]> => {
-    const raw = await storage.get(QUEUE_KEY)
+    const raw = await storage.get(queueKey)
     if (raw === undefined) return []
     const text = await open(key, raw)
     if (text === undefined) return []
@@ -205,8 +230,8 @@ export async function openLocal(options: {
     }
   }
   const writeQueue = async (queue: readonly QueuedOperation[]): Promise<void> => {
-    if (queue.length === 0) await storage.delete(QUEUE_KEY)
-    else await storage.set(QUEUE_KEY, await seal(key, JSON.stringify(queue)))
+    if (queue.length === 0) await storage.delete(queueKey)
+    else await storage.set(queueKey, await seal(key, JSON.stringify(queue)))
   }
 
   const readDraft: LocalStore['readDraft'] = async (id) => {
@@ -276,6 +301,7 @@ export async function openLocal(options: {
     },
     destroy: async () => {
       secrets.delete(SESSION_KEY_NAME)
+      secrets.delete(OWNER_NAME)
       await storage.clear()
     },
   }

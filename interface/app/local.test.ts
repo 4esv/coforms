@@ -17,6 +17,7 @@ type Local = {
   openLocal: (options: {
     storage: Map<string, string>
     secrets: Map<string, string>
+    person?: string
     now?: () => number
   }) => Promise<{
     saveDraft: (
@@ -144,6 +145,37 @@ test('#262 I11 destroy removes the key and every ciphertext, so nothing is recov
   const after = await openLocal({ storage, secrets })
   expect(await after.readDraft('inst-1')).toBeUndefined()
   expect(await after.pending()).toEqual([])
+})
+
+test('I11 another person in the same tab reads no draft and sends no operation of the one before', async () => {
+  const { openLocal } = await local()
+  const storage = new Map<string, string>()
+  const secrets = new Map<string, string>()
+  const ana = await openLocal({ storage, secrets, person: 'ana' })
+  await ana.saveDraft('inst-1', { summary: 'secret' }, 'saved', 1)
+  await ana.rememberDraft('trip', 'inst-1')
+  await ana.enqueue({ id: 'op-1', type: 'instance.submitted@1' })
+  // The same person after a refresh keeps everything (I15).
+  const again = await openLocal({ storage, secrets, person: 'ana' })
+  expect((await again.readDraft('inst-1'))?.values).toEqual({ summary: 'secret' })
+  expect((await again.pending()).length).toBe(1)
+  // Ana's session ended without a sign-out, and Lee signed in.
+  const lee = await openLocal({ storage, secrets, person: 'lee' })
+  expect(await lee.draftOf('trip')).toBeUndefined()
+  expect(await lee.readDraft('inst-1')).toBeUndefined()
+  expect(await lee.pending()).toEqual([])
+  expect(storage.size).toBe(0)
+})
+
+test('I15 two tabs keep a queue each', async () => {
+  const { openLocal } = await local()
+  const storage = new Map<string, string>()
+  const one = await openLocal({ storage, secrets: new Map(), person: 'ana' })
+  const two = await openLocal({ storage, secrets: new Map(), person: 'ana' })
+  await one.enqueue({ id: 'op-1', type: 'draft.edited@1' })
+  await two.enqueue({ id: 'op-2', type: 'draft.edited@1' })
+  expect((await one.pending()).map((operation) => operation.id)).toEqual(['op-1'])
+  expect((await two.pending()).map((operation) => operation.id)).toEqual(['op-2'])
 })
 
 test('RT-4: a browser that refuses IndexedDB keeps the drafts in memory', async () => {

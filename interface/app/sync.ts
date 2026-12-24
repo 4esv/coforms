@@ -37,11 +37,28 @@ export interface Sync {
   readonly destroy: () => Promise<void>
 }
 
-/** Open the store, follow the connection and arm the idle timeout. */
-export async function openSync(): Promise<Sync> {
+/** Forget the reads that the service worker kept and the unsent edits of the builder (I11). */
+async function forgetReads(): Promise<void> {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('coforms.builder.')) localStorage.removeItem(key)
+    }
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name)
+      for (const request of await cache.keys()) {
+        if (new URL(request.url).pathname.startsWith('/api/')) await cache.delete(request)
+      }
+    }
+  } catch {
+    // A sandboxed frame and a plain http address have no such storage.
+  }
+}
+
+/** Open the store of one person, follow the connection and arm the idle timeout. */
+export async function openSync(person: string): Promise<Sync> {
   let store: LocalStore | undefined
   try {
-    store = await openLocal({ storage: indexedDbStore(), secrets: sessionSecrets() })
+    store = await openLocal({ storage: indexedDbStore(), secrets: sessionSecrets(), person })
     // The first read opens the database, which a private window may refuse.
     await store.pending()
   } catch {
@@ -90,6 +107,7 @@ export async function openSync(): Promise<Sync> {
   }
   const destroy = async (): Promise<void> => {
     await store?.destroy()
+    await forgetReads()
   }
   window.addEventListener('online', () => void flush())
   let idle: ReturnType<typeof setTimeout> | undefined

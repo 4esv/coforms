@@ -215,7 +215,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
     return { ...known, ...read }
   }
 
-  const sync = await openSync()
+  const sync = await openSync(actor)
   const signOut = async (): Promise<void> => {
     // The local copy goes first (I11): a shared computer keeps nothing.
     await sync.destroy()
