@@ -120,7 +120,9 @@ export function wayOf(model: BuilderModel, index: number, outcome: string): Way 
   const next = model.steps[index + 1]?.key
   const way: Transition | undefined = step?.transitions[outcome]
   if (way?.end !== undefined) return { kind: 'end', result: way.end }
-  if (way?.to === undefined || way.to === next) return { kind: 'next', to: next }
+  // A step that is named is entered whatever its condition says; the next one can be skipped.
+  const sure = model.steps[index + 1]?.skipWhen === undefined
+  if (way?.to === undefined || (way.to === next && sure)) return { kind: 'next', to: next }
   const at = model.steps.findIndex((entry) => entry.key === way.to)
   if (at === -1) return { kind: 'lost', to: way.to }
   return { kind: at < index ? 'back' : 'forward', to: way.to }

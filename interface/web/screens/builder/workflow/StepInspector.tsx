@@ -554,8 +554,16 @@ function Outcomes(props: PartProps): ReactNode {
       options: [
         {
           value: 'next',
-          label: next === undefined ? 'Request is completed' : `Next: ${stepName(next)}`,
+          label:
+            next === undefined
+              ? 'Request is completed'
+              : next.skipWhen === undefined
+                ? `Next: ${stepName(next)}`
+                : 'Next step that applies',
         },
+        ...(next?.skipWhen === undefined
+          ? []
+          : [{ value: `step:${next.key}`, label: `${name(next)}, never skipped` }]),
         ...model.steps
           .slice(index + 2)
           .map((entry) => ({ value: `step:${entry.key}`, label: name(entry) })),
