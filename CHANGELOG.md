@@ -30,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - A Home page: what needs you now, what you started with one small sheet per step, and your drafts. A form names its steps and who they are for before you fill it in, and the button that sends it names the next step (#290, VT-1, VT-2, S06, A4).
-- A demo server shows a "Demo" strip on every page and a switch that makes you another person on the page you are on (#290, ID-7).
+- A demo server marks the header with "Demo", and your name there is the switch that makes you another person on the page you are on (#290, ID-7).
 - Two people shape one form together: the builder shows the flow as a row of step sheets over the form of the chosen step, edits save by themselves, another person's edits appear at once with their name, and a place both changed differently shows both values and a choice (#294, DF-3, S03, A1, A4).
 - The builder shows where each person is: their avatar leads to them, the field or step they are in carries their name, and wide screens show their pointer. The realtime protocol gains the ephemeral `pointer` message in version 1 (#294, RT-2, I8, DX-2).
 - Undo and redo of one's own edits in the builder, and edits made without a connection that stay on the device and merge in later (#294, DF-3, I15).
@@ -47,6 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - In the demo organization a rejection ends the submission where it is made, and finance can ask the director about a small purchase (S18, DE-4).
 - A timeline entry names the outcome of a completion or a decision (#293, VT-5).
 - A condition can be written in TypeScript (#296, FM-5): a `{ "ts": "data.credits > 2" }` node stands wherever a condition does, in a step's skip condition or a rule and inside `and`, `or` and `not`, with an optional `label` for people. It runs in a sandbox without a clock, a network or any part of the server, with counted limits on work, memory and stack. A push refuses a syntax error with the rule, line and column, and so does `coforms flow validate`; a rule that gives no answer refuses the submission and is named.
+- Deciding takes one press: a person who may act on a step sees its outcomes at once, in a bar that stays in reach on a phone, and the page claims the task and records the decision. What came of it, Undo and the next task that waits for them stand in the same place afterwards (#290, AS-2, S09, S16, VT-1).
+- A submission that has ended keeps its answers on its page and in its PDF (#290, FM-7, FM-3, OU-1).
 
 ### Changed
 
@@ -57,6 +59,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A page whose live connection dropped returns to live when the server answers again, without a reload (#294, RT-1).
 - `coforms instance start` gives a submission a random id instead of a time-ordered one, so its short number differs from the others of the same hour (#292, DX-3).
 - `coforms worker` waits for the migrations of the store before it starts (#291, DE-3).
+- A finished step is one line that opens, and says of its due time only that it was late. Each comment stands once, on the sheet of its step. Release, reassign, withdraw, cancel and send back are dialogs behind a menu or a button (#290, VT-2, VT-3, WF-3, WF-4, WF-5).
+- The status of a submission reads as a sentence, "Waiting for Owen Trask or you.", dates are short and in the reader's own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).
+- A refusal names a field by its label and takes the person to it (#290, FM-4).
 
 ### Fixed
 
@@ -69,6 +74,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A visitor of a demo cannot have it mail a real address or fill the disk of its host (#291, ID-7).
 - A submit no longer fails when a group is deleted at the same moment (#252, I10).
 - The server reads only the new events of the log for a request, in place of the whole log: at 5,000 submissions a page of one submission takes about a quarter of the time (#226, I4).
+- A select no longer sends its first option as an answer that nobody chose, a row of a repeating section can be typed as plain words, and a draft with such rows opens again with them (#290, FM-1, FM-7, RT-4).
+- What a person typed in the open step stays when a change made elsewhere repaints the page (#290, RT-1, RT-3, A4).
 - The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
 - A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
