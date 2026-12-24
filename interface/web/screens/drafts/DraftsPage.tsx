@@ -286,7 +286,7 @@ function Returned(props: { readonly row: Submission; readonly title: string }): 
         </span>
         {step?.comment === undefined ? null : <p className={css.ask}>{step.comment}</p>}
       </div>
-      <Button label="Make changes" size="sm" href={to.draft(row.id)} />
+      <Button label="Change and submit again" size="sm" href={to.draft(row.id)} />
     </li>
   )
 }
