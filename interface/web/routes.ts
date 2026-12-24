@@ -12,8 +12,9 @@ export const ROUTES: readonly Route[] = [
   { path: '/requests/new/:form', load: () => import('./screens/new-request/NewRequestPage.js') },
   { path: '/requests/:id', load: () => import('./screens/request/RequestPage.js') },
 
+  { path: '/inbox', load: () => import('./screens/inbox/InboxPage.js') },
+
   // Built by the other lanes. Until then the page says where the classic one is.
-  { path: '/inbox', load: later },
   { path: '/drafts', load: () => import('./screens/drafts/DraftsPage.js') },
   { path: '/drafts/:id', load: () => import('./screens/new-request/DraftPage.js') },
   { path: '/drafts/:id/review', load: () => import('./screens/new-request/ReviewPage.js') },
@@ -28,7 +29,7 @@ export const ROUTES: readonly Route[] = [
   { path: '/forms/:form/versions', load: () => import('./screens/builder/frame/BuilderPage.js') },
   { path: '/reports', load: later },
   { path: '/reports/:form', load: later },
-  { path: '/notifications', load: later },
+  { path: '/notifications', load: () => import('./screens/notifications/NotificationsPage.js') },
   { path: '/search', load: later },
   { path: '/people', load: () => import('./screens/people/PeoplePage.js') },
   { path: '/people/:id', load: () => import('./screens/people/PersonPage.js') },
