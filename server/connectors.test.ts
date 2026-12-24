@@ -1,10 +1,11 @@
+import { createHmac } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { parseConnector } from '../engine/connector.js'
+import { callEntries, parseConnector } from '../engine/connector.js'
 import { defaultConfig, loadConfig, writeConfig } from './config.js'
 import { callConnector } from './connectors.js'
 
@@ -147,4 +148,95 @@ test('#84 SE-6 the secrets come from the file or the environment and survive a r
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+// ADR 0023: the two shapes that people ask for first are connectors like any
+// other. A webhook adds a signature; a chat webhook keeps its address secret.
+
+test('SE-6 a signing key signs the body, and a changed body no longer matches', async () => {
+  received.length = 0
+  const secrets = { sis: { signingKey: 'k-1', origin } }
+  expect(await call('enroll', secrets, 'sis')).toBe('sent')
+  const [request] = received
+  const header = String(request?.headers['x-coforms-signature'])
+  const [, seconds, mac] = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header) ?? []
+  const expected = (body: string) =>
+    createHmac('sha256', 'k-1').update(`${seconds}.${body}`).digest('hex')
+  expect(mac).toBe(expected(request?.body ?? ''))
+  expect(mac).not.toBe(expected('{"student":"s-2"}'))
+  expect(Math.abs(Date.now() / 1000 - Number(seconds))).toBeLessThan(60)
+  expect(request?.headers.authorization).toBeUndefined()
+})
+
+test('SE-6 a chat webhook keeps the secret part of its address in the installation', async () => {
+  received.length = 0
+  const chat = parseConnector('chat', {
+    kind: 'http',
+    purpose: 'Tells the team',
+    url: origin,
+    secret: 'chat',
+    operations: [{ name: 'message', method: 'POST', path: '/', params: ['text'] }],
+  })
+  expect(JSON.stringify(chat)).not.toContain('T0/B0')
+  const [entry] = callEntries(
+    {
+      key: 'approval',
+      targets: [],
+      calls: [
+        {
+          operation: 'chat.message',
+          params: {
+            text: {
+              cat: [
+                { var: 'destination' },
+                ' (',
+                { var: 'note' },
+                ') No. ',
+                { var: 'context.number' },
+                ': ',
+                { var: 'context.outcome' },
+                ' ',
+                { var: 'context.link' },
+              ],
+            },
+          },
+        },
+      ],
+    },
+    {
+      instanceId: 'travel-0042',
+      form: 'travel-request',
+      values: { destination: 'Lyon' },
+      user: 'ana',
+      outcome: 'approve',
+    }
+  )
+  const outcome = await callConnector(
+    new Map([['chat', chat]]),
+    { chat: { origin, path: '/services/T0/B0/x' } },
+    {
+      name: 'connector:chat.message',
+      params: entry?.payload.params as Record<string, unknown>,
+      idempotencyKey: 'op-2:0',
+      publicUrl: 'https://forms.example.edu/',
+    }
+  )
+  expect(outcome).toBe('sent')
+  expect(received[0]?.url).toBe('/services/T0/B0/x')
+  // The note that nobody wrote leaves its place empty.
+  expect(JSON.parse(received[0]?.body ?? '')).toEqual({
+    text: 'Lyon () No. 0042: approve https://forms.example.edu/?flow=travel-request&instance=travel-0042',
+  })
+})
+
+test('SE-6 an HTTP secret names an origin and something to keep', () => {
+  const config = (secret: unknown) => () =>
+    loadConfig(new Map([['--config', ['/nowhere/coforms.toml']]]), {
+      COFORMS_CONNECTOR_SECRETS: JSON.stringify({ hook: secret }),
+    }).connectorSecrets
+  expect(config({ origin, signingKey: 'k' })()).toEqual({ hook: { origin, signingKey: 'k' } })
+  expect(config({ origin })).toThrow('connectorSecrets.hook')
+  expect(config({ origin, path: 'no-slash-s3cret' })).toThrow(
+    expect.objectContaining({ message: expect.not.stringContaining('s3cret') })
+  )
 })

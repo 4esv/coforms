@@ -43,7 +43,7 @@ export function whoIs(id: string, names: FeedNames): string {
 
 /** Who did it, when a person did: the worker and the directory act for nobody. */
 export function doerOf(entry: TimelineEntry): string | undefined {
-  if (/^(identity|timer|connector)\./.test(entry.type)) return undefined
+  if (/^(identity|timer)\.|^connector\.called/.test(entry.type)) return undefined
   return entry.actor?.startsWith('system:') === true ? undefined : entry.actor
 }
 
@@ -107,6 +107,8 @@ export function sentenceOf(entry: TimelineEntry, given: FeedNames): readonly Par
         : ['A reminder went out for ', one, at]
     case 'connector.called@1':
       return [`${humanize(entry.call?.operation ?? 'A connector')} ran for `, one]
+    case 'connector.retried@1':
+      return ['sent a call to another system again for ', one]
     case 'config.definition.changed@1':
       return ['changed the ', form, ' form']
     case 'config.definition.published@1':

@@ -426,7 +426,12 @@ export function submitInstance(
   const outbox = [
     ...(assignees === undefined ? [] : assignmentEmails(assignees)),
     ...(routed?.alert === undefined ? [] : [routed.alert]),
-    ...callEntries(request, { instanceId: instance.instanceId, values: merged, user: actor }),
+    ...callEntries(request, {
+      instanceId: instance.instanceId,
+      values: merged,
+      user: actor,
+      ...(instance.flow === undefined ? {} : { form: instance.flow }),
+    }),
   ]
   const operation =
     outbox.length === 0

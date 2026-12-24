@@ -5,6 +5,7 @@
 // message and an error message can all hold a secret, so none of them leaves
 // this module.
 
+import { createHmac } from 'node:crypto'
 import type { Pool } from 'pg'
 import {
   CONNECTOR_CHANGE_TYPE,
@@ -12,6 +13,7 @@ import {
   connectorsOf,
   type HttpConnector,
   type HttpOperation,
+  PAGE_PREFIX,
   parseCallName,
   type SqlConnector,
   type SqlOperation,
@@ -31,6 +33,8 @@ export type ConnectorRequest = {
   readonly params: Readonly<Record<string, unknown>>
   /** The same for every attempt of one side effect (SE-6, I3). */
   readonly idempotencyKey: string
+  /** Where this installation stands, for the links that a call sends. */
+  readonly publicUrl?: string
 }
 
 /** What a caller hands on from the configuration: the secrets, and where a call may go (ADR 0024). */
@@ -107,6 +111,8 @@ async function callHttp(
   egress: Egress
 ): Promise<string> {
   const headers = new Headers({ 'idempotency-key': request.idempotencyKey })
+  let base = connector.url
+  let signingKey: string | undefined
   if (connector.secret !== undefined) {
     const secret = secrets[connector.secret]
     if (secret === undefined) return 'the secret is not configured'
@@ -117,10 +123,13 @@ async function callHttp(
       return 'the secret is not for this destination'
     }
     try {
-      headers.set('authorization', secret.authorization)
+      if (secret.authorization !== undefined) headers.set('authorization', secret.authorization)
     } catch {
       return 'the secret is not a header value'
     }
+    // A chat webhook's address is its secret: the log holds only its origin.
+    if (secret.path !== undefined) base = `${base}${secret.path}`
+    signingKey = secret.signingKey
   }
   // The installation chose the origin of a secret itself, so it may be inside.
   const url = new URL(connector.url)
@@ -131,18 +140,51 @@ async function callHttp(
           ...egress,
           privateHosts: [...egress.privateHosts, url.hostname.replace(/^\[|\]$/g, '')],
         }
-  return send(connector, operation, headers, request.params, answer, trusted)
+  const path = base !== connector.url && operation.path === '/' ? '' : operation.path
+  return send(
+    new URL(`${base}${path}`),
+    operation,
+    { headers, ...(signingKey === undefined ? {} : { signingKey }) },
+    withLinks(request.params, request.publicUrl),
+    answer,
+    trusted
+  )
+}
+
+/** The parameters with the public address in the links that the engine wrote. */
+function withLinks(
+  params: Readonly<Record<string, unknown>>,
+  publicUrl: string | undefined
+): Readonly<Record<string, unknown>> {
+  if (publicUrl === undefined) return params
+  const page = `${publicUrl.replace(/\/+$/, '')}/?`
+  return Object.fromEntries(
+    Object.entries(params).map(([name, value]) => [
+      name,
+      typeof value === 'string' ? value.replaceAll(PAGE_PREFIX, page) : value,
+    ])
+  )
+}
+
+/**
+ * The signature of a request (ADR 0023): `t` is the time in seconds and `v1`
+ * the HMAC-SHA-256 of `<t>.<body>` in hex, so a receiver can also refuse an
+ * old request that somebody sends again.
+ */
+export function signatureOf(key: string, body: string, seconds: number): string {
+  const mac = createHmac('sha256', key).update(`${seconds}.${body}`).digest('hex')
+  return `t=${seconds},v1=${mac}`
 }
 
 async function send(
-  connector: HttpConnector,
+  url: URL,
   operation: HttpOperation,
-  headers: Headers,
+  secured: { readonly headers: Headers; readonly signingKey?: string },
   params: Readonly<Record<string, unknown>>,
   answer: ((data: JsonValue) => void) | undefined,
   egress: Egress
 ): Promise<string> {
-  const url = new URL(`${connector.url}${operation.path}`)
+  const { headers, signingKey } = secured
   let body: string | undefined
   if (operation.method === 'GET' || operation.method === 'DELETE') {
     for (const [key, value] of Object.entries(params)) {
@@ -151,6 +193,14 @@ async function send(
   } else {
     headers.set('content-type', 'application/json')
     body = JSON.stringify(params)
+  }
+  if (signingKey !== undefined) {
+    // A request without a body signs its path and query.
+    const seconds = Math.floor(Date.now() / 1000)
+    headers.set(
+      'x-coforms-signature',
+      signatureOf(signingKey, body ?? `${url.pathname}${url.search}`, seconds)
+    )
   }
   try {
     // A redirect could carry the request, and its secret, to another place, so

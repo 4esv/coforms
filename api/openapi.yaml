@@ -1226,6 +1226,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/{instanceId}/calls:
+    get:
+      operationId: readInstanceCalls
+      summary: Read what an instance sent to other systems
+      description: >-
+        The connector calls that the completed steps of the instance caused
+        (SE-6, SE-7), with the status the worker recorded, the attempts and the
+        last error. A call of an undone action that never ran is left out (A2).
+        The read authorizes the instance with `mayRead` (I8).
+      parameters:
+        - name: instanceId
+          in: path
+          required: true
+          description: The id of the instance (DX-1, #187).
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The calls of the instance, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InstanceCall'
+        '403':
+          description: The actor may not read the instance (I8)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The log holds no such instance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/instances/{instanceId}/calls/{callId}/retry:
+    post:
+      operationId: retryInstanceCall
+      summary: Send a failed call again
+      description: >-
+        Queue a call that failed once more, with the same idempotency key (I3)
+        and its attempts counted from zero. It requires `task.reassign` on the
+        flow, `org.connectors` or `org.grants`, and the log records
+        `connector.retried@1` with the actor (I14). A call that arrived cannot
+        be sent again.
+      parameters:
+        - name: instanceId
+          in: path
+          required: true
+          description: The id of the instance (DX-1, #187).
+          schema:
+            type: string
+        - name: callId
+          in: path
+          required: true
+          description: The id of the call, as the calls read lists it.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The call, queued again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstanceCall'
+        '403':
+          description: The actor may not send it again (I8)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The instance has no such failed call
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/connectors:
+    get:
+      operationId: listConnectors
+      summary: List the connectors
+      description: >-
+        Every configured connector (SE-6, SE-7) with its operations and the
+        parameters each one takes. A principal with `org.connectors` on `org`
+        also reads the definition, whether the installation holds the secret it
+        names, and the last calls. A principal with `flow.build` on any flow
+        reads the names, to choose one in the builder. No answer holds a
+        secret (ADR 0015).
+      responses:
+        '200':
+          description: The connectors by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Connection'
+        '403':
+          description: The actor holds neither org.connectors nor flow.build (I8)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/connectors/{connector}/operations/{operation}/try:
+    post:
+      operationId: tryConnector
+      summary: Run one read and show its answer
+      description: >-
+        Run a `read` operation now and answer what the other system said, for a
+        principal with `org.connectors` on `org`. An operation that writes is
+        refused (400). The log records the call with its outcome and never the
+        answer (I13).
+      parameters:
+        - name: connector
+          in: path
+          required: true
+          description: The connector name.
+          schema:
+            type: string
+        - name: operation
+          in: path
+          required: true
+          description: The operation name.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorTryRequest'
+      responses:
+        '200':
+          description: The outcome, and the answer when the read worked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorTryAnswer'
+        '400':
+          description: The operation is not configured, or it writes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The actor lacks org.connectors (I8)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/timeline:
     get:
       operationId: readTimeline
@@ -2520,6 +2672,10 @@ components:
         kind:
           type: string
           enum: [http]
+        purpose:
+          type: string
+          maxLength: 200
+          description: What the connector is for, in the words of the administrator.
         url:
           type: string
           description: An http or https URL with no user, password, query or fragment.
@@ -2547,6 +2703,11 @@ components:
                 enum: [GET, POST, PUT, PATCH, DELETE]
               path:
                 type: string
+              params:
+                type: array
+                description: The names of the parameters it takes, for whoever maps a form to them.
+                items:
+                  type: string
               timeoutMs:
                 type: integer
                 minimum: 1
@@ -2560,6 +2721,10 @@ components:
         kind:
           type: string
           enum: [sql]
+        purpose:
+          type: string
+          maxLength: 200
+          description: What the connector is for, in the words of the administrator.
         dialect:
           type: string
           enum: [postgres, sqlserver]
@@ -3361,6 +3526,116 @@ components:
           description: >-
             What the call resulted in, an outcome and never a response body
             (I13).
+    InstanceCall:
+      type: object
+      description: One call to another system that an instance caused (SE-6).
+      required: [id, operation, status, attempts, createdAt]
+      properties:
+        id:
+          type: string
+          description: The id of the outbox row, which is the idempotency key (I3).
+        operation:
+          type: string
+          description: The operation, as `connector.operation`.
+        step:
+          type: string
+          description: The step whose completion caused the call.
+        status:
+          type: string
+          enum: [queued, sending, sent, failed, suppressed]
+          description: What the worker recorded. A failed call is tried again until five attempts.
+        attempts:
+          type: integer
+        lastError:
+          type: string
+          description: Why the last attempt failed, never a body or a secret.
+        createdAt:
+          type: integer
+          description: When the step completed, in milliseconds since the epoch.
+        sentAt:
+          type: integer
+          description: When the call arrived, in milliseconds since the epoch.
+    ConnectorChoice:
+      type: object
+      description: One operation as a builder chooses it.
+      required: [name, access, parameters]
+      properties:
+        name:
+          type: string
+        access:
+          type: string
+          enum: [read, write]
+        parameters:
+          type: array
+          description: The parameters that the operation names; empty when it names none.
+          items:
+            type: string
+    ConnectorCall:
+      type: object
+      description: One recorded call of a connector (I13).
+      required: [operation, at, outcome]
+      properties:
+        operation:
+          type: string
+        at:
+          type: integer
+          description: Milliseconds since the epoch.
+        outcome:
+          type: string
+          description: '`sent`, or why the call did not arrive.'
+        instanceId:
+          type: string
+          description: The submission that caused it, when one did.
+        flow:
+          type: string
+          description: The flow of that submission.
+    Connection:
+      type: object
+      description: >-
+        One connector. The definition, the state of its secret and the last
+        calls are present only for a reader with `org.connectors`.
+      required: [name, kind, operations]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [http, sql]
+        purpose:
+          type: string
+          description: What the connector is for, in the words of the administrator.
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectorChoice'
+        definition:
+          $ref: '#/components/schemas/ConnectorDefinition'
+        secretReady:
+          type: boolean
+          description: >-
+            Whether the installation holds the secret that the definition names;
+            true when it names none.
+        calls:
+          type: array
+          description: The last ten calls, newest first.
+          items:
+            $ref: '#/components/schemas/ConnectorCall'
+    ConnectorTryRequest:
+      type: object
+      description: The parameters of a try. `user` is the signed-in person unless it is given.
+      properties:
+        params:
+          type: object
+          additionalProperties: true
+    ConnectorTryAnswer:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          description: '`sent` when the read worked, or why it did not.'
+        answer:
+          description: What the read answered, as JSON.
     MailRow:
       type: object
       description: One message of an instance with its delivery status (SE-1).

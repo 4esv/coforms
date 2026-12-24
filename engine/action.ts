@@ -391,6 +391,7 @@ export function closeStep(
           values: merged,
           user: actor,
           outcome,
+          form: context.flow,
         })),
   ]
   const operation =
