@@ -5,13 +5,13 @@ import { Avatar } from '@astryxdesign/core/Avatar'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
-import { useToast } from '@astryxdesign/core/Toast'
 import { Tokenizer } from '@astryxdesign/core/Tokenizer'
 import { createStaticSource, Typeahead } from '@astryxdesign/core/Typeahead'
 import { type ComponentProps, type ReactNode, useMemo } from 'react'
 import { type Directory, type Principal, principalOf } from '../../data/access.js'
 import { to } from '../../lib/addresses.js'
 import type { Problem } from '../../lib/errors.js'
+import { useToast } from '../../lib/toast.js'
 import { type ViewTab, ViewTabs } from '../../ui/filters.js'
 import { GroupIcon, PeopleIcon } from '../../ui/icons.js'
 import { Page, type PageAct, PageHeader } from '../../ui/page.js'
@@ -264,7 +264,6 @@ export function useDone(): (
       ...(undo === undefined
         ? {}
         : {
-            autoHideDuration: 10_000,
             endContent: (
               <Button
                 label="Undo"

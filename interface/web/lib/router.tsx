@@ -42,6 +42,8 @@ const subscribe = (listener: () => void): (() => void) => {
     if (listeners.size === 0) window.removeEventListener('popstate', announce)
   }
 }
+/** Hear every change of the address, for what lives longer than a screen. */
+export const onMove = (listener: () => void): (() => void) => subscribe(listener)
 const here = (): string => window.location.pathname + window.location.search
 
 /** Go to a page. An address that the server answers itself loads as a document. */

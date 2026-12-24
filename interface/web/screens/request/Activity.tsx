@@ -5,7 +5,6 @@
 import { Button } from '@astryxdesign/core/Button'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TextArea } from '@astryxdesign/core/TextArea'
-import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useState } from 'react'
 import {
   type InstanceView,
@@ -18,6 +17,7 @@ import { problemOf } from '../../lib/errors.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { invalidate } from '../../lib/query.js'
 import { usePeople, useSession } from '../../lib/session.js'
+import { useToast } from '../../lib/toast.js'
 import { count, humanize, refuses, returns, type Tone } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { MailIcon } from '../../ui/icons.js'

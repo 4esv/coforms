@@ -5,8 +5,8 @@
 
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { useToast } from '@astryxdesign/core/Toast'
 import type { ReactNode } from 'react'
+import { useToast } from '../lib/toast.js'
 import css from './code.module.css'
 import { CopyIcon } from './icons.js'
 

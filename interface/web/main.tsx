@@ -32,6 +32,7 @@ import { SignInPage } from './screens/sign-in/SignInPage.js'
 import { useThemeChoice } from './shell/AccountMenu.js'
 import { Shell } from './shell/Shell.js'
 import { coformsTheme } from './theme/built/coforms.js'
+import { usePhone } from './ui/phone.js'
 import './styles.css'
 
 const screens = new Map<string, ComponentType<ScreenProps>>()
@@ -71,9 +72,17 @@ class Fence extends Component<{ readonly children: ReactNode }, { readonly error
   }
 }
 
+/**
+ * Where a line about an act stands: beside the primary button, never over it. On a
+ * desktop that button is at the end of the page or at its top, on a phone at the thumb.
+ */
+const BESIDE = { position: 'bottomStart', maxVisible: 2, inset: { bottom: 72 } } as const
+const ABOVE = { position: 'topStart', maxVisible: 1, inset: { top: 56 } } as const
+
 function App(): ReactNode {
   const [theme] = useThemeChoice()
   const path = usePath()
+  const phone = usePhone()
   // The start page is a choice of the person (Preferences); a change of the dates draws all again.
   const [start] = usePref('start', '/inbox')
   useDateChoice()
@@ -87,7 +96,7 @@ function App(): ReactNode {
   return (
     <Theme theme={coformsTheme} mode={theme}>
       <LinkProvider component={RouterLink}>
-        <LayerProvider>
+        <LayerProvider toast={phone ? ABOVE : BESIDE}>
           {path === '/sign-in' ? (
             <SignInPage />
           ) : path === '/signed-out' ? (

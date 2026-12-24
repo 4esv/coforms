@@ -4,12 +4,12 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
-import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { to } from '../../lib/addresses.js'
 import { useOnline } from '../../lib/live.js'
 import { navigate } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
+import { useToast } from '../../lib/toast.js'
 import { exactTime, STATUS, shortDate } from '../../lib/words.js'
 import { ActionDialog, SideSheet } from '../../ui/dialogs.js'
 import {

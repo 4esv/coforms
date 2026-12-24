@@ -6,7 +6,6 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useState } from 'react'
 import {
   createView,
@@ -21,6 +20,7 @@ import { differs, keptOf } from '../../data/views.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
 import { invalidate, useQuery } from '../../lib/query.js'
 import { useSession } from '../../lib/session.js'
+import { useToast } from '../../lib/toast.js'
 import { humanize } from '../../lib/words.js'
 import { ActionDialog, Confirm } from '../../ui/dialogs.js'
 import type { TableSettings } from '../../ui/table.js'
