@@ -583,6 +583,16 @@ export const coformsTheme = {
         "padding": "var(--spacing-3)"
       }
     },
+    "popover": {
+      "base": {
+        "boxShadow": "var(--shadow-med)"
+      }
+    },
+    "dropdown-menu": {
+      "base": {
+        "boxShadow": "var(--shadow-med)"
+      }
+    },
     "checkbox-indicator": {
       "size:sm": {
         "width": "16px",

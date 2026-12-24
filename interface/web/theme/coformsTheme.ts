@@ -90,6 +90,9 @@ export const coformsTheme = defineTheme({
         color: 'var(--color-on-error-muted)',
       },
     },
+    // A menu over a table needs an edge of its own.
+    popover: { base: { boxShadow: 'var(--shadow-med)' } },
+    'dropdown-menu': { base: { boxShadow: 'var(--shadow-med)' } },
     'checkbox-indicator': {
       'size:sm': { width: '16px', height: '16px' },
       'size:md': { width: '18px', height: '18px' },

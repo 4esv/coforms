@@ -701,6 +701,14 @@
     --astryx-section-padding: var(--spacing-3);
   }
 
+  .astryx-popover {
+    box-shadow: var(--shadow-med);
+  }
+
+  .astryx-dropdown-menu {
+    box-shadow: var(--shadow-med);
+  }
+
   .astryx-checkbox-indicator[data-size="sm"] {
     width: 16px;
     height: 16px;
