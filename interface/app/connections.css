@@ -1,5 +1,12 @@
 /* The connections page, and the calls of a step in the builder (ADR 0023). */
 
+/* A phone has room for five entries; this one is in the account menu there. */
+@media (max-width: 899px) {
+  .app-nav a[data-nav="connections"] {
+    display: none;
+  }
+}
+
 .connections,
 .connection-kinds,
 .connection-operations,
@@ -61,9 +68,7 @@
 
 .connection-calls > summary,
 .connection-secret > summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
+  padding: 12px 0;
   cursor: pointer;
 }
 

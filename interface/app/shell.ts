@@ -43,7 +43,7 @@ import {
   type RealtimeOptions,
   type Scope,
 } from './realtime.js'
-import { currentUrl, leave, onNavigate, reload, resolvePage } from './router.js'
+import { currentUrl, leave, navigate, onNavigate, reload, resolvePage } from './router.js'
 import { keepOffline, openSync, type Sync } from './sync.js'
 import {
   avatar,
@@ -302,6 +302,17 @@ export async function mountApp(options: AppOptions): Promise<void> {
       })
   )
 
+  // Five entries fill the bar of a phone, so the sixth is in this menu there.
+  const setUp: readonly MenuItem[] = links.has('connections')
+    ? [
+        {
+          label: 'Connections',
+          icon: 'swap',
+          dataset: { menuConnections: '' },
+          onSelect: () => navigate('/?connections=1'),
+        },
+      ]
+    : []
   const signOutItem: MenuItem = {
     label: 'Sign out',
     icon: 'out',
@@ -316,7 +327,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
         avatar(me),
         h('span', { class: 'principal' }, me.displayName)
       ),
-      [signOutItem]
+      [...setUp, signOutItem]
     )
   // On a demo directory the name is the switch: one control says who acts and
   // changes it (ID-7), and the header says that this is a demo.
@@ -347,6 +358,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
             void switchTo(person).catch((error: unknown) => toast(reasonOf(error)))
           },
         })),
+        ...setUp,
         signOutItem,
       ]
     )
