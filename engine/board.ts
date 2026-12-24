@@ -1,0 +1,425 @@
+// Issue #292, VT-7, VT-2, VT-4, I4, I6, I8: where every submission stands.
+//
+// The board is a read over many instances. The caller loads them from the
+// projections, and this module decides who sees which one, what a row says and
+// what the numbers of a flow are. Each row passes `mayRead` before anything is
+// counted (I8), so no count tells of a submission the reader may not open, and
+// a draft exists for its starter alone (VT-4). The step states and the due
+// time come from the tracker (VT-2), so a row and the submission's own page
+// agree. Every function is pure (I6): the caller passes the time.
+
+import { STEP_COMPLETED } from './action.js'
+import type { Grant } from './authorize.js'
+import type { FlowDefinition } from './definition.js'
+import type { Instance } from './instance.js'
+import type { ActorId, Log } from './operation.js'
+import { isLiveTarget, refreshLiveTargets } from './resolve.js'
+import type { TargetResolver } from './routing.js'
+import { STEP_SENT_BACK } from './sendBack.js'
+import { mayRead, type StatusState, status } from './status.js'
+import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
+import { type TrackerState, trackerOf } from './tracker.js'
+import { standingEvents } from './undo.js'
+
+/** One instance as the board loads it: the projection, without its form values (VT-4). */
+export type BoardInstance = Instance & {
+  readonly instanceId: string
+  readonly flow: string
+  /** When the starter first submitted it; absent for a draft. */
+  readonly submittedAt?: number
+  /** When it finished, or was withdrawn or cancelled. */
+  readonly endedAt?: number
+}
+
+/** The kinds of submission that the list filters by (VT-7). */
+export const BOARD_FILTERS = [
+  'waiting',
+  'unclaimed',
+  'overdue',
+  'unroutable',
+  'done',
+  'withdrawn',
+  'cancelled',
+  'draft',
+] as const
+export type BoardFilter = (typeof BOARD_FILTERS)[number]
+
+/** The orders of the list (VT-7). */
+export const BOARD_SORTS = ['age', 'submitted', 'due'] as const
+export type BoardSort = (typeof BOARD_SORTS)[number]
+
+/** Where one submission stands (VT-7). It holds ids, not names, and no form value. */
+export type BoardRow = {
+  readonly id: string
+  readonly number: string
+  readonly flow: string
+  readonly definitionVersion: string
+  readonly starter?: ActorId
+  readonly state: StatusState
+  readonly currentStep?: string
+  readonly stepIndex: number
+  readonly stepCount: number
+  readonly steps: readonly { readonly key: string; readonly state: TrackerState }[]
+  readonly holder?: ActorId
+  /** Who may act on the open step; empty when no step is open. */
+  readonly assignees: readonly ActorId[]
+  readonly unroutable: boolean
+  readonly submittedAt?: number
+  readonly stepSince?: number
+  readonly dueAt?: number
+  readonly overdue: boolean
+  readonly doneAt?: number
+  readonly revisions: number
+}
+
+/** One finished stay at a step: the instance entered it and left it. */
+export type StepPass = { readonly step: string; readonly from: number; readonly to: number }
+
+/** One step of a flow's board (VT-7). */
+export type BoardStep = {
+  readonly key: string
+  readonly index: number
+  readonly form: boolean
+  readonly retired: boolean
+  readonly waiting: number
+  readonly overdue: number
+  readonly oldestSince?: number
+  readonly medianMs?: number
+  readonly passes: number
+}
+
+/** The numbers of one flow (VT-7). */
+export type FlowBoard = {
+  readonly steps: readonly BoardStep[]
+  readonly totals: {
+    readonly waiting: number
+    readonly overdue: number
+    readonly doneThisWeek: number
+    readonly done: number
+    readonly medianMs?: number
+  }
+  readonly bottleneck?: { readonly step: string; readonly reason: 'overdue' | 'slowest' }
+}
+
+const WEEK_MS = 7 * 24 * 3_600_000
+
+/** `mayRead` reads the flow and the grants only; a row is authorized before its definition loads. */
+const NO_DEFINITION: FlowDefinition = { schemaVersion: 2, steps: [] }
+
+/**
+ * The instances that one actor may read (I8, AC-5, AS-2, VT-4): the rule of
+ * `mayRead`, with the group and the team targets read again through the
+ * resolver (AS-4), as the instance read does.
+ */
+export function readableInstances<T extends BoardInstance>(
+  actor: ActorId,
+  instances: readonly T[],
+  context: { readonly grants: readonly Grant[]; readonly resolve?: TargetResolver }
+): readonly T[] {
+  const { grants, resolve } = context
+  return instances.filter((instance) =>
+    mayRead(
+      actor,
+      resolve === undefined
+        ? instance
+        : { ...instance, assignees: refreshLiveTargets(instance.assignees, resolve) },
+      { flow: instance.flow, definition: NO_DEFINITION, log: [], grants }
+    )
+  )
+}
+
+/** Whether a step of the instance is open: it is submitted, and neither finished nor closed. */
+export function isOpen(instance: BoardInstance): boolean {
+  return (
+    instance.submitted !== false &&
+    instance.done !== true &&
+    instance.withdrawal === undefined &&
+    instance.currentStep !== undefined
+  )
+}
+
+/**
+ * The row of one instance (VT-7). `log` holds the instance's own events, and
+ * `resolve` answers a team's current members, so the row names who can act now
+ * (AS-4). The caller authorized the instance with `readableInstances`.
+ */
+export function boardRow(
+  instance: BoardInstance,
+  context: {
+    readonly definition: FlowDefinition
+    readonly log: Log
+    readonly now: number
+    readonly resolve?: TargetResolver
+  }
+): BoardRow {
+  const { definition, log, now } = context
+  const line = status(instance, definition, log)
+  const tracker = trackerOf(instance, definition, log)
+  const open = isOpen(instance)
+  const step = instance.currentStep ?? instance.previousStep
+  const current = tracker.find((entry) => entry.key === step)
+  const dueAt = open ? current?.dueAt : undefined
+  return {
+    id: instance.instanceId,
+    number: submissionNumber(instance.instanceId),
+    flow: instance.flow,
+    definitionVersion: instance.definitionVersion,
+    ...(instance.starter === undefined ? {} : { starter: instance.starter }),
+    state: line.state,
+    ...(step === undefined ? {} : { currentStep: step }),
+    stepIndex: line.step,
+    stepCount: line.totalSteps,
+    steps: tracker.map((entry) => ({ key: entry.key, state: entry.state })),
+    ...(open && instance.holder !== undefined ? { holder: instance.holder } : {}),
+    assignees: open ? actingOn(instance, context.resolve) : [],
+    unroutable: open && instance.queue !== undefined,
+    ...(instance.submittedAt === undefined ? {} : { submittedAt: instance.submittedAt }),
+    ...(open && current?.startAt !== undefined ? { stepSince: current.startAt } : {}),
+    ...(dueAt === undefined ? {} : { dueAt }),
+    overdue: dueAt !== undefined && dueAt < now,
+    ...(instance.endedAt === undefined ? {} : { doneAt: instance.endedAt }),
+    revisions: Object.values(instance.revisions ?? {}).reduce(
+      (sum, revision) => sum + Math.max(0, revision - 1),
+      0
+    ),
+  }
+}
+
+/** Whether a row is of one kind (VT-7). Without a kind, every row but a draft is. */
+export function matchesFilter(row: BoardRow, filter: BoardFilter | undefined): boolean {
+  const open = row.state === 'waiting' || row.state === 'in-progress'
+  switch (filter) {
+    case undefined:
+      return row.state !== 'draft'
+    case 'waiting':
+      return open
+    case 'unclaimed':
+      return open && row.holder === undefined
+    case 'overdue':
+      return row.overdue
+    case 'unroutable':
+      return row.unroutable
+    default:
+      return row.state === filter
+  }
+}
+
+/** How many rows are of each kind; `all` counts every row but the drafts. */
+export function countRows(
+  rows: readonly BoardRow[]
+): Readonly<Record<BoardFilter | 'all', number>> {
+  const counts: Record<string, number> = {
+    all: rows.filter((row) => matchesFilter(row, undefined)).length,
+  }
+  for (const filter of BOARD_FILTERS) {
+    counts[filter] = rows.filter((row) => matchesFilter(row, filter)).length
+  }
+  return counts as Record<BoardFilter | 'all', number>
+}
+
+/** Whether a row holds the search text: in its starter's name, its number or its id. */
+export function matchesText(row: BoardRow, text: string, starterName: string): boolean {
+  const wanted = text.trim().toLowerCase()
+  if (wanted === '') return true
+  if (starterName.toLowerCase().includes(wanted)) return true
+  if (row.id.toLowerCase().startsWith(wanted)) return true
+  // "No. 2C86EB" and "2c86eb" name the same submission.
+  const number = wanted.replace(/^no\.\s*/, '')
+  return number !== '' && row.number.toLowerCase().includes(number)
+}
+
+/** Rows in one order, with the id as the last word, so two reads agree (I6). */
+export function sortRows(rows: readonly BoardRow[], sort: BoardSort): readonly BoardRow[] {
+  return [...rows].sort((a, b) => compareRows(a, b, sort))
+}
+
+/**
+ * One page of the sorted rows. The cursor holds the sort keys of the last row
+ * of the page before, not its position, so a submission that moved between two
+ * reads neither repeats nor hides another.
+ */
+export function pageRows(
+  rows: readonly BoardRow[],
+  options: { readonly sort: BoardSort; readonly limit: number; readonly after?: BoardCursor }
+): { readonly items: readonly BoardRow[]; readonly next?: BoardCursor } {
+  const sorted = sortRows(rows, options.sort)
+  const { after } = options
+  const rest =
+    after === undefined
+      ? sorted
+      : sorted.filter((row) => compareCursors(cursorOf(row, options.sort), after) > 0)
+  const items = rest.slice(0, options.limit)
+  const last = items[items.length - 1]
+  return rest.length > items.length && last !== undefined
+    ? { items, next: cursorOf(last, options.sort) }
+    : { items }
+}
+
+/** The sort keys of one row: the group, the time inside it, and the id. */
+export type BoardCursor = readonly [number, number, string]
+
+/** Read a cursor that a client sent back, or undefined when it is not one. */
+export function readCursor(value: unknown): BoardCursor | undefined {
+  if (!Array.isArray(value) || value.length !== 3) return undefined
+  const [group, key, id] = value
+  return typeof group === 'number' && typeof key === 'number' && typeof id === 'string'
+    ? [group, key, id]
+    : undefined
+}
+
+/**
+ * The finished stays of one instance at its steps, from its own events (VT-7,
+ * I4). A stay ends when the step completes or sends the instance back. The
+ * time in the request form is the starter's draft, so it is not one (VT-4).
+ */
+export function passesOf(definition: FlowDefinition, log: Log): readonly StepPass[] {
+  const form = definition.steps[0]?.key
+  const passes: StepPass[] = []
+  let open: { readonly step: string; readonly from: number } | undefined
+  for (const event of standingEvents(log)) {
+    if (event.type === INSTANCE_STARTED) continue
+    const moves =
+      event.type === INSTANCE_SUBMITTED ||
+      event.type === STEP_COMPLETED ||
+      event.type === STEP_SENT_BACK
+    if (!moves) continue
+    const target = event.type === STEP_SENT_BACK ? event.payload.to : event.payload.currentStep
+    const next = typeof target === 'string' ? target : undefined
+    // One decision of several leaves the instance where it is.
+    if (event.type === STEP_COMPLETED && next !== undefined && next === open?.step) continue
+    if (open !== undefined) passes.push({ ...open, to: event.at })
+    open = next === undefined || next === form ? undefined : { step: next, from: event.at }
+  }
+  return passes
+}
+
+/**
+ * The numbers of one flow (VT-7), over the rows and the passes that the actor
+ * may read (I8). `definition` is the newest published version.
+ */
+export function flowBoard(
+  definition: FlowDefinition,
+  rows: readonly BoardRow[],
+  passes: readonly StepPass[],
+  now: number
+): FlowBoard {
+  const open = rows.filter((row) => matchesFilter(row, 'waiting'))
+  const keys = definition.steps.map((step) => step.key)
+  const retired = [...new Set(open.map((row) => row.currentStep ?? ''))]
+    .filter((key) => key !== '' && !keys.includes(key))
+    .sort()
+  const steps = [...keys, ...retired].map((key, position): BoardStep => {
+    const here = open.filter((row) => row.currentStep === key)
+    const since = here.flatMap((row) => (row.stepSince === undefined ? [] : [row.stepSince]))
+    const spent = passes.filter((pass) => pass.step === key).map((pass) => pass.to - pass.from)
+    const medianMs = median(spent)
+    return {
+      key,
+      index: position + 1,
+      form: position === 0,
+      retired: position >= keys.length,
+      waiting: here.length,
+      overdue: here.filter((row) => row.overdue).length,
+      ...(since.length === 0 ? {} : { oldestSince: Math.min(...since) }),
+      ...(medianMs === undefined ? {} : { medianMs }),
+      passes: spent.length,
+    }
+  })
+  const done = rows.filter((row) => row.state === 'done')
+  const endToEnd = median(
+    done.flatMap((row) =>
+      row.doneAt === undefined || row.submittedAt === undefined
+        ? []
+        : [row.doneAt - row.submittedAt]
+    )
+  )
+  const bottleneck = bottleneckOf(steps)
+  return {
+    steps,
+    totals: {
+      waiting: open.length,
+      overdue: open.filter((row) => row.overdue).length,
+      doneThisWeek: done.filter((row) => row.doneAt !== undefined && row.doneAt > now - WEEK_MS)
+        .length,
+      done: done.length,
+      ...(endToEnd === undefined ? {} : { medianMs: endToEnd }),
+    },
+    ...(bottleneck === undefined ? {} : { bottleneck }),
+  }
+}
+
+/**
+ * The step that holds the flow up (VT-7): the one with the most overdue, else
+ * the slowest by median when at least two steps have one to compare. The
+ * earlier step wins a tie.
+ */
+export function bottleneckOf(steps: readonly BoardStep[]): FlowBoard['bottleneck'] {
+  let late: BoardStep | undefined
+  let slow: BoardStep | undefined
+  for (const step of steps) {
+    if (step.overdue > (late?.overdue ?? 0)) late = step
+    if (step.medianMs !== undefined && step.medianMs > (slow?.medianMs ?? 0)) slow = step
+  }
+  if (late !== undefined) return { step: late.key, reason: 'overdue' }
+  const measured = steps.filter((step) => step.medianMs !== undefined)
+  if (slow === undefined || measured.length < 2) return undefined
+  return { step: slow.key, reason: 'slowest' }
+}
+
+/**
+ * The short number that people say for an instance. An id that ends in a
+ * number gives that number; any other gives its first six characters, so the
+ * number leads back to the id and claims no sequence. It is the rule of
+ * `serialOf` in the interface kit. The id stays the key.
+ */
+export function submissionNumber(id: string): string {
+  const digits = /(?:^|[^0-9a-z])(\d{1,6})$/i.exec(id)?.[1]
+  if (digits !== undefined && !/^[0-9a-f]{8}-/i.test(id)) return digits.padStart(4, '0')
+  return id
+    .replace(/[^0-9a-z]/gi, '')
+    .slice(0, 6)
+    .toUpperCase()
+}
+
+/** The middle of the values, or the mean of the two in the middle, in whole milliseconds. */
+export function median(values: readonly number[]): number | undefined {
+  if (values.length === 0) return undefined
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  const upper = sorted[middle] ?? 0
+  return sorted.length % 2 === 1 ? upper : Math.round(((sorted[middle - 1] ?? upper) + upper) / 2)
+}
+
+/** The people who may act on the open step, each once. */
+function actingOn(
+  instance: BoardInstance,
+  resolve: TargetResolver | undefined
+): readonly ActorId[] {
+  const members = new Set<ActorId>()
+  for (const assignee of instance.assignees) {
+    if (assignee.step !== instance.currentStep) continue
+    const live = resolve !== undefined && isLiveTarget(assignee.target)
+    const now = live ? resolve(assignee.target) : []
+    // A directory that does not answer leaves the members the task recorded.
+    for (const member of now.length > 0 ? now : assignee.members) members.add(member)
+  }
+  return [...members]
+}
+
+/** The sort keys of a row; a smaller one comes first. */
+function cursorOf(row: BoardRow, sort: BoardSort): BoardCursor {
+  if (sort === 'submitted') return [0, -(row.submittedAt ?? 0), row.id]
+  if (sort === 'due' && row.dueAt !== undefined) return [0, row.dueAt, row.id]
+  if (matchesFilter(row, 'waiting')) return [1, row.stepSince ?? 0, row.id]
+  return [2, -(row.doneAt ?? 0), row.id]
+}
+
+function compareRows(a: BoardRow, b: BoardRow, sort: BoardSort): number {
+  return compareCursors(cursorOf(a, sort), cursorOf(b, sort))
+}
+
+function compareCursors(a: BoardCursor, b: BoardCursor): number {
+  if (a[0] !== b[0]) return a[0] - b[0]
+  if (a[1] !== b[1]) return a[1] - b[1]
+  return a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0
+}
