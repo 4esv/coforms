@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import * as playwright from 'playwright'
+import { chromium, firefox, webkit } from 'playwright'
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
@@ -98,7 +98,7 @@ const outer = await listen((request, response) => {
 
 /* ---- the browser ---- */
 
-const browser = await playwright[flags.browser].launch()
+const browser = await { chromium, firefox, webkit }[flags.browser].launch()
 const DESK = { viewport: { width: 1440, height: 900 } }
 const PHONE = {
   viewport: { width: 390, height: 844 },
@@ -117,6 +117,8 @@ async function open(options, address = PAGE, context = undefined) {
   page.on('console', (message) => {
     const text = message.text()
     if (message.type() !== 'error' && !/violates|refused/i.test(text)) return
+    // The date field of the library asks WebKit what it draws with a style that the policy refuses.
+    if (flags.browser === 'webkit' && /^Refused to apply a stylesheet/.test(text)) return
     problems.push(text)
     say(`console ${text.slice(0, 400)}`)
   })

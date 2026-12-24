@@ -273,6 +273,7 @@ function begin(message: FromWorker & { type: 'ready' }, note: string | undefined
   })
   record('replace')
   run()
+  for (const { id, frames } of state.panes) showLate(id, frames.at(-1)?.key)
   if (note !== undefined) notify(note)
   else if (message.saved !== undefined && message.saved.build !== build) {
     notify('CoForms was updated since your last visit. Your work is still here.')
@@ -349,8 +350,12 @@ function load(id: PaneId, url: string, person?: string): void {
     frames: [...(pane.shown ? pane.frames.slice(-1) : pane.frames.slice(0, -1)), frame],
     shown: false,
   }))
-  // A page that shows no heading must not hide behind the one before it.
-  setTimeout(() => showed(id, frame.key), 8_000)
+  showLate(id, frame.key)
+}
+
+/** A page that shows no heading must not wait behind the outline or the page before it. */
+function showLate(id: PaneId, key: number | undefined): void {
+  if (key !== undefined) setTimeout(() => showed(id, key), 8_000)
 }
 
 function showed(id: PaneId, key: number): void {
