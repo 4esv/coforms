@@ -9,7 +9,7 @@ import {
 } from '@astryxdesign/core/DropdownMenu'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Confirm } from '../../../interface/web/ui/dialogs.js'
 import { AuditIcon, MailIcon, PanelIcon, UndoIcon } from '../../../interface/web/ui/icons.js'
 import { usePhone } from '../../../interface/web/ui/table.js'
@@ -18,7 +18,6 @@ import { AboutDialog } from './AboutDialog.js'
 import {
   ABOUT,
   closeSecond,
-  endHint,
   nextDay,
   openSecond,
   reset,
@@ -38,9 +37,6 @@ export const KEPT: Readonly<Record<Keeping, string>> = {
   elsewhere: 'Open in another tab, which saves its own work',
 }
 
-/** How long the bar tells a first visitor about the tasks. */
-const HINT_MS = 12_000
-
 export function Bar(): ReactNode {
   const state = useHost()
   const { panes, view, mails, keeping, tasks, live, hint } = state
@@ -51,11 +47,6 @@ export function Bar(): ReactNode {
   const unread = mails.filter((mail) => mail.unread).length
   const two = panes.length === 2
   const [main] = panes
-  useEffect(() => {
-    if (!hint) return
-    const timer = setTimeout(endHint, HINT_MS)
-    return () => clearTimeout(timer)
-  }, [hint])
   return (
     <header className={css.bar} data-workspace-bar="" data-live={live ? '' : undefined}>
       {live ? null : <i className={css.starting} aria-hidden="true" />}

@@ -783,9 +783,6 @@ export function showTasks(tasks: boolean): void {
   keep()
 }
 
-/** The words on the first visit went by. */
-export const endHint = (): void => set({ hint: false })
-
 /* ---- the rest of the page ---- */
 
 export function show(view: State['view']): void {
