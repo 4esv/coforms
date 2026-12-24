@@ -9,6 +9,7 @@ import { expect, test } from 'vitest'
 
 const repo = join(import.meta.dirname, '..')
 const composeFile = join(repo, 'deploy', 'compose.yaml')
+const demoFile = join(repo, 'deploy', 'compose.demo.yaml')
 const realms = join(repo, 'deploy', 'keycloak', 'realms')
 
 function docker(args: string[]) {
@@ -32,4 +33,20 @@ test('#97 the Compose stack validates and brokers AD and Entra ID', () => {
     expect(existsSync(path), `${realm} exists`).toBe(true)
     expect(() => JSON.parse(readFileSync(path, 'utf8'))).not.toThrow()
   }
+}, 30_000)
+
+// Issue #291, ID-7: the demo runs without Keycloak and listens on this machine
+// only, because everyone who reaches it can act as anyone.
+test('#291 the demo stack has no Keycloak and publishes on loopback only', () => {
+  const text = readFileSync(demoFile, 'utf8')
+  expect(text).toContain('COFORMS_IDENTITY_PROVIDER: demo')
+  expect(text).not.toMatch(/image:.*keycloak/)
+  const published = [...text.matchAll(/^\s+- "([^"]*:\d+)"$/gm)].map((match) => match[1])
+  expect(published.length).toBeGreaterThan(0)
+  for (const port of published) expect(port).toMatch(/^127\.0\.0\.1:/)
+
+  const version = docker(['compose', 'version'])
+  if (version.error !== undefined || version.status !== 0) return
+  const config = docker(['compose', '-f', demoFile, 'config', '-q'])
+  expect(config.status, `${config.stdout}\n${config.stderr}`).toBe(0)
 }, 30_000)

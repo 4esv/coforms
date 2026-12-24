@@ -290,7 +290,7 @@ export function chooserPage(
     const now = person.id === options.current
     return `<li><button name="principal" value="${escapeHtml(person.id)}"${now ? ' aria-current="true"' : ''}>
 <span class="name">${escapeHtml(person.displayName)}</span>
-<span class="title">${escapeHtml(person.title ?? '')}</span>${now ? '\n<span class="now">Acting as</span>' : ''}
+${person.title === undefined ? '' : `<span class="title">${escapeHtml(person.title)}</span>`}${now ? '\n<span class="now">Acting as</span>' : ''}
 </button></li>`
   }
   const list = sections

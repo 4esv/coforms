@@ -43,6 +43,12 @@ A person's manager is the `manager` attribute of their Keycloak user
 realm's user profile the first time it sets one, because Keycloak keeps only
 declared attributes.
 
+## Demo without Keycloak
+
+`compose.demo.yaml` runs PostgreSQL, the server and the worker on the demo
+directory (ID-7, ADR 0016). [`docs/deployment.md`](../docs/deployment.md#the-demo)
+documents it, with the reset command and the demo key.
+
 ## Demo seed
 
 DE-4 gives a fresh installation a test organization that can be used end to
@@ -165,6 +171,8 @@ that the `docker build` command above makes. To run another image, set
 | `COFORMS_PUBLIC_URL` | `http://localhost:8080` | The public server URL, and the base of the flow/instance link in every email. |
 | `COFORMS_DATABASE_URL` | `postgres://coforms:coforms@postgres:5432/coforms` | The store URL. |
 | `COFORMS_OIDC_ISSUER_URL` | `http://keycloak:8080/realms/coforms-local` | The realm issuer (legacy name for `COFORMS_KEYCLOAK_URL` and `COFORMS_KEYCLOAK_REALM`). |
+| `COFORMS_IDENTITY_PROVIDER` | `keycloak` | `keycloak`, or `demo` for the demo directory (ID-7). |
+| `COFORMS_DEMO_KEY` | none | The key that a first visit to a demo server needs. |
 | `COFORMS_OIDC_CLIENT_ID` | `coforms` | The OIDC client id (legacy name). |
 | `COFORMS_OIDC_CLIENT_SECRET` | `coforms-dev-secret` | The OIDC client secret (legacy name). |
 | `COFORMS_KEYCLOAK_URL` | `http://localhost:8081` | The Keycloak base URL. |

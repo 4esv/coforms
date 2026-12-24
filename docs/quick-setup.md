@@ -4,6 +4,19 @@
 
 This page takes a fresh machine to a running CoForms with a demo organization. It needs Docker with Compose, Node 26 and pnpm 10, and a copy of the repository.
 
+## Only want to look?
+
+The demo needs Docker and nothing else. It has no Keycloak and no passwords: you choose a person and act as them, and you switch whenever you want to see the other side of a form.
+
+```sh
+git clone https://github.com/4esv/coforms.git
+cd coforms
+docker build -f deploy/Dockerfile -t coforms:local .
+docker compose -f deploy/compose.demo.yaml up -d --wait
+```
+
+Open `http://localhost:8080`. [Deployment](deployment.md#the-demo) says how to reset it and how to show it to other people. The rest of this page sets up an installation with real sign-in.
+
 ## 1. Get the code
 
 ```sh

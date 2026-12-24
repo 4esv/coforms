@@ -57,6 +57,7 @@ coforms flow publish course-overload
 | Command | Does |
 |---|---|
 | `coforms login [--server <url>]` | Signs in through the identity provider's device flow: the command shows a URL and a code, you approve in a browser, and the credential is stored per server and refreshed before each command. |
+| `coforms login --server <url> --as <demo person> [--demo-key <key>]` | Signs in to a demo server as one of its people, by full name, address or id. `COFORMS_DEMO_KEY` also gives the key. |
 | `coforms login --server <url> --username <name> --password <secret>` | A scripted sign-in against the local directory, for automation. |
 | `coforms logout` | Forgets the credential of the server. |
 
