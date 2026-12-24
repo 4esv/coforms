@@ -229,10 +229,16 @@ class World {
       {
         principal: steward,
         resource: 'org',
-        scopes: ['org.teams', 'org.grants', 'org.impersonate', 'org.connectors'],
+        scopes: ['org.grants', 'org.teams', 'org.impersonate', 'org.connectors'],
       },
-      // As the first administrator of an installation has it (server/bootstrap.ts).
-      { principal: steward, resource: '*', scopes: ['task.reassign'] },
+      // As the first administrator of an installation has them (server/bootstrap.ts).
+      ...[
+        'flow.build',
+        'instance.start',
+        'instance.read',
+        'instance.timeline',
+        'task.reassign',
+      ].map((scope) => ({ principal: steward, resource: '*', scopes: [scope] })),
       // The administrator makes new forms, so the grant covers a form that does not exist yet.
       {
         principal: steward,
