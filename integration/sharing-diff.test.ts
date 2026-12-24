@@ -328,8 +328,9 @@ test('#264 S02 a preset grants scopes only, the panel answers who can approve, a
   await page.click('[data-who-ask]')
   const answer = await page.textContent('[data-who-answer]')
   // The page names a person once the directory does.
-  expect(answer).toMatch(new RegExp(`${lee.id}|Lee`))
-  expect(answer).not.toContain(jordan.id)
+  const [named] = [lee.id, `lee ${RUN}`].filter((name) => answer?.includes(name))
+  expect(answer).toBe(`${named} can approve at registrar.`)
+  expect(answer).not.toMatch(new RegExp(`${jordan.id}|jordan`, 'i'))
 
   // Sam starts and submits a request, so the registrar task is open.
   const instanceId = randomUUID()
