@@ -3,13 +3,20 @@ import { slugOf } from './create.js'
 import {
   addField,
   addStep,
+  copyFields,
+  copyStep,
   fieldsInOrder,
   keyFrom,
   moveField,
   moveStep,
+  outcomeWords,
+  pasteFields,
   placeField,
+  readCopied,
   removeField,
+  removeOutcome,
   renameField,
+  renameOutcome,
   renameStep,
   setListed,
   settleKey,
@@ -210,4 +217,80 @@ test('#294 AC-4 publishing offers only the permissions that nobody gave yet', ()
 test('#294 the address of a form comes from its title', () => {
   expect(slugOf('Course overload (EU)')).toBe('course-overload-eu')
   expect(slugOf('Course overload', ['course-overload'])).toBe('course-overload-2')
+})
+
+test('#294 DF-1 a copied step has fields of its own, and its rules read them', () => {
+  const model = readModel(definition)
+  const [first] = model.steps
+  if (first === undefined) throw new Error('no step')
+  first.rules = [
+    {
+      when: { kind: 'compare', op: '>', left: 'credits', right: 6 },
+      effect: 'require',
+      targets: 'why',
+    },
+  ]
+  const later = JSON.stringify(model.steps.slice(1))
+  const key = copyStep(model, 'request')
+  expect(key).toBe('request_2')
+  const copy = stepOf(model, key)
+  expect(copy?.fields.map((field) => field.key)).toEqual(['credits_2', 'why_2', 'advisor_2'])
+  expect(copy?.rules).toEqual([
+    {
+      when: { kind: 'compare', op: '>', left: 'credits_2', right: 6 },
+      effect: 'require',
+      targets: 'why_2',
+    },
+  ])
+  expect(JSON.stringify(model.steps.slice(2)), 'the other steps read the first form').toBe(later)
+})
+
+test('#294 DF-1 FM-1 a field travels to another step and keeps what the builder does not edit', () => {
+  const model = readModel({
+    schemaVersion: 2,
+    steps: [
+      { key: 'one', fields: [{ key: 'cost', control: 'money', label: 'Cost', default: 5 }] },
+      { key: 'two', fields: [{ key: 'note', control: 'text' }], editable: ['note'] },
+    ],
+  })
+  const [one] = model.steps
+  if (one === undefined) throw new Error('no step')
+  const text = copyFields(one, ['cost'])
+  expect(pasteFields(model, 'two', readCopied(text), 'note')).toEqual(['cost_2'])
+  const steps = writeDefinition(model).steps as Record<string, unknown>[]
+  expect(steps[1]).toMatchObject({
+    fields: [{ key: 'note' }, { key: 'cost_2', control: 'money', label: 'Cost', default: 5 }],
+    editable: ['note', 'cost_2'],
+  })
+  expect(readCopied('a shopping list')).toEqual([])
+  expect(readCopied('{"fields":[]}')).toEqual([])
+})
+
+test('#294 WF-2 an outcome keeps its destination through a new name, and says where it leads', () => {
+  const model = readModel({
+    schemaVersion: 2,
+    steps: [
+      { key: 'request', outcomes: ['submit'] },
+      {
+        key: 'review',
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: { reject: { end: 'rejected' }, approve: { to: 'chair' } },
+      },
+      { key: 'finance', outcomes: ['approve'] },
+      { key: 'chair', outcomes: ['approve'] },
+    ],
+  })
+  const review = stepOf(model, 'review')
+  const chair = stepOf(model, 'chair')
+  if (review === undefined || chair === undefined) throw new Error('no step')
+  expect(outcomeWords(model, review, 'approve')).toBe('Goes to Chair')
+  expect(outcomeWords(model, review, 'reject')).toBe('Ends here: Rejected')
+  expect(outcomeWords(model, chair, 'approve')).toBe('Finishes it')
+  renameOutcome(review, 'reject', 'Turn down')
+  renameStep(model, 'chair', 'director')
+  removeOutcome(review, 'send_back')
+  expect((writeDefinition(model).steps as Record<string, unknown>[])[1]).toMatchObject({
+    outcomes: ['approve', 'turn_down'],
+    transitions: { turn_down: { end: 'rejected' }, approve: { to: 'director' } },
+  })
 })
