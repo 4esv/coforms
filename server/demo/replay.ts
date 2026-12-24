@@ -11,7 +11,13 @@
 import { STEP_CLAIMED, STEP_COMPLETED } from '../../engine/action.js'
 import type { Grant } from '../../engine/authorize.js'
 import { COMMENT_ADDED, commentsOf } from '../../engine/comments.js'
-import type { FlowDefinition, FlowStep, JsonValue } from '../../engine/definition.js'
+import {
+  type FlowDefinition,
+  type FlowStep,
+  fieldsOf,
+  type JsonValue,
+} from '../../engine/definition.js'
+import type { StoredFile } from '../../engine/files.js'
 import { changeTitle, createFlow, type Flow, publish, push } from '../../engine/flow.js'
 import { addGrant } from '../../engine/grants.js'
 import { uuidv7 } from '../../engine/id.js'
@@ -32,6 +38,7 @@ import { EVENT_UNDONE, TASK_REASSIGNED, TASK_RELEASED, UNDOABLE_TYPES } from '..
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from '../../engine/withdraw.js'
 import { grantsFor, resolveClientOperation, resolverFor } from '../intents.js'
 import { type DueTimer, timerFiredOperation, timerRecipient } from '../timers.js'
+import { type DemoFile, demoFile, demoValue } from './files.js'
 import { FLOWS, type FlowKey } from './flows/index.js'
 import type { DemoFlow } from './flows/parts.js'
 import { storiesUntil } from './history.js'
@@ -72,6 +79,8 @@ export type Replay = {
   readonly instances: readonly ReplayedInstance[]
   /** The timers that are not due yet: the worker fires them when their time comes. */
   readonly pending: readonly DueTimer[]
+  /** The files that the people attached, with their content (ADR 0031). */
+  readonly files: readonly DemoFile[]
 }
 
 /** Replay the history of the demo organization up to `now` (DE-4). */
@@ -96,6 +105,7 @@ export function replayHistory(input: ReplayInput): Replay {
     ...setUp,
     instances: world.instances(),
     pending: [...world.pending.values()].sort((a, b) => a.fireAt - b.fireAt),
+    files: [...world.files.values()],
   }
 }
 
@@ -144,6 +154,8 @@ class World {
   readonly operations: Operation[] = []
   readonly log: Event[] = []
   readonly pending = new Map<string, DueTimer>()
+  readonly files = new Map<string, DemoFile>()
+  readonly #stored = new Map<string, StoredFile>()
   /** The events that belong to no submission, and those of each one: a long log is read by its parts. */
   readonly #shared: Event[] = []
   readonly #own = new Map<string, Event[]>()
@@ -266,7 +278,8 @@ class World {
     const log = this.#logOf(instanceId)
     const instance = instanceOf(log, instanceId)
     const at = Math.max(scheduled.at, (this.log.at(-1)?.at ?? 0) + 1)
-    const { type, payload } = this.#intent(scheduled, slug, instance)
+    const { type, payload: written } = this.#intent(scheduled, slug, instance)
+    const payload = this.#attached(written, slug, instanceId, instance, by, at)
     const personOf = (id: string) => ({
       id,
       groups: [...this.#groups].filter(([, held]) => held.includes(id)).map(([group]) => group),
@@ -283,6 +296,7 @@ class World {
           }),
         now: () => at,
         person: personOf,
+        files: this.#stored,
       },
       { id: uuidv7(at, this.#random), type, at, payload: { instanceId, ...payload } }
     )
@@ -292,6 +306,36 @@ class World {
     this.#append(result.operation)
     if (act.do === 'start') this.#started.push(instanceId)
     this.#reschedule(result.operation, instanceId)
+  }
+
+  /** The answers with a file where the script names one, as if the person had uploaded it. */
+  #attached(
+    payload: Record<string, unknown>,
+    slug: string,
+    instanceId: string,
+    instance: ProjectedInstance | undefined,
+    by: string,
+    at: number
+  ): Record<string, unknown> {
+    const written = payload.values as Record<string, JsonValue> | undefined
+    if (written === undefined) return payload
+    const fields = (this.#steps.get(slug) ?? []).flatMap(fieldsOf)
+    const values = { ...written }
+    for (const { key, control } of fields) {
+      const name = written[key]
+      if (control !== 'file' || typeof name !== 'string') continue
+      const made = demoFile(name, {
+        instanceId,
+        field: key,
+        values: { ...instance?.values, ...written },
+        by,
+        at,
+      })
+      this.files.set(made.file.id, made)
+      this.#stored.set(made.file.id, made.file)
+      values[key] = demoValue(made.file)
+    }
+    return { ...payload, values }
   }
 
   /** The intent that the interface would post for one act (ADR 0010). */
