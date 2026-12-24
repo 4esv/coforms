@@ -88,7 +88,7 @@ export default function AuditPage(): ReactNode {
       {
         key: 'person',
         label: 'Person',
-        width: pixel(168),
+        width: pixel(160),
         cell: (row) => <Actor entry={row} />,
       },
       {
@@ -104,14 +104,13 @@ export default function AuditPage(): ReactNode {
       {
         key: 'object',
         label: 'Object',
-        width: proportional(0.8, { minWidth: 160 }),
+        width: pixel(184),
         cell: (row) => <ObjectLink entry={row} names={names} />,
       },
       {
         key: 'details',
         label: 'Details',
-        width: proportional(1.5, { minWidth: 200 }),
-        leaves: 2,
+        width: proportional(1, { minWidth: 200 }),
         cell: (row) => {
           const slug = grantForms.get(row.seq)
           const words = detailOf(row, names, slug === undefined ? undefined : (names[slug] ?? slug))
@@ -125,7 +124,7 @@ export default function AuditPage(): ReactNode {
       {
         key: 'sequence',
         label: 'Sequence',
-        width: pixel(96),
+        width: pixel(112),
         leaves: 3,
         align: 'end',
         cell: (row) => <span className={`tnum ${css.quiet}`}>{row.seq.toLocaleString()}</span>,
@@ -135,7 +134,16 @@ export default function AuditPage(): ReactNode {
   const settings = useTableSettings('audit', columns)
   const beside = entry !== undefined && !phone
   const shown = useMemo(
-    () => (beside ? columns.filter((column) => BESIDE.has(column.key)) : columns),
+    () =>
+      beside
+        ? columns
+            .filter((column) => BESIDE.has(column.key))
+            .map((column) =>
+              column.key === 'object'
+                ? { ...column, width: proportional(1, { minWidth: 120 }) }
+                : column
+            )
+        : columns,
     [columns, beside]
   )
 
