@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import type { Role } from '../../client/client.js'
 import {
   administrators,
   answersOf,
   byArea,
   type Directory,
+  everyUseOf,
   heldRoles,
   joined,
   peopleOfTeam,
@@ -253,4 +254,38 @@ describe('scopes in words', () => {
       { area: 'Organization', scopes: ['org.teams'] },
     ])
   })
+})
+
+test('AC-1 a group is used in a form that it may submit, decide on or change, and not only where it has work', () => {
+  const managers = { key: 'team:Managers', kind: 'team', id: 'Managers', name: 'Managers' } as const
+  const forms = [
+    {
+      slug: 'travel',
+      title: 'Travel',
+      steps: [
+        { key: 'request' },
+        { key: 'manager', label: 'Manager approval', targets: [{ 'manager-of': 'starter' }] },
+        { key: 'cost', label: 'Cost review', targets: [{ team: 'Managers' }] },
+      ],
+    },
+    { slug: 'purchase', title: 'Purchase', steps: [{ key: 'request' }] },
+    { slug: 'other', title: 'Other', steps: [{ key: 'request' }] },
+  ]
+  const grant = (scopes: readonly string[], resource: string) => ({
+    principal: 'team:Managers',
+    scopes,
+    resource,
+  })
+  const uses = everyUseOf(managers, forms, [
+    grant(['step.outcome:approve'], 'flow:travel/step:manager'),
+    grant(['step.outcome:approve'], 'flow:travel/step:cost'),
+    grant(['instance.start', 'flow.read'], 'flow:purchase'),
+    { principal: 'group:g1', scopes: ['flow.build'], resource: 'flow:*' },
+  ])
+  expect(uses.map(({ title, stepName, as }) => [title, stepName, as])).toEqual([
+    ['Travel', 'Cost review', 'Assigned to'],
+    ['Travel', 'Manager approval', 'Decides'],
+    ['Purchase', 'Whole form', 'Submits'],
+  ])
+  expect(everyUseOf(managers, forms, [grant(['flow.build'], 'flow:*')])).toHaveLength(4)
 })

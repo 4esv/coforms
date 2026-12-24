@@ -402,7 +402,7 @@ export interface Use {
   readonly title: string
   readonly step: string
   readonly stepName: string
-  readonly as: 'Assigned to' | 'Escalated to'
+  readonly as: 'Assigned to' | 'Escalated to' | 'Decides' | 'Submits' | 'Has access'
 }
 
 const names = (target: unknown, principal: Pick<Principal, 'kind' | 'id'>): boolean =>
@@ -435,6 +435,47 @@ export function usesOf(
       ]
     })
   )
+}
+
+/**
+ * Every form that stops working in some way when a group or a team is gone: it
+ * assigns a step to them, or they hold a right on it, to submit it, to decide on
+ * a step or to change it. A step that is assigned to them stands once.
+ */
+export function everyUseOf(
+  principal: Principal,
+  forms: readonly FormSteps[],
+  grants: readonly Grant[]
+): readonly Use[] {
+  const work = usesOf(principal, forms)
+  const stored = new Set([storedOf(principal), `${principal.kind}:${principal.id}`])
+  const held = grants.filter((grant) => stored.has(grant.principal))
+  return forms.flatMap((form) => {
+    const own = work.filter((use) => use.slug === form.slug)
+    const at = { slug: form.slug, title: form.title }
+    const on = held.filter((grant) => reaches(grant.resource, form.slug))
+    const whole = new Set(on.flatMap((grant) => grant.scopes))
+    const rights: Use[] = []
+    if (whole.has('instance.start')) {
+      rights.push({ ...at, step: '', stepName: 'Whole form', as: 'Submits' })
+    }
+    for (const step of form.steps) {
+      const decides = held.some(
+        (grant) =>
+          reaches(grant.resource, form.slug, step.key) &&
+          grant.scopes.some((scope) => outcomeOf(scope) !== undefined)
+      )
+      if (!decides || own.some((use) => use.step === step.key && use.as === 'Assigned to')) continue
+      const stepName = step.label ?? humanize(step.key)
+      rights.push({ ...at, step: step.key, stepName, as: 'Decides' })
+    }
+    const other = [...whole].some(
+      (scope) =>
+        scope !== 'instance.start' && scope !== 'flow.read' && outcomeOf(scope) === undefined
+    )
+    if (other) rights.push({ ...at, step: '', stepName: 'Whole form', as: 'Has access' })
+    return [...own, ...rights]
+  })
 }
 
 /** "Purchase requisition +2": the forms of a list of uses. */

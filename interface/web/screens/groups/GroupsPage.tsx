@@ -6,14 +6,22 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useMemo, useState } from 'react'
 import {
   type Directory,
+  everyUseOf,
+  grantsOf,
   type Principal,
   peopleOfTeam,
   principalOf,
   storedOf,
   type Use,
-  usesOf,
 } from '../../data/access.js'
-import { TEAM, useChange, useDirectory, useFormSteps, useTeams } from '../../data/people.js'
+import {
+  TEAM,
+  useChange,
+  useDirectory,
+  useFormSteps,
+  useRoles,
+  useTeams,
+} from '../../data/people.js'
 import { to } from '../../lib/addresses.js'
 import { navigate, useSearch } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
@@ -37,7 +45,8 @@ import { PeopleField, PrincipalName } from '../people/parts.js'
 interface SetRow {
   readonly principal: Principal
   readonly people: readonly string[]
-  readonly uses: readonly Use[]
+  /** Undefined while the forms and the rights are read: nothing says "No form" before that. */
+  readonly uses: readonly Use[] | undefined
 }
 
 const formsOf = (uses: readonly Use[]): readonly string[] => [
@@ -78,14 +87,18 @@ const COLUMNS: readonly DataColumn<SetRow>[] = [
     width: proportional(1.4, { minWidth: 180 }),
     sort: 'uses',
     cell: ({ uses }) =>
-      uses.length === 0 ? <None label="No form" /> : <Several names={formsOf(uses)} />,
+      uses === undefined ? null : uses.length === 0 ? (
+        <None label="No form" />
+      ) : (
+        <Several names={formsOf(uses)} />
+      ),
   },
 ]
 
 const SORT: Readonly<Record<string, (row: SetRow) => string | number>> = {
   name: ({ principal }) => principal.name,
   members: ({ people }) => people.length,
-  uses: ({ uses }) => formsOf(uses).length,
+  uses: ({ uses }) => formsOf(uses ?? []).length,
 }
 const SIZE = 50
 
@@ -96,6 +109,7 @@ export default function GroupsPage(): ReactNode {
   const directory = useDirectory()
   const admin = can('org.grants')
   const forms = useFormSteps(admin)
+  const roles = useRoles(admin)
   const [adding, setAdding] = useState(false)
   const settings = useTableSettings(admin ? 'groups' : 'teams', COLUMNS)
 
@@ -105,12 +119,16 @@ export default function GroupsPage(): ReactNode {
   const descending = search.get('order') === 'desc'
   const rows = useMemo(() => {
     if (directory === undefined) return undefined
+    const grants = roles.data === undefined ? undefined : grantsOf(roles.data)
     const make = (stored: string, people: readonly string[]): SetRow => {
       const principal = principalOf(stored, directory)
       return {
         principal,
         people: people.map((id) => principalOf(`user:${id}`, directory).name),
-        uses: usesOf(principal, forms.data ?? []),
+        uses:
+          forms.data === undefined || grants === undefined
+            ? undefined
+            : everyUseOf(principal, forms.data, grants),
       }
     }
     return kind === 'teams'
@@ -121,7 +139,7 @@ export default function GroupsPage(): ReactNode {
             group.members.map((member) => member.id)
           )
         )
-  }, [directory, forms.data, kind])
+  }, [directory, forms.data, roles.data, kind])
   const found = useMemo(() => {
     const words = q.trim().toLowerCase()
     const by = SORT[sort] ?? (({ principal }: SetRow) => principal.name)
@@ -242,7 +260,7 @@ export default function GroupsPage(): ReactNode {
             people.length === 0 ? (
               <StatusText status={{ key: 'empty', label: 'Nobody', tone: 'warning' }} />
             ) : null,
-          detail: `${count(people.length, 'person', 'people')}${uses.length === 0 ? '' : `, ${formsOf(uses).length === 1 ? formsOf(uses)[0] : count(formsOf(uses).length, 'form')}`}`,
+          detail: `${count(people.length, 'person', 'people')}${uses === undefined || uses.length === 0 ? '' : `, ${formsOf(uses).length === 1 ? formsOf(uses)[0] : count(formsOf(uses).length, 'form')}`}`,
         })}
       />
       {adding ? <NewTeam directory={directory} onClose={() => setAdding(false)} /> : null}

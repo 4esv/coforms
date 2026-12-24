@@ -9,6 +9,8 @@ import { type AuditEntry, readAudit } from '../../../client/client.js'
 import {
   administrators,
   type Directory,
+  everyUseOf,
+  grantsOf,
   heldRoles,
   type Principal,
   principalOf,
@@ -133,7 +135,8 @@ function SetRecord(props: {
   const done = useDone()
   const [asking, setAsking] = useState<'people' | 'role' | undefined>(undefined)
 
-  const uses = usesOf(principal, forms.data ?? [])
+  const assigned = usesOf(principal, forms.data ?? [])
+  const uses = everyUseOf(principal, forms.data ?? [], grantsOf(roles.data ?? []))
   const all = useMemo(() => heldRoles(roles.data ?? [], directory), [roles.data, directory])
   const held = all.filter((entry) => entry.principal.key === principal.key)
   const added = useMemo(() => addedBy(log.data?.items ?? []), [log.data])
@@ -244,7 +247,10 @@ function SetRecord(props: {
                 {
                   key: 'uses',
                   label: 'Used in',
-                  count: forms.data === undefined ? undefined : uses.length,
+                  count:
+                    forms.data === undefined || roles.data === undefined
+                      ? undefined
+                      : new Set(uses.map((use) => use.slug)).size,
                 },
                 {
                   key: 'access',
@@ -257,12 +263,12 @@ function SetRecord(props: {
           }
         : {})}
       banner={
-        members.length === 0 && uses.length > 0 ? (
+        members.length === 0 && assigned.length > 0 ? (
           <Banner
             container="section"
             status="warning"
             title="Nobody is in this team, and forms assign work to it"
-            description={`${uses.map((use) => `${use.title}, ${use.stepName}`).join('; ')}. Requests that reach these steps have no assignee.`}
+            description={`${assigned.map((use) => `${use.title}, ${use.stepName}`).join('; ')}. Requests that reach these steps have no assignee.`}
           />
         ) : null
       }
@@ -340,7 +346,7 @@ function UsesTable(props: { readonly uses: readonly Use[]; readonly name: string
       <EmptyState
         compact
         title="Not used in a form"
-        description={`No published form assigns or escalates a step to ${props.name}.`}
+        description={`No published form assigns work to ${props.name} or gives them a right.`}
       />
     )
   }
