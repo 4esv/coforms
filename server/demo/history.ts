@@ -279,7 +279,7 @@ const travel: readonly Story[] = [
     name: 'the director has no manager',
     flow: 'travel',
     by: 'ingrid',
-    at: [4, '08:26'],
+    at: [1, '08:26'],
     values: (x) => ({
       destination: 'Aldermere',
       purpose: 'Conference',
@@ -292,7 +292,7 @@ const travel: readonly Story[] = [
       paid_by: 'Museum card',
       quote: 'aldermere-hotel-two-nights.pdf',
     }),
-    acts: [submit([4, '08:40'])],
+    acts: [submit([1, '08:40'])],
   },
   {
     name: 'science fair table',
