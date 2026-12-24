@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { inboxScreen } from '../tools/ui/inbox.js'
 import { go, SHOWS, words } from '../tools/ui/parts.js'
-import { accessScreen, peopleScreen } from '../tools/ui/people.js'
+import { peopleScreen } from '../tools/ui/people.js'
 import { requestScreen } from '../tools/ui/request.js'
 import { signInScreen } from '../tools/ui/sign-in.js'
 import { type Campus, chairs, filePurchase, openCampus } from './journey.js'
@@ -99,20 +99,6 @@ test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () =
     await inboxScreen(diane.page, origin).about(what.title).click()
 
     const eric = await enter('Eric Halvorsen')
-    // Who manages access moves work only with the role for it, which the log then names.
-    await go(eric.page, 'Roles and access')
-    await act(
-      eric,
-      'takes the role to reassign',
-      () =>
-        accessScreen(eric.page, origin).assign({
-          to: 'Eric Halvorsen',
-          role: 'Form owner',
-          form: 'Every form',
-          reason: 'Diane Kaplan leaves the University',
-        }),
-      () => eric.page.getByText('Eric Halvorsen is Form owner').first().waitFor()
-    )
     const people = peopleScreen(eric.page, origin)
     await go(eric.page, 'People')
     await act(
@@ -124,6 +110,8 @@ test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () =
     const leaves = await people.openDeactivation('Diane Kaplan')
     expect(await words(leaves.follows)).toMatch(/will have no assignee/)
     await leaves.giveTo('William Achterberg')
+    // He may give rights away and has not this one: the dialog gives it to him, and says so.
+    await eric.page.locator('[data-gives-access]').waitFor()
     await act(
       eric,
       'deactivates and reassigns',

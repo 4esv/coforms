@@ -44,7 +44,7 @@ export function peopleScreen(page: Page, origin: string) {
         follows: form.locator('[data-deactivation]'),
         heir: form.getByRole('combobox', { name: /^Reassign/ }),
         giveTo: (person: string) => choose(page, /^Reassign/, person),
-        send: () => act(page, 'Deactivate'),
+        send: () => act(page, /^Deactivate( and reassign)?$/),
       }
     },
     /** What the deactivation did. */

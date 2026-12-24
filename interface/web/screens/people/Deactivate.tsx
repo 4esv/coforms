@@ -16,12 +16,13 @@ import {
   teamWords,
   type Use,
 } from '../../data/access.js'
-import { attempt } from '../../data/people.js'
+import { attempt, GRANT, useChange } from '../../data/people.js'
 import { to } from '../../lib/addresses.js'
+import { list } from '../../lib/conditions.js'
 import { Problem, sentence } from '../../lib/errors.js'
 import { useQuery } from '../../lib/query.js'
 import { useSession } from '../../lib/session.js'
-import { count } from '../../lib/words.js'
+import { count, humanize } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { ErrorState, TextSkeleton } from '../../ui/page.js'
 import { PrincipalField } from './parts.js'
@@ -69,7 +70,8 @@ export function DeactivateDialog(props: {
   readonly onDone: (left: Left) => void
 }): ReactNode {
   const { person, uses } = props
-  const { can } = useSession()
+  const { me, can } = useSession()
+  const change = useChange()
   const [heir, setHeir] = useState<Principal | undefined>(undefined)
   const name = person.displayName
   // The server says what would happen; nothing of it has happened yet.
@@ -82,7 +84,16 @@ export function DeactivateDialog(props: {
   const tasks = data?.tasks ?? []
   const back = tasks.filter((task) => task.others > 0).map(taskOf)
   const alone = tasks.filter((task) => task.others === 0).map(taskOf)
-  const movable = tasks.map(taskOf).filter((request) => can('task.reassign', request.flowSlug))
+  const requests = tasks.map(taskOf)
+  const barred = requests.filter((request) => !can('task.reassign', request.flowSlug))
+  // Who may give rights away gives the missing ones to themselves here, in the same act.
+  const grants = barred.length > 0 && can('org.grants')
+  const movable = grants
+    ? requests
+    : requests.filter((request) => can('task.reassign', request.flowSlug))
+  const forms = new Map(
+    barred.map((request) => [request.flowSlug, request.flowTitle ?? humanize(request.flowSlug)])
+  )
   const owned = data?.forms.filter((form) => form.onlyOwner) ?? []
   const one = back.length === 1
   return (
@@ -92,12 +103,25 @@ export function DeactivateDialog(props: {
       title={`Deactivate ${name}`}
       onClose={props.onClose}
       action={{
-        label: 'Deactivate',
+        label: heir === undefined ? 'Deactivate' : 'Deactivate and reassign',
         destructive: true,
         disabled: data === undefined || data.refused !== undefined,
         onAction: async () => {
           let refused: readonly Refused[] = []
           if (heir !== undefined && movable.length > 0) {
+            if (grants) {
+              const kept = await change(
+                GRANT,
+                ...[...forms.keys()].map((slug) => ({
+                  change: 'added',
+                  principal: me.id,
+                  scopes: ['task.reassign'],
+                  resource: `flow:${slug}`,
+                  reason: `To reassign the requests of ${name}, who leaves`,
+                }))
+              )
+              if (kept !== undefined) return kept
+            }
             const answer = await reassignAll(movable, heir.id, `${name} left`)
             if (answer instanceof Problem) return answer
             refused = answer
@@ -177,6 +201,11 @@ export function DeactivateDialog(props: {
           </ul>
         </>
       )}
+      {grants && heir !== undefined ? (
+        <p className={css.quiet} data-gives-access="">
+          {`You also get the right to reassign requests of ${list([...forms.values()])}. The audit log keeps it, and you can remove it under Roles and access.`}
+        </p>
+      ) : null}
       {movable.length === tasks.length ? null : (
         <p className={css.quiet} data-not-movable={tasks.length - movable.length}>
           {`To reassign ${movable.length === 0 ? 'them' : `the other ${tasks.length - movable.length}`} here, you need the role Form owner for these forms. `}
