@@ -324,6 +324,19 @@ test('#228 a step assignee reads the fields and outcomes and completes with only
     sources
   )
   expect(approved.accepted, 'the step grant authorizes the outcome').toBe(true)
+  if (approved.operation === undefined) throw new Error(approved.reason)
+
+  // A finished instance keeps what its last step showed (#290, FM-7), and
+  // offers nothing more to anyone.
+  state = apply(approved.operation, state)
+  const finished = readInstance(OKAFOR, projected(state), context(state, okaforGrants), resolve)
+  expect(finished?.status.state).toBe('done')
+  expect(finished?.values).toEqual({ summary: 'hello', decision: 'approve' })
+  expect(finished?.visible).toEqual(['summary', 'decision'])
+  expect(finished?.fields.map((field) => field.key)).toEqual(['summary', 'decision'])
+  expect(finished?.editable).toEqual([])
+  expect(finished?.outcomes).toEqual([])
+  expect(finished?.allowedOutcomes).toEqual([])
 })
 
 // A read that the API serves as 404: the log holds the instance but not the

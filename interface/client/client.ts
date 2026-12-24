@@ -479,7 +479,9 @@ export interface Ending {
  * hold only the field keys the current step makes visible, so a field the step hides is absent
  * (FM-3 criterion 1). `fields` and `outcomes` carry the visible field definitions and the
  * outcomes of the current step, so an assignee who holds only a `step.outcome` grant renders
- * and completes the task without reading the whole published definition (AC-4, I8).
+ * and completes the task without reading the whole published definition (AC-4, I8). An instance
+ * with no open step shows the fields of the last step that it entered, and its `editable`,
+ * `required`, `outcomes` and `allowedOutcomes` are empty.
  */
 export interface InstanceView {
   readonly instanceId: string

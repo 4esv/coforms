@@ -336,7 +336,22 @@ export function readInstance(
   context: StatusContext,
   resolve?: TargetResolver
 ): InstanceView | undefined {
-  return viewForStep(actor, instance, context, instance.currentStep, resolve)
+  const key = instance.currentStep ?? lastStepOf(instance, context)
+  const view = viewForStep(actor, instance, context, key, resolve)
+  if (view === undefined || instance.currentStep !== undefined) return view
+  // A closed instance keeps its form and takes nothing more.
+  return { ...view, editable: [], required: [], outcomes: [], allowedOutcomes: [] }
+}
+
+/**
+ * The step that a closed instance shows (#290, FM-7): the last one that it
+ * entered, with that step's rules (FM-2, FM-3). Whoever may read the instance
+ * read the same fields while the step was open (I8).
+ */
+function lastStepOf(instance: ProjectedInstance, context: StatusContext): string | undefined {
+  return trackerOf(instance, context.definition, context.log).findLast(
+    (step) => step.startAt !== undefined && step.state !== 'skipped'
+  )?.key
 }
 
 /**
@@ -346,8 +361,7 @@ export function readInstance(
  * undefined. The form is the named definition step with the instance's values
  * and the same rules; the status, the tracker and the history stay the
  * instance's current state (I4). The caller names a step that the pinned
- * definition has; an absent step renders no form, exactly as a finished
- * instance does.
+ * definition has; an absent step renders no form.
  */
 export function readInstanceStep(
   actor: ActorId,
