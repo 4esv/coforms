@@ -121,12 +121,13 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
 
   const bar: Child[] = []
   if (decides) {
-    // A step takes a send back from its holder (WF-3), beside any outcome it names.
-    const back = mine && view.previousSteps.length > 0
+    // A step takes a send back from its holder (WF-3), beside any outcome it
+    // names; a reader who may claim becomes the holder first.
+    const back = (mine || direct) && view.previousSteps.length > 0
     for (const outcome of view.allowedOutcomes.filter((entry) => entry !== 'send_back')) {
       bar.push(outcomeButton(outcome, () => decide(outcome)))
     }
-    if (back || (direct && view.allowedOutcomes.includes('send_back'))) {
+    if (back) {
       bar.push(
         button({
           label: 'Send back',

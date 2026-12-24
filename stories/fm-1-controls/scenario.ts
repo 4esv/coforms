@@ -131,13 +131,12 @@ function depsFor(index: number): OperationDeps {
  * What the page holds when the first control changes (FM-1, #262): the typed
  * text, and every other control's reading. A number, a date, a file and a
  * repeating section read nothing when empty; a text reads an empty string; a
- * select reads its first option; a radio group reads null; a checkbox group
+ * select reads nothing until a person chooses (#290); a radio group reads null; a checkbox group
  * reads an empty list.
  */
 const firstChange: ConditionData = {
   text: 'hello',
   'long-text': '',
-  select: 'one',
   'multi-select': [],
   checkbox: false,
   radio: null,
@@ -153,8 +152,8 @@ const edits: readonly Readonly<Record<string, JsonValue>>[] = [
   { number: 3 },
   { money: 12.5 },
   { date: '2026-10-10' },
-  // The select already read its first option, so choosing it posts nothing;
-  // the two checks of the group land within one pause, so they post once.
+  { select: 'one' },
+  // The two checks of the group land within one pause, so they post once.
   { 'multi-select': ['one', 'two'] },
   { checkbox: true },
   { radio: 'two' },
@@ -191,7 +190,7 @@ export const golden = scenario({
   steps: startSteps(),
   gui: [
     {
-      steps: 15,
+      steps: 16,
       actions: [
         { expectDom: { field: 'text', tag: 'input', type: 'text' } },
         { expectDom: { field: 'long-text', tag: 'textarea' } },
@@ -220,6 +219,7 @@ export const golden = scenario({
         { fill: { field: 'date', value: '2026-10-10' } },
         { expectText: { selector: '[data-sync-for="date"]', text: 'Synced' } },
         { fill: { field: 'select', value: 'one' } },
+        { expectText: { selector: '[data-sync-for="select"]', text: 'Synced' } },
         { fill: { field: 'multi-select', value: ['one', 'two'] } },
         { expectText: { selector: '[data-sync-for="multi-select"]', text: 'Synced' } },
         { fill: { field: 'checkbox', value: true } },

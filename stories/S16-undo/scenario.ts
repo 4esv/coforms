@@ -522,7 +522,12 @@ export const guiGolden = scenario({
       instance: INSTANCE_ID,
       actions: [
         { click: `[data-outcome="${RECORD}"]` },
-        { expectText: { selector: '[data-status-line]', text: 'Done: all 5 steps completed.' } },
+        {
+          expectText: {
+            selector: '[data-status-line]',
+            text: 'Done: 4 steps completed, 1 skipped.',
+          },
+        },
         { expectText: { selector: '[data-undo-count]', text: '0' } },
       ],
     },
