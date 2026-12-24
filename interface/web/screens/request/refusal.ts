@@ -11,7 +11,7 @@ export function plainRefusal(problem: Problem, nameOf: (id: string) => string): 
   const { message } = problem
   const words = /view is stale|stale view|expected version/i.test(message)
     ? 'This request changed while you had it open. What you typed is kept. Read it again, then decide.'
-    : /no current step/i.test(message)
+    : /no current step|one person completes this step/i.test(message)
       ? 'Somebody else has decided this step already.'
       : /takeover needs/i.test(message)
         ? message
