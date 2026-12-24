@@ -1,7 +1,7 @@
 name: Screens
 on:
   push:
-    branches: [shots]
+    branches: ['shots', 'shots-*', '!shots-*-out', '!shots-out']
 permissions:
   contents: write
 jobs:
@@ -24,6 +24,6 @@ jobs:
       - run: node shots/shots.mjs
         continue-on-error: true
       - run: |
-          cd /tmp/shots && git init -q -b shots-out && git config user.name ci && git config user.email ci@example.org
+          cd /tmp/shots && git init -q -b out && git config user.name ci && git config user.email ci@example.org
           git add -A && git commit -qm screens
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots-out
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:refs/heads/${{ github.ref_name }}-out

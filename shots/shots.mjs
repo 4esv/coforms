@@ -45,15 +45,26 @@ for (const [label, opt, dark] of [['phone', phone], ['desk', DESK], ['phonedark'
     const go = async (u, name, full) => { await p.goto(B + u); await p.waitForLoadState('networkidle').catch(() => {}); await shot(p, `${label}-${name}`, full) }
     await go('/?submissions=1', 'submissions')
     await go('/?submissions=1&flow=travel-request&view=board', 'board', false)
-    const slug = (r) => r.flow?.slug ?? r.flow ?? ''
+    const slug = (r) => r.flowSlug ?? ''
     const w = rows.find((r) => /exhibit|proposal/.test(slug(r)) && r.state !== 'done') ?? rows[0]
     if (w) await go(`/?flow=${slug(w)}&instance=${w.id ?? w.instanceId}`, 'submission')
     await go('/?flow=travel-request&builder=1', 'builder', false)
     if (dark) return
-    await go('/?flows=1', 'forms'); await go('/?flow=incident-report', 'start-incident'); await go('/?flow=travel-request', 'start-travel')
+    await go('/?forms=1', 'forms'); await go('/?flow=incident-report', 'start-incident'); await go('/?flow=travel-request', 'start-travel')
     await go('/?new=1', 'new'); await go('/?users=1', 'people'); await go('/?teams=1', 'teams'); await go('/?changes=1', 'activity'); await go('/?queue=1', 'queue'); await go('/?templates=1', 'templates')
   })
 }
+await step('approver', async () => {
+  for (const [who, re, name] of [['Rosalind Pike', /travel|purchase/, 'approve'], ['Hana Watabe', /exhibit/, 'committee'], ['Marcus Adeyemi', /exhibit/, 'committee2']]) for (const [l, o] of [['phone', phone], ['desk', DESK]]) {
+    const p = await person(who, o); const list = await api(p, '/api/v1/instances?limit=100'); const rows = list.items ?? []
+    const mine = rows.filter((r) => re.test(r.flowSlug) && r.state === 'waiting'); const done = rows.find((r) => re.test(r.flowSlug) && r.state === 'done')
+    note(`${who}: ${rows.length} rows, ${mine.length} open ${JSON.stringify(mine[0] ?? {}).slice(0, 300)}`)
+    if (mine[0]) { await p.goto(`${B}/?flow=${mine[0].flowSlug}&instance=${mine[0].id}`); await p.waitForLoadState('networkidle').catch(() => {}); await shot(p, `${l}-${name}`)
+      const c = p.getByRole('button', { name: /^(Claim|Take)/ }).first(); if (await c.count()) { await c.click(); await p.waitForTimeout(1200); await shot(p, `${l}-${name}-claimed`) } }
+    if (done && l === 'phone') { await p.goto(`${B}/?flow=${done.flowSlug}&instance=${done.id}`); await p.waitForLoadState('networkidle').catch(() => {}); await shot(p, `${l}-${name}-done`) }
+    await p.context().close()
+  }
+})
 await step('two', async () => {
   const a = await person('Dilys Morgan', DESK), b = await person('Dilys Morgan', phone)
   await a.goto(B + '/?flow=travel-request&builder=1'); await b.goto(B + '/?flow=travel-request&builder=1'); await a.waitForTimeout(2500)
@@ -68,6 +79,6 @@ for (const [label, opt] of [['phone', phone], ['desk', DESK]]) await step(`page-
   await p.waitForSelector('iframe', { timeout: 60000 }); await p.waitForTimeout(3000); note(`edition ${label} ready ${Date.now() - t}`)
   await shot(p, `edition-${label}`, false)
   await p.getByRole('button', { name: /side by side/i }).first().click(); await p.waitForTimeout(3000); await shot(p, `edition-${label}-two`, false)
-  await p.getByText('Mail', { exact: true }).first().click(); await shot(p, `edition-${label}-mail`, false)
+  await p.getByRole('button', { name: /^Mail/ }).or(p.getByRole('tab', { name: /^Mail/ })).first().click(); await shot(p, `edition-${label}-mail`, false)
 })
 await browser.close(); init.kill(); note('done'); process.exit(0)
