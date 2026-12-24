@@ -42,7 +42,11 @@ export function Assignees({ row }: { readonly row: RequestRow }): ReactNode {
   if (!isOpen(row)) return <None label="Nobody: the request is closed" />
   if (row.holder !== undefined) {
     const name = row.holder.id === me.id ? 'You' : row.holder.displayName
-    return <span className="truncate">{name}</span>
+    return (
+      <span className={css.several}>
+        <span className="truncate">{name}</span>
+      </span>
+    )
   }
   if (row.unroutable || row.assigneeCount === 0)
     return <span className={css.error}>No assignee</span>
