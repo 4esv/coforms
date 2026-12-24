@@ -19,6 +19,7 @@ import { usePref } from '../lib/prefs.js'
 import { match, navigate, RouterLink, usePath, useSearch } from '../lib/router.js'
 import { type SessionValue, useSession } from '../lib/session.js'
 import { useShortcut } from '../lib/shortcuts.js'
+import { readTrail } from '../lib/trail.js'
 import { InboxIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
 import { usePhone } from '../ui/table.js'
 import { AccountMenu } from './AccountMenu.js'
@@ -31,13 +32,7 @@ import css from './shell.module.css'
 /** Whose installation this is; the product stands there when nobody named it. */
 const organizationOf = ({ session }: SessionValue): string => session.organization || 'CoForms'
 
-const OWN_BAR = [
-  '/requests/:id',
-  '/requests/new/:form',
-  '/drafts/:id',
-  '/drafts/:id/review',
-  '/forms/:form/edit/:tab',
-]
+const OWN_BAR = ['/requests/:id', '/requests/new/:form', '/drafts/:id', '/drafts/:id/review']
 const hasOwnBar = (path: string): boolean =>
   path !== to.newRequest() && OWN_BAR.some((pattern) => match(pattern, path) !== undefined)
 
@@ -57,7 +52,10 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   const showKeys = useCallback(() => setKeys(true), [])
   const groups = useMemo(() => navFor(session), [session])
   const drafts = useDraftCount()
-  const current = entryOf(path, groups)
+  // A request that was opened from the inbox still belongs to it, as its way back says.
+  const open = match('/requests/:id', path)?.id
+  const from = open === undefined || startsRequest(path) ? undefined : readTrail(open)?.href
+  const current = entryOf(from === undefined ? path : (from.split('?')[0] ?? path), groups)
   // The page and the last reads stay on the device, so it opens without a connection (RT-4).
   useEffect(keepOffline, [])
 
@@ -130,7 +128,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
       data-collapsed={collapsed && !phone ? '' : undefined}
     >
       <img src="/assets/icon.svg" alt="" width={24} height={24} />
-      <span className="truncate">{organizationOf(session)}</span>
+      <span className={css.organization}>{organizationOf(session)}</span>
     </RouterLink>
   )
   return (
