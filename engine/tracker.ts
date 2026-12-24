@@ -34,7 +34,7 @@ import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
 import { STEP_TAKEN_OVER } from './takeover.js'
 import { standingEvents, TASK_REASSIGNED, TASK_RELEASED } from './undo.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from './withdraw.js'
-import { STEP_SKIPPED } from './workflow.js'
+import { readSkipped, STEP_SKIPPED } from './workflow.js'
 
 /** The state of one step of the tracker (VT-2, S14). */
 export type TrackerState =
@@ -62,6 +62,8 @@ export type TrackerStep = {
   readonly holder?: ActorId
   /** The condition that skipped the step (S05, WF-1); the VT-2 reason. */
   readonly condition?: JsonValue
+  /** The outcome that passed over the step on the way to a later one (WF-2, ADR 0018). */
+  readonly outcome?: string
   /** The comment that sent the current step back (WF-3, S11). */
   readonly comment?: string
   /**
@@ -129,6 +131,8 @@ export function trackerOf(
 type Folded = {
   readonly states: ReadonlyMap<string, TrackerState>
   readonly conditions: ReadonlyMap<string, JsonValue>
+  /** The outcome that passed over each step (ADR 0018). */
+  readonly passed: ReadonlyMap<string, string>
   readonly comments: ReadonlyMap<string, string>
   /** When the instance entered each step (VT-2, S14). */
   readonly starts: ReadonlyMap<string, number>
@@ -152,11 +156,21 @@ type Folded = {
 function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded {
   const states = new Map<string, TrackerState>()
   const conditions = new Map<string, JsonValue>()
+  const passed = new Map<string, string>()
   const comments = new Map<string, string>()
   const starts = new Map<string, number>()
   const activities = new Map<string, number>()
   const reminders = new Map<string, number>()
   const escalations = new Map<string, number>()
+  const skip = (event: Event): void => {
+    for (const { step, condition, outcome } of readSkipped(event.payload.skipped)) {
+      states.set(step, 'skipped')
+      conditions.delete(step)
+      passed.delete(step)
+      if (condition !== undefined) conditions.set(step, condition)
+      if (outcome !== undefined) passed.set(step, outcome)
+    }
+  }
   let currentStep = instance.currentStep
   let holder = instance.holder
   let queue = instance.queue
@@ -166,10 +180,7 @@ function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded 
       holder = undefined
       queue = stringField(event.payload, 'queue')
       if (currentStep !== undefined) starts.set(currentStep, event.at)
-      for (const skipped of readSkipped(event.payload.skipped)) {
-        states.set(skipped.step, 'skipped')
-        conditions.set(skipped.step, skipped.condition)
-      }
+      skip(event)
       continue
     }
     if (event.type === INSTANCE_SUBMITTED) {
@@ -180,10 +191,7 @@ function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded 
         states.set(step, 'completed')
         activities.set(step, event.at)
       }
-      for (const skipped of readSkipped(event.payload.skipped)) {
-        states.set(skipped.step, 'skipped')
-        conditions.set(skipped.step, skipped.condition)
-      }
+      skip(event)
       holder = undefined
       currentStep = stringField(event.payload, 'currentStep')
       if (currentStep !== undefined) {
@@ -256,10 +264,7 @@ function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded 
       holder = undefined
       // The completion records the route it decided and the steps it skipped
       // (WF-1, S05, I4); an older event advances in definition order.
-      for (const skipped of readSkipped(event.payload.skipped)) {
-        states.set(skipped.step, 'skipped')
-        conditions.set(skipped.step, skipped.condition)
-      }
+      skip(event)
       const recorded = 'currentStep' in event.payload || event.payload.done === true
       const next = recorded
         ? stringField(event.payload, 'currentStep')
@@ -331,6 +336,7 @@ function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded 
   return {
     states,
     conditions,
+    passed,
     comments,
     starts,
     activities,
@@ -383,6 +389,7 @@ function entry(
     ...(state === 'skipped' && folded.conditions.has(key)
       ? { condition: folded.conditions.get(key) }
       : {}),
+    ...(state === 'skipped' && folded.passed.has(key) ? { outcome: folded.passed.get(key) } : {}),
     ...(state === 'sent-back' && folded.comments.has(key)
       ? { comment: folded.comments.get(key) }
       : {}),
@@ -424,28 +431,6 @@ function firedSince(
 ): Partial<Record<'reminderSentAt' | 'escalatedAt', number>> {
   if (firedAt === undefined || startAt === undefined || firedAt < startAt) return {}
   return { [key]: firedAt }
-}
-
-/** One step that a `skipped` array records, with the condition that skipped it (S05, WF-1). */
-type SkippedEntry = {
-  readonly step: string
-  readonly condition: JsonValue
-}
-
-/**
- * The skipped steps that one `skipped` array records (S05, #192). A malformed
- * or absent value records none, so a read never trusts the shape of the log.
- */
-function readSkipped(value: unknown): readonly SkippedEntry[] {
-  if (!Array.isArray(value)) return []
-  const skipped: SkippedEntry[] = []
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) continue
-    const { step, condition } = entry as Record<string, unknown>
-    if (typeof step !== 'string' || condition === undefined) continue
-    skipped.push({ step, condition: condition as JsonValue })
-  }
-  return skipped
 }
 
 /** One string field of an event payload; absent when the payload does not carry it. */

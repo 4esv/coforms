@@ -13,6 +13,8 @@ import { type RandomBytes, uuidv7 } from '../../engine/id.js'
 import { createOperation } from '../../engine/operation.js'
 import { deterministicRun, type Sources, type Step } from '../../engine/run.js'
 import { loadSandbox, runRule } from '../../engine/sandbox.js'
+import { instanceIn } from '../group-step.js'
+import { after } from '../outcomes.js'
 
 /** A fixed Unix-millisecond time. The clock is injected, so this is the only time (I6). */
 const NOW = 1_700_000_000_000
@@ -162,5 +164,13 @@ test('#296 a limit stops a rule at the same turn, on every machine (I6)', () => 
     outcome(hostile, { n: 1 })
     expect(loop(TURNS)).toBe('true')
     expect(loop(TURNS + 1)).toBe('the rule ran for too long')
+  }
+})
+
+test('S18 the same outcome gives the same log and the same instance (I6, WF-2)', () => {
+  for (const outcome of ['approve', 'reject', 'escalate', 'revise']) {
+    const [first, second] = [after(outcome), after(outcome)]
+    expect(second).toEqual(first)
+    expect(instanceIn(second)).toEqual(instanceIn(first))
   }
 })

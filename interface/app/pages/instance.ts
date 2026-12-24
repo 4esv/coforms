@@ -35,6 +35,7 @@ import {
   reasonOf,
   relativeDue,
   remainingLabel,
+  resultLabel,
   routeOf,
   statusLine,
   trackerLabel,
@@ -356,6 +357,8 @@ function stateChip(view: InstanceView, now: number): HTMLElement {
     withdrawn: ['Withdrawn', 'plain'],
     cancelled: ['Cancelled', 'plain'],
   }
+  if (status.result === 'rejected') return chip('Rejected', 'bad')
+  if (status.result !== undefined) return chip(humanize(status.result), 'plain')
   const known = words[status.state]
   if (known !== undefined) return chip(...known)
   if (status.queue !== undefined) return chip('Nobody can act', 'bad')
@@ -407,6 +410,10 @@ function notification(desk: Desk, view: InstanceView, flash: string): HTMLElemen
 /** The notes the reader may read (VT-3, WF-3), and always their count (S14, I8). */
 function notes(facts: Facts): HTMLElement {
   const { view, names } = facts
+  // The stamp says why the submission ended, so the note does not say it again.
+  const shown = view.notes.filter(
+    (note) => note.step !== view.ended?.step || note.comment !== view.ended.comment
+  )
   return h(
     'div',
     { class: 'notes-part' },
@@ -415,12 +422,12 @@ function notes(facts: Facts): HTMLElement {
       { class: 'notes-count', hidden: true, dataset: { notesCount: '' } },
       view.notes.length
     ),
-    view.notes.length === 0
+    shown.length === 0
       ? null
       : h(
           'ul',
           { class: 'notes', dataset: { notes: '' } },
-          view.notes.map((note) =>
+          shown.map((note) =>
             h(
               'li',
               { class: 'note', dataset: { note: '', noteStep: note.step, noteActor: note.actor } },
@@ -445,6 +452,7 @@ function notes(facts: Facts): HTMLElement {
 /** Done, or what closed it, who, why, and Undo for the closer (S13, WF-4, WF-5). */
 function ended(desk: Desk, facts: Facts): HTMLElement | null {
   const { view, names } = facts
+  if (view.ended !== undefined) return stamp(view.ended, facts, desk.ctx.now())
   if (view.status.state === 'done') {
     return h('p', { class: 'done', dataset: { done: '' } }, 'Done')
   }
@@ -486,6 +494,26 @@ function ended(desk: Desk, facts: Facts): HTMLElement | null {
         })
       : null,
     status
+  )
+}
+
+/** How an outcome ended the submission (WF-2, ADR 0018): the result, who, where, when and why. */
+function stamp(end: NonNullable<InstanceView['ended']>, facts: Facts, now: number): HTMLElement {
+  return h(
+    'section',
+    { class: 'close', dataset: { ended: end.result, done: '' } },
+    h('h2', null, resultLabel(end.result)),
+    h(
+      'p',
+      { class: 'close-by' },
+      end.by === undefined ? null : `By ${actorName(end.by, facts.names)} at `,
+      end.by === undefined ? 'At ' : null,
+      `${humanize(end.step)}, `,
+      time(end.at, relativeTime(end.at, now), 'muted')
+    ),
+    end.comment === undefined
+      ? null
+      : h('p', { class: 'close-reason', dataset: { endedComment: '' } }, end.comment)
   )
 }
 
@@ -639,6 +667,15 @@ function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
       )
     )
   }
+  if (step.outcome !== undefined) {
+    lines.push(
+      h(
+        'p',
+        { class: 'tracker-condition small muted', dataset: { trackerPassed: step.outcome } },
+        `Passed over: ${humanize(step.outcome).toLowerCase()} led to a later step`
+      )
+    )
+  }
   if (step.comment !== undefined) {
     lines.push(h('p', { class: 'tracker-comment quote' }, step.comment))
   }
@@ -699,7 +736,9 @@ function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
       ? 'yours to fill in'
       : current && group !== undefined
         ? 'waiting for decisions'
-        : trackerLabel(step.state)
+        : view.ended?.step === step.key
+          ? resultLabel(view.ended.result).toLowerCase()
+          : trackerLabel(step.state)
   return h(
     'li',
     {
@@ -713,7 +752,10 @@ function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
     h(
       'span',
       { class: 'sheet-tab', aria: { hidden: 'true' } },
-      step.state === 'completed' ? icon('check') : String(index + 1)
+      step.state === 'completed' &&
+        !(view.ended?.step === step.key && view.ended.result === 'rejected')
+        ? icon('check')
+        : String(index + 1)
     ),
     h(
       'div',
@@ -824,11 +866,15 @@ function task(desk: Desk, facts: Facts): HTMLElement {
       rows: 2,
       dataset: { decisionComment: '' },
     })
-    form.form.append(field({ label: 'Comment (optional)', control: comment }))
+    form.form.append(field({ label: commentLabel(view), control: comment }))
     for (const outcome of view.allowedOutcomes) {
       bar.push(
-        outcomeButton(outcome, () => {
+        outcomeButton(view, outcome, () => {
           const words = comment.value.trim()
+          if (words === '' && needsComment(view, outcome)) {
+            askComment(comment, status, outcome)
+            return
+          }
           void desk.act(
             STEP_DECIDED,
             {
@@ -852,9 +898,17 @@ function task(desk: Desk, facts: Facts): HTMLElement {
         view.allowedOutcomes.length
       )
     )
+    // A step whose outcomes lead somewhere takes a comment with them (WF-2, ADR 0018).
+    const comment =
+      view.transitions === undefined
+        ? undefined
+        : h('textarea', { name: 'outcome-comment', rows: 2, dataset: { outcomeComment: '' } })
+    if (comment !== undefined) {
+      form.form.append(field({ label: commentLabel(view), control: comment }))
+    }
     for (const outcome of view.allowedOutcomes) {
       bar.push(
-        outcomeButton(outcome, () => {
+        outcomeButton(view, outcome, () => {
           // A send back needs a step and a comment, so its button leads there (WF-3).
           const back = form.form.parentElement?.querySelector<HTMLDetailsElement>(
             '[data-send-back-section]'
@@ -864,9 +918,19 @@ function task(desk: Desk, facts: Facts): HTMLElement {
             back.querySelector('textarea')?.focus()
             return
           }
+          const words = comment?.value.trim() ?? ''
+          if (comment !== undefined && words === '' && needsComment(view, outcome)) {
+            askComment(comment, status, outcome)
+            return
+          }
           void desk.act(
             STEP_COMPLETED,
-            { version: view.version, outcome, values: form.read() },
+            {
+              version: view.version,
+              outcome,
+              values: form.read(),
+              ...(words === '' ? {} : { comment: words }),
+            },
             outcomeLabel(outcome),
             fail
           )
@@ -905,6 +969,29 @@ function task(desk: Desk, facts: Facts): HTMLElement {
   return h('div', null, form.form, sendBack(desk, view))
 }
 
+/** Whether the engine will ask for a comment with an outcome (WF-2, WF-3, ADR 0018). */
+function needsComment(view: InstanceView, outcome: string): boolean {
+  const leads = view.transitions?.[outcome]
+  if (leads === undefined) return false
+  return (
+    leads.comment === 'required' ||
+    (leads.to !== undefined && view.previousSteps.includes(leads.to))
+  )
+}
+
+/** The label of the comment, with the outcomes that need it. */
+function commentLabel(view: InstanceView): string {
+  const asking = view.allowedOutcomes.filter((outcome) => needsComment(view, outcome))
+  if (asking.length === 0) return 'Comment (optional)'
+  return `Comment (needed for ${asking.map((outcome) => humanize(outcome).toLowerCase()).join(', ')})`
+}
+
+function askComment(comment: HTMLTextAreaElement, status: HTMLElement, outcome: string): void {
+  status.textContent = `Say why you choose ${humanize(outcome).toLowerCase()}`
+  comment.setAttribute('aria-invalid', 'true')
+  comment.focus()
+}
+
 const currentOf = (view: InstanceView): TrackerStep | undefined =>
   view.tracker.find((step) => step.key === view.status.currentStep)
 
@@ -919,11 +1006,19 @@ function mayClaim(ctx: PageContext, row: Row | undefined): boolean {
   return row.assignees.some((person) => person.id === ctx.actor)
 }
 
-function outcomeButton(outcome: string, onClick: () => void): HTMLButtonElement {
-  const refuses = outcome === 'reject' || outcome === 'decline' || outcome === 'deny'
+function outcomeButton(
+  view: InstanceView,
+  outcome: string,
+  onClick: () => void
+): HTMLButtonElement {
+  const leads = view.transitions?.[outcome]
+  // The button that says yes stands out; one that hands the work to another step does not.
+  const aside = outcome === 'send_back' || leads?.to !== undefined
+  const refuses =
+    leads?.end === 'rejected' || outcome === 'reject' || outcome === 'decline' || outcome === 'deny'
   return button({
     label: humanize(outcome),
-    ...(refuses ? { kind: 'danger' } : outcome === 'send_back' ? {} : { kind: 'primary' }),
+    ...(refuses ? { kind: 'danger' } : aside ? {} : { kind: 'primary' }),
     dataset: { outcome },
     onClick,
   })

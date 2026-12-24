@@ -22,7 +22,7 @@ import type { Instance } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { STEP_SENT_BACK } from './sendBack.js'
 import { standingEvents } from './undo.js'
-import type { SkippedStep } from './workflow.js'
+import { readSkipped, type SkippedStep } from './workflow.js'
 
 /** The plain-language state of an instance (VT-2, S14). */
 export type StatusState = 'draft' | 'waiting' | 'in-progress' | 'done' | 'withdrawn' | 'cancelled'
@@ -42,6 +42,8 @@ export type Status = {
   readonly holder?: ActorId
   /** The state in plain language (VT-2, S14). */
   readonly state: StatusState
+  /** The result of the outcome that ended the instance (ADR 0018); absent when it did not, or gave none. */
+  readonly result?: string
   /** The Unroutable queue of the open task (I10, AS-5); absent when the task resolved to a person. */
   readonly queue?: string
   /** The steps that a condition skipped, with the condition that skipped them (S05, #192). */
@@ -113,11 +115,12 @@ export type StatusContext = {
 export function status(instance: Instance, definition: FlowDefinition, log: Log): Status {
   const totalSteps = definition.steps.length
   return {
-    step: activePosition(instance, definition) ?? totalSteps,
+    step: activePosition(instance, definition, log) ?? totalSteps,
     totalSteps,
     currentStep: instance.currentStep,
     holder: instance.holder,
     state: statusState(instance),
+    ...(instance.result === undefined ? {} : { result: instance.result }),
     ...(instance.queue === undefined ? {} : { queue: instance.queue }),
     skipped: skippedSteps(instance, log),
   }
@@ -231,14 +234,27 @@ function statusState(instance: Instance): StatusState {
 /**
  * The 1-based position of the active step in the definition (VT-1). The active
  * step is the current step, or the step that a withdraw or a cancel closed
- * (WF-5). A done instance has no active step, so the caller uses the last
- * position.
+ * (WF-5), or the step whose outcome ended the instance (ADR 0018). A done
+ * instance has no other active step, so the caller uses the last position.
  */
-function activePosition(instance: Instance, definition: FlowDefinition): number | undefined {
-  const key = instance.currentStep ?? instance.previousStep
+function activePosition(
+  instance: Instance,
+  definition: FlowDefinition,
+  log: Log
+): number | undefined {
+  const key = instance.currentStep ?? instance.previousStep ?? endedAt(instance, log)
   if (key === undefined) return undefined
   const index = definition.steps.findIndex((step) => step.key === key)
   return index === -1 ? undefined : index + 1
+}
+
+/** The step whose outcome gave the instance its result (ADR 0018). */
+function endedAt(instance: Instance, log: Log): string | undefined {
+  if (instance.result === undefined || instance.instanceId === undefined) return undefined
+  const own = log.filter((event) => event.payload.instanceId === instance.instanceId)
+  const step = standingEvents(own).findLast((event) => event.payload.result !== undefined)?.payload
+    .step
+  return typeof step === 'string' ? step : undefined
 }
 
 /**
@@ -254,22 +270,6 @@ function skippedSteps(instance: Instance, log: Log): readonly SkippedStep[] {
   for (const event of standingEvents(log)) {
     if (event.payload.instanceId !== instance.instanceId) continue
     skipped.push(...readSkipped(event.payload.skipped))
-  }
-  return skipped
-}
-
-/**
- * The skipped steps that one `skipped` array records (S05, #192). A malformed
- * or absent value records none, so a read never trusts the shape of the log.
- */
-function readSkipped(value: unknown): readonly SkippedStep[] {
-  if (!Array.isArray(value)) return []
-  const skipped: SkippedStep[] = []
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) continue
-    const { step, condition } = entry as Record<string, unknown>
-    if (typeof step !== 'string' || condition === undefined) continue
-    skipped.push({ step, condition: condition as JsonValue })
   }
   return skipped
 }

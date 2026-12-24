@@ -4,7 +4,7 @@
 // decides nothing.
 
 import type { TimelineEntry } from '../client/client.js'
-import { dayLabel, humanize, nameOf, timelineLabel } from './format.js'
+import { dayLabel, humanize, nameOf, resultLabel, timelineLabel } from './format.js'
 import { avatar, type Child, empty, h, relativeTime } from './ui.js'
 
 /** The name of an actor; the worker and the server act for nobody. */
@@ -20,6 +20,9 @@ export function sentence(entry: TimelineEntry): string {
   if (typeof outcome === 'string' && outcome !== '') {
     if (outcome === POSITIVE) return 'approved'
     if (outcome === 'reject') return 'rejected'
+    // A send back that an outcome of the form made (ADR 0018) says both.
+    if (entry.type === 'step.sent-back@1')
+      return `chose ${humanize(outcome).toLowerCase()} and sent it back`
     if (outcome !== 'submit') return `chose ${humanize(outcome).toLowerCase()}`
   }
   return timelineLabel(entry.type)
@@ -76,6 +79,17 @@ export function timelineList(options: {
         )
       }
       const notes: Child[] = []
+      if (entry.result !== undefined) {
+        notes.push(
+          h(
+            'p',
+            { class: 'small', dataset: { timelineResult: entry.result } },
+            entry.result === 'rejected'
+              ? 'The submission ended here.'
+              : `${resultLabel(entry.result)}. The submission ended here.`
+          )
+        )
+      }
       if (entry.comment !== undefined) {
         notes.push(h('p', { class: 'timeline-comment quote' }, entry.comment))
       }

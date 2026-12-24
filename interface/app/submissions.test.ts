@@ -68,6 +68,8 @@ test('#292 a row says how long, and when it is due', () => {
   const now = 100 * HOUR
   expect(ageOf(item({ stepSince: now - 3 * HOUR }), now)).toBe('3 hours')
   expect(ageOf(item({ state: 'done', doneAt: now - 48 * HOUR }), now)).toBe('Done 2 days ago')
+  const rejected = item({ state: 'done', result: 'rejected', doneAt: now - 48 * HOUR })
+  expect(ageOf(rejected, now)).toBe('Rejected 2 days ago')
   expect(ageOf(item({ state: 'draft' }), now)).toBe('Not sent')
   expect(dueOf(item(), now)).toBeUndefined()
   expect(dueOf(item({ dueAt: now - 2 * HOUR }), now)).toBe('Overdue 2 hours')
@@ -82,6 +84,7 @@ test('#292 an empty kind has no chip unless it is a main one or is chosen', () =
     overdue: 0,
     unroutable: 0,
     done: 0,
+    rejected: 0,
     withdrawn: 0,
     cancelled: 0,
     draft: 0,
@@ -107,7 +110,7 @@ test('#292 the board names the step that holds the flow up in words', () => {
     slug: 'overload',
     version: 1,
     steps: [step],
-    totals: { waiting: 3, overdue: 2, doneThisWeek: 1, done: 5, medianMs: 72 * HOUR },
+    totals: { waiting: 3, overdue: 2, doneThisWeek: 1, done: 5, rejected: 0, medianMs: 72 * HOUR },
     bottleneck: { step: 'cs-chair', reason: 'overdue' },
   }
   expect(stepName('cs-chair')).toBe('Cs chair')

@@ -18,6 +18,7 @@ A type is published when the interface needs it (MVP.md 9.1, ADR 0004). The even
 - `config.flow.title@1` (#220)
 - `user.deprovisioned@1` (#267, ID-5)
 - `mail.resent@1` (#269, SE-1)
+- `step.completed@1` (WF-2, ADR 0018)
 - `step.decided@1` (#293, AS-7)
 - `step.decider-removed@1` (#293, AS-7, ID-5)
 

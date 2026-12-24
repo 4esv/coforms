@@ -19,6 +19,7 @@ import { STEP_SENT_BACK } from './sendBack.js'
 import { mayRead, type StatusState, status } from './status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
 import { type TrackerState, trackerOf } from './tracker.js'
+import { REJECTED } from './transitions.js'
 import { standingEvents } from './undo.js'
 
 /** One instance as the board loads it: the projection, without its form values (VT-4). */
@@ -38,6 +39,7 @@ export const BOARD_FILTERS = [
   'overdue',
   'unroutable',
   'done',
+  'rejected',
   'withdrawn',
   'cancelled',
   'draft',
@@ -56,6 +58,8 @@ export type BoardRow = {
   readonly definitionVersion: string
   readonly starter?: ActorId
   readonly state: StatusState
+  /** The result of the outcome that ended it (ADR 0018). */
+  readonly result?: string
   readonly currentStep?: string
   readonly stepIndex: number
   readonly stepCount: number
@@ -96,6 +100,8 @@ export type FlowBoard = {
     readonly overdue: number
     readonly doneThisWeek: number
     readonly done: number
+    /** The ones that an outcome rejected (ADR 0018); `done` does not count them. */
+    readonly rejected: number
     readonly medianMs?: number
   }
   readonly bottleneck?: { readonly step: string; readonly reason: 'overdue' | 'slowest' }
@@ -166,6 +172,7 @@ export function boardRow(
     definitionVersion: instance.definitionVersion,
     ...(instance.starter === undefined ? {} : { starter: instance.starter }),
     state: line.state,
+    ...(line.result === undefined ? {} : { result: line.result }),
     ...(step === undefined ? {} : { currentStep: step }),
     stepIndex: line.step,
     stepCount: line.totalSteps,
@@ -199,6 +206,10 @@ export function matchesFilter(row: BoardRow, filter: BoardFilter | undefined): b
       return row.overdue
     case 'unroutable':
       return row.unroutable
+    case 'done':
+      return row.state === 'done' && row.result !== REJECTED
+    case 'rejected':
+      return row.result === REJECTED
     default:
       return row.state === filter
   }
@@ -325,7 +336,7 @@ export function flowBoard(
       passes: spent.length,
     }
   })
-  const done = rows.filter((row) => row.state === 'done')
+  const done = rows.filter((row) => matchesFilter(row, 'done'))
   const endToEnd = median(
     done.flatMap((row) =>
       row.doneAt === undefined || row.submittedAt === undefined
@@ -342,6 +353,7 @@ export function flowBoard(
       doneThisWeek: done.filter((row) => row.doneAt !== undefined && row.doneAt > now - WEEK_MS)
         .length,
       done: done.length,
+      rejected: rows.filter((row) => matchesFilter(row, 'rejected')).length,
       ...(endToEnd === undefined ? {} : { medianMs: endToEnd }),
     },
     ...(bottleneck === undefined ? {} : { bottleneck }),

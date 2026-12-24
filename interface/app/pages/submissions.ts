@@ -512,7 +512,18 @@ async function board(ctx: SubmissionsContext, slug: string): Promise<void> {
     const last = place('done', () => newColumn('board-done', 'done'))
     last.name.textContent = 'Done'
     last.count.textContent = String(read.totals.done)
-    last.facts.replaceChildren(...facts([`${read.totals.doneThisWeek} in the last 7 days`]))
+    last.facts.replaceChildren(
+      ...facts([`${read.totals.doneThisWeek} in the last 7 days`]),
+      ...(read.totals.rejected === 0
+        ? []
+        : [
+            h(
+              'a',
+              { href: hrefOf({ flow: slug, view: 'list', state: 'rejected' }) },
+              `${read.totals.rejected} rejected`
+            ),
+          ])
+    )
     fill(last, done.items, ctx.actor, now, 'Nothing is done yet')
     last.foot.replaceChildren(
       ...(done.total <= done.items.length

@@ -1378,6 +1378,14 @@ main:focus {
   border-radius: var(--radius);
 }
 
+/* The result an outcome gave, stamped in the red of the form number. */
+.close[data-ended="rejected"] h2 {
+  padding: 2px 12px;
+  color: var(--number);
+  border: 2px solid var(--number);
+  border-radius: 3px;
+}
+
 .note {
   display: flex;
   gap: 10px;

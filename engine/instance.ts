@@ -111,6 +111,12 @@ export type Instance = {
    */
   readonly done?: boolean
   /**
+   * The result of the outcome that ended the instance (WF-2, ADR 0018), for
+   * example `rejected`. It is absent on an instance that completed its last
+   * step.
+   */
+  readonly result?: string
+  /**
    * Whether the instance is withdrawn or cancelled (S13, WF-4). It is absent
    * while the instance is live, `withdrawn` after the starter withdraws it, and
    * `cancelled` after a principal with `instance.cancel` cancels it. It is a

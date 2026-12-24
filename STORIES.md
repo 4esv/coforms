@@ -496,6 +496,38 @@ coforms task decide <task> --outcome approve
 
 **Refs.** AS-7, WF-2, WF-5, SE-3, ID-5, I1, I5, I7, I10, I13
 
+### S18: A request is rejected (`reject-request`)
+
+> As Dr. Okafor, I want a rejection to end the request, so that nobody after me works on it and the student knows at once that the answer is no, and why.
+
+The step `advisor` lists `reject` with `"transitions": { "reject": { "end": "rejected", "comment": "required" } }`.
+
+**Engine path**
+
+```sh
+coforms flow validate course-overload.flow.json
+coforms task complete <task> --outcome reject --comment "Not enough credits left"
+coforms undo <event-id> --instance <id> --reason "I meant another request"
+coforms task complete <task> --outcome reject --comment "Five credits over is more than your plan allows"
+coforms instance show <id>
+```
+
+**Interface path.** Dr. Okafor chooses Reject, and the page asks for a comment. The page of the request then says Rejected, by whom, on which step and why. The list and the board count it as rejected and not as done.
+
+**Modes.** The `gui` cell is skipped. The engine path and the unit tests of the page are the proof until the browser suite drives a rejection.
+
+**Acceptance**
+
+- Given the request is on the step `advisor`, when Dr. Okafor rejects it, then the request is done with the result `rejected`, the steps after stay not reached, and nobody gets a task.
+- Given the outcome requires a comment, when the actor gives none, then the engine refuses it and nothing changes.
+- Given the request was rejected, then Sam reads who rejected it and why, and gets an email with the comment.
+- Given the undo period runs, when Dr. Okafor undoes the rejection, then the step is open again with the same holder and the log keeps both events.
+- Given the same operation arrives twice, then the request ends once.
+- Given a step lists `reject` and says nothing about it, then a rejection goes to the next step as before, and `coforms flow validate` warns.
+- A dry run shows where each outcome leads.
+
+**Refs.** WF-2, WF-3, WF-5, SE-2, VT-2, VT-3, DR-1, I1, I4, I6, I7
+
 ## Part 4: Know what happened
 
 ### S14: Find the status of a submission (`find-status`)

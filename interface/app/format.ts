@@ -15,7 +15,12 @@ export function statusLine(view: InstanceView): string {
   const total = status.totalSteps
   const position = `Step ${status.step} of ${total}`
   if (status.state === 'draft') return 'Draft, not submitted yet.'
-  if (status.state === 'done') return `Done: all ${total} steps completed.`
+  if (status.state === 'done') {
+    const { ended } = view
+    if (ended === undefined) return `Done: all ${total} steps completed.`
+    const who = ended.by === undefined ? '' : ` by ${nameOf(ended.by, view.names)}`
+    return `${resultLabel(ended.result)}${who} at ${humanize(ended.step)}.`
+  }
   if (status.state === 'withdrawn' || status.state === 'cancelled') {
     const who = view.closedBy === undefined ? '' : ` by ${nameOf(view.closedBy, view.names)}`
     const label = status.state === 'withdrawn' ? 'Withdrawn' : 'Cancelled'
@@ -52,6 +57,7 @@ export function mailLabel(effect: string): string {
     'send-assignment': 'Task assigned',
     'send-sent-back': 'Sent back',
     'send-completed': 'Completed',
+    'send-ended': 'Ended by an outcome',
     'send-reminder': 'Reminder',
     'send-escalation': 'Escalation',
     'send-unroutable': 'Unroutable',
@@ -60,6 +66,11 @@ export function mailLabel(effect: string): string {
     'send-undone': 'Undone',
   }
   return labels[effect] ?? effect
+}
+
+/** The result of an outcome that ended a submission (ADR 0018), as people read it. */
+export function resultLabel(result: string): string {
+  return result === 'rejected' ? 'Rejected' : `Ended: ${humanize(result).toLowerCase()}`
 }
 
 /** What the notification says for one outcome (S16): "Approved", "Rejected", "Sent back", or the outcome. */

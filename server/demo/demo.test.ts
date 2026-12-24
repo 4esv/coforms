@@ -5,6 +5,7 @@ import { publishedByHash } from '../../engine/flow.js'
 import { instanceOf, readInstance } from '../../engine/instances.js'
 import { outboxOfEvent } from '../../engine/outbox.js'
 import { status } from '../../engine/status.js'
+import { transitionWarnings } from '../../engine/transitions.js'
 import { type DemoFlow, FLOWS } from './flows/index.js'
 import { STORIES } from './history.js'
 import { addressOf, type Cast, GROUPS, PEOPLE, type PersonKey, STEWARD, TEAMS } from './people.js'
@@ -75,15 +76,22 @@ test('#295 FM-1 FM-2 the flows use all sixteen controls and all but one rule eff
   expect([...RULE_EFFECTS].filter((effect) => !effects.has(effect))).toEqual(['lock'])
 })
 
-test('#295 WF-2 an outcome that ends a submission stands only on a step that can be the last', () => {
-  // The engine moves on to the next step after any outcome, so a refusal in
-  // the middle would read as an approval.
+test('ADR 0018 WF-2 a rejection ends the submission in every flow, and says why', () => {
   for (const flow of Object.values(FLOWS)) {
-    const { steps } = parse(serialize(flow.definition(cast)))
-    for (const step of steps.slice(0, -1)) {
-      expect(step.outcomes ?? [], `${flow.key} ${step.key}`).not.toContain('reject')
+    for (const make of [flow.definition, flow.earlier ?? flow.definition]) {
+      expect(transitionWarnings(parse(serialize(make(cast)))), flow.key).toEqual([])
     }
   }
+  const { log } = replay()
+  const rejected = log.filter((event) => event.payload.outcome === 'reject')
+  for (const event of rejected) {
+    expect(event.payload).toMatchObject({ done: true, result: 'rejected' })
+    expect(event.payload.comment).toEqual(expect.any(String))
+  }
+  // Some end in the middle, with a later step that nobody saw.
+  expect(rejected.map((event) => event.payload.step)).toContain('manager')
+  const passed = log.filter((event) => event.payload.outcome === 'ask_director')
+  expect(passed.map((event) => event.payload.currentStep)).toEqual(['director'])
 })
 
 test('#295 DE-4 the history has every state that a person can meet', () => {

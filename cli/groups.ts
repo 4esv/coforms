@@ -260,16 +260,34 @@ function conditionLine(condition: unknown): string {
   return isTsNode(node) ? tsNodeText(node) : JSON.stringify(node)
 }
 
+/** What an outcome did (WF-2, ADR 0018): it completed the step, ended the instance or sent it back. */
+function outcomeText(
+  event: Awaited<ReturnType<typeof postIntent>>,
+  instanceId: string,
+  outcome: string
+): string {
+  const { result, to } = event.payload
+  if (event.type === 'step.sent-back@1') return `sent ${instanceId} back to ${String(to)}`
+  if (typeof result === 'string')
+    return `completed ${instanceId} with ${outcome}, which ends it as ${result}`
+  return `completed ${instanceId} with ${outcome}`
+}
+
 /** The plain-language lines of an instance (VT-1, VT-2, S14). */
 function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string {
   const status = view.status
   const lines = [
-    `instance ${view.instanceId}: ${status.state}` +
+    `instance ${view.instanceId}: ${status.result ?? status.state}` +
       (status.currentStep === undefined
         ? ''
         : `; step ${status.step} of ${status.totalSteps}: ${status.currentStep}`) +
       (status.holder === undefined ? '' : `; holder: ${status.holder}`),
   ]
+  if (view.ended !== undefined) {
+    const { by, step, comment } = view.ended
+    const said = comment === undefined ? '' : `: "${comment}"`
+    lines.push(`  ended by ${by ?? 'system'} at ${step}${said}`)
+  }
   for (const step of view.tracker) {
     const detail = [
       step.holder === undefined ? '' : `holder ${step.holder}`,
@@ -279,6 +297,7 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
         : `${step.decisions.filter((one) => one.outcome === step.approves).length} of ${step.required} approve`,
       (step.pending ?? []).length === 0 ? '' : `waits for ${(step.pending ?? []).join(', ')}`,
       step.condition === undefined ? '' : conditionLine(step.condition),
+      step.outcome === undefined ? '' : `passed over by ${step.outcome}`,
     ]
       .filter((part) => part !== '')
       .join(', ')
@@ -399,6 +418,7 @@ export async function runInstanceGroup(
             `${entry.seq}  ${new Date(entry.at).toISOString()}  ${entry.actor ?? 'system'}  ${entry.type}` +
             (entry.step === undefined ? '' : `  ${entry.step}`) +
             (entry.outcome === undefined ? '' : `  ${entry.outcome}`) +
+            (entry.result === undefined ? '' : `  ended as ${entry.result}`) +
             (entry.comment === undefined ? '' : `  "${entry.comment}"`)
         )
         .join('\n') || 'no events'
@@ -526,13 +546,16 @@ export async function runTaskGroup(
     }
     const dataFile = optionalFlag(args, '--data')
     const values = dataFile === undefined ? {} : readValues(cwd, dataFile)
+    const asField = view.editable.includes('comment')
     const event = await postIntent(current, 'step.completed@1', {
       instanceId,
       version: view.version,
       outcome,
-      values: comment === undefined ? values : { ...values, comment },
+      // A step may also hold the comment in a field of that name.
+      values: comment === undefined || !asField ? values : { ...values, comment },
+      ...(comment === undefined ? {} : { comment }),
     })
-    report(json, { ok: true, event }, `completed ${instanceId} with ${outcome}`)
+    report(json, { ok: true, event }, outcomeText(event, instanceId, outcome))
     return 0
   }
   if (action === 'decide') {
