@@ -3,7 +3,7 @@
 
 import type { FlowDefinition, Section } from '../../../engine/definition.js'
 import type { Cast } from '../people.js'
-import { BUDGET_CODES, DAY, type DemoFlow, keysOf, shownSection } from './parts.js'
+import { BUDGET_CODES, DAY, type DemoFlow, keysOf, REJECTION, shownSection } from './parts.js'
 
 /** Up to this amount the manager's approval is enough. The first version had a lower limit. */
 const LIMIT = 400
@@ -102,7 +102,8 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
           },
         ],
         editable: ['absence_cover'],
-        outcomes: ['approve', 'send_back'],
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         reminderMinutes: 2 * DAY,
         deadlineMinutes: 5 * DAY,
         escalationTargets: [{ user: cast.user('dilys') }],
@@ -134,6 +135,7 @@ function definition(limit: number): (cast: Cast) => FlowDefinition {
         ],
         editable: ['budget_code', 'approved_amount', 'finance_note'],
         outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         skipWhen: { '<=': [{ var: 'total' }, limit] },
         takeover: 'after-idle',
         idleMinutes: 240,
