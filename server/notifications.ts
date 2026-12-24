@@ -157,10 +157,10 @@ async function readFor(pool: Pool, reader: Principal): Promise<Read> {
   const items = wanted.flatMap((one): readonly Notification[] => {
     const event = events.get(one.event.seq)
     if (event === undefined) return []
-    const hidden = ['comment', 'text'].some(
-      (key) => key in one.event.payload && !(key in event.payload)
-    )
-    return [hidden ? { ...one, comment: undefined } : one]
+    const note = event.payload.comment
+    return one.comment === undefined && typeof note === 'string' && note !== ''
+      ? [{ ...one, comment: note }]
+      : [one]
   })
   return {
     items: items.reverse(),

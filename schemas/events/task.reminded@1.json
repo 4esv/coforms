@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/task.reminded@1.json",
+  "title": "coforms task.reminded@1 event payload",
+  "description": "The payload of a task.reminded@1 event (VT-13, SE-2, ADR 0029). The starter or the owner of the form asked the people that a step waits for to look at the request. It changes no version and no timer. A client posts the instance and the comment, and the engine adds the rest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "step", "people", "outbox"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance (DX-1).",
+      "type": "string"
+    },
+    "step": {
+      "description": "The step that waits (WF-1).",
+      "type": "string"
+    },
+    "people": {
+      "description": "The principals who were reminded (ID-4).",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "comment": {
+      "description": "What the person who reminds them says.",
+      "type": "string"
+    },
+    "outbox": {
+      "description": "One send-reminder for each of them (I2, I3).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["operation", "target", "payload"]
+      }
+    }
+  }
+}

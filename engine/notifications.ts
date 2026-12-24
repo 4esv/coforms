@@ -70,7 +70,12 @@ export type Notification = {
   readonly step?: string
   readonly outcome?: string
   readonly result?: string
-  readonly comment?: string | undefined
+  /**
+   * What the message says to the person in the words of somebody, or the reason
+   * that every reader of the request reads. A comment that only the event
+   * carries is not in it, because not everyone reads that one (VT-3).
+   */
+  readonly comment?: string
 }
 
 /** What the fold of the log knows when an event arrives. */
@@ -133,8 +138,7 @@ function facts(event: Event, message: Readonly<Record<string, unknown>>) {
   const step = text(message.step) ?? text(payload.step)
   const outcome = text(payload.outcome)
   const result = text(payload.result)
-  const comment =
-    text(message.comment) ?? text(payload.comment) ?? text(message.reason) ?? text(payload.reason)
+  const comment = text(message.comment) ?? text(message.reason) ?? text(payload.reason)
   return {
     ...(step === undefined ? {} : { step }),
     ...(outcome === undefined ? {} : { outcome }),

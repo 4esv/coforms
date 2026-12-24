@@ -33,6 +33,7 @@ import { addGrant, flowOwner, GRANT_CHANGE_TYPE, grantsOf, revokeGrant } from '.
 import { instanceOf, refreshLive } from '../engine/instances.js'
 import type { ActorId, Log, Operation } from '../engine/operation.js'
 import { reassign, release } from '../engine/reassign.js'
+import { remind, TASK_REMINDED } from '../engine/remind.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { STEP_SENT_BACK, sendBack } from '../engine/sendBack.js'
 import type { Sources } from '../engine/sources.js'
@@ -146,6 +147,7 @@ export const INTENT_TYPES: readonly string[] = [
   EVENT_UNDONE,
   TASK_RELEASED,
   TASK_REASSIGNED,
+  TASK_REMINDED,
   TEAM_CHANGE_TYPE,
   CONNECTOR_CHANGE_TYPE,
   COMMENT_ADDED,
@@ -181,6 +183,7 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
   if (type === EVENT_UNDONE) return !('notified' in payload) && !('alreadySent' in payload)
   if (type === TASK_RELEASED) return !('holder' in payload)
   if (type === TASK_REASSIGNED) return !('assignees' in payload)
+  if (type === TASK_REMINDED) return !('people' in payload)
   return !hasEngineTakeoverField(payload)
 }
 
@@ -319,6 +322,9 @@ export function resolveClientOperation(
     }
     if (body.type === TASK_RELEASED || body.type === TASK_REASSIGNED) {
       return reassignOperation(context, body)
+    }
+    if (body.type === TASK_REMINDED) {
+      return remindOperation(context, body)
     }
     if (body.type === COMMENT_ADDED || body.type === COMMENT_CORRECTED) {
       return commentOperation(context, body)
@@ -942,6 +948,43 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
     return { status: why.includes('task.reassign') ? 403 : 409, error: why }
   }
   return { operation: result.operation }
+}
+
+/** Remind the people that a request waits for (VT-13). The server clock keeps the pause between two. */
+function remindOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
+  const { log, principal, grants } = context
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const instanceId = stringValue(payload.instanceId)
+  const { comment } = payload
+  if (
+    instanceId === undefined ||
+    'people' in payload ||
+    (comment !== undefined && typeof comment !== 'string') ||
+    typeof body.id !== 'string'
+  ) {
+    return { status: 400, error: 'a reminder needs an id, a time and an instance' }
+  }
+  const instance = instanceOf(log, instanceId)
+  if (instance === undefined) {
+    return { status: 400, error: `the log holds no instance ${instanceId} (DX-1)` }
+  }
+  const published = publishedByHash(log, instance.definitionVersion)
+  if (published === undefined) {
+    return { status: 400, error: `the log holds no published definition for ${instanceId}` }
+  }
+  const now = context.now()
+  const resolver = context.resolver(instance.starter, instance.values ?? {})
+  const live = refreshLive(instance, resolver, published.definition)
+  const result = remind(
+    live,
+    principal.id,
+    comment,
+    { grants, log, now },
+    { clock: () => now, ids: () => body.id as string }
+  )
+  return result.accepted
+    ? { operation: result.operation }
+    : { status: result.status, error: result.reason }
 }
 
 /** The engine fields that only a resolved takeover carries (S10, ADR 0010). */

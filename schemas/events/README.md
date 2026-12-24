@@ -10,6 +10,7 @@ A type is published when the interface needs it (MVP.md 9.1, ADR 0004). The even
 - `event.undone@1` (#256, S16)
 - `task.released@1` (#256, WF-5)
 - `task.reassigned@1` (#256, WF-5)
+- `task.reminded@1` (VT-13, ADR 0029)
 - `draft.rebound@1` (#256, RT-6)
 - `instance.withdrawn@1` (#238)
 - `instance.cancelled@1` (#238)

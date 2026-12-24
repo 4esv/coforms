@@ -286,7 +286,11 @@ function messageOf(entry: MailEntry): Message {
     case REMINDER_EMAIL:
       return {
         subject: `Reminder: ${place}`,
-        lead: `${which} still waits for you${at}.`,
+        lead:
+          facts.actor === undefined
+            ? `${which} still waits for you${at}.`
+            : `${facts.actor} asks you to look at ${which}, which waits for you${at}.`,
+        ...quoted('comment'),
         facts: [...from, ...due, ...answer],
       }
     case ESCALATION_EMAIL:

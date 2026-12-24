@@ -41,13 +41,14 @@ test('VT-11 each message to a person is one notification with the id of its outb
   )
 })
 
+// Not everyone reads the comment of an event, so the notification takes only what a message says (VT-3).
 test('VT-11 a starter hears of the answers of others and of the end, once', () => {
   const done = { step: 'review', outcome: 'approve', done: true, comment: 'Fine' }
   expect(told(event('step.completed@1', done))).toEqual([
-    ['op:starter', 'sam', 'completed', 'Fine'],
+    ['op:starter', 'sam', 'completed', undefined],
   ])
   expect(told(event('step.completed@1', { ...done, done: undefined }))).toEqual([
-    ['op:starter', 'sam', 'decided', 'Fine'],
+    ['op:starter', 'sam', 'decided', undefined],
   ])
   // The message about the end is the notification of it, and there is one (SE-2).
   const ended = { ...done, outbox: [message('send-completed', 'sam', { comment: 'Fine' })] }
