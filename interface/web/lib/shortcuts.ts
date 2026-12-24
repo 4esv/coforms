@@ -99,3 +99,15 @@ export function useShortcut(
     }
   }, [keys, label, group, when, inFields])
 }
+
+/** List keys that a screen handles itself, as an editor does with its own focus. */
+export function useListedShortcuts(shortcuts: readonly Shortcut[]): void {
+  useEffect(() => {
+    for (const entry of shortcuts) live.add(entry)
+    relist()
+    return () => {
+      for (const entry of shortcuts) live.delete(entry)
+      relist()
+    }
+  }, [shortcuts])
+}
