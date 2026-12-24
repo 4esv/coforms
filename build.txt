@@ -1,0 +1,47 @@
+$ pnpm build:web -> 0 in 1221 ms
+
+> coforms@0.1.0 build:web /home/runner/work/coforms/coforms
+> vite build --config interface/web/vite.config.ts
+
+vite v8.3.7 building client environment for production...
+transforming...
+✓ 3276 modules transformed.
+rendering chunks...
+computing gzip size...
+interface/dist/index.html                                              1.35 kB │ gzip:   0.55 kB
+interface/dist/assets/figtree-latin-ext-500-normal-Du0rIuHj.woff2      6.15 kB
+interface/dist/assets/figtree-latin-ext-700-normal-CS4sQkGV.woff2      6.17 kB
+interface/dist/assets/figtree-latin-ext-400-normal-CXAzuTZb.woff2      6.18 kB
+interface/dist/assets/figtree-latin-ext-600-normal-DJlfifZj.woff2      6.24 kB
+interface/dist/assets/figtree-latin-700-normal-th6qEP7c.woff2         11.37 kB
+interface/dist/assets/figtree-latin-400-normal-g7Dtegnw.woff2         11.38 kB
+interface/dist/assets/figtree-latin-500-normal-BWnGEVsr.woff2         11.43 kB
+interface/dist/assets/figtree-latin-600-normal-Cv_xCTDl.woff2         11.54 kB
+interface/dist/assets/filters-DGUYrtJP.css                             0.83 kB │ gzip:   0.37 kB
+interface/dist/assets/RequestsPage-CS0H0WW0.css                        1.23 kB │ gzip:   0.47 kB
+interface/dist/assets/page-Pwgs4uuh.css                                1.55 kB │ gzip:   0.53 kB
+interface/dist/assets/InboxPage-BlJ-JQ55.css                           4.57 kB │ gzip:   1.12 kB
+interface/dist/assets/RequestView-BblJJuAh.css                         4.72 kB │ gzip:   1.30 kB
+interface/dist/assets/status-CGXd1BHL.css                              7.99 kB │ gzip:   2.03 kB
+interface/dist/assets/Approvals-CutRBBbG.css                          16.81 kB │ gzip:   3.38 kB
+interface/dist/assets/index-CVW67tSO.css                             396.90 kB │ gzip:  60.10 kB
+interface/dist/assets/RequestPage-DRQCSmwP.js                          0.18 kB │ gzip:   0.16 kB
+interface/dist/assets/rolldown-runtime-XKyaHtl9.js                     0.72 kB │ gzip:   0.42 kB
+interface/dist/assets/LaterPage-deV91r5z.js                            1.06 kB │ gzip:   0.57 kB
+interface/dist/assets/filters-ypGvrFc8.js                              2.71 kB │ gzip:   1.17 kB
+interface/dist/assets/NotificationsPage-Dtflaa21.js                    2.87 kB │ gzip:   1.36 kB
+interface/dist/assets/InboxPage-B202YVg2.js                           13.04 kB │ gzip:   4.90 kB
+interface/dist/assets/RequestsPage-CnkxLMHz.js                        16.08 kB │ gzip:   5.80 kB
+interface/dist/assets/page-Bb54AJsR.js                                22.02 kB │ gzip:   6.86 kB
+interface/dist/assets/Approvals-RzuE6XJH.js                           27.42 kB │ gzip:   9.37 kB
+interface/dist/assets/status-DcpDxhUs.js                              32.05 kB │ gzip:  12.40 kB
+interface/dist/assets/RequestView-DGtFdgpu.js                         59.03 kB │ gzip:  18.75 kB
+interface/dist/assets/index-D6DmrVHM.js                               64.96 kB │ gzip:  19.79 kB
+interface/dist/assets/library-MgG9jCca.js                          1,593.42 kB │ gzip: 520.19 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 1500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 818ms

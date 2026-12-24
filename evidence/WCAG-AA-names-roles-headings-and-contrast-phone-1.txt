@@ -1,0 +1,89 @@
+http://127.0.0.1:44663/requests/c342b412-d1c6-46d7-8d08-d719902851e9
+- link "Skip to content":
+  - /url: "#astryx-app-shell-main"
+- main:
+  - link "CoForms":
+    - /url: /inbox
+  - button "13 unread notifications":
+    - status
+  - text: "13"
+  - navigation "Breadcrumb":
+    - list:
+      - listitem:
+        - link "Requests":
+          - /url: /requests
+      - listitem: REQ-1241
+  - link "Print or save as PDF":
+    - /url: http://127.0.0.1:44663/api/v1/instances/c342b412-d1c6-46d7-8d08-d719902851e9/pdf
+    - status
+  - button "More actions":
+    - status
+  - heading "Privileged access management platform, three-year term" [level=1]
+  - text: Completed
+  - paragraph: Owen Fitzgerald
+  - navigation "Parts of the request":
+    - button "Request"
+    - button "Approvals"
+    - button "Comments 1"
+    - button "Activity"
+    - button "Files 1"
+  - region "Request":
+    - heading "Request" [level=2]
+    - text: Owen Fitzgerald, Nov 30, 2026, 10:35 AM
+    - term: Department
+    - definition: Information Security
+    - term: Date required
+    - definition: Dec 28, 2026
+    - term: Delivery location
+    - definition: Administration Building, room B02
+    - term: Vendor
+    - definition: Quillhaven Software
+    - term: Vendor status
+    - definition: Active vendor
+    - term: Vendor email for the purchase order
+    - definition: Not answered
+    - term: "Line items: description, quantity and unit price"
+    - definition:
+      - table:
+        - rowgroup:
+          - row "Quantity Unit price Description":
+            - columnheader "Quantity"
+            - columnheader "Unit price"
+            - columnheader "Description"
+        - rowgroup:
+          - row "3 58,200 Privileged access platform, annual fee":
+            - cell "3"
+            - cell "58,200"
+            - cell "Privileged access platform, annual fee"
+          - row "22 1,650 Implementation service, day":
+            - cell "22"
+            - cell "1,650"
+            - cell "Implementation service, day"
+    - term: Total including tax and freight
+    - definition: 210,900.00
+    - term: Funding source
+    - definition: Capital project
+    - term: Cost center or project number
+    - definition: 72-1500-C02
+    - term: Business purpose
+    - definition:
+      - paragraph: The external audit rated shared administrator passwords as a high finding. The deadline for the corrective action is the end of the fiscal year.
+    - term: Sourcing method
+    - definition: Competitive quotations
+    - term: Quotations or price sheet
+    - definition: privileged-access-evaluation.pdf
+  - region "Procurement review":
+    - heading "Procurement review" [level=2]
+    - text: You, Dec 4, 2026, 1:29 PM
+    - term: Commodity code
+    - definition: 2200 Software and subscriptions
+    - term: Procurement note
+    - definition:
+      - paragraph: Competitive evaluation with four offers. Payment is due yearly.
+  - region "Purchase order":
+    - heading "Purchase order" [level=2]
+    - text: You, Dec 14, 2026, 10:20 AM
+    - term: Purchase order number
+    - definition: PO-48907
+    - term: Expected delivery date
+    - definition: Jan 13, 2027

@@ -1,0 +1,14 @@
+$ pnpm exec vitest run --project integration integration/web-inbox.test.ts -> 0 in 25267 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-inbox.test.ts (3 tests) 22841ms
+   ✓ VT-1 AS-2 S09 a task goes from Available to Assigned to me, and leaves with the decision 6007ms
+   ✓ S16 WF-5 the inbox takes a decision back 4630ms
+   ✓ RT-1 A4 a request that arrives while the inbox is open is announced and does not move the list 3889ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  17:44:29
+   Duration  24.25s (tests 95%, import 4%, transform 1%)
+

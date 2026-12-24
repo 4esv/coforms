@@ -1,0 +1,150 @@
+http://127.0.0.1:42961/requests/ff934833-30e8-4f5b-a8b6-021b071fbc9a?panel=activity
+- link "Skip to content":
+  - /url: "#astryx-app-shell-main"
+- navigation "Side navigation":
+  - link "CoForms":
+    - /url: /inbox
+  - link "New request":
+    - /url: /requests/new
+    - text: New request
+    - status
+  - group "Work":
+    - text: Work
+    - link "Inbox":
+      - /url: /inbox
+    - link "Requests":
+      - /url: /requests
+    - link "Drafts":
+      - /url: /drafts
+  - group "Forms":
+    - text: Forms
+    - link "Forms":
+      - /url: /forms
+    - link "Reports":
+      - /url: /reports
+  - 'button "Account: Priya Reader"':
+    - img "Priya Reader"
+    - strong: Priya Reader
+    - text: Member
+  - button "Collapse sidebar" [expanded]:
+    - status
+- separator "Resize sidebar"
+- main:
+  - button "Search requests, forms and people Control + K":
+    - text: Search requests, forms and people
+    - img "Control + K"
+  - button "Notifications":
+    - status
+  - navigation "Breadcrumb":
+    - list:
+      - listitem:
+        - link "Requests":
+          - /url: /requests
+      - listitem: REQ-1003
+  - link "Print or save as PDF":
+    - /url: http://127.0.0.1:42961/api/v1/instances/ff934833-30e8-4f5b-a8b6-021b071fbc9a/pdf
+    - status
+  - button "Hide the panel" [pressed]:
+    - status
+  - button "More actions":
+    - status
+  - 'heading "Course Overload: Three extra credits for a graduating student" [level=1]'
+  - text: Waiting
+  - paragraph:
+    - text: Course Overload · Sam Starter · Submitted
+    - time: 5:44 PM
+    - text: "· Step 4 of 4: Registrar · Assigned to Ana Registrar and Lee Registrar · Due"
+    - time: today, 5:46 PM
+  - separator "Resize About the request"
+  - complementary "About the request":
+    - navigation "Parts of the request":
+      - button "Overview"
+      - button "Comments"
+      - button "Activity"
+      - button "Files"
+    - radiogroup "What to list":
+      - radio "Timeline"
+      - radio "Audit log" [checked]
+      - radio "Email"
+    - paragraph: 4 events, newest first. Times are in UTC.
+    - list:
+      - listitem:
+        - button "Okafor Advisor finished, Advisor Approved. Dec 24, 5:44:35 PM":
+          - strong: Okafor Advisor
+          - text: finished, Advisor Approved.
+          - time: Dec 24, 5:44:35 PM
+      - listitem:
+        - button "Okafor Advisor claimed it, Advisor Dec 24, 5:44:35 PM":
+          - strong: Okafor Advisor
+          - text: claimed it, Advisor
+          - time: Dec 24, 5:44:35 PM
+      - listitem:
+        - button "Sam Starter sent it, Request Dec 24, 5:44:35 PM":
+          - strong: Sam Starter
+          - text: sent it, Request
+          - time: Dec 24, 5:44:35 PM
+      - listitem:
+        - button "Sam Starter started a draft Dec 24, 5:44:35 PM":
+          - strong: Sam Starter
+          - text: started a draft
+          - time: Dec 24, 5:44:35 PM
+    - checkbox "Include changes to the form" [checked]
+    - text: Include changes to the form
+    - list:
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed access
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed a team
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed a team
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed a team
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed a team
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed a team
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed the form
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair published the form
+        - time: 5:44 PM
+      - listitem:
+        - text: Lin Chair changed the title
+        - time: 5:44 PM

@@ -1,0 +1,87 @@
+$ pnpm exec vitest run --project integration integration/web-request.test.ts -> 1 in 56019 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ❯  integration  integration/web-request.test.ts (9 tests | 1 failed) 53392ms
+   ✓ S09 S14 VT-2 AS-2 the advisor reads where a request stands, claims it and approves it 8201ms
+   ✓ S11 WF-3 VT-3 I8 the advisor returns a request with a reason, and loses the draft it becomes 11214ms
+   ✓ S13 WF-4 WF-5 AC-5 the requester withdraws, the reader cancels, and each takes it back 8037ms
+   ✓ S10 AS-3 WF-5 a colleague takes over after the idle time, not before, and the first holder reads why 5128ms
+   ✓ S16 WF-5 I4 an approval is undone with a reason, and the history keeps both 3357ms
+   × S15 VT-5 I4 I8 the audit log is the log of the request in order, and the changes of the form need their scope 1863ms
+   ✓ RT-1 RT-2 A4 two people look at one request: each sees the other, and a claim shows at once 3347ms
+   ✓ I5 A4 a decision on an old view is refused beside the button, and the comment stays 2707ms
+   ✓ OU-1 the request offers its PDF, which the reader may read 1262ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   integration  integration/web-request.test.ts > S15 VT-5 I4 I8 the audit log is the log of the request in order, and the changes of the form need their scope
+AssertionError: one global order (I4): expected [ 33, 32, 31, 30, 8, 9, 10, 11, …(15) ] to deeply equal [ 33, 32, 31, 30, 26, 25, 24, …(16) ]
+
+- Expected
++ Received
+
+  [
+    33,
+    32,
+    31,
+    30,
+-   26,
+-   25,
+-   24,
+-   23,
+-   22,
+-   21,
+-   20,
+-   19,
+-   18,
+-   17,
+-   16,
+-   15,
+-   14,
+-   13,
+-   12,
+-   11,
+-   10,
+-   9,
+    8,
++   9,
++   10,
++   11,
++   12,
++   13,
++   14,
++   15,
++   16,
++   17,
++   18,
++   19,
++   20,
++   21,
++   22,
++   23,
++   24,
++   25,
++   26,
+  ]
+
+ ❯ integration/web-request.test.ts:324:44
+    322|     expect(all.length).toBeGreaterThan(own.length)
+    323|     const order = all.map((event) => event.seq)
+    324|     expect(order, 'one global order (I4)').toEqual([...order].sort((a,…
+       |                                            ^
+    325|
+    326|     // The requester holds no instance.timeline on the form: the serve…
+ ❯ people integration/web-request.test.ts:48:5
+ ❯ integration/web-request.test.ts:309:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  17:44:29
+   Duration  54.82s (tests 98%, import 2%)
+
+
+::error file=/home/runner/work/coforms/coforms/integration/web-request.test.ts,title=[integration] integration/web-request.test.ts > S15 VT-5 I4 I8 the audit log is the log of the request in order%2C and the changes of the form need their scope,line=324,column=44::AssertionError: one global order (I4): expected [ 33, 32, 31, 30, 8, 9, 10, 11, …(15) ] to deeply equal [ 33, 32, 31, 30, 26, 25, 24, …(16) ]%0A%0A- Expected%0A+ Received%0A%0A  [%0A    33,%0A    32,%0A    31,%0A    30,%0A-   26,%0A-   25,%0A-   24,%0A-   23,%0A-   22,%0A-   21,%0A-   20,%0A-   19,%0A-   18,%0A-   17,%0A-   16,%0A-   15,%0A-   14,%0A-   13,%0A-   12,%0A-   11,%0A-   10,%0A-   9,%0A    8,%0A+   9,%0A+   10,%0A+   11,%0A+   12,%0A+   13,%0A+   14,%0A+   15,%0A+   16,%0A+   17,%0A+   18,%0A+   19,%0A+   20,%0A+   21,%0A+   22,%0A+   23,%0A+   24,%0A+   25,%0A+   26,%0A  ]%0A%0A ❯ integration/web-request.test.ts:324:44%0A ❯ people integration/web-request.test.ts:48:5%0A ❯ integration/web-request.test.ts:309:3%0A%0A

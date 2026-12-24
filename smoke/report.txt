@@ -1,0 +1,7 @@
+102 pages, 6 faults
+light /no-such-page: it never finished loading, or has no first heading
+light /no-such-page: 0 headings of level 1, not one
+dark /no-such-page: it never finished loading, or has no first heading
+dark /no-such-page: 0 headings of level 1, not one
+phone /no-such-page: it never finished loading, or has no first heading
+phone /no-such-page: 0 headings of level 1, not one

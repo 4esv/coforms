@@ -1,0 +1,47 @@
+$ pnpm exec vitest run --project integration integration/web-access.test.ts -> 1 in 79998 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ❯  integration  integration/web-access.test.ts (6 tests | 1 failed) 77712ms
+   ✓ WCAG AA names, roles, headings and contrast, light 10641ms
+   ✓ WCAG AA names, roles, headings and contrast, dark 8859ms
+   × WCAG AA names, roles, headings and contrast, phone 8843ms
+   ✓ WCAG 2.1.1 2.1.2 2.4.3 2.4.7 the keyboard reaches everything in order and gets out again 10769ms
+   ✓ WCAG 2.1.2 a menu, a dialog and the search keep the focus and give it back 8641ms
+   ✓ SCREENS.md the list works from the keyboard: move, preview, choose, open 1082ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   integration  integration/web-access.test.ts > WCAG AA names, roles, headings and contrast, phone
+AssertionError: expected { Object (its activity) } to deeply equal {}
+
+- Expected
++ Received
+
+- {}
++ {
++   "its activity": [
++     "a heading of level 3 after level 1: <h3 >Thursday, December 17",
++   ],
++ }
+
+ ❯ integration/web-access.test.ts:73:21
+     71|         if (faults.length > 0) found[name] = faults
+     72|       }
+     73|       expect(found).toEqual({})
+       |                     ^
+     74|     })
+     75|   }, 120_000)
+ ❯ at integration/web-access.test.ts:45:5
+ ❯ integration/web-access.test.ts:66:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  17:44:29
+   Duration  79.18s (tests 98%, import 1%)
+
+
+::error file=/home/runner/work/coforms/coforms/integration/web-access.test.ts,title=[integration] integration/web-access.test.ts > WCAG AA names%2C roles%2C headings and contrast%2C phone,line=73,column=21::AssertionError: expected { Object (its activity) } to deeply equal {}%0A%0A- Expected%0A+ Received%0A%0A- {}%0A+ {%0A+   "its activity": [%0A+     "a heading of level 3 after level 1: <h3 >Thursday, December 17",%0A+   ],%0A+ }%0A%0A ❯ integration/web-access.test.ts:73:21%0A ❯ at integration/web-access.test.ts:45:5%0A ❯ integration/web-access.test.ts:66:5%0A%0A

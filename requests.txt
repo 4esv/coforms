@@ -1,0 +1,20 @@
+$ pnpm exec vitest run --project integration integration/web-requests.test.ts -> 0 in 69901 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-requests.test.ts (9 tests) 67216ms
+   ✓ VT-7 A9 the list shows what the API answers, in its order, and a filter is an address 9587ms
+   ✓ VT-7 a person chooses columns and keeps a set of filters as a view 5082ms
+   ✓ VT-7 I8 a person sees their own requests and no others 3780ms
+   ✓ AS-2 one press approves several requests 3314ms
+   ✓ A9 FM-4 what the engine refuses stays chosen, with the reason 3128ms
+   ✓ AS-7 WF-1 a committee decides together: the bar counts, and a second vote is not offered 1941ms
+   ✓ VT-8 I8 people talk on a request, and the requester does not read the private part 4725ms
+   ✓ RT-4 S07 the list opens without a connection, says so, and comes back 4868ms
+   ✓ VT-7 on a phone the same requests are a list, and a decision stands at the thumb 1776ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  17:44:29
+   Duration  68.64s (tests 98%, import 1%)
+

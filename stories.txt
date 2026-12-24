@@ -1,0 +1,159 @@
+$ pnpm exec vitest run --project browser web.test -> 1 in 35716 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  browser  stories/S16-undo/web.test.ts (1 test) 13140ms
+   ✓ S16 on the request screen: undo an approval, approve again, and no undo after the last step 13139ms
+ ✓  browser  stories/S11-send-back/web.test.ts (1 test) 14621ms
+   ✓ S11 on the request screen: return with a note, and return to a chosen step 14618ms
+ ✓  browser  stories/S14-find-status/web.test.ts (1 test) 14697ms
+   ✓ S14 on the request screen: claim, release, return, and the status that the requester reads 14695ms
+ ❯  browser  stories/S15-investigate/web.test.ts (1 test | 1 failed) 4402ms
+   × S15 on the request screen: the audit log with the changes of the form, claim, approve 4398ms
+ ✓  browser  stories/S09-claim-approve/web.test.ts (1 test) 7982ms
+   ✓ S09 on the request screen: claim, claim again after an undo, approve 7979ms
+ ✓  browser  stories/S12-reminders-escalation/web.test.ts (1 test) 5429ms
+   ✓ S12 on the request screen: due, reminded and escalated, then approved 5424ms
+ ✓  browser  stories/S13-withdraw-cancel/web.test.ts (1 test) 13210ms
+   ✓ S13 on the request screen: withdraw, cancel, and undo both 13197ms
+ ✓  browser  stories/S10-takeover/web.test.ts (1 test) 5478ms
+   ✓ S10 on the request screen: take over with a reason, and undo it from the history 5476ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   browser  stories/S15-investigate/web.test.ts > S15 on the request screen: the audit log with the changes of the form, claim, approve
+Error: web mode: part 1, engine step 1: the log is out of order: 8,7,1,2,3,4,5,6,9,10,11,12
+events: 
+console: WebSocket connection to 'ws://127.0.0.1:45287/api/v1/realtime' failed: Error during WebSocket handshake: Unexpected response code: 404
+console: WebSocket connection to 'ws://127.0.0.1:45287/api/v1/realtime' failed: Error during WebSocket handshake: Unexpected response code: 404
+- link "Skip to content":
+  - /url: "#astryx-app-shell-main"
+- navigation "Side navigation":
+  - link "CoForms":
+    - /url: /inbox
+  - link "New request":
+    - /url: /requests/new
+    - text: New request
+    - status
+  - group "Work":
+    - text: Work
+    - link "Inbox":
+      - /url: /inbox
+    - link "Requests":
+      - /url: /requests
+    - link "Drafts":
+      - /url: /drafts
+  - group "Forms":
+    - text: Forms
+    - link "Forms":
+      - /url: /forms
+    - link "Reports":
+      - /url: /reports
+  - 'button "Account: Priya"':
+    - img "Priya"
+    - strong: Priya
+    - text: Form owner
+  - button "Collapse sidebar" [expanded]:
+    - status
+- separator "Resize sidebar"
+- main:
+  - button "Search requests, forms and people Control + K":
+    - text: Search requests, forms and people
+    - img "Control + K"
+  - button "Notifications":
+    - status
+  - navigation "Breadcrumb":
+    - list:
+      - listitem:
+        - link "Requests":
+          - /url: /requests
+      - listitem: REQ-1001
+  - link "Print or save as PDF":
+    - /url: http://127.0.0.1:45287/api/v1/instances/inst-1/pdf
+    - status
+  - button "Hide the panel" [pressed]:
+    - status
+  - button "More actions":
+    - status
+  - heading "course-overload" [level=1]
+  - text: Waiting
+  - paragraph:
+    - text: Course overload · Sam · Submitted
+    - time: 12:00 AM
+    - text: "· Step 2 of 4: Advisor · Assigned to Okafor"
+  - paragraph: "Next: Chair, Registrar"
+  - separator "Resize About the request"
+  - complementary "About the request":
+    - navigation "Parts of the request":
+      - button "Overview"
+      - button "Comments"
+      - button "Activity"
+      - button "Files"
+    - radiogroup "What to list":
+      - radio "Timeline"
+      - radio "Audit log" [checked]
+      - radio "Email"
+    - paragraph: 2 events, newest first. Times are in UTC.
+    - list:
+      - listitem:
+        - button "Sam sent it, Request Jan 1, 12:00:00 AM":
+          - strong: Sam
+          - text: sent it, Request
+          - time: Jan 1, 12:00:00 AM
+      - listitem:
+        - button "Sam started a draft Jan 1, 12:00:00 AM":
+          - strong: Sam
+          - text: started a draft
+          - time: Jan 1, 12:00:00 AM
+    - checkbox "Include changes to the form" [checked]
+    - text: Include changes to the form
+    - list:
+      - listitem:
+        - text: Dana changed the form
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana published the form
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana changed a team
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana changed a team
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana changed a team
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana changed a team
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana changed the form
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana published the form
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana changed access
+        - time: 12:00 AM
+      - listitem:
+        - text: Dana changed a team
+        - time: 12:00 AM
+ ❯ webRun tools/harness/web-runner.ts:87:17
+     85|             .catch(() => 'no page')
+     86|           const events = api.state().log.slice(seeded)
+     87|           throw new Error(
+       |                 ^
+     88|             [
+     89|               `${what}: ${error instanceof Error ? error.message : Str…
+ ❯ proveWebPath tools/harness/web-runner.ts:140:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 7 passed (8)
+      Tests  1 failed | 7 passed (8)
+   Start at  17:44:29
+   Duration  34.50s (tests 84%, import 12%, transform 3%)
+
+
+::error file=/home/runner/work/coforms/coforms/tools/harness/web-runner.ts,title=[browser] stories/S15-investigate/web.test.ts > S15 on the request screen%3A the audit log with the changes of the form%2C claim%2C approve,line=87,column=17::Error: web mode: part 1, engine step 1: the log is out of order: 8,7,1,2,3,4,5,6,9,10,11,12%0Aevents: %0Aconsole: WebSocket connection to 'ws://127.0.0.1:45287/api/v1/realtime' failed: Error during WebSocket handshake: Unexpected response code: 404%0Aconsole: WebSocket connection to 'ws://127.0.0.1:45287/api/v1/realtime' failed: Error during WebSocket handshake: Unexpected response code: 404%0A- link "Skip to content":%0A  - /url: "#astryx-app-shell-main"%0A- navigation "Side navigation":%0A  - link "CoForms":%0A    - /url: /inbox%0A  - link "New request":%0A    - /url: /requests/new%0A    - text: New request%0A    - status%0A  - group "Work":%0A    - text: Work%0A    - link "Inbox":%0A      - /url: /inbox%0A    - link "Requests":%0A      - /url: /requests%0A    - link "Drafts":%0A      - /url: /drafts%0A  - group "Forms":%0A    - text: Forms%0A    - link "Forms":%0A      - /url: /forms%0A    - link "Reports":%0A      - /url: /reports%0A  - 'button "Account: Priya"':%0A    - img "Priya"%0A    - strong: Priya%0A    - text: Form owner%0A  - button "Collapse sidebar" [expanded]:%0A    - status%0A- separator "Resize sidebar"%0A- main:%0A  - button "Search requests, forms and people Control + K":%0A    - text: Search requests, forms and people%0A    - img "Control + K"%0A  - button "Notifications":%0A    - status%0A  - navigation "Breadcrumb":%0A    - list:%0A      - listitem:%0A        - link "Requests":%0A          - /url: /requests%0A      - listitem: REQ-1001%0A  - link "Print or save as PDF":%0A    - /url: http://127.0.0.1:45287/api/v1/instances/inst-1/pdf%0A    - status%0A  - button "Hide the panel" [pressed]:%0A    - status%0A  - button "More actions":%0A    - status%0A  - heading "course-overload" [level=1]%0A  - text: Waiting%0A  - paragraph:%0A    - text: Course overload · Sam · Submitted%0A    - time: 12:00 AM%0A    - text: "· Step 2 of 4: Advisor · Assigned to Okafor"%0A  - paragraph: "Next: Chair, Registrar"%0A  - separator "Resize About the request"%0A  - complementary "About the request":%0A    - navigation "Parts of the request":%0A      - button "Overview"%0A      - button "Comments"%0A      - button "Activity"%0A      - button "Files"%0A    - radiogroup "What to list":%0A      - radio "Timeline"%0A      - radio "Audit log" [checked]%0A      - radio "Email"%0A    - paragraph: 2 events, newest first. Times are in UTC.%0A    - list:%0A      - listitem:%0A        - button "Sam sent it, Request Jan 1, 12:00:00 AM":%0A          - strong: Sam%0A          - text: sent it, Request%0A          - time: Jan 1, 12:00:00 AM%0A      - listitem:%0A        - button "Sam started a draft Jan 1, 12:00:00 AM":%0A          - strong: Sam%0A          - text: started a draft%0A          - time: Jan 1, 12:00:00 AM%0A    - checkbox "Include changes to the form" [checked]%0A    - text: Include changes to the form%0A    - list:%0A      - listitem:%0A        - text: Dana changed the form%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana published the form%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana changed a team%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana changed a team%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana changed a team%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana changed a team%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana changed the form%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana published the form%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana changed access%0A        - time: 12:00 AM%0A      - listitem:%0A        - text: Dana changed a team%0A        - time: 12:00 AM%0A ❯ webRun tools/harness/web-runner.ts:87:17%0A ❯ proveWebPath tools/harness/web-runner.ts:140:15%0A%0A
