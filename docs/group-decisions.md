@@ -6,7 +6,7 @@ Some steps need more than one approval: a committee, two signatures, every head 
 
 <picture>
   <source srcset="assets/committee-dark.webp" media="(prefers-color-scheme: dark)">
-  <img src="assets/committee-light.webp" alt="A contract on the phone of a committee member, with the approvals so far and who is still to decide." width="390" height="780">
+  <img src="assets/committee-light.webp" alt="A contract on the phone of a committee member: the steps before are approved, one of four members has approved, and the buttons are Return for changes and Approve." width="390" height="780">
 </picture>
 
 ## Decide

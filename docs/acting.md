@@ -39,6 +39,11 @@ You find what you began under **Drafts**, on every device where you sign in. If 
 
 ## Decide
 
+<picture>
+  <source srcset="assets/request-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="assets/request-light.webp" alt="A purchase on a desktop: the answers with a table of line items and their total, and beside them each step with who approved it, who it waits for and that it is a day overdue." width="1440" height="900">
+</picture>
+
 Open the request. The answers stand in the middle, and **Overview**, **Comments**, **Activity** and **Files** beside them. If it waits for you, the decision stays at the bottom, also on a phone. Fill in what your step asks for, add a comment if you want one, and press a button. One press claims the task and records your decision. The page then says where the request went, offers **Undo**, and names the next one that waits for you.
 
 Some outcomes need a comment. Some lead elsewhere than to the next step: a rejection can end the request, and its page then says who rejected it, on which step and why. See [Where an outcome leads](routing.md#where-an-outcome-leads).

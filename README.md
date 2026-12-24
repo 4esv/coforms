@@ -3,7 +3,7 @@
 CoForms is a self-hosted system for requests that need several people: a purchase, a trip, a contract, access to a system. Somebody fills in a form, each step goes to the people who have to decide, and everyone involved can see where the request stands and why. An administrator builds the form in the browser. A developer can keep the same form as a file, test it in a pull request and push it. CoForms has an API for everything that the interface does, and it runs on your own server with PostgreSQL. It is young: version 0.1.0 is out, and nobody runs it in production yet.
 
 <p>
-<picture><source srcset="docs/assets/inbox-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/inbox-light.webp" alt="The inbox of a department chair on a desktop: the requests that wait for a decision by due date, the chosen one beside them, and the buttons Return for changes and Approve." width="100%"></picture>
+<picture><source srcset="docs/assets/inbox-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/inbox-light.webp" alt="The inbox of a department chair on a desktop: the requests that wait for a decision by due date, the chosen one beside them, and the buttons Reject, Return for changes and Approve." width="100%"></picture>
 </p>
 <p>
 <picture><source srcset="docs/assets/workflow-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/workflow-light.webp" alt="The workflow of a travel form in the builder: a box for each step with who decides, when it is due and where each decision leads." width="74%"></picture>
