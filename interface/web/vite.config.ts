@@ -10,6 +10,19 @@ const passed = { target: server, changeOrigin: false, ws: true }
 
 export default defineConfig(({ mode }) => ({
   root: fileURLToPath(new URL('.', import.meta.url)),
+  plugins: [
+    {
+      // The page policy refuses a style element, so these rules are in layers.css (theme/build.mjs).
+      name: 'coforms:code-colours',
+      transform: (code: string, id: string) =>
+        /@astryxdesign\/core\/dist\/CodeBlock\/highlightStyles\.js$/.test(id.split('?')[0] ?? id)
+          ? code.replace(
+              'export function ensureHighlightStyles() {',
+              'export function ensureHighlightStyles() {\n  return'
+            )
+          : undefined,
+    },
+  ],
   oxc: { jsx: { runtime: 'automatic' as const } },
   // The example pages of ui/ are for people who build the interface.
   define: { __DEV_PAGES__: JSON.stringify(mode !== 'production') },
