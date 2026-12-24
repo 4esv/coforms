@@ -49,7 +49,8 @@ function pressed(keys: string, event: KeyboardEvent): boolean {
     return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === keys.slice(4)
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return false
-  const parts = keys.split(' ')
+  // The space bar is a key too, not the gap between two of them.
+  const parts = keys === ' ' ? [' '] : keys.split(' ')
   if (parts.length === 1) return event.key === keys
   return (
     first !== undefined &&

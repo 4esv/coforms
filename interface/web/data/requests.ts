@@ -181,6 +181,14 @@ export function useViewCounts(): ViewCounts {
   }
 }
 
+/** How many requests the reader began and did not submit. */
+export const useDraftCount = (): number | undefined =>
+  useQuery(
+    ['requests', 'drafts', 'count'],
+    () => listInstances(undefined, undefined, 'draft', undefined, 'me', undefined, undefined, 1),
+    { staleMs: 60_000 }
+  ).data?.total
+
 /** Everything that waits on the reader, held or free to claim; for the Inbox count and the views. */
 export function useInboxItems(): readonly InboxItem[] | undefined {
   const items = useQuery(

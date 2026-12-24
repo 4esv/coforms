@@ -151,7 +151,7 @@ function Loaded(props: {
       onChange={(next) => change({ panel: next === 'overview' && !phone ? null : next })}
       aria-label="Parts of the request"
       size="sm"
-      hasDivider
+      hasDivider={!phone}
     >
       {phone ? <Tab value="request" label="Request" /> : null}
       <Tab value="overview" label={phone ? 'Approvals' : 'Overview'} />
@@ -229,7 +229,7 @@ function Loaded(props: {
             <StatusBadge status={statusOfView(view)} />
           </div>
           <Facts view={view} row={row} subject={subject} phone={phone} />
-          {phone ? tabs : null}
+          {phone ? <div className={css.phoneTabs}>{tabs}</div> : null}
         </header>
       }
       banners={<Banners view={view} act={intent} />}
@@ -300,7 +300,7 @@ function Facts(props: {
       ) : null}
       {open && tracker?.dueAt !== undefined ? (
         <span>
-          Due <Due at={tracker.dueAt} />
+          Due <Due inline at={tracker.dueAt} />
         </span>
       ) : null}
     </p>

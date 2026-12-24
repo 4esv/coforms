@@ -124,10 +124,12 @@ export function Decide(props: {
       <DecisionBar
         note={
           <>
-            <strong className={`truncate ${css.turn}`}>{`Your decision on ${step}`}</strong>
-            {group === undefined ? null : (
-              <span className="truncate">{`${group.approvals} of ${group.required} approvals`}</span>
-            )}
+            <strong className={`truncate ${css.turn}`}>{step}</strong>
+            <span className="truncate">
+              {group === undefined
+                ? 'Your decision'
+                : `${group.approvals} of ${group.required} approvals`}
+            </span>
           </>
         }
         above={

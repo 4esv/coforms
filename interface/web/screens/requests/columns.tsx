@@ -32,13 +32,12 @@ export function Assignees({ row }: { readonly row: RequestRow }): ReactNode {
   )
 }
 
-/** The step that is open, and which of how many. */
+/** The step that is open; which of how many stands behind it. */
 export function StepOf({ row }: { readonly row: RequestRow }): ReactNode {
   if (row.currentStep === undefined) return <None label="No open step" />
   return (
-    <span className="truncate">
+    <span className="truncate" title={`Step ${row.stepIndex} of ${row.stepCount}`}>
       {humanize(row.currentStep)}
-      <span className={css.quiet}>{`  ${row.stepIndex} of ${row.stepCount}`}</span>
     </span>
   )
 }
@@ -56,7 +55,7 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'number',
     label: 'Number',
-    width: pixel(100),
+    width: pixel(96),
     locked: true,
     sort: 'number',
     cell: (row) => (
@@ -68,7 +67,7 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'subject',
     label: 'Subject',
-    width: proportional(3, { minWidth: 200 }),
+    width: proportional(1.75, { minWidth: 180 }),
     sort: 'subject',
     cell: (row) => (
       <span className={css.subject}>
@@ -87,7 +86,7 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'form',
     label: 'Form',
-    width: proportional(1.2, { minWidth: 128 }),
+    width: proportional(1.15, { minWidth: 128 }),
     sort: 'form',
     cell: formOf,
   },
@@ -100,35 +99,35 @@ export const COLUMNS: readonly DataColumn<RequestRow>[] = [
   {
     key: 'step',
     label: 'Step',
-    width: proportional(1, { minWidth: 124 }),
+    width: proportional(0.9, { minWidth: 100 }),
     sort: 'step',
     cell: (row) => <StepOf row={row} />,
   },
   {
     key: 'assignee',
     label: 'Assigned to',
-    width: proportional(1.2, { minWidth: 148 }),
+    width: proportional(1.4, { minWidth: 150 }),
     sort: 'assignee',
     cell: (row) => <Assignees row={row} />,
   },
   {
     key: 'requester',
     label: 'Requester',
-    width: proportional(1, { minWidth: 124 }),
+    width: proportional(1.1, { minWidth: 120 }),
     sort: 'requester',
     cell: (row) => <Person bare id={row.starter.id} name={row.starter.displayName} />,
   },
   {
     key: 'submitted',
     label: 'Submitted',
-    width: pixel(104),
+    width: pixel(100),
     sort: 'submitted',
     cell: (row) => <When at={row.submittedAt} />,
   },
   {
     key: 'due',
     label: 'Due',
-    width: pixel(136),
+    width: pixel(128),
     sort: 'due',
     cell: (row) => (isOpen(row) ? <Due at={row.dueAt} /> : <None label="Closed" />),
   },

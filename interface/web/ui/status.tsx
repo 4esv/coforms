@@ -106,11 +106,18 @@ export function Due(props: {
   readonly at: number | undefined
   /** The step ended, so its due time is history. */
   readonly over?: boolean
+  /** After a word of a sentence: "Due tomorrow". */
+  readonly inline?: boolean
 }): ReactNode {
   const now = useNow()
   if (props.at === undefined) return <None label="No due date" />
   if (props.over === true) return <When at={props.at} />
-  const { text, tone } = dueWords(props.at, now)
+  const words = dueWords(props.at, now)
+  const { tone } = words
+  const text =
+    props.inline === true
+      ? words.text.replace(/^(Today|Tomorrow)/, (day) => day.toLowerCase())
+      : words.text
   return (
     <Tooltip content={exactTime(props.at)}>
       <time
