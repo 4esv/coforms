@@ -58,9 +58,10 @@ stories:
 
 # The integration suite: the real server against the Compose PostgreSQL and
 # Keycloak (DE-1, DE-3, ID-6). It is not part of `make check`, because it needs
-# the stack; CI starts the two services first.
+# the stack; CI starts the services first and runs `make integration PART=1/3`
+# and so on, one part on each machine.
 integration:
-	pnpm exec vitest run --project integration
+	pnpm exec vitest run --project integration $(if $(PART),--shard=$(PART))
 
 stack:
 	docker compose -f deploy/compose.yaml up --wait
