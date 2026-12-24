@@ -21,7 +21,9 @@ import {
 } from '../interface/client/client.js'
 import { type Args, flag, has, optionalFlag, report, required } from './args.js'
 import {
+  type Credential,
   credentialsPath,
+  demoLogin,
   deviceLogin,
   passwordLogin,
   rememberServer,
@@ -40,7 +42,8 @@ import { currentInstance, openSession, postIntent, type RemoteSession, serverOf 
 
 /** The usage of a command group, as the error of a missing argument names it. */
 const USAGE = {
-  login: 'login [--server <url>] [--username <name> --password <secret>]',
+  login:
+    'login [--server <url>] [--username <name> --password <secret> | --as <demo person> [--demo-key <key>]]',
   grantAdd: 'grant add <principal> <scope[,scope]> <resource>',
   grantList: 'grant list <resource>',
   grantRevoke: 'grant revoke <principal> <scope[,scope]> <resource>',
@@ -84,7 +87,10 @@ function requireServer(args: Args, env: NodeJS.ProcessEnv): string {
   return server
 }
 
-/** Sign in (S01, ID-6): the device flow, or a username and a password when both are given. */
+/**
+ * Sign in (S01, ID-6): the device flow, a username and a password when both
+ * are given, or one person of a demo server with `--as` (ID-7).
+ */
 export async function runLogin(args: Args, json: boolean, env: NodeJS.ProcessEnv): Promise<number> {
   const server = requireServer(args, env)
   const username = optionalFlag(args, '--username')
@@ -92,17 +98,29 @@ export async function runLogin(args: Args, json: boolean, env: NodeJS.ProcessEnv
   if ((username === undefined) !== (password === undefined)) {
     throw new Error(`a scripted sign-in needs both: usage is ${USAGE.login}`)
   }
+  const person = optionalFlag(args, '--as')
+  const key = optionalFlag(args, '--demo-key') ?? env.COFORMS_DEMO_KEY
   const now = () => Date.now()
-  const credential =
-    username !== undefined && password !== undefined
-      ? await passwordLogin({ server, username, password, fetch, now })
-      : await deviceLogin({
-          server,
-          fetch,
-          now,
-          sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-          write: (line) => process.stderr.write(`${line}\n`),
-        })
+  let credential: Credential
+  if (person !== undefined) {
+    credential = await demoLogin({
+      server,
+      person,
+      fetch,
+      now,
+      ...(key === undefined || key === '' ? {} : { key }),
+    })
+  } else if (username !== undefined && password !== undefined) {
+    credential = await passwordLogin({ server, username, password, fetch, now })
+  } else {
+    credential = await deviceLogin({
+      server,
+      fetch,
+      now,
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      write: (line) => process.stderr.write(`${line}\n`),
+    })
+  }
   const path = credentialsPath(env)
   writeCredential(path, server, credential)
   rememberServer(path, server)

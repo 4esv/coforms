@@ -21,6 +21,11 @@ export type TestConfig = {
   readonly mailpitUrl: string
 }
 
+/** The test database alone, for a suite that needs no identity provider (#291). */
+export function testDatabaseUrl(): string {
+  return required('COFORMS_TEST_DATABASE_URL')
+}
+
 /** Read the test environment, or name the variable that is missing. */
 export function testConfig(): TestConfig {
   return {
