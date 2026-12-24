@@ -364,6 +364,8 @@ export function install(): void {
   // and without IndexedDB the interface sends every edit at once (RT-3).
   put(window, 'EventSource', undefined)
   put(window, 'indexedDB', undefined)
+  // The library looks for a frame around it, which a sandbox refuses with an error in the console.
+  put(window, 'frameElement', null)
   put(window, 'print', () => tell({ type: 'refused', what: 'print' }))
   const openWindow = window.open.bind(window)
   put(window, 'open', (to?: string | URL, target?: string, features?: string) => {

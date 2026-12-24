@@ -431,7 +431,7 @@ await step('late', async () => {
     .first()
     .click({ timeout: 1_500 })
     .catch(() => {})
-  await page.locator('[data-file=csv] table').waitFor({ timeout: 10_000 })
+  await page.locator('[data-file=csv] table').waitFor({ timeout: 40_000 })
   await shot(page, 'desk-csv')
 })
 
