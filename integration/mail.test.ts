@@ -397,7 +397,7 @@ test('#240 SE-1 SE-2 the worker sends the assignment email through Mailpit', asy
     const link = `${publicUrl}/app/?flow=${encodeURIComponent(seed.flow?.slug ?? '')}&instance=${instanceId}`
     const detail = await waitFor('the assignment email of the advisor instance', async () => {
       for (const candidate of await mailpitMessages()) {
-        if (!candidate.Subject.includes('task assigned (advisor)')) continue
+        if (!/^Your turn: .*\(Advisor\)$/.test(candidate.Subject)) continue
         const read = await mailpitMessage(candidate.ID)
         if (read.Text.includes(link)) return read
       }
@@ -425,7 +425,7 @@ test('#240 I3 I4 a rebuild keeps the delivery status and a second pass sends no 
   // emails, one per row (SE-2); the worker delivered every assignment row.
   const advisorRows = assignmentRows('advisor')
   const countBefore = (await mailpitMessages()).filter((message) =>
-    message.Subject.includes('task assigned (advisor)')
+    /^Your turn: .*\(Advisor\)$/.test(message.Subject)
   ).length
   expect(countBefore).toBe(advisorRows.length)
 
@@ -433,7 +433,7 @@ test('#240 I3 I4 a rebuild keeps the delivery status and a second pass sends no 
   await delay(2_500)
   await worker.stop()
   const countAfter = (await mailpitMessages()).filter((message) =>
-    message.Subject.includes('task assigned (advisor)')
+    /^Your turn: .*\(Advisor\)$/.test(message.Subject)
   ).length
   expect(countAfter, 'the sent rows are not delivered again (I3)').toBe(advisorRows.length)
   expect(outboxRow('send-assignment').status).toBe('sent')
@@ -481,7 +481,7 @@ test('#240 SE-2 a send back delivers its own template', async () => {
   try {
     await waitForStatus('send-sent-back', 'sent')
     const message = await waitForMail('the sent-back email', (candidate) =>
-      candidate.Subject.includes('task sent back (request)')
+      /^Sent back to you: .*\(Request\)$/.test(candidate.Subject)
     )
     expect(message.To.map((to) => to.Address)).toContain(starter.email)
     const detail = await mailpitMessage(message.ID)
@@ -514,7 +514,7 @@ test('#240 SE-2 a withdrawal delivers the withdrawn-or-cancelled template', asyn
   try {
     await waitForStatus('send-withdrawn-cancelled', 'sent')
     const message = await waitForMail('the withdrawn email', (candidate) =>
-      candidate.Subject.includes('task withdrawn or cancelled (request)')
+      /^Withdrawn: .*\(Request\)$/.test(candidate.Subject)
     )
     expect(message.To.map((to) => to.Address)).toContain(starter.email)
     const detail = await mailpitMessage(message.ID)
@@ -636,7 +636,7 @@ test('#269 SE-1 a flow owner sends a delivered message again, and the page shows
 
   // The worker sends it again: a second assignment email for the instance.
   const before = (await mailpitMessages()).filter((message) =>
-    message.Subject.includes('task assigned (registrar)')
+    /^Your turn: .*\(Registrar\)$/.test(message.Subject)
   ).length
   const worker = startWorker(configPath)
   try {
@@ -646,7 +646,7 @@ test('#269 SE-1 a flow owner sends a delivered message again, and the page shows
     })
     await waitFor('a second assignment email', async () => {
       const count = (await mailpitMessages()).filter((message) =>
-        message.Subject.includes('task assigned (registrar)')
+        /^Your turn: .*\(Registrar\)$/.test(message.Subject)
       ).length
       return count > before ? count : undefined
     })
@@ -704,7 +704,7 @@ test('#269 SE-2 the templates page shows each event type with its variables and 
   }[]
   expect(templates.length).toBeGreaterThanOrEqual(8)
   const assignment = templates.find((template) => template.effect === 'send-assignment')
-  expect(assignment?.preview.subject).toContain('task assigned')
+  expect(assignment?.preview.subject).toContain('Your turn: ')
   expect(assignment?.preview.text).toContain(publicUrl)
 
   const browser = await chromium.launch()
@@ -724,7 +724,7 @@ test('#269 SE-2 the templates page shows each event type with its variables and 
     expect(await page.locator('[data-template]').count()).toBeGreaterThanOrEqual(8)
     expect(
       await page.locator('[data-template="send-assignment"] [data-template-subject]').textContent()
-    ).toContain('task assigned')
+    ).toContain('Your turn: ')
   } finally {
     await browser.close()
   }
