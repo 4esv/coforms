@@ -58,6 +58,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A person saves a view of the submissions list under a name, and moves through the list with `j`, `k`, Enter and `/` (#292, VT-7).
 - A person joins a team by name from a picker, and a removal offers Undo (#290, AS-6).
 - A submission has a conversation. Whoever may read it can comment, answer, point at one answer of the form and name a person with `@`, who gets one email. The people who decide can write to each other without the starter reading it in the page, the timeline, the log, the messages, the realtime channel or the PDF. An author corrects a comment for 15 minutes and the first text stays readable. A comment changes no version, so it never makes a decision stale. Home and the list show what is new to you. `GET /api/v1/instances/{id}/comments` and `/readers`, `coforms instance comment` and `coforms instance comments` serve it (VT-8, I4, I5, I8, ADR 0019).
+- `coforms flow test` runs the test cases of a flow file, or of every flow in a folder, without a server. A case names the data of one request and the actions that follow, and what must be true: the route, the people, the buttons, the state of fields, the emails, where the submission stands, or the refusal. A case that does not hold says what differs and which condition did it, and the exit code is 1. The format is `schemas/cases/v1.json` (DX-6, DR-1).
+- A flow can be written in TypeScript: `defineFlow` from `coforms` declares each field once and knows the field keys, options and steps in conditions, visibility lists and targets, and a rule can be a function. `coforms flow push`, `validate`, `test` and `types` take a `<slug>.flow.ts`, `flow init --ts` starts one, and `flow json` prints the canonical form (DX-5, DF-4).
+- `coforms flow types <slug>` writes the TypeScript types of the values, the steps and the outcomes of a flow (DX-5).
+- `examples/` holds three flows with their test cases, and a test runs them (DX-6).
+- The guide has pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
 
 ### Changed
 
@@ -104,6 +109,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A step that reached nobody leaves the Unroutable queue when its escalation adds somebody, instead of saying that nobody can act beside the person who can (#292, I10, AS-5, SE-4).
 - A dry run sends "yes" or "no" for a yes-or-no field; it sent true or false, which the engine refused (#294, DR-1, FM-1).
 - The office manager of the demo organization can make a new form; nobody in it could (#294, DE-4).
+- `coforms flow dry-run` names the people instead of their ids and says in words when a step is skipped, and `--as` takes a full name or an address (DX-3, DR-1).
+- The container image starts from any working directory, so `docker run -v "$PWD:/flows" -w /flows coforms:local flow test` works (DE-3).
+
+### Fixed
+
+- `deploy/compose.demo.yaml` loads the demo organization that it promises, and no longer the small demo of the test suites (#291, #295, DE-4).
+- `coforms flow push` of a new flow names the scope that is missing, and no longer says that the draft cannot be read (DF-4, AC-1).
 - The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
 - A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).
