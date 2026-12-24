@@ -1513,6 +1513,7 @@ export interface ViewDraft {
   readonly columns?: readonly string[]
   readonly sort?: string
   readonly order?: string
+  readonly density?: string
   readonly team?: string
 }
 
@@ -1523,6 +1524,7 @@ export interface SavedView {
   readonly columns: readonly string[]
   readonly sort?: string
   readonly order?: string
+  readonly density?: string
   readonly team?: string
   readonly owner: PersonRef
   readonly mine: boolean
@@ -1773,10 +1775,19 @@ export function exportFlowUrl(
 export function exportInstancesUrl(
   flow?: string,
   step?: string,
-  state?: SubmissionFilter,
+  state?: string,
   holder?: string,
   starter?: string,
-  q?: string
+  q?: string,
+  assignee?: string,
+  dueFrom?: string,
+  dueTo?: string,
+  updatedFrom?: string,
+  updatedTo?: string,
+  submittedFrom?: string,
+  submittedTo?: string,
+  returned?: string,
+  zone?: string
 ): string {
   const query = new URLSearchParams()
   if (flow !== undefined) query.set('flow', String(flow))
@@ -1785,6 +1796,15 @@ export function exportInstancesUrl(
   if (holder !== undefined) query.set('holder', String(holder))
   if (starter !== undefined) query.set('starter', String(starter))
   if (q !== undefined) query.set('q', String(q))
+  if (assignee !== undefined) query.set('assignee', String(assignee))
+  if (dueFrom !== undefined) query.set('dueFrom', String(dueFrom))
+  if (dueTo !== undefined) query.set('dueTo', String(dueTo))
+  if (updatedFrom !== undefined) query.set('updatedFrom', String(updatedFrom))
+  if (updatedTo !== undefined) query.set('updatedTo', String(updatedTo))
+  if (submittedFrom !== undefined) query.set('submittedFrom', String(submittedFrom))
+  if (submittedTo !== undefined) query.set('submittedTo', String(submittedTo))
+  if (returned !== undefined) query.set('returned', String(returned))
+  if (zone !== undefined) query.set('zone', String(zone))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/instances/export.csv${search}`
 }

@@ -485,6 +485,7 @@ test('VT-7 FM-3 I8 the list sorts by every column and shows the answers of one f
     updatedAt: number
     dueAt?: number
     state: string
+    revisions: number
     fields?: Record<string, unknown>
   }
   type Page = { items: Listed[]; total: number; seq: number; nextCursor?: string }

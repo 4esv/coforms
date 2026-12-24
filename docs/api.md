@@ -127,7 +127,7 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/notifications?unread=&kind=&before=&limit=` | What the caller was told, newest first, and the unread count. `GET /api/v1/notifications/count` answers the count alone. |
 | `POST /api/v1/notifications/read` | Marks some as read with `ids`, or all up to a position of the log with `through`. |
 | `GET`, `PUT /api/v1/me/preferences` | How the caller hears of each kind: in the product, by email, or both. |
-| `GET`, `POST /api/v1/views`, `PUT`, `DELETE /api/v1/views/{id}` | Saved views of the request list: a name, filters, columns and an order, private or shared with a team. |
+| `GET`, `POST /api/v1/views`, `PUT`, `DELETE /api/v1/views/{id}` | Saved views of the request list: a name, filters, columns, an order and the height of the rows, private or shared with a team. |
 | `GET /api/v1/unroutable` | The Unroutable queue. |
 | `GET /api/v1/timeline?flow=&type=&kind=&order=&before=&limit=` | The global change feed. `order=desc&limit=50` reads the newest entries; `before` is the last `seq` of a page. |
 | `GET /api/v1/teams` | The teams and their members. |
