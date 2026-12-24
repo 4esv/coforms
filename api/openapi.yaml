@@ -2541,6 +2541,150 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/views:
+    get:
+      operationId: listViews
+      summary: Read the saved views of the request list
+      description: >-
+        The views of the caller and the ones shared with a team of theirs
+        (VT-12, ADR 0028), by name. A view gives no right: the list it opens
+        shows each person what they may read (I8).
+      responses:
+        '200':
+          description: The views that the caller sees.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SavedView'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createView
+      summary: Save a view
+      description: >-
+        An attributed `config.view.changed@1` on the log (I14). To share it, the
+        caller belongs to the team or holds `org.grants` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewDraft'
+      responses:
+        '201':
+          description: The view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedView'
+        '400':
+          description: The list does not understand what the view says.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing, or the caller may not do this.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/views/{viewId}:
+    put:
+      operationId: updateView
+      summary: Replace a saved view
+      description: >-
+        The whole view: leave `team` out to make it private. Its owner changes
+        it, and a holder of `org.grants` one that is shared.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: viewId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewDraft'
+      responses:
+        '200':
+          description: The view after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedView'
+        '400':
+          description: The list does not understand what the view says.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing, or the caller may not do this.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The caller sees no such view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      operationId: deleteView
+      summary: Delete a saved view
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: viewId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The view is gone. The log keeps what it was (I4).
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing, or the caller may not do this.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The caller sees no such view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   parameters:
     CsrfToken:
@@ -6382,3 +6526,62 @@ components:
           type: boolean
         email:
           type: boolean
+    ViewDraft:
+      type: object
+      required: [name, query]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        query:
+          type: object
+          description: >-
+            The filters, as texts by the names of the parameters of
+            `GET /api/v1/instances`, without the sort, the order and the page.
+          additionalProperties:
+            type: string
+        columns:
+          type: array
+          maxItems: 40
+          description: The columns to show, in order. The interface gives them their meaning.
+          items:
+            type: string
+        sort:
+          type: string
+        order:
+          type: string
+          enum: [asc, desc]
+        team:
+          type: string
+          description: The team that sees the view; absent keeps it private.
+    SavedView:
+      type: object
+      required: [id, name, query, columns, owner, mine, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        query:
+          type: object
+          additionalProperties:
+            type: string
+        columns:
+          type: array
+          items:
+            type: string
+        sort:
+          type: string
+        order:
+          type: string
+          enum: [asc, desc]
+        team:
+          type: string
+        owner:
+          $ref: '#/components/schemas/PersonRef'
+        mine:
+          type: boolean
+          description: Whether the caller made it.
+        updatedAt:
+          type: integer

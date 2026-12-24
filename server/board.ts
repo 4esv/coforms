@@ -74,6 +74,9 @@ const SHOWN_ASSIGNEES = 8
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
 
+/** The parameters of the list that a saved view can hold (VT-12). */
+export const VIEW_FILTERS: readonly string[] = ['flow', 'step', 'state', 'holder', 'starter', 'q']
+
 /** Read the query of `GET /api/v1/instances`, or the reason it is refused. */
 export function readBoardQuery(
   read: (name: string) => string | undefined

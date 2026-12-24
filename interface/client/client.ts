@@ -1587,6 +1587,28 @@ export interface NotificationPreferenceChange {
   readonly email?: boolean
 }
 
+export interface ViewDraft {
+  readonly name: string
+  readonly query: Readonly<Record<string, string>>
+  readonly columns?: readonly string[]
+  readonly sort?: string
+  readonly order?: string
+  readonly team?: string
+}
+
+export interface SavedView {
+  readonly id: string
+  readonly name: string
+  readonly query: Readonly<Record<string, string>>
+  readonly columns: readonly string[]
+  readonly sort?: string
+  readonly order?: string
+  readonly team?: string
+  readonly owner: PersonRef
+  readonly mine: boolean
+  readonly updatedAt: number
+}
+
 export interface ClientConfig {
   readonly baseUrl: string
   readonly token: string
@@ -1708,6 +1730,26 @@ export async function createUser(createUser: CreateUser): Promise<CreatedUser> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as CreatedUser
+}
+
+export async function createView(viewDraft: ViewDraft): Promise<SavedView> {
+  const url = `${configured().baseUrl}/api/v1/views`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(viewDraft),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as SavedView
+}
+
+export async function deleteView(viewId: string): Promise<void> {
+  const url = `${configured().baseUrl}/api/v1/views/${viewId}`
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: headers(),
+  })
+  if (![204].includes(response.status)) throw await refusal(response)
 }
 
 export async function deprovisionUser(id: string): Promise<DeprovisionResult> {
@@ -1914,6 +1956,16 @@ export async function listUsers(): Promise<readonly DirectoryUser[]> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as readonly DirectoryUser[]
+}
+
+export async function listViews(): Promise<readonly SavedView[]> {
+  const url = `${configured().baseUrl}/api/v1/views`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as readonly SavedView[]
 }
 
 export function loginUrl(returnTo?: string, key?: string): string {
@@ -2286,6 +2338,17 @@ export async function tryConnector(
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as ConnectorTryAnswer
+}
+
+export async function updateView(viewDraft: ViewDraft, viewId: string): Promise<SavedView> {
+  const url = `${configured().baseUrl}/api/v1/views/${viewId}`
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(viewDraft),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as SavedView
 }
 
 export async function writeDraft(draftWrite: DraftWrite, slug: string): Promise<DraftFlow> {

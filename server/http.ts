@@ -206,6 +206,7 @@ import { isRead, readSources, runRead } from './sources.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
 import { versionLine } from './version.js'
+import { mountViews } from './views.js'
 
 /** The injected sources of a server-created operation (I6, ADR 0004). */
 const operationDeps: OperationDeps = { clock: () => Date.now(), ids: () => newOperationId() }
@@ -1937,6 +1938,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   }
   mountSearch(app, door)
   mountNotifications(app, door)
+  mountViews(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 
