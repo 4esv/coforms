@@ -90,11 +90,19 @@ export function moveStep(model: BuilderModel, key: string, to: number): void {
   const from = model.steps.findIndex((step) => step.key === key)
   const [step] = from === -1 ? [] : model.steps.splice(from, 1)
   if (step !== undefined) model.steps.splice(Math.max(0, to), 0, step)
+  settleFirst(model)
+}
+
+/** One person fills in the first step, so it cannot wait for several (AS-7). */
+function settleFirst(model: BuilderModel): void {
+  const [first] = model.steps
+  if (first !== undefined) first.completion = ''
 }
 
 export function removeStep(model: BuilderModel, key: string): void {
   if (model.steps.length <= 1) return
   model.steps = model.steps.filter((step) => step.key !== key)
+  settleFirst(model)
   if (model.finalStep === key) model.finalStep = ''
 }
 

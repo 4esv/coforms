@@ -188,11 +188,10 @@ function writeStep(step: BuilderStep): Record<string, unknown> {
   setOrDelete(body, 'visible', listOrUndefined(step.visible))
   // The step's assignees edit the fields the builder adds (FM-3); without
   // this list the engine makes no field editable and the form is read-only.
-  setOrDelete(
-    body,
-    'editable',
-    listOrUndefined(step.editable) ?? (keys.length === 0 ? undefined : keys)
-  )
+  // A step that several people decide changes no field (AS-7): two answers in
+  // one field would overwrite each other.
+  const editable = listOrUndefined(step.editable) ?? (keys.length === 0 ? undefined : keys)
+  setOrDelete(body, 'editable', decidesTogether(step) ? undefined : editable)
   setOrDelete(body, 'outcomes', listOrUndefined(step.outcomes))
   setOrDelete(body, 'reminderMinutes', positiveMinutes(step.reminderMinutes))
   setOrDelete(body, 'deadlineMinutes', positiveMinutes(step.deadlineMinutes))
@@ -217,6 +216,11 @@ function writeStep(step: BuilderStep): Record<string, unknown> {
         }))
   )
   return body
+}
+
+/** Whether more than one person may have to decide on a step (AS-7). */
+export function decidesTogether(step: { readonly completion: string }): boolean {
+  return step.completion === 'all' || positiveMinutes(step.completion) !== undefined
 }
 
 /** The completion policy a step writes (AS-7): absent for the first person who decides. */

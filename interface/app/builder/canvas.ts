@@ -25,6 +25,7 @@ import {
   type BuilderField,
   type BuilderSection,
   type BuilderStep,
+  decidesTogether,
   optionList,
   splitList,
 } from './model.js'
@@ -374,7 +375,7 @@ function renderField(
       renderAnswer(field),
       hidden
         ? el('p', { class: 'small muted' }, 'Hidden at this step')
-        : lists(step.editable, field.key)
+        : lists(step.editable, field.key) && !decidesTogether(step)
           ? null
           : el('p', { class: 'small muted' }, 'Shown, cannot be changed at this step'),
       conflictBoxes(builder, place)
