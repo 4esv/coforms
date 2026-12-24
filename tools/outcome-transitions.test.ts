@@ -283,6 +283,23 @@ test('ADR 0018: an end closes the instance at once with its result, who and why 
   expect(mail.text).toContain('Your request was rejected at the finance step.\nReason: Over budget')
 })
 
+test('ADR 0018: a rejection needs no answers, and the values it carries are still checked (FM-4)', () => {
+  const fields = [
+    { key: 'code', control: 'text', required: true },
+    { key: 'amount', control: 'number' },
+  ]
+  const lead = { fields, editable: ['code', 'amount'] }
+  const run = new Run(flowOf({ lead: { ...lead, transitions: REJECTED } }))
+  expect(run.choose('approve').reason).toContain('code is required')
+  const wrong = { amount: 'many' }
+  const { instance, context, version } = run
+  const refused = complete(instance, LEE, 'reject', wrong, version, context, run.deps())
+  expect(refused.errors?.map((error) => error.path)).toEqual(['amount'])
+  expect(run.choose('reject').event?.payload.result).toBe('rejected')
+  // Without the transition a reject goes on, so it is an answer like any other (DF-2).
+  expect(new Run(flowOf({ lead })).choose('reject').reason).toContain('code is required')
+})
+
 test('ADR 0018: the board counts a rejected submission apart from the finished ones (VT-7)', () => {
   const rejected = new Run(flowOf({ lead: { transitions: REJECTED } }))
   rejected.choose('reject')
@@ -313,16 +330,13 @@ test('ADR 0018: a later step is entered at once, and the steps between are passe
   expect(run.tracker[2]?.condition).toBeUndefined()
   expect(run.read(SAM)?.status.skipped).toHaveLength(2)
 
-  // The condition of the named step still holds, and the ones between are not read.
+  // A person chose the step, so no skip condition is read, not even its own.
   const small = { '<': [{ var: 'total' }, 50] }
   const skips = { lead: { transitions: { escalate: { to: 'legal' } } }, legal: { skipWhen: small } }
   const on = new Run(flowOf({ ...skips, finance: { skipWhen: small } }))
   expect(on.choose('escalate').event?.payload).toMatchObject({
-    currentStep: 'record',
-    skipped: [
-      { step: 'finance', outcome: 'escalate' },
-      { step: 'legal', condition: small },
-    ],
+    currentStep: 'legal',
+    skipped: [{ step: 'finance', outcome: 'escalate' }],
   })
 })
 

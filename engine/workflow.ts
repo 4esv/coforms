@@ -81,8 +81,8 @@ export function isStepSkipped(step: FlowStep, data: ConditionData): boolean {
  * write path, the projection and the tracker cannot disagree (I4).
  *
  * An outcome may lead elsewhere (WF-2, ADR 0018): to an end, to an earlier
- * step, or to a later one. The later step's own condition still holds, and the
- * conditions of the steps between are not read.
+ * step, or to a later one. A step that an outcome names is entered whatever its
+ * skip condition says, and the conditions of the steps between are not read.
  */
 export function routeAfter(
   definition: FlowDefinition,
@@ -99,12 +99,13 @@ export function routeAfter(
     return { step: undefined, skipped: [], result: destination.result }
   }
   if (destination.kind === 'back') return { step: destination.step, skipped: [], back: true }
-  const from =
-    destination.kind === 'forward' ? definition.steps.indexOf(destination.step) : index + 1
-  const skipped: SkippedStep[] = definition.steps
-    .slice(index + 1, from)
-    .map((step) => ({ step: step.key, outcome }))
-  for (const step of definition.steps.slice(from)) {
+  if (destination.kind === 'forward') {
+    const to = definition.steps.indexOf(destination.step)
+    const passed = definition.steps.slice(index + 1, to)
+    return { step: destination.step, skipped: passed.map((step) => ({ step: step.key, outcome })) }
+  }
+  const skipped: SkippedStep[] = []
+  for (const step of definition.steps.slice(index + 1)) {
     if (step.skipWhen !== undefined && isStepSkipped(step, data)) {
       skipped.push({ step: step.key, condition: step.skipWhen })
       continue
