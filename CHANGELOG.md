@@ -6,9 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
-Someone who used 0.1.0 gets an interface made for a phone, where one press decides and Home shows what waits. A step can ask several people, a rejection can end a submission, and a person can sign a field and talk about a submission beside it. Two people can build one form at the same time. A board shows where every submission stands, and a form shows where its time goes. A form can read from an HTTP API or a SQL database and write to it. A developer can write a flow in TypeScript and test it without a server. A demo runs without Keycloak. The fixes below include several about who can read, claim or overwrite another person's work, so read the first part of them. Run `coforms migrate` after the upgrade. No change is marked as breaking.
+Somebody who used 0.1.0 meets a new product on the same engine. The interface is rebuilt: an inbox, a list of requests with views and actions on many rows, a request with its approvals, comments and files beside it, a builder with a diagram of the workflow, reports, and pages for an administrator. A step can ask several people, an outcome can end a request, and a person can sign, comment and attach files. A form reads from other systems and tells them what was decided. A developer writes a form in TypeScript and tests it. An evaluation runs without Keycloak on a made-up university.
 
-### Added
+### When you upgrade from 0.1.0
 
 - `files.dailyMegabytes` (`COFORMS_FILES_DAILY_MEGABYTES`): the most that one person may upload in 24 hours, 1,000 MB unless it is set. A download checks the digest of the file, and an Office document that hides macros behind another ending is refused (FM-1, FM-8, ADR 0031).
 - `GET /api/v1/admin/access?person=&flow=` says what one person may do on one form, each right and each outcome with the grant that gives it, and whether each step goes to them. `GET /api/v1/admin/users/{id}/deactivation` shows what happens to the work of a person who leaves before it happens: the tasks, the ones that nobody else could take, their drafts, forms, teams and reports (AC-1, AC-4, ID-5, I8, I10).
@@ -219,6 +219,75 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 - `coforms serve` stops on SIGTERM again and says that it serves. It missed its own start, so a container waited ten seconds and was killed (DE-3).
 - An optional answer that is left blank no longer holds up a form: a blank phone, email or choice was refused. A blank also clears an earlier answer, and a blank required answer says only that it is required (#290, FM-1, FM-4).
 - `coforms admin rebuild`, and an undo itself, no longer read the whole log for each undo, so a rebuild takes time in proportion to the log (#226, I4, S16).
+- Back up first. `coforms migrate`, or a start with `--auto-migrate` as Compose does it, applies eleven migrations. The log keeps its events as they are, and each request gets a number.
+- A connector that calls a private, loopback, link-local or metadata address needs that host in `connectors.privateHosts` (`COFORMS_CONNECTOR_PRIVATE_HOSTS`), unless a secret names it as its origin (ADR 0024).
+- A reverse proxy has to let bodies of 20 MB through, or people cannot attach files (`files.maxMegabytes`).
+- The addresses of the pages changed. Old links, also the ones in emails that went out, open the new page. The interface before stays under `/classic/` for now.
+- `COFORMS_ORGANIZATION` and `COFORMS_TIME_ZONE` name your organization and its time zone on the pages, in emails and in prints.
+
+### The interface
+
+- A new interface on React and Astryx, with side navigation, light and dark, a layout of its own on a phone, an address for each screen, a command menu (Ctrl or Cmd and K) and a key for each frequent action (ADR 0025).
+- The inbox shows what waits for you by due time with the whole request beside it. One press claims the task and records the decision. Undo and the next request stand where the buttons were (VT-1, S09, S16).
+- The list of requests filters by status, form, assignee, requester, dates and more, sorts by every column, takes answers of one form as columns, and has a board by step. Views are saved for yourself or for a team, and one action applies to up to 100 requests, each decided on its own (VT-7, VT-12, VT-13, ADR 0028, ADR 0029).
+- A request has a number that people can say, such as `REQ-1042`, and a subject. Both work in the search, the API and the CLI (VT-7, VT-10, ADR 0026).
+- A new request is a form in sections, with what is still missing and who gets it next, and a review before it goes out. Drafts are saved on the device first and go on after a lost connection (S06, S07, RT-3, RT-5).
+- Notifications in the product, by email or both, for each kind, and reminders that a requester can send (VT-11, VT-13, ADR 0027).
+- Reports over all forms and for one: the numbers of a period and of the one before it, the time of each step split into waiting and working, and what is overdue where (VT-9).
+- Pages for an administrator: people with their work and access, groups and teams, roles, a check of what one person may do and why, connections, the delivery of every email, and an audit log with the state before and after (AC-6, SE-1, ADR 0030).
+
+### Forms and workflow
+
+- The builder has tabs for the fields, the workflow as a diagram or a table, the permissions, the settings and the versions. Two people edit one form at once and see each other. Undo, redo, copy, paste, and edits without a connection that merge in later (DF-3, ADR 0022).
+- A new form starts blank, from one of four shapes, or from an exported file. A form can be renamed and duplicated.
+- An outcome says where the request goes: the next step, a named step, or an end with a result, with a required comment if you like. A rejection can so end a request at once (WF-2, S18, ADR 0018).
+- A step can need the decision of everybody or of a number of people (AS-7, S17, ADR 0017).
+- A signature field, typed or drawn, with a hash over what the person saw. Every read checks it again and names what changed (FM-8, ADR 0020).
+- A file field holds the file: a PDF, an image, text or an office document of up to 20 MB, checked by its content (FM-1, ADR 0031).
+- Steps, outcomes, sections and fields have labels, help and a description, and an amount has a currency (DF-1, ADR 0032, ADR 0033).
+- Comments on a request, with replies, mentions, and a part that only the people who handle it can read (VT-8, ADR 0019).
+- A condition can be a TypeScript function that runs in a sandbox with counted limits (FM-5).
+
+### Email and print
+
+- An email says in its subject what is needed, on which request and by when, and holds one link, the subject and only the answers that the form names in `emailFields` (SE-2, ADR 0034).
+- The PDF of a request shows the answers in their sections, the approvals, the signatures and the comments, in a type face that has the letters of every name (OU-1).
+
+### Other systems
+
+- HTTP and SQL connectors for PostgreSQL and SQL Server. A field takes its options or its default from one, and a step sends its result to one, signed and with retries. A webhook and a chat message are ready-made (FM-6, SE-6, SE-7, ADR 0015, ADR 0023).
+- The page of a connection shows its last calls and tests a read. A failed call can be sent again.
+- A dry run makes the reads and shows each write as "Would have sent" (DR-2).
+
+### For developers
+
+- A form can be written in TypeScript with `defineFlow`. The types know the fields, the options and the steps, and `coforms flow types` writes the types of its values (DX-5).
+- `coforms flow test` runs test cases of a form without a server, so a pull request can show that a change keeps the route (DX-6).
+- The API gains reads for the request list, the inbox, search, notifications, views, reports, roles, access, the audit log and email delivery, files, and `POST /api/v1/bulk`. CSV files for requests, reports and the audit log.
+- `coforms instance list`, `comment`, `file` and `files`, `coforms flow performance`, `export` and `rename`, `coforms task decide`, and `--set <field>=<value>` where an answer goes in.
+- An event keeps when the server received it beside the time that the client gave it (`receivedAt`).
+
+### Demo and deployment
+
+- A demo without Keycloak and passwords: Harrowfield State University, which is made up, with 48 people, ten forms and about 380 requests of six months. `deploy/demo.sh up` starts it (ID-7, DE-4, ADR 0016).
+- `deploy/demo.sh` runs one on a server of your own behind a proxy: a key for a first visit, a reset every night, `--empty` for a private installation, backup, restore and update. The containers have a read-only disk, no privileges and limits (`deploy/caddy.example`).
+- The browser edition runs the server and the university inside a page that any static host serves (`tools/preview`).
+- An installation can limit writes and wrong keys in a minute, for each address and for all (`limits`).
+- `coforms admin backup` holds the attached files, and `coforms worker` waits for the migrations.
+
+### Fixed
+
+- **Two people at once.** Two actions at the same moment no longer land on the same state, two writes of one draft no longer lose one, and a claimed task cannot be claimed again (I5, AS-2, AS-3).
+- **What a person may read.** The fields of a step that was never yours stay out of the log, the timeline, the PDF, a signature, the CSV file and comments. The next person on the same device sees nothing of the one before. A deprovision ends the open sessions of a person (I8, I11, ID-5, ADR 0021).
+- **What a person may write.** A submit records only what its form may write, a completion only an outcome that its step lists, and nobody can start a request on the id of another one (FM-3, FM-4, WF-2, I4).
+- **Answers.** An optional answer left blank or taken back holds up nothing. What a later step wrote survives a return for changes. A draft opens when a rule reads an answer that nobody gave yet (FM-2, FM-4, FM-6, FM-7).
+- **Routing.** A step that reaches nobody always tells the owners of the form, and leaves the queue when somebody is added (I10, AS-5).
+- **Conditions.** The operators `in` and `!` run, a rule that fails names itself, and 40 rules at their limit no longer hold the server for seconds (FM-5).
+- **Speed.** The server reads the new events of the log for a request and not the whole log, and a rebuild takes time in proportion to it (I4).
+- **Sign-in.** It works in a browser on the default Compose stack (`COFORMS_KEYCLOAK_PUBLIC_URL`), a return address cannot lead to another host, and the link with the key opens a demo without leaving the key in the address or in `Referer`.
+- **Undo.** It tells the people whose email about the undone action went out, and holds back one that did not go out yet (S16, SE-2).
+- **CSV.** Text that a spreadsheet would run as a formula is made safe, also inside a cell (VT-9).
+- **Operations.** `coforms serve` stops on SIGTERM, a restore makes no old message due again, the image starts in any folder, and a demo that is full can still be backed up (DE-3, DE-5).
 
 ## [0.1.0] - 2026-12-23
 
