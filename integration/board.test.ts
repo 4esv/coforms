@@ -304,7 +304,9 @@ test('#292 DX-3 coforms instance list prints what the API answers', () => {
   expect(sorted(...instances.map((item) => item.id))).toEqual(sorted(at.registrar, at.done))
   const text = coforms(['instance', 'list', '--step', 'registrar', ...server])
   expect(text.stdout).toMatch(
-    new RegExp(`^${at.registrar} {2}${SLUG} {2}Sam Board {2}registrar \\(3/3\\) {2}for Ana Board`)
+    new RegExp(
+      `^${at.registrar} {2}REQ-\\d+ {2}${SLUG} {2}Sam Board {2}registrar \\(3/3\\) {2}for Ana Board`
+    )
   )
   const both = coforms(['instance', 'list', '--overdue', '--state', 'done', ...server])
   expect(both.status).toBe(1)

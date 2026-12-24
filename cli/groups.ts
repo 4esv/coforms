@@ -366,9 +366,9 @@ async function listEvery(
   return items
 }
 
-/** One line of `instance list`: the id, the flow, the starter, the step and who it waits on. */
+/** One line of `instance list`: the id, the number, the flow, the starter, the step and who it waits on. */
 function submissionText(item: Submission, now: number): string {
-  const start = `${item.id}  ${item.flowSlug}  ${item.starter.displayName}`
+  const start = `${item.id}  ${item.number}  ${item.flowSlug}  ${item.starter.displayName}`
   if (item.state !== 'waiting' && item.state !== 'in-progress') return `${start}  ${item.state}`
   const people = item.assignees.map((person) => person.displayName).join(', ')
   const rest = item.assigneeCount - item.assignees.length
