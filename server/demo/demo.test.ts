@@ -3,10 +3,13 @@ import { authorize } from '../../engine/authorize.js'
 import { connectorsOf } from '../../engine/connector.js'
 import { CONTROL_TYPES, fieldsOf, parse, RULE_EFFECTS, serialize } from '../../engine/definition.js'
 import { publishedByHash } from '../../engine/flow.js'
+import { grantsOf } from '../../engine/grants.js'
 import { instanceOf, readInstance } from '../../engine/instances.js'
+import { notificationsOf } from '../../engine/notifications.js'
 import { outboxOfEvent } from '../../engine/outbox.js'
 import { status } from '../../engine/status.js'
 import { transitionWarnings } from '../../engine/transitions.js'
+import { typeOfFile } from '../filetypes.js'
 import { type DemoFlow, FLOWS } from './flows/index.js'
 import { storiesUntil } from './history.js'
 import {
@@ -135,8 +138,6 @@ test('#295 DE-4 the history has every state that a person can meet', () => {
   expect(count('cancelled')).toBeGreaterThanOrEqual(1)
   const open = instances.filter((instance) => instance.state === 'open')
   expect(open.filter((instance) => instance.unroutable)).toHaveLength(1)
-  expect(open.filter((instance) => instance.overdue).length).toBeGreaterThanOrEqual(12)
-  expect(open.filter((instance) => instance.overdue).length).toBeLessThan(open.length * 0.45)
   expect(open.filter((instance) => instance.holder !== undefined).length).toBeGreaterThanOrEqual(15)
 
   // Every form has work that waits, at most of its steps.
@@ -316,6 +317,147 @@ test('FM-8 the history has signatures that hold, and one that something changed 
     'total',
     'budget_file',
   ])
+})
+
+test('DE-4 a list reads as an ordinary week, on every day that the demo is seeded', () => {
+  for (let day = 0; day < 7; day += 1) {
+    const now = NOW + day * 86_400_000
+    const { log, instances, news, pending } = replay({ now, seed: `list ${day}` })
+    const own = new Map(instances.map((item) => [item.id, instanceOf(log, item.id)]))
+    const open = instances.filter((item) => item.state === 'open')
+    const share = open.filter((item) => item.overdue).length / open.length
+    expect(share, `late on day ${day}`).toBeGreaterThanOrEqual(0.07)
+    expect(share, `late on day ${day}`).toBeLessThanOrEqual(0.16)
+
+    const sentBack = new Set<string>()
+    for (const { type, payload } of log) {
+      const id = String(payload.instanceId)
+      if (type === 'step.sent-back@1') sentBack.add(id)
+      else if (type === 'step.completed@1' || type === 'step.claimed@1') sentBack.delete(id)
+    }
+    const status = ({ id, holder, unroutable }: (typeof open)[number]): string =>
+      unroutable
+        ? 'no assignee'
+        : sentBack.has(id)
+          ? 'returned'
+          : holder === undefined
+            ? 'waiting'
+            : 'in review'
+    const counts = new Map<string, number>()
+    for (const item of open.slice(-50)) {
+      counts.set(status(item), (counts.get(status(item)) ?? 0) + 1)
+    }
+    expect(Math.max(...counts.values()), `one status on day ${day}`).toBeLessThanOrEqual(27)
+    expect(new Set(open.map(status)).size).toBe(4)
+
+    // Something happened today, and something is due today and tomorrow.
+    const dayOf = (time: number): string => new Date(time).toDateString()
+    expect(log.some((event) => event.actor && dayOf(event.at) === dayOf(now))).toBe(true)
+    const due = pending.filter((timer) => timer.kind === 'escalation').map((timer) => timer.fireAt)
+    expect(due.filter((time) => dayOf(time) === dayOf(now)).length).toBeGreaterThanOrEqual(2)
+    expect(
+      due.filter((time) => dayOf(time) === dayOf(now + 86_400_000)).length
+    ).toBeGreaterThanOrEqual(2)
+
+    for (const { key } of MAIN_PEOPLE) {
+      const id = users[key]
+      const load = open.filter((item) => {
+        const instance = own.get(item.id)
+        return (
+          instance?.holder === id ||
+          (instance?.holder === undefined &&
+            instance?.assignees.some(
+              (entry) => entry.step === instance.currentStep && entry.members.includes(id)
+            ))
+        )
+      })
+      expect(load.length, `${key} on day ${day}`).toBeGreaterThanOrEqual(3)
+      expect(load.length, `${key} on day ${day}`).toBeLessThanOrEqual(16)
+      const unread = unreadOf(log, id, news)
+      expect(unread, `news of ${key} on day ${day}`).toBeGreaterThanOrEqual(3)
+      expect(unread, `news of ${key} on day ${day}`).toBeLessThanOrEqual(9)
+    }
+  }
+}, 60_000)
+
+/** How many notifications a person finds unread. */
+function unreadOf(log: Replay['log'], person: string, news: Replay['news']): number {
+  const mark = news.find((entry) => entry.person === person)
+  const through = log.find((event) => event.operationId === mark?.through)?.seq ?? 0
+  const starters = new Map<string, string>()
+  return log.reduce((count, event) => {
+    const { instanceId } = event.payload
+    if (event.type === 'instance.started@1' && event.actor !== undefined) {
+      starters.set(String(instanceId), event.actor)
+    }
+    const told = notificationsOf(event, {
+      starterOf: (id) => starters.get(id),
+      instanceAt: (seq) => log[seq - 1]?.payload.instanceId as string | undefined,
+    })
+    const mine = told.filter((one) => one.to === person && !mark?.read.includes(one.id))
+    return event.seq > through ? count + mine.length : count
+  }, 0)
+}
+
+test('VT-10 DF-1 the name of a request, a form and a step fits a column of a list', () => {
+  const { log, flows, instances } = replay()
+  for (const flow of flows) expect(flow.title.length, flow.title).toBeLessThanOrEqual(22)
+  for (const item of instances) {
+    const instance = instanceOf(log, item.id)
+    const definition = publishedByHash(log, instance?.definitionVersion ?? '')?.definition
+    if (instance === undefined || definition === undefined) throw new Error('lost an instance')
+    for (const step of definition.steps) {
+      expect(step.label?.length, step.label).toBeLessThanOrEqual(18)
+      for (const { control, label, currency } of fieldsOf(step)) {
+        if (control === 'money') expect(currency, label).toBe('USD')
+        if (control !== 'static') expect(label, 'a label is a noun phrase').not.toMatch(/[?.]$/)
+      }
+    }
+    const subject = (definition.title ?? '').replace(/\{(\w+)\}/g, (_, key: string) =>
+      String(instance.values?.[key])
+    )
+    expect(subject.length, subject).toBeLessThanOrEqual(60)
+  }
+})
+
+test('DF-2 AC-2 SE-6 the last month has a new route, a right that moved, a draft and a second call', () => {
+  const { log, grants } = replay()
+  const recent = log.filter((event) => event.at > NOW - 31 * 86_400_000)
+  const published = recent.filter((event) => event.type === 'config.definition.published@1')
+  expect(published.map((event) => event.payload.slug)).toEqual(['vendor-onboarding'])
+  const drafts = recent.filter((event) => event.type === 'config.definition.changed@1')
+  expect(drafts.at(-1)?.payload.flow).toBe('travel-authorization')
+  const rights = recent.filter((event) => event.type === 'config.grant.changed@1')
+  expect(rights.map((event) => event.payload.change ?? 'granted').sort()).toEqual([
+    'granted',
+    'granted',
+    'revoked',
+  ])
+  expect(grantsOf(log)).toEqual(expect.arrayContaining([...grants]))
+  const step = 'flow:vendor-onboarding/step:procurement_approval'
+  const held = (person: string) => grants.filter((grant) => grant.principal === person)
+  expect(authorize(held('procurement'), 'step.outcome:approve', step)).toBe(false)
+  expect(authorize(held(users.angela), 'step.outcome:approve', step)).toBe(true)
+
+  const calls = log.filter((event) => event.type === 'connector.called@1')
+  const slow = calls.filter((event) => event.payload.outcome !== 'sent')
+  expect(slow).toHaveLength(1)
+  expect(
+    calls
+      .filter((event) => event.payload.instanceId === slow[0]?.payload.instanceId)
+      .map((event) => event.payload.outcome)
+  ).toEqual(['timeout', 'sent'])
+})
+
+test('FM-1 ADR 0031 a file of the demo is what its name says', () => {
+  const { files } = replay()
+  for (const { file, bytes } of files) {
+    expect(typeOfFile(file.name, bytes), file.name).toEqual({ type: file.type })
+  }
+  expect(new Set(files.map(({ file }) => file.type))).toEqual(
+    new Set(['application/pdf', 'image/png'])
+  )
+  expect(files.some(({ file }) => file.name.endsWith('-agenda.pdf'))).toBe(true)
 })
 
 test('#294 DF-1 the platform administrator may build a form that does not exist yet', () => {

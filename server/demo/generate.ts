@@ -919,11 +919,11 @@ function drafts(chance: Chance): readonly Draft[] {
     all.push({
       flow: 'disclosure',
       by,
-      subject: `Annual disclosure, ${nameOf(by)}`,
+      subject: `Annual statement, ${nameOf(by)}`,
       party: homeOf(by),
       amount: 0,
       values: () => ({
-        subject: `Annual disclosure, ${nameOf(by)}`,
+        subject: `Annual statement, ${nameOf(by)}`,
         department: homeOf(by),
         disclosure_type: 'Annual',
         has_interest: 'no',
@@ -1022,28 +1022,70 @@ type Waiting = {
   readonly held?: readonly (PersonKey | 'first')[]
   /** When the first ones of the count are due. The others have time. */
   readonly due?: readonly Due[]
-  /** The step returned the request, which waits for changes of the person who asked. */
-  readonly returned?: true
+  /** The step returned the request, and it waits at this earlier one: `request` for the person who asked. */
+  readonly returnedTo?: string
 }
 
 const CIVIL: readonly PersonKey[] = ['monica', 'wei', 'sarah', 'hannah']
 
 const WAITING: readonly Waiting[] = [
-  // What came back for changes.
-  { flow: 'purchase', step: 'procurement_review', count: 1, from: ['monica'], returned: true },
+  // What came back to an earlier approval, which every list shows.
+  { flow: 'purchase', step: 'finance_approval', count: 1, returnedTo: 'procurement_review' },
+  { flow: 'contract', step: 'director_signature', count: 1, returnedTo: 'legal_review' },
+  { flow: 'vendor', step: 'vendor_record', count: 1, returnedTo: 'vendor_screening' },
+  { flow: 'access', step: 'provisioning', count: 1, returnedTo: 'security_review' },
+  { flow: 'travel', step: 'cost_review', count: 1, returnedTo: 'manager_approval' },
+  // What came back to the person who asked.
+  {
+    flow: 'purchase',
+    step: 'procurement_review',
+    count: 1,
+    from: ['monica'],
+    returnedTo: 'request',
+  },
   {
     flow: 'purchase',
     step: 'department_approval',
     count: 1,
     from: ['christopher'],
-    returned: true,
+    returnedTo: 'request',
   },
-  { flow: 'facilities', step: 'assignment', count: 1, from: ['monica'], returned: true },
-  { flow: 'travel', step: 'manager_approval', count: 1, from: ['wei'], returned: true },
-  { flow: 'travel', step: 'cost_review', count: 1, from: ['gregory', 'amara'], returned: true },
-  { flow: 'access', step: 'security_review', count: 1, from: ['teresa', 'steven'], returned: true },
-  { flow: 'vendor', step: 'vendor_screening', count: 1, from: ['paul', 'gary'], returned: true },
-  { flow: 'contract', step: 'legal_review', count: 1, from: ['paul', 'teresa'], returned: true },
+  {
+    flow: 'facilities',
+    step: 'assignment',
+    count: 1,
+    from: ['christopher'],
+    returnedTo: 'request',
+  },
+  { flow: 'travel', step: 'manager_approval', count: 1, from: ['wei'], returnedTo: 'request' },
+  {
+    flow: 'travel',
+    step: 'cost_review',
+    count: 1,
+    from: ['gregory', 'amara'],
+    returnedTo: 'request',
+  },
+  {
+    flow: 'access',
+    step: 'security_review',
+    count: 1,
+    from: ['teresa', 'steven'],
+    returnedTo: 'request',
+  },
+  {
+    flow: 'vendor',
+    step: 'vendor_screening',
+    count: 1,
+    from: ['paul', 'gary'],
+    returnedTo: 'request',
+  },
+  {
+    flow: 'contract',
+    step: 'legal_review',
+    count: 1,
+    from: ['paul', 'teresa'],
+    returnedTo: 'request',
+  },
   {
     flow: 'purchase',
     step: 'department_approval',
@@ -1204,8 +1246,8 @@ export function generated(now: number): readonly Story[] {
         if (late < 0) due = 'later'
       }
       const since =
-        waiting.returned === true
-          ? today - chance.between(90, 3 * DAY)
+        waiting.returnedTo !== undefined
+          ? today - chance.between(90, 2 * DAY)
           : sinceFor(waiting, due, now, today, chance)
       stories.push(waits(draft, waiting, since, today, waiting.held?.[turn], chance, say))
     }
@@ -1404,12 +1446,13 @@ function waits(
     if (stage.step === waiting.step) {
       const [first] = stage.who
       const holder = held === 'first' ? first : held
-      if (waiting.returned === true && first !== undefined) {
+      if (waiting.returnedTo !== undefined && first !== undefined) {
+        const to = waiting.returnedTo
         const comment = say('return', draft)
         const took = at + chance.between(50, DAY)
         acts.push(take(first, took), {
           at: took + 18,
-          make: (moment) => ({ do: 'send back', by: first, at: moment, to: 'request', comment }),
+          make: (moment) => ({ do: 'send back', by: first, at: moment, to, comment }),
         })
         at = took + 18
       } else if (stage.votes !== undefined) {
