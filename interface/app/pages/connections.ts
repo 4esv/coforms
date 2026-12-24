@@ -42,6 +42,14 @@ import {
 const CONNECTOR_CHANGED = 'config.connector.changed@1'
 const HOME = '/?connections=1'
 
+/** A demo calls nobody, so nobody sends a visitor's words anywhere (ID-7). */
+const demoNote = (): HTMLElement =>
+  h(
+    'p',
+    { class: 'muted', dataset: { demoNote: '' } },
+    'This is a demo: it calls no other system, and its connections stay as they are.'
+  )
+
 type HttpOperation = HttpDefinition['operations'][number]
 
 export async function render(ctx: PageContext): Promise<void> {
@@ -61,6 +69,7 @@ export async function render(ctx: PageContext): Promise<void> {
   }
   ctx.host.append(
     pageHead('Connections'),
+    ...(ctx.session?.demo === true ? [demoNote()] : []),
     list.length === 0
       ? empty({
           title: 'Nothing is connected yet',
@@ -127,14 +136,16 @@ function row(ctx: PageContext, entry: Connection): HTMLElement {
               dataset: { connectionEdit: '' },
             })
           : null,
-        button({
-          label: 'Remove this connection',
-          icon: 'trash',
-          iconOnly: true,
-          kind: 'quiet',
-          dataset: { connectionRemove: '' },
-          onClick: () => void remove(ctx, entry.name),
-        })
+        ctx.session?.demo === true
+          ? null
+          : button({
+              label: 'Remove this connection',
+              icon: 'trash',
+              iconOnly: true,
+              kind: 'quiet',
+              dataset: { connectionRemove: '' },
+              onClick: () => void remove(ctx, entry.name),
+            })
       )
     ),
     entry.purpose === undefined ? null : h('p', null, entry.purpose),
@@ -435,6 +446,7 @@ function form(
     label: held === undefined ? 'Add the connection' : 'Save',
     kind: 'primary',
     type: 'submit',
+    disabled: ctx.session?.demo === true,
     dataset: { connectionSave: '' },
   })
   const submit = async (): Promise<void> => {
@@ -506,6 +518,7 @@ function form(
       ? h('details', { class: 'connection-calls' }, h('summary', null, 'The request'), detail)
       : h('section', { class: 'connection-request' }, h('h2', null, 'What it can do'), detail),
     status,
+    ctx.session?.demo === true ? demoNote() : null,
     h(
       'div',
       { class: 'connection-actions' },
