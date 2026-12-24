@@ -1,0 +1,18 @@
+{
+  "people": { "ana": { "manager": "ben" } },
+  "teams": { "facilities": ["kofi"] },
+  "starter": "ana",
+  "data": { "from": "2027-03-01", "days": 2 },
+  "cases": [
+    {
+      "name": "two days need no approval",
+      "expect": { "route": ["request", "office"], "emails": [{ "to": "kofi" }] }
+    },
+    {
+      "name": "a week goes to the manager first",
+      "data": { "days": 5 },
+      "actions": [{ "by": "ben", "outcome": "approve" }],
+      "expect": { "route": ["request", "manager", "office"], "at": "office" }
+    }
+  ]
+}

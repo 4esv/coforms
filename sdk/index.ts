@@ -85,17 +85,20 @@ export type RuleContext = { readonly step: string; readonly user: string }
  * A rule as a function. It runs in the sandbox on its own, so it reads its two
  * arguments and nothing else: a constant or an import outside it is not there.
  */
-export type RuleTest<F extends FieldSpecs> = (data: Values<F>, context: RuleContext) => boolean
+export type RuleTest<F extends FieldSpecs, C = RuleContext> = (
+  data: Values<F>,
+  context: C
+) => boolean
 
 /** A rule as a function, with the words that a person reads in place of the code. */
-export type LabelledRule<F extends FieldSpecs> = {
+export type LabelledRule<F extends FieldSpecs, C = RuleContext> = {
   readonly label: string
-  readonly test: RuleTest<F>
+  readonly test: RuleTest<F, C>
 }
 
 type Scalar = string | number | boolean | null
-type Operand<F extends FieldSpecs> = Scalar | Tree<F>
-type Pair<F extends FieldSpecs> = readonly [Operand<F>, Operand<F>]
+type Operand<F extends FieldSpecs, C> = Scalar | Tree<F, C>
+type Pair<F extends FieldSpecs, C> = readonly [Operand<F, C>, Operand<F, C>]
 type Comparison =
   | '=='
   | '==='
@@ -112,20 +115,25 @@ type Comparison =
   | '%'
 type OneOf<T> = { [K in keyof T]: { readonly [P in K]: T[K] } }[keyof T]
 
+type ContextPath<C> = C extends null ? never : `context.${keyof C & string}`
+
 /** A condition as the expression tree of the file. The builder can draw this one. */
-export type Tree<F extends FieldSpecs> =
-  | { readonly var: ValueKey<F> | `context.${keyof RuleContext}` }
-  | OneOf<{ readonly [K in Comparison]: Pair<F> }>
-  | { readonly in: readonly [Operand<F>, Operand<F> | readonly Scalar[]] }
-  | { readonly and: readonly Condition<F>[] }
-  | { readonly or: readonly Condition<F>[] }
-  | { readonly not: Condition<F> }
-  | { readonly '!': Condition<F> }
-  | { readonly '!!': Condition<F> }
-  | { readonly if: readonly [Condition<F>, Operand<F>, Operand<F>] }
+export type Tree<F extends FieldSpecs, C = RuleContext> =
+  | { readonly var: ValueKey<F> | ContextPath<C> }
+  | OneOf<{ readonly [K in Comparison]: Pair<F, C> }>
+  | { readonly in: readonly [Operand<F, C>, Operand<F, C> | readonly Scalar[]] }
+  | { readonly and: readonly Condition<F, C>[] }
+  | { readonly or: readonly Condition<F, C>[] }
+  | { readonly not: Condition<F, C> }
+  | { readonly '!': Condition<F, C> }
+  | { readonly '!!': Condition<F, C> }
+  | { readonly if: readonly [Condition<F, C>, Operand<F, C>, Operand<F, C>] }
 
 /** A condition: a tree, or a function. A function may stand inside a tree. */
-export type Condition<F extends FieldSpecs> = Tree<F> | RuleTest<F> | LabelledRule<F>
+export type Condition<F extends FieldSpecs, C = RuleContext> =
+  | Tree<F, C>
+  | RuleTest<F, C>
+  | LabelledRule<F, C>
 
 /** Who a step goes to. A field target names a field with the control `user`. */
 export type TargetSpec<F extends FieldSpecs> =
@@ -168,7 +176,8 @@ export type StepSpec<F extends FieldSpecs, S extends string> = Omit<
   readonly sections?: readonly SectionSpec<F>[]
   readonly visible?: readonly KeyOf<F>[]
   readonly editable?: readonly KeyOf<F>[]
-  readonly skipWhen?: Condition<F>
+  /** It belongs to no person, so it has no context. */
+  readonly skipWhen?: Condition<F, null>
   readonly rules?: readonly RuleSpec<F>[]
 }
 
