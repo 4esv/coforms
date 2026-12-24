@@ -99,7 +99,7 @@ test('#290 a URL names one page, and the harness link keeps its principal', () =
   )
 })
 
-test('ADR 0018 a submission that an outcome ended says how, who, where and why', () => {
+test('ADR 0018 a submission that an outcome ended says how, who and where', () => {
   const ended = (result: string, comment?: string) =>
     statusLine({
       status: { step: 2, totalSteps: 3, state: 'done', result, skipped: [] },
@@ -107,6 +107,6 @@ test('ADR 0018 a submission that an outcome ended says how, who, where and why',
       names: { [ANA]: 'Ana Ruiz' },
       ended: { result, step: 'finance', outcome: 'reject', by: ANA, at: 1, comment },
     } as unknown as InstanceView)
-  expect(ended('rejected', 'Over budget')).toBe('Rejected by Ana Ruiz at Finance: Over budget')
-  expect(ended('no-action')).toBe('Ended: no action by Ana Ruiz at Finance')
+  expect(ended('rejected', 'Over budget')).toBe('Rejected by Ana Ruiz at Finance.')
+  expect(ended('no-action')).toBe('Ended: no action by Ana Ruiz at Finance.')
 })

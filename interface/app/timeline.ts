@@ -84,7 +84,9 @@ export function timelineList(options: {
           h(
             'p',
             { class: 'small', dataset: { timelineResult: entry.result } },
-            `${resultLabel(entry.result)}. The submission ended here.`
+            entry.result === 'rejected'
+              ? 'The submission ended here.'
+              : `${resultLabel(entry.result)}. The submission ended here.`
           )
         )
       }
