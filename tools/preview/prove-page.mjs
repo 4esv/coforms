@@ -270,6 +270,13 @@ await step('start', async () => {
   }
 })
 
+await step('dark start', async () => {
+  const page = await open({ ...DESK, colorScheme: 'dark' })
+  await ready(page)
+  await live(page)
+  await shot(page, 'desk-dark-start')
+})
+
 await step('slow network', async () => {
   if (flags.browser !== 'chromium') return say('only Chromium has a slow network here')
   const context = await browser.newContext(PHONE)
@@ -327,6 +334,9 @@ await step('approve', async () => {
     })
   await page.locator('[data-pdf] canvas').first().waitFor({ timeout: 20_000 })
   await shot(page, 'desk-pdf')
+  await page
+    .locator('[data-pdf]')
+    .screenshot({ path: join(out, 'pdf-whole.jpg'), type: 'jpeg', quality: 84 })
   await page.keyboard.press('Escape')
   await page.locator('[data-second]').click()
   await settled(page, 'second')
