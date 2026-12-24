@@ -15,9 +15,9 @@ import { scenario } from '../../tools/harness/scenario.js'
 // by the submission step, with the failure naming the field path (FM-1). The
 // runner generates the variants; no fuzzy test is written by hand.
 
-/** A flow with one field of each of the sixteen FM-1 controls, in control order. */
+/** A flow with one field of each control (FM-1, FM-8), in control order. */
 const definition = parse(`{
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "steps": [
     {
       "key": "request",
@@ -38,7 +38,8 @@ const definition = parse(`{
         { "key": "attachment", "control": "file" },
         { "key": "reviewer", "control": "user" },
         { "key": "notice", "control": "static" },
-        { "key": "courses", "control": "repeating" }
+        { "key": "courses", "control": "repeating" },
+        { "key": "approval", "control": "signature" }
       ]
     }
   ]
@@ -71,7 +72,7 @@ const golden = scenario({
 })
 
 test('#36 the Data operator generates valid and invalid data per S01 field (S01)', async () => {
-  // The fixture carries one field of each of the sixteen FM-1 controls, so the
+  // The fixture carries one field of each control (FM-1, FM-8), so the
   // generator covers every control type.
   expect(fields.map((field) => field.control)).toEqual([...CONTROL_TYPES])
 

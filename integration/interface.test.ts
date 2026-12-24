@@ -418,11 +418,11 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   await page.fill('[data-step-index="0"] [data-step-key]', 'request')
   await addField(page, { key: 'summary', label: 'Summary' })
   const controls = page.locator('[data-step-index="0"] [data-field-control] option')
-  expect(await controls.count(), 'the builder offers all sixteen controls').toBe(16)
+  expect(await controls.count(), 'the builder offers every control').toBe(17)
   await page.selectOption('[data-step-index="0"] [data-field-control]', 'email')
 
   // A second field with another non-default control shows that the builder
-  // writes any of the sixteen, not one special case (FM-1).
+  // writes any of them, not one special case (FM-1).
   await addField(page, { key: 'credits', label: 'Credits', control: 'number' })
 
   // A second step makes the first one a middle step, so the request's
