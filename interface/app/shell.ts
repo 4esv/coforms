@@ -380,7 +380,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
   const watchFor =
     (signal: AbortSignal): PageContext['watch'] =>
     (scope, changed, presence, more) => {
-      const key = 'instance' in scope ? `instance:${scope.instance}` : `flow:${scope.flow}`
+      const key = JSON.stringify(scope)
       const heard = { changed, presence, more, signal }
       // A reader who left is not present any more, unless the same scope renders again (A4).
       signal.addEventListener('abort', () => {
