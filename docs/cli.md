@@ -88,8 +88,11 @@ coforms grant list flow:course-overload
 | Command | Does |
 |---|---|
 | `coforms instance start <slug> --data <file>` | Starts a submission with the values in the file. Prints the instance ID. |
-| `coforms instance edit <id> --data <file>` | Edits the draft values. |
-| `coforms instance submit <id> [--data <file>]` | Submits the draft. |
+| `coforms instance edit <id> [--data <file>] [--set <field>=<value>]...` | Edits the draft values. A file field takes a path after `@`: `--set quotation=@quote.pdf` uploads the file. |
+| `coforms instance submit <id> [--data <file>] [--set <field>=<value>]...` | Submits the draft. |
+| `coforms instance files <id>` | The files in the fields that you see, with their size and digest. |
+| `coforms instance file <id> <field> [--output <file>]` | Saves the file of one field. It never writes over a file. |
+| `coforms instance redact-file <id> <field> --reason <text>` | Removes the content of a file for good; it needs `org.redact`. The name and the digest stay on the log. |
 | `coforms instance list [--flow <slug>] [--state <state>] [--step <key>] [--overdue]` | The submissions you may read, the longest waiting first: the ID, the flow, the starter, the step, who it waits on and for how long. The states are `waiting`, `unclaimed`, `overdue`, `unroutable`, `done`, `withdrawn`, `cancelled` and `draft` (your own). |
 | `coforms instance show <id>` | The instance as the current step sees it: values, status line, tracker. |
 | `coforms instance timeline <id> [--with-changes]` | The timeline; `--with-changes` adds the configuration changes in order. |
@@ -106,7 +109,7 @@ coforms grant list flow:course-overload
 | `coforms task list [--available \| --mine \| --started]` | The inbox tabs. |
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
-| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the submission or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you. `--to` names the step a send back returns to. |
+| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the submission or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a send back returns to. |
 | `coforms task decide <id> --outcome <outcome> [--comment <text>]` | Records your decision on a step that needs several people. Nobody claims it first. |
 | `coforms task takeover <id> --reason <text>` | Takes over a claimed task when the step allows it. |
 | `coforms task release <id> [--reason <text>]` | Releases it to the pool. |

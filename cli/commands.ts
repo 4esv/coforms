@@ -750,7 +750,7 @@ async function commandRestore(args: Args, json: boolean): Promise<number> {
   } catch (error) {
     throw new Error(`cannot read the backup ${file}: ${messageOf(error)}`)
   }
-  if (backup.format !== 1 || !Array.isArray(backup.events)) {
+  if ((backup.format !== 1 && backup.format !== 2) || !Array.isArray(backup.events)) {
     throw new Error(`${file} is not a CoForms backup`)
   }
   await createDatabaseIfMissing(config.databaseUrl)

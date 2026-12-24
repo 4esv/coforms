@@ -208,6 +208,8 @@ function renderOperation({ path, method, operation }) {
   const request = operation.requestBody?.content?.['application/json']?.schema
   const parameter = request === undefined ? undefined : lowerFirst(refName(request.$ref))
   const parameterType = request === undefined ? undefined : refName(request.$ref)
+  // A body of raw bytes is a file: the caller gives a Blob and a File is one (ADR 0031).
+  const bytes = operation.requestBody?.content?.['application/octet-stream'] !== undefined
   const successes = Object.entries(operation.responses).filter(([status]) =>
     /^[23]\d\d$/.test(status)
   )
@@ -219,13 +221,16 @@ function renderOperation({ path, method, operation }) {
   const statuses = successes.map(([status]) => Number(status))
   const redirectOnly = successes.length > 0 && successes.every(([status]) => /^3\d\d$/.test(status))
   const binary = successes.some(([, response]) =>
-    ['application/pdf', 'text/csv'].some((type) => response.content?.[type] !== undefined)
+    ['application/pdf', 'text/csv', 'application/octet-stream'].some(
+      (type) => response.content?.[type] !== undefined
+    )
   )
   const pathParams = (operation.parameters ?? []).filter((param) => param.in === 'path')
   const queryParams = (operation.parameters ?? []).filter((param) => param.in === 'query')
 
   const args = [
     ...(parameter === undefined ? [] : [`${parameter}: ${parameterType}`]),
+    ...(bytes ? ['content: Blob'] : []),
     ...pathParams.map((param) => `${param.name}: ${typeOf(param.schema)}`),
     ...queryParams.map(
       (param) => `${param.name}${param.required ? '' : '?'}: ${typeOf(param.schema)}`
@@ -248,7 +253,10 @@ function renderOperation({ path, method, operation }) {
     ].join('\n')
   }
   const init = [`    method: '${method}',`]
-  if (parameter === undefined) init.push('    headers: headers(),')
+  if (bytes) {
+    init.push("    headers: { ...headers(), 'content-type': 'application/octet-stream' },")
+    init.push('    body: content,')
+  } else if (parameter === undefined) init.push('    headers: headers(),')
   else {
     init.push("    headers: { ...headers(), 'content-type': 'application/json' },")
     init.push(`    body: JSON.stringify(${parameter}),`)

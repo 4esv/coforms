@@ -4,6 +4,9 @@
 import type { Context } from 'hono'
 import type { Pool } from 'pg'
 import type { Grant } from '../engine/authorize.js'
+import type { ProjectedInstance } from '../engine/instances.js'
+import type { Log } from '../engine/operation.js'
+import type { TargetResolver } from '../engine/routing.js'
 import type { Config } from './config.js'
 import type { Principal } from './db.js'
 
@@ -39,6 +42,8 @@ export type Door = {
     intent: Record<string, unknown>,
     before?: Record<string, unknown>
   ) => Promise<Response>
+  /** Who the targets of an instance are now, so that a read authorizes with the live groups and teams (AS-4). */
+  readonly resolver: (log: Log, instance: ProjectedInstance) => Promise<TargetResolver>
   /** The JSON object of a body, or undefined. */
   readonly body: (c: Context) => Promise<Record<string, unknown> | undefined>
 }
