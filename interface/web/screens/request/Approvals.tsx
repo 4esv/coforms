@@ -131,7 +131,7 @@ export function Approvals(props: {
                 ? 'Submitted'
                 : humanize(step.outcome) === humanize(step.key)
                   ? 'Completed'
-                  : outcomePast(step.outcome)
+                  : outcomePast(step.outcome, act?.outcomeLabel)
     const waits =
       look === 'current' && step.holder === undefined && group === undefined
         ? (row?.assignees ?? [])

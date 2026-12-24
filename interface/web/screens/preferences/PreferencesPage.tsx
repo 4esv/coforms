@@ -286,7 +286,7 @@ function NotificationChoices(): ReactNode {
     )
   }
   return (
-    <PageSection title="What you are told about" note="The same on every device">
+    <PageSection title="Notifications" note="The same on every device">
       <table className={css.kinds}>
         <thead>
           <tr>
@@ -430,10 +430,7 @@ function Device(): ReactNode {
       note="Deleted when you sign out, or after 30 minutes without use"
     >
       <div className={css.rows}>
-        <Row
-          label="Changes not sent"
-          about="They are sent by themselves when there is a connection"
-        >
+        <Row label="Changes not sent" about="They are sent when the connection returns">
           <span className="tnum" data-unsent={unsent}>
             {kept === undefined ? '' : unsent === 0 ? 'None' : unsent.toLocaleString()}
           </span>

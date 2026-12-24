@@ -134,7 +134,7 @@ export default function SettingsTab(): ReactNode {
           <InEmails isDisabled={!settingsMay} />
           <Row
             label="Undo period"
-            note="How long after a withdrawal or a cancellation it can be taken back. Without a number, 24 hours."
+            note="How long a withdrawal or a cancellation can be undone. Empty means 24 hours."
           >
             <NumberInput
               label="Undo period in hours"
