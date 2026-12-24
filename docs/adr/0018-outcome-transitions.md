@@ -28,9 +28,9 @@ A published version never changes its meaning (DF-2, MVP.md 9.3). Flows with a `
 
 **Default.** An outcome with no entry goes to the next step, also when its name is `reject`. The name of an outcome therefore never changes a flow in silence. What people mean by `reject` is written down instead: the builder, the starting shapes and the examples write `{ "end": "rejected" }`, and `coforms flow validate` warns about a `reject` with no entry. `{ "next": true }` says that walking on is meant.
 
-**End.** The instance is done at once. The `step.completed@1` that ends it carries `done: true` and `result`, a lower-case word. The word `rejected` is the one that CoForms knows as a refusal; any other word is shown as it is written. An instance that completes its last step has no result, as before. The status, the tracker, the board, the timeline and the PDF read the result from the log. The steps after the end stay "not reached".
+**End.** The instance is done at once. The `step.completed@1` that ends it carries `done: true` and `result`, a lower-case word. The word `rejected` is the one that CoForms knows as a refusal; any other word is shown as it is written. An instance that completes its last step has no result, as before. The status, the tracker, the board, the timeline and the PDF read the result from the log. The steps after the end stay "not reached". An outcome that ends as `rejected` does not need the required fields of its step, because they are what an approval needs; the values that it carries are validated as always (FM-4).
 
-**A later step.** The instance goes to the named step and leaves out the steps between. If the skip condition of the named step is true, the route goes on from there to the first step that is not skipped, because a skip condition says that the step has no work for this data (WF-1), whoever sent the instance there. The conditions of the steps between are not read: the outcome decided. The event records each step it left out in `skipped`, with `outcome` in place of `condition`.
+**A later step.** The instance goes to the named step and leaves out the steps between. No skip condition is read on the way, the one of the named step included: a condition says what happens when nobody decides, and here a person did. This is what "ask the director" means for a purchase so small that the director is normally skipped. A send back enters its step in the same way. The event records each step it left out in `skipped`, with `outcome` in place of `condition`.
 
 **An earlier step.** This is a send back with its rules (WF-3): it needs a comment, it records a `step.sent-back@1` with the outcome, a new revision and the note, and a return to the request form makes the instance a draft again. Like a send back it captures no values. `send_back` itself has no entry, because the person names its step each time.
 
@@ -50,6 +50,8 @@ A change of `transitions` is structural (DF-5): it needs `flow.build`.
 - **A flow `schemaVersion` 3 in which `reject` ends by default.** Rejected. A name would carry behavior that the file does not show, and "deny" or "refuse" would still walk on.
 - **A new event type for the end.** Rejected. One decision is one event (ADR 0017), and a reader of `step.completed@1` already knows `done`.
 - **A new state `rejected` beside `done`.** Rejected. The result can be any word, so a client would meet states that it does not know. `done` with a `result` stays readable.
+
+- **Read the skip condition of the named step.** Rejected. A person would choose "ask the director", and the request would end as approved because the amount is small.
 
 ## Consequences
 
