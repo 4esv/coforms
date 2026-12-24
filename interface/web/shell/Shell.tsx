@@ -16,7 +16,7 @@ import { useDraftCount } from '../data/requests.js'
 import { to } from '../lib/addresses.js'
 import { useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
-import { match, navigate, RouterLink, usePath } from '../lib/router.js'
+import { match, navigate, RouterLink, usePath, useSearch } from '../lib/router.js'
 import { useSession } from '../lib/session.js'
 import { useShortcut } from '../lib/shortcuts.js'
 import { InboxIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
@@ -34,6 +34,7 @@ const ORGANIZATION = 'CoForms'
 export function Shell({ children }: { readonly children: ReactNode }): ReactNode {
   const session = useSession()
   const path = usePath()
+  const [search] = useSearch()
   const phone = usePhone()
   const online = useOnline()
   const inbox = useInboxCount()
@@ -164,7 +165,9 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
           <TopBar onSearch={() => setSearching(true)} phone={phone} />
           <div className={css.screen}>{children}</div>
           {/* A request has a bar of its own at the thumb; its header leads back. */}
-          {phone && (path === to.newRequest() || match('/requests/:id', path) === undefined) ? (
+          {phone &&
+          !(path === to.inbox() && search.has('request')) &&
+          (path === to.newRequest() || match('/requests/:id', path) === undefined) ? (
             <BottomBar
               path={path}
               count={inbox?.total ?? 0}
