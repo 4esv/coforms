@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { authorize } from '../../engine/authorize.js'
 import { CONTROL_TYPES, fieldsOf, parse, RULE_EFFECTS, serialize } from '../../engine/definition.js'
 import { publishedByHash } from '../../engine/flow.js'
 import { instanceOf, readInstance } from '../../engine/instances.js'
@@ -7,7 +8,7 @@ import { status } from '../../engine/status.js'
 import { transitionWarnings } from '../../engine/transitions.js'
 import { type DemoFlow, FLOWS } from './flows/index.js'
 import { STORIES } from './history.js'
-import { addressOf, type Cast, GROUPS, PEOPLE, type PersonKey, TEAMS } from './people.js'
+import { addressOf, type Cast, GROUPS, PEOPLE, type PersonKey, STEWARD, TEAMS } from './people.js'
 import { type Replay, type ReplayInput, replayHistory } from './replay.js'
 
 // Issue #295, DE-4: the demo organization is data, so these tests read it as an
@@ -248,4 +249,11 @@ test('FM-8 the history has signatures that hold, and one that something changed 
   expect(changed).toHaveLength(1)
   expect(changed[0]).toMatchObject({ flow: 'exhibit-proposal', step: 'safety', signer: users.kofi })
   expect(changed[0]?.changed.map((field) => field.key)).toEqual(['floor_area', 'hazards', 'sketch'])
+})
+
+test('#294 DF-1 the office manager may build a form that does not exist yet', () => {
+  const { grants } = replay()
+  const held = grants.filter((grant) => grant.principal === cast.user(STEWARD))
+  expect(authorize(held, 'flow.build', 'flow:a-new-form')).toBe(true)
+  expect(authorize(held, 'instance.read', 'flow:a-new-form')).toBe(true)
 })
