@@ -979,7 +979,11 @@ export async function runRemoteFlow(
     if (!/^([1-9][0-9]*|draft)$/.test(version)) {
       throw new Error(`flow dry-run: --version is a version number or draft, not ${version}`)
     }
-    const people = await listUsers()
+    // Only an administrator reads the directory. For anybody else the ids stay ids.
+    const people = await listUsers().catch((error: unknown): readonly DirectoryUser[] => {
+      if (error instanceof RequestRefused && error.status === 403) return []
+      throw error
+    })
     const as = optionalFlag(args, '--as')
     const person = as === undefined ? undefined : personOf(people, as)
     const advance = optionalFlag(args, '--advance')
