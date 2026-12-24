@@ -329,3 +329,42 @@ test('#256 a submit of a one-step flow finishes the instance (WF-1)', async () =
   expect(submitted.instance.currentStep).toBeUndefined()
   expect(submitted.operation?.payload.outbox).toBeUndefined()
 })
+
+test('FM-3 FM-4 a submit records and checks only what the request form may write', async () => {
+  const { submitInstance } = await draftModule()
+  const later = {
+    ...definition,
+    steps: definition.steps.map((step) =>
+      step.key === 'registrar'
+        ? { ...step, fields: [{ key: 'approved_amount', control: 'number' as const }] }
+        : step
+    ),
+  }
+  const context = { flow: SLUG, definition: later, resolve, grants }
+  const start = (data: Record<string, unknown>) =>
+    startInstance(flow, 'inst-1', data as never, SAM, deps('op-1'), resolve, grants).instance
+
+  // A key of a later step that rode in on the draft never reaches the record.
+  const extra = submitInstance(
+    start({ summary: 'three', urgent: false, approved_amount: 900 }),
+    SAM,
+    {},
+    0,
+    context,
+    deps('op-2', 2)
+  )
+  expect(extra.accepted).toBe(true)
+  expect(extra.instance.values).toEqual({ summary: 'three', urgent: false })
+
+  // A value held by the draft is validated like a submitted one.
+  const wrong = submitInstance(
+    start({ summary: 'three', urgent: false, overload_credits: 'many' }),
+    SAM,
+    {},
+    0,
+    context,
+    deps('op-3', 3)
+  )
+  expect(wrong.accepted).toBe(false)
+  expect(wrong.errors).toEqual([{ path: 'overload_credits', message: 'must be a number' }])
+})

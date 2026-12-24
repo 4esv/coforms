@@ -331,7 +331,18 @@ export function submitInstance(
     return { accepted: false, instance, reason: 'the view is stale, refresh and retry' }
   }
   const request = requestStep(context.definition)
-  const checked = validateStep(request, actor, instance, values, requestEditable(request))
+  // A draft is client state: a field this form may not edit is dropped, and the
+  // rest is checked like the submitted values (FM-3, FM-4). Data that no step
+  // declares as a field stays, for the conditions that read it.
+  const editable = requestEditable(request)
+  const declared = new Set(
+    context.definition.steps.flatMap((step) => fieldsOf(step).map((field) => field.key))
+  )
+  const entries = Object.entries(instance.values ?? {})
+  const drafted = Object.fromEntries(entries.filter(([key]) => editable.includes(key)))
+  const data = Object.fromEntries(entries.filter(([key]) => !declared.has(key)))
+  const held = mergeValues(drafted, values)
+  const checked = validateStep(request, actor, { ...instance, values: data }, held, editable)
   if (checked.errors !== undefined) {
     return {
       accepted: false,
@@ -344,8 +355,8 @@ export function submitInstance(
     return { accepted: false, instance, reason: `step ${request.key}: ${checked.reason}` }
   }
   // A skipped key is absent from the recorded capture (FM-2, FM-7).
-  const kept = Object.fromEntries(checked.captured.map((key) => [key, values[key]]))
-  const merged = mergeValues(instance.values, kept)
+  const kept = Object.fromEntries(checked.captured.map((key) => [key, held[key]]))
+  const merged = mergeValues(data, kept)
   const entry = routeAfter(context.definition, request.key, merged)
   const routed =
     entry.step === undefined

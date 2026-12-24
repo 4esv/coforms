@@ -6,10 +6,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
-### Fixed
-
-- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
-
 ### Added
 
 - Connectors: a holder of `org.connectors` configures an HTTP connector through one `config.connector.changed@1` operation, and each operation is `read` or `write`, `write` when it declares neither. The worker delivers a connector side effect with a timeout and an idempotency key, retries it with the same key, and records `connector.called@1` for each attempt. A secret lives in the installation configuration (`connectorSecrets`, `COFORMS_CONNECTOR_SECRETS`) with the one origin that may receive it, never on the log. The first administrator of a new installation holds `org.connectors` (#84, SE-6, I3, I7, I13, D4, ADR 0015).
@@ -19,12 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A submit records and checks only what the request form may write: a field of a later step that a start or a draft edit carried is dropped, and a value the draft holds is validated like a submitted one (FM-3, FM-4, I8).
 - A dry run opened right after a publish offers the version just published (DR-1, DF-2).
 - A team cannot take a name that reads as a user or group id, and a team already so named grants its members nothing (AS-6, AC-1, ID-4).
 - A deprovision signs the person out: their open browser sessions are revoked (ID-5).
 - The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).
 - A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).
 - Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
+- The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 
 ## [0.1.0] - 2026-12-23
 
