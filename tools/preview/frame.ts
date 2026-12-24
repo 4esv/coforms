@@ -50,7 +50,21 @@ export type FromFrame =
   /** The interface asked for what a frame cannot do. */
   | { readonly type: 'refused'; readonly what: 'print' | 'file' }
 
-const tell = (message: FromFrame): void => window.parent.postMessage(message, '*')
+/** How many messages went to the page. */
+let told = 0
+
+/**
+ * Tell the page something. The page knows the device by the window that a message
+ * comes from. WebKit takes that from the function that is running, and a call in
+ * the last place of a function leaves none behind (a proper tail call): a message
+ * from a promise then seems to come from the page itself, and nobody hears it. So
+ * something follows the call.
+ */
+export function tell(message: FromFrame): void {
+  window.parent.postMessage(message, '*')
+  told += 1
+  if (told === Number.MAX_SAFE_INTEGER) told = 0
+}
 
 const SESSION = '/api/v1/session'
 

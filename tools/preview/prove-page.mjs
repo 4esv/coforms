@@ -352,12 +352,12 @@ await step('approve', async () => {
   await settled(page)
 })
 
-await step('submit', async () => {
-  const page = await open(DESK)
+async function submit(options, at) {
+  const page = await open(options)
   await ready(page)
   await task(page, 'submit')
   const main = product(page)
-  await shot(page, 'desk-submit-start')
+  await shot(page, `${at}-submit-start`)
   const pick = async (label, option) => {
     await main
       .getByRole('combobox', { name: label })
@@ -398,24 +398,26 @@ await step('submit', async () => {
   })
   await main.locator('[data-file]').first().waitFor()
   await page.waitForTimeout(1_500)
-  await shot(page, 'desk-submit-filled')
+  await shot(page, `${at}-submit-filled`)
   await main.locator('[data-submit]').click()
   await page.waitForTimeout(1_500)
   if (/review/.test(await addressOf(page))) {
-    await shot(page, 'desk-submit-review')
+    await shot(page, `${at}-submit-review`)
     await main.locator('[data-submit]').click()
   }
   await until('the request opens', async () => /\/requests\/(?!new)/.test(await addressOf(page)))
   await settled(page)
-  await shot(page, 'desk-submitted')
+  await shot(page, `${at}-submitted`)
   // The next person has it.
   await viewAs(page, 'diane.kaplan@example.org')
   await until(
     'the approver sees the request',
     async () => (await product(page).getByText('Fatigue testing frame').count()) > 0
   )
-  await shot(page, 'desk-submitted-inbox')
-})
+  await shot(page, `${at}-submitted-inbox`)
+}
+await step('submit', () => submit(DESK, 'desk'))
+await step('hand in on a phone', () => submit(PHONE, 'phone'))
 
 await step('routing', async () => {
   const page = await open(DESK)
@@ -584,6 +586,17 @@ for (const colorScheme of ['light', 'dark']) {
       window.innerWidth,
     ])
     assert.ok(width <= inner, `the page is ${width} px wide on ${inner}`)
+    if (colorScheme === 'dark') return
+    // The work is there after a reload.
+    await page.keyboard.press('Escape')
+    await saved(page)
+    await rest(page)
+    await page.reload({ waitUntil: 'commit' })
+    await ready(page)
+    assert.match(await who(page).textContent(), /Monica Alvarez/)
+    await page.locator('[data-outbox]').click()
+    await page.locator('[data-mail="james.caldwell@example.org"]').first().waitFor()
+    await shot(page, 'phone-light-reloaded')
   })
 }
 

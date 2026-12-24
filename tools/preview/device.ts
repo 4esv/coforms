@@ -5,15 +5,13 @@
 import {
   become,
   connect,
-  type FromFrame,
   hearStored,
   install,
   type Start,
   type ToFrame,
+  tell,
   travel,
 } from './frame.js'
-
-const tell = (message: FromFrame): void => parent.postMessage(message, '*')
 
 // The code of the interface loads while the server starts, and runs when its person is known.
 // @ts-expect-error: the build answers this module with the libraries of interface/web/main.tsx
