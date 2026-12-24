@@ -41,11 +41,14 @@ try {
 
   await account.click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
-  // The password page again proves that Keycloak ended its session too; a
-  // live one would sign the browser straight back in.
-  await toPassword()
+  // The product says that the person is signed out, and leads to the sign-in.
+  await page.getByRole('heading', { name: 'You are signed out' }).waitFor()
   const after = await page.request.get(`${url}/api/v1/session`)
   if (after.status() !== 401) throw new Error(`a session survived sign-out: ${after.status()}`)
+  // The password page again proves that Keycloak ended its session too; a
+  // live one would sign the browser straight back in.
+  await page.getByRole('link', { name: 'Sign in' }).click()
+  await toPassword()
   console.log('signed out')
 } finally {
   await browser.close()
