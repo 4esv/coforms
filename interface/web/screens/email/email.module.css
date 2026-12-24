@@ -3,10 +3,6 @@
   max-inline-size: 560px;
 }
 
-.period {
-  inline-size: 232px;
-}
-
 .end {
   margin-inline-start: auto;
 }
@@ -134,10 +130,6 @@
 
   .pick {
     padding-inline: var(--gutter);
-  }
-
-  .period {
-    inline-size: 100%;
   }
 
   .paper {

@@ -251,9 +251,11 @@ function NewForm(): ReactNode {
           ) : (
             <Outline steps={stepsOf(definition, nameTarget)} />
           )}
-          <p className={css.quiet}>
-            The builder opens next. Nobody can start a request before you publish the form.
-          </p>
+          {definition === undefined ? null : (
+            <p className={css.quiet}>
+              The builder opens next. Nobody can start a request before you publish the form.
+            </p>
+          )}
         </section>
       </div>
     </Page>

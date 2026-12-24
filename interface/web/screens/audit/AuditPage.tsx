@@ -4,7 +4,6 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { DateRangeInput } from '@astryxdesign/core/DateRangeInput'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { LayoutPanel } from '@astryxdesign/core/Layout'
@@ -35,17 +34,7 @@ import {
 import css from './audit.module.css'
 import { Actor, EntryPanel, ObjectLink } from './EntryPanel.js'
 import { exportOf, filterOf, useAudit, useEntry, useGrantForms, useNames } from './useAudit.js'
-import {
-  AREAS,
-  auditTime,
-  detailOf,
-  EVENTS,
-  isoDay,
-  objectOf,
-  type Period,
-  periods,
-  zoneName,
-} from './words.js'
+import { AREAS, auditTime, detailOf, EVENTS, objectOf, periodOptions, zoneName } from './words.js'
 
 const CLEAR = {
   q: null,
@@ -53,11 +42,9 @@ const CLEAR = {
   area: null,
   event: null,
   object: null,
-  from: null,
-  to: null,
+  period: null,
   open: null,
 } as const
-type Day = NonNullable<Parameters<typeof DateRangeInput>[0]['value']>
 /** What stays in the table beside an open entry. */
 const BESIDE = new Set(['time', 'person', 'action', 'object'])
 
@@ -101,15 +88,13 @@ export default function AuditPage(): ReactNode {
       {
         key: 'person',
         label: 'Person',
-        width: pixel(176),
-        locked: true,
+        width: pixel(168),
         cell: (row) => <Actor entry={row} />,
       },
       {
         key: 'action',
         label: 'Action',
-        width: pixel(216),
-        locked: true,
+        width: pixel(208),
         cell: (row) => (
           <Link href={open(row)} color="inherit" data-open-entry={row.seq}>
             {row.action}
@@ -119,13 +104,14 @@ export default function AuditPage(): ReactNode {
       {
         key: 'object',
         label: 'Object',
-        width: pixel(188),
+        width: proportional(0.8, { minWidth: 160 }),
         cell: (row) => <ObjectLink entry={row} names={names} />,
       },
       {
         key: 'details',
         label: 'Details',
-        width: proportional(1, { minWidth: 200 }),
+        width: proportional(1.5, { minWidth: 200 }),
+        leaves: 2,
         cell: (row) => {
           const slug = grantForms.get(row.seq)
           const words = detailOf(row, names, slug === undefined ? undefined : (names[slug] ?? slug))
@@ -139,7 +125,8 @@ export default function AuditPage(): ReactNode {
       {
         key: 'sequence',
         label: 'Sequence',
-        width: pixel(88),
+        width: pixel(96),
+        leaves: 3,
         align: 'end',
         cell: (row) => <span className={`tnum ${css.quiet}`}>{row.seq.toLocaleString()}</span>,
       },
@@ -152,10 +139,6 @@ export default function AuditPage(): ReactNode {
     [columns, beside]
   )
 
-  const range: Period | null =
-    filter.from === '' && filter.to === ''
-      ? null
-      : { start: filter.from || '2000-01-01', end: filter.to || isoDay(now) }
   const narrowed = Object.values(filter).some((value) => value !== '')
   const formOptions = (forms.data ?? []).map((form) => ({
     value: form.slug,
@@ -217,6 +200,14 @@ export default function AuditPage(): ReactNode {
         />
       }
     >
+      {missing ? (
+        <Banner
+          status="warning"
+          container="section"
+          title="The event of this link does not exist, or you may not read it."
+          endContent={<Button label="Show the log" size="sm" href={to.audit()} />}
+        />
+      ) : null}
       <FilterBar
         search={{
           label: 'Search action, person or object',
@@ -238,31 +229,18 @@ export default function AuditPage(): ReactNode {
             options: EVENTS.filter((event) => filter.area === '' || event.area === filter.area),
           },
           { key: 'object', label: 'Form', value: filter.object, options: objects },
+          {
+            key: 'period',
+            label: 'Period',
+            value: filter.period,
+            options: periodOptions(now),
+            days: true,
+          },
         ]}
         onFilter={(name, value) =>
           change({ [name]: value, open: null, ...(name === 'area' ? { event: null } : {}) })
         }
         onClear={clear}
-        extraSet={range !== null}
-        extra={
-          <div className={css.period} data-filter="period">
-            <DateRangeInput
-              label="Period"
-              isLabelHidden={!phone}
-              placeholder="Any time"
-              size={phone ? 'md' : 'sm'}
-              value={range as Day | null}
-              max={isoDay(now) as Day['end']}
-              onChange={(next) =>
-                change({ from: next?.start ?? null, to: next?.end ?? null, open: null })
-              }
-              presets={periods(now).map((period) => ({
-                label: period.label,
-                getRange: () => period.range as Day,
-              }))}
-            />
-          </div>
-        }
         end={<TableOptions settings={settings} columns={columns} />}
       />
       {audit.fresh === 0 ? null : (
@@ -318,7 +296,7 @@ export default function AuditPage(): ReactNode {
                         last === undefined ? '' : `, back to ${auditTime(last.at, now)}`
                       }`
                     : count(audit.rows?.length ?? 0, 'event')}
-                  {range === null || phone ? '' : '. A period counts days in UTC.'}
+                  {filter.period === '' || phone ? '' : '. A period counts days in UTC.'}
                 </span>
                 {audit.moreProblem === undefined ? null : (
                   <span className={css.error} role="alert">
@@ -375,16 +353,6 @@ export default function AuditPage(): ReactNode {
           </>
         )}
       </div>
-      {missing ? (
-        <div className={css.missing}>
-          <Banner
-            status="warning"
-            container="section"
-            title="The event of this link does not exist, or you may not read it."
-            endContent={<Button label="Show the log" size="sm" href={to.audit()} />}
-          />
-        </div>
-      ) : null}
       {phone && entry !== undefined ? (
         <SideSheet open title={entry.action} onClose={() => change({ open: null })}>
           <h2 className={css.sheetTitle}>{entry.action}</h2>

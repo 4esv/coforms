@@ -80,7 +80,7 @@ export function EntryPanel(props: {
             <span className={`tnum ${css.quiet}`}>{full(entry.at, 'UTC')}</span>
           </span>
         </MetadataListItem>
-        <MetadataListItem label="Person">
+        <MetadataListItem label="Done by">
           <Actor entry={entry} />
         </MetadataListItem>
         <MetadataListItem label={object.kind}>
@@ -110,13 +110,13 @@ export function EntryPanel(props: {
       {differences.length === 0 ? null : <Differences differences={differences} />}
       <div className={css.also}>
         <Button
-          label={`All events of this ${object.kind.toLowerCase()}`}
+          label={`All events of ${object.label}`}
           size="sm"
           onClick={() => props.onObject(entry.target.id)}
         />
         {entry.actor === undefined ? null : (
           <Button
-            label="All events by this person"
+            label={`All events by ${entry.actor.displayName}`}
             size="sm"
             onClick={() => props.onPerson(entry.actor?.id ?? '')}
           />
@@ -207,7 +207,7 @@ function RawEvent({ entry }: { readonly entry: AuditEntry }): ReactNode {
       ) : (
         <CodeBlock
           code={JSON.stringify(shown, null, 2)}
-          language="json"
+          hasLanguageLabel={false}
           size="sm"
           width="100%"
           maxHeight={360}

@@ -18,7 +18,6 @@ export function SecretLines(props: {
       </p>
       <CodeBlock
         code={secretLines(props.preset, props.secret, props.address)}
-        language="toml"
         title="coforms.toml"
         hasLanguageLabel={false}
         size="sm"

@@ -35,8 +35,8 @@ export interface MailFilter {
   readonly template: string
   readonly form: string
   readonly q: string
-  readonly from: string
-  readonly to: string
+  /** `2026-11-01..2026-11-30`, or empty. */
+  readonly period: string
 }
 
 interface MailClient {
@@ -72,8 +72,8 @@ export async function readMail(
     some(filter.form),
     undefined,
     some(filter.q),
-    some(filter.from),
-    some(filter.to),
+    some(filter.period.split('..')[0] ?? ''),
+    some(filter.period.split('..')[1] ?? ''),
     before,
     limit
   )

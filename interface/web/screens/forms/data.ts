@@ -118,27 +118,23 @@ export interface Publication {
   readonly name: string | undefined
 }
 
-/** When each form was published last, and by whom. */
-export const usePublications = (on: boolean): Query<ReadonlyMap<string, Publication>> =>
+/** When each form was published last, and by whom: one read for who sees every form, else one for each. */
+export const usePublications = (
+  all: boolean,
+  slugs: readonly string[]
+): Query<ReadonlyMap<string, Publication>> =>
   useQuery(
-    on ? ['forms', 'publications'] : null,
+    each('publications', slugs),
     async () => {
+      const read = (flow: string | undefined, limit: number) =>
+        readTimeline(flow, 'config.definition.published@1', undefined, 'desc', undefined, limit)
+      const entries = all
+        ? await read(undefined, 500)
+        : [...(await forEach(slugs, (slug) => read(slug, 1))).values()].flat()
       const last = new Map<string, Publication>()
-      const entries = await readTimeline(
-        undefined,
-        'config.definition.published@1',
-        undefined,
-        'desc',
-        undefined,
-        500
-      )
       for (const entry of entries) {
         if (entry.flow === undefined || last.has(entry.flow) || entry.actor === undefined) continue
-        last.set(entry.flow, {
-          at: entry.at,
-          by: entry.actor,
-          name: entry.names?.[entry.actor],
-        })
+        last.set(entry.flow, { at: entry.at, by: entry.actor, name: entry.names?.[entry.actor] })
       }
       return last
     },

@@ -26,8 +26,8 @@ export interface AuditFilter {
   readonly area: string
   readonly event: string
   readonly object: string
-  readonly from: string
-  readonly to: string
+  /** `2026-11-01..2026-11-30`, or empty for any time. */
+  readonly period: string
 }
 
 export const filterOf = (search: URLSearchParams): AuditFilter => ({
@@ -36,8 +36,7 @@ export const filterOf = (search: URLSearchParams): AuditFilter => ({
   area: search.get('area') ?? '',
   event: search.get('event') ?? '',
   object: search.get('object') ?? '',
-  from: search.get('from') ?? '',
-  to: search.get('to') ?? '',
+  period: search.get('period') ?? '',
 })
 
 const some = (text: string): string | undefined => (text === '' ? undefined : text)
@@ -48,8 +47,8 @@ const asked = (filter: AuditFilter) =>
     some(filter.area) as AuditKind | undefined,
     some(filter.object),
     some(filter.q),
-    some(filter.from),
-    some(filter.to),
+    some(filter.period.split('..')[0] ?? ''),
+    some(filter.period.split('..')[1] ?? ''),
   ] as const
 
 const read = (filter: AuditFilter, before?: number, limit = PAGE): Promise<AuditPage> =>
