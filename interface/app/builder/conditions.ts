@@ -1,0 +1,230 @@
+// Issue #264, #294, FM-2, FM-5, WF-1, S05, ADR 0008: the condition builder.
+// It draws one JSON Logic tree as comparisons, groups and negations; a tree it
+// cannot draw stays JSON text, which is saved once it parses.
+
+import { el, press } from './dom.js'
+import { defaultCondition } from './edits.js'
+import {
+  COMPARE_OPS,
+  COMPARE_SYMBOLS,
+  type CompareOp,
+  type Condition,
+  isCompareOp,
+  type Literal,
+  literalText,
+  splitList,
+  treeOf,
+} from './model.js'
+import { type Builder, input, row, select } from './state.js'
+
+export type ConditionOptions = {
+  readonly condition: Condition
+  readonly where: string
+  readonly labels: ReadonlyMap<string, string>
+  /** Take the changed condition; `typing` is true while a person types in it. */
+  readonly set: (next: Condition, typing?: boolean) => void
+}
+
+export function renderCondition(builder: Builder, options: ConditionOptions): HTMLElement {
+  const { condition, where, labels, set } = options
+  const disabled = !builder.build
+  const kind = condition.kind === 'group' ? condition.op : condition.kind
+  return el(
+    'div',
+    {
+      class: `b-condition condition-${condition.kind}`,
+      key: `${where} ${condition.kind}`,
+      dataset: { condition: condition.kind },
+    },
+    row(
+      'Condition',
+      select({
+        value: kind,
+        where: `${where}/kind`,
+        dataset: { conditionKind: '' },
+        disabled,
+        choices: [
+          ['compare', 'compares a value'],
+          ['and', 'all of these'],
+          ['or', 'any of these'],
+          ['not', 'the opposite of'],
+          ['json', 'written as JSON Logic'],
+        ],
+        onPick: (next) => set(conditionAs(next, condition, labels)),
+      })
+    ),
+    condition.kind === 'compare'
+      ? renderCompare(condition, options, disabled)
+      : condition.kind === 'json'
+        ? renderJson(builder, condition, options)
+        : condition.kind === 'not'
+          ? renderCondition(builder, {
+              ...options,
+              condition: condition.item,
+              where: `${where}/not`,
+              set: (item, typing) => set({ kind: 'not', item }, typing),
+            })
+          : renderGroup(builder, condition, options)
+  )
+}
+
+function renderCompare(
+  condition: Extract<Condition, { kind: 'compare' }>,
+  options: ConditionOptions,
+  disabled: boolean
+): HTMLElement {
+  const { where, labels, set } = options
+  const values: [string, string][] = [
+    ...labels.entries(),
+    ['context.step', 'Step'],
+    ['context.user', 'User'],
+  ]
+  if (!values.some(([key]) => key === condition.left)) values.push([condition.left, condition.left])
+  return el(
+    'div',
+    { class: 'b-compare' },
+    row(
+      'Value',
+      select({
+        value: condition.left,
+        where: `${where}/left`,
+        dataset: { conditionLeft: '' },
+        disabled,
+        choices: values,
+        onPick: (left) => set({ ...condition, left }),
+      })
+    ),
+    row(
+      'Is',
+      select({
+        value: condition.op,
+        where: `${where}/op`,
+        dataset: { conditionOp: '' },
+        disabled,
+        choices: COMPARE_OPS.map((op) => [op, COMPARE_SYMBOLS[op]] as const),
+        onPick: (op) => {
+          if (isCompareOp(op))
+            set({ ...condition, op, right: literalOf(literalText(condition.right), op) })
+        },
+      })
+    ),
+    row(
+      condition.op === 'in' ? 'One of, separated by commas' : 'Compared with',
+      input({
+        value: literalText(condition.right),
+        where: `${where}/right`,
+        dataset: { conditionRight: '' },
+        disabled,
+        onInput: (text) => set({ ...condition, right: literalOf(text, condition.op) }, true),
+      })
+    )
+  )
+}
+
+function renderGroup(
+  builder: Builder,
+  condition: Extract<Condition, { kind: 'group' }>,
+  options: ConditionOptions
+): HTMLElement {
+  const { where, labels, set } = options
+  const withItems = (items: Condition[], typing?: boolean): void =>
+    set({ ...condition, items }, typing)
+  return el(
+    'div',
+    { class: 'b-group' },
+    condition.items.map((item, index) =>
+      el(
+        'div',
+        { class: 'b-group-item', key: String(index), dataset: { conditionItem: String(index) } },
+        renderCondition(builder, {
+          ...options,
+          condition: item,
+          where: `${where}/${index}`,
+          set: (next, typing) =>
+            withItems(
+              condition.items.map((entry, at) => (at === index ? next : entry)),
+              typing
+            ),
+        }),
+        press({
+          label: 'Remove',
+          kind: 'quiet',
+          disabled: !builder.build || condition.items.length <= 1,
+          dataset: { removeCondition: String(index) },
+          onClick: () => withItems(condition.items.filter((_, at) => at !== index)),
+        })
+      )
+    ),
+    press({
+      label: 'Add condition',
+      icon: 'plus',
+      kind: 'quiet',
+      disabled: !builder.build,
+      dataset: { addCondition: '' },
+      onClick: () => withItems([...condition.items, defaultCondition(labels)]),
+    })
+  )
+}
+
+function renderJson(
+  builder: Builder,
+  condition: Extract<Condition, { kind: 'json' }>,
+  options: ConditionOptions
+): HTMLElement {
+  const at = `${options.where}/json`
+  const unread = builder.unread.get(at)
+  return el(
+    'label',
+    { class: 'b-row' },
+    el('span', { class: 'b-row-label' }, 'JSON Logic'),
+    el('textarea', {
+      value: unread ?? condition.text,
+      disabled: !builder.build,
+      spellcheck: false,
+      class: 'b-code',
+      dataset: { conditionJson: '', field: at },
+      onChange: (event) => {
+        const text = (event.currentTarget as HTMLTextAreaElement).value
+        try {
+          JSON.parse(text)
+        } catch {
+          builder.unread.set(at, text)
+          builder.render()
+          return
+        }
+        builder.unread.delete(at)
+        options.set({ kind: 'json', text })
+      },
+    }),
+    unread === undefined
+      ? null
+      : el('span', { class: 'field-error' }, 'This is not valid JSON, so it is not saved.')
+  )
+}
+
+/** The condition of another kind that keeps as much of the current one as the kind allows. */
+function conditionAs(
+  kind: string,
+  current: Condition,
+  labels: ReadonlyMap<string, string>
+): Condition {
+  if (kind === 'and' || kind === 'or')
+    return { kind: 'group', op: kind, items: current.kind === 'group' ? current.items : [current] }
+  if (kind === 'not') return { kind: 'not', item: current }
+  if (kind === 'json') return { kind: 'json', text: JSON.stringify(treeOf(current)) }
+  return current.kind === 'compare' ? current : defaultCondition(labels)
+}
+
+/**
+ * The literal a comparison names (FM-5): a number when it reads as one, a
+ * boolean for true and false, the text otherwise; `in` takes a list.
+ */
+function literalOf(text: string, op: CompareOp): Literal {
+  return op === 'in' ? splitList(text).map(scalarOf) : scalarOf(text.trim())
+}
+
+function scalarOf(text: string): string | number | boolean {
+  if (text === 'true') return true
+  if (text === 'false') return false
+  return /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(text) ? Number(text) : text
+}

@@ -210,10 +210,8 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
     if (timer !== undefined) clearTimer(timer)
     timer = setTimer(() => {
       timer = undefined
-      void run(async () => {
-        if (unreachable) await read()
-        await write()
-      })
+      // A write merges with what is there, so a read is needed only when nothing waits.
+      void run(() => (pending() ? write() : read()))
     }, ms)
   }
 

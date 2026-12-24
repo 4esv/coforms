@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createUser, keycloakAdminToken, passwordToken } from './auth.js'
+import { addField, openGroup, openStep, publishDraft, setTargets } from './builder-page.js'
 import { databaseUrlForRun, freePort, type TestConfig, testConfig } from './config.js'
 import { type CoformsProcess, startCoforms } from './server.js'
 
@@ -124,6 +125,8 @@ async function signIn(
 
 /** Click one step's grant control and wait for the operation it appends. */
 async function grantOutcomes(page: Page, stepIndex: number): Promise<void> {
+  await openStep(page, stepIndex)
+  await openGroup(page, 'grants')
   const appended = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/operations') && response.request().method() === 'POST'
@@ -154,9 +157,7 @@ test('#224 a person signs in, builds a flow, publishes it and opens the form', a
   expect(await page.locator('[data-step-index="0"]').count()).toBe(1)
 
   // One text field on the first step.
-  await page.click('[data-step-index="0"] [data-add-field="0"]')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-key]', 'summary')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-label]', 'Summary')
+  await addField(page, { key: 'summary', label: 'Summary' })
 
   // A second step makes the first one a middle approval step.
   await page.click('[data-add-step]')
@@ -168,7 +169,7 @@ test('#224 a person signs in, builds a flow, publishes it and opens the form', a
     document.querySelector('[data-builder-status]')?.textContent?.startsWith('Saved')
   )
 
-  await page.click('[data-publish]')
+  await publishDraft(page)
   await page.waitForFunction(() =>
     document.querySelector('[data-published]')?.textContent?.includes('Published version 1')
   )
@@ -176,6 +177,8 @@ test('#224 a person signs in, builds a flow, publishes it and opens the form', a
   expect(published, 'the content hash prefix shows').toMatch(/content [0-9a-f]{8}$/)
 
   // The grant control posts config.grant.changed@1 through the write path.
+  await openStep(page, 0)
+  await openGroup(page, 'grants')
   await page.click('[data-grant="0"]')
   await page.waitForFunction(() =>
     document.querySelector('[data-builder-status]')?.textContent?.startsWith('Granted')
@@ -212,9 +215,7 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   await page.fill('[data-step-index="0"] [data-step-key]', 'request')
-  await page.click('[data-step-index="0"] [data-add-field="0"]')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-key]', 'summary')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-label]', 'Summary')
+  await addField(page, { key: 'summary', label: 'Summary' })
 
   await page.click('[data-add-step]')
   await page.locator('[data-step-index="1"]').waitFor()
@@ -222,19 +223,23 @@ test('#226 a person fills, claims, approves and reads the three inbox tabs', asy
   // The request submits; the approval approves. Blurring the input fires the
   // change event that re-renders the grant grid, so the checkboxes name the
   // outcomes the step now offers.
+  await openStep(page, 0)
   await page.fill('[data-step-index="0"] [data-outcomes]', 'submit')
   await page.locator('[data-builder-title]').click()
+  await openGroup(page, 'grants')
   await page.locator('[data-step-index="0"] [data-grant-outcome="submit"]').waitFor()
+  await openStep(page, 1)
   await page.fill('[data-step-index="1"] [data-step-key]', 'approve')
   await page.fill('[data-step-index="1"] [data-outcomes]', 'approve')
   await page.locator('[data-builder-title]').click()
+  await openGroup(page, 'grants')
   await page.locator('[data-step-index="1"] [data-grant-outcome="approve"]').waitFor()
 
   await page.click('[data-save]')
   await page.waitForFunction(() =>
     document.querySelector('[data-builder-status]')?.textContent?.startsWith('Saved')
   )
-  await page.click('[data-publish]')
+  await publishDraft(page)
   await page.waitForFunction(() =>
     document.querySelector('[data-published]')?.textContent?.includes('Published version 1')
   )
@@ -410,43 +415,33 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   await page.fill('[data-step-index="0"] [data-step-key]', 'request')
-  await page.click('[data-step-index="0"] [data-add-field="0"]')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-key]', 'summary')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-label]', 'Summary')
-  const controls = page.locator(
-    '[data-step-index="0"] [data-field-index="0"] [data-field-control] option'
-  )
+  await addField(page, { key: 'summary', label: 'Summary' })
+  const controls = page.locator('[data-step-index="0"] [data-field-control] option')
   expect(await controls.count(), 'the builder offers all sixteen controls').toBe(16)
-  await page.selectOption(
-    '[data-step-index="0"] [data-field-index="0"] [data-field-control]',
-    'email'
-  )
+  await page.selectOption('[data-step-index="0"] [data-field-control]', 'email')
 
   // A second field with another non-default control shows that the builder
   // writes any of the sixteen, not one special case (FM-1).
-  await page.click('[data-step-index="0"] [data-add-field="0"]')
-  await page.fill('[data-step-index="0"] [data-field-index="1"] [data-field-key]', 'credits')
-  await page.fill('[data-step-index="0"] [data-field-index="1"] [data-field-label]', 'Credits')
-  await page.selectOption(
-    '[data-step-index="0"] [data-field-index="1"] [data-field-control]',
-    'number'
-  )
+  await addField(page, { key: 'credits', label: 'Credits', control: 'number' })
 
   // A second step makes the first one a middle step, so the request's
   // outcome is set after the step exists (DF-1, DF-4).
   await page.click('[data-add-step]')
   await page.locator('[data-step-index="1"]').waitFor()
+  await openStep(page, 0)
   await page.fill('[data-step-index="0"] [data-outcomes]', 'submit')
   await page.locator('[data-builder-title]').click()
+  await openGroup(page, 'grants')
   await page.locator('[data-step-index="0"] [data-grant-outcome="submit"]').waitFor()
+  await openStep(page, 1)
 
   await page.fill('[data-step-index="1"] [data-step-key]', 'approve')
   // Both spellings reach the one immutable id: `user:<id>` normalizes to the
   // id in the definition and in the grant principal (ID-4).
-  await page.fill('[data-step-index="1"] [data-target="0"]', `user:${approverId}`)
-  await page.locator('[data-builder-title]').click()
+  await setTargets(page, `user:${approverId}`)
   await page.fill('[data-step-index="1"] [data-outcomes]', 'approve')
   await page.locator('[data-builder-title]').click()
+  await openGroup(page, 'grants')
   const approverGrant = page.locator('[data-step-index="1"] [data-grant-outcome="approve"]')
   await approverGrant.waitFor({ timeout: 30_000 })
   expect(
@@ -458,7 +453,7 @@ test('#228 an administrator creates a second user who claims and approves', asyn
   await page.waitForFunction(() =>
     document.querySelector('[data-builder-status]')?.textContent?.startsWith('Saved')
   )
-  await page.click('[data-publish]')
+  await publishDraft(page)
   await page.waitForFunction(() =>
     document.querySelector('[data-published]')?.textContent?.includes('Published version 1')
   )
@@ -604,15 +599,16 @@ test('#232 a requester added as a starter starts and submits a published flow', 
   await page.locator('[data-add-step]').waitFor({ timeout: 30_000 })
 
   await page.fill('[data-step-index="0"] [data-step-key]', 'request')
-  await page.click('[data-step-index="0"] [data-add-field="0"]')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-key]', 'summary')
-  await page.fill('[data-step-index="0"] [data-field-index="0"] [data-field-label]', 'Summary')
+  await addField(page, { key: 'summary', label: 'Summary' })
 
   await page.click('[data-add-step]')
   await page.locator('[data-step-index="1"]').waitFor()
+  await openStep(page, 0)
   await page.fill('[data-step-index="0"] [data-outcomes]', 'submit')
   await page.locator('[data-builder-title]').click()
+  await openGroup(page, 'grants')
   await page.locator('[data-step-index="0"] [data-grant-outcome="submit"]').waitFor()
+  await openStep(page, 1)
   await page.fill('[data-step-index="1"] [data-step-key]', 'approve')
   await page.fill('[data-step-index="1"] [data-outcomes]', 'approve')
   await page.locator('[data-builder-title]').click()
@@ -621,7 +617,7 @@ test('#232 a requester added as a starter starts and submits a published flow', 
   await page.waitForFunction(() =>
     document.querySelector('[data-builder-status]')?.textContent?.startsWith('Saved')
   )
-  await page.click('[data-publish]')
+  await publishDraft(page)
   await page.waitForFunction(() =>
     document.querySelector('[data-published]')?.textContent?.includes('Published version 1')
   )
@@ -640,6 +636,7 @@ test('#232 a requester added as a starter starts and submits a published flow', 
     await page.locator(`[data-starter-principal="${requesterId}"]`).count(),
     'the Starters list shows the requester'
   ).toBe(1)
+  await openStep(page, 0)
   expect(await page.getAttribute('[data-starter-link]', 'href')).toBe(`/?flow=${STARTER_SLUG}`)
   expect(
     await page.getAttribute('[data-step-index="0"] [data-grant-principal]', 'data-grant-principal'),

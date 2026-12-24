@@ -16,6 +16,8 @@ function cacheable(request) {
   if (request.method !== 'GET') return false
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return false
+  // An old copy of a draft would read as another person's change of it (#294).
+  if (url.pathname.endsWith('/draft')) return false
   if (url.pathname.startsWith('/api/v1/')) {
     return (
       url.pathname === '/api/v1/session' ||
