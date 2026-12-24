@@ -114,13 +114,29 @@ export function FormAnswers(props: {
     }))
 
   if (view.status.state === 'draft') {
+    const step = view.tracker.find((entry) => entry.key === view.status.currentStep)
+    const back = step?.comment !== undefined || step?.state === 'sent-back'
     return (
       <PageSection
-        title="Draft"
-        note="Only the requester can see it until it is submitted."
-        actions={<Button label="Continue" size="sm" href={to.draft(view.instanceId)} />}
+        title={back ? 'Request' : 'Draft'}
+        note={
+          back
+            ? 'It goes on when the requester changes it and submits it again.'
+            : 'Only the requester can see it until it is submitted.'
+        }
+        actions={
+          view.status.holder === undefined || view.status.holder === me.id ? (
+            <Button
+              label={back ? 'Change answers' : 'Continue'}
+              size="sm"
+              variant={back ? 'primary' : 'secondary'}
+              href={to.draft(view.instanceId)}
+              data-continue=""
+            />
+          ) : null
+        }
       >
-        <Answers answers={answers} names={view.names} />
+        <Answers answers={entries(answers)} names={view.names} />
       </PageSection>
     )
   }
