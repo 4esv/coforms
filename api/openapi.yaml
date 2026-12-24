@@ -729,7 +729,7 @@ paths:
       description: >-
         The outbox rows of the instance (SE-1): each message the engine
         recorded for it, with its effect, the status the worker recorded
-        (queued, sending, sent or failed), the attempts, the last error and
+        (queued, sending, sent, failed or suppressed), the attempts, the last error and
         when it was sent. The read authorizes the instance with `mayRead`
         (I8), the same rule as the instance read.
       parameters:
@@ -2565,8 +2565,10 @@ components:
           description: The step the message is about, when the payload names one.
         status:
           type: string
-          enum: [queued, sending, sent, failed]
-          description: The delivery status the worker recorded (SE-1).
+          enum: [queued, sending, sent, failed, suppressed]
+          description: >-
+            The delivery status the worker recorded (SE-1). `suppressed` is a
+            message of a demo history, which the worker never sends (DE-4).
         attempts:
           type: integer
           description: How many deliveries the worker attempted.

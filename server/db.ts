@@ -28,24 +28,17 @@ import type { Assignee } from '../engine/instance.js'
 import { contentHash, mergeAssignees } from '../engine/instance.js'
 import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
 import type { Event, Operation } from '../engine/operation.js'
-import { type OutboxEntry, outboxOfEvent } from '../engine/outbox.js'
+import { outboxOfEvent } from '../engine/outbox.js'
 import {
   assigneesAddedBy,
-  ESCALATION_EMAIL,
   escalationAddsOfEvent,
   escalationAssigneesOfEvent,
   MINUTE_MS,
-  REMINDER_EMAIL,
   TIMER_FIRED,
 } from '../engine/reminders.js'
 import { UNROUTABLE_QUEUE } from '../engine/routing.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
-import {
-  DRAFT_EDITED,
-  EMAIL_CONNECTOR,
-  INSTANCE_STARTED,
-  INSTANCE_SUBMITTED,
-} from '../engine/submission.js'
+import { DRAFT_EDITED, INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { STEP_TAKEN_OVER } from '../engine/takeover.js'
 import { TEAM_CHANGE_TYPE, teamMembership } from '../engine/teams.js'
 import { trackerOf } from '../engine/tracker.js'
@@ -57,6 +50,7 @@ import {
   cancelStepTimers,
   scheduleNextReminder,
   scheduleStepTimers,
+  timerFiredOperation,
   timerRecipient,
 } from './timers.js'
 
@@ -351,11 +345,6 @@ export async function fireDueTimers(
       return 0
     }
     for (const row of due.rows) {
-      const entry: OutboxEntry = {
-        operation: row.kind === 'reminder' ? REMINDER_EMAIL : ESCALATION_EMAIL,
-        target: EMAIL_CONNECTOR,
-        payload: row.payload,
-      }
       // I4, I6, I13: an escalation resolves its targets at the firing time and
       // records the members on the event, so a group add replays from the log
       // without a directory read at rebuild time. The team membership is the
@@ -364,20 +353,15 @@ export async function fireDueTimers(
         row.kind === 'escalation'
           ? await assigneesAtFiring(client, row.step, row.payload, groupMembers)
           : []
-      await appendOperationIn(client, {
-        id: `timer:${row.id}`,
-        type: TIMER_FIRED,
-        at: now,
-        payload: {
-          timerId: row.id,
-          instanceId: row.instance_id,
-          step: row.step,
-          kind: row.kind,
-          fireAt: Number(row.fire_at),
-          outbox: [entry],
-          ...(added.length === 0 ? {} : { assignees: added }),
-        },
-      })
+      const timer = {
+        id: row.id,
+        kind: row.kind,
+        fireAt: Number(row.fire_at),
+        instanceId: row.instance_id,
+        step: row.step,
+        payload: row.payload,
+      }
+      await appendOperationIn(client, timerFiredOperation(timer, now, added))
     }
     await client.query('commit')
     return due.rows.length
@@ -588,16 +572,34 @@ export async function readSeedRecords(
  * Append the operations of one seed run and mark the records it created, in
  * one transaction (DE-4, I2). A seed run is a batch: a failed append leaves
  * neither an event nor a record behind.
+ *
+ * `history` says that the operations are a past made up in memory (#295). The
+ * messages of the past are recorded `suppressed`, so no worker ever sends one
+ * (SE-1, I3), and an undo, which names its event by the position in that
+ * memory, gets the `seq` that this log gave the event (S16, I4).
  */
 export async function appendSeedRun(
   pool: Pool,
   operations: readonly Operation[],
-  records: readonly NewSeedRecord[]
+  records: readonly NewSeedRecord[],
+  options: { readonly history?: boolean } = {}
 ): Promise<SeedAppendResult> {
   const client = await pool.connect()
   try {
     await client.query('begin')
-    for (const operation of operations) await appendOperationIn(client, operation)
+    const seqs: number[] = []
+    for (const operation of operations) {
+      const result = await appendOperationIn(
+        client,
+        options.history === true ? withUndoneSeq(operation, seqs) : operation
+      )
+      seqs.push(result.seq ?? 0)
+    }
+    if (options.history === true) {
+      await client.query("update outbox set status = 'suppressed' where seq = any($1::bigint[])", [
+        seqs,
+      ])
+    }
     for (const record of records) {
       await client.query(
         `insert into seed_records (profile, kind, id, created_at)
@@ -614,6 +616,14 @@ export async function appendSeedRun(
   } finally {
     client.release()
   }
+}
+
+/** An undo of a made-up history with the `seq` that the log gave the event it undoes (S16, I4). */
+function withUndoneSeq(operation: Operation, seqs: readonly number[]): Operation {
+  if (operation.type !== EVENT_UNDONE) return operation
+  const eventId = seqs[Number(operation.payload.eventId) - 1]
+  if (eventId === undefined) throw new Error('seed: an undo names an event that is not appended')
+  return { ...operation, payload: { ...operation.payload, eventId } }
 }
 
 /**

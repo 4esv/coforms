@@ -13,8 +13,18 @@
 import type { PoolClient } from 'pg'
 import type { FlowStep } from '../engine/definition.js'
 import type { Assignee } from '../engine/instance.js'
-import { nextReminderTimer, type ScheduledTimer, timersOfStep } from '../engine/reminders.js'
+import type { Operation } from '../engine/operation.js'
+import type { OutboxEntry } from '../engine/outbox.js'
+import {
+  ESCALATION_EMAIL,
+  nextReminderTimer,
+  REMINDER_EMAIL,
+  type ScheduledTimer,
+  TIMER_FIRED,
+  timersOfStep,
+} from '../engine/reminders.js'
 import { sideEffectKey } from '../engine/sideEffects.js'
+import { EMAIL_CONNECTOR } from '../engine/submission.js'
 
 /** The time the task entered the step, with the step and the instance it belongs to (SE-3, SE-4). */
 export type StepTimerSchedule = {
@@ -26,6 +36,53 @@ export type StepTimerSchedule = {
   readonly seq: number
   /** The person a timer notifies; absent when the step resolved to nobody. */
   readonly to?: string
+}
+
+/** One due timer, as its row holds it (SE-3, SE-4). */
+export type DueTimer = {
+  /** The I3 key of the timer's side effect. */
+  readonly id: string
+  readonly kind: 'reminder' | 'escalation'
+  readonly fireAt: number
+  readonly instanceId: string
+  readonly step: string
+  readonly payload: Readonly<Record<string, unknown>>
+}
+
+/** The outbox entry that one timer stands for (SE-3, SE-4). */
+export function timerEntry(timer: DueTimer): OutboxEntry {
+  return {
+    operation: timer.kind === 'reminder' ? REMINDER_EMAIL : ESCALATION_EMAIL,
+    target: EMAIL_CONNECTOR,
+    payload: timer.payload,
+  }
+}
+
+/**
+ * The operation that records one timer firing with its email (SE-3, SE-4, I2).
+ * `added` are the assignees an escalation resolved at the firing (I13). The
+ * worker and the demo history share it (DE-4).
+ */
+export function timerFiredOperation(
+  timer: DueTimer,
+  at: number,
+  added: readonly Assignee[] = [],
+  outbox: readonly OutboxEntry[] = [timerEntry(timer)]
+): Operation {
+  return {
+    id: `timer:${timer.id}`,
+    type: TIMER_FIRED,
+    at,
+    payload: {
+      timerId: timer.id,
+      instanceId: timer.instanceId,
+      step: timer.step,
+      kind: timer.kind,
+      fireAt: timer.fireAt,
+      outbox,
+      ...(added.length === 0 ? {} : { assignees: added }),
+    },
+  }
 }
 
 /**
