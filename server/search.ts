@@ -88,16 +88,14 @@ function findRequests(
 ) {
   const nameOf = (entry: RequestEntry) =>
     requests.nameOf(entry.starter ?? '') ?? entry.starter ?? ''
-  const named = `req-${terms.join(' ').replace(/^req-/, '')}`
+  const named = `REQ-${terms.join(' ').replace(/^req-/, '')}`
   // A first look at every word leaves few requests for the engine. It also sees
   // answers that this reader does not, so it decides neither what is found nor
   // its order: the number, the age and the reader's own subject do (I8).
   const candidates = [...requests.all()]
     .filter((entry) => foldedHolds(terms, requests.wordsOf(entry)))
     .sort(
-      (a, b) =>
-        Number(b.number.toLowerCase() === named) - Number(a.number.toLowerCase() === named) ||
-        b.ordinal - a.ordinal
+      (a, b) => Number(b.number === named) - Number(a.number === named) || b.ordinal - a.ordinal
     )
   const matching: {
     readonly entry: RequestEntry
