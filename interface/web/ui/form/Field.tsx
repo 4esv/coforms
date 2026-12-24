@@ -119,7 +119,7 @@ export function Field(props: FieldProps): ReactNode {
 const nothing = (): void => undefined
 
 function ControlOf(props: FieldProps): ReactNode {
-  const { field, value, onChange = nothing, error, mode = 'edit', help } = props
+  const { field, value, onChange = nothing, error, mode = 'edit', help = field.help } = props
   const { people } = usePeople()
   const phone = usePhone()
   const label = labelOf(field)
@@ -216,6 +216,7 @@ function ControlOf(props: FieldProps): ReactNode {
           step={0.01}
           isWheelEnabled={false}
           placeholder="0.00"
+          {...(field.currency === undefined ? {} : { units: field.currency })}
           formatValue={(amount) => moneyValue(amount)}
           value={typeof value === 'number' ? value : null}
           onChange={(next: number | null) => onChange(next ?? undefined)}

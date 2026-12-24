@@ -28,7 +28,7 @@ export async function submittedWords(instanceId: string, again: boolean): Promis
   const others = (row?.assigneeCount ?? 0) - 1
   const who =
     first === undefined ? '' : `${first.displayName}${others > 0 ? ` and ${others} more` : ''} at `
-  return `${said} Waiting on ${who}${humanize(step)}.`
+  return `${said} Waiting on ${who}${view.stepLabel ?? humanize(step)}.`
 }
 
 export function useSubmitted(fill: Fill, instanceId: string): () => void {

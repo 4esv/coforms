@@ -20,11 +20,11 @@ export interface OpenForm {
   readonly version: number
   readonly definition: Readonly<Record<string, unknown>>
   readonly stepKey: string
+  /** What the form is for, in the words of its owner. */
+  readonly description: string | undefined
   /** What other systems supplied (FM-6). */
   readonly options: unknown
   readonly defaults: Readonly<Record<string, JsonValue>> | undefined
-  /** The operations whose list could not be loaded, when the server says so. */
-  readonly anonymous: boolean
 }
 
 export function useOpenForm(slug: string | undefined, version?: number): Query<OpenForm> {
@@ -39,9 +39,10 @@ export function useOpenForm(slug: string | undefined, version?: number): Query<O
         version: flow.version,
         definition: flow.definition,
         stepKey: steps[0]?.key ?? '',
+        description:
+          typeof flow.definition.description === 'string' ? flow.definition.description : undefined,
         options: reads.options,
         defaults: reads.defaults,
-        anonymous: flow.definition.anonymous === true,
       }
     },
     { staleMs: 60_000 }
