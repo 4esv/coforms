@@ -193,7 +193,10 @@ export async function mountApp(options: AppOptions): Promise<void> {
   const readPeople = (): Promise<readonly Person[]> => {
     if (demo !== undefined) return Promise.resolve(demo.people)
     if (session === undefined || !can('org.grants')) return Promise.resolve([])
-    directory ??= listUsers().catch(() => [])
+    directory ??= listUsers().catch(() => {
+      directory = undefined
+      return []
+    })
     return directory
   }
   const names: PageContext['names'] = async (read) => {
@@ -394,7 +397,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
     shown = url.href
     // A flush that ends after the reader left still says what became of it.
     sync.handle({
-      refused: (_operation, error) => toast(error.error),
+      refused: (_operation, error) => toast(reasonOf(error)),
       flushed: () => toast('Your saved changes reached the server.'),
     })
     const { page, section } = routeOf(url)
@@ -444,6 +447,7 @@ export async function mountApp(options: AppOptions): Promise<void> {
         signIn()
         return
       }
+      ctx.title('Not shown')
       host.replaceChildren(failure(error))
     } finally {
       clearTimeout(held)
