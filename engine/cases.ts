@@ -10,7 +10,13 @@
 // The people come from the case file, not from a directory. The grants of a
 // flow are no part of its definition, so a case does not check them.
 
-import { type ActionResult, claim, complete, ENDED_NOTIFICATION } from './action.js'
+import {
+  type ActionResult,
+  COMPLETED_NOTIFICATION,
+  claim,
+  complete,
+  ENDED_NOTIFICATION,
+} from './action.js'
 import {
   type Case,
   type CaseAction,
@@ -51,6 +57,7 @@ const OPERATIONS: Readonly<Record<EmailKind, string>> = {
   'sent back': SENT_BACK_NOTIFICATION,
   unroutable: UNROUTABLE_ALERT,
   ended: ENDED_NOTIFICATION,
+  completed: COMPLETED_NOTIFICATION,
 }
 
 /** One expectation that did not hold, and what a reader needs to see why. */

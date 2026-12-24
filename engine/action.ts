@@ -44,6 +44,9 @@ export const STEP_COMPLETED = 'step.completed@1'
 /** The connector operation that tells the starter how an outcome ended the instance (SE-2, ADR 0018). */
 export const ENDED_NOTIFICATION = 'send-ended'
 
+/** The connector operation that tells the starter that the last step is done (SE-2, "completed"). */
+export const COMPLETED_NOTIFICATION = 'send-completed'
+
 /**
  * The result of a claim or a completion (I5, AS-2, AC-4). `accepted` says
  * whether the engine applied the transition. When it did not, the instance is
@@ -364,11 +367,12 @@ export function closeStep(
   // The next step's people are told that the task is theirs (SE-2, I2): one
   // task-assigned email per resolved member rides in the same operation, and
   // an unroutable step carries the owner alert instead (I10). An outcome that
-  // ends the instance with a result tells the starter (ADR 0018).
+  // ends the instance with a result tells the starter (ADR 0018), and so does
+  // the completion of the last step.
   const outbox = [
-    ...(entry.result === undefined || instance.starter === undefined
-      ? []
-      : [endedEmail(instance.starter, entry.result, step, outcome, actor, extra.comment)]),
+    ...(next === undefined
+      ? endMails(instance.starter, entry.result, step, outcome, actor, extra.comment)
+      : []),
     ...(entered === undefined ? [] : assignmentEmails(entered)),
     ...(routed?.alert === undefined ? [] : [routed.alert]),
     ...(definitionStep === undefined
@@ -387,18 +391,23 @@ export function closeStep(
   return { instance: completed, operation }
 }
 
-/** The message to the starter: how the instance ended, who ended it and why (SE-2). */
-function endedEmail(
-  to: ActorId,
-  result: string,
+/**
+ * The message to the starter: how the instance ended, who ended it and why
+ * (SE-2). A starter who completes the last step alone already knows it.
+ */
+function endMails(
+  to: ActorId | undefined,
+  result: string | undefined,
   step: string,
   outcome: string,
   actor: ActorId,
   comment: JsonValue | undefined
-): OutboxEntry {
+): readonly OutboxEntry[] {
+  if (to === undefined || (result === undefined && to === actor)) return []
   const said = comment === undefined ? {} : { comment }
-  const payload = { to, step, outcome, result, actor, ...said }
-  return { operation: ENDED_NOTIFICATION, target: EMAIL_CONNECTOR, payload }
+  const payload = { to, step, outcome, ...(result === undefined ? {} : { result }), actor, ...said }
+  const operation = result === undefined ? COMPLETED_NOTIFICATION : ENDED_NOTIFICATION
+  return [{ operation, target: EMAIL_CONNECTOR, payload }]
 }
 
 /** Why a claim or a completion of a draft is refused (ADR 0014): the starter submits it first. */

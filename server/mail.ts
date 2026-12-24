@@ -13,7 +13,7 @@
 // installation's server in production); there is no fake sink in this path.
 
 import { createTransport, type Transporter } from 'nodemailer'
-import { ENDED_NOTIFICATION } from '../engine/action.js'
+import { COMPLETED_NOTIFICATION, ENDED_NOTIFICATION } from '../engine/action.js'
 import { submissionNumber } from '../engine/board.js'
 import { MENTION_EMAIL } from '../engine/comments.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
@@ -230,6 +230,20 @@ function messageOf(entry: MailEntry): Message {
         facts: [],
       }
     }
+    case COMPLETED_NOTIFICATION: {
+      const last = stepName === undefined ? 'the last step' : `the last step, ${stepName}`
+      const outcome = textOf(payload.outcome)
+      const said = outcome === undefined || outcome === 'submit' ? undefined : words(outcome)
+      return {
+        subject: `Your request is complete: ${what}`,
+        lead:
+          facts.actor === undefined
+            ? `${which} is complete. It passed ${last}.`
+            : `${which} is complete. ${facts.actor} finished ${last}.`,
+        ...quoted('comment'),
+        facts: said === undefined ? [] : [['Answer', said]],
+      }
+    }
     case TAKEOVER_NOTIFICATION:
       return {
         subject: `Taken over: ${place}`,
@@ -371,7 +385,7 @@ export type MailTemplate = {
 /** What every message about a submission names. */
 const COMMON = ['form', 'number', 'starter', 'step', 'link'] as const
 
-/** The nine effects that SE-2 names, each with its label and the variables its template reads. */
+/** The effects that SE-2 names, each with its label and the variables its template reads. */
 const TEMPLATE_CATALOG: readonly {
   readonly effect: string
   readonly label: string
@@ -387,6 +401,11 @@ const TEMPLATE_CATALOG: readonly {
     effect: ENDED_NOTIFICATION,
     label: 'Ended by an outcome',
     variables: ['form', 'number', 'step', 'link', 'actor', 'result', 'comment'],
+  },
+  {
+    effect: COMPLETED_NOTIFICATION,
+    label: 'Completed',
+    variables: ['form', 'number', 'step', 'link', 'actor', 'outcome', 'comment'],
   },
   { effect: TAKEOVER_NOTIFICATION, label: 'Taken over', variables: [...COMMON, 'actor', 'reason'] },
   {
@@ -428,7 +447,15 @@ export function templateCatalog(publicUrl: string): readonly MailTemplate[] {
         // An undo names no step.
         ...(effect === UNDO_NOTIFICATION ? {} : { step: 'review' }),
         ...(reads('result') ? { result: REJECTED } : {}),
-        ...(reads('comment') ? { comment: 'Please add the missing attachment.' } : {}),
+        ...(reads('outcome') ? { outcome: 'approve' } : {}),
+        ...(reads('comment')
+          ? {
+              comment:
+                effect === COMPLETED_NOTIFICATION
+                  ? 'Pick it up at the front desk.'
+                  : 'Please add the missing attachment.',
+            }
+          : {}),
         ...(reads('reason') ? { reason: 'We agreed on it by phone.' } : {}),
       },
       facts: {

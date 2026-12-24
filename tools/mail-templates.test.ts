@@ -14,6 +14,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   expect(catalog.map((template) => template.effect).sort()).toEqual(
     [
       'send-assignment',
+      'send-completed',
       'send-ended',
       'send-escalation',
       'send-mention',
@@ -30,7 +31,9 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
     expect(template.variables, `${template.effect} names its variables`).toContain('step')
     // The starter reads the message about the end, so it does not say who started it.
     expect(template.preview.subject, 'the subject names the form and who started it').toContain(
-      template.effect === 'send-ended' ? 'Equipment request' : 'Equipment request from Sam Rivera'
+      ['send-ended', 'send-completed'].includes(template.effect)
+        ? 'Equipment request'
+        : 'Equipment request from Sam Rivera'
     )
     expect(template.preview.text, `${template.effect} previews a body`).toContain(PUBLIC_URL)
     expect(template.preview.text, 'a preview carries no form value').not.toContain(
@@ -47,6 +50,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
     starter: 'Sam Rivera',
     actor: 'Lee Okafor',
     comment: 'missing attachment',
+    outcome: 'Answer: Approve',
     result: 'rejected',
     reason: 'by phone',
     due: '15 January',
@@ -56,9 +60,9 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   for (const { effect, preview, variables } of catalog) {
     for (const name of variables) {
       if (name === 'step') continue
-      expect(`${preview.subject}\n${preview.text}`, `${effect} shows ${name}`).toContain(
-        shown[name]
-      )
+      const value =
+        effect === 'send-completed' && name === 'comment' ? 'at the front desk' : shown[name]
+      expect(`${preview.subject}\n${preview.text}`, `${effect} shows ${name}`).toContain(value)
     }
   }
   // Deterministic (I6): two reads give the same previews.
