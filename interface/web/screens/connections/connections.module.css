@@ -91,23 +91,23 @@
 
 @media (width < 768px) {
   /* A row of a table becomes a block, each fact on a line of its own. */
-  .table,
-  .table tbody,
-  .table tr {
+  .table.table,
+  .table.table tbody,
+  .table.table tr {
     display: block;
   }
 
-  .table thead {
+  .table.table thead {
     display: none;
   }
 
-  .table tr {
+  .table.table tr {
     padding-block: var(--spacing-3);
     border-block-end: 1px solid var(--color-border);
   }
 
-  .table td,
-  .table .act {
+  .table.table td,
+  .table.table .act {
     display: block;
     block-size: auto;
     border: 0;
@@ -115,7 +115,7 @@
     text-align: start;
   }
 
-  .table .act:not(:empty) {
+  .table.table .act:not(:empty) {
     padding-block-start: var(--spacing-2);
   }
 

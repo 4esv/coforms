@@ -307,14 +307,20 @@
     padding-block: var(--spacing-2);
   }
 
-  .phoneDetail > :not(.truncate, :first-child) {
-    flex: none;
-  }
-
-  .phoneDetail > :first-child {
+  .phoneDetail > * {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .phoneDetail > :global(:is(.tnum, time)) {
+    flex: none;
+  }
+
+  /* A sentence takes the lines that it needs. */
+  .phoneDetail[data-words] {
+    display: block;
+    white-space: normal;
   }
 }
 

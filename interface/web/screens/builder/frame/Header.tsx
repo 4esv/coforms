@@ -8,7 +8,6 @@ import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Link } from '@astryxdesign/core/Link'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
@@ -26,7 +25,7 @@ import { useShortcut } from '../../../lib/shortcuts.js'
 import { count, shortDate } from '../../../lib/words.js'
 import { ActionDialog } from '../../../ui/dialogs.js'
 import { UndoIcon } from '../../../ui/icons.js'
-import { usePageTitle } from '../../../ui/page.js'
+import { ParentLink, usePageTitle } from '../../../ui/page.js'
 import { useNow } from '../../../ui/status.js'
 import { usePhone } from '../../../ui/table.js'
 import { useBuilder } from '../state/builder.js'
@@ -63,10 +62,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
     <header className={css.header}>
       <div className={css.line}>
         <div className={css.names}>
-          <span className={css.crumb}>
-            <Link href={to.forms()}>Forms</Link>
-            <span aria-hidden="true">/</span>
-          </span>
+          <ParentLink parent={{ label: 'Forms', href: to.forms() }} />
           <Heading level={1} maxLines={1}>
             {builder.title}
           </Heading>
@@ -172,12 +168,11 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
       {may.text ? null : (
         <Banner status="info" container="section" title="You can view this form, not change it." />
       )}
-      {phone && may.publish && PublishDialog !== undefined ? (
-        <div className={css.phoneBar}>
+      {phone && may.publish && PublishDialog !== undefined && blocked === undefined ? (
+        <div className={css.phoneBar} data-phone-bar="">
           <Button
             label="Publish"
             variant="primary"
-            isDisabled={blocked !== undefined}
             width="100%"
             onClick={() => setPublishing(true)}
           />

@@ -42,28 +42,26 @@ export function Problems(props: {
   if (wrong.length === 0 || tried === 0) return null
   return (
     <div ref={box} tabIndex={-1} role="alert" className={css.problems} data-problems={wrong.length}>
-      <Banner
-        status="error"
-        title={`${count(wrong.length, 'answer needs', 'answers need')} attention`}
-        description={
-          <ul className={css.links}>
-            {wrong.map((field) => (
-              <li key={field.key}>
-                <Link
-                  href={`#field-${field.key}`}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    props.onGo(field.key)
-                  }}
-                >
-                  {labelOf(field)}
-                </Link>
-                {`: ${errors[field.key]}`}
-              </li>
-            ))}
-          </ul>
-        }
-      />
+      <strong>
+        <Icon icon="error" size="sm" color="error" />
+        {`${count(wrong.length, 'answer needs', 'answers need')} attention`}
+      </strong>
+      <ul className={css.links}>
+        {wrong.map((field) => (
+          <li key={field.key}>
+            <Link
+              href={`#field-${field.key}`}
+              onClick={(event) => {
+                event.preventDefault()
+                props.onGo(field.key)
+              }}
+            >
+              {labelOf(field)}
+            </Link>
+            {`: ${errors[field.key]}`}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

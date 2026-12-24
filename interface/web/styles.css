@@ -39,6 +39,11 @@ table {
   min-inline-size: 0;
 }
 
+/* A list to choose from keeps its own arrow out of the way of a refusal: the mark is at the words. */
+:is(.astryx-selector, .astryx-multi-selector)[data-status="error"] > .astryx-icon:last-child {
+  display: none;
+}
+
 /* The words of a refusal under a field have a small mark, so colour is not alone. */
 .astryx-field-status[data-variant="attached"] {
   display: flex;
