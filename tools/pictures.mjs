@@ -112,7 +112,7 @@ for (const picture of PICTURES) {
       canvas.width = image.naturalWidth
       canvas.height = image.naturalHeight
       canvas.getContext('2d').drawImage(image, 0, 0)
-      return canvas.toDataURL('image/webp', 0.86).split(',')[1]
+      return canvas.toDataURL('image/webp', 0.75).split(',')[1]
     }, png)
     const file = join(out, `${picture.name}-${colorScheme}.webp`)
     writeFileSync(file, Buffer.from(webp, 'base64'))

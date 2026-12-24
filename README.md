@@ -3,13 +3,13 @@
 CoForms is a self-hosted system for forms that go through several people: a request, an approval, a committee, a finance check. People see where every submission stands and why, and a form is also a file that a developer can edit, test and push.
 
 <p>
-<picture><source srcset="docs/assets/committee-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/committee-light.webp" alt="A committee step on a phone: two of four people approved, and the buttons are Approve, Reject and Send back." width="25%"></picture>
+<picture><source srcset="docs/assets/committee-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/committee-light.webp" alt="A committee step on a phone: two of four people approved, and the buttons are Approve and Reject." width="25%"></picture>
 <picture><source srcset="docs/assets/board-dark.webp" media="(prefers-color-scheme: dark)"><img src="docs/assets/board-light.webp" alt="The board of a travel request on a desktop: a column for each step, with who each submission waits for." width="73%"></picture>
 </p>
 
 ## Try it
 
-The demo needs Docker. It is a made-up museum with 13 people, seven forms and about 50 submissions, and it has no passwords: you choose a person and act as them.
+The demo needs Docker. It is a made-up museum with 13 people, seven forms and 58 submissions, and it has no passwords: you choose a person and act as them.
 
 ```sh
 git clone https://github.com/4esv/coforms.git

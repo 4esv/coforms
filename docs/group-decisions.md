@@ -6,7 +6,7 @@ Some steps need more than one approval: a committee, two signatures, every head 
 
 <picture>
   <source srcset="assets/committee-dark.webp" media="(prefers-color-scheme: dark)">
-  <img src="assets/committee-light.webp" alt="An exhibit proposal on the phone of a committee member. Two of four people approved, each with a comment, two have not decided, and the buttons are Approve, Reject and Send back." width="390" height="780">
+  <img src="assets/committee-light.webp" alt="An exhibit proposal on the phone of a committee member. Two of four people approved, each with a comment, two have not decided, and the buttons are Approve and Reject." width="390" height="780">
 </picture>
 
 ## Decide
