@@ -331,16 +331,10 @@ export function submitInstance(
     return { accepted: false, instance, reason: 'the view is stale, refresh and retry' }
   }
   const request = requestStep(context.definition)
-  // A draft is client state: a field this form may not edit is dropped, and the
-  // rest is checked like the submitted values (FM-3, FM-4). Data that no step
-  // declares as a field stays, for the conditions that read it.
+  // A draft is client state: what the form may not write is dropped, and the
+  // rest is checked like the submitted values (FM-3, FM-4).
   const editable = requestEditable(request)
-  const declared = new Set(
-    context.definition.steps.flatMap((step) => fieldsOf(step).map((field) => field.key))
-  )
-  const entries = Object.entries(instance.values ?? {})
-  const drafted = Object.fromEntries(entries.filter(([key]) => editable.includes(key)))
-  const data = Object.fromEntries(entries.filter(([key]) => !declared.has(key)))
+  const { drafted, data } = draftValues(context.definition, instance.values)
   const held = mergeValues(drafted, values)
   const checked = validateStep(request, actor, { ...instance, values: data }, held, editable)
   if (checked.errors !== undefined) {
@@ -564,6 +558,29 @@ function requestStep(definition: FlowDefinition): FlowStep {
   const [first] = definition.steps
   if (first === undefined) throw new Error('instance: the definition has no step (DF-1)')
   return first
+}
+
+/**
+ * What a submit keeps of a draft (FM-3): the values of the fields the request
+ * form may write, and data that no step declares as a field, for the
+ * conditions that read it. A field of a later step is in neither.
+ */
+export function draftValues(
+  definition: FlowDefinition,
+  held: Readonly<Record<string, JsonValue>> | undefined
+): {
+  readonly drafted: Readonly<Record<string, JsonValue>>
+  readonly data: Readonly<Record<string, JsonValue>>
+} {
+  const editable = requestEditable(requestStep(definition))
+  const declared = new Set(
+    definition.steps.flatMap((step) => fieldsOf(step).map((field) => field.key))
+  )
+  const entries = Object.entries(held ?? {})
+  return {
+    drafted: Object.fromEntries(entries.filter(([key]) => editable.includes(key))),
+    data: Object.fromEntries(entries.filter(([key]) => !declared.has(key))),
+  }
 }
 
 /**

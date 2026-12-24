@@ -30,6 +30,7 @@ import { STEP_SENT_BACK, sendBack } from '../engine/sendBack.js'
 import type { Sources } from '../engine/sources.js'
 import {
   DRAFT_EDITED,
+  draftValues,
   INSTANCE_STARTED,
   INSTANCE_SUBMITTED,
   resolveDraftEditIntent,
@@ -196,7 +197,16 @@ export function resolveClientOperation(
       const payload = isRecord(body.payload) ? body.payload : {}
       const instanceId = stringValue(payload.instanceId)
       const instance = instanceId === undefined ? undefined : instanceOf(log, instanceId)
-      const values = { ...instance?.values, ...(isRecord(payload.values) ? payload.values : {}) }
+      // A target reads what the submit records, never a draft value it drops.
+      const published =
+        instance === undefined ? undefined : publishedByHash(log, instance.definitionVersion)
+      const held =
+        published === undefined ? undefined : draftValues(published.definition, instance?.values)
+      const values = {
+        ...held?.data,
+        ...held?.drafted,
+        ...(isRecord(payload.values) ? payload.values : {}),
+      }
       const resolver = context.resolver(instance?.starter, values)
       const owner = instance === undefined ? actor : (flowOwner(log, instance.flow) ?? actor)
       const operation = resolveSubmitIntent(
@@ -224,7 +234,9 @@ export function resolveClientOperation(
       const payload = isRecord(body.payload) ? body.payload : {}
       const instanceId = stringValue(payload.instanceId)
       const instance = instanceId === undefined ? undefined : instanceOf(log, instanceId)
-      const resolver = context.resolver(instance?.starter, instance?.values ?? {})
+      // The next step may target a person this completion names (AS-1, FM-7).
+      const values = { ...instance?.values, ...(isRecord(payload.values) ? payload.values : {}) }
+      const resolver = context.resolver(instance?.starter, values)
       const owner = instance === undefined ? actor : (flowOwner(log, instance.flow) ?? actor)
       const operation = resolveCompletion(
         log,
