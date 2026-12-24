@@ -101,3 +101,15 @@ test('#266 the API page lists every operation of the OpenAPI document', () => {
     expect(api, `${operation} is listed`).toContain(operation)
   }
 })
+
+test.fails('#300 every repository link of the site names a file that exists', () => {
+  const repository = 'https://github.com/4esv/coforms'
+  for (const page of pages) {
+    const html = readFileSync(join(out, page.path, 'index.html'), 'utf8')
+    for (const match of html.matchAll(/href="([^"#]+)(#[^"]*)?"/g)) {
+      const file = match[1].match(`^${repository}/(?:blob|tree)/main/(.*)$`)?.[1]
+      if (file === undefined) continue
+      expect(existsSync(join(REPO, file)), `${page.path} links to ${file}`).toBe(true)
+    }
+  }
+})
