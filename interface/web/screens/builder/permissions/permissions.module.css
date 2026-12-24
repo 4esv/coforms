@@ -116,6 +116,13 @@
   margin-inline-start: calc(-1 * var(--spacing-2));
 }
 
+/* The label of the open selector is hidden and must not make the row grow. */
+.cell[data-live] {
+  display: grid;
+  align-items: end;
+  block-size: var(--size-element-sm);
+}
+
 .cell[data-access="hidden"] {
   color: var(--color-text-secondary);
 }

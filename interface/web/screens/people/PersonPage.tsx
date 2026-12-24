@@ -439,7 +439,7 @@ function WorkTable(props: {
     {
       key: 'subject',
       label: 'Subject',
-      width: proportional(2, { minWidth: 160 }),
+      width: proportional(2, { minWidth: 120 }),
       cell: (row) => (
         <Link href={to.request(row.number)} color="inherit">
           <span className={css.cut} title={row.subject}>
@@ -451,13 +451,13 @@ function WorkTable(props: {
     {
       key: 'step',
       label: 'Step',
-      width: proportional(1.1, { minWidth: 120 }),
+      width: proportional(1.2, { minWidth: 110 }),
       cell: (row) => (row.currentStep === undefined ? <None /> : humanize(row.currentStep)),
     },
     {
       key: 'holds',
       label: 'Claimed',
-      width: proportional(1, { minWidth: 140 }),
+      width: pixel(96),
       cell: holds,
     },
     { key: 'due', label: 'Due', width: pixel(168), cell: (row) => <Due at={row.dueAt} /> },
