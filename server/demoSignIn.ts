@@ -35,6 +35,17 @@ export type SignInOptions = {
   readonly people?: readonly SignInPerson[]
 }
 
+/** The demo organization names itself where its people are; a demo without them has no name. */
+export function nameByPeople(people: readonly SignInPerson[]): string {
+  return people.some((person) => person.does !== undefined) ? ORGANIZATION : ''
+}
+
+/** The name of the organization that a session shows: the configured one, or that of the demo. */
+export async function organizationName(config: Config): Promise<string> {
+  if (config.organization !== '' || !isDemo(config)) return config.organization
+  return nameByPeople(signInPeople(await listDirectoryUsers(config)))
+}
+
 /** What the routes of the server lend to this one. */
 type Lent = {
   readonly session: (c: Context) => Promise<SessionRow | undefined>
@@ -180,11 +191,9 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
       return c.json({ provider: 'demo', organization, needsKey: true } satisfies SignInOptions)
     }
     const people = signInPeople(await listDirectoryUsers(config))
-    // The demo organization names itself where its people are.
-    const seeded = people.some((person) => person.does !== undefined)
     return c.json({
       provider: 'demo',
-      organization: organization || (seeded ? ORGANIZATION : ''),
+      organization: organization || nameByPeople(people),
       people,
     } satisfies SignInOptions)
   })

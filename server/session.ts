@@ -8,7 +8,7 @@ import { authorize, type Grant } from '../engine/authorize.js'
 import type { Config } from './config.js'
 import { readConnectors } from './connectors.js'
 import { clearedSeedIds, type Principal, readInboxRows } from './db.js'
-import { ORGANIZATION } from './demo/people.js'
+import { organizationName } from './demoSignIn.js'
 import { isDemo } from './directory.js'
 import { FILE_EXTENSIONS, FILE_TYPES, maxFileBytes } from './files.js'
 import { countUnread } from './notifications.js'
@@ -46,7 +46,7 @@ export async function sessionExtras(
   principal: Principal,
   grants: readonly Grant[]
 ) {
-  const [mine, available, returned, cleared, unread, connectors] = await Promise.all([
+  const [mine, available, returned, cleared, unread, connectors, organization] = await Promise.all([
     readInboxRows(pool, 'my', principal.id),
     readInboxRows(pool, 'available', principal.id),
     // A request that came back is a draft of its starter again (ADR 0014).
@@ -58,9 +58,10 @@ export async function sessionExtras(
     clearedSeedIds(pool, 'instance'),
     countUnread(pool, principal),
     readConnectors(pool),
+    organizationName(config),
   ])
   return {
-    organization: config.organization || (isDemo(config) ? ORGANIZATION : ''),
+    organization,
     role: roleLabel(grants),
     inbox: [
       ...[...mine, ...available].map((row) => row.instanceId),

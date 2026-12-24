@@ -18,6 +18,8 @@ deploy/demo.sh <command>
       --network <name>         also join the Docker network of a proxy in a container
       --reset <when>           start again every day, as 'daily 04:00 UTC', or 'off'
       --empty                  begin with an administrator and no example data
+      --name <organization>    the name that pages, emails and prints show
+      --time-zone <zone>       the zone of emails and prints, as Europe/Oslo
       --image <name>           use this image and build none
   update            build the image of this checkout, back up, and start it
   status            the address, the state, the memory and the disk
@@ -99,10 +101,10 @@ start() {
 address() { setting COFORMS_PUBLIC_URL; }
 
 up() {
-  url='' port='' network='' reset='' empty='' image=''
+  url='' port='' network='' reset='' empty='' image='' name='' zone=''
   while [ $# -gt 0 ]; do
     case $1 in
-      --url | --port | --network | --reset | --image)
+      --url | --port | --network | --reset | --image | --name | --time-zone)
         [ $# -gt 1 ] || fail "$1 needs a value"
         case $1 in
           --url) url=${2%/} ;;
@@ -110,6 +112,8 @@ up() {
           --network) network=$2 ;;
           --reset) reset=$2 ;;
           --image) image=$2 ;;
+          --name) name=$2 ;;
+          --time-zone) zone=$2 ;;
         esac
         shift 2
         ;;
@@ -147,11 +151,18 @@ up() {
     keep COFORMS_DEMO_KEY "$new"
     keep COFORMS_HTTP_PORT "${port:-8080}"
     keep COFORMS_SERVER_IMAGE coforms:demo
-    [ -z "$empty" ] || keep COFORMS_DEMO_PREPARE --empty
+    # Without the university, its name and its time zone go too.
+    if [ -n "$empty" ]; then
+      keep COFORMS_DEMO_PREPARE --empty
+      keep COFORMS_ORGANIZATION ''
+      keep COFORMS_TIME_ZONE UTC
+    fi
   fi
   [ -z "$url" ] || keep COFORMS_PUBLIC_URL "$url"
   [ -z "$port" ] || keep COFORMS_HTTP_PORT "$port"
   [ -z "$network" ] || keep COFORMS_PROXY_NETWORK "$network"
+  [ -z "$name" ] || keep COFORMS_ORGANIZATION "$name"
+  [ -z "$zone" ] || keep COFORMS_TIME_ZONE "$zone"
   [ -z "$reset" ] || keep COFORMS_DEMO_RESET "$([ "$reset" = off ] || echo "$reset")"
   if [ -n "$image" ]; then
     keep COFORMS_SERVER_IMAGE "$image"
