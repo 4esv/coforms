@@ -2,11 +2,13 @@
 // worker_threads, and the built interface runs in two jsdom windows, one for
 // each person, joined by the message protocol that the page uses.
 //
-//   node tools/preview/prove.mjs <built folder> <folder with jsdom installed>
+//   node tools/preview/prove.mjs <built folder> <folder with jsdom and fake-indexeddb installed>
 //
 // It signs in two people, builds and publishes a flow, starts it, approves it
 // as the other person and reads the tracker, and it checks that a change of one
-// side reaches the other side's open page over the realtime channel.
+// side reaches the other side's open page over the realtime channel. A second
+// request goes back to its starter. Then a new worker opens what the first one
+// saved, as a reload does, and one of a build with another schema refuses it.
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -23,37 +25,62 @@ const file = (name) => {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
 }
 
-const worker = new Worker(join(here, 'node-worker.mjs'), {
-  workerData: { script: join(site, 'server.js') },
-  stdout: true,
-  stderr: true,
-})
-worker.on('error', (error) => {
-  console.error('the worker failed', error)
-  process.exit(1)
-})
-// The server prints the reason of a 500 as an error; its routine lines are left out.
-worker.stderr.on('data', (chunk) => {
-  if (!String(chunk).startsWith('coforms worker: sent')) process.stderr.write(chunk)
-})
 const mails = []
 const began = Date.now()
-const ready = new Promise((resolve, reject) => {
+const at = began
+let worker
+let heard = []
+
+/** Wait for a message of the worker that is not read yet. */
+async function hear(check) {
+  for (const end = Date.now() + 20_000; Date.now() < end; ) {
+    const found = heard.findIndex(check)
+    if (found >= 0) return heard.splice(0, found + 1).at(-1)
+    await new Promise((again) => setTimeout(again, 20))
+  }
+  throw new Error('the worker did not answer')
+}
+
+/** Start the server on what an earlier one left in the storage. */
+async function serve(held, boot = {}) {
+  await worker?.terminate()
+  heard = []
+  worker = new Worker(join(here, 'node-worker.mjs'), {
+    workerData: {
+      script: join(site, 'server.js'),
+      storage: { from: join(jsdomRoot, 'package.json'), held },
+    },
+    stdout: true,
+    stderr: true,
+  })
+  worker.on('error', (error) => {
+    console.error('the worker failed', error)
+    process.exit(1)
+  })
+  // The server prints the reason of a 500 as an error; its routine lines are left out.
+  worker.stderr.on('data', (chunk) => {
+    if (!String(chunk).startsWith('coforms worker: sent')) process.stderr.write(chunk)
+  })
   worker.on('message', (message) => {
-    if (message.type === 'ready') resolve(message)
-    if (message.type === 'failed') reject(new Error(message.error))
+    heard.push(message)
     if (message.type === 'mail') mails.push(message.message)
   })
-})
-worker.postMessage({ message: { type: 'boot', build: 'proof', control: '', at: Date.now() } })
-for (const [name, from] of Object.entries({
-  postgres: 'postgres.wasm',
-  data: 'postgres-files.wasm',
-  snapshot: 'database.wasm',
-})) {
-  worker.postMessage({ message: { type: 'part', name, bytes: file(from) } })
+  worker.postMessage({
+    message: { type: 'boot', build: 'proof', control: 'proof', at, ...boot },
+  })
+  for (const [name, from] of Object.entries({
+    postgres: 'postgres.wasm',
+    data: 'postgres-files.wasm',
+    snapshot: 'database.wasm',
+  })) {
+    worker.postMessage({ message: { type: 'part', name, bytes: file(from) } })
+  }
+  const answer = await hear((each) => ['ready', 'failed', 'unusable'].includes(each.type))
+  if (answer.type === 'failed') throw new Error(answer.error)
+  return answer
 }
-const { people } = await ready
+
+const { people } = await serve()
 const say = (text) => console.log(`${String(Date.now() - began).padStart(6)} ms  ${text}`)
 say(`the server is ready with ${people.length} people`)
 
@@ -275,9 +302,80 @@ async function prove() {
   assert.ok(pdf.body.startsWith('%PDF-'))
   await until(watcher, 'no mail', () => mails.some((mail) => mail.text.includes(instanceId)))
   say(`the PDF renders, and ${mails.length} messages are in the Mail tab`)
+
+  // A second request goes back to its starter, with the reason.
+  const returned = crypto.randomUUID()
+  await builder.act('instance.started@1', {
+    flow: slug,
+    instanceId: returned,
+    values: { reason: 'Later' },
+  })
+  await builder.act('instance.submitted@1', { instanceId: returned, version: 0, values: {} })
+  const refuser = await open('right', approver.id, `/?flow=${slug}&instance=${returned}`)
+  await press(refuser, /^(claim|take)/i)
+  await press(refuser, /^send back/i)
+  const reason = await until(refuser, 'nothing asks for the reason', (page) =>
+    page.querySelector('[data-send-back-comment]')
+  )
+  reason.value = 'Name the week, please.'
+  refuser.window.document.querySelector('[data-send-back]').click()
+  const stands = async (reader, id) => {
+    const { status } = await reader.ok('GET', `/api/v1/instances/${id}`)
+    return `${status.state} at ${status.currentStep ?? 'the end'}`
+  }
+  for (const end = Date.now() + 5_000; !/request/.test(await stands(builder, returned)); ) {
+    assert.ok(Date.now() < end, `it did not go back: ${await stands(builder, returned)}`)
+    await new Promise((again) => setTimeout(again, 50))
+  }
+  say(`a request went back to its starter: ${await stands(builder, returned)}`)
+
+  await proveSaved(builder, owner, [instanceId, returned], stands)
 }
 
-export { client, mails, open, people, say, until, worker }
+/** Close the page and open it again: the work is there, and its clock did not move. */
+async function proveSaved(builder, owner, instances, stands) {
+  const states = await Promise.all(instances.map((id) => stands(builder, id)))
+  const page = { screens: [{ person: owner.id, url: '/?forms=1' }] }
+  heard = []
+  worker.postMessage({ message: { type: 'clock', ahead: 86_400_000 } })
+  worker.postMessage({ message: { type: 'keep', page, now: true } })
+  await hear((each) => each.type === 'keeping' && each.state === 'saved')
+  worker.postMessage({ message: { type: 'storage' } })
+  const { held } = await hear((each) => each.type === 'storage')
+  const bytes = held.pages.reduce((sum, [, page]) => sum + page.length, 0)
+  say(
+    `the storage holds ${held.pages.length} pages, ${(bytes / 1e6).toFixed(1)} MB, and the snapshot`
+  )
+
+  const ready = await serve(held, { build: 'a later build' })
+  assert.equal(ready.type, 'ready')
+  assert.deepEqual(ready.saved, { build: 'proof', page })
+  assert.ok(Math.abs(ready.ahead - 86_400_000) < 60_000, `the clock is ${ready.ahead} ms ahead`)
+  const reader = await client('after', owner.id)
+  assert.deepEqual(await Promise.all(instances.map((id) => stands(reader, id))), states)
+  await reader
+    .ok('PUT', '/api/v1/flows/proof-of-the-page/draft', {
+      ...(await reader.ok('GET', '/api/v1/flows/proof-of-the-page/draft').then((draft) => ({
+        version: draft.version,
+        baseHash: draft.draftHash,
+        definition: { ...draft.definition, description: 'After the reload' },
+      }))),
+    })
+    .catch((error) => assert.ok(!/50\d/.test(error.message), error.message))
+  say('a new worker opened the saved demo, and every request stands where it stood')
+
+  // A build whose migration has another text must not run on this schema.
+  const other = structuredClone(held)
+  const record = other.meta.find(([key]) => key === 'record')[1]
+  record.migrations = { ...record.migrations, '0099_other.sql': 'x' }
+  const refused = await serve(other)
+  assert.equal(refused.type, 'unusable')
+  const fresh = await serve(other, { fresh: true })
+  assert.equal(fresh.saved, undefined)
+  say(`a build that cannot open it says so (${refused.reason}) and starts over`)
+}
+
+export { client, mails, open, people, say, serve, until }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await prove()

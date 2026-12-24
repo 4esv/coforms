@@ -14,3 +14,15 @@
     font-size: 16px !important;
   }
 }
+
+/* The page around this frame slides between two screens (frame.ts). */
+html {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* A screen beside the edge of another one is narrower than any phone. */
+@media (max-width: 370px) {
+  .app-nav a {
+    font-size: 10px;
+  }
+}

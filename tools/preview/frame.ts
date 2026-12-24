@@ -28,6 +28,8 @@ export type FromFrame =
   | { readonly type: 'signed-out'; readonly returnTo: string }
   /** Somebody else changed what this device shows. */
   | { readonly type: 'changed' }
+  /** A finger moved across this device: the visitor wants the screen on that side. */
+  | { readonly type: 'swipe'; readonly to: 'left' | 'right' }
   | { readonly type: 'file'; readonly name: string; readonly bytes: ArrayBuffer }
 
 const page = window
@@ -259,6 +261,47 @@ export function followLinks(): void {
   page.addEventListener('pagehide', () => {
     for (const socket of [...sockets.values()]) socket.close()
   })
+}
+
+/** How far a finger goes across a device before that means the other screen. */
+const SWIPE_PX = 56
+
+/**
+ * Tell the page of a finger that moves across this device. A phone does not
+ * pass a sideways pan of a frame on to the page around it, so frame.css leaves
+ * those to this function. A part that scrolls sideways, such as the board,
+ * keeps its own.
+ */
+export function followSwipes(): void {
+  let from: Touch | undefined
+  const scrolls = (target: EventTarget | null): boolean => {
+    for (let at = target instanceof Element ? target : null; at; at = at.parentElement) {
+      if (at.matches('input[type="range"], canvas, [draggable="true"]')) return true
+      if (at.scrollWidth <= at.clientWidth || at === document.documentElement) continue
+      if (/auto|scroll/.test(getComputedStyle(at).overflowX)) return true
+    }
+    return false
+  }
+  page.addEventListener(
+    'touchstart',
+    (event) => {
+      from = event.touches.length === 1 && !scrolls(event.target) ? event.touches[0] : undefined
+    },
+    { passive: true }
+  )
+  page.addEventListener(
+    'touchend',
+    (event) => {
+      if (from === undefined || event.changedTouches.length === 0) return
+      const across = event.changedTouches[0].clientX - from.clientX
+      const down = event.changedTouches[0].clientY - from.clientY
+      from = undefined
+      if (Math.abs(across) < SWIPE_PX || Math.abs(across) < 2 * Math.abs(down)) return
+      if (getSelection()?.isCollapsed === false) return
+      tell({ type: 'swipe', to: across < 0 ? 'right' : 'left' })
+    },
+    { passive: true }
+  )
 }
 
 const device = { onLine: true, language: page.navigator.language, userAgent: 'CoForms preview' }

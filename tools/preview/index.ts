@@ -80,7 +80,7 @@ let started = false
 
 const narrow = matchMedia('(max-width: 899px)')
 
-const stage = h('main', { class: 'stage' })
+const stage = h('div', { class: 'stage' })
 const mailbox = h('section', { class: 'mailbox', hidden: true, aria: { label: 'Mail' } })
 const day = h('span', { class: 'state-day' })
 const kept = h('span', { class: 'state-kept', role: 'status' })
@@ -583,6 +583,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     setPerson(device, message.id)
     loading.done()
   } else if (message.type === 'changed') mark(device)
+  else if (message.type === 'swipe') bringForward(message.to)
   else if (message.type === 'signed-out') choose(device, message.returnTo)
   else if (message.type === 'file') void showFile(message.name, message.bytes)
 })

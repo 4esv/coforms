@@ -2,7 +2,14 @@
 // port, an address and perhaps a person to be; then the interface starts as it
 // does from interface/app/index.html.
 
-import { connect, type FromFrame, followLinks, type Start, fetch as send } from './frame.js'
+import {
+  connect,
+  type FromFrame,
+  followLinks,
+  followSwipes,
+  type Start,
+  fetch as send,
+} from './frame.js'
 
 addEventListener('message', async (event: MessageEvent<Start | { type: 'back' }>) => {
   if (event.source !== parent) return
@@ -15,6 +22,7 @@ addEventListener('message', async (event: MessageEvent<Start | { type: 'back' }>
   if (message.type !== 'start') return
   connect(message, event.ports[0])
   followLinks()
+  followSwipes()
   if (message.principal !== undefined) await become(message.principal)
   // @ts-expect-error: the build answers this module with the script of index.html
   await import('virtual:interface')

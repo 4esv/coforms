@@ -313,6 +313,7 @@ body {
   font-size: 16px;
   font-weight: 600;
   color: inherit;
+  text-overflow: ellipsis;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -442,6 +443,7 @@ body {
 
 .loading progress {
   width: 100%;
+  margin-bottom: 20px;
   height: 6px;
   accent-color: var(--action);
 }
