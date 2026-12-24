@@ -1,0 +1,33 @@
+seed demo --profile organization --config /tmp/c.toml -> 0  http://localhost:8090/?flow=exhibit-proposal
+  Purchase over 250 http://localhost:8090/?flow=purchase-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 50 (19 open, 26 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+server: (node:3742) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+console null http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console null http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[{"slug":"travel-request","title":"Travel request","draftVersion":3,"publishedVersion":2,"updatedAt":1796071320000},{"slug":"room-booking","title":"Room booking","draftVersion":2,"publishedVersion":1,"updatedAt":1794238474000},{"slug":"incident-report","title":"Incident report","draftVersion":2,"publishedVersion":1,"updatedAt":1794238200200},{"slug":"purchase-over-250","title":"Purchase over 250","draftVersion":2,"publishedVersion":1,"updatedAt":1794237721000},{"slug":"exhibit-proposal","title":"Exhibit proposal","draftVersion":2,"publishedVersion":1,"updatedAt":1794237259600},{"slug":"equipment-loan","title":"Equipment loan","draftVersion":2,"publishedVersion":1,"updatedAt":1794236637400},{"slug":"leave-request","title":"Leave request","draftVersion":2,"publishedVersion":1,"updatedAt":1794236179800}]
+23 rows; {"id":"1ae97e20-ba37-4f97-b1fe-dfa37ede1e47","number":"1AE97E","state":"waiting","currentStep":"manager","stepIndex":2,"stepCount":3,"steps":[{"key":"request","state":"completed"},{"key":"manager","state":"unopened"},{"key":"finance","state":"not-reached"}],"unroutable":false,"submittedAt":1797265749119,"stepSince":1797265749119,"dueAt":1797697749119,"overdue":true,"revisions":0,"flowSlug":"travel-request","flowTitle":"Travel request","version":2,"starter":{"id":"c0206996-b5d3-43f5-82cf-e19baaa3a99b","displayName":"Arjun Pillai"},"assignees":[{"id":"2e4ebbec-ccdd-418a-b52e-3813736f4612","displayName":"Owen Trask"},{"id":"2f950b63-afe7-4b61-a8d5-70f953d90328","displayName":"Dilys Morgan"}],"a
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Rosalind Pike http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Rosalind Pike: 18 rows, 3 open {"id":"991ffa86-d9c2-4bd5-b833-5a79e998512a","number":"991FFA","state":"waiting","currentStep":"director","stepIndex":4,"stepCount":4,"steps":[{"key":"request","state":"completed"},{"key":"manager","state":"completed"},{"key":"finance","state":"completed"},{"key":"director","state":"unopened"}],"unr
+console Rosalind Pike http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Rosalind Pike: 18 rows, 3 open {"id":"991ffa86-d9c2-4bd5-b833-5a79e998512a","number":"991FFA","state":"waiting","currentStep":"director","stepIndex":4,"stepCount":4,"steps":[{"key":"request","state":"completed"},{"key":"manager","state":"completed"},{"key":"finance","state":"completed"},{"key":"director","state":"unopened"}],"unr
+console Hana Watabe http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Hana Watabe: 10 rows, 2 open {"id":"d14fd6de-c34a-4bbe-8532-4cec2b9d2def","number":"D14FD6","state":"waiting","currentStep":"committee","stepIndex":5,"stepCount":5,"steps":[{"key":"proposal","state":"completed"},{"key":"curator","state":"completed"},{"key":"safety","state":"skipped"},{"key":"costing","state":"completed"},{"key"
+console Hana Watabe http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Hana Watabe: 10 rows, 2 open {"id":"d14fd6de-c34a-4bbe-8532-4cec2b9d2def","number":"D14FD6","state":"waiting","currentStep":"committee","stepIndex":5,"stepCount":5,"steps":[{"key":"proposal","state":"completed"},{"key":"curator","state":"completed"},{"key":"safety","state":"skipped"},{"key":"costing","state":"completed"},{"key"
+console Marcus Adeyemi http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Marcus Adeyemi: 14 rows, 2 open {"id":"d14fd6de-c34a-4bbe-8532-4cec2b9d2def","number":"D14FD6","state":"waiting","currentStep":"committee","stepIndex":5,"stepCount":5,"steps":[{"key":"proposal","state":"completed"},{"key":"curator","state":"completed"},{"key":"safety","state":"skipped"},{"key":"costing","state":"completed"},{"key"
+console Marcus Adeyemi http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Marcus Adeyemi: 14 rows, 2 open {"id":"d14fd6de-c34a-4bbe-8532-4cec2b9d2def","number":"D14FD6","state":"waiting","currentStep":"committee","stepIndex":5,"stepCount":5,"steps":[{"key":"proposal","state":"completed"},{"key":"curator","state":"completed"},{"key":"safety","state":"skipped"},{"key":"costing","state":"completed"},{"key"
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+edition phone ready 3933
+edition desk ready 3945
+done
