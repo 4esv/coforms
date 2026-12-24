@@ -59,7 +59,7 @@ import {
 import { STEP_TAKEN_OVER } from '../engine/takeover.js'
 import { TEAM_CHANGE_TYPE, teamMembership } from '../engine/teams.js'
 import { trackerOf } from '../engine/tracker.js'
-import { EVENT_UNDONE, TASK_REASSIGNED, TASK_RELEASED } from '../engine/undo.js'
+import { EVENT_UNDONE, type SentMail, TASK_REASSIGNED, TASK_RELEASED } from '../engine/undo.js'
 import { DRAFT_REBOUND } from '../engine/version.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from '../engine/withdraw.js'
 import { newCsrfToken, newOperationId, newStateId } from './ids.js'
@@ -2402,6 +2402,13 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
     const undone = await client.query<{ type: string }>('select type from events where seq = $1', [
       event.payload.eventId,
     ])
+    // An email that has not gone out would tell people what is no longer true
+    // (A2, S16). A connector call that has not run is left out by the worker.
+    await client.query(
+      `update outbox set status = 'suppressed'
+       where seq = $1 and status in ('queued', 'failed') and effect not like 'connector:%'`,
+      [event.payload.eventId]
+    )
     if (typeof instanceId === 'string' && undone.rows[0]?.type !== STEP_DECIDED) {
       await reprojectInstance(client, instanceId, event)
     }
@@ -3424,6 +3431,17 @@ export async function readInstanceMail(
     [instanceId, restricted]
   )
   return result.rows.map((row) => mailRowOf(row))
+}
+
+/** The emails of one event that went out, or are on their way (A2, SE-1). */
+export async function readSentMail(pool: Pool, seq: number): Promise<readonly SentMail[]> {
+  const result = await pool.query<SentMail>(
+    `select effect as operation, payload->>'to' as to from outbox
+     where seq = $1 and status in ('sending', 'sent') and effect not like 'connector:%'
+       and payload->>'to' is not null`,
+    [seq]
+  )
+  return result.rows
 }
 
 /** Whether a message carries a comment for the people who decide only (VT-8, I8). */

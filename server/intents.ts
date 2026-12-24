@@ -55,7 +55,13 @@ import {
   TEAM_CHANGE_TYPE,
   teamsOf,
 } from '../engine/teams.js'
-import { EVENT_UNDONE, TASK_REASSIGNED, TASK_RELEASED, undoAction } from '../engine/undo.js'
+import {
+  EVENT_UNDONE,
+  type SentMail,
+  TASK_REASSIGNED,
+  TASK_RELEASED,
+  undoAction,
+} from '../engine/undo.js'
 import {
   cancel,
   INSTANCE_CANCELLED,
@@ -106,6 +112,8 @@ export type IntentContext = {
   readonly defaultUndoHours?: number
   /** What the connector reads of the intent's form answered (FM-6). */
   readonly sources?: Sources
+  /** The emails of the event that an undo names which went out (A2, SE-1). */
+  readonly sentMail?: readonly SentMail[]
 }
 
 /** The operation the engine decided, or the refusal with the HTTP status the server answers. */
@@ -866,6 +874,7 @@ function undoActionOperation(context: IntentContext, body: Record<string, unknow
       grants,
       now: context.now(),
       undoPeriod,
+      sent: context.sentMail,
     },
     { clock: () => body.at as number, ids: () => body.id as string }
   )

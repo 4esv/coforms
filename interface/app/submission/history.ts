@@ -19,7 +19,7 @@ const TIMER_FIRED = 'timer.fired@1'
 /** The mail states that need better words than their own (SE-1). */
 const MAIL_WORDS: Readonly<Record<string, string>> = {
   pending: 'Waiting to go out',
-  suppressed: 'Not sent: this record is a demo',
+  suppressed: 'Not sent: it was undone, or this record is a demo',
 }
 
 const wide = (): boolean => globalThis.matchMedia?.('(min-width: 900px)').matches ?? true

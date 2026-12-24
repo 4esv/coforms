@@ -78,7 +78,12 @@ export type UndoOptions = {
    * of the undone event already occurred.
    */
   readonly calls?: readonly ConnectorCall[]
+  /** The emails of the event that went out (A2, SE-1); the outbox knows them, the log does not. */
+  readonly sent?: readonly SentMail[]
 }
+
+/** One email that went out: the connector operation and the person it reached. */
+export type SentMail = { readonly operation: string; readonly to: ActorId }
 
 /**
  * One side effect of an undone event that already occurred (S16, A2). It is
@@ -145,7 +150,7 @@ export function undo(
   if (final !== undefined) {
     return { accepted: false, reason: `event ${eventId}: ${final}` }
   }
-  const alreadySent = alreadySentEffects(event, options.calls ?? [])
+  const alreadySent = alreadySentEffects(event, options.calls ?? [], options.sent ?? [])
   const notified = recipients(alreadySent)
   const outbox = notified.map((to) => notification(to, eventId, options.actor, reason))
   // The compensating event names the instance the undone event acted on, so
@@ -321,6 +326,8 @@ export type UndoActionContext = {
   readonly now: number
   /** The undo period of the flow in milliseconds (WF-5). */
   readonly undoPeriod: number
+  /** The emails of the event that already went out (A2). */
+  readonly sent?: readonly SentMail[]
 }
 
 /** The result of an undo of an action: the undo result and the HTTP status of a refusal. */
@@ -413,6 +420,7 @@ export function undoAction(
   const result = undo(eventId, reason, context.log, deps, {
     actor,
     calls: instance.connectorCalls,
+    sent: context.sent,
   })
   return result.accepted ? result : { ...result, status: 409 }
 }
@@ -454,18 +462,22 @@ export function notifiedBy(log: Log, eventId: number): readonly ActorId[] {
 /**
  * The side effects of one event that already occurred (S16, A2, I13): the
  * outbox entries of the event whose connector operation a recorded call
- * already ran with the sent outcome. The engine marks them, so the log states
- * that the undo did not reverse them.
+ * already ran with the sent outcome, and the emails that reached their person.
+ * The engine marks them, so the log states that the undo did not reverse them.
  */
 function alreadySentEffects(
   event: Event,
-  calls: readonly ConnectorCall[]
+  calls: readonly ConnectorCall[],
+  mail: readonly SentMail[]
 ): readonly AlreadySentEffect[] {
   const sent = calls.filter((call) => call.outcome === SENT_OUTCOME)
   const marked: AlreadySentEffect[] = []
   for (const entry of outboxOfEvent(event)) {
-    if (!sent.some((call) => call.operation === entry.operation)) continue
     const to = recipient(entry)
+    const went =
+      sent.some((call) => call.operation === entry.operation) ||
+      mail.some((one) => one.operation === entry.operation && one.to === to)
+    if (!went) continue
     marked.push({
       operation: entry.operation,
       target: entry.target,

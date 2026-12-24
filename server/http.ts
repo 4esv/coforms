@@ -95,6 +95,7 @@ import {
   timeline,
   timelineFor,
 } from '../engine/timeline.js'
+import { EVENT_UNDONE } from '../engine/undo.js'
 import { rebindDraft } from '../engine/version.js'
 import {
   type BoardReader,
@@ -143,6 +144,7 @@ import {
   readLog,
   readLogOf,
   readNewestVersion,
+  readSentMail,
   readTeamMembers,
   readUnroutableRows,
   requeueMail,
@@ -1824,6 +1826,8 @@ async function serveOperation(
   })
   const person = COMMENT_TYPES.has(String(body.type)) ? await personSource(pool, log) : undefined
   const payload = isRecord(body.payload) ? body.payload : {}
+  const undoes = body.type === EVENT_UNDONE ? Number(payload.eventId) : Number.NaN
+  const sentMail = Number.isSafeInteger(undoes) ? await readSentMail(pool, undoes) : []
   const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
   // The append lands only on the state the engine decided on (I5, ADR 0017).
   // When another action on the instance landed first, the engine decides
@@ -1838,6 +1842,7 @@ async function serveOperation(
     const resolved = resolveClientOperation(
       {
         sources,
+        sentMail,
         log,
         principal: auth.principal,
         grants: grantsFor(log, auth.principal),

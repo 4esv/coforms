@@ -3313,8 +3313,9 @@ components:
           type: string
           enum: [queued, sending, sent, failed, suppressed]
           description: >-
-            The delivery status the worker recorded (SE-1). `suppressed` is a
-            message of a demo history, which the worker never sends (DE-4).
+            The delivery status the worker recorded (SE-1). The worker never
+            sends a `suppressed` message: its action was undone before it went
+            out (S16), or it belongs to a demo history (DE-4).
         attempts:
           type: integer
           description: How many deliveries the worker attempted.
