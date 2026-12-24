@@ -45,7 +45,7 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       chairs('Lamps for the reading room'),
     ]
     await filePurchase(journey, monica, first)
-    await filePurchase(journey, monica, second)
+    const number = await filePurchase(journey, monica, second)
 
     const diane = await enter('Diane Kaplan', PHONE)
     const { page } = diane
@@ -110,7 +110,7 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       diane,
       'learns that it stands',
       () => again(),
-      () => inbox.result.getByText(/approved/i).waitFor({ timeout: SHOWS })
+      () => inbox.result.getByText(`${number} approved`).waitFor({ timeout: SHOWS })
     )
 
     /* ---- Both are decided once ---- */
