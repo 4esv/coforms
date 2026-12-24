@@ -154,7 +154,7 @@ function Tools(props: {
       {props.phone ? <DropdownMenuDivider /> : null}
       <DropdownMenuItem
         label="Move the clock on one day"
-        description="Sends the email that is due by then"
+        description="Adds the reminders that are due by then"
         icon={AuditIcon}
         onClick={nextDay}
       />

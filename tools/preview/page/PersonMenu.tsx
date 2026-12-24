@@ -1,5 +1,5 @@
-// Whose eyes the product shows through: everybody of the university by what they
-// mostly do. The people whose work shows the most stand first in their group.
+// Whose eyes the product shows through: the people of the sign-in page by what they
+// do, and then everybody else of the university in the part that they mostly have.
 
 import { Avatar } from '@astryxdesign/core/Avatar'
 import {
@@ -17,9 +17,9 @@ import { type Pane, switchTo, useHost } from './host.js'
 import css from './page.module.css'
 
 const PARTS: readonly (readonly [Part, string])[] = [
-  ['requests', 'Requesters'],
-  ['approves', 'Approvers'],
-  ['administers', 'Administrators'],
+  ['requests', 'requesters'],
+  ['approves', 'approvers'],
+  ['administers', 'administrators'],
 ]
 
 export function PersonMenu({
@@ -38,6 +38,9 @@ export function PersonMenu({
   const found = people.filter((person) =>
     `${person.displayName} ${person.title ?? ''} ${person.does ?? ''}`.toLowerCase().includes(words)
   )
+  // The people of the sign-in page first, and whoever the page shows now when it is another one.
+  const main = found.filter((person) => person.does !== undefined || person.id === pane.person)
+  const more = found.filter((person) => !main.includes(person))
   const group = (title: string, list: readonly DemoPerson[]): ReactNode =>
     list.length === 0 ? null : (
       <DropdownMenuGroup key={title} title={title}>
@@ -51,7 +54,7 @@ export function PersonMenu({
               key={person.id}
               value={person.id}
               label={person.displayName}
-              description={person.title}
+              description={person.does ?? person.title}
               data-view-as={person.email}
             />
           ))}
@@ -103,10 +106,11 @@ export function PersonMenu({
           </button>
         )}
       >
+        {group('Main people', main)}
         {PARTS.map(([part, title]) =>
           group(
-            title,
-            found.filter((person) => person.part === part)
+            `More people: ${title}`,
+            more.filter((person) => person.part === part)
           )
         )}
         {found.length === 0 ? <DropdownMenuItem label="No match" isDisabled /> : null}

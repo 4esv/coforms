@@ -515,7 +515,8 @@ export async function switchTo(id: PaneId, person: string): Promise<void> {
   // Somebody else was chosen, or another page opened, while the server answered.
   if (state.panes.find((pane) => pane.id === id)?.frames.at(-1) !== before.frames.at(-1)) return
   viewAs(id, person, may ? url : '/')
-  if (may) return
+  // The page where one chooses a person is nobody's, so there is nothing to say about it.
+  if (may || url.startsWith('/sign-in')) return
   const name = state.people.find((each) => each.id === person)?.displayName
   notify(`${name} has no access to that page. This is their inbox.`)
 }
@@ -817,8 +818,8 @@ export function nextDay(): void {
   // The worker looks for due reminders every second.
   setTimeout(() => {
     const more = state.mails.length - sent
-    const mail = `${more} ${more === 1 ? 'email was' : 'emails were'} sent.`
-    notify(`The clock moved on one day. ${more === 0 ? 'No email was due.' : mail}`)
+    const mail = `${more} new ${more === 1 ? 'email' : 'emails'} in the outbox.`
+    notify(`The clock moved on one day. ${more === 0 ? 'No reminder was due.' : mail}`)
   }, 2_500)
 }
 
