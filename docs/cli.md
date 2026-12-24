@@ -99,9 +99,10 @@ coforms grant list flow:course-overload
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
 | `coforms task complete <id> --outcome <outcome> [--data <file>] [--comment <text>] [--to <step>]` | Completes it with an outcome; `--to` names the step a send back returns to. |
+| `coforms task decide <id> --outcome <outcome> [--comment <text>]` | Records your decision on a step that needs several people. Nobody claims it first. |
 | `coforms task takeover <id> --reason <text>` | Takes over a claimed task when the step allows it. |
 | `coforms task release <id> [--reason <text>]` | Releases it to the pool. |
-| `coforms task reassign <id> --to <principal> --reason <text>` | Reassigns it as a flow owner. |
+| `coforms task reassign <id> --to <principal> --reason <text> [--from <principal>]` | Reassigns it as a flow owner. On a step that needs several people, the person joins them, or replaces `--from`. |
 
 ## Undo and the log
 
