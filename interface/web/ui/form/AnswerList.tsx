@@ -54,6 +54,9 @@ export function answerSections(
   values: Values,
   action?: (key: string) => ReactNode
 ): readonly AnswerSection[] {
+  // The rows of a table are in the one currency that the form uses.
+  const currencies = new Set(state.fields.map((field) => field.currency).filter(Boolean))
+  const only = currencies.size === 1 ? [...currencies][0] : undefined
   return state.sections.map((section) => ({
     key: section.key,
     title: section.title,
@@ -64,7 +67,7 @@ export function answerSections(
         label: labelOf(field),
         control: field.control,
         value: values[field.key] ?? field.value,
-        currency: field.currency,
+        currency: field.currency ?? (field.control === 'repeating' ? only : undefined),
         titled:
           section.title !== '' && labelOf(field) === section.title && field.control === 'repeating',
       })),
