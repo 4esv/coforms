@@ -5399,16 +5399,21 @@ components:
           description: Those of them that are past their due time now.
     PerformanceFinding:
       type: object
-      description: The step with the longest typical wait or work. Absent when no step has a typical time.
-      required: [step, part, ms]
+      description: >-
+        The step with the longest wait or work in the middle of its passes.
+        Absent when no step has a typical time to compare with.
+      required: [step, part, passes]
       properties:
         step:
           type: string
         part:
           type: string
           enum: [waiting, working]
+        passes:
+          type: integer
         ms:
           type: integer
+          description: The typical time. Absent when the step has too few passes for one, so the finding is only a hint.
         ofMs:
           type: integer
           description: The typical time from sent to done, when most finished submissions passed the step.

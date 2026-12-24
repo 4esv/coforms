@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { createWriteStream, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import type { ReadableStream } from 'node:stream/web'
 import { isTsNode, tsNodeText } from '../engine/condition.js'
 import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
@@ -10,18 +13,23 @@ import {
   createFlow,
   deprovisionUser,
   dryRunFlow,
+  exportFlowUrl,
+  type FlowPerformance,
   listInstanceReaders,
   listInstances,
+  type PerformanceTimes,
   publishFlow,
   RequestRefused,
   readComments,
   readDraft,
   readFlow,
   readFlowGrants,
+  readFlowPerformance,
   readInbox,
   readInstanceTimeline,
   readLog,
   type Submission,
+  type SubmissionFilter,
 } from '../interface/client/client.js'
 import { type Args, flag, has, optionalFlag, report, required } from './args.js'
 import {
@@ -82,6 +90,9 @@ const USAGE = {
   flowDiff: 'flow diff <slug> --from <v|draft> --to <v|draft>',
   flowDryRun:
     'flow dry-run <slug> --data <file> [--version <v|draft>] [--as <principal>] [--advance <P1D|PT4H>]',
+  flowPerformance: 'flow performance <slug> [--from <day>] [--to <day>] [--version <v>]',
+  flowExport:
+    'flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]',
 } as const
 
 /** The canonical definition file suffix (DF-1). */
@@ -791,6 +802,54 @@ async function remoteSide(
   }
 }
 
+/** The published version that `--version` names, or undefined. */
+function versionFlag(args: Args): number | undefined {
+  const version = optionalFlag(args, '--version')
+  if (version === undefined) return undefined
+  if (!/^[1-9][0-9]*$/.test(version)) {
+    throw new Error(`flow: --version is a version number, not ${version}`)
+  }
+  return Number(version)
+}
+
+/** A length of time in the largest unit that fits: "2.4 days", "6 hours". */
+function spanText(ms: number): string {
+  if (ms < 90 * 60_000) return `${Math.round(ms / 60_000)} min`
+  if (ms < 48 * 3_600_000) return `${Math.round(ms / 3_600_000)} h`
+  return `${Math.round(ms / 8_640_000) / 10} days`
+}
+
+/** Some times in words; a few of them as they are (VT-9). */
+function timesText(times: PerformanceTimes): string {
+  if (times.medianMs === undefined || times.slowestTenthMs === undefined) {
+    return (times.values ?? []).map(spanText).join(', ') || 'none'
+  }
+  return `median ${spanText(times.medianMs)}, slowest tenth ${spanText(times.slowestTenthMs)}`
+}
+
+/** The performance of a flow as lines (VT-9): the totals, then each step. */
+function performanceText(read: FlowPerformance): string {
+  const day = (at: number): string => new Date(at).toISOString().slice(0, 10)
+  const { totals } = read
+  const lines = [
+    `${read.slug} from ${day(read.from)} to ${day(read.to - 1)}`,
+    `started ${totals.started}, finished ${totals.finished}, withdrawn ${totals.withdrawn}, cancelled ${totals.cancelled}, open now ${totals.open}`,
+    `sent to done: ${timesText(totals.endToEnd)}`,
+  ]
+  for (const step of read.steps) {
+    if (step.form && step.passes === 0) continue
+    const name = step.form ? `${step.key} (sent again)` : step.key
+    lines.push(
+      `${name}: ${step.passes} pass${step.passes === 1 ? '' : 'es'}; ${timesText(step.time)}; waiting ${timesText(step.waiting)}`,
+      `  sent back ${step.sentBack}, taken over ${step.takeovers}, late ${step.late}, open ${step.open}, overdue ${step.overdue}`
+    )
+    if (step.outcomes.length > 0) {
+      lines.push(`  ${step.outcomes.map((entry) => `${entry.outcome} ${entry.count}`).join(', ')}`)
+    }
+  }
+  return lines.join('\n')
+}
+
 /**
  * The `flow` commands that go to the server once signed in (S01, S03, DF-2,
  * DF-4, DF-6): pull writes the draft as the canonical file, push writes the
@@ -805,7 +864,7 @@ export async function runRemoteFlow(
   env: NodeJS.ProcessEnv,
   cwd: string
 ): Promise<number> {
-  await session(args, env)
+  const current = await session(args, env)
   if (action === 'pull') {
     const slug = required(name, USAGE.flowPull)
     const draft = await readDraft(slug)
@@ -899,6 +958,42 @@ export async function runRemoteFlow(
       )
     }
     report(json, { ok: true, ...result }, lines.join('\n'))
+    return 0
+  }
+  if (action === 'performance') {
+    const slug = required(name, USAGE.flowPerformance)
+    const read = await readFlowPerformance(
+      slug,
+      optionalFlag(args, '--from'),
+      optionalFlag(args, '--to'),
+      versionFlag(args)
+    )
+    report(json, { ok: true, ...read }, performanceText(read))
+    return 0
+  }
+  if (action === 'export') {
+    // The rows behind the performance (VT-9): the file is written as it comes.
+    const slug = required(name, USAGE.flowExport)
+    const out = flag(args, '--out', USAGE.flowExport)
+    const url = exportFlowUrl(
+      slug,
+      optionalFlag(args, '--from'),
+      optionalFlag(args, '--to'),
+      versionFlag(args),
+      undefined,
+      optionalFlag(args, '--state') as SubmissionFilter | undefined
+    )
+    const response = await fetch(url, {
+      headers: { authorization: `Bearer ${current.credential.accessToken}` },
+    })
+    if (!response.ok || response.body === null) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string }
+      throw new RequestRefused(response.status, body.error ?? response.statusText, [])
+    }
+    const path = resolve(cwd, out)
+    await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(path))
+    const bytes = statSync(path).size
+    report(json, { ok: true, slug, path: out, bytes }, `wrote ${out} (${bytes} bytes)`)
     return 0
   }
   if (action === 'diff') {
