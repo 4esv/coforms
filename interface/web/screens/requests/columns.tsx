@@ -125,7 +125,7 @@ const COLUMNS: readonly RequestColumn[] = [
     key: 'subject',
     label: 'Subject',
     width: proportional(1, { minWidth: 168 }),
-    wants: 300,
+    wants: 400,
     locked: true,
     sort: 'subject',
     cell: (row) => (

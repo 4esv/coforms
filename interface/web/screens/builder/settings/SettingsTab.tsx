@@ -1,6 +1,7 @@
 // The settings of the whole form. Each one saves by itself, like a field.
 
 import { Button } from '@astryxdesign/core/Button'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { MultiSelector } from '@astryxdesign/core/MultiSelector'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
@@ -187,7 +188,9 @@ export default function SettingsTab(): ReactNode {
           title="Advanced"
           note="The definition of the form as one document, for the command line, a repository or another server."
         >
-          <Code code={JSON.stringify(builder.definition, null, 2)} title={`${slug}.json`} />
+          <Collapsible trigger="Show the definition" defaultIsOpen={false}>
+            <Code code={JSON.stringify(builder.definition, null, 2)} title={`${slug}.json`} />
+          </Collapsible>
         </Group>
       </div>
     </div>

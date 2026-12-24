@@ -87,6 +87,10 @@
   font-weight: var(--font-weight-medium);
 }
 
+.who > :first-child {
+  flex: none;
+}
+
 .card a::after {
   content: "";
   position: absolute;

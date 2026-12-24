@@ -89,7 +89,7 @@ export function DeactivateDialog(props: {
     <ActionDialog
       open
       width={560}
-      title={`Deactivate ${name}?`}
+      title={`Deactivate ${name}`}
       onClose={props.onClose}
       action={{
         label: 'Deactivate',

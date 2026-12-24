@@ -71,7 +71,7 @@ export default function NotificationsPage(_: ScreenProps): ReactNode {
           label="Kind"
           isLabelHidden
           size="sm"
-          variant={filter.kind === '' ? 'ghost' : 'secondary'}
+          variant="secondary"
           value={filter.kind === '' ? null : filter.kind}
           placeholder="All kinds"
           hasClear

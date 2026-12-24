@@ -219,7 +219,7 @@ function RemoveRole(props: { readonly entry: Held; readonly onClose: () => void 
   return (
     <ActionDialog
       open
-      title={`Remove ${role} from ${name}?`}
+      title={`Remove ${role} from ${name}`}
       description={
         own
           ? 'You lose this access at once, and only another administrator can give it back.'

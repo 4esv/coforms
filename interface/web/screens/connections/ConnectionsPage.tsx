@@ -80,6 +80,7 @@ const COLUMNS: readonly DataColumn<Row>[] = [
     key: 'purpose',
     label: 'Purpose',
     width: proportional(1, { minWidth: 160 }),
+    wants: 480,
     cell: ({ connection }) => connection.purpose ?? <None label="Not written" />,
   },
   { key: 'type', label: 'Type', width: pixel(124), cell: ({ type }) => type },

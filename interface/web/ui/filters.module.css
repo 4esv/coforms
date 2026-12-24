@@ -6,11 +6,10 @@
   padding: var(--spacing-2) var(--gutter, var(--spacing-6));
 }
 
-/* What does not fit goes to a second line; what changes the table stays at the end of the first. */
+/* One line always. The text field gives way first; a chip keeps its words. */
 .chips {
   flex: 1;
   display: flex;
-  flex-wrap: wrap;
   gap: var(--spacing-2);
   min-inline-size: 0;
 }
@@ -22,7 +21,12 @@
 }
 
 .chips > * {
-  flex: none;
+  flex: 0 1 auto;
+}
+
+.chips > .search {
+  flex: 0 1000 240px;
+  min-inline-size: 132px;
 }
 
 /* A filter is a grey chip; one that is set is blue, as every selection is. */

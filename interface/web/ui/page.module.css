@@ -206,6 +206,11 @@
 
   .tabs :global(.astryx-tab) {
     min-block-size: 44px;
-    padding-inline: var(--spacing-2);
+    padding-inline: var(--spacing-1-5);
+  }
+
+  .firstLine,
+  .titleLine:first-child {
+    min-block-size: 44px;
   }
 }
