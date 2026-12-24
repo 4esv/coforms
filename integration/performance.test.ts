@@ -88,7 +88,8 @@ afterAll(async () => {
 })
 
 test('VT-9 the owner of a form reads where the time goes', async () => {
-  const whole = await performance('Robert Lindqvist')
+  const since = new Date(Date.now() - 210 * 86_400_000).toISOString().slice(0, 10)
+  const whole = await performance('Robert Lindqvist', `?from=${since}`)
   expect(whole.partial).toBe(false)
   expect(whole.finding, 'the six months say something').toMatchObject({
     step: 'cost_review',
@@ -110,7 +111,9 @@ test('VT-9 the owner of a form reads where the time goes', async () => {
   )
   // The versions share the submissions out.
   const versions = await Promise.all(
-    whole.versions.map((entry) => performance('Robert Lindqvist', `?version=${entry.version}`))
+    whole.versions.map((entry) =>
+      performance('Robert Lindqvist', `?from=${since}&version=${entry.version}`)
+    )
   )
   expect(versions.length).toBe(2)
   expect(versions.reduce((total, read) => total + read.totals.started, 0)).toBe(

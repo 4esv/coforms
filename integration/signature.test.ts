@@ -224,7 +224,7 @@ test('FM-8 a budget that changed after the dean signed says so and needs a new s
   })
 })
 
-test('FM-8 I4 a value that somebody edits in the store shows at the next read', async () => {
+test('FM-8 I4 a value that somebody edits in the store shows once the log is read again', async () => {
   const robert = await person('Robert Lindqvist')
   const [row] = queryDatabase(
     databaseUrl,
@@ -240,6 +240,9 @@ test('FM-8 I4 a value that somebody edits in the store shows at the next read', 
      where type in ('instance.started@1', 'instance.submitted@1')
        and payload->>'instanceId' = '${instanceId}'`
   )
+  // A running server holds the events that it read, because the log only grows (I4).
+  await service?.stop()
+  service = await startCoforms(['serve', ...flags], origin)
   expect((await robert.view(instanceId)).signatures?.[0]).toMatchObject({
     state: 'changed',
     changed: [{ key: 'total' }],
