@@ -79,6 +79,16 @@ A step, an outcome, a section and a field have a key, which never changes, and a
 
 `description` and `category` stand in the list of forms. All of them are optional, and changing one needs only `flow.edit` ([ADR 0032](adr/0032-labels.md)).
 
+## The answers in an email
+
+`emailFields` names one to six fields whose answers an email may hold, in the order that it shows them:
+
+```json
+{ "schemaVersion": 2, "emailFields": ["total", "department"], "steps": [] }
+```
+
+A person who has to act gets them in the email when their steps show these fields. Without `emailFields`, an email holds the subject and no other answer. An email stays in a mailbox, so name only what decides ([ADR 0034](adr/0034-what-an-email-holds.md)).
+
 ## Dry run
 
 ```text
