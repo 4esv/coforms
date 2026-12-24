@@ -286,11 +286,12 @@ export const guiGolden = scenario({
       // Ana releases the task to the pool: waiting to be opened again.
       instance: INSTANCE_ID,
       actions: [
-        { click: '[data-release]' },
+        { click: '[data-more]' },
+        { click: '[data-open="release"]' },
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'Step 4 of 4: registrar is waiting to be opened.',
+            text: 'Waiting for someone to open it. Step 4 of 4: Registrar.',
           },
         },
       ],
@@ -299,6 +300,7 @@ export const guiGolden = scenario({
     {
       instance: INSTANCE_ID,
       actions: [
+        { click: '[data-open="send-back"]' },
         { fill: { field: 'to', value: ADVISOR_STEP } },
         { type: { selector: '[data-send-back-comment]', text: SEND_BACK_COMMENT } },
         { click: '[data-send-back]' },
@@ -315,7 +317,7 @@ export const guiGolden = scenario({
         {
           expectText: {
             selector: '[data-status-line]',
-            text: 'Step 2 of 4: advisor is waiting to be opened.',
+            text: 'Waiting for someone to open it. Step 2 of 4: Advisor.',
           },
         },
         { expectSelector: '[data-tracker-step="request"][data-tracker-state="completed"]' },

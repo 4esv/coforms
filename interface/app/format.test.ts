@@ -40,7 +40,7 @@ test('#290 the route of a form names who each step is for', () => {
   )
   expect(route.map((step) => step.name)).toEqual(['Request', 'Advisor', 'Dept chair'])
   expect(route[1]?.targets).toEqual(['The person in "Your advisor"'])
-  expect(route[2]?.targets).toEqual(['Ana Ruiz', 'Team chairs'])
+  expect(route[2]?.targets).toEqual(['Ana Ruiz', 'Chairs team'])
   expect(submitLabel(route)).toBe('Send to Advisor')
   // A condition may skip the next step, so the label promises nothing.
   expect(submitLabel(route, 1)).toBe('Send')
@@ -144,6 +144,18 @@ test('#290 VT-3 the status reads like a person wrote it', () => {
   )
   expect(standingOf(at({ queue: 'unroutable' }), reader).key).toBe('stuck')
   expect(standingOf(at({ state: 'done' }), reader)).toMatchObject({ stamp: 'Done', tone: 'good' })
+  expect(standingOf(at({ state: 'done' }, { state: 'skipped' }), reader).sentence).toBe(
+    'Done: 3 steps completed, 1 skipped.'
+  )
+  const ended = { result: 'rejected', step: 'manager', by: 'owen', comment: 'Too late' }
+  expect(standingOf(at({ state: 'done' }, {}, { ended }), reader)).toEqual({
+    key: 'ended',
+    label: 'Rejected',
+    tone: 'bad',
+    sentence: 'Rejected by Owen Trask at Manager.',
+    reason: 'Too late',
+    stamp: 'Rejected',
+  })
   expect(
     standingOf(at({ state: 'cancelled' }, {}, { closedBy: 'owen', closeReason: 'Twice' }), reader)
       .sentence
@@ -187,5 +199,7 @@ test('#290 FM-5 a condition reads with the labels of its fields', () => {
     words({ and: [{ '<=': [{ var: 'total' }, 5000] }, { '!=': [{ var: 'room' }, 'A'] }] })
   ).toBe('Total is at most 5,000.00 and Room is not A')
   expect(words({ ts: 'x', label: 'The trip is short' })).toBe('The trip is short')
+  fields.set('urgent', { label: 'Is it urgent?', control: 'yes-no' })
+  expect(words({ '==': [{ var: 'urgent' }, 'no'] })).toBe('Is it urgent? No')
   expect(words({ odd: 1 })).toBe('its condition applied')
 })

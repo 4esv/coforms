@@ -63,7 +63,7 @@ export function after(
   }
   const next = h('div', { class: 'after-next' })
   if (onward && ctx.session !== undefined) void showNext(desk, next)
-  return h('div', { class: 'after' }, bar, next)
+  return h('div', { class: `after${onward ? ' after-onward' : ''}` }, bar, next)
 }
 
 /** The next task that waits for the reader, the one due first in front (VT-1). */

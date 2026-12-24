@@ -4,6 +4,8 @@
 // stands once, on the sheet of its step.
 
 import type { InstanceView, Note, TimelineEntry, TrackerStep } from '../../client/client.js'
+import { answers } from '../controls.js'
+import { formModel, type JsonValue } from '../form.js'
 import {
   conditionWords,
   groupOf,
@@ -17,6 +19,7 @@ import { when } from '../parts.js'
 import { actorName, sentence } from '../timeline.js'
 import { avatar, type Child, h, icon, ply, relativeTime } from '../ui.js'
 import type { Desk, Facts } from './desk.js'
+import { endingOf } from './outcomes.js'
 import { task } from './task.js'
 
 const INSTANCE_SUBMITTED = 'instance.submitted@1'
@@ -28,6 +31,24 @@ export function carbonSet(desk: Desk, facts: Facts): HTMLElement {
     'ol',
     { class: 'set', dataset: { tracker: '' } },
     view.tracker.map((step, index) => sheet(desk, facts, step, index))
+  )
+}
+
+const refused = (view: InstanceView, key: string): boolean => {
+  const ending = endingOf(view)
+  return ending?.step === key && ending.result === 'rejected'
+}
+
+/** What was asked, once no sheet is open to hold it (FM-7). */
+export function answersSheet(desk: Desk, facts: Facts): HTMLElement | null {
+  const { view, names } = facts
+  if (view.status.currentStep !== undefined || view.fields.length === 0) return null
+  const values = view.values as Readonly<Record<string, JsonValue>>
+  return h(
+    'section',
+    { class: 'part', dataset: { answers: '' } },
+    h('h2', null, 'Answers'),
+    answers(formModel(undefined, '', values, view).fields, names, desk.ctx.now())
   )
 }
 
@@ -62,7 +83,9 @@ function sheet(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
     h(
       'span',
       { class: 'sheet-tab', aria: { hidden: 'true' } },
-      step.state === 'completed' ? icon('check') : String(index + 1)
+      step.state !== 'completed'
+        ? String(index + 1)
+        : icon(refused(view, step.key) ? 'close' : 'check')
     ),
     body
   )
@@ -112,8 +135,9 @@ function finished(desk: Desk, facts: Facts, step: TrackerStep, index: number): H
           : h(
               'span',
               { class: 'sheet-when' },
-              when(at, shortDate(at, now), ''),
-              late === undefined ? null : h('span', { dataset: { trackerLate: '' } }, `, ${late}`)
+              late === undefined
+                ? when(at, shortDate(at, now), '')
+                : when(at, late, 'late', { trackerLate: '' })
             )
       ),
       notesOf(facts, step, new Set((group?.decisions ?? []).map((entry) => entry.comment)))
@@ -134,6 +158,8 @@ const said = (outcome: string): string => sentence({ outcome } as unknown as Tim
 function blank(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTMLElement {
   const { route, fields, view } = facts
   const skipped = step.state === 'skipped'
+  // An outcome may lead past a step (WF-2).
+  const { outcome: passed } = step as { readonly outcome?: string }
   const who = route[index]?.targets.join(', ')
   // After an end that is not the last step, a blank sheet has nobody to wait for.
   const text = skipped
@@ -160,6 +186,13 @@ function blank(desk: Desk, facts: Facts, step: TrackerStep, index: number): HTML
           'p',
           { class: 'tracker-condition small muted' },
           `Not needed: ${conditionWords(step.condition, fields)}`
+        ),
+    passed === undefined
+      ? null
+      : h(
+          'p',
+          { class: 'tracker-condition small muted', dataset: { trackerPassed: passed } },
+          `Passed over: “${humanize(passed)}” led to a later step`
         ),
     notesOf(facts, step),
     step.startAt === undefined

@@ -268,7 +268,7 @@ export function describeTarget(
   }
   if (kind === 'group')
     return names[`group:${id}`] ?? names[id] ?? (UUID.test(id) ? 'A group' : `Group ${id}`)
-  if (kind === 'team') return `Team ${id}`
+  if (kind === 'team') return `${humanize(id)} team`
   return names[id] ?? names[`user:${id}`] ?? nameOf(id).replace(/^user:/, '')
 }
 
@@ -370,7 +370,10 @@ export function conditionWords(tree: unknown, fields: FieldWords, locale?: strin
     if (value === 'yes' || value === 'no') return humanize(value)
     return Array.isArray(value) ? value.map(said).join(', ') : String(value)
   }
-  return `${field?.label ?? humanize(key)} ${verb} ${said(right)}`
+  const label = field?.label ?? humanize(key)
+  // A label that asks is answered: "Is it urgent? No".
+  if (verb === 'is' && label.endsWith('?')) return `${label} ${said(right)}`
+  return `${label} ${verb} ${said(right)}`
 }
 
 /** Names as a list in a sentence, the reader last: "Owen Trask or you". */

@@ -14,6 +14,7 @@ import { localFirst } from '../sync.js'
 import { button, type Child, h } from '../ui.js'
 import { sendBackDialog, takeover } from './actions.js'
 import { currentOf, type Desk, type Facts, type Fail, type Intent } from './desk.js'
+import { needsComment, takesComment } from './outcomes.js'
 import { reboundOf } from './rebound.js'
 
 const DRAFT_EDITED = 'draft.edited@1'
@@ -57,7 +58,7 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
     placeholder: 'Comment (optional)',
     aria: { label: 'Comment (optional)' },
     value: carried?.comment ?? '',
-    dataset: { decisionComment: '' },
+    dataset: view.canDecide ? { decisionComment: '' } : { outcomeComment: '' },
   })
   if (carried !== undefined) {
     form.set(carried.values)
@@ -79,6 +80,12 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
   let claimed = mine
   const decide = (outcome: string): void => {
     const words = comment.value.trim()
+    if (words === '' && needsComment(view, outcome)) {
+      status.textContent = `Say why: ${humanize(outcome).toLowerCase()} needs a comment.`
+      comment.setAttribute('aria-invalid', 'true')
+      comment.focus()
+      return
+    }
     const said = words === '' ? {} : { comment: words }
     const intents: Intent[] = []
     if (view.canDecide) {
@@ -89,7 +96,12 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
       }
       intents.push({
         type: STEP_COMPLETED,
-        payload: { version: claimed ? version : version + 1, outcome, values: form.read() },
+        payload: {
+          version: claimed ? version : version + 1,
+          outcome,
+          values: form.read(),
+          ...said,
+        },
       })
     }
     void desk.act({
@@ -127,22 +139,33 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
       )
     }
   }
-  if (free && mayClaim(ctx, row)) {
-    bar.push(
-      button({
-        label: direct ? 'Claim' : 'Claim this',
-        ...(direct ? {} : { kind: 'primary' as const }),
-        dataset: { claim: '' },
-        onClick: () => {
-          void desk.act({
-            intents: [{ type: STEP_CLAIMED, payload: { expectedVersion: view.version } }],
-            said: () => 'Claimed',
-            fail,
-          })
-        },
-      })
+  const claim =
+    free && mayClaim(ctx, row)
+      ? button({
+          label: 'Claim',
+          kind: direct ? 'quiet' : 'primary',
+          dataset: { claim: '' },
+          onClick: () => {
+            void desk.act({
+              intents: [{ type: STEP_CLAIMED, payload: { expectedVersion: view.version } }],
+              said: () => 'Claimed',
+              fail,
+            })
+          },
+        })
+      : null
+  // A reader who may decide at once needs no claim, but may take the task now
+  // and decide later (AS-2).
+  if (direct) {
+    form.form.prepend(
+      h(
+        'p',
+        { class: 'claim-line small muted' },
+        'Deciding later? Tell the others it is yours.',
+        claim
+      )
     )
-  }
+  } else if (claim !== null) bar.push(claim)
   // How many outcomes the read offers the holder (AC-4, S11): the scopes
   // decide, so a reviewer with only send back counts none.
   const count = mine
@@ -158,7 +181,7 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
             'div',
             { class: 'action-bar decision-bar', dataset: { decision: '' } },
             status,
-            view.canDecide ? comment : null,
+            decides && takesComment(view) ? comment : null,
             h('div', { class: 'bar-buttons' }, bar)
           ),
     ].filter((part) => part !== null)
