@@ -52,7 +52,7 @@ interface Found {
 type Item = SearchableItem<Found> & { readonly words?: string }
 
 const SHOWN = 8
-const TOP = { position: { top: 'min(12vh, 96px)' } }
+const TOP = { marginBlock: 'min(12vh, 96px) auto' }
 
 const FOUND: Readonly<Record<string, StatusWords>> = {
   draft: STATUS.draft,
@@ -300,7 +300,7 @@ export function CommandMenu(props: {
         onOpenChange={(open) => !open && props.onClose()}
         label="Search and go to"
         // It passes on to the dialog: the field stays where it is while the results change.
-        {...(TOP as object)}
+        style={TOP}
         searchSource={source}
         input={<CommandPaletteInput placeholder="Search requests, forms and people" />}
         emptySearchText={

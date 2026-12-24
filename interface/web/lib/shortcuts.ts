@@ -47,6 +47,12 @@ const covered = (): boolean =>
 let first: { readonly key: string; readonly at: number } | undefined
 const SEQUENCE_MS = 900
 
+/** The key ends a sequence that is live, such as `g r`, so it is not the key alone. */
+const sequence = (event: KeyboardEvent): boolean =>
+  first !== undefined &&
+  performance.now() - first.at < SEQUENCE_MS &&
+  listed.some((shortcut) => shortcut.keys === `${first?.key} ${event.key}`)
+
 function pressed(keys: string, event: KeyboardEvent): boolean {
   if (keys.startsWith('mod+')) {
     return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === keys.slice(4)
@@ -54,7 +60,7 @@ function pressed(keys: string, event: KeyboardEvent): boolean {
   if (event.metaKey || event.ctrlKey || event.altKey) return false
   // The space bar is a key too, not the gap between two of them.
   const parts = keys === ' ' ? [' '] : keys.split(' ')
-  if (parts.length === 1) return event.key === keys
+  if (parts.length === 1) return event.key === keys && !sequence(event)
   return (
     first !== undefined &&
     first.key === parts[0] &&

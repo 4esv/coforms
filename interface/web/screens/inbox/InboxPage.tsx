@@ -4,9 +4,9 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Kbd } from '@astryxdesign/core/Kbd'
 import { ResizeHandle, useResizable } from '@astryxdesign/core/Resizable'
 import { Selector } from '@astryxdesign/core/Selector'
-import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   followingOf,
@@ -113,7 +113,6 @@ function Work(props: {
 }): ReactNode {
   const { tab, all, phone } = props
   const [search, change] = useSearch()
-  const toast = useToast()
   const now = useNow()
   const [sort, setSort] = usePref<InboxSort>('inbox.sort', 'due')
   const form = search.get('form') ?? ''
@@ -163,12 +162,21 @@ function Work(props: {
     if (!phone && wanted === undefined && order[0] !== undefined) select(order[0])
   }, [phone, wanted, order, select])
 
-  const focusRow = (id: string): void => {
-    requestAnimationFrame(() =>
-      root.current
-        ?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
-        ?.focus({ preventScroll: true })
+  // The row takes the focus when it is there: one that comes back shows a moment later.
+  const focusNext = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (focusNext.current === undefined) return
+    const row = root.current?.querySelector<HTMLElement>(
+      `[data-row="${CSS.escape(focusNext.current)}"]`
     )
+    if (row === null || row === undefined) return
+    focusNext.current = undefined
+    row.focus({ preventScroll: true })
+  })
+  const [, render] = useState(0)
+  const focusRow = (id: string): void => {
+    focusNext.current = id
+    render((turn) => turn + 1)
   }
   const goTo = (id: string | undefined): void => {
     if (id === undefined) return
@@ -182,8 +190,7 @@ function Work(props: {
 
   /* ---- A decision and the way back ---- */
 
-  const undo = useRef<(() => Promise<void>) | undefined>(undefined)
-  const [undoable, setUndoable] = useState(false)
+  const [result, setResult] = useState<Result | undefined>(undefined)
   const onDecided = (done: Decided): void => {
     const id = done.instanceId
     const next = followingOf(order, id)
@@ -191,42 +198,26 @@ function Work(props: {
     if (row !== undefined) setDecided((held) => new Map(held).set(id, turnOf(row)))
     if (next === undefined) select(undefined)
     else goTo(next)
+    const title = `${done.number} ${outcomePast(done.outcome).toLowerCase()}`
     const back = done.undo
-    undo.current =
-      back === undefined
-        ? undefined
-        : async () => {
-            undo.current = undefined
-            setUndoable(false)
-            const problem = await back()
-            if (problem !== undefined) {
-              toast({ uniqueID: 'inbox', body: problem.message, type: 'error' })
-              return
-            }
-            setDecided((held) => new Map([...held].filter(([other]) => other !== id)))
-            steady.admit(id)
-            goTo(id)
-            toast({ uniqueID: 'inbox', body: `${done.number} is back with you` })
-          }
-    setUndoable(back !== undefined)
-    toast({
-      uniqueID: 'inbox',
-      collisionBehavior: 'overwrite',
-      autoHideDuration: 10_000,
-      body: `${done.number} ${outcomePast(done.outcome).toLowerCase()}`,
-      ...(undo.current === undefined
-        ? {}
-        : {
-            endContent: (
-              <Button
-                label="Undo"
-                size="sm"
-                variant="ghost"
-                data-undo-decision=""
-                clickAction={() => undo.current?.()}
-              />
-            ),
-          }),
+    setResult({
+      title,
+      detail: done.detail,
+      undo:
+        back === undefined
+          ? undefined
+          : async () => {
+              setResult({ title, detail: 'Taking it back' })
+              const problem = await back()
+              if (problem !== undefined) {
+                setResult({ title: `${done.number} was not taken back`, detail: problem.message })
+                return
+              }
+              setDecided((held) => new Map([...held].filter(([other]) => other !== id)))
+              steady.admit(id)
+              goTo(id)
+              setResult({ title: `${done.number} is back with you`, detail: done.subject })
+            },
     })
   }
 
@@ -240,8 +231,8 @@ function Work(props: {
   })
   useShortcut(
     { keys: 'u', label: 'Undo the last decision', group: 'Inbox' },
-    () => void undo.current?.(),
-    { when: undoable }
+    () => void result?.undo?.(),
+    { when: result?.undo !== undefined }
   )
   useShortcut(
     { keys: 'Escape', label: 'Back to the list', group: 'Inbox' },
@@ -302,6 +293,7 @@ function Work(props: {
             onClick={() => move(1)}
           />
         </div>
+        <ResultBar result={result} onClose={() => setResult(undefined)} />
         <div className={css.pane}>
           <RequestView key={wanted} id={wanted} place="pane" onDecided={onDecided} />
         </div>
@@ -315,6 +307,7 @@ function Work(props: {
         <div className={css.body}>
           <Nothing tab={tab} all={all} />
         </div>
+        <ResultBar result={result} onClose={() => setResult(undefined)} />
       </Page>
     )
   }
@@ -370,6 +363,7 @@ function Work(props: {
               phone={phone}
             />
           )}
+          <ResultBar result={result} onClose={() => setResult(undefined)} />
         </div>
         {phone ? null : (
           <>
@@ -395,6 +389,48 @@ function Work(props: {
         )}
       </div>
     </Page>
+  )
+}
+
+/** What the last decision did, with the way back, in a place that covers nothing. */
+interface Result {
+  readonly title: string
+  readonly detail: string | undefined
+  readonly undo?: (() => Promise<void>) | undefined
+}
+
+function ResultBar(props: {
+  readonly result: Result | undefined
+  readonly onClose: () => void
+}): ReactNode {
+  const { result } = props
+  return (
+    <div role="status" className={result === undefined ? undefined : css.result} data-result="">
+      {result === undefined ? null : (
+        <>
+          <span className={css.resultWords}>
+            <strong>{result.title}</strong>
+            {result.detail === undefined ? null : <span>{result.detail}</span>}
+          </span>
+          {result.undo === undefined ? null : (
+            <Button
+              label="Undo"
+              size="sm"
+              data-undo-decision=""
+              endContent={<Kbd keys="u" />}
+              onClick={() => void result.undo?.()}
+            />
+          )}
+          <IconButton
+            label="Close"
+            size="sm"
+            variant="ghost"
+            icon={<Icon icon="close" size="sm" />}
+            onClick={props.onClose}
+          />
+        </>
+      )}
+    </div>
   )
 }
 
