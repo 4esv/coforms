@@ -466,7 +466,8 @@ function readTargets(value: unknown, fallback: readonly string[]): string[] {
       read.push(`manager-of:${target['manager-of']}`)
     else if (typeof target.user === 'string') read.push(target.user)
   }
-  return read.length === 0 ? [...fallback] : read
+  // An empty list is a step that lost its last assignee, which is not the starter.
+  return Array.isArray(value) ? read : [...fallback]
 }
 
 /**

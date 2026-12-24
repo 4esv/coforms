@@ -442,8 +442,10 @@ export function unsureReads(
   condition: Condition | undefined
 ): readonly BuilderField[] {
   const keys = new Set(readsOf(condition))
+  // The step that shows a field first asks for it; the later ones only show the answer.
   return model.steps
     .flatMap((step) => step.fields)
+    .filter((field, at, all) => all.findIndex((entry) => entry.key === field.key) === at)
     .filter((field) => keys.has(field.key) && !field.required)
 }
 
