@@ -14,7 +14,7 @@ Browser sessions are server-side, with an idle limit (30 minutes by default) and
 
 ## The demo directory
 
-A server with `identity.provider = "demo"` has no real sign-in ([Deployment](deployment.md#the-demo)). Every visitor can act as every demo person, the administrator included. Use it for evaluation only and keep real data out of it.
+A server with `identity.provider = "demo"` has no real sign-in ([The demo server](demo.md)). Every visitor can act as every demo person, the administrator included. Use it for evaluation only and keep real data out of it.
 
 - The server refuses the demo directory on a database that Keycloak people have used, and refuses Keycloak on a demo database. Nobody can open a real installation this way.
 - A demo takes people with addresses of example domains only, such as `name@example.org`, so nobody can make it write to a stranger. Its log stops at 64 MiB, and the server then refuses writes until the owner starts it again from nothing.
@@ -67,6 +67,10 @@ A TypeScript rule comes from a person with `flow.build`, and the server still tr
 - **No guess.** A rule that gives no answer refuses the submission and is named.
 
 A rule sees every value of the instance and the acting person's id, also values that the step does not show to that person. Its only output is `true` or `false`, but the author chooses what follows from it. A rule at its limit occupies the server for about a tenth of a second, and a definition may hold 40 of them, so give `flow.build` to people you trust with the availability of the service.
+
+## Flow files
+
+A `.flow.ts` or `.cases.ts` file is a program. `coforms` runs it on your machine, or in your CI, with your rights, before it sends the definition that comes out. The server never runs it. Read a file from somebody else before you push, validate or test it, as you would any script.
 
 ## Connectors
 

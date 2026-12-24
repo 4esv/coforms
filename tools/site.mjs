@@ -8,7 +8,7 @@
 // and the build has no step beside this file. `node tools/site.mjs [out]`
 // writes the site; the unit test builds it into a temporary directory.
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { marked } from 'marked'
@@ -18,26 +18,57 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPOSITORY_URL = 'https://github.com/4esv/coforms'
 const DEFAULT_BASE_URL = 'https://4esv.github.io/coforms/'
 const SITE_NAME = 'CoForms'
+/** The mark of the product: three sheets of a carbon set. */
+const MARK =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><g stroke="#16181d" stroke-width="1.4"><rect x="9" y="2" width="12" height="15" rx="1.5" fill="#fdf3a7"/><rect x="6" y="4.5" width="12" height="15" rx="1.5" fill="#f9cfd6"/><rect x="3" y="7" width="12" height="15" rx="1.5" fill="#c9dcf1"/></g></svg>'
 const TITLE_LIMIT = 70
 const DESCRIPTION_LIMIT = 160
 
-/** The user documentation, in navigation order: source under docs/ and the URL path. */
-const GUIDE = [
-  ['index.md', '', 'Home'],
-  ['quick-setup.md', 'quick-setup/', 'Quick setup'],
-  ['concepts.md', 'concepts/', 'Concepts'],
-  ['builder.md', 'builder/', 'The builder'],
-  ['forms.md', 'forms/', 'Forms and conditions'],
-  ['routing.md', 'routing/', 'Routing'],
-  ['acting.md', 'acting/', 'Acting on work'],
-  ['realtime-offline.md', 'realtime-offline/', 'Realtime and offline'],
-  ['connectors.md', 'connectors/', 'Connectors'],
-  ['cli.md', 'cli/', 'CLI reference'],
-  ['api.md', 'api/', 'API reference'],
-  ['deployment.md', 'deployment/', 'Deployment'],
-  ['operations.md', 'operations/', 'Operations'],
-  ['security.md', 'security/', 'Security and privacy'],
+/** The user documentation by the part of the guide, in reading order: source under docs/, URL path, name. */
+const PARTS = [
+  [
+    'Start',
+    [
+      ['index.md', '', 'What it is'],
+      ['try.md', 'try/', 'Try it'],
+      ['concepts.md', 'concepts/', 'Concepts'],
+    ],
+  ],
+  [
+    'Use it',
+    [
+      ['builder.md', 'builder/', 'Build a form'],
+      ['forms.md', 'forms/', 'Fields and conditions'],
+      ['routing.md', 'routing/', 'Who a step goes to'],
+      ['acting.md', 'acting/', 'Act on work'],
+      ['group-decisions.md', 'group-decisions/', 'Group decisions'],
+      ['board.md', 'board/', 'The board'],
+      ['realtime-offline.md', 'realtime-offline/', 'Realtime and offline'],
+    ],
+  ],
+  [
+    'Develop',
+    [
+      ['flow-files.md', 'flow-files/', 'A flow as a file'],
+      ['test-a-flow.md', 'test-a-flow/', 'Test a flow'],
+      ['rules.md', 'rules/', 'Rules in TypeScript'],
+      ['cli.md', 'cli/', 'CLI'],
+      ['api.md', 'api/', 'API'],
+      ['connectors.md', 'connectors/', 'Connectors'],
+    ],
+  ],
+  [
+    'Run it',
+    [
+      ['quick-setup.md', 'quick-setup/', 'Set it up locally'],
+      ['demo.md', 'demo/', 'The demo server'],
+      ['deployment.md', 'deployment/', 'Deployment'],
+      ['operations.md', 'operations/', 'Operations'],
+      ['security.md', 'security/', 'Security and privacy'],
+    ],
+  ],
 ]
+const GUIDE = PARTS.flatMap(([, pages]) => pages)
 
 /** The charter documents at the repository root, after the guide. */
 const CHARTER = [
@@ -59,10 +90,7 @@ export function buildSite({ outDir, baseUrl = DEFAULT_BASE_URL } = {}) {
   const pages = sources.map((source) => renderPage(source, byFile, root))
   mkdirSync(outDir, { recursive: true })
   mkdirSync(join(outDir, 'assets'), { recursive: true })
-  writeFileSync(
-    join(outDir, 'assets', 'site.css'),
-    readFileSync(join(REPO, 'docs', 'assets', 'site.css'))
-  )
+  cpSync(join(REPO, 'docs', 'assets'), join(outDir, 'assets'), { recursive: true })
   for (const page of pages) {
     const dir = join(outDir, page.path)
     mkdirSync(dir, { recursive: true })
@@ -150,10 +178,12 @@ function renderPage(src, byFile, root) {
   const body = marked
     .parse(stripped, { renderer, async: false })
     .replace(/<(pre|table)>/g, '<$1 tabindex="0">')
+    // A page names a picture from docs/, and stands deeper on the site.
+    .replace(/(src|srcset)="assets\//g, `$1="${assetPrefix(src.path)}assets/`)
   const url = `${root}${src.path}`
   const pageTitle =
     src.path === ''
-      ? 'CoForms: the open-source multiplayer form builder'
+      ? 'CoForms: forms with steps, approvals and routing'
       : `${src.title} · ${SITE_NAME}`
   const html = layout({ src, body, description, url, root, pageTitle, byFile })
   return { ...src, description, url, html }
@@ -259,7 +289,7 @@ function layout({ src, body, description, url, root, pageTitle, byFile }) {
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${escapeHtml(url)}">
 <meta name="robots" content="index, follow">
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" content="#16181d">
 <meta property="og:type" content="${src.path === '' ? 'website' : 'article'}">
 <meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:title" content="${escapeHtml(src.path === '' ? pageTitle : src.title)}">
@@ -276,14 +306,14 @@ function layout({ src, body, description, url, root, pageTitle, byFile }) {
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <header class="top">
-<a class="brand" href="${root}">${SITE_NAME}</a>
-<nav aria-label="Primary"><a href="${root}quick-setup/">Quick setup</a><a href="${root}concepts/">Concepts</a><a href="${root}cli/">CLI</a><a href="${root}api/">API</a><a href="${REPOSITORY_URL}" rel="noopener">GitHub</a></nav>
+<a class="brand" href="${root}">${MARK}${SITE_NAME}</a>
+<nav aria-label="Primary"><a href="${root}try/">Try it</a><a href="${root}concepts/">Concepts</a><a href="${root}flow-files/">Develop</a><a href="${root}deployment/">Run it</a><a href="${REPOSITORY_URL}" rel="noopener">GitHub</a></nav>
 </header>
 <div class="page">
 <main id="content" class="content">
 <article>
 ${body}</article>
-<footer class="foot">
+${pager(byFile, root, src)}<footer class="foot">
 <p>CoForms is open source under the MIT license. <a href="${REPOSITORY_URL}/${src.edit ?? `blob/main/${escapeHtml(relative(REPO, src.file))}`}" rel="noopener">Edit this page on GitHub</a>.</p>
 </footer>
 </main>
@@ -296,10 +326,25 @@ ${nav}
 `
 }
 
+/** The page before and the page after in the guide, so it reads from start to end. */
+function pager(byFile, root, current) {
+  const at = GUIDE.findIndex(([, path]) => path === current.path)
+  if (current.section !== 'guide') return ''
+  const link = (entry, rel, words) => {
+    if (entry === undefined) return ''
+    const page = byFile.get(join(REPO, 'docs', entry[0]))
+    return `<a rel="${rel}" href="${root}${page.path}"><span>${words}</span> ${escapeHtml(page.nav)}</a>`
+  }
+  return `<nav class="pager" aria-label="Pages">${link(GUIDE[at - 1], 'prev', 'Before')}${link(GUIDE[at + 1], 'next', 'Next')}</nav>\n`
+}
+
 /** The sidebar: the guide, the charter and the ADR index, with the current page marked. */
 function navigation(byFile, root, current) {
   const groups = [
-    ['Guide', GUIDE.map(([file]) => byFile.get(join(REPO, 'docs', file)))],
+    ...PARTS.map(([heading, pages]) => [
+      heading,
+      pages.map(([file]) => byFile.get(join(REPO, 'docs', file))),
+    ]),
     [
       'Project',
       [

@@ -3,27 +3,29 @@
    the device. No script. */
 
 :root {
-  --ink: #1b1f24;
-  --muted: #5a6470;
+  --ink: #16181d;
+  --muted: #5a6170;
   --paper: #ffffff;
-  --panel: #f5f7fa;
-  --line: #d9dee5;
-  --brand: #1f3a5f;
-  --accent: #0b6e4f;
-  --code: #eef1f5;
+  --panel: #f5f6f8;
+  --line: #dcdfe5;
+  --brand: #1f4fd8;
+  --accent: #16181d;
+  --code: #f1f2f5;
+  --sheet: #fdf3a7;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ink: #e6e9ee;
-    --muted: #9aa5b1;
-    --paper: #111418;
-    --panel: #181c22;
-    --line: #2a313a;
-    --brand: #9cc4f5;
-    --accent: #7fd1b5;
-    --code: #1f252d;
+    --ink: #eceef2;
+    --muted: #a2a9b5;
+    --paper: #101216;
+    --panel: #181b20;
+    --line: #2c3038;
+    --brand: #9db8ff;
+    --accent: #eceef2;
+    --code: #1c1f25;
+    --sheet: #4d471b;
   }
 }
 
@@ -72,10 +74,12 @@ a:hover {
   gap: 1rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--line);
-  background: var(--panel);
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   font-weight: 700;
   font-size: 1.15rem;
   text-decoration: none;
@@ -123,9 +127,7 @@ a:hover {
 }
 
 .side h2 {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.85rem;
   color: var(--muted);
   margin: 1rem 0 0.25rem;
 }
@@ -149,9 +151,8 @@ a:hover {
 }
 
 .side li a[aria-current="page"] {
-  background: var(--panel);
+  background: var(--sheet);
   font-weight: 600;
-  color: var(--brand);
 }
 
 .content {
@@ -167,9 +168,7 @@ article > h1 {
 
 article h2 {
   font-size: 1.4rem;
-  margin: 2rem 0 0.5rem;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--line);
+  margin: 2.25rem 0 0.5rem;
 }
 
 article h3 {
@@ -247,4 +246,38 @@ blockquote {
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+article img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.25rem 0;
+}
+
+article picture img {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-top: 3rem;
+}
+
+.pager a {
+  padding: 0.6rem 0;
+  font-weight: 600;
+}
+
+.pager a[rel="next"] {
+  margin-left: auto;
+}
+
+.pager span {
+  font-weight: 400;
+  color: var(--muted);
 }

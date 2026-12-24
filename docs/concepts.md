@@ -1,30 +1,40 @@
 # Concepts
 
-<!-- description: The vocabulary of CoForms: flows, versions, steps, targets, scopes and grants, instances and tasks, the append-only log, and how dry runs relate to live runs. Read this once and every page and every command makes sense. -->
+<!-- description: The words of CoForms in one travel request: a flow and its steps, targets, submissions and tasks, scopes, versions, dry runs and the log. Read it once and every page and command makes sense. -->
 
-CoForms uses a small number of terms with exact meanings. The engine, the interface, the API and the CLI use them the same way.
+This page follows one travel request. The interface, the API and the CLI use the same words.
 
-## Flow
+## A flow has steps
 
-A **flow** is one JSON document with a `schemaVersion`, a list of steps and, for each step, its form, its targets and its outcomes. A published JSON Schema (`schemas/flow/v2.json`) validates it. A flow has a **slug** (`course-overload`) that names it in every URL and command.
+<img src="assets/sheets-flow.svg" alt="The travel request as three sheets: 1 Request, white, for the person who starts it. 2 Manager, yellow, for the manager of that person. 3 Finance, pink, for the finance team, skipped up to 400." width="440" height="178">
 
-A flow has a **draft** and zero or more **published versions**. Editing changes the draft. **Publishing** freezes the draft as the next version with a content hash; a version never changes afterwards. A submission runs on the version it started on, however many versions are published later.
+A **flow** is a form and the way it goes. It is one JSON document with a list of steps, and it has a **slug**, here `travel-request`, that names it in every address and command.
 
-The engine keeps a **canonical file form** of a definition. `coforms flow pull` writes it and `coforms flow push` turns the difference between the file and the draft into operations, so a developer can keep flows in a repository while a coordinator edits the same draft in the browser.
+A **step** has a form, the people it goes to, and the buttons they can choose from. The first step is the request: the person who starts it fills it in. Each later step can show the fields of earlier ones and add its own.
 
-## Step
+Paper forms with carbon copies had a colour for each office. Each step here has one too, and keeps it in the builder, on the submission and on the board. Yellow is always the second step.
 
-A **step** has a key, a form, targets and outcomes. The first step is the **request**: the starter fills it in and submits. Each later step is a **task** for the people its targets resolve to. A step can be **skipped** by a condition, **sent back** to an earlier step with a comment, and configured with a reminder interval, a deadline with escalation, and a takeover policy. A step can also need the decision of **every** assignee, or of a stated number of them.
+A step can be skipped by a condition, as finance is up to 400. It can also have reminders, a deadline, and a rule for when somebody else may take it over. [Several people](group-decisions.md) can have to decide on it.
 
-## Target
+## A step has targets
 
-A **target** says who a step is for. The types are a user, a directory group, a team, and the dynamic targets `starter`, `field:<key>` (the person chosen in a user-picker field of the form) and `manager-of:starter`. Groups and teams resolve **live**: whoever is in the team when a person views or claims the task. Dynamic targets resolve **once**, when the engine creates the task, and the instance records the result.
+A **target** says who a step goes to: a person, a directory group, a team, the person who started it, that person's manager, or the person named in a field of the form.
 
-A task nobody can receive goes to the **Unroutable queue**, where a flow owner reassigns it. The timeline records the reason.
+Groups and teams are looked up **live**: whoever is in the team when a person opens or claims the task. The other targets are looked up **once**, when the step begins, and the submission keeps the answer. If nobody is found, the submission goes to the **Unroutable** queue, where a flow owner gives it to a person.
 
-## Scope and grant
+## A submission moves through the flow
 
-Authorization is a pure function of **grants**. A grant gives a **principal** (a user, a group or a team) a set of **scopes** on a **resource**. A resource is the organization (`org`), a flow (`flow:course-overload`) or a step of a flow (`flow:course-overload/step:registrar`).
+<img src="assets/sheets-submission.svg" alt="One submission of the travel request: Yusuf Karaca sent it and Marcus Adeyemi approved it, so both sheets have a tick. The third sheet, Finance, is open and waits for Beatriz Navarro or Rosalind Pike." width="440" height="178">
+
+A **submission** is one request that somebody sent. The API and the CLI call it an **instance**. Until it is sent it is a draft that only its author can read. Then it stands at one step at a time.
+
+The open step is a **task**. The first person who **claims** it holds it, fills in the fields of the step and chooses an **outcome**, such as approve or send back. The submission then goes on to the next step that is not skipped, or back to the step the person named.
+
+The page of a submission shows its number, the sheets with who did what, and a **timeline** with every event in order.
+
+## Scopes say who may do what
+
+What a person may do comes from **grants** alone. A grant gives a **principal** (a user, a group or a team) a set of **scopes** on a **resource**. A resource is the organization (`org`), a flow (`flow:course-overload`) or a step of a flow (`flow:course-overload/step:registrar`).
 
 | Scope | Allows |
 |---|---|
@@ -44,21 +54,21 @@ Authorization is a pure function of **grants**. A grant gives a **principal** (a
 
 A target of a step may claim its tasks. Which outcomes the holder may choose comes from the `step.outcome:` scopes, so reviewers and approvers can share one step. The interface shows **presets** such as "Approver" that expand to scopes when a grant is made; the engine stores only scopes.
 
-## Instance and task
+## A version never changes
 
-An **instance** is one submission of a flow: its values, its current step, its holder, its status and its history. Starting a flow creates an instance in a **draft** state that is private to its starter until it is submitted. From then on the instance moves through the steps. At each step one **task** exists; the first eligible person to **claim** it holds it until an outcome completes it.
+Editing changes the **draft** of a flow. **Publishing** freezes the draft as the next **version**, with a hash of its content. A submission stays on the version it started on, however many come after it.
 
-Each instance has a **status line** in plain language ("Waiting for the registrar's office, held by Ana since Tuesday"), a **step tracker** with one state per step, and a **timeline** that lists every event in order, with a toggle that adds the changes to the flow's configuration.
+The draft also has a **file form** that is the same byte for byte for the same flow. `coforms flow pull` writes it and `coforms flow push` applies a changed file to the draft. So a developer keeps the flow in a repository while a coordinator edits it in the browser.
 
-## The log
+## A dry run sends nothing
 
-Every change is an **operation**: a client-chosen ID, a versioned event type (`step.claimed@1`), the actor, the time and a payload. The server appends operations to one **append-only log** in one global order. Everything else, the flows, the instances, the inbox, the grants, the teams, is a **projection** folded out of the log, and `coforms admin rebuild` folds it again from scratch.
+A **dry run** answers what would happen to some data: the route, who each step goes to, the emails, and the reminders as a simulated clock moves on. It runs the code that a real submission runs. It stores nothing and sends nothing.
 
-The log is why CoForms can promise "no mysteries": every page and every command reads the same ordered record, the retry of an operation appends nothing the second time, and an undo adds a compensating event rather than deleting anything.
+## The log holds everything
 
-## Live and dry
+Every change is one **operation**: an ID that the client chose, a type such as `step.claimed@1`, the person, the time, and the data. The server appends it to one log, in one order. The submissions, the inbox, the grants and the board are all read from that log, and `coforms admin rebuild` makes them again from it.
 
-The engine runs **live** and **dry** on one code path. Live, side effects (emails, timers) go to the outbox and a worker delivers them. Dry, they go to a preview inbox, nothing is stored and a simulated clock can move forward so reminders and escalations fire on demand. The route and the assignees of a dry run equal those of the live run with the same data.
+Two things follow. An undo adds an event and deletes nothing, so the timeline shows both. And a client that sends an operation twice, because the first answer got lost, changes nothing the second time.
 
 ## Where to look
 
@@ -67,6 +77,7 @@ The engine runs **live** and **dry** on one code path. Live, side effects (email
 | Home (`/`) | What needs you now, what you started, your drafts. |
 | Forms (`/?forms=1`) | The flows you may start, edit or read, each with its steps. |
 | Inbox (`/?inbox=1`) | My tasks, Available, Started by me. |
+| Submissions (`/?submissions=1`) | Every submission you may read, as a list or as [the board](board.md) of one flow. |
 | A flow (`/?flow=<slug>`) | The request form of its published version. |
 | An instance (`/?flow=<slug>&instance=<id>`) | The task page: the route as one sheet per step, the form and the outcomes on the open one, the timeline. |
 | The builder (`/?flow=<slug>&builder=1`) | The draft, its sharing, its dry run, its versions. |
