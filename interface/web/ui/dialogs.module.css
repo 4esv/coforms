@@ -38,3 +38,8 @@
     flex: 1;
   }
 }
+
+/* The title of a side sheet brings its own padding; what stands under it begins on the same line. */
+.sideBody {
+  padding: 0 var(--spacing-4) var(--spacing-6);
+}
