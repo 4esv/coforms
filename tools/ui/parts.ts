@@ -112,7 +112,9 @@ export function faultsOf(page: Page): readonly string[] {
     if (/^Failed to load resource/.test(text)) return
     // A suite that cuts the connection off is no fault of the page (RT-4).
     if (text.includes('ERR_INTERNET_DISCONNECTED')) return
-    faults.push(`console: ${text}`)
+    // The place in the built file tells which component it was.
+    const { url, columnNumber } = message.location()
+    faults.push(`console: ${text} (${url.split('/').at(-1)}:${columnNumber})`)
   })
   page.on('response', (response) => {
     const { pathname } = new URL(response.url())

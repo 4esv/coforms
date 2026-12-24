@@ -184,6 +184,8 @@ export function requestScreen(page: Page, origin: string) {
     sign: (field: string, name: string) =>
       page.locator(`[data-signature-name="${field}"]`).fill(name),
     signature: (field: string) => page.locator(`[data-signature="${field}"]`),
+    /** The form again with the answers of this request, from the banner that says how it ended. */
+    again: page.locator('[data-again]'),
     /** Words of a decision that somebody else made first (A4). */
     leftover: page.locator('[data-leftover]'),
 

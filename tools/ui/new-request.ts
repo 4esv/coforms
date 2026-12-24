@@ -85,6 +85,8 @@ export function newRequestScreen(page: Page, origin: string) {
     },
     /** What the approver said about an answer, beside that answer. */
     about: (field: string) => page.locator(`[data-comment-about="${field}"]`),
+    /** The banner of a form that began from an earlier request. */
+    copied: page.locator('[data-copied-from]'),
     returned: page.locator('[data-returned]'),
     /** Every answer is with the server (I15). */
     saved: () => page.locator('[data-save="saved"]').waitFor({ timeout: SHOWS }),
