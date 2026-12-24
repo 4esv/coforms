@@ -7,7 +7,7 @@
 // them shows nobody rather than a stale list (A4). Every constructor is
 // injected, so the ladder runs in a test without a browser (I6).
 
-import { readLog, realtimeUrl, streamEventsUrl } from '../client/client.js'
+import { listNotifications, readLog, realtimeUrl, streamEventsUrl } from '../client/client.js'
 
 /** The transport mode the page shows (RT-1). */
 export type Mode = 'live' | 'degraded' | 'polling' | 'offline'
@@ -107,13 +107,20 @@ export function openRealtime(options: RealtimeOptions): Realtime {
     options.sources ?? ((url: string) => new EventSource(url) as unknown as SourceLike)
   const readAfter =
     options.readLog ??
-    ((scope: Scope, after: number) =>
-      readLog(
+    (async (scope: Scope, after: number) => {
+      if ('person' in scope) {
+        const { items } = await listNotifications(undefined, undefined, undefined, 20)
+        return items
+          .filter((one) => one.seq > after)
+          .map((one) => ({ seq: one.seq, type: one.kind }))
+      }
+      return readLog(
         'instance' in scope ? scope.instance : undefined,
         undefined,
         after,
         'flow' in scope ? scope.flow : undefined
-      ))
+      )
+    })
   const setTimer = options.setTimer ?? ((callback, ms) => setTimeout(callback, ms))
   const clearTimer = options.clearTimer ?? ((handle) => clearTimeout(handle as number))
   const pollMs = options.pollMs ?? 5_000

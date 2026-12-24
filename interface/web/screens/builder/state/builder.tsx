@@ -57,6 +57,7 @@ export function BuilderProvider(props: {
   const [turn, setTurn] = useState(0)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `turn` opens it again
   useEffect(() => {
+    const channel = Symbol(slug)
     let left = false
     let opened: BuilderStore | undefined
     openBuilder({
@@ -65,7 +66,7 @@ export function BuilderProvider(props: {
       may: mayOf(session.grants, slug),
       people: known.current,
       connect: openRealtime,
-      onMode: setLiveMode,
+      onMode: (next) => setLiveMode(channel, next),
     }).then(
       (next) => {
         opened = next
@@ -79,6 +80,7 @@ export function BuilderProvider(props: {
     return () => {
       left = true
       opened?.close()
+      setLiveMode(channel, 'none')
       setStore(undefined)
       setProblem(undefined)
     }

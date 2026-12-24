@@ -14,9 +14,14 @@ import {
 
 let mode: Mode | 'none' = 'none'
 const listeners = new Set<() => void>()
-export const setLiveMode = (next: Mode | 'none'): void => {
-  if (mode === next) return
-  mode = next
+/** What each open channel says; the page shows the newest of them. */
+const channels = new Map<symbol, Mode>()
+export const setLiveMode = (channel: symbol, next: Mode | 'none'): void => {
+  channels.delete(channel)
+  if (next !== 'none') channels.set(channel, next)
+  const now = [...channels.values()].at(-1) ?? 'none'
+  if (mode === now) return
+  mode = now
   for (const listener of [...listeners]) listener()
 }
 
@@ -46,7 +51,10 @@ export function useOnline(): boolean {
   )
 }
 
-/** Follow a request or a form while the component shows; `present` is who else looks at it. */
+/**
+ * Follow a request, a form or what concerns the reader (`{ person: 'me' }`)
+ * while the component shows; `present` is who else looks at it.
+ */
 export function useLive(
   scope: Scope | undefined,
   changed: (change: Changed) => void
@@ -58,10 +66,11 @@ export function useLive(
   const key = scope === undefined ? '' : JSON.stringify(scope)
   useEffect(() => {
     if (key === '') return
+    const name = Symbol(key)
     const opened = openRealtime({
       scope: JSON.parse(key) as Scope,
       seq: 0,
-      onMode: setLiveMode,
+      onMode: (next) => setLiveMode(name, next),
       onChanged: (change) => latest.current(change),
       onPresence: setPresent,
       onReload: () => window.location.reload(),
@@ -71,7 +80,7 @@ export function useLive(
       opened.close()
       channel.current = undefined
       setPresent([])
-      setLiveMode('none')
+      setLiveMode(name, 'none')
     }
   }, [key])
   return { present, say: (where) => channel.current?.presence(where) }
