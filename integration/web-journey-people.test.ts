@@ -129,10 +129,11 @@ test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () =
       () => people.deactivated.getByText(/reassigned to William Achterberg/).waitFor()
     )
 
+    // Her page is open, and says so without a press.
     await act(
       diane,
       'is signed out',
-      () => go(diane.page, 'Requests'),
+      async () => undefined,
       () => signInScreen(diane.page, origin).ended.waitFor()
     )
 

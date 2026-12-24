@@ -381,5 +381,19 @@ test('S18 WF-2 a refusal says why to the person who asked', async () => {
       () => notes.open(),
       () => notes.about(number).getByText(reason).first().waitFor()
     )
+    await monica.page.keyboard.press('Escape')
+    const form = newRequestScreen(monica.page, origin)
+    await act(
+      monica,
+      'starts again from it',
+      () => own.again.click(),
+      () => form.copied.waitFor()
+    )
+    expect(await form.missing(), 'every answer came along').toBe(0)
+    await form.write('delivery_location', 'Whitlock Hall, room 204, the new reading room')
+    await form.saved()
+    await form.toReview()
+    await act(monica, 'submits the new one', () => form.next.click(), arrived(monica.page))
+    expect(await numberSaid(monica.page)).not.toBe(number)
   })
 }, 180_000)

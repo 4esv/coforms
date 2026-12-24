@@ -124,9 +124,11 @@ test('S07 S09 I2 two approvals on a phone survive a connection that drops', asyn
       await own.event('step.completed@1').first().waitFor()
       const said = await own.event('step.completed@1').allInnerTexts()
       expect(said.filter((line) => line.includes('Diane Kaplan'))).toHaveLength(1)
-      if (what === first) {
-        expect(await words(own.event('step.completed@1').first())).toContain('back rest')
-      }
     }
+    // Her words are with the decision, for the people who decide at the step (ADR 0021).
+    await page.getByRole('link', { name: 'Requests' }).first().tap()
+    await page.getByRole('link', { name: first.title }).first().tap()
+    await request.show('activity')
+    await request.event('step.completed@1').getByText('back rest').waitFor()
   })
 }, 240_000)
