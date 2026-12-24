@@ -35,8 +35,7 @@ export default function EmailPage(_: ScreenProps): ReactNode {
                           status: null,
                           form: null,
                           q: null,
-                          from: null,
-                          to: null,
+                          period: null,
                         },
                         { push: true }
                       )

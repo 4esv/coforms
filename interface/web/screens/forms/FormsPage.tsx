@@ -11,7 +11,7 @@ import { to } from '../../lib/addresses.js'
 import { useSearch } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
 import { duration } from '../../lib/words.js'
-import { FilterBar } from '../../ui/filters.js'
+import { FilterBar, ViewTabs } from '../../ui/filters.js'
 import { PlusIcon } from '../../ui/icons.js'
 import { EmptyState, Page, PageHeader } from '../../ui/page.js'
 import { None, Person, type State, StatusText, When } from '../../ui/status.js'
@@ -41,9 +41,25 @@ import { DuplicateDialog, FormMenu, useMayChange, useMayCreate } from './FormAct
 import css from './forms.module.css'
 
 export default function FormsPage(): ReactNode {
-  const session = useSession()
-  const runs = session.can('flow.build') || session.can('flow.edit')
-  return runs ? <FormTable /> : <Catalog />
+  const { can } = useSession()
+  const [search, change] = useSearch()
+  const runs = can('flow.build') || can('flow.edit')
+  if (!runs) return <Catalog />
+  // Who runs every form has one table. Who runs some also starts requests with the others.
+  if (can('flow.build', '*') || can('flow.edit', '*')) return <FormTable />
+  const tab = search.get('tab') === 'all' ? 'all' : 'managed'
+  const tabs = (
+    <ViewTabs
+      label="Forms"
+      value={tab}
+      onChange={(next) => change({ tab: next === 'all' ? 'all' : null, q: null, status: null })}
+      views={[
+        { key: 'managed', label: 'Managed by you' },
+        { key: 'all', label: 'All forms' },
+      ]}
+    />
+  )
+  return tab === 'all' ? <Catalog tabs={tabs} /> : <FormTable tabs={tabs} />
 }
 
 /** One row with every fact that came so far. */
@@ -97,7 +113,7 @@ export function sorted(rows: readonly Row[], key: SortKey, descending: boolean):
   })
 }
 
-function FormTable(): ReactNode {
+function FormTable({ tabs }: { readonly tabs?: ReactNode }): ReactNode {
   const [search, change] = useSearch()
   const session = useSession()
   const forms = useForms()
@@ -106,16 +122,18 @@ function FormTable(): ReactNode {
   const admin = session.can('org.grants')
   const [copied, setCopied] = useState<FormRow | undefined>(undefined)
 
-  const list = forms.data as readonly FormRow[] | undefined
+  const list = useMemo(
+    () => (forms.data as readonly FormRow[] | undefined)?.filter((form) => mayChange(form.slug)),
+    [forms.data, mayChange]
+  )
   const running = useMemo(
     () => (list ?? []).filter((form) => form.publishedVersion !== undefined).map((f) => f.slug),
     [list]
   )
-  const mine = useMemo(() => (list ?? []).filter((form) => mayChange(form.slug)), [list, mayChange])
   const work = useOpenWork(true)
   const performance = usePerformance(running)
-  const unpublished = useUnpublished(mine)
-  const publications = usePublications(true)
+  const unpublished = useUnpublished(list ?? [])
+  const publications = usePublications(admin, running)
   const owners = useOwners(admin)
 
   const rows = useMemo<readonly Row[] | undefined>(
@@ -155,11 +173,7 @@ function FormTable(): ReactNode {
         sort: 'form',
         cell: ({ form, title }) => (
           <span className={css.name}>
-            <Link
-              href={mayChange(form.slug) ? to.editForm(form.slug) : to.newRequest(form.slug)}
-              color="inherit"
-              data-form={form.slug}
-            >
+            <Link href={to.editForm(form.slug)} color="inherit" data-form={form.slug}>
               {title}
             </Link>
             {form.description === undefined ? null : (
@@ -171,14 +185,15 @@ function FormTable(): ReactNode {
       {
         key: 'status',
         label: 'Status',
-        width: pixel(178),
+        width: pixel(190),
         sort: 'status',
         cell: ({ state }) => <StatusText status={state} />,
       },
       {
         key: 'version',
         label: 'Version',
-        width: pixel(72),
+        width: pixel(80),
+        leaves: 2,
         align: 'end',
         cell: ({ form }) =>
           form.publishedVersion === undefined ? (
@@ -190,7 +205,7 @@ function FormTable(): ReactNode {
       {
         key: 'open',
         label: 'Open',
-        width: pixel(72),
+        width: pixel(88),
         align: 'end',
         sort: 'open',
         cell: ({ form, work: held }) =>
@@ -199,7 +214,7 @@ function FormTable(): ReactNode {
       {
         key: 'overdue',
         label: 'Overdue',
-        width: pixel(88),
+        width: pixel(104),
         align: 'end',
         sort: 'overdue',
         cell: ({ form, work: held }) =>
@@ -208,8 +223,9 @@ function FormTable(): ReactNode {
       {
         key: 'time',
         label: 'Typical time',
-        width: pixel(112),
+        width: pixel(128),
         align: 'end',
+        leaves: 1,
         sort: 'time',
         cell: ({ medianMs }) =>
           medianMs === undefined ? (
@@ -243,7 +259,8 @@ function FormTable(): ReactNode {
       {
         key: 'published',
         label: 'Last published',
-        width: pixel(126),
+        width: pixel(156),
+        leaves: 3,
         sort: 'published',
         cell: ({ publication }) =>
           publication === undefined ? <None label="Never" /> : <When at={publication.at} />,
@@ -260,17 +277,9 @@ function FormTable(): ReactNode {
             <Person id={publication.by} name={publication.name ?? 'Unknown person'} />
           ),
       },
-      {
-        key: 'actions',
-        label: 'Actions',
-        width: pixel(80),
-        align: 'end',
-        locked: true,
-        cell: ({ form }) => <FormMenu form={form} onDuplicate={setCopied} />,
-      },
     ]
     return all.filter((column) => column !== undefined)
-  }, [admin, mayChange])
+  }, [admin])
   const settings = useTableSettings('forms', columns)
 
   const q = search.get('q') ?? ''
@@ -303,6 +312,7 @@ function FormTable(): ReactNode {
       header={
         <PageHeader
           title="Forms"
+          tabs={tabs}
           actions={
             mayCreate ? (
               <Button
@@ -354,9 +364,8 @@ function FormTable(): ReactNode {
         rowLabel={(row) => row.title}
         columns={columns}
         settings={settings}
-        href={(row) =>
-          mayChange(row.form.slug) ? to.editForm(row.form.slug) : to.newRequest(row.form.slug)
-        }
+        href={(row) => to.editForm(row.form.slug)}
+        menu={(row) => <FormMenu form={row.form} onDuplicate={setCopied} />}
         fetching={forms.fetching && rows !== undefined}
         problem={forms.problem}
         onRetry={() => void forms.reload()}
@@ -401,7 +410,7 @@ function FormTable(): ReactNode {
       />
       <DuplicateDialog
         form={copied}
-        taken={(list ?? []).map((form) => form.slug)}
+        taken={(forms.data ?? []).map((form) => form.slug)}
         onClose={() => setCopied(undefined)}
       />
     </Page>

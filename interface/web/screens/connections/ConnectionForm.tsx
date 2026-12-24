@@ -85,7 +85,15 @@ export function ConnectionForm(props: {
             label="Name"
             description="What the builder calls it."
             value={values.name}
-            onChange={(name) => set({ name })}
+            onChange={(name) =>
+              set({
+                name,
+                // The secret goes by the name of the connection until somebody names it.
+                ...(values.secret !== '' && values.secret === (nameFrom(values.name) || shape.name)
+                  ? { secret: nameFrom(name) || shape.name }
+                  : {}),
+              })
+            }
             isRequired
             isDisabled={held !== undefined}
             {...error(said('name'))}

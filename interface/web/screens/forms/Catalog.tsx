@@ -16,7 +16,7 @@ import { type FormRow, titleOf, useDefinitions, usePerformance, useRecentForms }
 import css from './forms.module.css'
 import { type StepWords, stepsOf } from './starters.js'
 
-export function Catalog(): ReactNode {
+export function Catalog({ tabs }: { readonly tabs?: ReactNode }): ReactNode {
   const [search, change] = useSearch()
   const { can } = useSession()
   const forms = useForms()
@@ -59,7 +59,15 @@ export function Catalog(): ReactNode {
   const groups = grouped(found, words === '' ? recent : [])
 
   return (
-    <Page header={<PageHeader title="Forms" description="Choose a form to start a request." />}>
+    <Page
+      header={
+        tabs === undefined ? (
+          <PageHeader title="Forms" description="Choose a form to start a request." />
+        ) : (
+          <PageHeader title="Forms" tabs={tabs} />
+        )
+      }
+    >
       <div className={css.catalog}>
         <div className={css.find}>
           <TextInput
@@ -164,10 +172,14 @@ function Entry(props: {
           <dd className="tnum">{steps === undefined ? '–' : steps.length}</dd>
         </div>
         <div>
-          <dt>{own ? 'Your requests took' : 'Typical time'}</dt>
-          <dd className="tnum" title={own ? undefined : 'Over the last 12 weeks'}>
-            {time === undefined ? <span className={css.quiet}>No figure yet</span> : duration(time)}
-          </dd>
+          {time === undefined ? null : (
+            <>
+              <dt>{own ? 'Your requests took' : 'Typical time'}</dt>
+              <dd className="tnum" title={own ? undefined : 'Over the last 12 weeks'}>
+                {duration(time)}
+              </dd>
+            </>
+          )}
         </div>
       </dl>
       <Button

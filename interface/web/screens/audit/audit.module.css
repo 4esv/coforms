@@ -23,20 +23,12 @@
   margin-inline-start: auto;
 }
 
-.period {
-  inline-size: 232px;
-}
-
 .fresh {
   flex: none;
   display: flex;
   justify-content: center;
   border-block-start: 1px solid var(--color-border);
   padding-block: var(--spacing-0-5);
-}
-
-.missing {
-  flex: none;
 }
 
 .panelHead {
@@ -134,10 +126,6 @@
 }
 
 @media (width < 768px) {
-  .period {
-    inline-size: 100%;
-  }
-
   .panel {
     padding: 0;
   }

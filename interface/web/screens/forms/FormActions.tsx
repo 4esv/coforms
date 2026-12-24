@@ -141,7 +141,7 @@ function Duplicate(props: {
     <ActionDialog
       open
       title={`Duplicate ${titleOf(form)}`}
-      description="The copy has the same fields, steps and rules. It is a draft, and nobody has access to it but you and the administrators."
+      description="The copy has the same fields, steps and rules. It is a draft, and the permissions are not copied."
       action={{
         label: 'Create copy',
         disabled: title.trim() === '' || slug === '' || used,

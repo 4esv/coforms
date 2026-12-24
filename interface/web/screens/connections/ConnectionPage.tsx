@@ -377,7 +377,6 @@ function Operations({ connection }: { readonly connection: Connection }): ReactN
               key={operation.name}
               title={humanize(operation.name)}
               code={operation.query}
-              language="sql"
               hasLanguageLabel={false}
               size="sm"
               width="100%"
@@ -459,7 +458,6 @@ function Test(props: {
               <CodeBlock
                 title="Answer"
                 code={JSON.stringify(answer.answer, null, 2)}
-                language="json"
                 hasLanguageLabel={false}
                 size="sm"
                 width="100%"
@@ -565,7 +563,7 @@ function CallRow(props: {
       <td>{humanize(call.operation)}</td>
       <td>
         {call.instanceId === undefined ? (
-          <span className={css.quiet}>Test or form</span>
+          <span className={css.quiet}>No request</span>
         ) : number === undefined ? (
           <None label="A request that you may not open" />
         ) : (

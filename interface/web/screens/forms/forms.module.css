@@ -24,7 +24,7 @@
 .catalog {
   box-sizing: border-box;
   max-inline-size: 1080px;
-  padding: var(--spacing-1) var(--gutter) var(--spacing-10);
+  padding: var(--spacing-3) var(--gutter) var(--spacing-10);
 }
 
 .find {
@@ -197,6 +197,10 @@
 }
 
 @media (width < 768px) {
+  .facts > :last-child {
+    inline-size: auto;
+  }
+
   .entry {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-3);

@@ -3,7 +3,6 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { DateRangeInput } from '@astryxdesign/core/DateRangeInput'
 import { Link } from '@astryxdesign/core/Link'
 import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
@@ -26,15 +25,12 @@ import {
   proportional,
   SelectionBar,
   TableOptions,
-  usePhone,
   useTableSettings,
 } from '../../ui/table.js'
-import { isoDay, periods } from '../audit/words.js'
+import { periodOptions } from '../audit/words.js'
 import { type Mail, type MailFilter, type MailPage, readMail, resend } from './api.js'
 import css from './email.module.css'
 import { failedFirst, MAIL_STATUS, templateWords } from './words.js'
-
-type Range = NonNullable<Parameters<typeof DateRangeInput>[0]['value']>
 
 const personOf = (mail: Mail): string => mail.to?.displayName ?? mail.to?.email ?? 'Unknown person'
 
@@ -50,14 +46,12 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
     key: 'status',
     label: 'Status',
     width: pixel(132),
-    locked: true,
     cell: (mail) => <StatusText status={MAIL_STATUS[mail.status]} />,
   },
   {
     key: 'to',
     label: 'To',
     width: proportional(1, { minWidth: 180 }),
-    locked: true,
     cell: (mail) => (
       <span className="truncate" title={mail.to?.email}>
         {personOf(mail)}
@@ -93,6 +87,7 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
   {
     key: 'attempts',
     label: 'Attempts',
+    leaves: 2,
     width: pixel(84),
     align: 'end',
     cell: (mail) => <span className="tnum">{mail.attempts}</span>,
@@ -114,7 +109,6 @@ const COLUMNS: readonly DataColumn<Mail>[] = [
 
 export function Delivery(): ReactNode {
   const [search, change] = useSearch()
-  const phone = usePhone()
   const now = useNow()
   const toast = useToast()
   const { session } = useSession()
@@ -127,8 +121,7 @@ export function Delivery(): ReactNode {
       template: search.get('template') ?? '',
       form: search.get('form') ?? '',
       q: search.get('q') ?? '',
-      from: search.get('from') ?? '',
-      to: search.get('to') ?? '',
+      period: search.get('period') ?? '',
     }),
     [search]
   )
@@ -194,13 +187,9 @@ export function Delivery(): ReactNode {
     invalidate('email', 'delivery')
   }
 
-  const range =
-    filter.from === '' && filter.to === ''
-      ? null
-      : { start: filter.from || '2000-01-01', end: filter.to || isoDay(now) }
   const narrowed = Object.values(filter).some((value) => value !== '')
   const clear = (): void =>
-    change({ status: null, template: null, form: null, q: null, from: null, to: null })
+    change({ status: null, template: null, form: null, q: null, period: null })
   const counts = list.data?.counts
   const off =
     (session as { readonly features?: { readonly mail?: boolean } }).features?.mail === false
@@ -268,29 +257,16 @@ export function Delivery(): ReactNode {
                 label: form.title ?? humanize(form.slug),
               })),
             },
+            {
+              key: 'period',
+              label: 'Period',
+              value: filter.period,
+              options: periodOptions(now),
+              days: true,
+            },
           ]}
           onFilter={(key, value) => change({ [key]: value })}
           onClear={clear}
-          extraSet={range !== null}
-          extra={
-            <div className={css.period}>
-              <DateRangeInput
-                label="Period"
-                isLabelHidden={!phone}
-                placeholder="Any time"
-                size={phone ? 'md' : 'sm'}
-                value={range as Range | null}
-                max={isoDay(now) as Range['end']}
-                onChange={(picked) =>
-                  change({ from: picked?.start ?? null, to: picked?.end ?? null })
-                }
-                presets={periods(now).map((period) => ({
-                  label: period.label,
-                  getRange: () => period.range as Range,
-                }))}
-              />
-            </div>
-          }
           end={<TableOptions settings={settings} columns={COLUMNS} />}
         />
       )}

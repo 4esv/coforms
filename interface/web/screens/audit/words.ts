@@ -18,7 +18,7 @@ export type Names = Readonly<Record<string, string>>
 export const AREAS = [
   { value: 'requests', label: 'Requests' },
   { value: 'forms', label: 'Forms' },
-  { value: 'people', label: 'People and access' },
+  { value: 'people', label: 'People' },
   { value: 'configuration', label: 'Configuration' },
 ] as const
 
@@ -135,6 +135,8 @@ export interface Difference {
   readonly title: string
   readonly before: readonly string[]
   readonly after: readonly string[]
+  /** A step that came or went as a whole. */
+  readonly step?: { readonly name: string; readonly change: 'added' | 'removed' | 'moved' }
   /** Whether it changes who gets a request or where it goes. */
   readonly routing: boolean
 }
@@ -287,9 +289,14 @@ export function differenceOf(change: AuditChange, names: Names = {}): Difference
   }
   const step = humanize(key)
   if (root === 'steps' && rest.length === 0) {
-    const removed = /removed/.test(change.message)
+    const moved = /removed/.test(change.message)
+      ? 'removed'
+      : /moved|order/.test(change.message)
+        ? 'moved'
+        : 'added'
     return {
-      title: `Step ${removed ? 'removed' : /moved|order/.test(change.message) ? 'moved' : 'added'}: ${step}`,
+      title: `Step ${moved}: ${step}`,
+      step: { name: step, change: moved },
       before: [],
       after: [],
       routing: true,
@@ -404,6 +411,8 @@ export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): s
       ...before.filter((name) => !after.includes(name)),
     ])
   }
+  const added = differences.flatMap((one) => (one.step?.change === 'added' ? [one.step.name] : []))
+  if (added.length > 1) return `Steps added: ${joined(added)}`
   const [first] = differences
   if (first !== undefined) {
     const more = differences.length - 1
@@ -459,6 +468,18 @@ export function periods(
     { label: 'Last month', range: whole(-1) },
     { label: 'Last 90 days', range: back(90) },
   ]
+}
+
+/** The same as choices of a filter, each by its days, so a link keeps meaning those days. */
+export function periodOptions(
+  now: number
+): readonly { readonly value: string; readonly label: string }[] {
+  const options = periods(now).map(({ label, range }) => ({
+    value: `${range.start}..${range.end}`,
+    label,
+  }))
+  // On the first of a month "This month" is today.
+  return options.filter((one, index) => options.findIndex((o) => o.value === one.value) === index)
 }
 
 /** To the second; the heading of the column says the zone. */

@@ -51,22 +51,18 @@ const COLUMNS: readonly DataColumn<Row>[] = [
   {
     key: 'name',
     label: 'Name',
-    width: proportional(1.3, { minWidth: 200 }),
+    width: proportional(1, { minWidth: 170 }),
     locked: true,
     cell: ({ connection }) => (
-      <span className={css.name}>
-        <Link href={to.connections(connection.name)} color="inherit">
-          {humanize(connection.name)}
-        </Link>
-        <span className={`truncate ${css.quiet}`}>{connection.purpose}</span>
-      </span>
+      <Link href={to.connections(connection.name)} color="inherit">
+        {humanize(connection.name)}
+      </Link>
     ),
   },
   {
     key: 'status',
     label: 'Status',
-    width: pixel(150),
-    locked: true,
+    width: pixel(144),
     cell: ({ health }) => (
       <span title={health.reason}>
         <StatusText status={health.state} />
@@ -80,6 +76,13 @@ const COLUMNS: readonly DataColumn<Row>[] = [
     cell: ({ health }) =>
       health.since === undefined ? <None label="Not known" /> : <When at={health.since} />,
   },
+  {
+    key: 'purpose',
+    label: 'Purpose',
+    width: proportional(1.5, { minWidth: 160 }),
+    leaves: 1,
+    cell: ({ connection }) => connection.purpose ?? <None label="Not written" />,
+  },
   { key: 'type', label: 'Type', width: pixel(124), cell: ({ type }) => type },
   {
     key: 'host',
@@ -90,6 +93,7 @@ const COLUMNS: readonly DataColumn<Row>[] = [
   {
     key: 'uses',
     label: 'Used in',
+    leaves: 2,
     width: proportional(1, { minWidth: 140 }),
     cell: ({ uses }) => {
       const [first, ...more] = uses ?? []
@@ -106,13 +110,14 @@ const COLUMNS: readonly DataColumn<Row>[] = [
   {
     key: 'last',
     label: 'Last call',
+    leaves: 3,
     width: pixel(100),
     cell: ({ lastAt }) => (lastAt === undefined ? <None label="Never" /> : <When at={lastAt} />),
   },
   {
     key: 'failed',
-    label: 'Failed of last 10',
-    width: pixel(132),
+    label: 'Failed (last 10)',
+    width: pixel(124),
     align: 'end',
     cell: ({ connection, failed }) =>
       failed === 0 ? (

@@ -7,17 +7,6 @@
   color: var(--color-text-error);
 }
 
-.name {
-  display: flex;
-  align-items: baseline;
-  gap: var(--spacing-2);
-  min-inline-size: 0;
-}
-
-.name > :first-child {
-  flex: none;
-}
-
 .crumbs {
   flex: none;
   padding: var(--spacing-3) var(--gutter) 0;
@@ -133,6 +122,39 @@
 }
 
 @media (width < 768px) {
+  /* A row of a table becomes a block, each fact on a line of its own. */
+  .scroll {
+    overflow: visible;
+  }
+
+  .table,
+  .table tbody,
+  .table tr {
+    display: block;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    padding-block: var(--spacing-3);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .table td,
+  .table .act {
+    display: block;
+    block-size: auto;
+    border: 0;
+    padding: 0;
+    text-align: start;
+  }
+
+  .table .act:not(:empty) {
+    padding-block-start: var(--spacing-2);
+  }
+
   .operation {
     grid-template-columns: 1fr 1fr;
     padding-block-end: var(--spacing-4);
