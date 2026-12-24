@@ -731,6 +731,7 @@ export interface InstanceField {
   readonly control: string
   readonly label?: string
   readonly help?: string
+  readonly currency?: string
   readonly statement?: string
   readonly options?: readonly string[]
 }

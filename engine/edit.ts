@@ -352,6 +352,14 @@ function classifyFields(
     }
     changes.push(
       ...classifyValue(
+        `${fieldPath}/currency`,
+        `the currency of field ${field.key} in step ${step}`,
+        earlier.currency,
+        field.currency
+      )
+    )
+    changes.push(
+      ...classifyValue(
         `${fieldPath}/statement`,
         `the statement of field ${field.key} in step ${step}`,
         earlier.statement,
