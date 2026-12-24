@@ -337,7 +337,13 @@ export function showRefusal(
   if (error instanceof RequestRefused && error.errors.length > 0) {
     let text = reasonOf(error)
     let first: HTMLElement | undefined
-    for (const failure of error.errors) {
+    // An empty answer is only required: that it is no option either says nothing.
+    const failures = error.errors.filter(
+      (failure) =>
+        failure.message === 'is required' ||
+        !error.errors.some((e) => e.path === failure.path && e.message === 'is required')
+    )
+    for (const failure of failures) {
       const host = row(failure.path)
       const note = h('p', { class: 'error', dataset: { errorFor: failure.path } }, failure.message)
       ;(host ?? form).appendChild(note)
@@ -349,7 +355,7 @@ export function showRefusal(
       }
     }
     // Several answers say what they need themselves; the line counts them.
-    const wrong = new Set(error.errors.map((failure) => failure.path))
+    const wrong = new Set(failures.map((failure) => failure.path))
     status.textContent =
       wrong.size > 1 && [...wrong].every((path) => row(path) !== undefined)
         ? `${wrong.size} answers need another look`
@@ -501,7 +507,10 @@ function renderControl(
         group.appendChild(optionLabel)
         radios.push(radio)
       }
-      keep(() => radios.find((radio) => radio.checked)?.value)
+      // A rule can read a choice that nobody made yet as null; an optional one
+      // omits its key, because the engine refuses null as an option.
+      const none = field.required ? null : undefined
+      keep(() => radios.find((radio) => radio.checked)?.value ?? none)
       return group
     }
     case 'switch': {
