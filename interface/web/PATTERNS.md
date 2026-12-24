@@ -81,6 +81,15 @@ Component docs: `pnpm exec astryx component <Name>`, `pnpm exec astryx docs <top
 
 A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog` and `SideSheet` become sheets, `ViewTabs` a selector and `FilterBar` one button, all by themselves.
 
+### A list that reads well
+
+- One column is `proportional` and takes the rest; the others are `pixel`, as wide as their longest ordinary value. A width that a person drags is kept.
+- Give `leaves: 3` (first to go) to `1` (last) to each column that a narrow window can do without. A column without `leaves` never leaves, nor does the one that orders the rows. `locked` columns stay at the start.
+- A view does not show a column that says the same in every row: pass other `hidden` flags for that view (`columnsOf` in `screens/requests/columns.tsx`).
+- `menu={(row) => <MoreMenu … />}` is the menu of a row; `note` is a word after the range.
+- A filter is a `ChoiceFilter`: `many` for several values, `more` to stand behind "More filters", `days` for a period with days to pick. A chip says its value: "Due: Overdue".
+- On a phone, `lead` puts the views in the place of the search field, and `selecting` turns the rows into choices.
+
 ## Reading and writing
 
 - `useQuery(key, read)` answers `data`, `problem`, `loading`, `fetching`, `reload`. A key starts with its subject: `['request', id, 'mail']`. Two screens with one key share one read.

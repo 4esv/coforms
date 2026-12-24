@@ -35,6 +35,7 @@ import { to } from '../../lib/addresses.js'
 import { navigate, useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
+import { writeTrail } from '../../lib/trail.js'
 import { count, humanize, statusOf } from '../../lib/words.js'
 import { type ChoiceFilter, FilterBar, ViewTabs } from '../../ui/filters.js'
 import { BoardIcon, DownloadIcon, TableIcon } from '../../ui/icons.js'
@@ -43,7 +44,15 @@ import { Due, StatusText } from '../../ui/status.js'
 import { DataTable, NoResult, TableOptions, usePhone, useTableSettings } from '../../ui/table.js'
 import { Board } from './Board.js'
 import { BulkActions } from './BulkActions.js'
-import { Assignees, answerFields, columnsOf, formOf, isOpen, waitsFor } from './columns.js'
+import {
+  Assignees,
+  answerFields,
+  columnsOf,
+  formOf,
+  isOpen,
+  stepWords,
+  waitsFor,
+} from './columns.js'
 import { exportShown } from './exportRequests.js'
 import { Preview } from './Preview.js'
 import css from './requests.module.css'
@@ -206,12 +215,29 @@ export default function RequestsPage(): ReactNode {
       end={board ? null : viewActs.bar}
     />
   )
+  const steps = useMemo(
+    () =>
+      (
+        (
+          definition.data?.definition as
+            | { steps?: readonly { key: string; label?: string }[] }
+            | undefined
+        )?.steps?.slice(1) ?? []
+      ).map((step) => ({ value: step.key, label: stepWords(step) })),
+    [definition.data]
+  )
+  /** The page of a request offers the next one of the list that it was opened from. */
+  const leaveTrail = (): void =>
+    writeTrail({
+      label: saved?.name ?? (narrowed ? 'Requests' : (view?.label ?? 'Requests')),
+      items: (rows ?? []).map((row) => row.number),
+    })
   const filters = useFilters(filter, {
     forms: (forms.data ?? []).map((form) => ({
       value: form.slug,
       label: form.title ?? humanize(form.slug),
     })),
-    definition: definition.data?.definition,
+    steps,
     rows: rows ?? NOTHING,
   })
   const choose =
@@ -349,9 +375,13 @@ export default function RequestsPage(): ReactNode {
         />
       )}
       {board ? (
-        <Board filter={filter} onStep={(step) => change({ layout: null, step, sort: 'due' })} />
+        <Board
+          filter={filter}
+          steps={steps}
+          onStep={(step) => change({ layout: null, step, sort: 'due' })}
+        />
       ) : (
-        <div className={css.region}>
+        <div className={css.region} onClickCapture={leaveTrail}>
           <div className={css.list}>
             {steady.fresh === 0 ? null : (
               <div className={css.news} role="status">
@@ -478,7 +508,7 @@ function useFilters(
   filter: ReturnType<typeof filterOf>,
   from: {
     readonly forms: readonly { readonly value: string; readonly label: string }[]
-    readonly definition: unknown
+    readonly steps: readonly { readonly value: string; readonly label: string }[]
     readonly rows: readonly RequestRow[]
   }
 ): readonly ChoiceFilter[] {
@@ -499,14 +529,6 @@ function useFilters(
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label))
   }, [people, from.rows, me.id])
-  const steps = useMemo(
-    () =>
-      (
-        (from.definition as { steps?: readonly { key: string }[] } | undefined)?.steps?.slice(1) ??
-        []
-      ).map((step) => ({ value: step.key, label: humanize(step.key) })),
-    [from.definition]
-  )
   const past = PAST_FILTERS.map(({ value, label }) => ({ value, label }))
   return [
     {
@@ -522,7 +544,7 @@ function useFilters(
       key: 'step',
       label: 'Step',
       value: filter.step,
-      options: steps,
+      options: from.steps,
       shown: filter.form !== '' && filter.layout === 'table',
     },
     {

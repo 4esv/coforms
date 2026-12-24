@@ -22,10 +22,11 @@ import { type Problem, problemOf, sentence } from '../../lib/errors.js'
 import { changedRequest, INTENT } from '../../lib/intents.js'
 import { readOnce, useQuery } from '../../lib/query.js'
 import { useSession } from '../../lib/session.js'
-import { count, humanize } from '../../lib/words.js'
+import { count } from '../../lib/words.js'
 import { ActionDialog, SideSheet } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
 import { usePhone } from '../../ui/table.js'
+import { stepOf } from './columns.js'
 import { type ActKind, askOf, doneWord, type Plan, planOf, planWords, resultWords } from './plan.js'
 import css from './requests.module.css'
 
@@ -330,7 +331,7 @@ function Subjects({ rows }: { readonly rows: readonly RequestRow[] }): ReactNode
             {row.subject}
           </span>
           {phone || row.currentStep === undefined ? null : (
-            <span className={css.quiet}>{humanize(row.currentStep)}</span>
+            <span className={css.quiet}>{stepOf(row)}</span>
           )}
         </li>
       ))}
