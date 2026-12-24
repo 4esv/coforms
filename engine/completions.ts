@@ -80,6 +80,9 @@ export class CompletionRefused extends Error {
  * survive because they are the injected sources (I1, I6): the function reads
  * no clock and no random source of its own.
  *
+ * `signedAt` is the server's clock, which a signature records instead of the
+ * client's time (FM-8).
+ *
  * It answers `undefined` when `value` is not a completion intent, so an
  * already resolved operation keeps the low-level append path. A value shaped
  * as a completion intent that cannot be resolved throws a named `intent: ...`
@@ -92,7 +95,8 @@ export function resolveCompletion(
   resolve?: TargetResolver,
   grants?: readonly Grant[],
   owner?: ActorId,
-  sources?: Sources
+  sources?: Sources,
+  signedAt?: number
 ): Operation | undefined {
   const intent = asCompletionIntent(value)
   if (intent === undefined) return undefined
@@ -120,6 +124,7 @@ export function resolveCompletion(
       grants,
       resolve,
       owner,
+      signedAt,
     },
     { clock: () => intent.at, ids: () => intent.id },
     intent.payload.comment
