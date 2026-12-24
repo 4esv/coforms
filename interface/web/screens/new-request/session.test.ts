@@ -1,0 +1,205 @@
+// A draft that somebody fills in (RT-3, RT-5, I11, I15, I16): what goes out,
+// what waits, and what the page says about it.
+
+import { beforeEach, expect, test, vi } from 'vitest'
+import { openLocal } from '../../../app/local.js'
+import { type InstanceView, type Operation, RequestRefused } from '../../../client/client.js'
+import { DraftSession, HANDLERS, PAUSE_MS, sessionOf } from './session.js'
+
+const definition = {
+  schemaVersion: 2,
+  steps: [
+    {
+      key: 'request',
+      targets: [],
+      fields: [
+        { key: 'title', control: 'text', required: true },
+        { key: 'total', control: 'money' },
+        { key: 'sign', control: 'signature' },
+      ],
+      rules: [{ when: { '>': [{ var: 'total' }, 10] }, effect: 'require', targets: ['title'] }],
+    },
+  ],
+}
+
+let turn = 0
+async function made(answer: (operation: Operation) => 'sent' | 'offline' | RequestRefused) {
+  const sent: Operation[] = []
+  const store = await openLocal({ storage: new Map(), secrets: new Map() })
+  const state = { answer }
+  const flush = async (): Promise<boolean> => {
+    const result = await store.flush(async (entry) => {
+      const operation = entry as unknown as Operation
+      const said = state.answer(operation)
+      if (said instanceof RequestRefused) {
+        HANDLERS.refused(entry, said)
+        return 'refused'
+      }
+      if (said === 'sent') sent.push(operation)
+      return said
+    })
+    if (!result.stopped && result.sent > 0) HANDLERS.flushed()
+    return !result.stopped
+  }
+  turn += 1
+  let id = 0
+  const session = sessionOf({
+    instanceId: `draft-${turn}`,
+    slug: 'purchase',
+    stepKey: 'request',
+    definition,
+    actor: 'user:sam',
+    outlet: { store, flush },
+    now: () => 1000,
+    ids: () => {
+      id += 1
+      return `op-${turn}-${id}`
+    },
+  })
+  return { session, sent, store, state, flush }
+}
+
+beforeEach(() => {
+  vi.useRealTimers()
+})
+
+test('the first change makes the draft, with a word about each field that a rule reads', async () => {
+  const { session, sent } = await made(() => 'sent')
+  session.set('title', 'Radar')
+  await session.settle()
+  session.set('title', 'Radar unit')
+  session.set('total', 12)
+  await session.settle()
+  expect(sent.map((operation) => [operation.type, operation.payload])).toEqual([
+    [
+      'instance.started@1',
+      { flow: 'purchase', instanceId: session.instanceId, values: { total: null, title: 'Radar' } },
+    ],
+    [
+      'draft.edited@1',
+      { instanceId: session.instanceId, values: { title: 'Radar unit', total: 12 } },
+    ],
+  ])
+  expect(session.snapshot().save).toEqual({ kind: 'saved', at: 1000 })
+})
+
+test('a change waits for a pause of the keys', async () => {
+  vi.useFakeTimers()
+  const { session } = await made(() => 'sent')
+  session.set('title', 'R')
+  expect(session.loose).toBe(true)
+  await vi.advanceTimersByTimeAsync(PAUSE_MS - 1)
+  expect(session.snapshot().save.kind).toBe('none')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(session.snapshot().save.kind).not.toBe('none')
+})
+
+test('an answer that the person took back goes out as null', async () => {
+  const { session, sent } = await made(() => 'sent')
+  session.set('total', 5)
+  await session.settle()
+  session.set('total', undefined)
+  await session.settle()
+  expect(sent[1]?.payload).toMatchObject({ values: { total: null } })
+})
+
+test('RT-3 I16 without a connection the page says this device, and later that it is saved', async () => {
+  const { session, sent, store, state, flush } = await made(() => 'offline')
+  session.set('title', 'Radar')
+  await session.settle()
+  expect(session.snapshot().save).toEqual({ kind: 'device' })
+  expect(await store.readDraft(session.instanceId)).toMatchObject({
+    state: 'saved',
+    values: { title: 'Radar' },
+  })
+  state.answer = () => 'sent'
+  await flush()
+  await vi.waitFor(() => expect(session.snapshot().save.kind).toBe('saved'))
+  expect(sent).toHaveLength(1)
+  expect((await store.readDraft(session.instanceId))?.state).toBe('synced')
+})
+
+test('a signature stays out of the draft and goes with the submit (FM-8)', async () => {
+  const { session, sent, store } = await made(() => 'sent')
+  const over = vi.fn()
+  session.onSubmitted = over
+  session.set('title', 'Radar')
+  session.set('sign', { typed: 'Sam Okoro' })
+  expect(await session.submit()).toBeUndefined()
+  expect(JSON.stringify(sent[0])).not.toContain('Sam Okoro')
+  expect(sent[1]).toMatchObject({
+    type: 'instance.submitted@1',
+    payload: { version: 0, values: { total: null, sign: { typed: 'Sam Okoro' } } },
+  })
+  expect(over).toHaveBeenCalledOnce()
+  expect(await store.readDraft(session.instanceId)).toBeUndefined()
+})
+
+test('FM-4 a refused submit names the fields and keeps every answer', async () => {
+  const { session } = await made((operation) =>
+    operation.type === 'instance.submitted@1'
+      ? new RequestRefused(409, 'step request: title is required', [
+          { path: 'title', message: 'is required' },
+        ])
+      : 'sent'
+  )
+  session.set('total', 3)
+  const problem = await session.submit()
+  expect(problem).toMatchObject({ kind: 'conflict' })
+  expect(session.snapshot().errors).toEqual({ title: 'This field is required.' })
+  expect(session.snapshot().values.total).toBe(3)
+  session.set('title', 'Radar')
+  expect(session.snapshot().errors).toEqual({})
+})
+
+test('RT-5 a submit without a connection waits and goes out by itself', async () => {
+  const { session, state, flush } = await made(() => 'offline')
+  const over = vi.fn()
+  session.onSubmitted = over
+  session.set('title', 'Radar')
+  expect(await session.submit()).toBe('queued')
+  expect(session.snapshot().submitWaits).toBe(true)
+  state.answer = () => 'sent'
+  await flush()
+  await vi.waitFor(() => expect(over).toHaveBeenCalledOnce())
+})
+
+const view = (values: Record<string, unknown>, version = 1): InstanceView =>
+  ({ values, version, tracker: [] }) as unknown as InstanceView
+
+test('I15 a page that opens again takes the answers of this device over those of the server', async () => {
+  const { session, store } = await made(() => 'offline')
+  await store.saveDraft(session.instanceId, { title: 'Newer' }, 'saved', 0)
+  await session.resume(view({ title: 'Older', total: 4 }))
+  expect(session.snapshot().values).toEqual({ title: 'Newer', total: 4 })
+  expect(session.snapshot().save.kind).toBe('device')
+})
+
+test('a change of another tab is offered and never taken by itself', async () => {
+  const { session } = await made(() => 'sent')
+  await session.resume(view({ title: 'One' }))
+  session.reconcile(view({ title: 'One' }))
+  expect(session.snapshot().elsewhere).toBeUndefined()
+  session.reconcile(view({ title: 'Two' }))
+  expect(session.snapshot()).toMatchObject({
+    elsewhere: { title: 'Two' },
+    values: { title: 'One' },
+  })
+  session.takeElsewhere()
+  expect(session.snapshot()).toMatchObject({ values: { title: 'Two' }, elsewhere: undefined })
+})
+
+test('one draft has one session until it is over', async () => {
+  const { session } = await made(() => 'sent')
+  expect(session).toBeInstanceOf(DraftSession)
+  await session.forget()
+  const again = sessionOf({
+    instanceId: session.instanceId,
+    slug: 'purchase',
+    stepKey: 'request',
+    definition,
+    actor: 'user:sam',
+    outlet: { store: undefined, flush: async () => true },
+  })
+  expect(again).not.toBe(session)
+})
