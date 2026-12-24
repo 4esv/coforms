@@ -12,7 +12,7 @@ Every read and every write is authorized in the engine from the caller's grants.
 
 ## Start and send a request
 
-This program sends a travel request on a [demo server](demo.md) and prints `waiting manager_approval 240`. Node 26 runs it as it is: `node submit.ts`.
+This program sends a travel request on a [demo server](demo.md) and prints `waiting manager_approval 240`. Node 26 runs it as it is: `node submit.ts`. A demo with a key wants it in `COFORMS_DEMO_KEY`.
 
 ```ts
 const server = 'http://localhost:8080'
@@ -22,7 +22,7 @@ const server = 'http://localhost:8080'
 const signIn = await fetch(`${server}/api/v1/auth/demo`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ principal: 'Christopher Dunn' }),
+  body: JSON.stringify({ principal: 'Christopher Dunn', key: process.env.COFORMS_DEMO_KEY }),
 })
 const token = signIn.headers.getSetCookie()[0].split(/[=;]/)[1]
 const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' }

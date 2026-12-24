@@ -23,7 +23,7 @@ It prints a link with a key. Open the link, once, and choose a person. `--port 9
 
 ## What to do first
 
-1. **As Diane Kaplan, decide.** Your inbox holds what your department asks for. Open the first request, read it and press **Approve**. The next one opens by itself, and **Undo** stays in reach.
+1. **As Diane Kaplan, decide.** Your inbox holds what your department asks for. Open a purchase, read it and press **Approve**. The next request opens by itself, and **Undo** stays in reach.
 2. **As James Caldwell, work in procurement.** Claim a purchase requisition, choose a commodity code and approve it. Or return it for changes with a comment, then switch to the person who sent it.
 3. **As Michael Tanaka, decide with others.** A contract waits for the review committee, and some of its members have approved it. Find it in your inbox and add your decision.
 4. **As Robert Lindqvist, find what is stuck.** Open **Requests** and the view **No assignee**. One travel request reached nobody, because the president has no manager. Give it to somebody. Then open **Reports** to see which step is late most often.
