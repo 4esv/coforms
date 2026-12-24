@@ -4,13 +4,17 @@
 
 The builder is where a flow is designed in the browser. It edits the draft of one flow through the same public API that the CLI uses, and the engine decides what is valid, who may change what, and what a publication records. Open it from the flows list, or at `/?flow=<slug>&builder=1`.
 
-## Create a flow
+## Make a new form
 
-Choose **New flow** on the flows list (`/?new=1`), name it, and pick what to start from: blank, a request with one approval, a request with a review and an approval, or a report. The address follows the title until you write your own. The new flow has a draft that runs from the first step to the last; name who acts in the later steps. Its creator holds `flow.build` on it.
+People see a **form**; the API, the CLI and these pages call the same thing a flow. Choose **New form** on the Forms page (`/?new=1`), name it, and pick what to start from: blank, a request with one approval, a request with a review and an approval, or a report. The end of its link follows the title; **Change** sets your own before the form exists. The new flow has a draft that runs from the first step to the last; name who acts in the later steps. Its creator holds `flow.build` on it.
 
 ## The canvas
 
-The steps stand in a row, each as a sheet in its own colour with who acts, the buttons, when it is skipped and who must decide. Choose a sheet to see its form below, as the person who fills it in sees it. Edit the words of a field where they stand, add a field from the palette of sixteen, and move a field or a step by its handle, with the arrow keys on the handle, or with the buttons. The settings of the field, the step or the form stand beside the canvas; on a phone they open as a sheet.
+The steps stand in a row, each as a sheet in its own colour with who acts, the buttons, when it is skipped and who must decide. Choose a sheet to see its form below, as the person who fills it in sees it. Edit the words of a field where they stand, add a field from the palette of sixteen, and move a field by its handle or with its buttons. Drag a sheet with the mouse to move its step, or use the arrows of the step. A field and a step can be duplicated. The settings of the field, the step or the form stand beside the canvas; on a phone they open as a sheet, and the menu beside **Publish** holds the other commands.
+
+Select a field and press Ctrl or Cmd and C to copy it, then paste it into any step, also of another form. Choose **Keyboard** in the menu, or press `?`, for every key.
+
+**Preview** shows the form of each step as the person you pick would see it: what they fill in, what they only read, which steps they get, and how the rules follow the answers you type. It sends nothing.
 
 Edits save by themselves after a short pause. The line under the title always says what is true: Saving, Saved, Offline or Conflict. **Undo** (Ctrl or Cmd and Z) and **Redo** take back your own edits and leave what others did since. Nothing reaches the people who fill in the form until you publish.
 
@@ -22,7 +26,7 @@ For each step the settings panel sets:
 
 - **Name**: one or two words; it is the step's key.
 - **Who acts** (targets): users, groups, teams, `starter`, a user field of the form, or the manager of the starter. See [Routing](routing.md).
-- **Buttons** (outcomes): the choices the holder sees, such as approve, reject, send back.
+- **What they can answer** (outcomes): the buttons the holder sees, such as approve, reject and send back, each with where it leads: the next step, a named step or the end, and whether it needs a comment.
 - **Who must decide**: the first one who picks the step up, everyone, or a number of them. A step that several people decide changes no field.
 - **Skip when**: a condition that skips the step. The condition builder writes it in plain language: "Skip this step when Overload credits ≤ 2".
 - **Reminder** interval and **deadline** with the targets the escalation adds. See [Routing](routing.md).
@@ -37,13 +41,13 @@ A step's form is a list of fields, optionally grouped in sections. The sixteen c
 
 ## Editing together
 
-More than one person can edit a draft at the same time, and nobody waits. The bar shows who else is here; choose a person to go to where they are. The field or the step a person is in carries their name and colour, and on a wide screen you see their pointer. What another person saves appears at once, without moving your cursor or touching what you are typing, and is marked for a moment with their name.
+More than one person can edit a draft at the same time, and nobody waits. The bar shows who else is here; choose a person to go to where they are and follow them, until you change something or choose them again. The field or the step a person is in carries their name and colour, and on a wide screen you see their pointer. What another person saves appears at once, without moving your cursor or touching what you are typing, and is marked for a moment with their name.
 
 The server merges edits to different places. When two people change the same place differently, the second one sees both values there, with a choice between them; everything else goes on saving meanwhile. Without a connection your edits stay on the device, also when the page closes, and are merged in when the connection is back.
 
 ## Sharing
 
-The sharing panel lists the grants of the flow as scopes, with the principal and the resource. It adds a grant for a user, a group or a team, on the flow or on one step, either as explicit scopes or through a preset:
+The **Permissions** panel lists who may do what with the form, in the words of the presets; the scopes that the engine stores show when you point at a line. It adds a grant for a user, a group or a team, on the flow or on one step, either as explicit scopes or through a preset:
 
 | Preset | Scopes |
 |---|---|
@@ -65,6 +69,8 @@ The dry-run panel runs the draft or any published version against sample data, w
 - the **preview inbox**: the emails the next step would send;
 - the **timers**: a simulated clock moves forward by minutes or days, and the reminders and the escalation that fire show in the inbox.
 
+The answers that a form must have start as examples, so a run needs no typing.
+
 Running as another person needs the `org.impersonate` scope, and the log records each use. Nothing else of a dry run is stored, and a dry run never shows in live views.
 
 ## Versions and differences
@@ -73,7 +79,7 @@ The builder shows the published versions with their content hashes and, for each
 
 ## Publish
 
-**Publish** first says what changes for the people who fill in the form and who changed it, and offers the permissions that the people named in the steps still need. It then freezes the draft as the next version. Submissions in progress stay on the version they started on. An open draft submission on the old version moves to the new one when its author opens it again: it keeps every value that fits, highlights a new required field, and shows a value that no longer fits without deleting it.
+**Publish** first says what changes for the people who fill in the form and who changed it, asks who can start it when nobody can yet, and offers the permissions that the people named in the steps still need. It then freezes the draft as the next version. Submissions in progress stay on the version they started on. An open draft submission on the old version moves to the new one when its author opens it again: it keeps every value that fits, highlights a new required field, and shows a value that no longer fits without deleting it.
 
 ## The same flow as a file
 
