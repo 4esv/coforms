@@ -51,7 +51,11 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
-      KC_HOSTNAME_STRICT: "false"
+      # The browser and the containers reach Keycloak at different addresses.
+      # KC_HOSTNAME is the issuer and the sign-in page a browser opens; the
+      # token and key endpoints follow the address of the request.
+      KC_HOSTNAME: ${COFORMS_KEYCLOAK_PUBLIC_URL:-http://localhost:${KEYCLOAK_PORT:-8081}}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     volumes:
       - ./keycloak/realms:/opt/keycloak/data/import:ro
     ports:
@@ -101,6 +105,12 @@ services:
         ${COFORMS_OIDC_ISSUER_URL:-http://keycloak:8080/realms/coforms-local}
       COFORMS_OIDC_CLIENT_ID: ${COFORMS_OIDC_CLIENT_ID:-coforms}
       COFORMS_OIDC_CLIENT_SECRET: ${COFORMS_OIDC_CLIENT_SECRET:-coforms-dev-secret}
+      COFORMS_KEYCLOAK_PUBLIC_URL: ${COFORMS_KEYCLOAK_PUBLIC_URL:-http://localhost:${KEYCLOAK_PORT:-8081}}
+      COFORMS_KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN:-admin}
+      COFORMS_KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # A local test key, like the client secret above. Sign-out needs it to
+      # end the Keycloak session. Replace it before the stack faces a network.
+      COFORMS_SESSION_ENCRYPTION_KEY: ${COFORMS_SESSION_ENCRYPTION_KEY:-Y29mb3Jtcy1sb2NhbC1vbmx5LXNlc3Npb24ta2V5ISE=}
       COFORMS_SMTP_URL: ${COFORMS_SMTP_URL:-smtp://mailpit:1025}
       COFORMS_MAIL_FROM: ${COFORMS_MAIL_FROM:-coforms@localhost}
       COFORMS_CONNECTOR_SECRETS: ${COFORMS_CONNECTOR_SECRETS:-}
@@ -133,6 +143,11 @@ services:
       COFORMS_DATABASE_URL: >-
         ${COFORMS_DATABASE_URL:-postgres://coforms:coforms@postgres:5432/coforms}
       COFORMS_SERVER_URL: ${COFORMS_SERVER_URL:-http://server:8080}
+      # The directory sync reads Keycloak from the worker too (ID-5).
+      COFORMS_OIDC_ISSUER_URL: >-
+        ${COFORMS_OIDC_ISSUER_URL:-http://keycloak:8080/realms/coforms-local}
+      COFORMS_KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN:-admin}
+      COFORMS_KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       COFORMS_PUBLIC_URL: ${COFORMS_PUBLIC_URL:-http://localhost:8080}
       COFORMS_SMTP_URL: ${COFORMS_SMTP_URL:-smtp://mailpit:1025}
       COFORMS_MAIL_FROM: ${COFORMS_MAIL_FROM:-coforms@localhost}
@@ -143,6 +158,9 @@ services:
         condition: service_healthy
       server:
         condition: service_started
+      # The first directory sync runs at start, so Keycloak has to answer.
+      keycloak:
+        condition: service_healthy
       mailpit:
         condition: service_started
     networks:

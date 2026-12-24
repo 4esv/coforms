@@ -9,11 +9,12 @@ import {
   allowInsecureRequests,
   ClientSecretPost,
   type Configuration,
+  customFetch,
   discovery,
   fetchUserInfo,
   skipSubjectCheck,
 } from 'openid-client'
-import { type Config, issuerUrl } from './config.js'
+import { type Config, issuerUrl, publicIssuerUrl } from './config.js'
 import type { Principal } from './db.js'
 
 /** One user to create in the local directory (ID-6, DE-1, ADR 0012). */
@@ -167,22 +168,39 @@ const administratorTokens = new Map<
   { readonly token: string; readonly expiresAt: number }
 >()
 
-/** The OIDC configuration of the configured realm (ADR 0012). */
+/**
+ * The OIDC configuration of the configured realm (ADR 0012). The expected
+ * issuer is the public one; a request to it goes to the address the server
+ * can reach.
+ */
 export function oidcConfiguration(config: Config): Promise<Configuration> {
-  const issuer = issuerUrl(config)
-  const cached = configurations.get(issuer)
+  const issuer = publicIssuerUrl(config)
+  const internal = issuerUrl(config)
+  const key = `${issuer}|${internal}`
+  const cached = configurations.get(key)
   if (cached !== undefined) return cached
   const pending = discovery(
     new URL(issuer),
     config.keycloak.clientId,
     undefined,
     ClientSecretPost(config.keycloak.clientSecret),
-    { execute: [allowInsecureRequests] }
+    {
+      execute: [allowInsecureRequests],
+      ...(issuer === internal
+        ? {}
+        : {
+            [customFetch]: (url: string, options: unknown) =>
+              fetch(
+                url.startsWith(`${issuer}/`) ? `${internal}${url.slice(issuer.length)}` : url,
+                options as RequestInit
+              ),
+          }),
+    }
   ).catch((error: unknown) => {
-    configurations.delete(issuer)
+    configurations.delete(key)
     throw error
   })
-  configurations.set(issuer, pending)
+  configurations.set(key, pending)
   return pending
 }
 

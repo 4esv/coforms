@@ -168,6 +168,7 @@ that the `docker build` command above makes. To run another image, set
 | `COFORMS_OIDC_CLIENT_ID` | `coforms` | The OIDC client id (legacy name). |
 | `COFORMS_OIDC_CLIENT_SECRET` | `coforms-dev-secret` | The OIDC client secret (legacy name). |
 | `COFORMS_KEYCLOAK_URL` | `http://localhost:8081` | The Keycloak base URL. |
+| `COFORMS_KEYCLOAK_PUBLIC_URL` | `COFORMS_KEYCLOAK_URL`; `http://localhost:8081` in Compose | The Keycloak address a browser opens. Tokens name it as their issuer. |
 | `COFORMS_KEYCLOAK_REALM` | `coforms-local` | The realm that signs users in. |
 | `COFORMS_KEYCLOAK_CLIENT_ID` | `coforms` | The OIDC client id. |
 | `COFORMS_KEYCLOAK_CLIENT_SECRET` | `coforms-dev-secret` | The OIDC client secret. |
@@ -176,7 +177,7 @@ that the `docker build` command above makes. To run another image, set
 | `COFORMS_SESSION_COOKIE_NAME` | `coforms_session` | The server-side session cookie. |
 | `COFORMS_SESSION_IDLE_MINUTES` | `30` | The idle timeout of a session. |
 | `COFORMS_SESSION_ABSOLUTE_HOURS` | `12` | The absolute lifetime of a session. |
-| `COFORMS_SESSION_ENCRYPTION_KEY` | none | The base64 32-byte key that encrypts the refresh token at rest. `coforms init` writes one when the configuration has none, and `coforms doctor` checks it. |
+| `COFORMS_SESSION_ENCRYPTION_KEY` | a local test key in Compose, none otherwise | The base64 32-byte key that encrypts the refresh token at rest. `coforms init` writes one when the configuration has none, and `coforms doctor` checks it. |
 | `COFORMS_SMTP_URL` | `smtp://mailpit:1025` in Compose, none otherwise | The SMTP URL the worker sends through. An empty value disables email and leaves the outbox queued. `coforms init` writes it when given `--smtp-url`, and `coforms doctor` checks it when configured. |
 | `COFORMS_MAIL_FROM` | `coforms@localhost` | The envelope sender of every CoForms email. `coforms init` writes it when given `--mail-from`. |
 | `MAILPIT_SMTP_PORT` | `1025` | The published Mailpit SMTP port. |

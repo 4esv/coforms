@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Connectors: a holder of `org.connectors` configures an HTTP connector through one `config.connector.changed@1` operation, and each operation is `read` or `write`, `write` when it declares neither. The worker delivers a connector side effect with a timeout and an idempotency key, retries it with the same key, and records `connector.called@1` for each attempt. A secret lives in the installation configuration (`connectorSecrets`, `COFORMS_CONNECTOR_SECRETS`) with the one origin that may receive it, never on the log. The first administrator of a new installation holds `org.connectors` (#84, SE-6, I3, I7, I13, D4, ADR 0015).
 
+### Fixed
+
+- Sign-in works from a browser in the default Compose stack: Keycloak names `http://localhost:8081` as its issuer and sign-in page while the server and the worker call it at `keycloak:8080`. The new `COFORMS_KEYCLOAK_PUBLIC_URL` names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

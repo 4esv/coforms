@@ -71,7 +71,7 @@ import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
 import { flowOf, isConfigChange, timeline, timelineFor } from '../engine/timeline.js'
 import { rebindDraft } from '../engine/version.js'
-import { type Config, issuerUrl, listenAddress } from './config.js'
+import { type Config, issuerUrl, listenAddress, publicIssuerUrl } from './config.js'
 import { decryptToken, encryptToken, validEncryptionKey } from './crypto.js'
 import {
   appendOperation,
@@ -301,7 +301,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // no credential yet, and it names no secret: the CLI client is a public
   // client of the realm.
   app.get('/api/v1/auth/cli', (c) => {
-    const issuer = issuerUrl(config)
+    const issuer = publicIssuerUrl(config)
     return c.json({
       clientId: CLI_CLIENT_ID,
       deviceAuthorizationEndpoint: `${issuer}/protocol/openid-connect/auth/device`,

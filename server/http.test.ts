@@ -199,6 +199,18 @@ test('#258 the server describes the device sign-in of the CLI without a credenti
   expect(body).not.toContain(defaultConfig.keycloak.clientSecret)
 })
 
+test('the CLI sign-in names the address a browser can open, not the internal one', async () => {
+  const keycloak = {
+    ...defaultConfig.keycloak,
+    url: 'http://keycloak:8080',
+    publicUrl: 'http://localhost:8081',
+  }
+  const app = createApp({ ...defaultConfig, keycloak }, sessionPool())
+  const body = await (await app.request('/api/v1/auth/cli')).text()
+  expect(body).toContain('http://localhost:8081/realms/coforms-local/')
+  expect(body).not.toContain('keycloak:8080')
+})
+
 // Issue #264, DF-5, S03: the session names the grants that apply to the
 // signed-in principal, so the builder disables the structural controls for a
 // person who holds `flow.edit` and not `flow.build` before the server refuses

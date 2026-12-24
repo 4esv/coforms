@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+// Sign in and out through the running Compose stack in a real browser: the
+// password page Keycloak shows, the session the server makes, and the sign-out
+// that ends both.
+//
+// Usage: node tools/stack-signin.mjs <email> <password> [server URL]
+
+import { chromium } from 'playwright'
+
+const [email, password, url = 'http://localhost:8080'] = process.argv.slice(2)
+if (email === undefined || password === undefined) {
+  console.error('usage: node tools/stack-signin.mjs <email> <password> [server URL]')
+  process.exit(2)
+}
+
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(30_000)
+  const signOut = page.getByRole('button', { name: 'Sign out' })
+  const passwordField = page.locator('input[name="password"]')
+
+  await page.goto(url)
+  await passwordField.waitFor()
+  await page.locator('input[name="username"]').fill(email)
+  await passwordField.fill(password)
+  await page.getByRole('button', { name: 'Sign In' }).click()
+  await signOut.waitFor()
+  const session = await page.request.get(`${url}/api/v1/session`)
+  if (!session.ok()) throw new Error(`no session after sign-in: ${session.status()}`)
+  console.log(`signed in as ${email}`)
+
+  await signOut.click()
+  // The password page again proves that Keycloak ended its session too; a
+  // live one would sign the browser straight back in.
+  await passwordField.waitFor()
+  const after = await page.request.get(`${url}/api/v1/session`)
+  if (after.status() !== 401) throw new Error(`a session survived sign-out: ${after.status()}`)
+  console.log('signed out')
+} finally {
+  await browser.close()
+}

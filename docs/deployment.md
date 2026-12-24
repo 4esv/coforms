@@ -29,7 +29,7 @@ docker compose -f deploy/compose.yaml exec server \
 
 `make stack` starts the stack for development. No image is published, so build `coforms:local` with the first command above. To run another image, set `COFORMS_SERVER_IMAGE` and `COFORMS_WORKER_IMAGE`.
 
-With the default values, nobody can sign in from a browser to the server in this stack: it sends the browser to `http://keycloak:8080`, a name that only the containers resolve. To try CoForms on one machine, use `make init` ([Quick setup](quick-setup.md)). For a deployment, set `COFORMS_OIDC_ISSUER_URL` to a realm address that both the browser and the server reach.
+Open `http://localhost:8080` and sign in with that account. The browser reaches Keycloak at `http://localhost:8081` and the containers reach it at `http://keycloak:8080`, so the stack names both: `COFORMS_KEYCLOAK_PUBLIC_URL` is the issuer and the sign-in page, and `COFORMS_OIDC_ISSUER_URL` is the address the server and the worker call. For a deployment, set `COFORMS_PUBLIC_URL` and `COFORMS_KEYCLOAK_PUBLIC_URL` to the HTTPS addresses people open, and change the passwords, the client secret and the session key.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -37,11 +37,12 @@ With the default values, nobody can sign in from a browser to the server in this
 | `COFORMS_HTTP_PORT` | `8080` | The published port of the server. |
 | `COFORMS_DATABASE_URL` | `postgres://coforms:coforms@postgres:5432/coforms` | The store. |
 | `COFORMS_KEYCLOAK_URL`, `COFORMS_KEYCLOAK_REALM` | `http://localhost:8081`, `coforms-local` | The identity provider. |
+| `COFORMS_KEYCLOAK_PUBLIC_URL` | `COFORMS_KEYCLOAK_URL`; `http://localhost:8081` in Compose | The Keycloak address a browser opens, when the server calls another one. |
 | `COFORMS_KEYCLOAK_CLIENT_ID`, `COFORMS_KEYCLOAK_CLIENT_SECRET` | `coforms`, `coforms-dev-secret` | The confidential client of the server. |
 | `COFORMS_KEYCLOAK_ADMIN_USER`, `COFORMS_KEYCLOAK_ADMIN_PASSWORD` | `admin`, `admin` | The Keycloak administrator the directory pages use. |
 | `COFORMS_SMTP_URL`, `COFORMS_MAIL_FROM` | `smtp://mailpit:1025`, `coforms@localhost` | The mail transport and sender. |
 | `COFORMS_SESSION_IDLE_MINUTES`, `COFORMS_SESSION_ABSOLUTE_HOURS` | `30`, `12` | The browser session limits. |
-| `COFORMS_SESSION_ENCRYPTION_KEY` | written by `coforms init` | A 32-byte key in base64 that seals stored refresh tokens. |
+| `COFORMS_SESSION_ENCRYPTION_KEY` | written by `coforms init`; a local test key in Compose | A 32-byte key in base64 that seals stored refresh tokens. |
 | `COFORMS_DIRECTORY_SYNC_SECONDS` | `300` | How often the worker synchronizes the accounts with the directory; `0` disables the schedule. |
 | `COFORMS_CONNECTOR_SECRETS` | empty | The connector secrets as JSON. See [Connectors](connectors.md). |
 | `COFORMS_LOG_LEVEL` | `info` | The log level. |

@@ -10,6 +10,11 @@ import { parse, stringify } from 'smol-toml'
 /** The identity provider settings of an installation (ADR 0012). */
 export type KeycloakConfig = {
   readonly url: string
+  /**
+   * The base URL a browser opens, when it differs from the one the server
+   * calls, as in the Compose stack. An empty value means `url` is both.
+   */
+  readonly publicUrl: string
   readonly realm: string
   readonly clientId: string
   readonly clientSecret: string
@@ -89,6 +94,7 @@ export const defaultConfig: Config = {
   databaseUrl: 'postgres://coforms:coforms@localhost:5432/coforms',
   keycloak: {
     url: 'http://localhost:8081',
+    publicUrl: '',
     realm: 'coforms-local',
     clientId: 'coforms',
     clientSecret: 'coforms-dev-secret',
@@ -119,6 +125,7 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
   '--database-url': ['databaseUrl'],
   '--log-level': ['logLevel'],
   '--keycloak-url': ['keycloak', 'url'],
+  '--keycloak-public-url': ['keycloak', 'publicUrl'],
   '--keycloak-realm': ['keycloak', 'realm'],
   '--keycloak-client-id': ['keycloak', 'clientId'],
   '--keycloak-client-secret': ['keycloak', 'clientSecret'],
@@ -140,6 +147,7 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_DATABASE_URL: ['databaseUrl'],
   COFORMS_LOG_LEVEL: ['logLevel'],
   COFORMS_KEYCLOAK_URL: ['keycloak', 'url'],
+  COFORMS_KEYCLOAK_PUBLIC_URL: ['keycloak', 'publicUrl'],
   COFORMS_KEYCLOAK_REALM: ['keycloak', 'realm'],
   COFORMS_KEYCLOAK_CLIENT_ID: ['keycloak', 'clientId'],
   COFORMS_KEYCLOAK_CLIENT_SECRET: ['keycloak', 'clientSecret'],
@@ -169,6 +177,7 @@ type Draft = {
   logLevel: string
   keycloak: {
     url: string
+    publicUrl: string
     realm: string
     clientId: string
     clientSecret: string
@@ -237,9 +246,18 @@ export function writeConfig(config: Config, path: string): void {
   chmodSync(path, 0o600)
 }
 
-/** The issuer URL of the realm that the configuration names (ADR 0012). */
+/** The realm at the address the server calls (ADR 0012). */
 export function issuerUrl(config: Config): string {
   return `${config.keycloak.url.replace(/\/+$/, '')}/realms/${config.keycloak.realm}`
+}
+
+/**
+ * The realm at the address a browser opens. This is the issuer the identity
+ * provider names in its tokens, so the server checks tokens against it.
+ */
+export function publicIssuerUrl(config: Config): string {
+  const base = config.keycloak.publicUrl || config.keycloak.url
+  return `${base.replace(/\/+$/, '')}/realms/${config.keycloak.realm}`
 }
 
 /** The `host:port` that the HTTP server binds. */
@@ -351,6 +369,7 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
   const keycloak = section(values.keycloak)
   if (keycloak !== undefined) {
     draft.keycloak.url = text(keycloak.url, draft.keycloak.url)
+    draft.keycloak.publicUrl = text(keycloak.publicUrl, draft.keycloak.publicUrl)
     draft.keycloak.realm = text(keycloak.realm, draft.keycloak.realm)
     draft.keycloak.clientId = text(keycloak.clientId, draft.keycloak.clientId)
     draft.keycloak.clientSecret = text(keycloak.clientSecret, draft.keycloak.clientSecret)
@@ -426,6 +445,7 @@ function finalize(draft: Draft): Config {
     logLevel: String(draft.logLevel),
     keycloak: {
       url: String(draft.keycloak.url).replace(/\/+$/, ''),
+      publicUrl: String(draft.keycloak.publicUrl).replace(/\/+$/, ''),
       realm: String(draft.keycloak.realm),
       clientId: String(draft.keycloak.clientId),
       clientSecret: String(draft.keycloak.clientSecret),
