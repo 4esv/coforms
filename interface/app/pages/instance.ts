@@ -69,6 +69,8 @@ export async function render(ctx: PageContext): Promise<void> {
   let token = 0
   let held: (Flash & { readonly until: number }) | undefined
   let carried: Work | undefined
+  let latest: Facts | undefined
+  let busy: Promise<unknown> = Promise.resolve()
 
   const paint = async (flash?: Flash): Promise<void> => {
     token += 1
@@ -136,6 +138,7 @@ export async function render(ctx: PageContext): Promise<void> {
       route: published.route,
       fields,
     }
+    latest = facts
     const heading = title ?? row?.flowTitle ?? slug
     ctx.title(`No. ${serialOf(id)} ${heading}`)
     // What the reader wrote and no server has yet moves to the new sheet, as
@@ -174,40 +177,59 @@ export async function render(ctx: PageContext): Promise<void> {
     id,
     work: undefined,
     carried: () => carried,
+    settled: () => busy.then(() => latest),
     render: (text) => paint(text === undefined ? undefined : { said: () => text, onward: false }),
-    act: async ({ intents, said, fail, onward }) => {
-      const controls = [...host.querySelectorAll<HTMLButtonElement>('button:not([disabled])')]
+    act: async ({ intents, said, fail, onward, opens }) => {
+      const free = opens === true ? 'button:not([disabled], [data-open])' : 'button:not([disabled])'
+      const controls = [...host.querySelectorAll<HTMLButtonElement>(free)]
       for (const control of controls) control.disabled = true
+      let settle = (): void => undefined
+      busy = new Promise<void>((done) => {
+        settle = done
+      })
       try {
-        for (const { type, payload } of intents) {
-          const operation: Operation = {
-            id: ctx.ids(),
-            type,
-            at: ctx.clock(),
-            actor,
-            payload: { instanceId: id, ...payload },
-          }
-          await appendOperation(operation)
-        }
-      } catch (error: unknown) {
+        return await post()
+      } finally {
+        settle()
+        // The conversation outlives the paint, and so do its buttons (VT-8).
         for (const control of controls) control.disabled = false
-        // A stale or refused action that names no field reads again: the page
-        // shows the state the log now holds (I5, FM-4). A field error stays
-        // beside the control the engine named.
-        if (error instanceof RequestRefused && error.status === 409 && error.errors.length === 0) {
-          await paint({ said: () => reasonOf(error), onward: false })
-          return true
-        }
-        fail(error)
-        return false
       }
-      desk.work = undefined
-      carried = undefined
-      await paint({ said, onward: onward === true })
-      // The decision stood at the end of a long sheet; what came of it stands
-      // at the top.
-      if (onward === true) globalThis.scrollTo?.({ top: 0 })
-      return true
+
+      async function post(): Promise<boolean> {
+        try {
+          for (const { type, payload } of intents) {
+            const operation: Operation = {
+              id: ctx.ids(),
+              type,
+              at: ctx.clock(),
+              actor,
+              payload: { instanceId: id, ...payload },
+            }
+            await appendOperation(operation)
+          }
+        } catch (error: unknown) {
+          // A stale or refused action that names no field reads again: the page
+          // shows the state the log now holds (I5, FM-4). A field error stays
+          // beside the control the engine named.
+          if (
+            error instanceof RequestRefused &&
+            error.status === 409 &&
+            error.errors.length === 0
+          ) {
+            await paint({ said: () => reasonOf(error), onward: false })
+            return true
+          }
+          fail(error)
+          return false
+        }
+        desk.work = undefined
+        carried = undefined
+        await paint({ said, onward: onward === true })
+        // The decision stood at the end of a long sheet; what came of it stands
+        // at the top.
+        if (onward === true) globalThis.scrollTo?.({ top: 0 })
+        return true
+      }
     },
   }
   await paint()

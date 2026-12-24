@@ -96,30 +96,41 @@ export function sendBackDialog(desk: Desk, facts: Facts, heldVersion: number | u
     view.previousSteps.map((key) => h('option', { value: key }, humanize(key)))
   )
   const comment = reasonField('What should change?', true, { sendBackComment: '' })
-  const version = heldVersion ?? view.version + 1
-  const claim: readonly Intent[] =
-    heldVersion === undefined
-      ? [{ type: STEP_CLAIMED, payload: { expectedVersion: view.version } }]
-      : []
+  // Set once a claim of this dialog stood while its send back was refused.
+  let version = heldVersion
   actDialog({
     title: 'Send back',
     fields: [field({ label: 'To', control: to }), comment.row],
     label: 'Send back',
     dataset: { sendBack: '' },
     missing: () => empty(comment.control),
-    post: (fail) =>
-      desk.act({
+    post: async (fail) => {
+      // The dialog may have opened while a claim was on its way (AS-2): what
+      // the page reads now says who holds the task.
+      const now = (await desk.settled())?.view ?? view
+      if (now.version !== view.version) {
+        version = now.status.holder === desk.ctx.actor ? now.version : undefined
+      }
+      const claims = version === undefined
+      const sent = version ?? now.version + 1
+      return desk.act({
         intents: [
-          ...claim,
+          ...(claims
+            ? [{ type: STEP_CLAIMED, payload: { expectedVersion: now.version } }]
+            : ([] as readonly Intent[])),
           {
             type: STEP_SENT_BACK,
-            payload: { to: to.value, comment: comment.control.value, version },
+            payload: { to: to.value, comment: comment.control.value, version: sent },
           },
         ],
         said: () => `Sent back. ${humanize(to.value)} has it again`,
         onward: true,
-        fail,
-      }),
+        fail: (error) => {
+          version = sent
+          fail(error)
+        },
+      })
+    },
   })
 }
 
@@ -181,7 +192,7 @@ function reassignDialog(desk: Desk, facts: Facts): void {
         )
   const reason = reasonField('Reason', true, { reassignReason: '' })
   actDialog({
-    title: `Give ${humanize(view.status.currentStep ?? 'the step')} to someone else`,
+    title: `Give the ${humanize(view.status.currentStep ?? 'open').toLowerCase()} step to someone else`,
     fields: [
       field({
         label: 'To',

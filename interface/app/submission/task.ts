@@ -152,6 +152,7 @@ export function task(desk: Desk, facts: Facts): HTMLElement {
             void desk.act({
               intents: [{ type: STEP_CLAIMED, payload: { expectedVersion: view.version } }],
               said: () => 'Claimed',
+              opens: true,
               fail,
             })
           },

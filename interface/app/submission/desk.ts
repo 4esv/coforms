@@ -53,7 +53,11 @@ export interface Desk {
     readonly fail: Fail
     /** The task left the reader's hands, so the page offers the next one. */
     readonly onward?: boolean
+    /** A dialog may open while the server answers; what it sends waits for that answer. */
+    readonly opens?: boolean
   }) => Promise<boolean>
+  /** The facts of the newest paint, once no action is on its way. */
+  readonly settled: () => Promise<Facts | undefined>
   readonly render: (flash?: string) => Promise<void>
   /** The open sheet's own reader, so a paint can carry its work over. */
   work: (() => Work | undefined) | undefined
