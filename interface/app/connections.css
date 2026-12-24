@@ -1,0 +1,178 @@
+/* The connections page, and the calls of a step in the builder (ADR 0023). */
+
+.connections,
+.connection-kinds,
+.connection-operations,
+.connection-calls ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connections > li {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.connections > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.connections p {
+  margin: 0;
+}
+
+.connection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.connection-head h2 {
+  margin: 0;
+}
+
+.connection-tools {
+  display: flex;
+  margin-left: auto;
+}
+
+.connection-address {
+  overflow-wrap: anywhere;
+}
+
+.connection-operations > li,
+.connection-calls li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+
+.connection-operations .btn,
+.connection-calls time {
+  margin-left: auto;
+}
+
+.connection-calls > summary,
+.connection-secret > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.connection-query {
+  margin: 0 0 12px;
+}
+
+.connections pre,
+.connection-edit pre,
+.connection-answer pre {
+  overflow: auto;
+  max-height: 320px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  font-size: var(--small);
+  background: var(--panel);
+  border-radius: 4px;
+}
+
+.connection-answer {
+  min-height: 44px;
+}
+
+.connection-add {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.connection-add h2 {
+  margin: 0;
+}
+
+.connection-kinds {
+  display: grid;
+  gap: 16px;
+}
+
+.connection-kinds p {
+  margin: 6px 0 0;
+}
+
+@media (min-width: 720px) {
+  .connection-kinds {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.connection-edit {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+
+.connection-edit h1,
+.connection-edit > p {
+  margin: 0;
+}
+
+.connection-forms,
+.connection-request {
+  display: grid;
+  gap: 16px;
+}
+
+.connection-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.connection-form > .btn {
+  justify-self: end;
+}
+
+.connection-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.call-good {
+  color: var(--muted);
+}
+
+.call-warn,
+.call-plain {
+  color: var(--ink);
+}
+
+.call-bad {
+  color: var(--error);
+}
+
+.b-call-head {
+  display: flex;
+  gap: 8px;
+}
+
+.b-call-head > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.b-param {
+  display: grid;
+  gap: 6px;
+}

@@ -1,7 +1,13 @@
 // Issue #290: what the parts of the submission page share: the facts of one
 // paint, and the one way to post what a person chose.
 
-import type { InstanceView, MailRow, TimelineEntry, TrackerStep } from '../../client/client.js'
+import type {
+  InstanceCall,
+  InstanceView,
+  MailRow,
+  TimelineEntry,
+  TrackerStep,
+} from '../../client/client.js'
 import type { FieldWords, RouteStep } from '../format.js'
 import type { Row } from '../rows.js'
 import type { PageContext } from '../shell.js'
@@ -15,6 +21,8 @@ export interface Facts {
   /** Why the log is not readable, when it is not (I8). */
   readonly entriesRefused: string | undefined
   readonly mail: readonly MailRow[]
+  /** What went to other systems (SE-6). */
+  readonly calls?: readonly InstanceCall[]
   readonly row: Row | undefined
   readonly people: readonly Person[]
   readonly route: readonly RouteStep[]

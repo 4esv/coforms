@@ -22,10 +22,10 @@ const MAIL_WORDS: Readonly<Record<string, string>> = {
   suppressed: 'Not sent: it was undone, or this record is a demo',
 }
 
-const wide = (): boolean => globalThis.matchMedia?.('(min-width: 900px)').matches ?? true
+export const wide = (): boolean => globalThis.matchMedia?.('(min-width: 900px)').matches ?? true
 
 /** One further part of the page: closed on a phone, open where there is room for it. */
-function part(
+export function part(
   name: string,
   label: string,
   dataset: Readonly<Record<string, string>>,

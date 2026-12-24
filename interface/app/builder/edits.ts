@@ -2,6 +2,7 @@
 // beyond typing in one place: adding, moving, removing and renaming steps and
 // fields, with every reference to them kept in step. Pure functions (I6).
 
+import { outcomeInCalls, renameInCalls } from './mapping.js'
 import {
   type BuilderControl,
   type BuilderField,
@@ -198,6 +199,7 @@ export function renameOutcome(step: BuilderStep, outcome: string, text: string):
   )
   if (next === '' || next === outcome) return
   step.outcomes = held.map((entry) => (entry === outcome ? next : entry)).join(', ')
+  outcomeInCalls(step, outcome, next)
   const way = step.transitions[outcome]
   delete step.transitions[outcome]
   if (way !== undefined && next !== 'send_back') step.transitions[next] = way
@@ -205,6 +207,7 @@ export function renameOutcome(step: BuilderStep, outcome: string, text: string):
 
 export function removeOutcome(step: BuilderStep, outcome: string): void {
   step.outcomes = without(step.outcomes, outcome)
+  outcomeInCalls(step, outcome)
   delete step.transitions[outcome]
 }
 
@@ -364,6 +367,7 @@ function swapKey(
   step.visible = swap(step.visible)
   step.editable = swap(step.editable)
   for (const rule of step.rules) rule.targets = swap(rule.targets)
+  renameInCalls(readers, key, next)
   for (const entry of readers) {
     entry.targets = entry.targets.map((target) =>
       target === `field:${key}` ? `field:${next}` : target
