@@ -119,6 +119,7 @@ Requirement IDs are permanent. Do not reuse or renumber them. A withdrawn requir
 | ID-4 | Immutable directory IDs identify people and groups. Names and email addresses do not. | A8 |
 | ID-5 | Group membership synchronizes at sign-in and on a schedule. When a user is deprovisioned, their claimed tasks go back to the pool. The log records this. | A1, A8 |
 | ID-6 | The built-in directory is the default. Administrators create users, groups and teams in CoForms; users sign in against the local Keycloak user store. Federation with Active Directory and Microsoft Entra ID is optional and configured per installation. There is no self-signup. | A3, A4 |
+| ID-7 | An installation can run on a demo directory in place of Keycloak, for evaluation only. A visitor chooses the demo person to act as. Every page says that it is a demo. The server refuses the demo directory on a store that another provider has used. | A3, A4 |
 
 ### 5.2 Definitions (DF)
 
@@ -163,6 +164,7 @@ Requirement IDs are permanent. Do not reuse or renumber them. A withdrawn requir
 | AS-4 | Groups and teams resolve live, when a person views or claims the task. Dynamic targets resolve one time, when the engine creates the task. The instance records both. | I13 |
 | AS-5 | The Unroutable queue operates as I10 states. | I10 |
 | AS-6 | Users with the scope `org.teams` create and maintain teams. | A1 |
+| AS-7 | A step sets its completion policy: the first person (AS-2, the default), every assignee, or a stated number of assignees. Each assignee records one decision. A reject or a send back moves the instance at once. | A2, A8, I5 |
 
 ### 5.6 Access control (AC)
 
@@ -248,6 +250,7 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 | VT-4 | Draft contents are private until submission. Activity status is visible, for example "In progress by Sam, last active 2 minutes ago". | A4, A5 |
 | VT-5 | The log supplies the instance timeline. A toggle adds the changes to the flow definition and configuration, in the same order. | A8, I14 |
 | VT-6 | A global change feed shows attributed changes. It can filter by flow and by type. | A8 |
+| VT-7 | A board lists every submission that the reader may see, with its step, holder, age and due time. It filters by flow, step, state and holder, and shows the count and the median time of each step. | A4, A8, I8 |
 
 ### 5.11 Developer surface (DX)
 
@@ -281,10 +284,9 @@ Each item is excluded on purpose. To add an item, amend this document (section 1
 | Excluded | Reason |
 |---|---|
 | Parallel steps | Linear steps with branches (WF-1) are sufficient for the pilot. Concurrency needs a separate design. |
-| "All" and "quorum" completion policies | They need voting semantics. |
 | Co-editing a form during fill-in | One author fills in a form (A5). |
 | Custom PDF templates. Fill-in of existing PDFs. | The default PDF (OU-1) is sufficient for 1.0. |
-| Reporting views and BI integration | After 1.0. The API and the log are the integration points. |
+| Reporting views beyond the board (VT-7), and BI integration | After 1.0. The API and the log are the integration points. |
 | Delegation and out-of-office | Takeover (AS-3) covers this need for now. |
 | Notification digests and preferences | |
 | Comments and mentions | |
@@ -492,3 +494,6 @@ This ledger is append-only. The newest entry is last.
 | 2026-10-12 | 9.3: before the first tagged release, a shape change extends the current event type version in place. The bump rule applies from the first release. | I4 | No release tag exists, so no event with the old shape was ever written: an upcaster would have to mint an instance id for events that do not exist, and the only deterministic input an old event carries is its operation id (#188). |
 | 2026-10-20 | 5.1 gains ID-6. A new section 5.13 gives DE-1 to DE-5: the template bootstrap, one executable and its configuration, the service surface, the demo seed, and the upgrade and doctor procedures. Section 8 placement lands with the first failing test for each requirement (11.1): ID-6 and DE-1 to DE-3 in `0.1.0`, DE-4 in `0.4.0`, DE-5 in `0.8.0`. | ID-6, DE-1 to DE-5 | The `0.1.0` demonstration could not run: there was no server image, no init, no config and no local directory. The template goal had no requirements (#206). |
 | 2026-10-20 | 5.1 ID-1 states that Active Directory and Microsoft Entra ID federation is configured per installation and that the built-in user store is the default (ID-6). | ID-1, ID-6 | ID-1 read as requiring federation while ID-6 makes it optional (#206). |
+| 2026-12-24 | 5.4 gains AS-7 and section 6 loses the "all" and "quorum" row: a step sets who must decide, inside the one active step. Parallel steps stay out. | AS-7, AS-2, WF-1 | A committee sign-off needs each member's decision, and one active step still holds (#293). |
+| 2026-12-24 | 5.10 gains VT-7, the board of submissions. Section 6 keeps other reporting views out. | VT-7, I8 | A person who runs a flow could open one submission at a time and could not see which ones wait, or with whom (#292). |
+| 2026-12-24 | 5.1 gains ID-7, the demo directory. | ID-7, ID-6 | An evaluation needed Keycloak and one password for each person (#291). |
