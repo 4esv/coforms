@@ -35,7 +35,7 @@
 // read fail rather than invent a state; the engine never pretends the
 // condition was false.
 
-import { type ConditionData, evaluate } from './condition.js'
+import { type ConditionData, holds, ruleName } from './condition.js'
 import {
   CONTEXT_KEY,
   type FlowStep,
@@ -113,10 +113,10 @@ export function evaluateRules(
 ): StepRuleState {
   const state = initialState(step)
   const data: ConditionData = { ...values, [CONTEXT_KEY]: { step: step.key, user: actor } }
-  for (const rule of step.rules ?? []) {
+  for (const [index, rule] of (step.rules ?? []).entries()) {
     // The condition is a JSON Logic expression; only `true` applies the effect,
     // exactly as `isStepSkipped` reads a skip condition (WF-1).
-    if (evaluate(rule.when, data) !== true) continue
+    if (!holds(ruleName(step, index), rule.when, data)) continue
     applyRule(rule, state)
   }
   finalize(state)

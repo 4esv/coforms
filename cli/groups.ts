@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
+import { isTsNode, tsNodeText } from '../engine/condition.js'
+import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
 import { versionDiff } from '../engine/version.js'
 import {
@@ -253,6 +254,12 @@ function readValues(cwd: string, file: string): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
+/** One condition on one line: a TypeScript rule in its own words (#296), a tree as its JSON. */
+function conditionLine(condition: unknown): string {
+  const node = condition as JsonValue
+  return isTsNode(node) ? tsNodeText(node) : JSON.stringify(node)
+}
+
 /** The plain-language lines of an instance (VT-1, VT-2, S14). */
 function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string {
   const status = view.status
@@ -271,7 +278,7 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
         ? ''
         : `${step.decisions.filter((one) => one.outcome === step.approves).length} of ${step.required} approve`,
       (step.pending ?? []).length === 0 ? '' : `waits for ${(step.pending ?? []).join(', ')}`,
-      step.condition === undefined ? '' : JSON.stringify(step.condition),
+      step.condition === undefined ? '' : conditionLine(step.condition),
     ]
       .filter((part) => part !== '')
       .join(', ')
@@ -768,7 +775,7 @@ export async function runRemoteFlow(
       `active: ${result.route.active.join(', ') || 'none'}`,
     ]
     for (const skipped of result.route.skipped) {
-      lines.push(`skipped: ${skipped.step} (${JSON.stringify(skipped.condition)})`)
+      lines.push(`skipped: ${skipped.step} (${conditionLine(skipped.condition)})`)
     }
     for (const assignee of result.assignees) {
       lines.push(

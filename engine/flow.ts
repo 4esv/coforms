@@ -16,6 +16,7 @@
 // is the only place that evaluates it (AC-1).
 
 import { authorize, type Grant } from './authorize.js'
+import { compileRules } from './compile.js'
 import { configOperation } from './config.js'
 import { type FlowDefinition, parse, SCHEMA_VERSION, serialize } from './definition.js'
 import { classifyChange, type DefinitionChange } from './edit.js'
@@ -147,14 +148,18 @@ export function validate(text: string): FlowDefinition {
  * change and the scope. When they are absent the engine records the change
  * unchecked; the first draft creation and the lifecycle tests use that path,
  * and the API always passes the acting principal's grants.
+ *
+ * A TypeScript rule is checked and prepared here (#296), so every path to a
+ * draft refuses a syntax error and no draft holds a rule that cannot run.
  */
 export function push(
   flow: Flow,
-  definition: FlowDefinition,
+  pushed: FlowDefinition,
   deps: OperationDeps,
   actor: ActorId,
   grants?: readonly Grant[]
 ): PushedFlow {
+  const definition = compileRules(pushed)
   if (grants !== undefined) assertPushAllowed(flow, definition, grants)
   // The change names its flow (#220), so a projection can fold the draft by
   // slug (I4). Before this, the payload was the bare definition and the log

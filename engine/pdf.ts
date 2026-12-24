@@ -17,6 +17,7 @@
 // operator as words (`<=` becomes "at most") instead of the `≤` glyph.
 
 import PDFDocument from 'pdfkit'
+import { isTsNode, tsNodeText } from './condition.js'
 import type { JsonValue } from './definition.js'
 import type { InstanceView } from './instances.js'
 import type { TimelineEntry } from './timeline.js'
@@ -274,6 +275,7 @@ function conditionText(condition: JsonValue): string {
 function conditionWords(value: JsonValue): string {
   if (Array.isArray(value)) return value.map((entry) => conditionWords(entry)).join(', ')
   if (value !== null && typeof value === 'object') {
+    if (isTsNode(value)) return tsNodeText(value)
     const entries = Object.entries(value)
     if (entries.length === 1) {
       const [operator, right] = entries[0] as [string, JsonValue]
