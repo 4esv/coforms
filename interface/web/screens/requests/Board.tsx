@@ -24,6 +24,8 @@ const ENDED = 'ended'
 
 export function Board(props: {
   readonly filter: RequestFilter
+  /** The steps of the form with their names. */
+  readonly steps: readonly { readonly value: string; readonly label: string }[]
   /** Show the requests of one step in the table. */
   readonly onStep: (step: string) => void
 }): ReactNode {
@@ -50,11 +52,14 @@ export function Board(props: {
       </div>
     )
   }
+  const names = new Map(props.steps.map((step) => [step.value, step.label]))
+  const nameOf = (step: string): string => names.get(step) ?? humanize(step)
   const column = (step: string | undefined): ReactNode => (
     <StepColumn
       key={step ?? ENDED}
       filter={filter}
       step={step}
+      name={step === undefined ? 'Completed in the last 7 days' : nameOf(step)}
       hidesHead={phone}
       onStep={props.onStep}
     />
@@ -73,7 +78,7 @@ export function Board(props: {
             options={[
               ...steps.map((step) => ({
                 value: step.key,
-                label: `${humanize(step.key)} (${step.waiting})`,
+                label: `${nameOf(step.key)} (${step.waiting})`,
               })),
               { value: ENDED, label: 'Completed in the last 7 days' },
             ]}
@@ -94,15 +99,15 @@ export function Board(props: {
 function StepColumn(props: {
   readonly filter: RequestFilter
   readonly step: string | undefined
+  readonly name: string
   readonly hidesHead: boolean
   readonly onStep: (step: string) => void
 }): ReactNode {
-  const { step } = props
+  const { step, name } = props
   const list = useStepRequests(props.filter, step)
   const rows = (list.data?.items ?? []) as readonly RequestRow[]
   const total = list.data?.total ?? 0
   const late = step === undefined ? 0 : (list.data?.counts.overdue ?? 0)
-  const name = step === undefined ? 'Completed in the last 7 days' : humanize(step)
   return (
     <section className={css.column} aria-label={name} data-board-step={step ?? ENDED}>
       {props.hidesHead ? null : (

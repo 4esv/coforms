@@ -20,6 +20,15 @@ export const isOpen = (row: RequestRow): boolean => OPEN.has(row.state)
 
 export const formOf = (row: RequestRow): string => row.flowTitle ?? humanize(row.flowSlug)
 
+/** A step as its form names it; a form that names none has its key in words. */
+export const stepWords = (step: { readonly key: string; readonly label?: string }): string =>
+  step.label ?? humanize(step.key)
+/** The open step of a request in words. */
+export const stepOf = (row: RequestRow): string | undefined =>
+  row.currentStep === undefined
+    ? undefined
+    : stepWords(row.steps.find((step) => step.key === row.currentStep) ?? { key: row.currentStep })
+
 /** Whether the open step waits for a person: they hold it, or they are one of those who may take it. */
 export const waitsFor = (row: RequestRow, person: string): boolean =>
   isOpen(row) &&
@@ -67,14 +76,15 @@ export function Assignees({ row }: { readonly row: RequestRow }): ReactNode {
 export function Standing({ row }: { readonly row: RequestRow }): ReactNode {
   const status = statusOf(row)
   const named = status.key === 'waiting' || status.key === 'in-review'
-  if (!named || row.currentStep === undefined) return <StatusText status={status} />
+  const step = stepOf(row)
+  if (!named || step === undefined) return <StatusText status={status} />
   return (
     <span
       className={css.standing}
-      title={`${status.label}, step ${row.stepIndex} of ${row.stepCount}: ${humanize(row.currentStep)}`}
+      title={`${status.label}, step ${row.stepIndex} of ${row.stepCount}: ${step}`}
     >
       <span className="sr-only">{`${status.label}: `}</span>
-      <StatusText status={{ ...status, label: humanize(row.currentStep) }} />
+      <StatusText status={{ ...status, label: step }} />
     </span>
   )
 }
@@ -166,9 +176,9 @@ const COLUMNS: readonly RequestColumn[] = [
       row.currentStep === undefined ? (
         <None label="No open step" />
       ) : (
-        <span className="truncate">{humanize(row.currentStep)}</span>
+        <span className="truncate">{stepOf(row)}</span>
       ),
-    text: (row) => (row.currentStep === undefined ? undefined : humanize(row.currentStep)),
+    text: stepOf,
   },
   {
     key: 'assignee',
@@ -280,6 +290,8 @@ export interface AnswerField {
   readonly key: string
   readonly label: string
   readonly control: Control
+  /** Of an amount, when the form says it. */
+  readonly currency?: string
 }
 
 const NOT_A_COLUMN: ReadonlySet<Control> = new Set([
@@ -301,9 +313,16 @@ export function answerFields(definition: unknown): readonly AnswerField[] {
   const found = new Map<string, AnswerField>()
   for (const step of (definition as Definition | undefined)?.steps ?? []) {
     for (const field of (step.sections ?? []).flatMap((section) => section.fields ?? [])) {
-      const { key, label, control } = field
+      const { key, label, control, currency } = field
       if (key === undefined || control === undefined || NOT_A_COLUMN.has(control)) continue
-      if (!found.has(key)) found.set(key, { key, label: label ?? humanize(key), control })
+      if (!found.has(key)) {
+        found.set(key, {
+          key,
+          label: label ?? humanize(key),
+          control,
+          ...(currency === undefined ? {} : { currency }),
+        })
+      }
     }
   }
   return [...found.values()]
@@ -319,6 +338,9 @@ function answerColumn(field: AnswerField, first: boolean): RequestColumn {
   const numeric = control === 'number' || control === 'money'
   const words = (row: RequestRow): string => {
     const value = row.fields?.[key]
+    if (typeof value === 'number' && field.currency !== undefined) {
+      return value.toLocaleString(undefined, { style: 'currency', currency: field.currency })
+    }
     return nameIn(value) ?? answerWords(value as JsonValue | undefined, control)
   }
   return {

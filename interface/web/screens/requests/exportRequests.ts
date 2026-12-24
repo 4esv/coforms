@@ -2,7 +2,7 @@
 
 import { type RequestFilter, type RequestRow, readAllRequests } from '../../data/requests.js'
 import { csvOf, saveFile } from '../../lib/csv.js'
-import type { RequestColumn } from './columns.js'
+import { type RequestColumn, stepOf } from './columns.js'
 
 export async function exportShown(
   what: { readonly rows: readonly RequestRow[] } | { readonly filter: RequestFilter },
@@ -37,5 +37,5 @@ const STEP = (shown: readonly RequestColumn[]): RequestColumn | undefined =>
         label: 'Step',
         width: { type: 'pixel', value: 0 },
         cell: () => null,
-        text: (row) => row.currentStep?.replaceAll('_', ' '),
+        text: stepOf,
       }
