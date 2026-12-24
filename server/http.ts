@@ -186,6 +186,7 @@ import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
+import { mountWriteLimit } from './limits.js'
 import { templateCatalog } from './mail.js'
 import { exportSubmissions, readFlowPerformance, readPeriodQuery } from './performance.js'
 import {
@@ -268,6 +269,7 @@ type Auth =
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
   const app = new Hono()
   mountGuard(app)
+  mountWriteLimit(app, config.limits)
   if (isDemo(config)) {
     useDirectoryPool(config, pool)
     mountDemoLimit(app, pool)

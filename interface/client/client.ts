@@ -794,7 +794,9 @@ export interface InstanceField {
 /**
  * An error response that names the reason and, when it has them, a machine-readable code and
  * the field errors that caused it. A 4xx response of the HTTP API carries this shape; a
- * completion refusal keeps `CompletionRefusal`, which always lists its field errors.
+ * completion refusal keeps `CompletionRefusal`, which always lists its field errors. Where the
+ * installation limits requests (`limits`), every write can answer 429 with this shape, the code
+ * `rate-limited` and a `Retry-After` header.
  */
 export interface ApiError {
   readonly error: string

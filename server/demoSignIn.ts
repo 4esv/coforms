@@ -19,6 +19,7 @@ import {
   signInGroups,
 } from './directory.js'
 import { ownOrigin } from './guard.js'
+import { clientReader, createLimiter, tooMany } from './limits.js'
 
 /** One demo person as the chooser and the session show them (ID-7). */
 export type DemoPerson = {
@@ -143,6 +144,17 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
     const proof = cookieOf(c.req.header('cookie'), keyCookie)
     return proof !== undefined && sameSecret(proof, demoKeyProof(demoKey))
   }
+  // A wrong key counts. While a client waits, the right key is refused too, or
+  // the answer would tell a guesser which one it was.
+  const tries = createLimiter(config.limits.keyTries, config.limits.keyTriesTotal)
+  const clientOf = clientReader(config.limits)
+  const mayTry = (c: Context, key: string | undefined): Response | undefined => {
+    if (demoKey === '' || key === undefined) return undefined
+    const client = clientOf(c)
+    const right = sameSecret(key, demoKey)
+    const seconds = right ? tries.wait(client) : tries.take(client)
+    return seconds === 0 ? undefined : tooMany(c, seconds, 'tries of the demo key')
+  }
   const keepKey = (c: Context): void => {
     if (demoKey === '') return
     setCookie(c, keyCookie, demoKeyProof(demoKey), { ...cookie, maxAge: KEY_COOKIE_SECONDS })
@@ -154,6 +166,8 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
     if (!isDemo(config)) return next()
     const target = splitKey(lent.returnTo(c.req.query('returnTo')))
     const key = c.req.query('key') ?? target.key
+    const refused = mayTry(c, key)
+    if (refused !== undefined) return refused
     if (key !== undefined && keyOk(c, key)) {
       // The key leaves the address at once, so no history or link keeps it.
       keepKey(c)
@@ -196,6 +210,8 @@ export function mountDemoSignIn(app: Hono, config: Config, pool: Pool, lent: Len
     const form = c.req.header('content-type')?.startsWith('application/json') !== true
     const body = await readBody(c, form)
     const returnTo = lent.returnTo(body.returnTo)
+    const refused = mayTry(c, body.key)
+    if (refused !== undefined) return refused
     const session = await lent.session(c)
     if (session === undefined && !keyOk(c, body.key)) {
       if (form) return page(c, keyPage(returnTo, true), 401)
