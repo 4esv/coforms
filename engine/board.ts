@@ -8,18 +8,15 @@
 // time come from the tracker (VT-2), so a row and the submission's own page
 // agree. Every function is pure (I6): the caller passes the time.
 
-import { STEP_COMPLETED } from './action.js'
 import type { Grant } from './authorize.js'
 import type { FlowDefinition } from './definition.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Log } from './operation.js'
 import { isLiveTarget, refreshLiveTargets } from './resolve.js'
 import type { TargetResolver } from './routing.js'
-import { STEP_SENT_BACK } from './sendBack.js'
 import { mayRead, type StatusState, status } from './status.js'
-import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
+import { staysOf } from './stays.js'
 import { type TrackerState, trackerOf } from './tracker.js'
-import { standingEvents } from './undo.js'
 
 /** One instance as the board loads it: the projection, without its form values (VT-4). */
 export type BoardInstance = Instance & {
@@ -274,23 +271,9 @@ export function readCursor(value: unknown): BoardCursor | undefined {
  */
 export function passesOf(definition: FlowDefinition, log: Log): readonly StepPass[] {
   const form = definition.steps[0]?.key
-  const passes: StepPass[] = []
-  let open: { readonly step: string; readonly from: number } | undefined
-  for (const event of standingEvents(log)) {
-    if (event.type === INSTANCE_STARTED) continue
-    const moves =
-      event.type === INSTANCE_SUBMITTED ||
-      event.type === STEP_COMPLETED ||
-      event.type === STEP_SENT_BACK
-    if (!moves) continue
-    const target = event.type === STEP_SENT_BACK ? event.payload.to : event.payload.currentStep
-    const next = typeof target === 'string' ? target : undefined
-    // One decision of several leaves the instance where it is.
-    if (event.type === STEP_COMPLETED && next !== undefined && next === open?.step) continue
-    if (open !== undefined) passes.push({ ...open, to: event.at })
-    open = next === undefined || next === form ? undefined : { step: next, from: event.at }
-  }
-  return passes
+  return staysOf(definition, log).flatMap(({ step, from, to, end }) =>
+    to === undefined || end === 'closed' || step === form ? [] : [{ step, from, to }]
+  )
 }
 
 /**
