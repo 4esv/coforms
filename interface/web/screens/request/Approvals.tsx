@@ -11,8 +11,9 @@ import type { RequestRow } from '../../data/requests.js'
 import { skipSentence } from '../../lib/conditions.js'
 import { usePeople } from '../../lib/session.js'
 import { count, humanize, outcomePast, refuses, returns } from '../../lib/words.js'
-import { Due, Person, When } from '../../ui/status.js'
+import { Person, When } from '../../ui/status.js'
 import { actsOf } from './acts.js'
+import { DueWords } from './DueWords.js'
 import css from './request.module.css'
 
 type Look = 'done' | 'refused' | 'returned' | 'current' | 'skipped' | 'later'
@@ -45,6 +46,7 @@ export function Approvals(props: {
   const fields = new Map((props.form?.fields ?? []).map((field) => [field.key, field] as const))
   const first = view.tracker[0]?.key
   const acts = actsOf(props.timeline)
+  const most = compact ? 2 : 4
   const [unfolded, setUnfolded] = useState(false)
   // Steps that were not needed and stand next to each other are one line until somebody asks.
   const runs: (readonly TrackerStep[])[] = []
@@ -105,7 +107,9 @@ export function Approvals(props: {
                 : 'In review'
             : `${group.approvals} of ${group.required} approved`
           : look === 'later'
-            ? ''
+            ? view.status.currentStep === undefined
+              ? 'Not reached'
+              : ''
             : step.outcome === undefined
               ? step.key === first
                 ? 'Submitted'
@@ -139,7 +143,7 @@ export function Approvals(props: {
               {look === 'current' ? (
                 step.dueAt === undefined ? null : (
                   <span className={css.quiet}>
-                    Due <Due inline at={step.dueAt} />
+                    <DueWords at={step.dueAt} />
                   </span>
                 )
               ) : (
@@ -150,13 +154,13 @@ export function Approvals(props: {
             </div>
           )}
           {waits.length === 0 ? null : (
-            <div className={css.stepFacts}>
-              <span className={css.waits}>Can act</span>
-              {waits.slice(0, 3).map((person) => (
+            <div className={css.waiting}>
+              {waits.length === 1 ? null : <span className={css.quiet}>One of these people:</span>}
+              {waits.slice(0, most).map((person) => (
                 <Person key={person.id} id={person.id} name={person.displayName} />
               ))}
-              {(row?.assigneeCount ?? 0) > 3 ? (
-                <span className={css.quiet}>{`+${(row?.assigneeCount ?? 0) - 3}`}</span>
+              {(row?.assigneeCount ?? 0) > most ? (
+                <span className={css.quiet}>{`${(row?.assigneeCount ?? 0) - most} more`}</span>
               ) : null}
             </div>
           )}

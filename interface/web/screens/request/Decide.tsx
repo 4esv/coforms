@@ -44,6 +44,8 @@ function ordered(outcomes: readonly string[]): {
 
 /** Under this width the outcomes that are not a plain yes, no or return go into a menu. */
 const ALL_FIT = 840
+/** Under this width the comment and the claim go into the menu too, so the words keep their room. */
+const ROOMY = 760
 const PHONE = 560
 
 export function Decide(props: {
@@ -125,6 +127,7 @@ export function Decide(props: {
   }
 
   const phone = width < PHONE
+  const tight = width < ROOMY
   const folds = width < ALL_FIT
   const blocked = online ? {} : { isDisabled: true, tooltip: 'You are offline' }
   // A phone has room for the primary button and the one beside it.
@@ -146,8 +149,8 @@ export function Decide(props: {
       ...(refuses(outcome) ? { variant: 'destructive' as const } : {}),
       onClick: () => choose(outcome),
     })),
-    ...(phone && !writes ? [{ label: 'Add comment', onClick: () => setCommenting(true) }] : []),
-    ...(phone && !decision.holds && decision.mayClaim
+    ...(tight && !writes ? [{ label: 'Add comment', onClick: () => setCommenting(true) }] : []),
+    ...(tight && !decision.holds && decision.mayClaim
       ? [{ label: 'Claim', onClick: () => void decision.claim() }]
       : []),
   ]
@@ -213,7 +216,7 @@ export function Decide(props: {
           )
         }
       >
-        {phone || writes ? null : (
+        {tight || writes ? null : (
           <IconButton
             label="Add a comment to your decision"
             tooltip="Add a comment to your decision"
@@ -223,7 +226,7 @@ export function Decide(props: {
             onClick={() => setCommenting(true)}
           />
         )}
-        {phone || decision.holds || !decision.mayClaim ? null : (
+        {tight || decision.holds || !decision.mayClaim ? null : (
           <Button
             label="Claim"
             variant="ghost"
@@ -234,11 +237,7 @@ export function Decide(props: {
         )}
         {inMenu.length === 0 ? null : (
           <DropdownMenu
-            button={
-              phone
-                ? { label: 'More', variant: 'secondary' }
-                : { label: 'More decisions', variant: 'secondary' }
-            }
+            button={{ label: tight ? 'More' : 'More decisions', variant: 'secondary' }}
             placement="above"
             items={inMenu}
             data-more-decisions=""

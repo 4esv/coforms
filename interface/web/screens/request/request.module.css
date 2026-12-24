@@ -70,7 +70,11 @@
   gap: var(--spacing-3);
 }
 
-.titleLine h1 {
+[data-request-title]:focus {
+  outline: none;
+}
+
+.titleLine :is(h1, h2) {
   min-inline-size: 0;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -80,25 +84,30 @@
   overflow: hidden;
 }
 
+/* The dot before the first fact of each line is cut off. */
 .facts {
+  clip-path: inset(-4px -4px -4px 20px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-1) 0;
-  margin: 0;
+  margin: 0 0 0 -20px;
   min-block-size: 20px;
   color: var(--color-text-secondary);
 }
 
 .facts > span {
+  position: relative;
+  padding-inline-start: 20px;
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-1);
 }
 
-.facts > span:not(:first-child)::before {
+.facts > span::before {
   content: "·";
-  margin-inline: var(--spacing-2) calc(var(--spacing-2) - var(--spacing-1));
+  position: absolute;
+  inset-inline-start: 8px;
 }
 
 .side {
@@ -211,7 +220,7 @@
 }
 
 .coming {
-  margin: 0;
+  margin: var(--spacing-6) 0 0;
   padding-block-start: var(--spacing-4);
   border-block-start: 1px solid var(--color-border);
   color: var(--color-text-secondary);
@@ -352,9 +361,11 @@
   gap: var(--spacing-2);
 }
 
-.waits {
-  flex-basis: 100%;
-  color: var(--color-text-secondary);
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin-block-start: var(--spacing-1);
 }
 
 .verdict {
@@ -814,16 +825,17 @@
     padding-block-end: 0;
   }
 
+  /* The five parts fit side by side, so no tab hides behind an arrow. */
+  .headTabs {
+    margin-inline: -6px;
+  }
+
+  .headTabs [role="tab"] {
+    padding-inline: 6px;
+  }
+
   .titleLine {
     justify-content: space-between;
-  }
-
-  .facts {
-    gap: var(--spacing-1) var(--spacing-4);
-  }
-
-  .facts > span:not(:first-child)::before {
-    content: none;
   }
 
   .composer {

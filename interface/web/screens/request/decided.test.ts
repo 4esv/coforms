@@ -21,9 +21,7 @@ describe('the words after a decision', () => {
     )
     expect(titleOf(view({}), 'needs_quote')).toBe('Budget check: chose “Needs quote”')
     expect(titleOf(view({}), 'reject')).toBe('REQ-1: rejected')
-    expect(titleOf(view({}), 'send_back', 'request')).toBe(
-      'REQ-1: returned for changes to Request'
-    )
+    expect(titleOf(view({}), 'send_back', 'request')).toBe('REQ-1: returned for changes to Request')
   })
 
   it('says where the request went', () => {

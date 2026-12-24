@@ -3,7 +3,6 @@
 
 import { Icon } from '@astryxdesign/core/Icon'
 import { type ReactNode, useState } from 'react'
-import { timelineLabel } from '../../../app/format.js'
 import type { InstanceView } from '../../../client/client.js'
 import { type PublishedForm, useEvents } from '../../data/request.js'
 import { skipSentence } from '../../lib/conditions.js'
@@ -13,6 +12,7 @@ import { ErrorState, TextSkeleton } from '../../ui/page.js'
 import { ChangeRow } from './Changes.js'
 import { type AuditEntry, auditOf } from './history.js'
 import css from './request.module.css'
+import { eventWords } from './sentences.js'
 
 const second = (at: number): string =>
   new Date(at).toLocaleString(undefined, {
@@ -125,7 +125,7 @@ function AuditRow(props: {
     ['Event', event.type],
     ['Reference', event.operationId],
   ]
-  const label = timelineLabel(event.type)
+  const label = eventWords({ type: event.type, step, outcome }, view.tracker[0]?.key)
   return (
     <li
       data-timeline-seq={event.seq}
@@ -137,11 +137,10 @@ function AuditRow(props: {
         <span className={css.auditWhat}>
           <span>
             <strong>{event.actor === undefined ? 'CoForms' : nameOf(event.actor)}</strong>
-            {` ${label}${step === undefined ? '' : `, ${humanize(step)}`}`}
+            {` ${label}`}
             {undone ? <span className={css.quiet}> (undone)</span> : null}
           </span>
           <span className={css.quiet}>
-            {outcome === undefined ? null : `${outcomePast(outcome)}. `}
             {changes.length === 0
               ? null
               : `${changes.length} ${changes.length === 1 ? 'answer' : 'answers'} changed`}

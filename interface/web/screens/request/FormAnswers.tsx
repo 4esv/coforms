@@ -29,6 +29,8 @@ export function FormAnswers(props: {
   readonly view: InstanceView
   readonly answers: readonly Answer[]
   readonly acts: ReadonlyMap<string, TimelineEntry>
+  /** The parts of the request are tabs, and the tab names this one. */
+  readonly narrow: boolean
   readonly decision: Decision
   readonly act: Act
   /** What an answer was before the request was returned. */
@@ -125,6 +127,7 @@ export function FormAnswers(props: {
           return (
             <PageSection
               key={group.step ?? 'form'}
+              isTitleHidden={props.narrow && group.step === view.tracker[0]?.key}
               title={group.step === undefined ? 'Form' : humanize(group.step)}
               note={
                 act === undefined
