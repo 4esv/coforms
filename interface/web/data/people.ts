@@ -69,6 +69,7 @@ async function readForms(): Promise<readonly FormRead[]> {
         )
         const steps = (definition.steps ?? []) as readonly {
           readonly key: string
+          readonly label?: string
           readonly outcomes?: readonly string[]
           readonly targets?: readonly unknown[]
           readonly escalationTargets?: readonly unknown[]
@@ -78,7 +79,11 @@ async function readForms(): Promise<readonly FormRead[]> {
             slug: flow.slug,
             title: flow.title ?? humanize(flow.slug),
             steps,
-            outcomes: steps.map(({ key, outcomes = [] }) => ({ key, outcomes })),
+            outcomes: steps.map(({ key, label, outcomes = [] }) => ({
+              key,
+              name: label ?? humanize(key),
+              outcomes,
+            })),
           },
         ]
       } catch {
@@ -90,8 +95,7 @@ async function readForms(): Promise<readonly FormRead[]> {
   return read.flat()
 }
 
-/** The forms that the reader may open, by slug; the list of requests shares the read. */
-export const useForms = () => useQuery(['forms'], listFlows, { staleMs: 60_000 })
+export { useForms } from './requests.js'
 
 /** The published forms with their steps: what "Used in" and "Check access" need. */
 export const useFormSteps = (on = true): Query<readonly FormRead[]> =>

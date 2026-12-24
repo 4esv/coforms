@@ -213,16 +213,6 @@ export function Took({
   return ms === undefined ? <None label={few} /> : <span className="tnum">{duration(ms)}</span>
 }
 
-/** Save some text as a file. */
-export function saveFile(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
 /** The frame of a report that is on its way. */
 export function ReportSkeleton(): ReactNode {
   return (

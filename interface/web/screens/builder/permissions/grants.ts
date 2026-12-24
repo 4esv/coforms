@@ -212,6 +212,9 @@ export const ownGrants = (
 
 export interface StepWork {
   readonly key: string
+  readonly name: string
+  /** What the form calls each outcome. */
+  readonly verb: (outcome: string) => string
   readonly outcomes: readonly string[]
   /** As the model of the builder writes them: `team:finance`, `user:<id>`, `manager-of:starter`. */
   readonly targets: readonly string[]
@@ -220,6 +223,7 @@ export interface StepWork {
 export interface Gap {
   readonly principal: Principal
   readonly step: string
+  readonly stepName: string
   readonly outcomes: readonly string[]
 }
 
@@ -249,7 +253,7 @@ export function gapsOf(
             )
           return step.outcomes.some(can)
             ? []
-            : [{ principal, step: step.key, outcomes: step.outcomes }]
+            : [{ principal, step: step.key, stepName: step.name, outcomes: step.outcomes }]
         })
   )
 }

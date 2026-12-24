@@ -5254,6 +5254,12 @@ components:
           description: >-
             The step key that the payload carries, when it carries one (VT-5,
             VT-6). A send back names the step it reopens.
+        stepLabel:
+          type: string
+          description: What the form calls the step (ADR 0032).
+        outcomeLabel:
+          type: string
+          description: What the form calls the outcome (ADR 0032).
         outcome:
           type: string
           description: >-
@@ -7703,6 +7709,12 @@ components:
         actor:
           $ref: '#/components/schemas/PersonRef'
           description: Who caused it; absent for a timer.
+        stepLabel:
+          type: string
+          description: What the form calls the step (ADR 0032).
+        outcomeLabel:
+          type: string
+          description: What the form calls the outcome (ADR 0032).
         outcome:
           type: string
         result:
@@ -8775,6 +8787,12 @@ components:
           $ref: '#/components/schemas/AuditTarget'
         step:
           type: string
+        stepLabel:
+          type: string
+          description: What the form calls the step (ADR 0032).
+        outcomeLabel:
+          type: string
+          description: What the form calls the outcome (ADR 0032).
         outcome:
           type: string
         comment:

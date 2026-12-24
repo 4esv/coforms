@@ -13,7 +13,8 @@ import {
   withOptions,
 } from '../../../app/form.js'
 import { humanize, routeOf } from '../../../app/format.js'
-import { conditionWords, fieldWords } from '../../lib/words.js'
+import { skipSentence } from '../../lib/conditions.js'
+import { fieldWords } from '../../lib/words.js'
 import { filledRows, rowsOf } from './rows.js'
 
 export type { Control, FormField, JsonValue }
@@ -352,9 +353,7 @@ export function routeAhead(
       const skip = open ? undefined : evaluate(step.skipWhen, values)
       if (skip === true) return []
       if (skip === false) return [base]
-      return [
-        { ...base, condition: `Skipped when ${conditionWords(step.skipWhen as JsonValue, words)}` },
-      ]
+      return [{ ...base, condition: skipSentence(step.skipWhen, words) }]
     })
 }
 

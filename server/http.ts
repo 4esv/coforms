@@ -1592,7 +1592,13 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
           isConfigChange(event.type) &&
           (flowOf(event) === instance.flow || event.type === TEAM_CHANGE_TYPE))
     )
-    return c.json(timeline(readableEvents(events, auth.principal.id, log, grants)))
+    const { labelsOf } = await readRequests(pool)
+    return c.json(
+      timeline(readableEvents(events, auth.principal.id, log, grants)).map((entry) => ({
+        ...entry,
+        ...labelsOf(instanceId, entry.step, entry.outcome),
+      }))
+    )
   })
 
   // Issue #269, SE-1, I8, I14: the messages of an instance with their
@@ -1848,9 +1854,15 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       pool,
       entries.flatMap((entry) => (entry.instance === undefined ? [] : [entry.instance]))
     )
+    const { labelsOf } = await readRequests(pool)
     const numbered = entries.map((entry) => {
-      const number = entry.instance === undefined ? undefined : numbers.get(entry.instance)
-      return number === undefined ? entry : { ...entry, number }
+      if (entry.instance === undefined) return entry
+      const number = numbers.get(entry.instance)
+      return {
+        ...entry,
+        ...(number === undefined ? {} : { number }),
+        ...labelsOf(entry.instance, entry.step, entry.outcome),
+      }
     })
     return c.json(
       numbered.map((entry) => {

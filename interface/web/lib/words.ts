@@ -5,7 +5,6 @@
 import type { InstanceView, Submission } from '../../client/client.js'
 
 export {
-  conditionWords,
   fieldWords,
   mailLabel,
   moneyValue,
@@ -14,10 +13,15 @@ export {
 
 import { moneyValue, humanize as spoken } from '../../app/format.js'
 
+/** Every condition of a form in words comes from one module (lib/conditions.ts). */
+export { conditionSentence as conditionWords } from './conditions.js'
+
 const INITIALS = /\b(?:ceo|cfo|cio|ciso|hr|irb|pdf|url|vp)\b/gi
+/** An id with or without its dashes. Nobody reads one, so no word is made of it. */
+const ID = /^[0-9a-f]{8}[- _]?(?:[0-9a-f]{4}[- _]?){3}[0-9a-f]{12}$/i
 /** A key as a person reads it: "ciso_approval" is "CISO approval". */
 export const humanize = (key: string): string =>
-  spoken(key).replace(INITIALS, (word) => word.toUpperCase())
+  ID.test(key.trim()) ? 'Unknown' : spoken(key).replace(INITIALS, (word) => word.toUpperCase())
 
 /** Colour means status and nothing else, so these five are all there are. */
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'error'
@@ -103,12 +107,16 @@ const VERBS: Readonly<Record<string, readonly [string, string]>> = {
 /** The first word of an outcome of a form, in history: "Approve with conditions" becomes "Approved with conditions". */
 const PAST: Readonly<Record<string, string>> = {
   accept: 'Accepted',
+  activate: 'Activated',
   approve: 'Approved',
   assign: 'Assigned',
   confirm: 'Confirmed',
   escalate: 'Escalated',
   forward: 'Forwarded',
   issue: 'Issued',
+  mark: 'Marked',
+  refer: 'Referred',
+  report: 'Reported',
   reopen: 'Reopened',
   sign: 'Signed',
   verify: 'Verified',
@@ -116,13 +124,15 @@ const PAST: Readonly<Record<string, string>> = {
 
 /** An outcome for the person who acts: "Approve". */
 export const outcomeVerb = (outcome: string): string => VERBS[outcome]?.[0] ?? humanize(outcome)
-/** An outcome in history: "Approved". */
-export const outcomePast = (outcome: string): string => {
+/** An outcome in history: "Approved". `label` is what the form calls it, as "Refer to the committee". */
+export const outcomePast = (outcome: string, label?: string): string => {
   const known = VERBS[outcome]?.[1]
-  if (known !== undefined) return known
-  const [first = '', ...rest] = humanize(outcome).split(' ')
+  if (known !== undefined && (label === undefined || label === VERBS[outcome]?.[0])) return known
+  const words = label ?? humanize(outcome)
+  const [first = '', ...rest] = words.split(' ')
   const past = PAST[first.toLowerCase()]
-  return past === undefined ? `Chose “${humanize(outcome)}”` : [past, ...rest].join(' ')
+  if (past === undefined && known !== undefined) return known
+  return past === undefined ? `Chose “${words}”` : [past, ...rest].join(' ')
 }
 /** Whether an outcome refuses, so its button and its history show it. */
 export const refuses = (outcome: string): boolean =>

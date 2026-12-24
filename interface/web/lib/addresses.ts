@@ -24,7 +24,6 @@ export const to = {
   versions: (slug: string): string => `/forms/${part(slug)}/versions`,
   reports: (slug?: string): string => (slug === undefined ? '/reports' : `/reports/${part(slug)}`),
   notifications: (): string => '/notifications',
-  search: (q: string): string => `/search?q=${part(q)}`,
   people: (id?: string): string => (id === undefined ? '/people' : `/people/${part(id)}`),
   groups: (id?: string): string => (id === undefined ? '/groups' : `/groups/${part(id)}`),
   access: (): string => '/access',
@@ -55,6 +54,8 @@ export function movedTo(url: URL): string | undefined {
     '/admin/audit': '/audit',
   }
   if (brief[pathname] !== undefined) return brief[pathname]
+  // The search is a menu over every page; an address with words shows the requests that hold them.
+  if (pathname === '/search') return to.requests({ q: query.get('q') ?? '' })
   const start = /^\/forms\/([^/]+)\/new$/.exec(pathname)
   if (start?.[1] !== undefined) return `/requests/new/${start[1]}`
   if (!['/', '/app', '/app/', '/app/index.html'].includes(pathname)) return undefined

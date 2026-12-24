@@ -3,7 +3,8 @@
 // and the person changes it. Pure: the page draws the steps from the same
 // definition that it sends, so the two cannot differ.
 
-import { conditionWords, fieldWords, humanize, outcomeVerb } from '../../lib/words.js'
+import { skipSentence } from '../../lib/conditions.js'
+import { fieldWords, humanize, outcomeVerb } from '../../lib/words.js'
 
 type Data = Readonly<Record<string, unknown>>
 export type Definition = Record<string, unknown>
@@ -238,20 +239,6 @@ const isData = (value: unknown): value is Data =>
 const listOf = (value: unknown): readonly Data[] =>
   Array.isArray(value) ? value.filter(isData) : []
 
-const INVERSE: Readonly<Record<string, string>> = { '<=': '>', '<': '>=', '>': '<=', '>=': '<' }
-
-/** When a step runs, from the condition that skips it. */
-function runsWhen(skipWhen: unknown, words: ReturnType<typeof fieldWords>): string {
-  if (isData(skipWhen)) {
-    const [entry] = Object.entries(skipWhen)
-    const inverse = entry === undefined ? undefined : INVERSE[entry[0]]
-    if (entry !== undefined && inverse !== undefined) {
-      return `Only when ${conditionWords({ [inverse]: entry[1] }, words)}`
-    }
-  }
-  return `Skipped when ${conditionWords(skipWhen, words)}`
-}
-
 /** The steps of any definition: a starting point, or a file that somebody chose. */
 export function stepsOf(definition: Data, nameOf: (target: Data) => string): readonly StepWords[] {
   const words = fieldWords(definition)
@@ -273,7 +260,7 @@ export function stepsOf(definition: Data, nameOf: (target: Data) => string): rea
       key: String(step.key ?? index),
       title: humanize(String(step.key ?? `Step ${index + 1}`)),
       who: `${targets.join(' or ')}${many}`,
-      condition: step.skipWhen === undefined ? undefined : runsWhen(step.skipWhen, words),
+      condition: step.skipWhen === undefined ? undefined : skipSentence(step.skipWhen, words),
       outcomes: (Array.isArray(step.outcomes) ? step.outcomes : ['submit']).map((outcome) =>
         outcomeVerb(String(outcome))
       ),

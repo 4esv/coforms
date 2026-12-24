@@ -42,6 +42,7 @@ import { Due, None, StatusText } from '../../ui/status.js'
 import { type DataColumn, pixel, proportional, usePhone } from '../../ui/table.js'
 import { AssignRole } from '../access/AssignRole.js'
 import { HeldTable } from '../access/HeldTable.js'
+import { stepOf } from '../requests/columns.js'
 import { DeactivateDialog, type Left, Numbers } from './Deactivate.js'
 import { History } from './History.js'
 import { openOf, statusOfPerson } from './PeoplePage.js'
@@ -451,7 +452,7 @@ function WorkTable(props: {
       key: 'step',
       label: 'Step',
       width: proportional(1.2, { minWidth: 110 }),
-      cell: (row) => (row.currentStep === undefined ? <None /> : humanize(row.currentStep)),
+      cell: (row) => stepOf(row) ?? <None />,
     },
     {
       key: 'holds',

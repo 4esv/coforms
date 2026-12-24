@@ -10,9 +10,10 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { fieldName, stepName } from '../../../../app/builder/edits.js'
 import type { BuilderField } from '../../../../app/builder/model.js'
 import type { JsonValue } from '../../../../app/form.js'
-import { listInstances } from '../../../../client/client.js'
+import { listInstances, renameFlow } from '../../../../client/client.js'
 import { to } from '../../../lib/addresses.js'
-import { useQuery } from '../../../lib/query.js'
+import { problemOf } from '../../../lib/errors.js'
+import { invalidate, useQuery } from '../../../lib/query.js'
 import { answerWords } from '../../../ui/form/index.js'
 import { LiveText } from '../fields/LiveText.js'
 import { ConflictBox } from '../frame/parts.js'
@@ -32,6 +33,46 @@ const IN_SUBJECT: ReadonlySet<string> = new Set([
   'user',
 ])
 
+/** The title is no part of a version, so it changes at once and for every version (DF-1, I14). */
+function Title(): ReactNode {
+  const builder = useBuilder()
+  const { title, slug, may } = builder
+  const [text, setText] = useState(title)
+  const [problem, setProblem] = useState<string | undefined>(undefined)
+  useEffect(() => setText(title), [title])
+  if (!may.text) return <span className={css.value}>{title}</span>
+  const save = async (): Promise<void> => {
+    const next = text.trim()
+    if (next === title) return
+    if (next === '') return setText(title)
+    try {
+      await renameFlow({ title: next }, slug)
+      setProblem(undefined)
+      await builder.reload()
+      invalidate('forms')
+      builder.say('Title changed')
+    } catch (error: unknown) {
+      setProblem(problemOf(error).message)
+    }
+  }
+  return (
+    <TextInput
+      label="Title"
+      isLabelHidden
+      width="100%"
+      value={text}
+      onChange={(next) => setText(next.slice(0, 200))}
+      onBlur={() => void save()}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') void save()
+        if (event.key === 'Escape') setText(title)
+      }}
+      data-input="form-title"
+      {...(problem === undefined ? {} : { status: { type: 'error' as const, message: problem } })}
+    />
+  )
+}
+
 export default function SettingsTab(): ReactNode {
   const builder = useBuilder()
   const { model, may, edit, slug } = builder
@@ -43,7 +84,7 @@ export default function SettingsTab(): ReactNode {
         <ConflictBox place="flow" />
         <Group title="General">
           <Row label="Title" note="The name that people see in the catalog and in emails.">
-            <span className={css.value}>{builder.title}</span>
+            <Title />
           </Row>
           <Words
             part="description"

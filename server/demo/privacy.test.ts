@@ -301,7 +301,12 @@ test('VT-4 I8 the same holds for random grants and random assignees', () => {
 }, 30_000)
 
 test('AC-6 I8 the audit log tells an administrator no comment that they may not read', () => {
-  const names = { get: () => undefined, nameOf: () => undefined, titleOf: (slug: string) => slug }
+  const names = {
+    get: () => undefined,
+    labelsOf: () => ({}),
+    nameOf: () => undefined,
+    titleOf: (slug: string) => slug,
+  }
   let withheld = 0
   const leaks = PEOPLE.filter((_, index) => index % 6 === 0).flatMap(({ key }) => {
     const person = actingOf(key)

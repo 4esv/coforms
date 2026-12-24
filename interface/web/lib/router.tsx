@@ -45,7 +45,7 @@ const subscribe = (listener: () => void): (() => void) => {
 }
 const here = (): string => window.location.pathname + window.location.search
 
-/** Go to a page. An address of another product part, such as `/classic/`, loads as a document. */
+/** Go to a page. An address that the server answers itself loads as a document. */
 export function navigate(href: string, options: { readonly replace?: boolean } = {}): void {
   const url = new URL(href, window.location.href)
   if (url.origin !== window.location.origin || !isScreen(url.pathname)) {

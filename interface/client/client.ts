@@ -563,6 +563,8 @@ export interface TimelineEntry {
   readonly type: string
   readonly flow?: string
   readonly step?: string
+  readonly stepLabel?: string
+  readonly outcomeLabel?: string
   readonly outcome?: string
   readonly result?: string
   readonly comment?: string
@@ -1577,6 +1579,8 @@ export interface Notification {
   readonly request: RequestRef
   readonly step?: string
   readonly actor?: PersonRef
+  readonly stepLabel?: string
+  readonly outcomeLabel?: string
   readonly outcome?: string
   readonly result?: string
   readonly comment?: string
@@ -2083,6 +2087,8 @@ export interface AuditEntry {
   readonly action: string
   readonly target: AuditTarget
   readonly step?: string
+  readonly stepLabel?: string
+  readonly outcomeLabel?: string
   readonly outcome?: string
   readonly comment?: string
   readonly reason?: string

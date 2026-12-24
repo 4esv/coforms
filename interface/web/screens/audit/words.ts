@@ -395,7 +395,7 @@ const joined = (lines: readonly string[]): string => lines.join(', ')
 
 /** The one line of a table that says what exactly was done. */
 export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): string {
-  const { step, outcome, comment, reason, type } = entry
+  const { step, stepLabel, outcome, outcomeLabel, comment, reason, type } = entry
   const differences = differencesOf(entry, names)
   if (type.startsWith('config.grant.')) {
     const change = differences[0]
@@ -423,9 +423,9 @@ export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): s
   }
   const place =
     outcome !== undefined && step !== undefined
-      ? `${outcomePast(outcome)} at ${humanize(step)}`
+      ? `${outcomePast(outcome, outcomeLabel)} at ${stepLabel ?? humanize(step)}`
       : step !== undefined
-        ? humanize(step)
+        ? (stepLabel ?? humanize(step))
         : ''
   const said = comment ?? reason
   return [place, said === undefined ? '' : `“${said}”`].filter((part) => part !== '').join(': ')

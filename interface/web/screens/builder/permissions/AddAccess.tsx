@@ -6,7 +6,6 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { type ReactNode, useState } from 'react'
 import { type Directory, type Principal, storedOf } from '../../../data/access.js'
 import { GRANT, useChange } from '../../../data/people.js'
-import { humanize, outcomeVerb } from '../../../lib/words.js'
 import { ActionDialog } from '../../../ui/dialogs.js'
 import { PrincipalField, useDone } from '../../people/parts.js'
 import { decisionGrant, PRESETS, type StepWork, scopesFor } from './grants.js'
@@ -80,8 +79,8 @@ export function AddAccess(props: {
             <CheckboxListItem
               key={step.key}
               value={step.key}
-              label={humanize(step.key)}
-              description={step.outcomes.map(outcomeVerb).join(', ')}
+              label={step.name}
+              description={step.outcomes.map(step.verb).join(', ')}
             />
           ))}
         </CheckboxList>

@@ -233,16 +233,6 @@ export function onTimeOf({ deadlines }: Pick<ReportTotals, 'deadlines'>): number
   return late === undefined ? undefined : 1 - late
 }
 
-/** The steps that finished late, as a share of those with a due time; undefined below five. */
-export function lateShare(rows: readonly StepRow[]): number | undefined {
-  const timed = rows.filter((row) => row.timed)
-  const passes = timed.reduce((sum, row) => sum + row.step.passes, 0)
-  return shareOf(
-    timed.reduce((sum, row) => sum + row.step.late, 0),
-    passes
-  )
-}
-
 export const totalOf = (
   rows: readonly StepRow<StepNumbers>[],
   of: 'overdue' | 'open' | 'late'
@@ -352,31 +342,6 @@ export function lateStepLine(rows: readonly StepRow[]): string | undefined {
 
 /* ---- Pictures --------------------------------------------------------------- */
 
-export interface Week {
-  readonly from: number
-  readonly started: number
-  readonly finished: number
-}
-
-/** The weeks of several forms as one, with the weeks that no form has. */
-export function weeksOf(forms: readonly FormReport[]): readonly Week[] {
-  const weeks = new Map<number, { from: number; started: number; finished: number }>()
-  for (const week of forms.flatMap((form) => form.now.weeks)) {
-    const held = weeks.get(week.from) ?? { from: week.from, started: 0, finished: 0 }
-    held.started += week.started
-    held.finished += week.finished
-    weeks.set(week.from, held)
-  }
-  const starts = [...weeks.keys()].sort((a, b) => a - b)
-  const [first, last] = [starts[0], starts.at(-1)]
-  if (first === undefined || last === undefined) return []
-  const all: Week[] = []
-  for (let from = first; from <= last; from += 7 * DAY) {
-    all.push(weeks.get(from) ?? { from, started: 0, finished: 0 })
-  }
-  return all
-}
-
 const WIDTHS = [HOUR, 2 * HOUR, 4 * HOUR, 12 * HOUR, DAY, 2 * DAY, 4 * DAY, 7 * DAY, 14 * DAY]
 
 export interface Bin {
@@ -420,16 +385,6 @@ export function monthMedians(rows: readonly Submission[], period: Period): reado
 }
 
 /* ---- CSV --------------------------------------------------------------------- */
-
-/** One cell. A text that a spreadsheet would run as a formula starts with a quote. */
-const cell = (value: string | number | undefined): string => {
-  if (value === undefined) return ''
-  if (typeof value === 'number') return String(value)
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
-}
-export const csvOf = (rows: readonly (readonly (string | number | undefined)[])[]): string =>
-  `\uFEFF${rows.map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`
 
 /** Hours with one decimal, which a spreadsheet can add. */
 export const hoursOf = (ms: number | undefined): number | undefined =>

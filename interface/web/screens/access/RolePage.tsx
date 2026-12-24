@@ -3,7 +3,7 @@
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useMemo, useState } from 'react'
-import { administrators, byArea, heldRoles, placeWords, scopeWords } from '../../data/access.js'
+import { administrators, byArea, heldRoles, scopeWords } from '../../data/access.js'
 import { useDirectory, useRoles } from '../../data/people.js'
 import { to } from '../../lib/addresses.js'
 import { type ScreenProps, useSearch } from '../../lib/router.js'
@@ -22,12 +22,12 @@ import { RecordPage } from '../people/parts.js'
 import css from '../people/people.module.css'
 import { LEVEL } from './AccessPage.js'
 import { AssignRole } from './AssignRole.js'
-import { HeldTable, useTitleOf } from './HeldTable.js'
+import { HeldTable, usePlaceWords } from './HeldTable.js'
 
 export default function RolePage({ params }: ScreenProps): ReactNode {
   const roles = useRoles()
   const directory = useDirectory()
-  const titleOf = useTitleOf()
+  const whereWords = usePlaceWords()
   const [search, change] = useSearch()
   const [assigning, setAssigning] = useState(false)
   const held = useMemo(
@@ -67,7 +67,7 @@ export default function RolePage({ params }: ScreenProps): ReactNode {
   const q = search.get('q') ?? ''
   const mine = held.filter((entry) => entry.role.key === role.key)
   const rows = mine.filter((entry) =>
-    `${entry.principal.name}\n${placeWords(entry.resource, titleOf)}`
+    `${entry.principal.name}\n${whereWords(entry.resource)}`
       .toLowerCase()
       .includes(q.trim().toLowerCase())
   )

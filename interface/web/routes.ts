@@ -4,8 +4,6 @@
 
 import type { Route } from './lib/router.js'
 
-const later = (): ReturnType<Route['load']> => import('./screens/later/LaterPage.js')
-
 export const ROUTES: readonly Route[] = [
   { path: '/requests', load: () => import('./screens/requests/RequestsPage.js') },
   { path: '/requests/new', load: () => import('./screens/new-request/ChooseFormPage.js') },
@@ -14,13 +12,12 @@ export const ROUTES: readonly Route[] = [
 
   { path: '/inbox', load: () => import('./screens/inbox/InboxPage.js') },
 
-  // Built by the other lanes. Until then the page says where the classic one is.
   { path: '/drafts', load: () => import('./screens/drafts/DraftsPage.js') },
   { path: '/drafts/:id', load: () => import('./screens/new-request/DraftPage.js') },
   { path: '/drafts/:id/review', load: () => import('./screens/new-request/ReviewPage.js') },
   { path: '/forms', load: () => import('./screens/forms/FormsPage.js') },
   { path: '/forms/new', load: () => import('./screens/forms/NewFormPage.js') },
-  { path: '/forms/:form', load: later },
+  { path: '/forms/:form', load: () => import('./screens/forms/FormPage.js') },
   {
     path: '/forms/:form/edit/:tab',
     load: () => import('./screens/builder/frame/BuilderPage.js'),
@@ -30,7 +27,6 @@ export const ROUTES: readonly Route[] = [
   { path: '/reports', load: () => import('./screens/reports/OverviewPage.js') },
   { path: '/reports/:form', load: () => import('./screens/reports/FormReportPage.js') },
   { path: '/notifications', load: () => import('./screens/notifications/NotificationsPage.js') },
-  { path: '/search', load: later },
   { path: '/people', load: () => import('./screens/people/PeoplePage.js') },
   { path: '/people/:id', load: () => import('./screens/people/PersonPage.js') },
   { path: '/groups', load: () => import('./screens/groups/GroupsPage.js') },

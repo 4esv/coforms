@@ -53,14 +53,14 @@ function changeOf(entry: AuditEntry, directory: Directory): string | undefined {
 
 /** One event as the rest of a sentence that begins with a name. */
 function wordsOf(entry: AuditEntry, directory: Directory): ReactNode {
-  const at = entry.step === undefined ? '' : ` at ${humanize(entry.step)}`
+  const at = entry.step === undefined ? '' : ` at ${entry.stepLabel ?? humanize(entry.step)}`
   const target = <TargetLink entry={entry} directory={directory} />
   const change = changeOf(entry, directory)
   const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
   if (entry.outcome !== undefined) {
     return (
       <>
-        {`${lower(outcomePast(entry.outcome))} `}
+        {`${lower(outcomePast(entry.outcome, entry.outcomeLabel))} `}
         {target}
         {at}
       </>

@@ -28,7 +28,7 @@ export function titleOf(before: InstanceView, outcome: string, to?: string): str
     return `${before.number}: returned for changes${to === undefined ? '' : ` to ${stepName(before, to)}`}`
   }
   if (refuses(outcome)) return `${before.number}: ${outcomePast(outcome).toLowerCase()}`
-  const past = outcomePast(outcome)
+  const past = outcomePast(outcome, before.outcomeLabels?.[outcome])
   return `${step}: ${past.startsWith('Chose') ? past.replace('Chose', 'chose') : past.toLowerCase()}`
 }
 

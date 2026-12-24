@@ -15,7 +15,7 @@ import {
   placeWords,
   scopeWords,
 } from '../../data/access.js'
-import { GRANT, useChange, useForms } from '../../data/people.js'
+import { GRANT, useChange, useFormSteps, useForms } from '../../data/people.js'
 import { to } from '../../lib/addresses.js'
 import { useSession } from '../../lib/session.js'
 import { humanize } from '../../lib/words.js'
@@ -26,10 +26,18 @@ import css from '../people/people.module.css'
 
 const keyOf = (entry: Held): string => `${entry.role.key} ${entry.stored} ${entry.resource}`
 
-/** The title of a form by its slug. */
-export function useTitleOf(): (slug: string) => string {
+/** Where a grant counts, with the names that the forms give themselves and their steps. */
+export function usePlaceWords(): (resource: string) => string {
   const forms = useForms()
-  return (slug) => forms.data?.find((form) => form.slug === slug)?.title ?? humanize(slug)
+  const steps = useFormSteps()
+  return (resource) =>
+    placeWords(
+      resource,
+      (slug) => forms.data?.find((form) => form.slug === slug)?.title ?? humanize(slug),
+      (slug, key) =>
+        steps.data?.find((form) => form.slug === slug)?.outcomes.find((step) => step.key === key)
+          ?.name ?? humanize(key)
+    )
 }
 
 export function Where(props: {
@@ -37,10 +45,10 @@ export function Where(props: {
   readonly more?: readonly string[] | undefined
 }): ReactNode {
   const { resource, more = [] } = props
-  const titleOf = useTitleOf()
-  const words = placeWords(resource, titleOf)
+  const whereWords = usePlaceWords()
+  const words = whereWords(resource)
   if (more.length > 0) {
-    const all = [words, ...more.map((entry) => placeWords(entry, titleOf))]
+    const all = [words, ...more.map((entry) => whereWords(entry))]
     return (
       <span className={css.several} title={all.join('\n')}>
         <span className="truncate">{words}</span>
@@ -71,7 +79,7 @@ export function HeldTable(props: {
 }): ReactNode {
   const { rows, without, last } = props
   const { can } = useSession()
-  const titleOf = useTitleOf()
+  const whereWords = usePlaceWords()
   const [removing, setRemoving] = useState<Held | undefined>(undefined)
   const through = (entry: Held | PersonRole) => ('through' in entry ? entry.through : undefined)
   const isLast = (entry: Held): boolean =>
@@ -183,7 +191,7 @@ export function HeldTable(props: {
               ) : (
                 <PrincipalName principal={entry.principal} />
               ),
-            detail: `${placeWords(entry.resource, titleOf)}${'more' in entry && entry.more !== undefined ? ` and ${entry.more.length} more` : ''}${from === undefined ? '' : `, through the ${from.kind} ${from.name}`}`,
+            detail: `${whereWords(entry.resource)}${'more' in entry && entry.more !== undefined ? ` and ${entry.more.length} more` : ''}${from === undefined ? '' : `, through the ${from.kind} ${from.name}`}`,
             fact: remove(entry),
           }
         }}
@@ -198,7 +206,7 @@ export function HeldTable(props: {
 function RemoveRole(props: { readonly entry: Held; readonly onClose: () => void }): ReactNode {
   const { entry } = props
   const { me } = useSession()
-  const titleOf = useTitleOf()
+  const whereWords = usePlaceWords()
   const change = useChange()
   const done = useDone()
   const [reason, setReason] = useState('')
@@ -206,7 +214,7 @@ function RemoveRole(props: { readonly entry: Held; readonly onClose: () => void 
   const own = entry.principal.kind === 'person' && entry.principal.id === me.id
   const name = own ? 'you' : entry.principal.name
   const role = entry.role.key === CUSTOM_ROLE ? 'this access' : entry.role.name
-  const place = placeWords(entry.resource, titleOf)
+  const place = whereWords(entry.resource)
   return (
     <ActionDialog
       open

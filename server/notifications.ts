@@ -198,6 +198,7 @@ function shown(one: Notification, { requests, isRead, subjectOf }: Read) {
       flowTitle: requests.titleOf(flowSlug),
     },
     ...(one.step === undefined ? {} : { step: one.step }),
+    ...requests.labelsOf(instanceId, one.step, one.outcome),
     ...(event.actor === undefined
       ? {}
       : {

@@ -235,7 +235,7 @@ describe('where forms use a team', () => {
       },
     ]
     expect(usesOf({ kind: 'team', id: 'legal-affairs' }, forms)).toEqual([
-      { slug: 'travel', title: 'Travel', step: 'legal', as: 'Assigned to' },
+      { slug: 'travel', title: 'Travel', step: 'legal', stepName: 'Legal', as: 'Assigned to' },
     ])
     expect(usesOf({ kind: 'group', id: 'g1' }, forms)[0]?.as).toBe('Escalated to')
     expect(usesOf({ kind: 'team', id: 'empty' }, forms)).toEqual([])

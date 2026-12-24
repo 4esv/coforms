@@ -8,6 +8,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Popover } from '@astryxdesign/core/Popover'
 import { Switch } from '@astryxdesign/core/Switch'
 import { type ReactNode, useMemo, useState } from 'react'
+import { stepName } from '../../../../app/builder/edits.js'
 import { splitList } from '../../../../app/builder/model.js'
 import { type Grant, type Role, readFlowGrants } from '../../../../client/client.js'
 import { type Directory, grantsOf, outcomeScope, storedOf } from '../../../data/access.js'
@@ -16,13 +17,14 @@ import { to } from '../../../lib/addresses.js'
 import type { Problem } from '../../../lib/errors.js'
 import { useQuery } from '../../../lib/query.js'
 import { useSession } from '../../../lib/session.js'
-import { count, humanize, outcomeVerb } from '../../../lib/words.js'
+import { count } from '../../../lib/words.js'
 import { Confirm } from '../../../ui/dialogs.js'
 import { LinkIcon, PlusIcon } from '../../../ui/icons.js'
 import { EmptyState, ErrorState, NoAccess, PageSection, TextSkeleton } from '../../../ui/page.js'
 import { type DataColumn, pixel, proportional } from '../../../ui/table.js'
 import { PrincipalName, RecordTable, useDone } from '../../people/parts.js'
 import { useBuilder } from '../state/builder.js'
+import { labelOfOutcome } from '../workflow/facts.js'
 import { AddAccess } from './AddAccess.js'
 import {
   ABILITIES,
@@ -76,6 +78,8 @@ export function AccessTable(props: {
     () =>
       model.steps.map((step) => ({
         key: step.key,
+        name: stepName(step),
+        verb: (outcome) => labelOfOutcome(step, outcome),
         outcomes: splitList(step.outcomes),
         targets: [...step.targets, ...splitList(step.escalationTargets)],
       })),
@@ -245,15 +249,15 @@ export function AccessTable(props: {
               {gaps.map((gap) => (
                 <li key={`${gap.principal.key} ${gap.step}`}>
                   <PrincipalName principal={gap.principal} />
-                  <span className={css.quiet}>{humanize(gap.step)}</span>
+                  <span className={css.quiet}>{gap.stepName}</span>
                   <Button
-                    label={`Let ${gap.principal.name} decide at ${humanize(gap.step)}`}
+                    label={`Let ${gap.principal.name} decide at ${gap.stepName}`}
                     size="sm"
                     clickAction={async () => {
                       await change(
                         [decisionGrant(slug, storedOf(gap.principal), gap.step, gap.outcomes)],
                         [],
-                        `${gap.principal.name} can decide at ${humanize(gap.step)}`
+                        `${gap.principal.name} can decide at ${gap.stepName}`
                       )
                     }}
                   >
@@ -371,7 +375,7 @@ function Decide(props: {
     at.length === 0
       ? 'No step'
       : at.length === 1
-        ? humanize(at[0]?.key ?? '')
+        ? at[0]?.name
         : at.length === steps.length
           ? 'Every step'
           : count(at.length, 'step')
@@ -387,20 +391,20 @@ function Decide(props: {
           {steps.length === 0 ? <span>No step has an outcome yet.</span> : null}
           {steps.map((step) => (
             <fieldset key={step.key}>
-              <legend>{humanize(step.key)}</legend>
+              <legend>{step.name}</legend>
               {step.outcomes.map((outcome) => {
                 const held = decidesAt(row, step.key, outcome)
                 const stored = row.stored[0] ?? storedOf(row.principal)
                 return (
                   <CheckboxInput
                     key={outcome}
-                    label={outcomeVerb(outcome)}
+                    label={step.verb(outcome)}
                     size="sm"
                     value={held !== undefined}
                     isDisabled={held === 'wide'}
                     {...(held === 'wide' ? { disabledMessage: 'Held on every step' } : {})}
                     changeAction={async (on) => {
-                      const verb = outcomeVerb(outcome).toLowerCase()
+                      const verb = step.verb(outcome).toLowerCase()
                       const resource = `flow:${slug}/step:${step.key}`
                       const scopes = [outcomeScope(outcome)]
                       await onChange(
@@ -416,7 +420,7 @@ function Decide(props: {
                                   grant.scopes.includes(outcomeScope(outcome))
                               )
                               .map((grant) => ({ ...grant, scopes })),
-                        `${name} can ${on ? '' : 'no longer '}${verb} at ${humanize(step.key)}`
+                        `${name} can ${on ? '' : 'no longer '}${verb} at ${step.name}`
                       )
                     }}
                   />

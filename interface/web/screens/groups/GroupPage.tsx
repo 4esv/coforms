@@ -29,7 +29,7 @@ import { to } from '../../lib/addresses.js'
 import { useQuery } from '../../lib/query.js'
 import { type ScreenProps, useSearch } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
-import { count, humanize } from '../../lib/words.js'
+import { count } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PlusIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, Page, PageHeader, TextSkeleton } from '../../ui/page.js'
@@ -267,7 +267,7 @@ function SetRecord(props: {
             container="section"
             status="warning"
             title="Nobody is in this team, and forms assign work to it"
-            description={`${uses.map((use) => `${use.title}, ${humanize(use.step)}`).join('; ')}. Requests that reach these steps have no assignee.`}
+            description={`${uses.map((use) => `${use.title}, ${use.stepName}`).join('; ')}. Requests that reach these steps have no assignee.`}
           />
         ) : null
       }
@@ -369,13 +369,13 @@ function UsesTable(props: { readonly uses: readonly Use[]; readonly name: string
           key: 'step',
           label: 'Step',
           width: proportional(1.2, { minWidth: 140 }),
-          cell: (use) => humanize(use.step),
+          cell: (use) => use.stepName,
         },
         { key: 'as', label: 'How', width: pixel(160), cell: (use) => use.as },
       ]}
       phone={(use) => ({
         title: use.title,
-        detail: `${use.as}, ${humanize(use.step)}`,
+        detail: `${use.as}, ${use.stepName}`,
         href: to.editForm(use.slug, 'workflow'),
       })}
     />

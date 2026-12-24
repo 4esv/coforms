@@ -4,11 +4,9 @@ import type { FormReport } from '../../data/reports.js'
 import {
   binsOf,
   countChange,
-  csvOf,
   DAY,
   firstRequest,
   lateNowLine,
-  lateShare,
   lateStepLine,
   medianOf,
   monthMedians,
@@ -19,7 +17,6 @@ import {
   stepRows,
   timeChange,
   waitLine,
-  weeksOf,
 } from './report.js'
 
 const at = (day: string): number => Date.parse(`${day}T00:00:00Z`)
@@ -173,7 +170,6 @@ describe('the sentences', () => {
     expect(lateStepLine(rows)).toBe(
       'finance finished after its due time 6 of 10 times, more often than any other step.'
     )
-    expect(lateShare(rows)).toBe(7 / 20)
   })
 })
 
@@ -219,19 +215,4 @@ describe('the pictures', () => {
       [1, undefined],
     ])
   })
-  it('adds the weeks of the forms and keeps the empty ones', () => {
-    const week = (day: string, started: number) => ({
-      from: at(day),
-      started,
-      finished: 0,
-      ended: 0,
-    })
-    const one = form(performance([], { weeks: [week('2026-11-02', 2)] }))
-    const other = form(performance([], { weeks: [week('2026-11-02', 1), week('2026-11-16', 4)] }))
-    expect(weeksOf([one, other]).map((each) => each.started)).toEqual([3, 0, 4])
-  })
-})
-
-it('writes a file that a spreadsheet reads and does not run', () => {
-  expect(csvOf([['=1+1', 'a,b', undefined, 2]])).toBe('\uFEFF\'=1+1,"a,b",,2\r\n')
 })

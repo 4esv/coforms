@@ -121,8 +121,7 @@ function builtDirectory(): string | undefined {
 
 /** What the page says when the build is missing: a developer reads it, so it names the command. */
 const NOT_BUILT =
-  'The interface is not built. Run `pnpm build:web`, or `pnpm dev:web` while you work on it. ' +
-  'The classic interface is at /classic/.\n'
+  'The interface is not built. Run `pnpm build:web`, or `pnpm dev:web` while you work on it.\n'
 
 /** Serve the page of the interface; the screen comes from the address (ADR 0025). */
 function servePage(c: Context) {

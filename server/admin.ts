@@ -215,6 +215,9 @@ type AuditRow = {
   readonly target: { readonly type: string; readonly id: string; readonly label: string }
   readonly step?: string
   readonly outcome?: string
+  /** What the form calls them (ADR 0032). */
+  readonly stepLabel?: string
+  readonly outcomeLabel?: string
   readonly comment?: string
   readonly reason?: string
 }
@@ -227,7 +230,7 @@ type AuditRow = {
 export function* auditRows(
   log: Log,
   reader: Reader,
-  requests: Pick<RequestIndex, 'get' | 'nameOf' | 'titleOf'>,
+  requests: Pick<RequestIndex, 'get' | 'labelsOf' | 'nameOf' | 'titleOf'>,
   query: AuditQuery
 ): Generator<AuditRow> {
   const events = new Map(log.map((event) => [event.seq, event]))
@@ -273,6 +276,7 @@ export function* auditRows(
       target,
       ...(step === undefined ? {} : { step }),
       ...(outcome === undefined ? {} : { outcome }),
+      ...requests.labelsOf(entry.instance, step, outcome),
       ...(comment === undefined ? {} : { comment }),
       ...(reason === undefined ? {} : { reason }),
     }

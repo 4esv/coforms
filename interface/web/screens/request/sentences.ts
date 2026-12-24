@@ -31,6 +31,7 @@ export function eventWords(
     readonly type: string
     readonly step?: string | undefined
     readonly outcome?: string | undefined
+    readonly outcomeLabel?: string | undefined
   },
   first: string | undefined,
   nameOf: (step: string) => string = humanize
@@ -40,7 +41,7 @@ export function eventWords(
     return WORDS[entry.type] ?? ''
   }
   if (entry.outcome !== undefined && entry.outcome !== 'submit') {
-    const past = outcomePast(entry.outcome)
+    const past = outcomePast(entry.outcome, entry.outcomeLabel)
     if (returns(entry.outcome)) return `returned the request at${step}`
     if (past.startsWith('Chose')) return `${past.replace('Chose', 'chose')} at${step}`
     // "approved Budget check", "approved Budget check with conditions"

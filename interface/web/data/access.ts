@@ -116,12 +116,16 @@ export const resourceOf = (slug: string | undefined, step?: string): string =>
   `flow:${slug ?? '*'}${step === undefined ? '' : `/step:${step}`}`
 
 /** A place in words: "The organization", "Every form", "Purchase requisition, Budget check". */
-export function placeWords(resource: string, titleOf: (slug: string) => string): string {
+export function placeWords(
+  resource: string,
+  titleOf: (slug: string) => string,
+  stepOf: (slug: string, step: string) => string = (_, step) => humanize(step)
+): string {
   if (resource === '*') return 'The organization and every form'
   const place = placeOf(resource)
   if (place.level === 'organization') return 'The organization'
   const form = place.slug === undefined ? 'Every form' : titleOf(place.slug)
-  return place.step === undefined ? form : `${form}, ${humanize(place.step)}`
+  return place.step === undefined ? form : `${form}, ${stepOf(place.slug ?? '', place.step)}`
 }
 
 /** Whether a grant on a resource reaches a form, or a step of it. */
@@ -312,6 +316,8 @@ export interface Answer {
 /** The steps of a form with the outcomes that somebody can choose there. */
 export interface StepOutcomes {
   readonly key: string
+  /** What the form calls the step. */
+  readonly name: string
   readonly outcomes: readonly string[]
 }
 
@@ -385,6 +391,7 @@ export interface FormSteps {
   readonly title: string
   readonly steps: readonly {
     readonly key: string
+    readonly label?: string
     readonly targets?: readonly unknown[]
     readonly escalationTargets?: readonly unknown[]
   }[]
@@ -394,6 +401,7 @@ export interface Use {
   readonly slug: string
   readonly title: string
   readonly step: string
+  readonly stepName: string
   readonly as: 'Assigned to' | 'Escalated to'
 }
 
@@ -414,6 +422,7 @@ export function usesOf(
         slug: form.slug,
         title: form.title,
         step: step.key,
+        stepName: step.label ?? humanize(step.key),
         as,
       })
       return [

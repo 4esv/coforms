@@ -46,9 +46,21 @@ describe('who has access to a form', () => {
 
   it('finds who gets work and cannot decide', () => {
     const steps = [
-      { key: 'budget', outcomes: ['approve'], targets: ['team:finance', 'user:p2'] },
-      { key: 'final', outcomes: ['approve'], targets: ['user:p1', 'manager-of:starter'] },
-      { key: 'request', outcomes: [], targets: ['user:p1'] },
+      {
+        key: 'budget',
+        name: 'budget',
+        verb: String,
+        outcomes: ['approve'],
+        targets: ['team:finance', 'user:p2'],
+      },
+      {
+        key: 'final',
+        name: 'final',
+        verb: String,
+        outcomes: ['approve'],
+        targets: ['user:p1', 'manager-of:starter'],
+      },
+      { key: 'request', name: 'request', verb: String, outcomes: [], targets: ['user:p1'] },
     ]
     expect(
       gapsOf('travel', steps, grants, directory).map((gap) => [gap.principal.name, gap.step])

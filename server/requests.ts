@@ -76,6 +76,12 @@ export type RequestIndex = {
    */
   readonly wordsOf: (entry: RequestEntry) => string
   readonly nameOf: (principal: string) => string | undefined
+  /** What the form of a request calls a step and an outcome of it (ADR 0032); nothing for one without words. */
+  readonly labelsOf: (
+    id: string | undefined,
+    step: string | undefined,
+    outcome?: string
+  ) => { readonly stepLabel?: string; readonly outcomeLabel?: string }
   /** Everyone whose profile the store holds. */
   readonly people: () => readonly Profile[]
   /** Whether one reader may read a request, by the rule of its own read (I8, AC-5, AS-4). */
@@ -149,6 +155,17 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
       const words = fold(`${entry.number}\n${starter}\n${subject}`)
       state.words.set(entry, { form, starter, words })
       return words
+    },
+    labelsOf: (id, step, outcome) => {
+      const entry = rows.get(id ?? '')
+      const definition =
+        entry && state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
+      const found = definition?.steps.find((each) => each.key === step)
+      const words = outcome === undefined ? undefined : found?.outcomeLabels?.[outcome]
+      return {
+        ...(found?.label === undefined ? {} : { stepLabel: found.label }),
+        ...(words === undefined ? {} : { outcomeLabel: words }),
+      }
     },
     people: () => [...state.names.rows].map(([key, person]) => ({ id: key, ...person })),
     nameOf: (principal) => state.names.rows.get(principal)?.displayName,

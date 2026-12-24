@@ -30,7 +30,7 @@ export const NOTIFICATION_KINDS: readonly { readonly value: string; readonly lab
 
 /** What happened, in one line without the request, which stands under it. */
 export function notificationWords(note: Notification): string {
-  const step = note.step === undefined ? '' : humanize(note.step)
+  const step = note.stepLabel ?? (note.step === undefined ? '' : humanize(note.step))
   const at = step === '' ? '' : ` at ${step}`
   const who = note.actor?.displayName
   switch (note.kind) {
@@ -43,7 +43,7 @@ export function notificationWords(note: Notification): string {
     case 'mentioned':
       return `${who ?? 'Somebody'} mentioned you`
     case 'decided':
-      return `${outcomePast(note.outcome ?? 'complete')}${at}${who === undefined ? '' : ` by ${who}`}`
+      return `${outcomePast(note.outcome ?? 'complete', note.outcomeLabel)}${at}${who === undefined ? '' : ` by ${who}`}`
     case 'completed':
       return note.result === undefined ? 'Completed' : humanize(note.result)
     case 'overdue':

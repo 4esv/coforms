@@ -92,10 +92,14 @@ export function EntryPanel(props: {
           </MetadataListItem>
         )}
         {entry.step === undefined ? null : (
-          <MetadataListItem label="Step">{humanize(entry.step)}</MetadataListItem>
+          <MetadataListItem label="Step">
+            {entry.stepLabel ?? humanize(entry.step)}
+          </MetadataListItem>
         )}
         {entry.outcome === undefined ? null : (
-          <MetadataListItem label="Outcome">{outcomePast(entry.outcome)}</MetadataListItem>
+          <MetadataListItem label="Outcome">
+            {outcomePast(entry.outcome, entry.outcomeLabel)}
+          </MetadataListItem>
         )}
         <MetadataListItem label="Sequence">
           <span className="tnum">{entry.seq.toLocaleString()}</span>

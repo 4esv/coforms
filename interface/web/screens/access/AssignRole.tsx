@@ -13,7 +13,6 @@ import {
   storedOf,
 } from '../../data/access.js'
 import { GRANT, useChange, useFormSteps } from '../../data/people.js'
-import { humanize } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PrincipalField, useDone } from '../people/parts.js'
 
@@ -133,7 +132,7 @@ export function AssignRole(props: {
           onChange={setStep}
           options={[
             { value: EVERY, label: 'Every step' },
-            ...steps.map((entry) => ({ value: entry.key, label: humanize(entry.key) })),
+            ...steps.map((entry) => ({ value: entry.key, label: entry.name })),
           ]}
           description="They decide only when the step is assigned to them."
           data-step-field=""
