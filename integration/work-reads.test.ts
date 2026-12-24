@@ -226,7 +226,7 @@ test('AC-1 AC-4 I8 the access check names the grant behind each right', async ()
   expect(right('instance.start')?.sources[0]?.principal.displayName).not.toMatch(/^[0-9a-f]{8}-/)
   expect(right('flow.build')).toMatchObject({ allowed: false, sources: [] })
   const review = check.steps.find((step) => step.key === 'procurement_review')
-  expect(review).toMatchObject({ label: 'Procurement', assigned: 'yes' })
+  expect(review).toMatchObject({ label: 'Procurement review', assigned: 'yes' })
   expect(review?.outcomes.find((each) => each.outcome === 'send_back')).toMatchObject({
     label: 'Return for changes',
     allowed: true,
