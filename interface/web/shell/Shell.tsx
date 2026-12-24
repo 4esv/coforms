@@ -36,7 +36,9 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   const phone = usePhone()
   const online = useOnline()
   const inbox = useInboxItems()
-  const [collapsed, setCollapsed] = usePref('nav.collapsed', false)
+  // The builder needs the width, so there the navigation starts as icons.
+  const wide = /^\/forms\/[^/]+\/edit\//.test(path)
+  const [collapsed, setCollapsed] = usePref(wide ? 'nav.collapsed.builder' : 'nav.collapsed', wide)
   const [searching, setSearching] = useState(false)
   const [keys, setKeys] = useState(false)
   const [drawer, setDrawer] = useState(false)

@@ -38,8 +38,9 @@ function Screen(): ReactNode {
       Found = lazy(route.load)
       screens.set(route.path, Found)
     }
+    const own = Object.entries(params).filter(([name]) => route.stays?.includes(name) !== true)
     return (
-      <Fence key={`${route.path} ${Object.values(params).join(' ')}`}>
+      <Fence key={`${route.path} ${own.map(([, value]) => value).join(' ')}`}>
         <Suspense fallback={null}>
           <Found params={params} />
         </Suspense>
