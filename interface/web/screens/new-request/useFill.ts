@@ -1,0 +1,230 @@
+// What the form, its review and its header share: the session of the draft, the
+// form after its rules, and the acts on it.
+
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { appendOperation, type InstanceView, readInstance } from '../../../client/client.js'
+import type { OpenForm } from '../../data/drafts.js'
+import { to } from '../../lib/addresses.js'
+import { type Problem, problemOf } from '../../lib/errors.js'
+import { changedRequest, INTENT } from '../../lib/intents.js'
+import { useLive } from '../../lib/live.js'
+import { invalidate } from '../../lib/query.js'
+import { navigate } from '../../lib/router.js'
+import { useSession } from '../../lib/session.js'
+import {
+  checkField,
+  checkForm,
+  defaultsOf,
+  type FormState,
+  formState,
+} from '../../ui/form/index.js'
+import { type DraftSession, HANDLERS, type Snapshot, sessionOf } from './session.js'
+
+export interface Fill {
+  readonly session: DraftSession
+  readonly now: Snapshot
+  readonly form: OpenForm
+  readonly title: string
+  readonly state: FormState
+  /** The questions of the form without its signatures, when a review comes after it. */
+  readonly asks: FormState
+  /** A long form is reviewed before it goes out; a short one goes at once. */
+  readonly reviewed: boolean
+  readonly returned: boolean
+  readonly leave: (key: string) => void
+  /** Check all of it. Answers whether it may go on. */
+  readonly check: () => boolean
+}
+
+export function useFill(props: {
+  readonly instanceId: string
+  readonly form: OpenForm
+  readonly title: string
+  readonly returned: boolean
+}): Fill {
+  const { form, instanceId } = props
+  const { me, sync } = useSession()
+  const session = useMemo(
+    () =>
+      sessionOf({
+        instanceId,
+        slug: form.slug,
+        stepKey: form.stepKey,
+        definition: form.definition,
+        actor: me.id,
+        outlet: sync,
+      }),
+    [instanceId, form, me.id, sync]
+  )
+  const now = useSyncExternalStore(session.subscribe, session.snapshot)
+  useEffect(() => sync.handle(HANDLERS), [sync])
+
+  const state = useMemo(
+    () =>
+      formState(form.definition, form.stepKey, now.values, { me: me.id, options: form.options }),
+    [form, now.values, me.id]
+  )
+  const questions = state.fields.filter((field) => field.control !== 'static').length
+  const reviewed = props.returned || state.sections.length > 1 || questions > 5
+  const asks = useMemo(() => (reviewed ? withoutSignatures(state) : state), [reviewed, state])
+
+  // A page that closes first puts the last keys on this device.
+  useEffect(() => {
+    const closing = (event: BeforeUnloadEvent): void => {
+      if (!session.loose) return
+      void session.settle()
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', closing)
+    return () => {
+      window.removeEventListener('beforeunload', closing)
+      void session.settle()
+    }
+  }, [session])
+
+  const leave = useCallback(
+    (key: string) => {
+      const field = state.fields.find((entry) => entry.key === key)
+      if (field === undefined || !field.editable) return
+      // Only what is wrong with an answer: a missing one is no mistake before the review.
+      const wrong = checkField(field, session.snapshot().values[key])
+      if (wrong !== undefined || session.snapshot().errors[key] !== undefined) {
+        const missing = state.missing.includes(key) ? session.snapshot().errors[key] : undefined
+        session.mark(key, wrong ?? missing)
+      }
+    },
+    [state, session]
+  )
+  const check = useCallback((): boolean => {
+    const found = checkForm(asks, session.snapshot().values)
+    session.markAll(found)
+    return Object.keys(found).length === 0
+  }, [asks, session])
+
+  return {
+    session,
+    now,
+    form,
+    title: props.title,
+    state,
+    asks,
+    reviewed,
+    returned: props.returned,
+    leave,
+    check,
+  }
+}
+
+function withoutSignatures(state: FormState): FormState {
+  const plain = (key: string): boolean =>
+    state.fields.find((field) => field.key === key)?.control !== 'signature'
+  const sections = state.sections
+    .map((section) => ({
+      ...section,
+      fields: section.fields.filter((field) => field.control !== 'signature'),
+      missing: section.missing.filter(plain),
+    }))
+    .filter((section) => section.fields.length > 0)
+  return {
+    ...state,
+    sections,
+    fields: state.fields.filter((field) => field.control !== 'signature'),
+    missing: state.missing.filter(plain),
+  }
+}
+
+/** The first answers of a new form: its defaults and those of a connector. */
+export const firstAnswers = (form: OpenForm) =>
+  defaultsOf(form.definition, form.stepKey, form.defaults)
+
+/** Follow the draft on the server: another tab or device may change it. */
+export function useFollow(session: DraftSession, started: boolean): void {
+  useLive(started ? { instance: session.instanceId } : undefined, () => {
+    void readInstance(session.instanceId)
+      .then((view) => session.reconcile(view))
+      .catch(() => undefined)
+  })
+}
+
+export interface Submitting {
+  readonly submit: () => Promise<void>
+  readonly running: boolean
+  /** Why the server refused it, when no field says so. */
+  readonly problem: Problem | undefined
+}
+
+export function useSubmit(fill: Fill, done: () => void): Submitting {
+  const [running, setRunning] = useState(false)
+  const [problem, setProblem] = useState<Problem | undefined>(undefined)
+  const { session } = fill
+  const latest = useRef(done)
+  latest.current = done
+  useEffect(() => {
+    session.onSubmitted = () => {
+      changedRequest()
+      invalidate('drafts')
+      latest.current()
+    }
+  }, [session])
+  const submit = async (): Promise<void> => {
+    if (running) return
+    setRunning(true)
+    setProblem(undefined)
+    const answer = await session.submit()
+    setRunning(false)
+    if (answer !== undefined && answer !== 'queued') setProblem(answer)
+  }
+  return { submit, running, problem }
+}
+
+/** Take a draft away. The server keeps that it was there; nobody else ever saw it. */
+export async function discardDraft(
+  draft: { readonly id: string; readonly version: number; readonly reason: string },
+  actor: string
+): Promise<Problem | undefined> {
+  try {
+    await appendOperation({
+      id: crypto.randomUUID(),
+      type: INTENT.withdrawn,
+      at: Date.now(),
+      actor,
+      payload: { instanceId: draft.id, version: draft.version, reason: draft.reason },
+    })
+  } catch (error: unknown) {
+    return problemOf(error)
+  }
+  changedRequest()
+  invalidate('drafts')
+  return undefined
+}
+
+/** Leave the form for a list that shows it. */
+export function closeTo(session: DraftSession): void {
+  void session.settle().then(() => {
+    changedRequest()
+    invalidate('drafts')
+  })
+  navigate(to.drafts())
+}
+
+/** The rebind the read carries (RT-6, S04), narrowed from the generated type. */
+export function reboundOf(view: InstanceView | undefined):
+  | {
+      readonly misfits: readonly { readonly key: string; readonly reason: string }[]
+      readonly newRequired: readonly string[]
+    }
+  | undefined {
+  const value = view?.rebound
+  if (value === undefined || view?.status.state !== 'draft') return undefined
+  const misfits = Array.isArray(value.misfits) ? value.misfits : []
+  return {
+    misfits: misfits.filter(
+      (entry): entry is { key: string; reason: string } =>
+        typeof (entry as { key?: unknown } | null)?.key === 'string' &&
+        typeof (entry as { reason?: unknown }).reason === 'string'
+    ),
+    newRequired: (Array.isArray(value.newRequired) ? value.newRequired : []).filter(
+      (key): key is string => typeof key === 'string'
+    ),
+  }
+}
