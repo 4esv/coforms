@@ -4,6 +4,7 @@ import { rowsOf } from './rows.js'
 import { Buffer as PageBuffer } from './shims/buffer.js'
 import { createHash as pageHash, timingSafeEqual } from './shims/crypto.js'
 import { type Engine, Pool, setEngine } from './shims/pg.js'
+import { Request as PageRequest } from './shims/request.js'
 
 // The browser edition replaces the modules at the edges of the server. These
 // tests hold the replacements to what the originals do; the whole edition runs
@@ -32,6 +33,21 @@ test('the byte array of the page writes the encodings that the server uses', () 
     expect(PageBuffer.from(bytes).toString(encoding)).toBe(text)
     expect([...PageBuffer.from(text, encoding)]).toEqual([...bytes])
   }
+})
+
+test('ID-2: a request that the server makes out of another keeps its cookie', async () => {
+  const cookie = 'session=1'
+  const asked = new PageRequest('http://page.example/requests/REQ-1', {
+    method: 'POST',
+    headers: { cookie },
+    body: 'text',
+  })
+  expect(asked.headers.get('content-type')).toMatch(/^text\/plain/)
+  const { method, headers } = asked
+  const again = new PageRequest('http://page.example/requests/1', { method, headers, body: 'text' })
+  expect(again.headers.get('cookie')).toBe(cookie)
+  expect(new PageRequest(asked).headers.get('cookie')).toBe(cookie)
+  expect(await again.text()).toBe('text')
 })
 
 /** A database that records what reaches it, and answers a little later. */

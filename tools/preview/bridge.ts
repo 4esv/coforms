@@ -76,16 +76,15 @@ export function serveDevice(
 
   const answer = async (message: FromDevice & { type: 'fetch' }): Promise<void> => {
     try {
+      const headers = headersOf(message.headers)
+      // With its length named, the limit on a body does not read it once more.
+      if (message.body !== undefined) headers.set('content-length', String(message.body.byteLength))
+      // The Request of the build keeps the cookie (shims/request.ts).
       const request = new Request(new URL(message.url, origin), {
         method: message.method,
+        headers,
         ...(message.body === undefined ? {} : { body: message.body }),
       })
-      // A browser drops the Cookie header of a Request, so the headers are
-      // set beside it, on the object that the server reads.
-      const headers = headersOf(message.headers)
-      // With its length named, the limit on a body does not make a new Request, which would lose them.
-      if (message.body !== undefined) headers.set('content-length', String(message.body.byteLength))
-      Object.defineProperty(request, 'headers', { value: headers })
       const response = await app.fetch(request)
       keep((response as { cookies?: readonly string[] }).cookies ?? [])
       const body = await response.arrayBuffer()

@@ -32,6 +32,9 @@ import { brotliDecompressSync, gzipSync } from 'node:zlib'
 import { build } from 'vite'
 import { record } from './record.mjs'
 
+// The people of the demo work by the clock of their organization (worker.ts), wherever this runs.
+process.env.TZ = 'America/New_York'
+
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
 const { values } = parseArgs({
@@ -211,6 +214,7 @@ await bundle('worker.ts', 'server.js', {
   ...bound(shim('buffer.ts'), ['Buffer']),
   ...bound(shim('node.ts'), ['process']),
   ...bound(shim('response.ts'), ['Response']),
+  ...bound(shim('request.ts'), ['Request']),
 })
 
 const packed = values['binary-type'] === 'text'
