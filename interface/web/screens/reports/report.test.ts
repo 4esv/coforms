@@ -8,6 +8,7 @@ import {
   firstRequest,
   lateNowLine,
   lateStepLine,
+  longestStep,
   medianOf,
   monthMedians,
   noCompare,
@@ -15,6 +16,7 @@ import {
   shareChange,
   shareOf,
   stepRows,
+  submittedIn,
   timeChange,
   waitLine,
 } from './report.js'
@@ -83,6 +85,7 @@ describe('the comparison', () => {
   })
 })
 
+const HOUR = 3_600_000
 const step = (key: string, change: Partial<PerformanceStep> = {}): PerformanceStep => ({
   key,
   index: 2,
@@ -152,15 +155,23 @@ describe('the sentences', () => {
     expect(line(1, 0)).toBe('1 of 18 open requests is overdue. It waits at manager in Travel.')
     expect(line(0, 0)).toBe('All 18 open requests are within their due time.')
   })
-  it('says where a request waits, and takes no first impression for it', () => {
-    const finding = { step: 'finance', part: 'waiting' as const, passes: 10 }
-    const say = (change: object): string =>
-      waitLine(form(performance([step('manager'), step('finance')], change)))
-    expect(say({ finding: { ...finding, ms: 2 * DAY, ofMs: 5 * DAY } })).toBe(
-      'Requests wait longest at finance: a median of 2 d, of the 5 d that a whole request takes.'
+  it('says the figure of the longest bar and of its row in the table', () => {
+    const slow = { count: 10, medianMs: 3 * DAY + 2 * HOUR, slowestTenthMs: 6 * DAY }
+    const steps = [step('manager'), step('procurement', { time: slow })]
+    // What the server found is about a part of the step; the sentence never mixes the two.
+    const finding = { step: 'manager', part: 'waiting' as const, passes: 10, ms: 2 * DAY }
+    const now = performance(steps, { finding })
+    expect(waitLine(form(now))).toBe(
+      'procurement takes longest: a median of 3 d. A whole request takes 5 d.'
     )
-    expect(say({ finding: { ...finding, passes: 3 } })).toBe(
-      'Requests wait longest at manager: a median of 2 d.'
+    expect(longestStep(steps)?.time.medianMs).toBe(
+      Math.max(...stepRows(form(now)).map((row) => row.step.time.medianMs ?? 0))
+    )
+  })
+  it('takes no first impression for a median', () => {
+    const few = { count: 3, values: [DAY, DAY, DAY] }
+    expect(waitLine(form(performance([step('a', { time: few }), step('b', { time: few })])))).toBe(
+      '10 requests finished in this period, too few to say what is typical.'
     )
   })
   it('names the step that is late most often', () => {
@@ -193,6 +204,15 @@ const row = (id: string, submitted: string, took: number): Submission =>
     doneAt: at(submitted) + took,
     revisions: 0,
   }) as unknown as Submission
+
+describe('what a number opens', () => {
+  it('counts a request that came back to its requester as submitted', () => {
+    const back = { ...row('back', '2026-11-02', DAY), state: 'draft' } as Submission
+    const never = { id: 'never', state: 'draft', revisions: 0 } as unknown as Submission
+    const period = { from: at('2026-11-01'), to: at('2026-12-01') }
+    expect(submittedIn([back, never], period).map((one) => one.id)).toEqual(['back'])
+  })
+})
 
 describe('the pictures', () => {
   it('counts each request in one column, the longest too', () => {

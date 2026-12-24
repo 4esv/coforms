@@ -165,26 +165,6 @@ export const useOwners = (on: boolean): Query<ReadonlyMap<string, readonly Owner
     { staleMs: 5 * MINUTES }
   )
 
-/** The steps of each published form, for a person who looks for the right one. */
-export const useDefinitions = (slugs: readonly string[]): Query<ReadonlyMap<string, Definition>> =>
-  useQuery(
-    each('definitions', slugs),
-    () => forEach(slugs, async (slug) => (await readFlow(slug)).definition),
-    { staleMs: 5 * MINUTES }
-  )
-
-/** The forms that the reader used last, the newest first. */
-export const useRecentForms = (on: boolean): readonly string[] => {
-  const mine = useQuery(
-    on ? ['forms', 'recent'] : null,
-    () =>
-      listInstances(undefined, undefined, undefined, undefined, 'me', undefined, 'submitted', 25),
-    { staleMs: MINUTES }
-  )
-  const slugs = (mine.data?.items as readonly Submission[] | undefined)?.map((row) => row.flowSlug)
-  return [...new Set(slugs ?? [])].slice(0, 3)
-}
-
 /** The definition that a copy or a file holds: the draft, with what is not published yet. */
 export async function readDefinition(slug: string): Promise<Definition> {
   const { definition } = await readDraft(slug)

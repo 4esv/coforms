@@ -113,6 +113,8 @@ async function readRows(from: number, form?: string): Promise<Listed> {
   // A request that finished in the period changed in it or later.
   await pages(undefined, day(from))
   if (!cut) await pages('waiting')
+  // A request that came back to the reader was submitted, though it is a draft again.
+  if (!cut) await pages('draft')
   return { rows: [...rows.values()], cut }
 }
 
