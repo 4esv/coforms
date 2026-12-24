@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/step.decided@1.json",
+  "title": "coforms step.decided@1 event payload",
+  "description": "The payload of a step.decided@1 event (#293, AS-7, ADR 0017). One decider of a group step approved, and the step still waits for others. The decision that closes the step is a step.completed@1 or a step.sent-back@1 instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "step", "outcome"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance (DX-1).",
+      "type": "string"
+    },
+    "step": {
+      "description": "The step the decision is on (WF-1).",
+      "type": "string"
+    },
+    "outcome": {
+      "description": "The outcome the decider chose (WF-2).",
+      "type": "string"
+    },
+    "comment": {
+      "description": "What the decider wrote; absent when they wrote nothing.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
