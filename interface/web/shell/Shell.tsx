@@ -16,7 +16,7 @@ import { useDraftCount } from '../data/requests.js'
 import { to } from '../lib/addresses.js'
 import { useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
-import { navigate, RouterLink, usePath } from '../lib/router.js'
+import { match, navigate, RouterLink, usePath } from '../lib/router.js'
 import { useSession } from '../lib/session.js'
 import { useShortcut } from '../lib/shortcuts.js'
 import { InboxIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
@@ -163,7 +163,8 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
         <div className={css.main}>
           <TopBar onSearch={() => setSearching(true)} phone={phone} />
           <div className={css.screen}>{children}</div>
-          {phone ? (
+          {/* A request has a bar of its own at the thumb; its header leads back. */}
+          {phone && (path === to.newRequest() || match('/requests/:id', path) === undefined) ? (
             <BottomBar
               path={path}
               count={inbox?.total ?? 0}
