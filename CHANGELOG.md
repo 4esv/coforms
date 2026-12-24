@@ -46,6 +46,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `coforms flow types <slug>` writes the TypeScript types of the values, the steps and the outcomes of a flow (DX-5).
 - `examples/` holds three flows with their test cases, and a test runs them (DX-6).
 - The guide has pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).
+- `deploy/demo.sh` runs a demo on a server of your own: `up`, `update`, `status`, `reset`, `backup`, `restore` and `down`, behind a proxy with TLS (`deploy/caddy.example`). It makes the key and prints the link once. The containers run read-only and without privileges, with limits on memory, processes and logs (#291, ID-7, DE-2).
+- `coforms demo reset --yes` starts a demo again from nothing while people read it, and `COFORMS_DEMO_RESET="daily 04:00 UTC"` lets the worker do it. `coforms demo prepare` makes a new demo ready, with `--empty` without example data (#291, ID-7, DE-4).
+- `coforms admin backup` takes a demo with its people and groups, and `coforms demo restore <file> --yes` puts it back while the demo runs (#291, ID-7, DE-5).
+- An installation can limit the changes and the wrong demo keys in a minute, for each client address and for all (`limits`, `COFORMS_LIMIT_*`). One too many answers 429 with `rate-limited` and `Retry-After`. `COFORMS_TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` counts. No limit is set by default (#291, ID-7).
 
 ### Changed
 
@@ -72,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A finished step is one line that opens, and says of its due time only that it was late. Each comment stands once, on the sheet of its step. Release, reassign, withdraw, cancel and send back are dialogs behind a menu or a button (#290, VT-2, VT-3, WF-3, WF-4, WF-5).
 - The status of a submission reads as a sentence, "Waiting for Owen Trask or you.", dates are short and in the reader's own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).
 - A refusal names a field by its label and takes the person to it (#290, FM-4).
+- A connector reaches a private, loopback, link-local or metadata address only when the installation names it in `connectors.privateHosts` (`COFORMS_CONNECTOR_PRIVATE_HOSTS`). The origin of the connector's secret needs no entry. An installation with a connector to an internal host and no secret must add that host (#84, SE-6, ADR 0024).
 
 ### Fixed
 
@@ -111,6 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).
 - A condition that the builder writes with "One of" or "not" now runs: the engine knows the operators `in` and `!` (#296, FM-5).
 - A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).
+- The server could be made to call its own network through a connector or a name that points inside. The address is now checked on the connection itself, and a demo server refuses every connector call and change with the code `demo-connectors` (#84, #291, SE-6, ID-7, ADR 0024).
 
 ## [0.1.0] - 2026-12-23
 
