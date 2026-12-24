@@ -2,7 +2,6 @@
 // and changes there; a team is made here, and a form sends work to either.
 
 import { Button } from '@astryxdesign/core/Button'
-import { Icon } from '@astryxdesign/core/Icon'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { type ReactNode, useMemo, useState } from 'react'
 import {
@@ -22,8 +21,8 @@ import { count } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { FilterBar, ViewTabs } from '../../ui/filters.js'
 import { PlusIcon } from '../../ui/icons.js'
-import { EmptyState, NoAccess, Page, PageHeader } from '../../ui/page.js'
-import { None } from '../../ui/status.js'
+import { EmptyState, NoAccess, Page, type PageAct, PageHeader } from '../../ui/page.js'
+import { None, StatusText } from '../../ui/status.js'
 import {
   type DataColumn,
   DataTable,
@@ -33,7 +32,7 @@ import {
   useTableSettings,
 } from '../../ui/table.js'
 import { Several } from '../people/PeoplePage.js'
-import { Dot, PeopleField, PrincipalName } from '../people/parts.js'
+import { PeopleField, PrincipalName } from '../people/parts.js'
 
 interface SetRow {
   readonly principal: Principal
@@ -61,7 +60,11 @@ const COLUMNS: readonly DataColumn<SetRow>[] = [
     align: 'end',
     sort: 'members',
     cell: ({ people }) =>
-      people.length === 0 ? <Dot tone="warning">Nobody</Dot> : people.length.toLocaleString(),
+      people.length === 0 ? (
+        <StatusText status={{ key: 'empty', label: 'Nobody', tone: 'warning' }} />
+      ) : (
+        people.length.toLocaleString()
+      ),
   },
   {
     key: 'who',
@@ -143,16 +146,13 @@ export default function GroupsPage(): ReactNode {
       </Page>
     )
   }
-  const newTeam = (
-    <Button
-      label="New team"
-      variant="primary"
-      size="sm"
-      icon={<Icon icon={PlusIcon} size="sm" />}
-      onClick={() => setAdding(true)}
-      data-new-team=""
-    />
-  )
+  const newTeam: PageAct = {
+    label: 'New team',
+    primary: true,
+    icon: PlusIcon,
+    onClick: () => setAdding(true),
+    mark: 'data-new-team',
+  }
   const page = Math.max(1, Number(search.get('page')) || 1)
   return (
     <Page
@@ -165,7 +165,7 @@ export default function GroupsPage(): ReactNode {
               ? 'Groups come from your sign-in provider and are changed there.'
               : 'A team is kept here. A form can assign a step to it, and whoever is in it then can take the work.'
           }
-          actions={kind === 'teams' && can('org.teams') ? newTeam : null}
+          acts={kind === 'teams' && can('org.teams') ? [newTeam] : []}
           tabs={
             admin ? (
               <ViewTabs
@@ -189,7 +189,8 @@ export default function GroupsPage(): ReactNode {
     >
       <FilterBar
         search={{
-          label: 'Search name or member',
+          label: kind === 'groups' ? 'Filter groups' : 'Filter teams',
+          by: 'name or member',
           value: q,
           onChange: (text) => change({ q: text, page: null }),
         }}
@@ -214,7 +215,11 @@ export default function GroupsPage(): ReactNode {
             <EmptyState
               title="No teams"
               description="A team is a list of people that a form can assign work to."
-              action={can('org.teams') ? newTeam : undefined}
+              action={
+                can('org.teams') ? (
+                  <Button label="New team" onClick={() => setAdding(true)} />
+                ) : undefined
+              }
             />
           ) : (
             <EmptyState
@@ -233,7 +238,10 @@ export default function GroupsPage(): ReactNode {
         onPage={(next) => change({ page: next === 1 ? null : String(next) }, { push: true })}
         phone={({ principal, people, uses }) => ({
           title: principal.name,
-          fact: people.length === 0 ? <Dot tone="warning">Nobody</Dot> : null,
+          fact:
+            people.length === 0 ? (
+              <StatusText status={{ key: 'empty', label: 'Nobody', tone: 'warning' }} />
+            ) : null,
           detail: `${count(people.length, 'person', 'people')}${uses.length === 0 ? '' : `, ${formsOf(uses).length === 1 ? formsOf(uses)[0] : count(formsOf(uses).length, 'form')}`}`,
         })}
       />

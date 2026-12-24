@@ -5,9 +5,7 @@
 
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { AvatarGroup } from '@astryxdesign/core/AvatarGroup'
-import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs'
 import { Button } from '@astryxdesign/core/Button'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Link } from '@astryxdesign/core/Link'
@@ -29,12 +27,12 @@ import { navigate, useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { readTrail } from '../../lib/trail.js'
-import { count, dueWords, humanize, inSentence, statusOfView } from '../../lib/words.js'
+import { count, dueInSentence, humanize, statusOfView } from '../../lib/words.js'
 import { DetailLayout, useWidth } from '../../ui/detail.js'
 import { FilesOf } from '../../ui/form/files.js'
 import { PanelIcon, PrintIcon } from '../../ui/icons.js'
-import { EmptyState, ErrorState, TextSkeleton, usePageTitle } from '../../ui/page.js'
-import { Person, StatusBadge, useNow, When } from '../../ui/status.js'
+import { EmptyState, ErrorState, facts, PageHeader, TextSkeleton } from '../../ui/page.js'
+import { Due, Person, StatusBadge, useNow, When } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { Activity } from './Activity.js'
 import { actsOf, turnOf, turnWords } from './acts.js'
@@ -42,7 +40,6 @@ import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
 import { DecidedBar } from './DecidedBar.js'
-import { DueWords } from './DueWords.js'
 import { type Decided, detailOf, titleOf } from './decided.js'
 import { FormAnswers } from './FormAnswers.js'
 import { earlierOf, revisionsOf } from './history.js'
@@ -153,7 +150,7 @@ function Loaded(
     requestAnimationFrame(() => {
       if (document.activeElement !== null && document.activeElement !== document.body) return
       const bar = document.querySelector<HTMLElement>('[data-decision] [data-outcome]')
-      const title = document.querySelector<HTMLElement>('[data-request-title]')
+      const title = document.querySelector<HTMLElement>('[data-page-title]')
       ;(bar ?? title)?.focus({ preventScroll: true })
     })
   }, [view.version])
@@ -168,7 +165,6 @@ function Loaded(
   }
   const decision = useDecision(view, row, intent.act)
   const { number, subject } = view
-  usePageTitle(page ? `${number} ${subject}` : undefined)
   const { present, say } = useLive({ instance: view.instanceId }, () => changedRequest())
   const step = view.status.currentStep
   // biome-ignore lint/correctness/useExhaustiveDependencies: say belongs to the channel
@@ -314,79 +310,66 @@ function Loaded(
     <div ref={box} className={css.view} data-request={number} data-narrow={narrow ? '' : undefined}>
       <DetailLayout
         header={
-          <header className={css.header} data-tabs={narrow ? '' : undefined}>
+          <>
             {page ? <Turn view={view} row={row} /> : null}
-            <div className={css.headLine}>
-              {page && phone ? (
-                <span className={css.back}>
+            <PageHeader
+              title={subject}
+              documentTitle={`${number} ${subject}`}
+              level={page ? 1 : 2}
+              {...(page
+                ? { parent: { label: list, href: back }, here: number }
+                : {
+                    start: (
+                      <Link href={to.request(number)} className="tnum">
+                        {number}
+                      </Link>
+                    ),
+                  })}
+              badge={<StatusBadge status={statusOfView(view)} />}
+              controls={
+                <>
+                  {others.length === 0 ? null : (
+                    <span
+                      title={`${others.map((person) => person.displayName).join(', ')} viewing`}
+                      data-presence=""
+                    >
+                      <AvatarGroup size="sm">
+                        {others.slice(0, 4).map((person) => (
+                          <Avatar key={person.id} name={person.displayName} />
+                        ))}
+                      </AvatarGroup>
+                    </span>
+                  )}
+                  {page ? <Neighbours id={view.instanceId} number={number} phone={phone} /> : null}
                   <IconButton
-                    label={`Back to ${list}`}
-                    variant="ghost"
-                    icon={<Icon icon="chevronLeft" size="sm" />}
-                    href={back}
-                  />
-                  <span className="tnum">{number}</span>
-                </span>
-              ) : page ? (
-                <Breadcrumbs variant="supporting">
-                  <BreadcrumbItem href={back}>{list}</BreadcrumbItem>
-                  <BreadcrumbItem isCurrent>{number}</BreadcrumbItem>
-                </Breadcrumbs>
-              ) : (
-                <Link href={to.request(number)} className="tnum">
-                  {number}
-                </Link>
-              )}
-              <span className={css.headEnd}>
-                {others.length === 0 ? null : (
-                  <span
-                    title={`${others.map((person) => person.displayName).join(', ')} viewing`}
-                    data-presence=""
-                  >
-                    <AvatarGroup size="sm">
-                      {others.slice(0, 4).map((person) => (
-                        <Avatar key={person.id} name={person.displayName} />
-                      ))}
-                    </AvatarGroup>
-                  </span>
-                )}
-                {page ? <Neighbours id={view.instanceId} number={number} phone={phone} /> : null}
-                <IconButton
-                  label="Print or save as PDF"
-                  tooltip="Print or save as PDF"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={PrintIcon} size="sm" />}
-                  href={instancePdfUrl(view.instanceId)}
-                  target="_blank"
-                  rel="noopener"
-                  data-print-pdf=""
-                />
-                {narrow ? null : (
-                  <IconButton
-                    label={open ? 'Hide the panel' : 'Show the panel'}
-                    tooltip={open ? 'Hide the panel' : 'Show the panel'}
+                    label="Print or save as PDF"
+                    tooltip="Print or save as PDF"
                     variant="ghost"
                     size="sm"
-                    icon={<Icon icon={PanelIcon} size="sm" />}
-                    aria-pressed={open}
-                    onClick={() => setOpen(!open)}
+                    icon={<Icon icon={PrintIcon} size="sm" />}
+                    href={instancePdfUrl(view.instanceId)}
+                    target="_blank"
+                    rel="noopener"
+                    data-print-pdf=""
                   />
-                )}
-                <RequestActions view={view} number={number} act={intent.act} />
-              </span>
-            </div>
-            <div className={css.titleLine}>
-              <Heading level={page ? 1 : 2}>
-                <span title={subject} tabIndex={-1} data-request-title="">
-                  {subject}
-                </span>
-              </Heading>
-              <StatusBadge status={statusOfView(view)} />
-            </div>
-            <Facts view={view} row={row} phone={phone} page={page} />
-            {narrow ? <div className={css.headTabs}>{tabs}</div> : null}
-          </header>
+                  {narrow ? null : (
+                    <IconButton
+                      label={open ? 'Hide the panel' : 'Show the panel'}
+                      tooltip={open ? 'Hide the panel' : 'Show the panel'}
+                      variant="ghost"
+                      size="sm"
+                      icon={<Icon icon={PanelIcon} size="sm" />}
+                      aria-pressed={open}
+                      onClick={() => setOpen(!open)}
+                    />
+                  )}
+                  <RequestActions view={view} number={number} act={intent.act} />
+                </>
+              }
+              description={<Facts view={view} row={row} phone={phone} page={page} />}
+              {...(narrow ? { tabs } : {})}
+            />
+          </>
         }
         banners={
           <Banners view={view} act={intent} revisions={revisions} labelOf={labelOf} onShow={show} />
@@ -524,9 +507,7 @@ function Turn(props: {
       <span>
         <strong>{`${who}: ${stepName(view, key)}`}</strong>
         {group === undefined ? null : `, ${group.approvals} of ${group.required} approved`}
-        {step?.dueAt === undefined
-          ? null
-          : `, ${late ? '' : 'due '}${inSentence(dueWords(step.dueAt, now).text)}`}
+        {step?.dueAt === undefined ? null : `, ${dueInSentence(step.dueAt, now)}`}
       </span>
     </p>
   )
@@ -551,7 +532,7 @@ function Facts(props: {
   // The line at the top of a page says so already.
   const said = mine && props.page
   return (
-    <p className={css.facts} data-status-line="">
+    <p className={facts} data-status-line="">
       {row === undefined ? (
         <Skeleton width={320} height={14} />
       ) : (
@@ -578,7 +559,7 @@ function Facts(props: {
       )}
       {open && !said && tracker?.dueAt !== undefined ? (
         <span>
-          <DueWords at={tracker.dueAt} />
+          <Due at={tracker.dueAt} inline />
         </span>
       ) : null}
     </p>

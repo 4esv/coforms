@@ -3,7 +3,6 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { type ReactNode, useMemo, useState } from 'react'
 import { type AuditEntry, readAudit } from '../../../client/client.js'
@@ -32,13 +31,14 @@ import { useSession } from '../../lib/session.js'
 import { count } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { PlusIcon } from '../../ui/icons.js'
+import { InsetTable } from '../../ui/inset.js'
 import { EmptyState, ErrorState, Page, PageHeader, TextSkeleton } from '../../ui/page.js'
 import { None, When } from '../../ui/status.js'
-import { type DataColumn, pixel, proportional, usePhone } from '../../ui/table.js'
+import { type DataColumn, pixel, proportional } from '../../ui/table.js'
 import { AssignRole } from '../access/AssignRole.js'
 import { HeldTable } from '../access/HeldTable.js'
 import { History } from '../people/History.js'
-import { PeopleField, PrincipalName, RecordPage, RecordTable, useDone } from '../people/parts.js'
+import { PeopleField, PrincipalName, RecordPage, useDone } from '../people/parts.js'
 
 interface Member {
   readonly principal: Principal
@@ -111,7 +111,6 @@ function SetRecord(props: {
   const { principal, members, directory } = props
   const { can } = useSession()
   const [search, change] = useSearch()
-  const phone = usePhone()
   const admin = can('org.grants')
   const isTeam = principal.kind === 'team'
   const mayChange = isTeam && can('org.teams')
@@ -209,16 +208,6 @@ function SetRecord(props: {
       : []),
   ]
   const tab = search.get('tab') ?? 'members'
-  const addPeople = (
-    <Button
-      label="Add people"
-      size="sm"
-      variant="primary"
-      icon={<Icon icon={PlusIcon} size="sm" />}
-      onClick={() => setAsking('people')}
-      data-add-members=""
-    />
-  )
   return (
     <RecordPage
       parent={{
@@ -230,14 +219,20 @@ function SetRecord(props: {
         isTeam ? 'Team' : 'Group from your sign-in provider. Its members are changed there.',
         count(members.length, 'member'),
       ]}
-      actions={
-        <>
-          {admin && !(phone && tab !== 'access') ? (
-            <Button label="Assign role" size="sm" onClick={() => setAsking('role')} />
-          ) : null}
-          {mayChange && !(phone && tab === 'access') ? addPeople : null}
-        </>
-      }
+      acts={[
+        ...(admin ? [{ label: 'Assign role', onClick: () => setAsking('role') }] : []),
+        ...(mayChange
+          ? [
+              {
+                label: 'Add people',
+                primary: true,
+                icon: PlusIcon,
+                onClick: () => setAsking('people'),
+                mark: 'data-add-members' as const,
+              },
+            ]
+          : []),
+      ]}
       {...(admin
         ? {
             tabs: {
@@ -307,7 +302,7 @@ function SetRecord(props: {
           }
         />
       ) : (
-        <RecordTable
+        <InsetTable
           label="Members"
           rows={rows}
           rowKey={(row) => row.stored}
@@ -350,7 +345,7 @@ function UsesTable(props: { readonly uses: readonly Use[]; readonly name: string
     )
   }
   return (
-    <RecordTable
+    <InsetTable
       label="Used in"
       rows={props.uses}
       rowKey={(use) => `${use.slug} ${use.step} ${use.as}`}

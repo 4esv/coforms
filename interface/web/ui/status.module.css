@@ -7,7 +7,49 @@
   max-inline-size: 100%;
 }
 
-.dot,
+.dot {
+  flex: none;
+  align-self: center;
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border: 2px solid var(--dot, var(--color-text-secondary));
+  border-radius: var(--radius-full);
+  background: var(--dot, var(--color-text-secondary));
+}
+
+.dot[data-ring] {
+  background: none;
+}
+
+.dot[data-tone="accent"] {
+  --dot: var(--color-accent);
+}
+
+.dot[data-tone="success"] {
+  --dot: var(--color-success);
+}
+
+.dot[data-tone="warning"] {
+  --dot: var(--color-text-warning);
+}
+
+.dot[data-tone="error"] {
+  --dot: var(--color-text-error);
+}
+
+.word {
+  flex: none;
+}
+
+.status [data-strong] {
+  font-weight: var(--font-weight-medium);
+}
+
+.at {
+  color: var(--color-text-secondary);
+}
+
 .avatar {
   display: inline-flex;
   flex: none;

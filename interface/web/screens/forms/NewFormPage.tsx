@@ -40,7 +40,7 @@ export default function NewFormPage(): ReactNode {
   return mayCreate ? (
     <NewForm />
   ) : (
-    <Page header={<PageHeader title="New form" />}>
+    <Page header={<PageHeader title="New form" parent={{ label: 'Forms', href: to.forms() }} />}>
       <NoAccess reason="Your access does not include new forms. An administrator can give it to you." />
     </Page>
   )
@@ -108,7 +108,7 @@ function NewForm(): ReactNode {
   }
 
   return (
-    <Page header={<PageHeader title="New form" />}>
+    <Page header={<PageHeader title="New form" parent={{ label: 'Forms', href: to.forms() }} />}>
       <div className={css.create}>
         <form className={css.choices} onSubmit={(event) => void submit(event)} noValidate>
           <TextInput

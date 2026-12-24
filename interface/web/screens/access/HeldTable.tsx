@@ -20,8 +20,9 @@ import { to } from '../../lib/addresses.js'
 import { useSession } from '../../lib/session.js'
 import { humanize } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
+import { InsetTable } from '../../ui/inset.js'
 import { type DataColumn, pixel, proportional } from '../../ui/table.js'
-import { PrincipalName, RecordTable, useDone } from '../people/parts.js'
+import { PrincipalName, useDone } from '../people/parts.js'
 import css from '../people/people.module.css'
 
 const keyOf = (entry: Held): string => `${entry.role.key} ${entry.stored} ${entry.resource}`
@@ -173,7 +174,7 @@ export function HeldTable(props: {
   ]
   return (
     <>
-      <RecordTable
+      <InsetTable
         label={props.label}
         rows={rows}
         rowKey={keyOf}

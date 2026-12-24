@@ -20,9 +20,10 @@ import { useSession } from '../../../lib/session.js'
 import { count } from '../../../lib/words.js'
 import { Confirm } from '../../../ui/dialogs.js'
 import { LinkIcon, PlusIcon } from '../../../ui/icons.js'
+import { InsetTable } from '../../../ui/inset.js'
 import { EmptyState, ErrorState, NoAccess, PageSection, TextSkeleton } from '../../../ui/page.js'
 import { type DataColumn, pixel, proportional } from '../../../ui/table.js'
-import { PrincipalName, RecordTable, useDone } from '../../people/parts.js'
+import { PrincipalName, useDone } from '../../people/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { labelOfOutcome } from '../workflow/facts.js'
 import { AddAccess } from './AddAccess.js'
@@ -286,7 +287,7 @@ export function AccessTable(props: {
           />
         ) : (
           <div className={css.scroll}>
-            <RecordTable
+            <InsetTable
               label="Who has access"
               rows={rows}
               rowKey={(row) => row.principal.key}

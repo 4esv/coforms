@@ -155,7 +155,6 @@ export default function VersionsTab(): ReactNode {
           <span className="tnum">{row.requests.toLocaleString()}</span>
         ),
     },
-    { key: 'acts', label: 'Actions', locked: true, align: 'end', width: pixel(90), cell: acts },
   ]
   const settings = useTableSettings('versions', columns)
   const confirm = (
@@ -222,6 +221,7 @@ export default function VersionsTab(): ReactNode {
         rowLabel={(row) => nameOfPoint(row.point)}
         columns={columns}
         settings={settings}
+        menu={acts}
         href={(row) => compareHref(slug, row, publishedVersion)}
         selected={selected}
         onSelect={setSelected}

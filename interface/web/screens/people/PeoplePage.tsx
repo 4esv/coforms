@@ -1,8 +1,6 @@
 // Everybody who can sign in (SCREENS.md 3.11): one table with who they are,
 // where they belong, what they may do and what waits on them.
 
-import { Button } from '@astryxdesign/core/Button'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { DirectoryUser } from '../../../client/client.js'
@@ -23,7 +21,7 @@ import { useSession } from '../../lib/session.js'
 import { FilterBar } from '../../ui/filters.js'
 import { PlusIcon } from '../../ui/icons.js'
 import { EmptyState, NoAccess, Page, PageHeader } from '../../ui/page.js'
-import { None, Person } from '../../ui/status.js'
+import { None, Person, StatusText } from '../../ui/status.js'
 import {
   type DataColumn,
   DataTable,
@@ -34,7 +32,6 @@ import {
   useTableSettings,
 } from '../../ui/table.js'
 import { AddPerson } from './AddPerson.js'
-import { Dot } from './parts.js'
 import css from './people.module.css'
 
 /** A person with everything a row says. */
@@ -154,7 +151,7 @@ const COLUMNS: readonly DataColumn<PersonRow>[] = [
     sort: 'status',
     cell: ({ user }) => {
       const { label, tone } = statusOfPerson(user)
-      return <Dot tone={tone}>{label}</Dot>
+      return <StatusText status={{ key: label, label, tone }} />
     },
   },
 ]
@@ -248,24 +245,26 @@ export default function PeoplePage(): ReactNode {
       header={
         <PageHeader
           title="People"
-          actions={
-            can('org.grants') ? (
-              <Button
-                label="Add person"
-                variant="primary"
-                size="sm"
-                icon={<Icon icon={PlusIcon} size="sm" />}
-                onClick={() => setAdding(true)}
-                data-add-person=""
-              />
-            ) : null
+          acts={
+            can('org.grants')
+              ? [
+                  {
+                    label: 'Add person',
+                    primary: true,
+                    icon: PlusIcon,
+                    onClick: () => setAdding(true),
+                    mark: 'data-add-person',
+                  },
+                ]
+              : []
           }
         />
       }
     >
       <FilterBar
         search={{
-          label: 'Search name, email or title',
+          label: 'Filter people',
+          by: 'name, email or title',
           value: q,
           onChange: (text) => change({ q: text, page: null }),
         }}
@@ -338,7 +337,7 @@ export default function PeoplePage(): ReactNode {
           title: user.displayName,
           fact:
             user.status !== 'active' ? (
-              <Dot tone={statusOfPerson(user).tone}>{statusOfPerson(user).label}</Dot>
+              <StatusText status={{ ...statusOfPerson(user), key: user.status }} />
             ) : open === 0 ? null : (
               <span className={css.quiet}>{`${open} open`}</span>
             ),

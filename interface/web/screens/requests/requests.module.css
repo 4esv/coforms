@@ -140,28 +140,6 @@
   padding-block: var(--spacing-3);
 }
 
-.refused {
-  inline-size: 100%;
-  border-collapse: collapse;
-}
-
-.refused :is(th, td) {
-  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) 0;
-  border-block-end: 1px solid var(--color-border);
-  text-align: start;
-  vertical-align: top;
-}
-
-.refused th {
-  color: var(--color-text-secondary);
-  font-size: var(--text-supporting-size);
-  font-weight: var(--font-weight-semibold);
-}
-
-.refused td:first-child {
-  white-space: nowrap;
-}
-
 .resultTitle {
   margin: 0;
   font-size: var(--text-heading-2-size);

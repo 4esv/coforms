@@ -192,7 +192,10 @@ export default function ConnectionsPage(): ReactNode {
     </DropdownMenu>
   )
   return (
-    <Page body="fill" header={<PageHeader title="Connections" actions={demo ? null : add} />}>
+    <Page
+      body="fill"
+      header={<PageHeader title="Connections" {...(demo ? {} : { controls: add })} />}
+    >
       {demo ? (
         <Banner
           status="info"
@@ -202,7 +205,7 @@ export default function ConnectionsPage(): ReactNode {
       ) : null}
       <FilterBar
         search={{
-          label: 'Search connections',
+          label: 'Filter connections',
           value: q,
           onChange: (text) => change({ q: text }),
         }}

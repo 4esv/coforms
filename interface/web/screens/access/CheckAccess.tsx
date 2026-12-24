@@ -12,9 +12,10 @@ import { useForms, useUsers } from '../../data/people.js'
 import { useQuery } from '../../lib/query.js'
 import { useSearch } from '../../lib/router.js'
 import { humanize } from '../../lib/words.js'
+import { InsetTable } from '../../ui/inset.js'
 import { EmptyState, ErrorState, TextSkeleton } from '../../ui/page.js'
 import { type DataColumn, pixel, proportional } from '../../ui/table.js'
-import { PrincipalField, RecordTable } from '../people/parts.js'
+import { PrincipalField } from '../people/parts.js'
 import css from '../people/people.module.css'
 import own from './access.module.css'
 
@@ -114,7 +115,7 @@ export function CheckAccess(props: {
               {`${name} can do ${answers.filter((answer) => answer.allowed).length} of ${answers.length} actions on ${check.data?.flow.title ?? 'this form'}.`}
             </p>
           )}
-          <RecordTable
+          <InsetTable
             label={`What ${name} can do`}
             rows={answers}
             rowKey={(row) => row.key}

@@ -1,7 +1,6 @@
 // Roles and access (SCREENS.md 3.13): who can do what, and why. Three views:
 // the roles, one person on one form, and the access that no role names.
 
-import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { Role } from '../../../client/client.js'
@@ -97,16 +96,15 @@ export default function AccessPage(): ReactNode {
       header={
         <PageHeader
           title="Roles and access"
-          actions={
-            <Button
-              label="Assign role"
-              variant="primary"
-              size="sm"
-              onClick={() => setAssigning(true)}
-              isDisabled={roles.data === undefined}
-              data-assign-role=""
-            />
-          }
+          acts={[
+            {
+              label: 'Assign role',
+              primary: true,
+              onClick: () => setAssigning(true),
+              disabled: roles.data === undefined,
+              mark: 'data-assign-role',
+            },
+          ]}
           tabs={
             <ViewTabs
               label="Views"

@@ -142,24 +142,6 @@
   padding-block: var(--spacing-2) var(--spacing-1);
 }
 
-.rows {
-  inline-size: 100%;
-  border-collapse: collapse;
-}
-
-.rows th {
-  padding: var(--spacing-1) var(--spacing-3) var(--spacing-1) 0;
-  text-align: start;
-  color: var(--color-text-secondary);
-  font-size: var(--text-supporting-size);
-  font-weight: var(--font-weight-medium);
-}
-
-.rows td {
-  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) 0;
-  border-block-start: 1px solid var(--color-border);
-}
-
 @media (width < 768px) {
   .preview,
   .result {

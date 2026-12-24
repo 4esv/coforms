@@ -11,18 +11,49 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-1);
-  padding: var(--spacing-4) var(--gutter) var(--spacing-3);
+  padding: var(--spacing-3) var(--gutter, var(--spacing-6));
+}
+
+/* A line under the head where parts or one record begin; a list has its own heading there. */
+.header:is([data-tabs], [data-record]) {
+  border-block-end: 1px solid var(--color-border);
 }
 
 .header[data-tabs] {
   padding-block-end: 0;
 }
 
-.titleRow {
+.firstLine,
+.titleLine {
   display: flex;
   align-items: center;
   gap: var(--spacing-3);
-  min-block-size: var(--size-element-md);
+  min-block-size: 32px;
+}
+
+.firstLine {
+  justify-content: space-between;
+}
+
+.firstLine + .titleLine {
+  min-block-size: 28px;
+}
+
+.parent {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1-5);
+  min-inline-size: 0;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.parent a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: -4px;
 }
 
 .titles {
@@ -33,7 +64,17 @@
   flex: 1;
 }
 
+.titles :is(h1, h2) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-page-title]:focus {
+  outline: none;
+}
+
 .actions {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
@@ -44,6 +85,46 @@
 .note {
   margin: 0;
   color: var(--color-text-secondary);
+}
+
+.description {
+  max-inline-size: 96ch;
+}
+
+.header > .description {
+  max-inline-size: none;
+}
+
+/* The dot before the first fact of each line is cut off. */
+.facts {
+  clip-path: inset(-4px -4px -4px 20px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  margin: 0 0 0 -20px;
+  min-block-size: 20px;
+  color: var(--color-text-secondary);
+}
+
+.facts > span {
+  position: relative;
+  padding-inline-start: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.facts > span::before {
+  content: "·";
+  position: absolute;
+  inset-inline-start: 8px;
+}
+
+/* The padding of the first tab stands in the gutter, so its label meets the title. */
+.tabs {
+  margin-block-start: var(--spacing-1);
+  margin-inline-start: calc(-1 * var(--spacing-3));
 }
 
 .body {
@@ -108,5 +189,23 @@
 @media (width < 768px) {
   .page {
     --gutter: var(--spacing-4);
+  }
+
+  .header {
+    padding-block: var(--spacing-2);
+  }
+
+  .parent a {
+    min-block-size: 44px;
+  }
+
+  /* Five parts fit side by side, and a finger can press each. */
+  .tabs {
+    margin-inline: calc(-1 * var(--spacing-2));
+  }
+
+  .tabs :global(.astryx-tab) {
+    min-block-size: 44px;
+    padding-inline: var(--spacing-2);
   }
 }

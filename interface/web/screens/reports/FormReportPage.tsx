@@ -4,7 +4,6 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useMemo } from 'react'
@@ -25,7 +24,6 @@ import { LineChart } from '../../ui/charts/LineChart.js'
 import { DownloadIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, Page, PageHeader, useSlow } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
-import { usePhone } from '../../ui/table.js'
 import { type NumberColumn, NumbersTable } from './NumbersTable.js'
 import { OpenAt, OpenWork, OverdueAt, PersonSheet, type WorkRow } from './OverviewPage.js'
 import { Behind, type Figure, Figures, Opens, PeriodFilter, ReportSkeleton, Took } from './parts.js'
@@ -72,7 +70,6 @@ export default function FormReportPage({ params }: ScreenProps): ReactNode {
   useLive({ flow: slug }, () => invalidate('reports', 'form', slug))
   const slow = useSlow(read.loading)
   const forms = useForms()
-  const phone = usePhone()
   const { data } = read
   const title =
     data?.title ?? forms.data?.find((form) => form.slug === slug)?.title ?? humanize(slug)
@@ -81,28 +78,25 @@ export default function FormReportPage({ params }: ScreenProps): ReactNode {
       header={
         <PageHeader
           title={title}
-          description={<Link href={`${to.reports()}${keep(search)}`}>All reports</Link>}
-          actions={
-            data === undefined || data.now.versions.length === 0 ? null : (
-              <>
-                <Button
-                  label="Export CSV"
-                  isIconOnly={phone}
-                  size="sm"
-                  icon={<Icon icon={DownloadIcon} size="sm" />}
-                  href={exportFlowUrl(
-                    slug,
-                    dayText(chosen.period.from),
-                    dayText(chosen.period.to - DAY),
-                    version
-                  )}
-                  {...{ download: '', 'data-export': '' }}
-                />
-                {phone ? null : (
-                  <Button label="Open requests" size="sm" href={to.requests({ form: slug })} />
-                )}
-              </>
-            )
+          parent={{ label: 'Reports', href: `${to.reports()}${keep(search)}` }}
+          acts={
+            data === undefined || data.now.versions.length === 0
+              ? []
+              : [
+                  {
+                    label: 'Export CSV',
+                    icon: DownloadIcon,
+                    href: exportFlowUrl(
+                      slug,
+                      dayText(chosen.period.from),
+                      dayText(chosen.period.to - DAY),
+                      version
+                    ),
+                    download: true,
+                    mark: 'data-export',
+                  },
+                  { label: 'Open requests', href: to.requests({ form: slug }) },
+                ]
           }
         />
       }
@@ -114,7 +108,7 @@ export default function FormReportPage({ params }: ScreenProps): ReactNode {
               label="Version"
               isLabelHidden
               size="sm"
-              variant={version === undefined ? 'ghost' : 'secondary'}
+              variant="secondary"
               value={version === undefined ? null : String(version)}
               placeholder="All versions"
               hasClear

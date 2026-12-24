@@ -12,6 +12,7 @@ import type { DryRunCall, DryRunResult } from '../../../../client/client.js'
 import { list } from '../../../lib/conditions.js'
 import { conditionWords, count, exactTime, outcomePast, outcomeVerb } from '../../../lib/words.js'
 import { type StepItem, Steps } from '../../../ui/form/index.js'
+import { InsetFrame } from '../../../ui/inset.js'
 import { PageSection } from '../../../ui/page.js'
 import { useBuilder } from '../state/builder.js'
 import {
@@ -260,22 +261,24 @@ export function Result(props: {
                 : 'None.'}
           </p>
         ) : (
-          <table className={css.rows}>
-            <thead>
-              <tr>
-                <th scope="col">Email</th>
-                <th scope="col">To</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mails.map((mail) => (
-                <tr key={mail.key}>
-                  <td>{mail.kind}</td>
-                  <td>{mail.to}</td>
+          <InsetFrame>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Email</th>
+                  <th scope="col">To</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {mails.map((mail) => (
+                  <tr key={mail.key}>
+                    <td>{mail.kind}</td>
+                    <td>{mail.to}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </InsetFrame>
         )}
       </PageSection>
       <PageSection
@@ -297,55 +300,59 @@ export function Result(props: {
         ) : result.timers.length === 0 ? (
           <p className={css.quiet}>This step has no due time and no reminder.</p>
         ) : (
-          <table className={css.rows}>
-            <thead>
-              <tr>
-                <th scope="col">What</th>
-                <th scope="col">When</th>
-                <th scope="col">On the clock of the test</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.timers.map((timer) => (
-                <tr key={`${timer.kind} ${timer.fireAt}`} data-fired={timer.fired}>
-                  <td>{TIMER[timer.kind] ?? wordsOf(timer.kind)}</td>
-                  <td>{exactTime(timer.fireAt)}</td>
-                  <td>{timer.fired ? 'Sent' : 'Not sent'}</td>
+          <InsetFrame>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">What</th>
+                  <th scope="col">When</th>
+                  <th scope="col">On the clock of the test</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {result.timers.map((timer) => (
+                  <tr key={`${timer.kind} ${timer.fireAt}`} data-fired={timer.fired}>
+                    <td>{TIMER[timer.kind] ?? wordsOf(timer.kind)}</td>
+                    <td>{exactTime(timer.fireAt)}</td>
+                    <td>{timer.fired ? 'Sent' : 'Not sent'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </InsetFrame>
         )}
       </PageSection>
       {result.reads.length + result.writes.length === 0 ? null : (
         <PageSection title="Connection calls">
-          <table className={css.rows}>
-            <thead>
-              <tr>
-                <th scope="col">Call</th>
-                <th scope="col">Step</th>
-                <th scope="col">In this test</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.reads.map((call) => (
-                <CallRow
-                  key={`${call.step} ${call.operation}`}
-                  call={call}
-                  step={nameOfStep(call.step)}
-                  said={`Read: ${call.outcome ?? 'no answer'}`}
-                />
-              ))}
-              {result.writes.map((call) => (
-                <CallRow
-                  key={`${call.step} ${call.operation}`}
-                  call={call}
-                  step={nameOfStep(call.step)}
-                  said={`Not sent${call.outcomes === undefined ? '' : `, would be sent on ${list(call.outcomes.map(outcomeVerb), 'or')}`}`}
-                />
-              ))}
-            </tbody>
-          </table>
+          <InsetFrame>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Call</th>
+                  <th scope="col">Step</th>
+                  <th scope="col">In this test</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.reads.map((call) => (
+                  <CallRow
+                    key={`${call.step} ${call.operation}`}
+                    call={call}
+                    step={nameOfStep(call.step)}
+                    said={`Read: ${call.outcome ?? 'no answer'}`}
+                  />
+                ))}
+                {result.writes.map((call) => (
+                  <CallRow
+                    key={`${call.step} ${call.operation}`}
+                    call={call}
+                    step={nameOfStep(call.step)}
+                    said={`Not sent${call.outcomes === undefined ? '' : `, would be sent on ${list(call.outcomes.map(outcomeVerb), 'or')}`}`}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </InsetFrame>
         </PageSection>
       )}
     </div>

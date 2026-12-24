@@ -5,7 +5,6 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
-import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { useToast } from '@astryxdesign/core/Toast'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -37,6 +36,7 @@ import { type ScreenProps, useSearch } from '../../lib/router.js'
 import { useSession } from '../../lib/session.js'
 import { count, humanize, statusOf } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
+import { InsetTable } from '../../ui/inset.js'
 import { EmptyState, ErrorState, NoAccess, Page, PageHeader, TextSkeleton } from '../../ui/page.js'
 import { Due, None, StatusText } from '../../ui/status.js'
 import { type DataColumn, pixel, proportional, usePhone } from '../../ui/table.js'
@@ -46,7 +46,7 @@ import { stepOf } from '../requests/columns.js'
 import { DeactivateDialog, type Left, Numbers } from './Deactivate.js'
 import { History } from './History.js'
 import { openOf, statusOfPerson } from './PeoplePage.js'
-import { BigAvatar, Dot, PeopleField, RecordPage, RecordTable } from './parts.js'
+import { BigAvatar, PeopleField, RecordPage } from './parts.js'
 import css from './people.module.css'
 import { ReassignDialog, type Refused, RefusedList } from './Reassign.js'
 import { leavingOf } from './work.js'
@@ -155,31 +155,17 @@ function PersonRecord(props: {
       title={user.displayName}
       mark={<BigAvatar name={user.displayName} />}
       badge={
-        active && user.status === 'active' ? null : <Dot tone={status.tone}>{status.label}</Dot>
+        active && user.status === 'active' ? null : (
+          <StatusText status={{ ...status, key: user.status }} />
+        )
       }
       facts={[...(user.title === undefined ? [] : [user.title]), ...(phone ? [] : [user.email])]}
-      actions={
-        <>
-          {active && !phone ? (
-            <Button
-              label="Assign role"
-              size="sm"
-              onClick={() => setAsking('role')}
-              data-assign-role=""
-            />
-          ) : null}
-          <MoreMenu
-            label={`More about ${user.displayName}`}
-            size="sm"
-            alignment="end"
-            items={
-              active && phone
-                ? [{ label: 'Assign role', onClick: () => setAsking('role') }, ...menu]
-                : menu
-            }
-          />
-        </>
+      acts={
+        active
+          ? [{ label: 'Assign role', onClick: () => setAsking('role'), mark: 'data-assign-role' }]
+          : []
       }
+      more={menu}
       tabs={{
         label: 'Parts of the person',
         value: tab,
@@ -376,7 +362,7 @@ function PersonDetails(props: {
         </MetadataListItem>
         <MetadataListItem label="Title">{user.title ?? <None />}</MetadataListItem>
         <MetadataListItem label="Status">
-          <Dot tone={statusOfPerson(user).tone}>{statusOfPerson(user).label}</Dot>
+          <StatusText status={{ ...statusOfPerson(user), key: user.status }} />
         </MetadataListItem>
         <MetadataListItem label="Manager">
           {manager === undefined ? (
@@ -459,7 +445,7 @@ function WorkTable(props: {
     { key: 'due', label: 'Due', width: pixel(168), cell: (row) => <Due at={row.dueAt} /> },
   ]
   return (
-    <RecordTable
+    <InsetTable
       label="Open work"
       rows={rows}
       rowKey={(row) => row.id}

@@ -12,27 +12,9 @@
   block-size: 100%;
 }
 
-.header {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1-5);
-  padding: var(--spacing-2) var(--gutter) var(--spacing-4);
-  border-block-end: 1px solid var(--color-border);
-}
-
-.header[data-tabs] {
-  padding-block-end: 0;
-}
-
-.headTabs {
-  margin-block-start: var(--spacing-1);
-  overflow: hidden;
-}
-
 /* Whose turn it is comes before everything else on the page. */
 .turn {
-  margin: calc(-1 * var(--spacing-2)) calc(-1 * var(--gutter)) 0;
+  margin: 0;
   padding: var(--spacing-1-5) var(--gutter);
   background: var(--color-accent-muted);
   color: var(--color-text-primary);
@@ -44,12 +26,6 @@
 
 .turn[data-late] {
   background: var(--color-error-muted);
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  margin-inline-start: calc(-1 * var(--spacing-3));
 }
 
 .neighbours {
@@ -66,62 +42,6 @@
 .yourTurn {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
-}
-
-.headLine,
-.titleLine,
-.headEnd {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-}
-
-.headLine {
-  justify-content: space-between;
-  min-block-size: 32px;
-}
-
-.titleLine {
-  align-items: baseline;
-  gap: var(--spacing-3);
-}
-
-[data-request-title]:focus {
-  outline: none;
-}
-
-.titleLine :is(h1, h2) {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-  /* The whole title, on as many lines as it needs: nobody can hover it for the rest. */
-  display: block;
-  overflow: visible;
-}
-
-/* The dot before the first fact of each line is cut off. */
-.facts {
-  clip-path: inset(-4px -4px -4px 20px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-1) 0;
-  margin: 0 0 0 -20px;
-  min-block-size: 20px;
-  color: var(--color-text-secondary);
-}
-
-.facts > span {
-  position: relative;
-  padding-inline-start: 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-1);
-}
-
-.facts > span::before {
-  content: "·";
-  position: absolute;
-  inset-inline-start: 8px;
 }
 
 .side {
@@ -838,23 +758,6 @@
 }
 
 @media (width < 768px) {
-  .header {
-    padding-block-end: 0;
-  }
-
-  /* The five parts fit side by side, so no tab hides behind an arrow. */
-  .headTabs {
-    margin-inline: calc(-1 * var(--spacing-2));
-  }
-
-  .headTabs :global(.astryx-tab) {
-    padding-inline: 4px;
-  }
-
-  .titleLine {
-    justify-content: space-between;
-  }
-
   .composer {
     inset-block-end: calc(-1 * var(--spacing-10));
     margin: var(--spacing-4) calc(-1 * var(--spacing-4)) calc(-1 * var(--spacing-10));
@@ -874,7 +777,7 @@
   }
 
   body:has(.view) :is(nav, aside, [role="tablist"], button),
-  .headEnd,
+  body:has(.view) header button,
   .onHover {
     display: none;
   }

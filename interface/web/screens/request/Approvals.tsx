@@ -11,9 +11,8 @@ import type { RequestRow } from '../../data/requests.js'
 import { notNeeded } from '../../lib/conditions.js'
 import { usePeople } from '../../lib/session.js'
 import { count, humanize, outcomePast, refuses, returns } from '../../lib/words.js'
-import { Person, When } from '../../ui/status.js'
+import { Due, Person, When } from '../../ui/status.js'
 import { actsOf } from './acts.js'
-import { DueWords } from './DueWords.js'
 import { stepName } from './names.js'
 import css from './request.module.css'
 
@@ -156,7 +155,7 @@ export function Approvals(props: {
               {look === 'current' ? (
                 step.dueAt === undefined ? null : (
                   <span className={css.quiet}>
-                    <DueWords at={step.dueAt} />
+                    <Due at={step.dueAt} inline />
                   </span>
                 )
               ) : (

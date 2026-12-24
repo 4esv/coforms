@@ -32,7 +32,9 @@ export function requestsScreen(page: Page, origin: string) {
       page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name }).first(),
     viewCount: (key: string) => page.locator(`[data-view-count="${key}"]`).first().innerText(),
     search: (text: string) =>
-      page.getByRole('searchbox', { name: 'Search number, subject or person' }).fill(text),
+      page
+        .getByRole('searchbox', { name: 'Filter requests by number, subject or person' })
+        .fill(text),
     sortBy: (column: string) =>
       page.getByRole('columnheader', { name: column }).getByRole('button').first().click(),
     order: (column: string) =>
