@@ -1842,7 +1842,11 @@ export async function listInstances(
   dueTo?: string,
   updatedFrom?: string,
   updatedTo?: string,
-  fields?: string
+  fields?: string,
+  submittedFrom?: string,
+  submittedTo?: string,
+  returned?: string,
+  zone?: string
 ): Promise<SubmissionList> {
   const query = new URLSearchParams()
   if (flow !== undefined) query.set('flow', String(flow))
@@ -1861,6 +1865,10 @@ export async function listInstances(
   if (updatedFrom !== undefined) query.set('updatedFrom', String(updatedFrom))
   if (updatedTo !== undefined) query.set('updatedTo', String(updatedTo))
   if (fields !== undefined) query.set('fields', String(fields))
+  if (submittedFrom !== undefined) query.set('submittedFrom', String(submittedFrom))
+  if (submittedTo !== undefined) query.set('submittedTo', String(submittedTo))
+  if (returned !== undefined) query.set('returned', String(returned))
+  if (zone !== undefined) query.set('zone', String(zone))
   const search = query.size === 0 ? '' : `?${query}`
   const url = `${configured().baseUrl}/api/v1/instances${search}`
   const response = await fetch(url, {

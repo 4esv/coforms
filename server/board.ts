@@ -40,6 +40,7 @@ import type { TargetResolver } from '../engine/routing.js'
 import { foldedHolds, holdsTerms, searchTerms } from '../engine/search.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
 import { type CountedInstance, unseenByInstance } from './comments.js'
+import { dayOf, isZone, readDay, startOfDay } from './days.js'
 import {
   type BoardVersion,
   boardVersionKey,
@@ -78,6 +79,9 @@ export type BoardFilters = {
   readonly assignee?: string
   readonly due?: Range
   readonly updated?: Range
+  readonly submitted?: Range
+  /** Only the ones that a step sent back at least once. */
+  readonly returned?: boolean
   readonly q?: string
 }
 
@@ -102,6 +106,8 @@ export type BoardQuery = BoardFilters & {
   readonly fields: readonly string[]
   readonly limit: number
   readonly after?: BoardCursor
+  /** The time zone of the reader: then the rows of one day stand by their number. */
+  readonly zone?: string
 }
 
 /** The people one row names, at most this many. */
@@ -109,7 +115,6 @@ const SHOWN_ASSIGNEES = 8
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
 const MAX_FIELDS = 20
-const DAY_MS = 24 * 3_600_000
 
 /** The parameters of the list that a saved view can hold (VT-12). */
 export const VIEW_FILTERS: readonly string[] = [
@@ -124,12 +129,16 @@ export const VIEW_FILTERS: readonly string[] = [
   'dueTo',
   'updatedFrom',
   'updatedTo',
+  'submittedFrom',
+  'submittedTo',
+  'returned',
   'fields',
 ]
 
 /** Read the query of `GET /api/v1/instances`, or the reason it is refused. */
 export function readBoardQuery(
-  read: (name: string) => string | undefined
+  read: (name: string) => string | undefined,
+  now: number = Date.now()
 ): BoardQuery | { readonly error: string } {
   const text = (name: string): string | undefined => {
     const value = read(name)?.trim()
@@ -157,13 +166,19 @@ export function readBoardQuery(
   if ((fields.length > 0 || field !== undefined) && text('flow') === undefined) {
     return { error: 'the fields of a form need flow' }
   }
-  const due = rangeOf(text('dueFrom'), text('dueTo'))
-  const updated = rangeOf(text('updatedFrom'), text('updatedTo'))
-  if (due === null || updated === null) {
+  const zone = text('zone')
+  if (zone !== undefined && !isZone(zone)) return { error: 'zone is a time zone, as Europe/Paris' }
+  const range = (name: string) =>
+    rangeOf(text(`${name}From`), text(`${name}To`), now, zone ?? 'UTC')
+  const [due, updated, submitted] = [range('due'), range('updated'), range('submitted')]
+  if (due === null || updated === null || submitted === null) {
     return {
-      error: 'a time is a day, as YYYY-MM-DD, or milliseconds, and a range ends after it starts',
+      error:
+        'a time is a day, as YYYY-MM-DD or today+7, or milliseconds, and a range ends after it starts',
     }
   }
+  const returned = text('returned')
+  if (returned !== undefined && returned !== '1') return { error: 'returned is 1' }
   const limit = Number(text('limit') ?? DEFAULT_LIMIT)
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     return { error: `limit is a whole number from 1 to ${MAX_LIMIT}` }
@@ -187,6 +202,9 @@ export function readBoardQuery(
     ...(states.length === 0 ? {} : { states: states as BoardFilter[] }),
     ...(due === undefined ? {} : { due }),
     ...(updated === undefined ? {} : { updated }),
+    ...(submitted === undefined ? {} : { submitted }),
+    ...(returned === undefined ? {} : { returned: true }),
+    ...(zone === undefined ? {} : { zone }),
     sort: field === undefined ? (named as BoardSort | ColumnSort) : { field },
     ...(order === undefined ? {} : { order }),
     fields,
@@ -195,13 +213,19 @@ export function readBoardQuery(
   }
 }
 
-/** Two ends of a range: whole days in UTC or exact times. Null when it is not one. */
-function rangeOf(first: string | undefined, last: string | undefined): Range | undefined | null {
+/** Two ends of a range: whole days in a zone or exact times. Null when it is not one. */
+function rangeOf(
+  first: string | undefined,
+  last: string | undefined,
+  now: number,
+  zone: string
+): Range | undefined | null {
   if (first === undefined && last === undefined) return undefined
   const time = (text: string, end: boolean): number => {
     if (/^\d{10,15}$/.test(text)) return Number(text)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return Number.NaN
-    return Date.parse(`${text}T00:00:00Z`) + (end ? DAY_MS - 1 : 0)
+    const day = readDay(text, now, zone)
+    if (day === undefined) return Number.NaN
+    return end ? startOfDay(day + 1, zone) - 1 : startOfDay(day, zone)
   }
   const from = first === undefined ? undefined : time(first, false)
   const to = last === undefined ? undefined : time(last, true)
@@ -222,7 +246,10 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
   const me = reader.principal.id
   const controls = controlsOf(read)
   const cellOf = async (): Promise<BoardSort | SortCell> => {
-    const { sort } = query
+    const { sort, zone } = query
+    if (zone !== undefined && (sort === 'submitted' || sort === 'due' || sort === 'updated')) {
+      return dayCell(sort, zone, reader.now, requests)
+    }
     if (BOARD_SORTS.includes(sort as BoardSort)) return sort as BoardSort
     if (typeof sort === 'object') {
       return (row) => {
@@ -266,8 +293,30 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
 }
 
 /** The newest number and the newest change come first; every other column starts at its beginning. */
-function orderOf({ sort, order }: BoardQuery): SortOrder | undefined {
-  return order ?? (sort === 'number' || sort === 'updated' ? 'desc' : undefined)
+function orderOf({ sort, order, zone }: BoardQuery): SortOrder | undefined {
+  const newest = sort === 'number' || sort === 'updated'
+  return order ?? (newest || (zone !== undefined && sort === 'submitted') ? 'desc' : undefined)
+}
+
+/**
+ * A time as a table shows it: the day, so the rows of one day stand by their
+ * number. A row of today shows its hour and a late one how long it is late, so
+ * these stand by the exact time.
+ */
+function dayCell(
+  column: 'submitted' | 'due' | 'updated',
+  zone: string,
+  now: number,
+  requests: RequestIndex
+): SortCell {
+  const today = dayOf(now, zone)
+  return (row) => {
+    const at = { submitted: row.submittedAt, due: row.dueAt, updated: row.updatedAt }[column]
+    if (at === undefined) return undefined
+    const day = dayOf(at, zone)
+    const exact = day === today || (column === 'due' && at < now)
+    return `${day} ${exact ? at : (requests.get(row.id)?.ordinal ?? 0)}`
+  }
 }
 
 /** The states in the order of a request's life. */
@@ -358,9 +407,11 @@ export async function filteredRows(pool: Pool, reader: BoardReader, query: Board
     const person = query.assignee === 'unassigned' ? undefined : me(query.assignee)
     rows = rows.filter((row) => isAssigned(row, person))
   }
-  const { due, updated } = query
+  const { due, updated, submitted } = query
   if (due !== undefined) rows = rows.filter((row) => within(row.dueAt, due))
   if (updated !== undefined) rows = rows.filter((row) => within(row.updatedAt, updated))
+  if (submitted !== undefined) rows = rows.filter((row) => within(row.submittedAt, submitted))
+  if (query.returned === true) rows = rows.filter((row) => row.revisions > 0)
   const text = query.q
   if (text !== undefined) {
     await names.load(rows.map((row) => row.starter ?? ''))

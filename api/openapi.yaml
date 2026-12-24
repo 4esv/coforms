@@ -515,7 +515,7 @@ paths:
           in: query
           required: false
           description: >-
-            The first due time, as a day in UTC (YYYY-MM-DD) or in milliseconds.
+            The first due time, as a day (YYYY-MM-DD, `today`, `today+7` or `today-30`) or in milliseconds.
           schema:
             type: string
         - name: dueTo
@@ -544,6 +544,35 @@ paths:
           required: false
           description: >-
             The keys of at most 20 form fields, with commas between them, that each row shows in `fields`; they need `flow`.
+          schema:
+            type: string
+        - name: submittedFrom
+          in: query
+          required: false
+          description: >-
+            The first day that a submission was sent on, as `dueFrom` takes it.
+          schema:
+            type: string
+        - name: submittedTo
+          in: query
+          required: false
+          description: >-
+            The last day that a submission was sent on.
+          schema:
+            type: string
+        - name: returned
+          in: query
+          required: false
+          description: >-
+            `1` keeps the submissions that a step sent back at least once.
+          schema:
+            type: string
+            enum: ['1']
+        - name: zone
+          in: query
+          required: false
+          description: >-
+            The time zone of the reader, as Europe/Paris. The days of the ranges start at its midnight, UTC without it, and the orders `submitted`, `due` and `updated` put the submissions of one day by their number.
           schema:
             type: string
       responses:
