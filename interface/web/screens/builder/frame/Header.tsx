@@ -57,9 +57,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
       ? 'Decide the conflict first'
       : nothingNew
         ? `No changes since version ${builder.publishedVersion}`
-        : !may.publish
-          ? 'You do not have the permission to publish this form'
-          : undefined
+        : undefined
   const testing = tab === 'test'
   return (
     <header className={css.header}>
@@ -108,7 +106,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
               onClick={() => open(testing ? 'fields' : 'test')}
             />
           )}
-          {PublishDialog === undefined || phone ? null : (
+          {PublishDialog === undefined || phone || !may.publish ? null : (
             <Button
               label="Publish"
               variant="primary"
@@ -174,7 +172,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
       {may.text ? null : (
         <Banner status="info" container="section" title="You can view this form, not change it." />
       )}
-      {phone && PublishDialog !== undefined ? (
+      {phone && may.publish && PublishDialog !== undefined ? (
         <div className={css.phoneBar}>
           <Button
             label="Publish"
