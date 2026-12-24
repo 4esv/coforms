@@ -1,0 +1,15 @@
+seed demo --profile organization --config /tmp/c.toml -> 0  http://localhost:8090/?flow=exhibit-proposal
+  Purchase over 250 http://localhost:8090/?flow=purchase-over-250
+  Incident report http://localhost:8090/?flow=incident-report
+  Room booking http://localhost:8090/?flow=room-booking
+submissions: 58 (20 open, 33 done, 2 draft, 1 withdrawn, 2 cancelled)
+
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+phone chat address kept: https://hooks.slack.com
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+desk chat address kept: https://hooks.slack.com
+desk text: Trip to {{destination}} from {{leaves}} is approved. No. {{number}}
+{{link}} {{total}}
+calls: [{"params":{"text":{"cat":["Trip to ",{"var":"destination"}," from ",{"var":"leaves"}," is approved. No. ",{"var":"context.number"},"\n",{"var":"context.link"}]}},"outcomes":["approve"],"operation":"chat.message"}]
+console Dilys Morgan http://localhost:8090/ Failed to load resource: the server responded with a status of 401 (Unauthorized)
+done
