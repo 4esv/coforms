@@ -1,0 +1,237 @@
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.header {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-background-surface);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-block-size: 48px;
+  padding-inline: var(--spacing-6) var(--spacing-4);
+}
+
+.names {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+  min-inline-size: 0;
+}
+
+.names h1 {
+  min-inline-size: 0;
+}
+
+.crumb {
+  flex: none;
+  display: flex;
+  gap: var(--spacing-2);
+  color: var(--color-text-secondary);
+}
+
+.standing {
+  flex: none;
+  margin-inline-start: var(--spacing-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.save {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.others,
+.acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.acts {
+  gap: var(--spacing-2);
+}
+
+.other {
+  display: flex;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  cursor: pointer;
+}
+
+.other[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.other:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.quiet {
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
+.wide {
+  max-inline-size: 200px;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding-inline: var(--spacing-4);
+}
+
+.problems {
+  margin-inline-start: auto;
+}
+
+.problemList {
+  max-block-size: 360px;
+  margin: 0;
+  padding: var(--spacing-1);
+  overflow: auto;
+  list-style: none;
+}
+
+.problemList button {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  inline-size: 100%;
+  padding: var(--spacing-2);
+  border: 0;
+  border-radius: var(--radius-element);
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.problemList button:hover {
+  background: var(--color-overlay-hover);
+}
+
+.problemList button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.waiting {
+  max-inline-size: 640px;
+  padding: var(--spacing-8) var(--spacing-6);
+}
+
+.pointers {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pointer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--color-text-primary);
+  transition: transform 80ms linear;
+}
+
+.pointer svg {
+  display: block;
+}
+
+.pointer span {
+  display: block;
+  margin-inline-start: 10px;
+  padding: 1px var(--spacing-1-5);
+  border-radius: var(--radius-element);
+  background: var(--color-background-inverted);
+  color: var(--color-background-surface);
+  font-size: var(--text-supporting-size);
+  white-space: nowrap;
+}
+
+.phoneBar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  padding: var(--spacing-2) var(--spacing-4);
+  border-block-start: 1px solid var(--color-border);
+  background: var(--color-background-surface);
+}
+
+@media (width < 1360px) {
+  .wide {
+    display: none;
+  }
+}
+
+@media (width < 768px) {
+  .line {
+    flex-wrap: wrap;
+    gap: 0 var(--spacing-2);
+    padding: var(--spacing-2) var(--spacing-4) 0;
+  }
+
+  .names {
+    flex-basis: 100%;
+  }
+
+  .names h1 {
+    flex: 1;
+  }
+
+  .standing {
+    display: none;
+  }
+
+  .acts {
+    margin-inline-start: auto;
+  }
+
+  .tabs {
+    padding-inline: var(--spacing-2);
+  }
+
+  .phoneBar + *,
+  .page:has(.phoneBar) .body {
+    padding-block-end: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pointer {
+    transition: none;
+  }
+}
