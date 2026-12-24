@@ -1,0 +1,41 @@
+web -> 0 in 148893 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-request.test.ts (9 tests) 36569ms
+   ✓ S09 S14 VT-2 AS-2 the advisor reads where a request stands, claims it and approves it 5308ms
+   ✓ S11 WF-3 VT-3 I8 the advisor returns a request with a reason, and loses the draft it becomes 7401ms
+   ✓ S13 WF-4 WF-5 AC-5 the requester withdraws, the reader cancels, and each takes it back 5885ms
+   ✓ S10 AS-3 WF-5 a colleague takes over after the idle time, not before, and the first holder reads why 2963ms
+   ✓ S16 WF-5 I4 an approval is undone with a reason, and the history keeps both 2114ms
+   ✓ S15 VT-5 I4 I8 the audit log is the log of the request in order, and the changes of the form need their scope 964ms
+   ✓ RT-1 RT-2 A4 two people look at one request: each sees the other, and a claim shows at once 2512ms
+   ✓ I5 A4 a decision on an old view is refused beside the button, and the comment stays 1473ms
+   ✓ OU-1 the request offers its PDF, which the reader may read 1128ms
+ ✓  integration  integration/web-requests.test.ts (9 tests) 45135ms
+   ✓ VT-7 A9 the list shows what the API answers, in its order, and a filter is an address 8816ms
+   ✓ VT-7 a person chooses columns and keeps a set of filters as a view 4287ms
+   ✓ VT-7 I8 a person sees their own requests and no others 3180ms
+   ✓ AS-2 one press approves several requests 2447ms
+   ✓ A9 FM-4 a request that needs answers is not approved from the list, and the menu says why 1794ms
+   ✓ AS-7 WF-1 a committee decides together: the bar counts, and a second vote is not offered 1193ms
+   ✓ VT-8 I8 people talk on a request, and the requester does not read the private part 2860ms
+   ✓ RT-4 S07 the list opens without a connection, says so, and comes back 4871ms
+   ✓ VT-7 on a phone the same requests are a list, and a decision stands at the thumb 1722ms
+ ✓  integration  integration/web-access.test.ts (6 tests) 56580ms
+   ✓ WCAG AA names, roles, headings and contrast, light 7321ms
+   ✓ WCAG AA names, roles, headings and contrast, dark 6875ms
+   ✓ WCAG AA names, roles, headings and contrast, phone 7168ms
+   ✓ WCAG 2.1.1 2.1.2 2.4.3 2.4.7 the keyboard reaches everything in order and gets out again 11862ms
+   ✓ WCAG 2.1.2 a menu, a dialog and the search keep the focus and give it back 7960ms
+   ✓ SCREENS.md the list works from the keyboard: move, preview, choose, open 1907ms
+ ✓  integration  integration/web-inbox.test.ts (3 tests) 7892ms
+   ✓ VT-1 AS-2 S09 a task goes from Available to Assigned to me, and leaves with the decision 2341ms
+   ✓ S16 WF-5 the inbox takes a decision back 1532ms
+   ✓ RT-1 A4 a request that arrives while the inbox is open is announced and does not move the list 921ms
+
+ Test Files  4 passed (4)
+      Tests  27 passed (27)
+   Start at  19:43:21
+   Duration  148.12s (tests 99%, import 1%)
+

@@ -1,0 +1,61 @@
+A01	1526	Monica Alvarez	opens the form
+A02	79	Monica Alvarez	is told what is missing
+A03	96	Monica Alvarez	attaches the quotation
+A04	906	Monica Alvarez	reviews
+A05	972	Monica Alvarez	submits
+A06	162	Diane Kaplan	sees that it arrived
+A07	134	Diane Kaplan	opens it
+A08	505	Diane Kaplan	comments on the total
+A09	605	Diane Kaplan	returns it
+A10	289	Monica Alvarez	hears of the return
+A11	862	Monica Alvarez	opens it for changes
+A12	381	Monica Alvarez	submits it again
+A13	239	Diane Kaplan	sees what changed
+A14	505	Diane Kaplan	approves with a condition
+A15	61	James Caldwell	claims it with the keyboard
+A16	406	James Caldwell	approves with the keyboard
+A17	1305	Robert Lindqvist	signs and approves
+A18	918	Catherine Brandt	signs and approves
+A19	393	James Caldwell	issues the order
+A20	98	Monica Alvarez	hears of the result
+A21	168	Monica Alvarez	opens the result
+A22	126	Monica Alvarez	downloads the PDF
+A23	1049	Eric Halvorsen	finds the story in the audit log
+A24	109	Eric Halvorsen	opens one event
+A25	1888	Eric Halvorsen	opens the report of the form
+B01	906	Monica Alvarez	submits Task chairs for the reading room
+B02	833	Diane Kaplan	rejects it with a reason
+B03	6	Monica Alvarez	sees it end on the open page
+B04	367	Monica Alvarez	reads why in the notifications
+B05	154	Monica Alvarez	starts again from it
+B06	976	Monica Alvarez	submits the new one
+C01	253	Helen Marchetti	has the disclosure open
+C02	102	Vivian Osborne	has the disclosure open
+C03	129	Joel Abernathy	has the disclosure open
+C06	366	Helen Marchetti	approves with the others
+C06	705	Vivian Osborne	approves with the others
+C06	1143	Joel Abernathy	approves with the others
+C07	10	Helen Marchetti	is told that the step is decided
+F01	952	Monica Alvarez	submits Safety glasses for the concrete laboratory
+F02	2271	Eric Halvorsen	takes the role to reassign
+F03	1703	Eric Halvorsen	opens the person
+F04	1852	Eric Halvorsen	deactivates and reassigns
+F05	6	Diane Kaplan	is signed out
+F06	419	William Achterberg	approves what he inherited
+E01	897	Monica Alvarez	submits Stools for the soils laboratory
+E02	362	Monica Alvarez	submits Lamps for the reading room
+E03	473	Diane Kaplan	opens the first
+E04	38	Diane Kaplan	loses the connection and is told
+E05	42	Diane Kaplan	has the connection again
+E06	269	Diane Kaplan	approves with the comment
+E07	276	Diane Kaplan	approves as the connection drops
+E08	394	Diane Kaplan	learns that it stands
+D01	891	Monica Alvarez	submits Chairs for the seminar room
+D02	9	Eric Halvorsen	sees that Angela is there
+D04	250	Eric Halvorsen	adds a step
+D04	289	Angela Whitfield	renames a field
+D05	4	Angela Whitfield	reads what goes live
+D06	723	Angela Whitfield	publishes
+D07	437	Diane Kaplan	approves and it goes to Procurement
+D08	461	Diane Kaplan	approves and it goes to Budget check
+D09	865	Linda Prescott	approves at the new step

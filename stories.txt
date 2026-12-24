@@ -1,0 +1,26 @@
+stories -> 0 in 26077 ms
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  browser  stories/S16-undo/web.test.ts (1 test) 8545ms
+   ✓ S16 on the request screen: undo an approval, approve again, and no undo after the last step 8542ms
+ ✓  browser  stories/S11-send-back/web.test.ts (1 test) 9941ms
+   ✓ S11 on the request screen: return with a note, and return to a chosen step 9938ms
+ ✓  browser  stories/S14-find-status/web.test.ts (1 test) 9932ms
+   ✓ S14 on the request screen: claim, release, return, and the status that the requester reads 9929ms
+ ✓  browser  stories/S15-investigate/web.test.ts (1 test) 5057ms
+   ✓ S15 on the request screen: the audit log with the changes of the form, claim, approve 5055ms
+ ✓  browser  stories/S09-claim-approve/web.test.ts (1 test) 7044ms
+   ✓ S09 on the request screen: claim, claim again after an undo, approve 7040ms
+ ✓  browser  stories/S12-reminders-escalation/web.test.ts (1 test) 4176ms
+   ✓ S12 on the request screen: due, reminded and escalated, then approved 4174ms
+ ✓  browser  stories/S13-withdraw-cancel/web.test.ts (1 test) 9617ms
+   ✓ S13 on the request screen: withdraw, cancel, and undo both 9615ms
+ ✓  browser  stories/S10-takeover/web.test.ts (1 test) 4455ms
+   ✓ S10 on the request screen: take over with a reason, and undo it from the history 4451ms
+
+ Test Files  8 passed (8)
+      Tests  8 passed (8)
+   Start at  19:43:21
+   Duration  25.46s (tests 86%, import 10%, transform 4%)
+
