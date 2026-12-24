@@ -368,6 +368,10 @@ form > label {
   color: var(--error);
 }
 
+.error::first-letter {
+  text-transform: uppercase;
+}
+
 [aria-invalid="true"] {
   border-color: var(--error);
 }
@@ -512,6 +516,8 @@ form > label {
   min-width: 200px;
   max-height: 60vh;
   overflow-y: auto;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   padding: 4px;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -1843,17 +1849,11 @@ q.quote {
   gap: 8px;
 }
 
+/* Claiming without deciding is the second choice, so it stands apart. */
 .claim-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 4px;
-  margin-block: -8px;
-}
-
-.claim-line .btn {
-  min-height: 36px;
-  padding: 4px 8px;
+  position: absolute;
+  top: 6px;
+  right: 6px;
 }
 
 [data-more] .icon {
