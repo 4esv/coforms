@@ -122,7 +122,7 @@ export function FilterBar(props: {
       <div className={css.search}>
         <SearchField {...props.search} size={phone ? 'md' : 'sm'} />
       </div>
-      {phone ? (
+      {phone && choices.length === 0 ? null : phone ? (
         <>
           <Button
             label={set === 0 ? 'Filters' : `Filters (${set})`}
