@@ -70,6 +70,9 @@ export type Condition =
   | { readonly kind: 'not'; item: Condition }
   | { readonly kind: 'json'; text: string }
 
+/** On a list of field keys: the list is meant, even when it names no field (FM-3). */
+export const NOTHING = '-'
+
 /** One field the builder edits in place. */
 export type BuilderField = {
   /** The field as it was read, so the parts the builder does not edit are kept (DF-4). */
@@ -130,7 +133,11 @@ export type BuilderStep = {
   escalationTargets: string
   /** The comma-separated keys the step shows; empty means every field (FM-3). */
   visible: string
-  /** The comma-separated keys the actor may edit; empty means every field of the step (FM-3). */
+  /**
+   * The comma-separated keys the actor may edit (FM-3): empty means every
+   * field of the step, and `NOTHING` alone means none, as in the definition of
+   * a step that only reads.
+   */
   editable: string
   fields: BuilderField[]
   sections: BuilderSection[]
@@ -202,7 +209,12 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
   // this list the engine makes no field editable and the form is read-only.
   // A step that several people decide changes no field (AS-7): two answers in
   // one field would overwrite each other.
-  const editable = listOrUndefined(step.editable) ?? (keys.length === 0 ? undefined : keys)
+  const editable =
+    step.editable.trim() === ''
+      ? keys.length === 0
+        ? undefined
+        : keys
+      : listOrUndefined(step.editable)
   setOrDelete(body, 'editable', decidesTogether(step) ? undefined : editable)
   setOrDelete(body, 'outcomes', listOrUndefined(step.outcomes))
   const led = splitList(step.outcomes).filter((name) => step.transitions[name] !== undefined)
@@ -349,7 +361,17 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
     completion: readCompletion(step.completion),
     escalationTargets: readTargets(step.escalationTargets, []).join(', '),
     visible: Array.isArray(step.visible) ? step.visible.map(String).join(', ') : '',
-    editable: Array.isArray(step.editable) ? step.editable.map(String).join(', ') : '',
+    // Without the list the engine lets nobody change a field, so a step that
+    // shows the answers of an earlier one stays as it is (FM-3, DF-4). A step
+    // of several people has no list by itself (AS-7), and the first step is
+    // there to be filled in.
+    editable: Array.isArray(step.editable)
+      ? step.editable.map(String).join(', ')
+      : index === 0 ||
+          fields.length === 0 ||
+          decidesTogether({ completion: readCompletion(step.completion) })
+        ? ''
+        : NOTHING,
     fields,
     sections,
     skipWhen: step.skipWhen === undefined ? undefined : conditionOf(step.skipWhen),
@@ -641,7 +663,7 @@ export function splitList(text: string): string[] {
 
 /** A comma-separated list as an array, or undefined when it is empty. */
 function listOrUndefined(text: string): string[] | undefined {
-  const list = splitList(text)
+  const list = splitList(text).filter((entry) => entry !== NOTHING)
   return list.length === 0 ? undefined : list
 }
 
