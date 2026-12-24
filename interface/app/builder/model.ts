@@ -10,8 +10,7 @@ import type { Grant } from '../../client/client.js'
 import { type Definition, isRecord, same } from './merge.js'
 
 /**
- * The sixteen FM-1 controls that the builder offers, in the schema's order
- * (FM-1). The builder states the list because I12 keeps it on the public API
+ * The controls that the builder offers, in the schema's order (FM-1, FM-8). The builder states the list because I12 keeps it on the public API
  * and the generated client, which names no control set; the integration test
  * exercises a non-default control through the real form.
  */
@@ -32,9 +31,10 @@ export const BUILDER_CONTROLS = [
   'user',
   'static',
   'repeating',
+  'signature',
 ] as const
 
-/** One of the sixteen FM-1 controls the builder edits (FM-1). */
+/** One of the controls the builder edits (FM-1). */
 export type BuilderControl = (typeof BUILDER_CONTROLS)[number]
 
 /** The choice controls whose option list the builder edits (FM-1). */
@@ -79,6 +79,8 @@ export type BuilderField = {
   control: BuilderControl
   /** The options as text, one on each line; a single line may list them with commas. */
   options: string
+  /** What a person signs in a signature field (FM-8); empty means the label. */
+  statement?: string
   required: boolean
   /** The key of the section the field belongs to; empty for a flat field (FM-1). */
   section: string
@@ -242,6 +244,11 @@ function writeField(field: BuilderField): Record<string, unknown> {
   body.key = field.key
   body.control = field.control
   setOrDelete(body, 'label', nonEmpty(field.label))
+  setOrDelete(
+    body,
+    'statement',
+    field.control === 'signature' ? nonEmpty(field.statement ?? '') : undefined
+  )
   setOrDelete(body, 'options', CHOICE_CONTROLS.has(field.control) ? optionList(field) : undefined)
   setOrDelete(body, 'required', field.required ? true : undefined)
   return body
@@ -359,6 +366,7 @@ function readField(body: unknown, section: string): BuilderField | undefined {
     label: typeof body.label === 'string' ? body.label : '',
     control: isBuilderControl(control) ? control : 'text',
     options: optionText(body.options),
+    ...(typeof body.statement === 'string' ? { statement: body.statement } : {}),
     required: body.required === true,
     section,
   }
