@@ -344,6 +344,7 @@ test('VT-12 I8 I14 a view is private until its owner shares it with a team', asy
     query: { state: 'overdue', flow: 'travel-request' },
     columns: ['number', 'subject'],
     sort: 'due',
+    density: 'balanced',
   }
   const made = await beatriz.call<SavedView>('POST', '/views', draft)
   expect(made.status, JSON.stringify(made.body)).toBe(201)
@@ -367,6 +368,7 @@ test('VT-12 I8 I14 a view is private until its owner shares it with a team', asy
   expect((await kofi.call('DELETE', path)).status).toBe(404)
   for (const wrong of [
     { ...draft, name: '' },
+    { ...draft, density: 'tiny' },
     { ...draft, query: { state: 'lost' } },
     { ...draft, query: { color: 'red' } },
     { ...draft, sort: 'smell' },
