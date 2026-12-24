@@ -3,6 +3,7 @@
 // server already decided the rows and every number (A9).
 
 import type { FlowBoard, Submission, SubmissionCounts } from '../client/client.js'
+import { resultLabel } from './format.js'
 import { duration } from './ui.js'
 
 /** The kinds the page filters by; `all` is every submission that is not a draft. */
@@ -12,6 +13,7 @@ export const STATES = [
   { key: 'unclaimed', label: 'Not opened' },
   { key: 'unroutable', label: 'Nobody can act' },
   { key: 'done', label: 'Done' },
+  { key: 'rejected', label: 'Rejected' },
   { key: 'withdrawn', label: 'Withdrawn' },
   { key: 'cancelled', label: 'Cancelled' },
   { key: 'draft', label: 'My drafts' },
@@ -121,7 +123,13 @@ export function ageOf(item: Submission, now: number): string {
   }
   if (item.state === 'draft') return 'Not sent'
   const label =
-    item.state === 'done' ? 'Done' : item.state === 'withdrawn' ? 'Withdrawn' : 'Cancelled'
+    item.result !== undefined
+      ? resultLabel(item.result)
+      : item.state === 'done'
+        ? 'Done'
+        : item.state === 'withdrawn'
+          ? 'Withdrawn'
+          : 'Cancelled'
   return item.doneAt === undefined ? label : `${label} ${duration(now - item.doneAt)} ago`
 }
 
@@ -158,6 +166,7 @@ export function totalsOf(
       ? []
       : [{ value: String(totals.overdue), label: 'overdue', late: true }]),
     { value: String(totals.doneThisWeek), label: 'done in the last 7 days' },
+    ...(totals.rejected === 0 ? [] : [{ value: String(totals.rejected), label: 'rejected' }]),
     ...(totals.medianMs === undefined
       ? []
       : [{ value: duration(totals.medianMs), label: 'from sent to done, typically' }]),
