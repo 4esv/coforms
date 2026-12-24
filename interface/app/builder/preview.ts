@@ -187,7 +187,7 @@ export function renderPreview(builder: Builder, step: BuilderStep, index: number
         })
       ),
       press({
-        label: 'Back to building',
+        label: 'Done',
         dataset: { previewClose: '' },
         onClick: () => {
           builder.preview = undefined

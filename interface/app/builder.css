@@ -814,6 +814,7 @@
   }
 
   .b-people {
+    order: 3;
     flex: 1 0 100%;
     margin-bottom: -4px;
   }
