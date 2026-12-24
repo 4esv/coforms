@@ -128,6 +128,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).
 - A condition that the builder writes with "One of" or "not" now runs: the engine knows the operators `in` and `!` (#296, FM-5).
 - A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).
+- A form whose options or defaults a connector reads can be started again: the recorded read no longer counts as a second start of the submission (#79, FM-6, I13).
+- `coforms flow dry-run` works for a person who may not read the directory; people show by their id then (#264, DX-3, DR-1).
+- A signed value that was edited in the database reads as changed at once, on the page and in the PDF, without a restart (FM-8, I4).
 
 ## [0.1.0] - 2026-12-23
 
