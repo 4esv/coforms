@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { InstanceView, TimelineEntry } from '../../../client/client.js'
 import { Problem } from '../../lib/errors.js'
-import { detailOf, overtakenWords, shortOf, standsFrom, type Turn, titleOf } from './decided.js'
+import {
+  detailOf,
+  overtakenWords,
+  shortOf,
+  standsFrom,
+  type Turn,
+  titleOf,
+  undoneTitle,
+} from './decided.js'
 import { plainRefusal } from './refusal.js'
 
 const view = (change: Record<string, unknown>): InstanceView =>
@@ -108,4 +116,12 @@ describe('the words after a decision', () => {
       'Somebody else has decided this step already.'
     )
   })
+})
+
+it('S16 an undo says what it took back, and whose it was', () => {
+  const at = (type: string, actor: string) => undoneTitle({ type, actor }, 'ann')
+  expect(undoneTitle(undefined, 'ann')).toBe('Your decision was undone')
+  expect(at('step.decided@1', 'ann')).toBe('Your decision was undone')
+  expect(at('step.sent-back@1', 'bo')).toBe('The decision was undone')
+  expect(at('step.taken-over@1', 'bo')).toBe('The last action was undone')
 })

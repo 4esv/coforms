@@ -17,7 +17,6 @@ import { problemOf } from '../../lib/errors.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { invalidate } from '../../lib/query.js'
 import { usePeople, useSession } from '../../lib/session.js'
-import { useToast } from '../../lib/toast.js'
 import { count, humanize, refuses, returns, type Tone } from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
 import { MailIcon } from '../../ui/icons.js'
@@ -76,6 +75,8 @@ export function Activity(props: {
   readonly view: InstanceView
   readonly reads: RequestReads
   readonly act: Act['act']
+  /** An undo stands: the line at the top of the request says it. */
+  readonly onUndone: (entry: TimelineEntry) => void
   readonly revisions: readonly Revision[]
   readonly labelOf: (field: string) => string
 }): ReactNode {
@@ -83,7 +84,6 @@ export function Activity(props: {
   const { me } = useSession()
   const { nameOf } = usePeople()
   const now = useNow()
-  const toast = useToast()
   const [mode, setMode] = useState<Mode>(revisions.length > 0 ? 'changes' : 'summary')
   const [undoing, setUndoing] = useState<TimelineEntry | undefined>(undefined)
   const [reason, setReason] = useState('')
@@ -235,8 +235,7 @@ export function Activity(props: {
               type: INTENT.undone,
               payload: { eventId: undoing?.seq, reason: reason.trim(), version: view.version },
             })
-            if (refused === undefined)
-              toast({ body: `${view.number}: undone`, about: view.instanceId })
+            if (refused === undefined && undoing !== undefined) props.onUndone(undoing)
             return refused
           },
         }}

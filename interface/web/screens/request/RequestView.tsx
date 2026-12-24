@@ -13,7 +13,12 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { givenName, groupOf } from '../../../app/format.js'
-import { type InstanceView, instancePdfUrl, readInstance } from '../../../client/client.js'
+import {
+  type InstanceView,
+  instancePdfUrl,
+  readInstance,
+  type TimelineEntry,
+} from '../../../client/client.js'
 import { useQueue } from '../../data/inbox.js'
 import {
   type Answer,
@@ -47,7 +52,15 @@ import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
 import { DecidedLine, NewsLine, NextBar, OvertakenLine } from './DecidedBar.js'
-import { type Decided, detailOf, overtakenWords, readTurn, shortOf, titleOf } from './decided.js'
+import {
+  type Decided,
+  detailOf,
+  overtakenWords,
+  readTurn,
+  shortOf,
+  titleOf,
+  undoneTitle,
+} from './decided.js'
 import { FormAnswers } from './FormAnswers.js'
 import { earlierOf, revisionsOf } from './history.js'
 import { stepName } from './names.js'
@@ -278,6 +291,22 @@ function Loaded(
     else setDone(result)
   }
 
+  /** The undo stands, from the button or from the history: say so where the decision stood (S16). */
+  async function undone(entry?: TimelineEntry): Promise<void> {
+    setDone(undefined)
+    const after = await readInstance(view.instanceId).catch(() => undefined)
+    if (after === undefined) return
+    const back = turnOf(after, undefined).ids.includes(me.id)
+    tellNews({
+      about: view.instanceId,
+      version: after.version,
+      title: undoneTitle(entry, me.id),
+      detail: back
+        ? 'This is waiting on you again.'
+        : detailOf(after, (one) => nameOf(one, after.names), undefined, now),
+    })
+  }
+
   // Without the form the answers stand in another order and under no step, and
   // they would move while the reader aims at one.
   const settled = useRef(false)
@@ -321,6 +350,7 @@ function Loaded(
         view={view}
         reads={reads}
         act={intent.act}
+        onUndone={(entry) => void undone(entry)}
         revisions={revisions}
         labelOf={labelOf}
       />
@@ -370,21 +400,7 @@ function Loaded(
         header={
           <>
             {done !== undefined ? (
-              <DecidedLine
-                done={done}
-                undoable={undoable}
-                onUndone={() => {
-                  setDone(undefined)
-                  void readInstance(view.instanceId).then(({ version }) =>
-                    tellNews({
-                      about: view.instanceId,
-                      version,
-                      title: 'Your decision was undone',
-                      detail: 'This is waiting on you again.',
-                    })
-                  )
-                }}
-              />
+              <DecidedLine done={done} undoable={undoable} onUndone={() => void undone()} />
             ) : overtaken !== undefined ? (
               <OvertakenLine {...overtaken} />
             ) : news !== undefined ? (

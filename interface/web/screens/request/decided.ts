@@ -93,6 +93,16 @@ export function detailOf(
   return `Now with ${who}${due}.`
 }
 
+/** What an undo took back: a decision of the reader, or another act, or that of somebody else (S16). */
+export function undoneTitle(
+  entry: Pick<TimelineEntry, 'type' | 'actor'> | undefined,
+  me: string
+): string {
+  if (entry === undefined) return 'Your decision was undone'
+  const decision = /^step\.(completed|decided|sent-back)@/.test(entry.type)
+  return `${entry.actor === me ? 'Your' : 'The'} ${decision ? 'decision' : 'last action'} was undone`
+}
+
 const BACK = 'step.sent-back@1'
 
 /** What the reader himself did on a step, from the request as it is now: the act stands. */

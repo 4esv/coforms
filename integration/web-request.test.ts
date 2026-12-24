@@ -294,6 +294,11 @@ test('S16 WF-5 I4 an approval is undone with a reason, and the history keeps bot
     await screen.stepIs('registrar', 'unopened')
     await screen.show('activity')
     await screen.undo('Approved the wrong request')
+    await page
+      .locator('[data-news]', {
+        hasText: 'Your decision was undone. This is waiting on you again.',
+      })
+      .waitFor()
     await page.locator('[data-timeline-type="step.completed@1"][data-timeline-undone]').waitFor()
     await screen.event('event.undone@1').getByText('Approved the wrong request').waitFor()
     await screen.show('overview')
