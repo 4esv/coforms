@@ -123,7 +123,8 @@ async function open(options, address = PAGE, context = undefined) {
     // The date field of the library asks WebKit what it draws with a style that the policy refuses.
     if (flags.browser === 'webkit' && /^Refused to apply a stylesheet/.test(text)) return
     problems.push(text)
-    say(`console ${text.slice(0, 400)}`)
+    const { url, lineNumber, columnNumber } = message.location()
+    say(`console ${text.slice(0, 400)} at ${url}:${lineNumber}:${columnNumber}`)
   })
   await page.goto(address, { waitUntil: 'commit' })
   return page
@@ -195,7 +196,7 @@ const waits = async (page) =>
             performance
               .getEntriesByType('mark')
               .map(({ name }) => name)
-              .filter((name) => name.startsWith('waits '))
+              .filter((name) => name.startsWith('waits GET'))
           )
           .catch(() => [])
       )
@@ -290,7 +291,16 @@ await step('slow network', async () => {
   await shot(page, 'phone-loading')
   await ready(page)
   await shot(page, 'phone-first-screen')
+  // Somebody decides before the server runs: the decision waits for it and arrives.
+  await product(page).getByText('24 student workstations').first().click()
+  await product(page).locator('[data-outcome=approve]').first().click({ timeout: 30_000 })
+  await shot(page, 'phone-early-decision')
   await live(page)
+  await until('the early decision sends an email', async () =>
+    /unread/.test((await page.locator('[data-outbox]').getAttribute('aria-label')) ?? '')
+  )
+  await page.waitForTimeout(1_000)
+  await shot(page, 'phone-early-decided')
   const at = await marks(page)
   say(
     `10 Mbit/s and a slow phone: first screen ${at.shown} ms, downloaded ${at.downloaded} ms, the server answers at ${at.live} ms`
