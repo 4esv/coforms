@@ -113,6 +113,25 @@ export function readBoardQuery(
 
 /** One page of the submissions that the principal may read (VT-7, I8). */
 export async function listSubmissions(pool: Pool, reader: BoardReader, query: BoardQuery) {
+  const { read, rows, names } = await filteredRows(pool, reader, query)
+  const matching = rows.filter((row) => matchesFilter(row, query.state))
+  const page = pageRows(matching, query)
+  const shown = await withHistory(pool, read, page.items, reader.now)
+  await names.load(shown.flatMap(peopleOf))
+  return {
+    items: shown.map((row) => submissionOf(row, read.versions, names.of)),
+    total: matching.length,
+    counts: countRows(rows),
+    ...(page.next === undefined ? {} : { nextCursor: encodeCursor(page.next) }),
+  }
+}
+
+/** The rows that the principal may read, narrowed by every filter but the state (VT-7, VT-9, I8). */
+export async function filteredRows(
+  pool: Pool,
+  reader: BoardReader,
+  query: Pick<BoardQuery, 'flow' | 'step' | 'holder' | 'starter' | 'q'>
+) {
   const read = await readable(pool, reader, query.flow)
   const me = (id: string): string => (id === 'me' ? reader.principal.id : id)
   const names = nameSource(pool, reader)
@@ -139,16 +158,7 @@ export async function listSubmissions(pool: Pool, reader: BoardReader, query: Bo
     await names.load(rows.map((row) => row.starter ?? ''))
     rows = rows.filter((row) => matchesText(row, text, names.of(row.starter ?? '')))
   }
-  const matching = rows.filter((row) => matchesFilter(row, query.state))
-  const page = pageRows(matching, query)
-  const shown = await withHistory(pool, read, page.items, reader.now)
-  await names.load(shown.flatMap(peopleOf))
-  return {
-    items: shown.map((row) => submissionOf(row, read.versions, names.of)),
-    total: matching.length,
-    counts: countRows(rows),
-    ...(page.next === undefined ? {} : { nextCursor: encodeCursor(page.next) }),
-  }
+  return { read, rows, names }
 }
 
 /** The board of one flow (VT-7), or undefined when no version of it is published. */
@@ -179,7 +189,8 @@ export async function readFlowBoard(pool: Pool, reader: BoardReader, slug: strin
   }
 }
 
-type Readable = {
+/** What the principal may read of one flow, or of all. */
+export type Readable = {
   readonly grants: ReturnType<typeof grantsFor>
   readonly instances: readonly BoardInstance[]
   readonly versions: ReadonlyMap<string, BoardVersion>
@@ -188,7 +199,7 @@ type Readable = {
 }
 
 /** Load the instances and keep the ones that the engine lets the principal read (I8). */
-async function readable(pool: Pool, reader: BoardReader, flow?: string): Promise<Readable> {
+export async function readable(pool: Pool, reader: BoardReader, flow?: string): Promise<Readable> {
   const { principal } = reader
   const [candidates, configuration] = await Promise.all([
     readBoardInstances(pool, principal.id, flow),
@@ -215,7 +226,7 @@ async function readable(pool: Pool, reader: BoardReader, flow?: string): Promise
   return { grants, instances, versions, teams }
 }
 
-function versionOf(
+export function versionOf(
   instance: BoardInstance,
   versions: ReadonlyMap<string, BoardVersion>
 ): BoardVersion | undefined {
@@ -223,7 +234,7 @@ function versionOf(
 }
 
 /** The row of one instance; none when the store lacks the version it runs on. */
-function rowOf(
+export function rowOf(
   instance: BoardInstance,
   read: Readable,
   events: Awaited<ReturnType<typeof readInstanceEvents>>,
@@ -294,7 +305,7 @@ const LOOKUPS_PER_READ = 40
  * everyone who signed in, then the directory. A person that neither names
  * shows as their id, and a directory that is down costs a name, not the list.
  */
-function nameSource(pool: Pool, reader: BoardReader) {
+export function nameSource(pool: Pool, reader: BoardReader) {
   const names = new Map<string, string>()
   return {
     of: (id: string): string => names.get(id) ?? id,

@@ -199,8 +199,8 @@ function renderPath(path, pathParams) {
 // absent. An operation whose success is only a redirect emits a URL builder
 // instead of a fetch, because a browser cannot observe a redirect through
 // `fetch` and must navigate to it (ADR 0012). An operation whose success is a
-// PDF also emits a URL builder: the browser opens the file in a tab, and the
-// session cookie travels with the navigation (OU-1, I12). An operation whose
+// PDF or a CSV file also emits a URL builder: the browser opens or saves the
+// file, and the session cookie travels with the navigation (OU-1, VT-9, I12). An operation whose
 // success carries no JSON body (a 204) resolves to nothing and accepts exactly
 // the statuses that the document declares.
 function renderOperation({ path, method, operation }) {
@@ -217,8 +217,8 @@ function renderOperation({ path, method, operation }) {
     body === undefined ? 'void' : typeOf(body[1].content['application/json'].schema)
   const statuses = successes.map(([status]) => Number(status))
   const redirectOnly = successes.length > 0 && successes.every(([status]) => /^3\d\d$/.test(status))
-  const binary = successes.some(
-    ([, response]) => response.content?.['application/pdf'] !== undefined
+  const binary = successes.some(([, response]) =>
+    ['application/pdf', 'text/csv'].some((type) => response.content?.[type] !== undefined)
   )
   const pathParams = (operation.parameters ?? []).filter((param) => param.in === 'path')
   const queryParams = (operation.parameters ?? []).filter((param) => param.in === 'query')

@@ -1057,6 +1057,100 @@ export interface BoardTotals {
   readonly medianMs?: number
 }
 
+/**
+ * How long something took (VT-9). From five values on it holds the median and the time that the
+ * slowest tenth took at least; below five it holds the values themselves, because a typical
+ * time would claim too much.
+ */
+export interface PerformanceTimes {
+  readonly count: number
+  readonly medianMs?: number
+  readonly slowestTenthMs?: number
+  readonly values?: readonly number[]
+}
+
+export interface PerformanceWeek {
+  readonly from: number
+  readonly started: number
+  readonly finished: number
+  readonly ended: number
+}
+
+export interface PerformanceOutcome {
+  readonly outcome: string
+  readonly count: number
+}
+
+/**
+ * One step over the period (VT-9). For the request form the passes are the times that a step
+ * sent it back and the starter sent it again.
+ */
+export interface PerformanceStep {
+  readonly key: string
+  readonly index: number
+  readonly form: boolean
+  readonly retired: boolean
+  readonly passes: number
+  readonly submissions: number
+  readonly time: PerformanceTimes
+  readonly waiting: PerformanceTimes
+  readonly working: PerformanceTimes
+  readonly sentBack: number
+  readonly takeovers: number
+  readonly late: number
+  readonly outcomes: readonly PerformanceOutcome[]
+  readonly open: number
+  readonly overdue: number
+}
+
+/**
+ * The step with the longest typical wait or work. Absent when no step has a typical time.
+ */
+export interface PerformanceFinding {
+  readonly step: string
+  readonly part: string
+  readonly ms: number
+  readonly ofMs?: number
+}
+
+export interface PerformanceTotals {
+  readonly started: number
+  readonly finished: number
+  readonly withdrawn: number
+  readonly cancelled: number
+  readonly open: number
+  readonly endToEnd: PerformanceTimes
+}
+
+/**
+ * The tasks open with one person now. It says who carries how much, never how fast.
+ */
+export interface PerformancePerson {
+  readonly id: string
+  readonly displayName: string
+  readonly holds: number
+  readonly mayTake: number
+}
+
+export interface PerformanceVersion {
+  readonly version: number
+  readonly submissions: number
+}
+
+export interface FlowPerformance {
+  readonly slug: string
+  readonly title?: string
+  readonly version: number
+  readonly versions: readonly PerformanceVersion[]
+  readonly from: number
+  readonly to: number
+  readonly totals: PerformanceTotals
+  readonly weeks: readonly PerformanceWeek[]
+  readonly steps: readonly PerformanceStep[]
+  readonly people: readonly PerformancePerson[]
+  readonly finding?: PerformanceFinding
+}
+
 export interface FlowBoard {
   readonly slug: string
   readonly title?: string
@@ -1201,6 +1295,49 @@ export async function dryRunFlow(
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as DryRunResult
+}
+
+export function exportFlowUrl(
+  slug: string,
+  from?: string,
+  to?: string,
+  version?: number,
+  step?: string,
+  state?: SubmissionFilter,
+  holder?: string,
+  starter?: string,
+  q?: string
+): string {
+  const query = new URLSearchParams()
+  if (from !== undefined) query.set('from', String(from))
+  if (to !== undefined) query.set('to', String(to))
+  if (version !== undefined) query.set('version', String(version))
+  if (step !== undefined) query.set('step', String(step))
+  if (state !== undefined) query.set('state', String(state))
+  if (holder !== undefined) query.set('holder', String(holder))
+  if (starter !== undefined) query.set('starter', String(starter))
+  if (q !== undefined) query.set('q', String(q))
+  const search = query.size === 0 ? '' : `?${query}`
+  return `${configured().baseUrl}/api/v1/flows/${slug}/export.csv${search}`
+}
+
+export function exportInstancesUrl(
+  flow?: string,
+  step?: string,
+  state?: SubmissionFilter,
+  holder?: string,
+  starter?: string,
+  q?: string
+): string {
+  const query = new URLSearchParams()
+  if (flow !== undefined) query.set('flow', String(flow))
+  if (step !== undefined) query.set('step', String(step))
+  if (state !== undefined) query.set('state', String(state))
+  if (holder !== undefined) query.set('holder', String(holder))
+  if (starter !== undefined) query.set('starter', String(starter))
+  if (q !== undefined) query.set('q', String(q))
+  const search = query.size === 0 ? '' : `?${query}`
+  return `${configured().baseUrl}/api/v1/instances/export.csv${search}`
 }
 
 export function instancePdfUrl(instanceId: string, step?: string): string {
@@ -1401,6 +1538,26 @@ export async function readFlowGrants(slug: string): Promise<readonly Grant[]> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as readonly Grant[]
+}
+
+export async function readFlowPerformance(
+  slug: string,
+  from?: string,
+  to?: string,
+  version?: number
+): Promise<FlowPerformance> {
+  const query = new URLSearchParams()
+  if (from !== undefined) query.set('from', String(from))
+  if (to !== undefined) query.set('to', String(to))
+  if (version !== undefined) query.set('version', String(version))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/flows/${slug}/performance${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as FlowPerformance
 }
 
 export async function readInbox(tab?: string): Promise<readonly InboxItem[]> {

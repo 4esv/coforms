@@ -97,6 +97,7 @@ import {
   readInboxRows,
   readInstanceMail,
   readLog,
+  readNewestVersion,
   readTeamMembers,
   readUnroutableRows,
   requeueMail,
@@ -129,6 +130,7 @@ import { newOperationId } from './ids.js'
 import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { templateCatalog } from './mail.js'
+import { exportSubmissions, readFlowPerformance, readPeriodQuery } from './performance.js'
 import { attachRealtime, createHub, followLog, type Hub, type Scope } from './realtime.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
@@ -1060,16 +1062,57 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const read = (await isClearedSeedRecord(pool, 'flow', slug))
       ? undefined
       : await readFlowBoard(pool, boardReader(config, auth), slug)
-    if (read === undefined) {
-      return c.json({ error: `there is no published flow with the slug ${slug}` }, 404)
-    }
-    if (read.readable === 0 && !mayReadBoard(read.grants, slug)) {
-      return c.json(
-        { error: `reading the board requires flow.read or instance.read on flow:${slug}` },
-        403
-      )
-    }
+    if (read === undefined) return noPublishedFlow(c, slug)
+    if (read.readable === 0 && !mayReadBoard(read.grants, slug)) return noBoard(c, slug)
     return c.json(read.board)
+  })
+
+  // VT-9, VT-4, I8: how a flow performs over time, and the rows behind it
+  // (server/performance.ts). The authorization is the board's.
+  app.get('/api/v1/flows/:slug/performance', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    const slug = c.req.param('slug')
+    const query = readPeriodQuery((name) => c.req.query(name))
+    if ('error' in query) return c.json({ error: query.error }, 400)
+    const read = (await isClearedSeedRecord(pool, 'flow', slug))
+      ? undefined
+      : await readFlowPerformance(pool, boardReader(config, auth), slug, query)
+    if (read === undefined) return noPublishedFlow(c, slug)
+    if (read.readable === 0 && !mayReadBoard(read.grants, slug)) return noBoard(c, slug)
+    return c.json(read.performance)
+  })
+
+  app.get('/api/v1/flows/:slug/export.csv', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    const slug = c.req.param('slug')
+    const period = readPeriodQuery((name) => c.req.query(name))
+    if ('error' in period) return c.json({ error: period.error }, 400)
+    const filters = readBoardQuery((name) => c.req.query(name))
+    if ('error' in filters) return c.json({ error: filters.error }, 400)
+    if (
+      (await isClearedSeedRecord(pool, 'flow', slug)) ||
+      (await readNewestVersion(pool, slug)) === undefined
+    ) {
+      return noPublishedFlow(c, slug)
+    }
+    const read = await exportSubmissions(pool, boardReader(config, auth), {
+      ...filters,
+      ...period,
+      flow: slug,
+    })
+    if (read.readable === 0 && !mayReadBoard(read.grants, slug)) return noBoard(c, slug)
+    return csvFile(c, slug, read.lines)
+  })
+
+  app.get('/api/v1/instances/export.csv', async (c) => {
+    const auth = await authenticate(c, pool, config)
+    if (auth === undefined) return unauthorized(c)
+    const query = readBoardQuery((name) => c.req.query(name))
+    if ('error' in query) return c.json({ error: query.error }, 400)
+    const read = await exportSubmissions(pool, boardReader(config, auth), query)
+    return csvFile(c, query.flow ?? 'submissions', read.lines)
   })
 
   app.get('/api/v1/instances/:instanceId', async (c) => {
@@ -1873,6 +1916,39 @@ function decryptStoredRefreshToken(config: Config, stored: string | null | undef
 /** Whether a principal may see the steps of a flow that has no submission for them yet (#292, I8). */
 function mayReadBoard(grants: readonly Grant[], slug: string): boolean {
   return mayReadFlow(grants, slug) || authorize(grants, 'instance.read', `flow:${slug}`)
+}
+
+function noPublishedFlow(c: Context, slug: string): Response {
+  return c.json({ error: `there is no published flow with the slug ${slug}` }, 404)
+}
+
+function noBoard(c: Context, slug: string): Response {
+  return c.json(
+    { error: `reading the board requires flow.read or instance.read on flow:${slug}` },
+    403
+  )
+}
+
+/** A CSV file that is sent while it is read (VT-9). */
+function csvFile(c: Context, name: string, lines: AsyncIterable<string>): Response {
+  const safe = name.replace(/[^\w.-]+/g, '-')
+  const encoder = new TextEncoder()
+  const parts = lines[Symbol.asyncIterator]()
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const part = await parts.next()
+      if (part.done === true) controller.close()
+      else controller.enqueue(encoder.encode(part.value))
+    },
+    async cancel() {
+      await parts.return?.()
+    },
+  })
+  return c.body(body, 200, {
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': `attachment; filename="${safe}.csv"`,
+    'cache-control': 'private, no-store',
+  })
 }
 
 /** Who reads the board (#292): the session's principal, now, with the directory for a missing name. */
