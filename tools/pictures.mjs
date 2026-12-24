@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// DE-1: the pictures of the README and the documentation site. It opens a demo
-// server that holds the demo organization (`seed demo --profile organization`)
-// in Chromium, once in light and once in dark, and writes each picture as WebP,
-// which Chromium itself encodes.
+// DE-1, ADR 0025: the pictures of the README and the documentation site. It
+// opens a demo server that holds the demo university (`seed demo --profile
+// organization`) in Chromium, once in light and once in dark, and writes each
+// picture as WebP, which Chromium itself encodes.
 //
 //   node tools/pictures.mjs [url] [folder] [name ...]
 //
 // The defaults are http://localhost:8080 and docs/assets. Take them again when
-// the interface changes, and look at each one before you commit it.
+// the interface changes, and look at each one before you commit it. A picture
+// over its size limit ends the run with 1.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -23,68 +24,100 @@ const PHONE = {
   isMobile: true,
   hasTouch: true,
 }
-const DESK = { viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1.25 }
+const DESK = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.25 }
+/** What one picture may weigh, in kilobytes: a page of the guide stays light on a phone. */
+const LIMIT = 130
 
-const submissionOf = async (page, flow, step) => {
-  const list = await page.evaluate(async () => (await fetch('/api/v1/instances?limit=100')).json())
-  const found = list.items.find(
-    (item) => item.flowSlug === flow && item.currentStep === step && item.state === 'waiting'
-  )
-  if (found === undefined) throw new Error(`no ${flow} waits at ${step}`)
-  await page.goto(`${url}/?flow=${flow}&instance=${found.id}`)
-}
+const MAIN = { approver: 'Diane Kaplan', requester: 'Monica Alvarez', owner: 'Eric Halvorsen' }
 
-/** Put the open step below the bars that stay at the top. */
-const toOpenStep = async (page, below) => {
-  const sheet = page.locator('.sheet[data-current]').first()
-  await sheet.waitFor()
-  await sheet.evaluate((node, gap) => {
-    window.scrollTo(0, node.getBoundingClientRect().top + window.scrollY - gap)
-  }, below)
+const read = (page, path) => page.evaluate(async (at) => (await fetch(`/api/v1${at}`)).json(), path)
+
+/** Open the first request that `fits`, among the ones that wait for this person. */
+const openOwn = async (page, fits) => {
+  const { items } = await read(page, '/inbox/requests?tab=assigned&limit=100')
+  const found = items.find(fits) ?? items[0]
+  if (found === undefined) throw new Error('nothing waits for this person')
+  await page.goto(`${url}/requests/${found.number ?? found.id}`)
 }
 
 const PICTURES = [
-  { name: 'people', person: undefined, on: PHONE, open: async () => {} },
+  { name: 'sign-in', on: PHONE, open: async () => {} },
+  { name: 'inbox', person: MAIN.approver, on: DESK, open: (page) => page.goto(`${url}/inbox`) },
+  { name: 'requests', person: MAIN.owner, on: DESK, open: (page) => page.goto(`${url}/requests`) },
   {
     name: 'request',
-    person: 'Monica Alvarez',
-    on: PHONE,
-    open: (page) => page.goto(`${url}/?flow=travel-authorization`),
+    person: MAIN.owner,
+    on: DESK,
+    open: async (page) => {
+      const { items } = await read(page, '/instances?flow=purchase-requisition&limit=100')
+      const found = items.find((item) => item.state === 'waiting' && item.stepIndex > 2) ?? items[0]
+      await page.goto(`${url}/requests/${found.number}`)
+    },
   },
+  { name: 'decide', person: MAIN.approver, on: PHONE, open: (page) => openOwn(page, () => true) },
   {
     name: 'committee',
-    person: 'Michael Tanaka',
+    person: 'Robert Lindqvist',
     on: PHONE,
     open: async (page) => {
-      await submissionOf(page, 'contract-review', 'review_committee')
-      await toOpenStep(page, 170)
+      const isVote = (item) =>
+        item.flowSlug === 'contract-review' && /committee/.test(item.currentStep)
+      await openOwn(page, isVote)
+      await page.locator('[data-tab-value="approvals"]:visible').first().click()
     },
   },
   {
-    name: 'board',
-    person: 'Eric Halvorsen',
+    name: 'new-request',
+    person: MAIN.requester,
     on: DESK,
-    open: (page) => page.goto(`${url}/?submissions=1&flow=travel-authorization&view=board`),
+    open: (page) => page.goto(`${url}/requests/new/travel-authorization`),
   },
   {
-    name: 'task',
-    person: 'Susan Whitaker',
+    name: 'fields',
+    person: MAIN.owner,
     on: DESK,
-    open: (page) => submissionOf(page, 'travel-authorization', 'cost_review'),
+    open: (page) => page.goto(`${url}/forms/travel-authorization/edit/fields`),
   },
   {
-    name: 'builder',
-    person: 'Eric Halvorsen',
+    name: 'workflow',
+    person: MAIN.owner,
     on: DESK,
-    open: async (page) => {
-      await page.goto(`${url}/?flow=travel-authorization&builder=1`)
-      await page.locator('main').getByText('4. Cost review').click()
-    },
+    open: (page) => page.goto(`${url}/forms/travel-authorization/edit/workflow`),
+  },
+  {
+    name: 'report',
+    person: MAIN.owner,
+    on: DESK,
+    open: (page) => page.goto(`${url}/reports/travel-authorization`),
   },
 ]
 
 const browser = await chromium.launch()
 const encoder = await browser.newPage()
+let wrong = 0
+
+/** Sign in as a person of the demo, as the sign-in page does, and wait for the product. */
+const signIn = async (page, name) => {
+  const answer = await page.request.post(`${url}/api/v1/auth/demo`, {
+    data: { principal: name },
+    headers: { origin: new URL(url).origin },
+  })
+  if (!answer.ok()) throw new Error(`${name} cannot sign in: ${answer.status()}`)
+  await page.goto(`${url}/inbox`)
+  await page.locator('[data-account]').first().waitFor()
+}
+
+const encode = (png) =>
+  encoder.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    canvas.getContext('2d').drawImage(image, 0, 0)
+    return canvas.toDataURL('image/webp', 0.8).split(',')[1]
+  }, png)
 
 for (const picture of PICTURES) {
   if (only.length > 0 && !only.includes(picture.name)) continue
@@ -93,31 +126,30 @@ for (const picture of PICTURES) {
       ...picture.on,
       colorScheme,
       reducedMotion: 'reduce',
+      locale: 'en-US',
+      timezoneId: 'America/New_York',
     })
-    const page = await context.newPage()
-    await page.goto(url)
-    if (picture.person !== undefined) {
-      await page.getByText(picture.person).first().click()
-      await page.getByRole('navigation').first().waitFor()
+    const name = `${picture.name}-${colorScheme}`
+    try {
+      const page = await context.newPage()
+      page.setDefaultTimeout(15_000)
+      await page.goto(url)
+      if (picture.person !== undefined) await signIn(page, picture.person)
+      await picture.open(page)
+      await page.waitForLoadState('networkidle')
+      await page.waitForTimeout(800)
+      const webp = Buffer.from(await encode((await page.screenshot()).toString('base64')), 'base64')
+      writeFileSync(join(out, `${name}.webp`), webp)
+      const size = Math.round(webp.length / 1024)
+      const over = size > LIMIT
+      if (over) wrong += 1
+      process.stdout.write(`${name}.webp ${size} kB${over ? `, over ${LIMIT}` : ''}\n`)
+    } catch (error) {
+      wrong += 1
+      process.stdout.write(`${name} failed: ${error.message.split('\n')[0]}\n`)
     }
-    await picture.open(page)
-    await page.waitForLoadState('networkidle')
-    await page.waitForTimeout(800)
-    const png = (await page.screenshot()).toString('base64')
-    const webp = await encoder.evaluate(async (data) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${data}`
-      await image.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = image.naturalWidth
-      canvas.height = image.naturalHeight
-      canvas.getContext('2d').drawImage(image, 0, 0)
-      return canvas.toDataURL('image/webp', 0.75).split(',')[1]
-    }, png)
-    const file = join(out, `${picture.name}-${colorScheme}.webp`)
-    writeFileSync(file, Buffer.from(webp, 'base64'))
-    process.stdout.write(`${file} ${Math.round((webp.length * 3) / 4096)} kB\n`)
     await context.close()
   }
 }
 await browser.close()
+process.exit(wrong === 0 ? 0 : 1)
