@@ -18,6 +18,10 @@
     "effect": {
       "description": "The effect of the message, such as send-assignment or send-reminder (SE-2).",
       "type": "string"
+    },
+    "audience": {
+      "description": "Present when the message carries a comment that only the people who decide read (VT-8, I8).",
+      "const": "deciders"
     }
   }
 }
