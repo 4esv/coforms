@@ -1,0 +1,36 @@
+# A site of Caddy for the CoForms demo (docs/demo.md). Put it in the Caddyfile,
+# with your name in place of coforms.example.org, and reload Caddy.
+#
+# Caddy gets the certificate, passes WebSocket on by itself, and replaces the
+# X-Forwarded-For of a visitor with the address that it sees. CoForms reads
+# that header from the proxy only.
+
+coforms.example.org {
+	encode zstd gzip
+
+	# A form or a definition is at most 1 MiB. Refuse more before it is read.
+	request_body {
+		max_size 1MiB
+	}
+
+	# Caddy on the machine itself:
+	reverse_proxy 127.0.0.1:8080
+
+	# Caddy in a container, on a network that demo.sh got with --network:
+	# reverse_proxy coforms-demo:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# The key is in the address of a first visit, so keep it out of the log.
+	log {
+		format filter {
+			request>uri query {
+				replace key hidden
+				replace returnTo hidden
+			}
+		}
+	}
+}

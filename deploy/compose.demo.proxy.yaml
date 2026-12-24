@@ -1,0 +1,16 @@
+# With deploy/compose.demo.yaml: a proxy that runs in a container reaches the
+# server as http://coforms-demo:8080 on the network that both are in.
+# deploy/demo.sh adds this file when it gets --network.
+
+services:
+  server:
+    networks:
+      demo:
+      front:
+      proxy:
+        aliases: ["coforms-demo"]
+
+networks:
+  proxy:
+    external: true
+    name: ${COFORMS_PROXY_NETWORK:?name the network of the proxy}
