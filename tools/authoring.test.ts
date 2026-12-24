@@ -166,6 +166,19 @@ test('DX-5 the types refuse what the flow does not have', () => {
             key: 'request',
             targets: people,
             fields: ['cost'],
+            // @ts-expect-error a skip condition belongs to no person
+            skipWhen: { '==': [{ var: 'context.user' }, 'ana'] },
+          },
+        ],
+      }),
+    () =>
+      defineFlow({
+        fields,
+        steps: [
+          {
+            key: 'request',
+            targets: people,
+            fields: ['cost'],
             // @ts-expect-error a visibility list names a field that is not there
             visible: ['cots'],
           },
@@ -218,7 +231,7 @@ test('DX-5 the types refuse what the flow does not have', () => {
         cases: [{ name: 'a', expect: { at: 'finance' } }],
       }),
   ]
-  expect(wrong).toHaveLength(8)
+  expect(wrong).toHaveLength(9)
 })
 
 test('DX-5 FlowValues has the type of each control', () => {
