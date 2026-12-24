@@ -21,8 +21,16 @@ try {
   const account = page.locator('[data-account]').first()
   const passwordField = page.locator('input[name="password"]')
 
+  // The product may show its own page first, whose one button leads to Keycloak.
+  const own = page.locator('[data-sign-in]')
+  const toPassword = async () => {
+    await passwordField.or(own).first().waitFor()
+    if ((await own.count()) > 0) await own.click()
+    await passwordField.waitFor()
+  }
+
   await page.goto(url)
-  await passwordField.waitFor()
+  await toPassword()
   await page.locator('input[name="username"]').fill(email)
   await passwordField.fill(password)
   await page.getByRole('button', { name: 'Sign In' }).click()
@@ -35,7 +43,7 @@ try {
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   // The password page again proves that Keycloak ended its session too; a
   // live one would sign the browser straight back in.
-  await passwordField.waitFor()
+  await toPassword()
   const after = await page.request.get(`${url}/api/v1/session`)
   if (after.status() !== 401) throw new Error(`a session survived sign-out: ${after.status()}`)
   console.log('signed out')
