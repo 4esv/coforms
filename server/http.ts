@@ -97,6 +97,7 @@ import {
   timelineFor,
 } from '../engine/timeline.js'
 import { rebindDraft } from '../engine/version.js'
+import { mountAdmin } from './admin.js'
 import {
   type BoardReader,
   listSubmissions,
@@ -1777,12 +1778,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     tell: hub.tell,
     apply: (c, principal, intent, before) =>
       serveOperation(c, pool, config, { principal }, intent, before),
+    csv: csvFile,
     body: readJsonObject,
   }
   mountSearch(app, door)
   mountNotifications(app, door)
   mountViews(app, door)
   mountBulk(app, door)
+  mountAdmin(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 

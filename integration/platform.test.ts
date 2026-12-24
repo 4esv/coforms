@@ -557,3 +557,93 @@ test('VT-7 FM-3 I8 the list sorts by every column and shows the answers of one f
   const csv = await admin.call<string>('GET', '/instances/export.csv?state=done,rejected')
   expect(csv.body.trim().split('\r\n')).toHaveLength(both + 1)
 })
+
+test('AC-3 AC-6 I8 the roles name who holds what and where', async () => {
+  type Role = {
+    key: string
+    holders: {
+      principal: { displayName: string; type: string }
+      flowSlug?: string
+      scopes: string[]
+    }[]
+  }
+  expect((await owen.call('GET', '/admin/roles')).status).toBe(403)
+  const admin = await museum.as('admin@demo.local')
+  const roles = await admin.get<Role[]>('/admin/roles')
+  const holders = (key: string) => roles.find((role) => role.key === key)?.holders ?? []
+  expect(holders('administrator').map(({ principal }) => principal.displayName)).toContain(
+    'Dilys Morgan'
+  )
+  expect(holders('starter')).toContainEqual(
+    expect.objectContaining({
+      principal: expect.objectContaining({ displayName: 'All Staff', type: 'group' }),
+      flowSlug: 'travel-request',
+    })
+  )
+  expect(roles.at(-1)?.key).toBe('custom')
+})
+
+test('AC-6 I4 I14 the audit log says who did what on what, and what it was before', async () => {
+  type Entry = {
+    seq: number
+    action: string
+    kind: string
+    actor?: { id: string; displayName: string }
+    target: { type: string; label: string }
+    before?: unknown
+    after?: unknown
+    changes?: { path: string }[]
+  }
+  type Page = { items: Entry[]; nextBefore?: number }
+  const admin = await museum.as('admin@demo.local')
+  const audit = (query: string) => admin.get<Page>(`/admin/audit?${query}`)
+  for (const path of ['/admin/audit', '/admin/audit.csv']) {
+    expect((await owen.call('GET', path)).status, path).toBe(403)
+  }
+  const resource = 'flow:room-booking'
+  const grant = { principal: kofi.id, resource }
+  await admin.act('config.grant.changed@1', { ...grant, scopes: ['instance.read'] })
+  await admin.act('config.grant.changed@1', { ...grant, scopes: ['flow.read'] })
+  await admin.act('config.grant.changed@1', {
+    ...grant,
+    scopes: ['instance.read'],
+    change: 'revoked',
+  })
+  const access = await audit(`type=config.grant.changed@1&actor=${admin.id}&limit=3`)
+  expect(access.items).toMatchObject([
+    {
+      action: 'Revoked access',
+      kind: 'people',
+      target: { type: 'person', label: 'Kofi Mensah' },
+      before: ['instance.read', 'flow.read'],
+      after: ['flow.read'],
+    },
+    { action: 'Granted access', before: ['instance.read'], after: ['instance.read', 'flow.read'] },
+    { action: 'Granted access', after: ['instance.read'] },
+  ])
+  expect(access.items[2]?.before).toBeUndefined()
+
+  const forms = await audit('kind=forms&target=travel-request&limit=200')
+  expect(forms.items.some((entry) => (entry.changes?.length ?? 0) > 0)).toBe(true)
+  expect(new Set(forms.items.map((entry) => entry.target.label))).toEqual(
+    new Set(['Travel request'])
+  )
+
+  const { number } = await arjun.get<View>(`/instances/${await travel(arjun)}`)
+  const history = await audit(`target=${number}`)
+  expect(history.items.map((entry) => entry.action)).toEqual([
+    'Submitted a request',
+    'Started a request',
+  ])
+  expect((await audit('q=arjun%20pillai&limit=5')).items).toHaveLength(5)
+
+  const first = await audit('limit=4')
+  const second = await audit(`limit=4&before=${first.nextBefore}`)
+  const all = await audit('limit=8')
+  expect([...first.items, ...second.items]).toEqual(all.items)
+  const csv = await admin.call<string>('GET', `/admin/audit.csv?target=${number}`)
+  expect(csv.body.trim().split('\r\n')).toHaveLength(3)
+  for (const query of ['kind=gossip', 'from=soon', 'limit=0', 'before=x']) {
+    expect((await admin.call('GET', `/admin/audit?${query}`)).status, query).toBe(400)
+  }
+})

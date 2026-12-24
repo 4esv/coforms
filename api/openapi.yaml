@@ -2574,6 +2574,227 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/roles:
+    get:
+      operationId: listRoles
+      summary: Read the roles, who holds them and where
+      description: >-
+        A role is a name for a set of scopes, read back from the grants (AC-3,
+        AC-6). It decides nothing: the scopes of each holder stand beside it.
+        The last role, `custom`, gathers the grants that match no other.
+      responses:
+        '200':
+          description: The roles, the ones that hold the most first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/audit:
+    get:
+      operationId: readAudit
+      summary: Read the audit log
+      description: >-
+        Who did what, on what and when, newest first (AC-6, I14). A change of
+        configuration has the state before and after it, and a change of a form
+        has each field that changed. It is a read of the log (I4) for a holder
+        of `org.grants` on the organization. It leaves out the drafts that
+        somebody else never sent (VT-4) and what only the people who decide on a
+        request of the caller may read (VT-8).
+      parameters:
+        - name: actor
+          in: query
+          required: false
+          description: >-
+            Only the changes of this principal.
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: >-
+            Only this event type, for example `config.grant.changed@1`.
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: false
+          description: >-
+            Only the changes of one kind.
+          schema:
+            $ref: '#/components/schemas/AuditKind'
+        - name: target
+          in: query
+          required: false
+          description: >-
+            Only what happened to this, by its id or its label, for example `REQ-1042`.
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Text to find in the action, the name of who did it and the label of the target.
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: >-
+            The first day, as YYYY-MM-DD in UTC.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: >-
+            The last day, as YYYY-MM-DD in UTC.
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          description: >-
+            The `nextBefore` of the page before this one.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: >-
+            The entries of one page, 1 to 200.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: One page of the audit log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '400':
+          description: A filter is not one that the audit log knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/audit.csv:
+    get:
+      operationId: exportAudit
+      summary: Export the audit log as CSV
+      description: >-
+        Every entry that the filters keep, one row each, newest first. Text that
+        a spreadsheet would run as a formula starts with an apostrophe.
+      parameters:
+        - name: actor
+          in: query
+          required: false
+          description: >-
+            Only the changes of this principal.
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: >-
+            Only this event type, for example `config.grant.changed@1`.
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: false
+          description: >-
+            Only the changes of one kind.
+          schema:
+            $ref: '#/components/schemas/AuditKind'
+        - name: target
+          in: query
+          required: false
+          description: >-
+            Only what happened to this, by its id or its label, for example `REQ-1042`.
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Text to find in the action, the name of who did it and the label of the target.
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: >-
+            The first day, as YYYY-MM-DD in UTC.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: >-
+            The last day, as YYYY-MM-DD in UTC.
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          description: >-
+            The `nextBefore` of the page before this one.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: A filter is not one that the audit log knows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   parameters:
     CsrfToken:
@@ -6403,3 +6624,148 @@ components:
         comment:
           type: string
           maxLength: 1000
+    Role:
+      type: object
+      required: [key, name, description, level, scopes, holders]
+      properties:
+        key:
+          type: string
+          description: Stable, for example `builder`; the last one is `custom`.
+        name:
+          type: string
+        description:
+          type: string
+        level:
+          type: string
+          enum: [organization, form, step]
+        scopes:
+          type: array
+          description: The scopes that the role stands for.
+          items:
+            type: string
+        holders:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleHolder'
+    RoleHolder:
+      type: object
+      required: [principal, resource, scopes]
+      properties:
+        principal:
+          $ref: '#/components/schemas/PrincipalRef'
+        resource:
+          type: string
+          description: Where they hold it, as `org`, `*`, `flow:<slug>` or `flow:<slug>/step:<key>`.
+        scopes:
+          type: array
+          description: Everything that they hold there.
+          items:
+            type: string
+        flowSlug:
+          type: string
+        flowTitle:
+          type: string
+        step:
+          type: string
+    PrincipalRef:
+      type: object
+      required: [id, displayName, type]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        type:
+          type: string
+          enum: [user, group, team]
+    AuditKind:
+      type: string
+      enum: [requests, forms, people, configuration]
+    AuditPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        nextBefore:
+          type: integer
+          description: The `before` of the next page; absent on the last.
+    AuditEntry:
+      type: object
+      required: [seq, at, type, kind, action, target]
+      properties:
+        seq:
+          type: integer
+        at:
+          type: integer
+        actor:
+          $ref: '#/components/schemas/PersonRef'
+          description: Who did it; absent for a timer or the directory.
+        type:
+          type: string
+          description: The event type.
+        kind:
+          $ref: '#/components/schemas/AuditKind'
+        action:
+          type: string
+          description: What it did, in words, for example `Granted access`.
+        target:
+          $ref: '#/components/schemas/AuditTarget'
+        step:
+          type: string
+        outcome:
+          type: string
+        comment:
+          type: string
+        reason:
+          type: string
+        before:
+          description: The state before a change of configuration; absent when there was none.
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+            - type: array
+              items:
+                type: string
+        after:
+          description: The state after it; absent when it was removed.
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+            - type: array
+              items:
+                type: string
+        changes:
+          type: array
+          description: Each part of a form that changed.
+          items:
+            $ref: '#/components/schemas/AuditChange'
+    AuditTarget:
+      type: object
+      required: [type, id, label]
+      properties:
+        type:
+          type: string
+          enum: [request, form, team, person, connector, view, organization]
+        id:
+          type: string
+        label:
+          type: string
+    AuditChange:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: string
+        message:
+          type: string
+        before:
+          description: The value before, of any type.
+          type: object
+        after:
+          description: The value after, of any type.
+          type: object
