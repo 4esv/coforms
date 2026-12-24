@@ -107,7 +107,12 @@ export function performanceView(options: {
         return
       }
       main.replaceChildren(
-        h('p', { class: 'perf-finding', dataset: { perfFinding: '' } }, findingLine(read)),
+        h(
+          'p',
+          { class: 'perf-finding', dataset: { perfFinding: '' } },
+          // A number stays on the line of its unit.
+          findingLine(read).replace(/(\d) (?=\w)/g, '$1\u00a0')
+        ),
         h(
           'p',
           { class: 'board-totals' },
