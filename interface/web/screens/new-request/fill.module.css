@@ -334,6 +334,10 @@
     padding-block: var(--spacing-2);
   }
 
+  .nav a {
+    min-block-size: 44px;
+  }
+
   .barActions > :last-child {
     flex: 1;
   }

@@ -56,6 +56,8 @@ export function AnswerValue(props: {
   readonly value: JsonValue | undefined
   /** The label of the question: it lists the columns of a table in their order. */
   readonly label?: string | undefined
+  /** The currency of an amount (ISO 4217). */
+  readonly currency?: string | undefined
   /** The names that the read carries. */
   readonly names?: Readonly<Record<string, string>> | undefined
 }): ReactNode {
@@ -85,7 +87,12 @@ export function AnswerValue(props: {
     case 'repeating':
       return <Rows value={value} label={props.label ?? ''} />
     default:
-      return <span className="tnum">{answerWords(value, control)}</span>
+      return (
+        <span className="tnum">
+          {answerWords(value, control)}
+          {props.currency === undefined ? null : ` ${props.currency}`}
+        </span>
+      )
   }
 }
 
@@ -185,6 +192,7 @@ export interface AnswerEntry {
   readonly label: string
   readonly control: Control
   readonly value: JsonValue | undefined
+  readonly currency?: string | undefined
   /** The title over it says the same, so the label is for a screen reader only. */
   readonly titled?: boolean
   /** After the value: a comment count, "Changed". */
@@ -219,6 +227,7 @@ export function Answers(props: {
                   control={answer.control}
                   value={answer.value}
                   label={answer.label}
+                  currency={answer.currency}
                   names={props.names}
                 />
                 {answer.end}

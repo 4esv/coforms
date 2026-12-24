@@ -3,6 +3,7 @@
 
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { Link } from '@astryxdesign/core/Link'
 import { type ReactNode, useEffect, useState } from 'react'
 import { type OpenForm, useDrafts, useOpenForm } from '../../data/drafts.js'
 import { useForms } from '../../data/requests.js'
@@ -11,6 +12,7 @@ import type { ScreenProps } from '../../lib/router.js'
 import { humanize, shortDate } from '../../lib/words.js'
 import { EmptyState, ErrorState } from '../../ui/page.js'
 import { useNow } from '../../ui/status.js'
+import { usePhone } from '../../ui/table.js'
 import { FormOfDraft } from './Form.js'
 import { FormSkeleton } from './Skeleton.js'
 import { firstAnswers, useFill, useFollow } from './useFill.js'
@@ -70,21 +72,30 @@ function Begin(props: { readonly form: OpenForm; readonly title: string }): Reac
 /** A draft of the same form that waits: offered, never opened by itself. */
 function Earlier({ slug }: { readonly slug: string }): ReactNode {
   const time = useNow()
+  const phone = usePhone()
   const drafts = useDrafts()
   const [closed, setClosed] = useState(false)
   const held = drafts.data?.items.filter((row) => row.flowSlug === slug && row.revisions === 0)
   const first = held?.[0]
   if (first === undefined || closed) return null
+  const last = `Last changed ${shortDate(first.updatedAt ?? 0, time)}`
   const more = (held?.length ?? 0) - 1
   return (
     <Banner
       container="section"
       status="info"
       title={`You have a draft of this form: ${first.subject}`}
-      description={`Last changed ${shortDate(first.updatedAt ?? 0, time)}${more > 0 ? `, and ${more} more in Drafts` : ''}.`}
+      description={
+        <>
+          {`${last}${more > 0 ? `, and ${more} more in Drafts` : ''}. `}
+          {phone ? <Link href={to.draft(first.id)}>Open the draft</Link> : null}
+        </>
+      }
       isDismissable
       onDismiss={() => setClosed(true)}
-      endContent={<Button label="Open the draft" size="sm" href={to.draft(first.id)} />}
+      {...(phone
+        ? {}
+        : { endContent: <Button label="Open the draft" size="sm" href={to.draft(first.id)} /> })}
     />
   )
 }
