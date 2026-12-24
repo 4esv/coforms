@@ -14,9 +14,18 @@
 import type { ActionResult } from './action.js'
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
-import { type Instance, mergeAssignees } from './instance.js'
+import {
+  currentRound,
+  type GroupRound,
+  hasDecided,
+  isShort,
+  withDeciders,
+  withRound,
+} from './group.js'
+import { type Assignee, type Instance, mergeAssignees } from './instance.js'
 import { type ActorId, createOperation, type OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
+import { UNROUTABLE_QUEUE } from './routing.js'
 import { assignmentEmails } from './submission.js'
 import { TASK_REASSIGNED, TASK_RELEASED } from './undo.js'
 
@@ -85,7 +94,9 @@ export function release(
  * Only a flow owner (`task.reassign` on the flow) may, with a reason. The
  * named principal becomes the holder and an assignee of the step, so the read
  * and the completion authorize them (AS-2, AC-4), and the task-assigned email
- * rides in the same operation (SE-2). A stale view is refused.
+ * rides in the same operation (SE-2). A stale view is refused. On a group step
+ * nobody holds the task: `to` joins the deciders, in place of `from` when the
+ * owner names one who has not decided (AS-7, ADR 0017).
  */
 export function reassign(
   instance: Instance,
@@ -94,7 +105,8 @@ export function reassign(
   reason: string,
   expectedVersion: Version,
   context: ReassignContext,
-  deps: OperationDeps
+  deps: OperationDeps,
+  from?: ActorId
 ): ActionResult {
   const step = instance.currentStep
   if (step === undefined || instance.submitted === false) {
@@ -107,7 +119,8 @@ export function reassign(
     return { accepted: false, instance, reason: `step ${step}: a reassign needs a principal` }
   }
   const version = instance.version ?? 0
-  if (expectedVersion !== version) {
+  const round = currentRound(instance)
+  if (round === undefined ? expectedVersion !== version : expectedVersion < round.since) {
     return {
       accepted: false,
       instance,
@@ -121,20 +134,26 @@ export function reassign(
       reason: `step ${step}: ${actor} lacks task.reassign on flow:${context.flow}`,
     }
   }
+  if (round === undefined && from !== undefined) {
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: one person holds the task, so a reassign names nobody to replace (AS-7)`,
+    }
+  }
+  if (round !== undefined) {
+    const why = deciderRefusal(round, to, from)
+    if (why !== undefined) return { accepted: false, instance, reason: `step ${step}: ${why}` }
+  }
   // The new holder joins the step's assignees without removing anyone (AS-2,
   // I13): the people the step resolved to keep their right to read it.
   const assignees = [{ step, target: { user: to }, members: [to] }]
-  const moved: Instance = {
-    ...instance,
-    holder: to,
-    version: version + 1,
-    queue: undefined,
-    assignees: mergeAssignees(instance.assignees, assignees),
-  }
+  const moved = reassigned(instance, step, to, from, assignees)
+  const previous = round === undefined ? instance.holder : from
   const change = {
     instanceId: instance.instanceId,
     step,
-    ...(instance.holder === undefined ? {} : { from: instance.holder }),
+    ...(previous === undefined ? {} : { from: previous }),
     to,
     reason: reason.trim(),
     assignees,
@@ -147,6 +166,41 @@ export function reassign(
     actor
   )
   return { accepted: true, instance: moved, operation }
+}
+
+/** Why a group step refuses the change to its deciders (AS-7), or undefined when it does not. */
+function deciderRefusal(
+  round: GroupRound,
+  to: ActorId,
+  from: ActorId | undefined
+): string | undefined {
+  if (round.deciders.includes(to) || hasDecided(round, to)) return `${to} already decides on it`
+  if (from === undefined) return undefined
+  if (hasDecided(round, from)) return `${from} has already decided, so nobody can replace them`
+  return round.deciders.includes(from) ? undefined : `${from} does not decide on it`
+}
+
+/**
+ * The instance after a reassign (WF-5, AS-7), for the write and the fold of
+ * the log (I4): the principal holds the task, or, on a group step, joins its
+ * deciders in place of `from`.
+ */
+export function reassigned<T extends Instance>(
+  instance: T,
+  step: string,
+  to: ActorId | undefined,
+  from: ActorId | undefined,
+  assignees: readonly Assignee[]
+): T {
+  const moved: T = {
+    ...instance,
+    version: (instance.version ?? 0) + 1,
+    assignees: mergeAssignees(instance.assignees, assignees),
+  }
+  const round = currentRound(instance)
+  if (round === undefined || to === undefined) return { ...moved, holder: to, queue: undefined }
+  const next = withDeciders(round, { add: [to], ...(from === undefined ? {} : { remove: from }) })
+  return withRound({ ...moved, queue: isShort(next) ? UNROUTABLE_QUEUE : undefined }, step, next)
 }
 
 /** Whether the actor owns the flow: holds `task.reassign` on it (MVP.md 3, 5.6). */

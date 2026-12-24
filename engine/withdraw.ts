@@ -18,6 +18,7 @@
 
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
+import { currentRound, pendingOf } from './group.js'
 import type { Instance } from './instance.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
@@ -244,7 +245,15 @@ function close(
 ): CloseResult {
   const change = { instanceId: instance.instanceId, step, holder: instance.holder, reason }
   const outbox = notification(instance, actor, step, reason)
-  const entries = outbox === undefined ? [] : [outbox]
+  // On a group step everyone who has not decided loses the task (AS-7).
+  const round = currentRound(instance)
+  const waiting = round === undefined ? undefined : pendingOf(round)
+  const entries =
+    outbox === undefined
+      ? []
+      : waiting === undefined || waiting.length === 0
+        ? [outbox]
+        : waiting.map((to) => ({ ...outbox, payload: { ...outbox.payload, to } }))
   const operation = createOutboxOperation(type, change, entries, deps, actor)
   const closed: Instance = {
     ...instance,

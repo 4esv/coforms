@@ -19,14 +19,25 @@
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import type { FlowDefinition } from './definition.js'
+import {
+  closeRound,
+  currentRound,
+  decidersOf,
+  enterRound,
+  groupCompletionOf,
+  hasDecided,
+} from './group.js'
 import { type Instance, recordAssignees } from './instance.js'
 import type { ActorId, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
-import { resolveAssignees, type TargetResolver } from './routing.js'
+import { route, type TargetResolver } from './routing.js'
 import { EMAIL_CONNECTOR } from './submission.js'
 
 /** The versioned event type of a send back (S11, WF-3). */
 export const STEP_SENT_BACK = 'step.sent-back@1'
+
+/** The outcome that sends an instance back (WF-2, WF-3): `step.sent-back@1` carries it, not a completion. */
+export const SEND_BACK_OUTCOME = 'send_back'
 
 /**
  * The connector operation that carries the note of a send back to the people
@@ -57,6 +68,8 @@ export type SendBackContext = {
    * than inventing a resolution.
    */
   readonly resolve?: TargetResolver
+  /** The flow owner that an unroutable target step alerts (I10); absent is the actor. */
+  readonly owner?: ActorId
 }
 
 /**
@@ -121,7 +134,10 @@ export function sendBack(
     }
   }
   const version = currentVersion(instance)
-  if (expectedVersion !== version) {
+  // On a group step any decider who has not decided may send it back, from any
+  // view of the round (AS-7, ADR 0017).
+  const round = currentRound(instance)
+  if (round === undefined ? expectedVersion !== version : expectedVersion < round.since) {
     return {
       accepted: false,
       instance,
@@ -137,7 +153,16 @@ export function sendBack(
       refusal: 'comment',
     }
   }
-  if (instance.holder !== actor) {
+  if (round !== undefined && (!round.deciders.includes(actor) || hasDecided(round, actor))) {
+    const why = hasDecided(round, actor) ? 'has already decided' : 'is not an assignee'
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: ${actor} ${why}`,
+      refusal: 'holder',
+    }
+  }
+  if (round === undefined && instance.holder !== actor) {
     return {
       accepted: false,
       instance,
@@ -163,22 +188,27 @@ export function sendBack(
   // 0014): the starter corrects and resubmits it through the submit path.
   const draftAgain = context.definition.steps[0]?.key === toStep
   // The engine records the target step's resolved assignees exactly as a start
-  // records the first step's (AS-4, I13). A caller that gives no resolver
-  // records none, so the engine never invents a resolution.
+  // records the first step's (AS-4, I13), or the Unroutable queue with the
+  // owner alert (I10). A caller that gives no resolver records none, so the
+  // engine never invents a resolution.
   const target = context.definition.steps.find((candidate) => candidate.key === toStep)
-  const entered =
+  const routed =
     target === undefined || context.resolve === undefined
       ? undefined
-      : resolveAssignees(target, context.resolve)
+      : route(target, context.resolve, context.owner ?? actor)
+  const entered = routed?.assignees
+  const at = deps.clock()
   const moved: Instance = {
-    ...instance,
+    ...closeRound(instance, step, { actor, outcome: SEND_BACK_OUTCOME, comment, at }),
     currentStep: toStep,
     holder: undefined,
+    queue: routed?.queue,
     revisions,
     version: version + 1,
     ...(draftAgain ? { submitted: false } : {}),
   }
-  const sentBack = entered === undefined ? moved : recordAssignees(moved, entered)
+  const sentBack =
+    entered === undefined ? moved : enterRound(recordAssignees(moved, entered), target)
   const change = {
     instanceId: instance.instanceId,
     from: step,
@@ -186,9 +216,19 @@ export function sendBack(
     comment,
     revision,
     ...(entered === undefined ? {} : { assignees: entered }),
+    ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
   const outbox = note(instance, actor, step, toStep, comment)
-  const operation = createOutboxOperation(STEP_SENT_BACK, change, [outbox], deps, actor)
+  // Every decider of a group step reads the note (AS-7, SE-2).
+  const notes =
+    groupCompletionOf(target) === undefined
+      ? [outbox]
+      : decidersOf(entered ?? [], toStep).map((to) => ({
+          ...outbox,
+          payload: { ...outbox.payload, to },
+        }))
+  const entries = routed?.alert === undefined ? notes : [...notes, routed.alert]
+  const operation = createOutboxOperation(STEP_SENT_BACK, change, entries, deps, actor)
   return { accepted: true, instance: sentBack, operation, outbox }
 }
 

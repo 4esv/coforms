@@ -78,6 +78,12 @@ export const TAKEOVER_SETTINGS = ['always', 'after-idle', 'never'] as const
 /** One takeover setting of a step (AS-3, S10). */
 export type TakeoverSetting = (typeof TAKEOVER_SETTINGS)[number]
 
+/**
+ * How many of the assignees must decide on a step (AS-2, AS-7, ADR 0017): the
+ * first to claim the task, all of them, or a stated number of them.
+ */
+export type StepCompletion = 'first' | 'all' | { readonly count: number }
+
 /** The idle minutes that `after-idle` uses when the step does not set `idleMinutes` (AS-3). */
 export const DEFAULT_IDLE_MINUTES = 60
 
@@ -170,6 +176,11 @@ export type FlowStep = {
   readonly visible?: readonly string[]
   readonly editable?: readonly string[]
   readonly outcomes?: readonly string[]
+  /**
+   * Who must decide before the step completes (AS-7). An absent setting means
+   * `first`: the person who claims the task (AS-2).
+   */
+  readonly completion?: StepCompletion
   /**
    * When an assignee may take over a claimed task (AS-3, S10): `always` at
    * once, `after-idle` after `idleMinutes` since the claim, or `never`. An
@@ -363,6 +374,7 @@ function readV2Definition(body: unknown): FlowDefinition {
     finalStep?: string
     steps: readonly FlowStep[]
   } = { schemaVersion: SCHEMA_VERSION, steps: body.steps.map(readV2Step) }
+  refuseGroupRequest(definition.steps[0])
   const anonymous = readAnonymous(body.anonymous)
   if (anonymous !== undefined) definition.anonymous = anonymous
   const undoHours = readUndoHours(body.undoHours)
@@ -502,6 +514,7 @@ function readV2Step(body: unknown): FlowStep {
     visible?: readonly string[]
     editable?: readonly string[]
     outcomes?: readonly string[]
+    completion?: StepCompletion
     takeover?: TakeoverSetting
     idleMinutes?: number
     reminderMinutes?: number
@@ -528,6 +541,8 @@ function readV2Step(body: unknown): FlowStep {
 
   const outcomes = readOutcomes(body.outcomes)
   if (outcomes !== undefined) step.outcomes = outcomes
+  const completion = readCompletion(body.completion, body.key, editable)
+  if (completion !== undefined) step.completion = completion
   const takeover = readTakeover(body.takeover)
   if (takeover !== undefined) step.takeover = takeover
   const idleMinutes = readIdleMinutes(body.idleMinutes)
@@ -796,6 +811,39 @@ function refuseReservedKey(key: string): void {
 }
 
 /**
+ * Read the optional completion policy of a step (AS-7, ADR 0017). A step that
+ * takes several decisions captures no values: two people who edit one field
+ * would overwrite each other, so `editable` fields are refused there.
+ */
+function readCompletion(
+  body: unknown,
+  key: string,
+  editable: readonly string[] | undefined
+): StepCompletion | undefined {
+  if (body === undefined || body === 'first') return body
+  const count = isRecord(body) && Object.keys(body).length === 1 ? body.count : undefined
+  if (body !== 'all' && (typeof count !== 'number' || !Number.isInteger(count) || count < 1)) {
+    throw new Error(
+      `flow definition: the completion of step ${key} must be "first", "all" or { "count": n } with a positive integer (AS-7)`
+    )
+  }
+  if (editable !== undefined && editable.length > 0) {
+    throw new Error(
+      `flow definition: step ${key} takes several decisions, so it cannot have editable fields (AS-7)`
+    )
+  }
+  return body === 'all' ? 'all' : { count: count as number }
+}
+
+/** The first step is the starter's own form (ADR 0014), so it takes no group policy (AS-7). */
+function refuseGroupRequest(step: FlowStep | undefined): void {
+  if (step?.completion === undefined || step.completion === 'first') return
+  throw new Error(
+    `flow definition: step ${step.key} is the request form, which one person fills in, so it cannot need several decisions (AS-7)`
+  )
+}
+
+/**
  * Read the optional takeover setting of a step (AS-3, S10). An absent setting
  * means `never`; a present one is `always`, `after-idle` or `never`.
  */
@@ -895,7 +943,7 @@ function canonicalDefinition(definition: FlowDefinition): JsonValue {
 
 /**
  * The canonical value of one step: key, targets, then the optional flat
- * fields, sections, visible and editable keys, outcomes, takeover setting,
+ * fields, sections, visible and editable keys, outcomes, completion policy, takeover setting,
  * idle period, reminder interval, deadline, escalation targets, skip
  * condition and rules.
  */
@@ -909,6 +957,10 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.visible !== undefined) canonical.visible = [...step.visible]
   if (step.editable !== undefined) canonical.editable = [...step.editable]
   if (step.outcomes !== undefined) canonical.outcomes = [...step.outcomes]
+  if (step.completion !== undefined) {
+    canonical.completion =
+      typeof step.completion === 'string' ? step.completion : { count: step.completion.count }
+  }
   if (step.takeover !== undefined) canonical.takeover = step.takeover
   if (step.idleMinutes !== undefined) canonical.idleMinutes = step.idleMinutes
   if (step.reminderMinutes !== undefined) canonical.reminderMinutes = step.reminderMinutes

@@ -19,6 +19,7 @@
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import type { FlowDefinition } from './definition.js'
+import { currentRound, hasDecided } from './group.js'
 import type { ConnectorCall, Instance } from './instance.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry, outboxOfEvent } from './outbox.js'
@@ -186,10 +187,14 @@ export const UNDOABLE_TYPES: readonly string[] = [
   TASK_REASSIGNED,
   'step.completed@1',
   'step.sent-back@1',
+  'step.decided@1',
 ]
 
 /** The event type of a completion, as a literal for the same reason as UNDOABLE_TYPES. */
 const COMPLETED = 'step.completed@1'
+
+/** The event type of a decision on a group step, as a literal for the same reason as UNDOABLE_TYPES. */
+const DECIDED = 'step.decided@1'
 
 /** The event type of a takeover, as a literal for the same reason as UNDOABLE_TYPES. */
 const TAKEN_OVER = 'step.taken-over@1'
@@ -267,7 +272,11 @@ export function undoableAction(
   const standing = own.filter(
     (candidate) => UNDOABLE_TYPES.includes(candidate.type) && !undone.has(candidate.seq)
   )
-  const latest = standing[standing.length - 1]
+  // The actor's own decision comes first while the round is open (AS-7).
+  const latest =
+    standing.findLast(
+      (candidate) => candidate.actor === actor && isOpenDecision(candidate, instance, standing)
+    ) ?? standing[standing.length - 1]
   if (latest === undefined) return undefined
   const final = context.definition.finalStep
   if (
@@ -287,6 +296,18 @@ export function undoableAction(
     actor: latest.actor ?? '',
     until: latest.at + hours * HOUR_MS,
   }
+}
+
+/**
+ * Whether an event is a decision of the open round (AS-7, ADR 0017). It can be
+ * undone under later decisions, because no decision depends on another.
+ */
+function isOpenDecision(event: Event, instance: Instance, standing: readonly Event[]): boolean {
+  const round = currentRound(instance)
+  if (event.type !== DECIDED || round === undefined || event.actor === undefined) return false
+  if (event.payload.step !== instance.currentStep || !hasDecided(round, event.actor)) return false
+  const own = standing.filter((other) => other.type === DECIDED && other.actor === event.actor)
+  return own[own.length - 1]?.seq === event.seq
 }
 
 /** What an undo of an action needs beside the instance and the event (#256, S16, WF-5). */
@@ -353,7 +374,7 @@ export function undoAction(
     (candidate) => UNDOABLE_TYPES.includes(candidate.type) && !undone.has(candidate.seq)
   )
   const latest = standing[standing.length - 1]
-  if (latest === undefined || latest.seq !== eventId) {
+  if (latest?.seq !== eventId && !isOpenDecision(event, instance, standing)) {
     return {
       accepted: false,
       status: 409,

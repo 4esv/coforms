@@ -21,6 +21,7 @@
 
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from './action.js'
 import { authorize } from './authorize.js'
+import { DECIDER_REMOVED, STEP_DECIDED } from './decide.js'
 import {
   type ControlType,
   type FlowDefinition,
@@ -31,8 +32,21 @@ import {
 } from './definition.js'
 import { editableKeys } from './editable.js'
 import { publishedByHash } from './flow.js'
+import {
+  closeRound,
+  currentRound,
+  type Decision,
+  enterRound,
+  groupCompletionOf,
+  isShort,
+  pendingOf,
+  withDeciders,
+  withDecision,
+  withRound,
+} from './group.js'
 import { type Assignee, type Instance, mergeAssignees, recordAssignees } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
+import { reassigned } from './reassign.js'
 import {
   assigneesAddedBy,
   escalationAddsOfEvent,
@@ -40,9 +54,9 @@ import {
   TIMER_FIRED,
 } from './reminders.js'
 import { isLiveTarget } from './resolve.js'
-import type { TargetResolver } from './routing.js'
+import { type TargetResolver, UNROUTABLE_QUEUE } from './routing.js'
 import { evaluateRules } from './rules.js'
-import { STEP_SENT_BACK } from './sendBack.js'
+import { SEND_BACK_OUTCOME, STEP_SENT_BACK } from './sendBack.js'
 import {
   mayRead,
   type Note,
@@ -208,6 +222,12 @@ export type InstanceView = {
   /** Whether the actor may reassign the current task (WF-5, #269): a flow owner with `task.reassign`. */
   readonly canReassign: boolean
   /**
+   * Whether the actor may record a decision now (AS-7): the current step is a
+   * group step and it waits for them. The page offers `allowedOutcomes` with
+   * no claim first; the engine still authorizes the write (A9, I8).
+   */
+  readonly canDecide: boolean
+  /**
    * The one action the actor may undo now, with the end of its undo period
    * (S16, WF-5, #269); absent when there is none. The page offers Undo on it
    * until that time; the engine still decides the write (A9).
@@ -256,13 +276,18 @@ export function instanceOf(log: Log, instanceId: string): ProjectedInstance | un
   // and a view read before the undo is stale after it (I5).
   const undone = undoneSeqs(own)
   let instance = started(start, instanceId)
+  let definition = pinned.definition
   for (const event of own) {
     if (event === start) continue
     if (event.type === EVENT_UNDONE || undone.has(event.seq)) {
       instance = advanced(instance)
       continue
     }
-    instance = fold(instance, event, pinned.definition, log)
+    instance = fold(instance, event, definition, log)
+    if (event.type === DRAFT_REBOUND) {
+      // The draft is on another version now, whose steps the later events enter.
+      definition = publishedByHash(log, instance.definitionVersion)?.definition ?? definition
+    }
   }
   return instance
 }
@@ -320,7 +345,8 @@ function viewForStep(
   formStepKey: string | undefined,
   resolve?: TargetResolver
 ): InstanceView | undefined {
-  const current = resolve === undefined ? instance : refreshLive(instance, resolve)
+  const current =
+    resolve === undefined ? instance : refreshLive(instance, resolve, context.definition)
   if (!mayRead(actor, current, context)) return undefined
   const formStep = stepOf(context.definition, formStepKey)
   const currentStep = stepOf(context.definition, current.currentStep)
@@ -359,7 +385,7 @@ function viewForStep(
   return {
     instanceId: current.instanceId,
     status: status(current, context.definition, context.log),
-    tracker: trackerOf(current, context.definition, context.log),
+    tracker: readableTracker(actor, current, context),
     visible,
     editable,
     required,
@@ -391,6 +417,7 @@ function viewForStep(
     ...takeover,
     canRelease: canRelease(actor, current, context),
     canReassign: open(current) && isFlowOwner(context),
+    canDecide: canDecide(actor, current),
     ...undoableView(actor, current, context),
     ...reboundView(current, context.log),
   }
@@ -400,6 +427,33 @@ function viewForStep(
 function canRelease(actor: ActorId, instance: ProjectedInstance, context: StatusContext): boolean {
   if (!open(instance) || instance.holder === undefined) return false
   return instance.holder === actor || isFlowOwner(context)
+}
+
+/** Whether the current group step waits for the actor's decision (AS-7). */
+function canDecide(actor: ActorId, instance: ProjectedInstance): boolean {
+  const round = currentRound(instance)
+  return round !== undefined && open(instance) && pendingOf(round).includes(actor)
+}
+
+/**
+ * The tracker as one actor may read it (VT-2, VT-3, I8). The comment of a
+ * decision is a note on its step, so it follows the rule of the notes.
+ */
+function readableTracker(
+  actor: ActorId,
+  instance: ProjectedInstance,
+  context: StatusContext
+): readonly TrackerStep[] {
+  return trackerOf(instance, context.definition, context.log).map((step) => {
+    if (step.decisions === undefined) return step
+    const decisions = step.decisions.map((decision) => {
+      const { comment, ...rest } = decision
+      if (comment === undefined) return decision
+      const note = { step: step.key, actor: decision.actor, comment }
+      return visibleNotes(actor, [note], context, instance.starter).length > 0 ? decision : rest
+    })
+    return { ...step, decisions }
+  })
 }
 
 /** Whether the actor owns the flow (`task.reassign`, MVP.md 5.6). */
@@ -505,13 +559,21 @@ function takeoverView(
  * (AS-4): a group or a team is read again, while a dynamic target keeps the
  * members the instance recorded (I13). The read's resolver is the engine's
  * injected directory seam (I6); `refreshAssignees` (resolve.ts) is the same
- * refresh over a raw membership.
+ * refresh over a raw membership. The deciders of a group step stay as they
+ * resolved at its entry (AS-7, ADR 0017).
  */
-function refreshLive(instance: ProjectedInstance, resolve: TargetResolver): ProjectedInstance {
+function refreshLive(
+  instance: ProjectedInstance,
+  resolve: TargetResolver,
+  definition: FlowDefinition
+): ProjectedInstance {
   return {
     ...instance,
     assignees: instance.assignees.map((assignee) =>
-      isLiveTarget(assignee.target) ? { ...assignee, members: resolve(assignee.target) } : assignee
+      isLiveTarget(assignee.target) &&
+      groupCompletionOf(stepOf(definition, assignee.step)) === undefined
+        ? { ...assignee, members: resolve(assignee.target) }
+        : assignee
     ),
   }
 }
@@ -571,7 +633,9 @@ function fold(
         done: event.payload.done === true,
         queue: optionalString(event.payload.queue),
       })
-      return entered === undefined ? moved : recordAssignees(moved, entered)
+      return entered === undefined
+        ? moved
+        : enterRound(recordAssignees(moved, entered), stepOf(definition, moved.currentStep))
     }
     case DRAFT_REBOUND:
       // The draft moved to a newer published version (RT-6, S04); its values
@@ -599,17 +663,40 @@ function fold(
         ? optionalString(event.payload.currentStep)
         : nextStep(definition, stringField(event.payload, 'step'))?.key
       const entered = optionalAssignees(event.payload.assignees)
-      // What the step captured joins what the instance holds (FM-7).
-      const values = readValues(event.payload.values)
+      // What the step captured joins the values the instance holds (FM-7), so
+      // a later step and the PDF read it and a skip condition sees it (WF-1).
+      const captured = readValues(event.payload.values)
+      // On a group step the actor's decision closed it, unless the directory
+      // did because the set of deciders changed (AS-7, ADR 0017).
+      const last = event.payload.decision === false ? undefined : decisionOf(event)
       const moved: ProjectedInstance = advanced({
-        ...instance,
-        ...(values === undefined ? {} : { values: { ...instance.values, ...values } }),
+        ...closeRound(instance, stringField(event.payload, 'step'), last),
+        ...(captured === undefined ? {} : { values: { ...instance.values, ...captured } }),
         holder: undefined,
         currentStep: next,
         done: next === undefined,
         queue: optionalString(event.payload.queue),
       })
-      return entered === undefined ? moved : recordAssignees(moved, entered)
+      return entered === undefined
+        ? moved
+        : enterRound(recordAssignees(moved, entered), stepOf(definition, next))
+    }
+    case STEP_DECIDED: {
+      const round = currentRound(instance)
+      const step = instance.currentStep
+      const decision = decisionOf(event)
+      if (round === undefined || step === undefined || decision === undefined) return instance
+      return advanced(withRound(instance, step, withDecision(round, decision)))
+    }
+    case DECIDER_REMOVED: {
+      const round = currentRound(instance)
+      const step = instance.currentStep
+      const gone = optionalString(event.payload.decider)
+      if (round === undefined || step === undefined || gone === undefined) return instance
+      return advanced({
+        ...withRound(instance, step, withDeciders(round, { remove: gone })),
+        queue: optionalString(event.payload.queue),
+      })
     }
     case STEP_TAKEN_OVER:
       return advanced({ ...instance, holder: optionalString(event.payload.to), queue: undefined })
@@ -618,18 +705,16 @@ function fold(
     case TASK_REASSIGNED: {
       // The named principal holds the task and joins the step's assignees
       // (WF-5, AS-2), so the read and the completion authorize them.
-      const moved = advanced({
-        ...instance,
-        holder: optionalString(event.payload.to),
-        queue: undefined,
-      })
-      const entered = optionalAssignees(event.payload.assignees)
-      return entered === undefined
-        ? moved
-        : { ...moved, assignees: mergeAssignees(moved.assignees, entered) }
+      return reassigned(
+        instance,
+        stringField(event.payload, 'step'),
+        optionalString(event.payload.to),
+        optionalString(event.payload.from),
+        readAssignees(event.payload.assignees)
+      )
     }
     case STEP_SENT_BACK:
-      return advanced(sentBack(instance, event, definition))
+      return sentBack(instance, event, definition)
     case INSTANCE_WITHDRAWN:
       return advanced(closed(instance, event, 'withdrawn'))
     case INSTANCE_CANCELLED:
@@ -700,10 +785,12 @@ function escalated(instance: ProjectedInstance, event: Event, log: Log): Project
   if (recorded === undefined && labels.length === 0) return instance
   const membership = teamMembership(log.filter((candidate) => candidate.seq <= event.seq))
   const added = recorded ?? assigneesAddedBy(step, labels, membership)
-  return {
-    ...instance,
-    assignees: mergeAssignees(instance.assignees, added),
-  }
+  const joined = { ...instance, assignees: mergeAssignees(instance.assignees, added) }
+  const round = step === instance.currentStep ? currentRound(instance) : undefined
+  if (round === undefined) return joined
+  // On a group step they join the deciders (AS-7, ADR 0017).
+  const next = withDeciders(round, { add: added.flatMap((entry) => entry.members) })
+  return withRound({ ...joined, queue: isShort(next) ? UNROUTABLE_QUEUE : undefined }, step, next)
 }
 
 /**
@@ -722,15 +809,33 @@ function sentBack(
   const revision = event.payload.revision
   if (typeof revision === 'number') revisions[to] = revision
   const entered = optionalAssignees(event.payload.assignees)
-  const moved: ProjectedInstance = {
-    ...instance,
+  const from = optionalString(event.payload.from) ?? ''
+  const moved: ProjectedInstance = advanced({
+    ...closeRound(instance, from, decisionOf(event, SEND_BACK_OUTCOME)),
     currentStep: to,
     holder: undefined,
     queue: optionalString(event.payload.queue),
     revisions,
     ...(definition.steps[0]?.key === to ? { submitted: false } : {}),
+  })
+  return entered === undefined
+    ? moved
+    : enterRound(recordAssignees(moved, entered), stepOf(definition, to))
+}
+
+/** The decision that an event records on a group step (AS-7); undefined when it names no actor or outcome. */
+function decisionOf(
+  event: Event,
+  outcome = optionalString(event.payload.outcome)
+): Decision | undefined {
+  if (event.actor === undefined || outcome === undefined) return undefined
+  const comment = optionalString(event.payload.comment)
+  return {
+    actor: event.actor,
+    outcome,
+    ...(comment === undefined ? {} : { comment }),
+    at: event.at,
   }
-  return entered === undefined ? moved : recordAssignees(moved, entered)
 }
 
 /** Fold a withdraw or a cancel: it closes the task and records what the undo restores (WF-4, WF-5). */

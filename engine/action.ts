@@ -21,6 +21,7 @@ import { callEntries } from './connector.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import { editableKeys } from './editable.js'
 import { type FieldError, validateField } from './fields.js'
+import { closeRound, currentRound, type Decision, enterRound } from './group.js'
 import { type Instance, recordAssignees } from './instance.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
@@ -111,6 +112,13 @@ export function claim(
   if (instance.submitted === false) {
     return { accepted: false, instance, reason: DRAFT_REFUSAL }
   }
+  if (currentRound(instance) !== undefined) {
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: each assignee records a decision, so there is nothing to claim (AS-7)`,
+    }
+  }
   const version = currentVersion(instance)
   // A held task refuses a claim on any version (AS-2): it changes hands only
   // by a takeover (AS-3), a release or a reassignment.
@@ -175,6 +183,13 @@ export function complete(
   if (instance.submitted === false) {
     return { accepted: false, instance, reason: DRAFT_REFUSAL }
   }
+  if (currentRound(instance) !== undefined) {
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: each assignee records a decision (step.decided@1), and the last one completes the step (AS-7)`,
+    }
+  }
   const version = currentVersion(instance)
   if (expectedVersion !== version) {
     return {
@@ -214,8 +229,38 @@ export function complete(
   if (checked.reason !== undefined) {
     return { accepted: false, instance, reason: `step ${step}: ${checked.reason}` }
   }
-  const captured = checked.captured
-  const merged = { ...instance.values, ...capture(values, captured) }
+  // A skipped key is absent from the recorded capture (FM-2, FM-7).
+  const closed = closeStep(
+    instance,
+    step,
+    actor,
+    outcome,
+    capture(values, checked.captured),
+    context,
+    deps
+  )
+  return { accepted: true, ...closed }
+}
+
+/**
+ * Close the current step with an outcome and route the instance on (WF-1,
+ * WF-2, I2, I4). The caller has authorized the outcome. A holder's completion
+ * and the decision that closes a group step (decide.ts) share this path.
+ * `extra` adds keys to the event's payload, and `last` is the decision that
+ * closes the round.
+ */
+export function closeStep(
+  instance: Instance,
+  step: string,
+  actor: ActorId,
+  outcome: string,
+  captured: Readonly<Record<string, JsonValue>>,
+  context: CompletionContext,
+  deps: OperationDeps,
+  extra: Readonly<Record<string, JsonValue>> = {},
+  last?: Decision
+): { readonly instance: Instance; readonly operation: Operation } {
+  const merged = { ...instance.values, ...captured }
   // The completion routes to the first later step whose skip condition is
   // false over the values the submission creates (WF-1, S05), and records the
   // steps it skipped with their conditions, exactly as a submit does.
@@ -232,21 +277,23 @@ export function complete(
       : route(next, context.resolve, context.owner ?? actor)
   const entered = routed?.assignees
   const advanced: Instance = {
-    ...instance,
+    ...closeRound(instance, step, last),
+    // The captured values stay with the instance, as the log's fold keeps them (FM-7).
     values: merged,
     holder: undefined,
     currentStep: next?.key,
     done: next === undefined,
-    version: version + 1,
+    version: currentVersion(instance) + 1,
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
-  const completed = entered === undefined ? advanced : recordAssignees(advanced, entered)
+  const completed =
+    entered === undefined ? advanced : enterRound(recordAssignees(advanced, entered), next)
   const change = {
     instanceId: instance.instanceId,
     step,
     outcome,
-    // A skipped key is absent from the recorded capture (FM-2, FM-7).
-    values: capture(values, captured),
+    values: captured,
+    ...extra,
     // The route the completion decided (WF-1, I4): the step it entered, or
     // `done`, and the steps it skipped, so a read never recomputes it.
     ...(next === undefined ? { done: true } : { currentStep: next.key }),
@@ -254,6 +301,7 @@ export function complete(
     ...(entered === undefined ? {} : { assignees: entered }),
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
+  const definitionStep = context.definition.steps.find((candidate) => candidate.key === step)
   // The next step's people are told that the task is theirs (SE-2, I2): one
   // task-assigned email per resolved member rides in the same operation, and
   // an unroutable step carries the owner alert instead (I10).
@@ -273,11 +321,11 @@ export function complete(
     outbox.length === 0
       ? createOperation(STEP_COMPLETED, change, deps, actor)
       : createOutboxOperation(STEP_COMPLETED, change, outbox, deps, actor)
-  return { accepted: true, instance: completed, operation }
+  return { instance: completed, operation }
 }
 
 /** Why a claim or a completion of a draft is refused (ADR 0014): the starter submits it first. */
-const DRAFT_REFUSAL = 'the instance is a draft; the starter submits it first'
+export const DRAFT_REFUSAL = 'the instance is a draft; the starter submits it first'
 
 /**
  * The outcome of a step's validation (FM-2, FM-3, FM-4): the captured keys
@@ -355,7 +403,7 @@ export function nextStep(definition: FlowDefinition, key: string): FlowStep | un
 }
 
 /** The resource of one step (MVP.md 5.6): `flow:<slug>/step:<key>`. */
-function stepResource(flow: string, key: string): string {
+export function stepResource(flow: string, key: string): string {
   return `flow:${flow}/step:${key}`
 }
 
