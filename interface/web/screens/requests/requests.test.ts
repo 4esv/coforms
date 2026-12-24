@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RequestRow } from '../../data/requests.js'
 import { answerFields, columnsOf } from './columns.js'
+import { planOf, planWords } from './plan.js'
 import { settle } from './useSteady.js'
 
 const row = (id: string, subject = id): RequestRow => ({ id, subject }) as RequestRow
@@ -71,5 +72,60 @@ describe('the columns', () => {
     expect(shown({ saved: ['number', 'subject', 'due', 'status'] })).toBe(
       'number subject due status'
     )
+  })
+})
+
+describe('what an action leaves out', () => {
+  const open = (id: string, over: object = {}): RequestRow =>
+    ({
+      id,
+      state: 'waiting',
+      flowSlug: 'travel',
+      version: 1,
+      currentStep: 'manager',
+      starter: { id: 'someone' },
+      assignees: [{ id: 'me' }],
+      ...over,
+    }) as unknown as RequestRow
+  const context = {
+    me: 'me',
+    can: () => false,
+    ask: (entry: RequestRow) => ({
+      approves: entry.currentStep !== 'review',
+      answers: entry.currentStep === 'finance',
+    }),
+  }
+
+  it('is said before it runs, with a number for each reason', () => {
+    const plan = planOf(
+      'approve',
+      [
+        open('a'),
+        open('b', { state: 'done' }),
+        open('c', { holder: { id: 'other' } }),
+        open('d', { currentStep: 'review' }),
+        open('e', { currentStep: 'finance' }),
+        open('f', { holder: { id: 'me' } }),
+      ],
+      context
+    )
+    expect(ids(plan.can)).toBe('af')
+    expect(planWords('approve', plan)).toBe(
+      '2 of 6 can be approved. 1 is closed, 1 is not assigned to you, 1 asks for another decision than an approval, 1 needs an answer first.'
+    )
+  })
+
+  it('is one sentence for one request, and nothing when all can', () => {
+    const refused = planOf('approve', [open('a', { state: 'done' })], context)
+    expect(planWords('approve', refused)).toBe('The request is closed.')
+    expect(planWords('approve', planOf('approve', [open('a')], context))).toBeUndefined()
+    expect(planWords('reassign', planOf('reassign', [open('a'), open('b')], context))).toBe(
+      '0 of 2 can be reassigned. 2 are not yours to change.'
+    )
+  })
+
+  it('leaves the answer to the server while the form is not read', () => {
+    const unknown = { ...context, ask: () => undefined }
+    expect(planOf('approve', [open('a', { currentStep: 'review' })], unknown).can).toHaveLength(1)
   })
 })

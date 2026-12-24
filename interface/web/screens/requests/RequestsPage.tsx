@@ -32,6 +32,7 @@ import {
   VIEWS,
 } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
+import { invalidate } from '../../lib/query.js'
 import { navigate, useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
@@ -389,7 +390,10 @@ export default function RequestsPage(): ReactNode {
                   label={`${count(steady.fresh, 'new request')}`}
                   size="sm"
                   variant="primary"
-                  onClick={steady.accept}
+                  onClick={() => {
+                    steady.accept()
+                    invalidate('requests', 'counts')
+                  }}
                   data-new-requests={steady.fresh}
                 />
               </div>
@@ -580,7 +584,8 @@ function useFilters(
       value: filter.submitted,
       options: past,
       days: true,
-      more: !wide,
+      // A chip that is set takes the room of two, so the last one steps back.
+      more: !wide || FILTERS.some((name) => name !== 'q' && filter[name] !== ''),
     },
     {
       key: 'updated',

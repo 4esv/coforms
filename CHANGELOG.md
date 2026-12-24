@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- The list of requests filters by assignee, requester, due, submitted and updated days and returns, shows the requests of one form by step or with its answers as columns, keeps dragged widths, exports what it shows, shares views with a team, and says before and after an action on several requests which ones it leaves out and why (VT-7, VT-12, VT-13, ADR 0025).
 - The request list filters by the days that a request was sent on and by the requests that were returned, takes days such as `today+7`, and counts them in the time zone that `zone` names. With a zone, the requests of one day stand by their number (VT-7, VT-12).
 - The request list sorts by every column in both directions, and by an answer of one form. It takes several states at once, an assignee (`me`, a person or `unassigned`), and ranges of the due time and of the last change. `fields` adds answers of one form to each row, less the ones that the reader may not see (VT-7, FM-3, I8).
 - A person can remind the people that a request waits for: a `task.reminded@1` intent sends each of them the reminder email with an optional comment. The requester and the owner of the form may, once in four hours for each step (VT-13, SE-2, ADR 0029).

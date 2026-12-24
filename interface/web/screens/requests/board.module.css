@@ -10,7 +10,7 @@
 .column {
   display: flex;
   flex-direction: column;
-  flex: 1 0 224px;
+  flex: 1 0 190px;
   max-inline-size: 320px;
   min-block-size: 0;
 }
