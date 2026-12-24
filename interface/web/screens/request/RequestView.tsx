@@ -227,7 +227,7 @@ function Loaded(
                 type: INTENT.undone,
                 payload: {
                   eventId: mine.seq,
-                  reason: 'Undone from the notification',
+                  reason: 'Undone by the person who decided',
                   version: after.version,
                 },
               }),
