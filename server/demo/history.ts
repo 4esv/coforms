@@ -34,6 +34,16 @@ export type Act = { readonly at: Moment; readonly by?: PersonKey } & (
   | { readonly do: 'withdraw'; readonly reason: string }
   | { readonly do: 'cancel'; readonly reason: string }
   | { readonly do: 'reopen' }
+  | {
+      /** A comment (VT-8). An `@` and a whole name in the text is a mention. */
+      readonly do: 'comment'
+      readonly text: string
+      readonly about?: { readonly field: string }
+      /** For the people who decide: the starter does not see it. */
+      readonly private?: true
+      /** An answer to the last comment that began a thread. */
+      readonly reply?: true
+    }
   | { readonly do: 'undo'; readonly reason: string }
 )
 
@@ -60,6 +70,16 @@ const finish = (by: PersonKey, at: Moment, outcome: string, values?: Values): Ac
   values === undefined
     ? { do: 'complete', by, at, outcome }
     : { do: 'complete', by, at, outcome, values }
+
+const say = (
+  by: PersonKey,
+  at: Moment,
+  text: string,
+  more: { readonly about?: string; readonly private?: true; readonly reply?: true } = {}
+): Act => {
+  const { about, ...rest } = more
+  return { do: 'comment', by, at, text, ...rest, ...(about ? { about: { field: about } } : {}) }
+}
 
 /** Take a task and finish it `minutes` later. */
 function decide(
@@ -303,7 +323,23 @@ const travel: readonly Story[] = [
       total: 58,
       paid_by: 'I pay and claim it back',
     }),
-    acts: [submit([8, '11:29'])],
+    acts: [
+      submit([8, '11:29']),
+      say('owen', [7, '10:12'], 'Is 58 with the leaflets? We paid 90 last year.', {
+        about: 'total',
+      }),
+      say(
+        'arjun',
+        [7, '12:31'],
+        'Without. The print shop kept 300 from the school run, so we need none.',
+        { reply: true }
+      ),
+      say(
+        'dilys',
+        [1, '09:20'],
+        '@Owen Trask this has waited since last week, and the van has to be booked. Is anything still open?'
+      ),
+    ],
   },
   {
     name: 'model makers meeting',
@@ -328,6 +364,24 @@ const travel: readonly Story[] = [
       ...decide('marcus', [2, '09:33'], 'approve', () => ({
         absence_cover: 'Hana checks the wave tank twice a day',
       })),
+      say(
+        'beatriz',
+        [1, '11:05'],
+        'The hotel in this file is for three nights and the trip is two. Which one is right?',
+        { about: 'quote' }
+      ),
+      say(
+        'yusuf',
+        [1, '11:48'],
+        'I stay two. They only sell the meeting as three nights, and that is cheaper than two on their own.',
+        { reply: true }
+      ),
+      say(
+        'beatriz',
+        [1, '12:02'],
+        '@Rosalind Pike the travel code has 900 left and this takes 720 of it. Do we keep something back for the spring?',
+        { private: true }
+      ),
     ],
   },
   {
@@ -894,6 +948,22 @@ const proposals: readonly Story[] = [
         yearly_cost: 5100,
         fund: 'Donor restricted fund',
       })),
+      say(
+        'leilani',
+        [5, '09:50'],
+        'The volunteer lead starts at Easter. Does 5,100 count a whole year?',
+        {
+          about: 'yearly_cost',
+        }
+      ),
+      say(
+        'beatriz',
+        [5, '10:26'],
+        'It does. The first year costs about 3,400, but the fund asks for a full one.',
+        {
+          reply: true,
+        }
+      ),
     ],
   },
   {
@@ -1085,6 +1155,14 @@ const purchases: readonly Story[] = [
         }),
         12
       ),
+      say(
+        'hana',
+        [12, '09:14'],
+        'Understood. @Marcus Adeyemi can Kofi look at the two hinges before I ask for anything else?'
+      ),
+      say('marcus', [12, '11:40'], 'He can. Leave the case keys in the workshop box tonight.', {
+        reply: true,
+      }),
     ],
   },
   {
@@ -1127,6 +1205,14 @@ const purchases: readonly Story[] = [
         at: [4, '15:14'],
         reason: 'Beatriz is with the auditors today and the jackets are needed before half-term.',
       },
+      say(
+        'owen',
+        [2, '08:31'],
+        '@Rosalind Pike the supplier holds this price until the end of the week.'
+      ),
+      say('rosalind', [1, '16:50'], 'First thing tomorrow. The auditors leave tonight.', {
+        reply: true,
+      }),
     ],
   },
   {
@@ -1395,7 +1481,13 @@ const incidents: readonly Story[] = [
       serious: 'no',
       photo: 'canopy-panel-on-the-ground.jpg',
     }),
-    acts: [submit([6, '11:59'])],
+    acts: [
+      submit([6, '11:59']),
+      say('kofi', [5, '08:40'], 'Is that the panel by the ticket window, or the one next to it?', {
+        about: 'photo',
+      }),
+      say('arjun', [5, '09:02'], 'Next to it. I marked it with yellow tape.', { reply: true }),
+    ],
   },
   {
     name: 'van against the gate',

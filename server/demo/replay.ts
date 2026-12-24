@@ -10,6 +10,7 @@
 
 import { STEP_CLAIMED, STEP_COMPLETED } from '../../engine/action.js'
 import type { Grant } from '../../engine/authorize.js'
+import { COMMENT_ADDED, commentsOf } from '../../engine/comments.js'
 import type { FlowStep, JsonValue } from '../../engine/definition.js'
 import { changeTitle, createFlow, type Flow, publish, push } from '../../engine/flow.js'
 import { addGrant } from '../../engine/grants.js'
@@ -129,6 +130,7 @@ const SAME_TASK: ReadonlySet<string> = new Set([
   STEP_TAKEN_OVER,
   TASK_RELEASED,
   TASK_REASSIGNED,
+  COMMENT_ADDED,
 ])
 
 /** The log in memory, the directory that the history reads, and the worker's timers. */
@@ -245,8 +247,11 @@ class World {
     const instance = instanceOf(this.log, instanceId)
     const at = Math.max(scheduled.at, (this.log.at(-1)?.at ?? 0) + 1)
     const { type, payload } = this.#intent(scheduled, slug, instance)
-    const groups = [...this.#groups].filter(([, held]) => held.includes(by)).map(([id]) => id)
-    const principal = { id: by, groups }
+    const personOf = (id: string) => ({
+      id,
+      groups: [...this.#groups].filter(([, held]) => held.includes(id)).map(([group]) => group),
+    })
+    const principal = personOf(by)
     const result = resolveClientOperation(
       {
         log: this.log,
@@ -257,6 +262,7 @@ class World {
             managerOf: (person) => this.#managers.get(person),
           }),
         now: () => at,
+        person: personOf,
       },
       { id: uuidv7(at, this.#random), type, at, payload: { instanceId, ...payload } }
     )
@@ -320,6 +326,24 @@ class World {
         return { type: INSTANCE_CANCELLED, payload: { version, reason: act.reason } }
       case 'reopen':
         return { type: INSTANCE_UNDONE, payload: { version } }
+      case 'comment': {
+        const first = commentsOf(this.log, scheduled.instanceId).findLast(
+          (comment) => comment.replyTo === undefined
+        )
+        const named = PEOPLE.filter((person) => act.text.includes(`@${person.displayName}`))
+        return {
+          type: COMMENT_ADDED,
+          payload: {
+            text: act.text,
+            about: act.about,
+            ...(act.private === true ? { audience: 'deciders' } : {}),
+            ...(act.reply === true ? { replyTo: first?.id } : {}),
+            ...(named.length === 0
+              ? {}
+              : { mentions: named.map((person) => this.#cast.user(person.key)) }),
+          },
+        }
+      }
       case 'undo': {
         const latest = this.log.findLast(
           (event) =>
