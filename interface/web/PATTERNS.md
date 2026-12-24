@@ -90,6 +90,7 @@ A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog
 - Many at once: `applyBulk` with one intent, as `screens/requests/BulkActions.tsx` does. It answers for each request, and the refused ones stay selected with the reason.
 - `patch(key, change)` changes an answer at once and returns the way back. Use it only for what the engine cannot refuse for a reason that the person must read.
 - A `Problem` has a `kind`, a `message` for people and `fields` by key. Nothing else reaches a screen.
+- An operation that you build yourself takes `operationId()` and `operationTime()` from `lib/sources.ts`, and a new request `instanceId()`. Never `crypto.randomUUID()` or `Date.now()`: the golden paths in a browser set these sources and compare each event with the engine (I6).
 - Never work out a permission. Show what `allowedOutcomes`, `canReassign` and the scopes (`useSession().can`) say; a refusal is a normal answer (A9).
 - A 403 or a 404 clears the data of its key, so nothing stays on the screen that the reader may not read any more (I8).
 
@@ -124,3 +125,15 @@ A phone is `usePhone()`, below 768 px. `DataTable` becomes a list, `ActionDialog
 | `data-connection` with `data-mode`, `data-logout`, `data-demo-person` | the account menu |
 
 New: `data-status` (the state of a row or a header), `data-row` (a row of a table), `data-step` with `data-state` and `data-look` (a step), `data-count` (the total of a list), `data-view-count`.
+
+## Prove a screen
+
+Suites do not know markup: one object for each screen in `tools/ui/` says what a person does and reads (`tools/ui/README.md`).
+
+| Command | Proves |
+|---|---|
+| `pnpm exec vitest run --project integration integration/web-<screen>.test.ts` | The screen against a real server and PostgreSQL (`integration/stage.ts` opens the story or the university) |
+| `pnpm exec vitest run --project browser web.test` | The golden paths of the stories, event by event |
+| `node tools/ui/smoke.mjs` | Every address in light, dark and on a phone: no exception, no break of the page policy, one first heading, nothing too wide |
+
+All of them need `pnpm build:web`. `integration/web-access.test.ts` holds names, roles, focus and contrast: give it one line for each new screen.
