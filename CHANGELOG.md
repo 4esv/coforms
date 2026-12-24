@@ -86,6 +86,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- An optional answer that a person took back no longer stops a submit: a null is no answer, so its form is not checked, and a required field still says that it is required (FM-4).
 - A read-only field of the request form keeps the value the server set on it through a submit, and a start or a draft edit cannot write it (FM-3, FM-6).
 - A `field:` target reads the values the submit or the completion records: a person named at a completion receives the next step, and a draft value of a later step picks nobody (AS-1, FM-3, FM-7).
 - The task page keeps what an action did, such as Claimed with its Undo, when the change also reaches the page over the channel (RT-1, WF-5).
