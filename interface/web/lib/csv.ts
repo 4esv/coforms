@@ -3,6 +3,8 @@
 // exports of the server do.
 
 const FORMULA = /^\s*[=+\-@＝＋－＠]|^[\t\r]/
+/** The same behind a semicolon or a line break, where a spreadsheet starts a cell (engine/export.ts). */
+const INNER_FORMULA = /([;\t\r\n][ \u00a0"]*)(?=[=+\-@＝＋－＠][^;\t\r\n]*[(|!])/g
 /** Spreadsheets read a file as UTF-8 when it starts with this mark. */
 const BYTE_ORDER_MARK = '\uFEFF'
 
@@ -11,7 +13,8 @@ export type CsvCell = string | number | undefined
 function cellOf(cell: CsvCell): string {
   if (cell === undefined) return ''
   if (typeof cell === 'number') return String(cell)
-  const text = FORMULA.test(cell) ? `'${cell}` : cell
+  const start = FORMULA.test(cell) ? `'${cell}` : cell
+  const text = start.replace(INNER_FORMULA, "$1'")
   return /[",;\r\n\t]|^\s|\s$/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
