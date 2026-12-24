@@ -70,11 +70,16 @@ export type PerformanceStep = {
   readonly overdue: number
 }
 
-/** The step where the time goes: the longest typical wait or work. */
+/**
+ * The step where the time goes: the one with the longest wait or work in the
+ * middle of its passes. A step with few passes can be it, and then `ms` is
+ * absent: it seems so, and more passes will tell.
+ */
 export type PerformanceFinding = {
   readonly step: string
   readonly part: 'waiting' | 'working'
-  readonly ms: number
+  readonly passes: number
+  readonly ms?: number
   /** The typical time from sent to done, when this step is a part of it. */
   readonly ofMs?: number
 }
@@ -265,21 +270,26 @@ function findingOf(
   steps: readonly PerformanceStep[],
   totals: FlowPerformance['totals']
 ): PerformanceFinding | undefined {
-  let longest: PerformanceFinding | undefined
+  // Until one step has a typical time there is nothing to compare with.
+  if (steps.every((step) => step.form || step.time.medianMs === undefined)) return undefined
+  let longest: { step: PerformanceStep; part: 'waiting' | 'working'; ms: number } | undefined
   for (const step of steps) {
     if (step.form) continue
     for (const part of ['waiting', 'working'] as const) {
-      const ms = step[part].medianMs
-      if (ms === undefined || ms <= (longest?.ms ?? 0)) continue
-      longest = { step: step.key, part, ms }
+      const ms = step[part].medianMs ?? median(step[part].values ?? []) ?? 0
+      if (ms > (longest?.ms ?? 0)) longest = { step, part, ms }
     }
   }
-  const step = steps.find((entry) => entry.key === longest?.step)
-  const whole = totals.endToEnd.medianMs
-  if (longest === undefined || step === undefined) return undefined
+  if (longest === undefined) return undefined
+  const { step, part, ms } = longest
+  const finding = { step: step.key, part, passes: step.passes }
+  if (step.passes < FEWEST_FOR_TYPICAL) return finding
   // A step that most submissions skip is no part of the typical whole.
+  const whole = totals.endToEnd.medianMs
   const typical = step.submissions * 2 >= totals.finished
-  return whole !== undefined && typical && longest.ms <= whole
-    ? { ...longest, ofMs: whole }
-    : longest
+  return {
+    ...finding,
+    ms,
+    ...(whole !== undefined && typical && ms <= whole ? { ofMs: whole } : {}),
+  }
 }

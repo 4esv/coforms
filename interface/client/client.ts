@@ -1104,12 +1104,14 @@ export interface PerformanceStep {
 }
 
 /**
- * The step with the longest typical wait or work. Absent when no step has a typical time.
+ * The step with the longest wait or work in the middle of its passes. Absent when no step has a
+ * typical time to compare with.
  */
 export interface PerformanceFinding {
   readonly step: string
   readonly part: string
-  readonly ms: number
+  readonly passes: number
+  readonly ms?: number
   readonly ofMs?: number
 }
 

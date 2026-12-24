@@ -282,7 +282,8 @@ function commonCells(
 ): readonly Cell[] {
   const open = matchesFilter(row, 'waiting')
   return [
-    row.number,
+    // As it is printed. A bare 71E234 would turn into a power of ten in a spreadsheet.
+    `No. ${row.number}`,
     row.id,
     row.flow,
     version?.version,
@@ -311,7 +312,7 @@ function stepCells(stays: readonly Stay[], key: string): readonly Cell[] {
   const sum = (part: 'waitingMs' | 'workingMs'): Cell =>
     last === undefined ? undefined : hours(left.reduce((total, stay) => total + stay[part], 0))
   return [
-    left.length,
+    left.filter((stay) => stay.end !== 'closed').length,
     time(first.from),
     here[here.length - 1] === last ? time(last?.to) : undefined,
     sum('waitingMs'),
