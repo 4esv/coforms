@@ -19,6 +19,7 @@ import {
   type Step,
 } from '../../engine/run.js'
 import { definitionOf, instanceIn, resolverOf, STARTER, submitted } from '../group-step.js'
+import { after, definition as outcomes } from '../outcomes.js'
 
 /** A fixed Unix-millisecond time for the live run. The clock is injected (I6). */
 const NOW = 1_700_000_000_000
@@ -141,5 +142,16 @@ test('#293 a dry run asks the same deciders as the live run (I7, AS-7)', () => {
     const instance = instanceIn(live)
     expect(rehearsal.completions?.[0]?.deciders).toEqual(instance.rounds?.committee?.deciders)
     expect(rehearsal.completions?.[0]?.unroutable).toBe(instance.queue !== undefined)
+  }
+})
+
+test('S18 a dry run names the step that each live outcome leads to (I7, WF-2)', () => {
+  const now = { data: {}, actor: STARTER, resolve: resolverOf(['a']), now: 0 }
+  const routes = dryRun({ definition: outcomes, ...now }).outcomes ?? []
+  const lead = routes.filter((route) => route.step === 'lead')
+  expect(lead.map((route) => route.outcome)).toEqual(['approve', 'reject', 'escalate', 'revise'])
+  for (const { outcome, to, end } of lead) {
+    const instance = instanceIn(after(outcome))
+    expect([instance.currentStep, instance.result]).toEqual([to, end])
   }
 })
