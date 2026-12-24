@@ -787,7 +787,11 @@ function escalated(instance: ProjectedInstance, event: Event, log: Log): Project
   const added = recorded ?? assigneesAddedBy(step, labels, membership)
   const joined = { ...instance, assignees: mergeAssignees(instance.assignees, added) }
   const round = step === instance.currentStep ? currentRound(instance) : undefined
-  if (round === undefined) return joined
+  // A step that reached nobody now has somebody, so it leaves the queue (I10, AS-5).
+  const reached = added.some((entry) => entry.members.length > 0)
+  if (round === undefined) {
+    return step === instance.currentStep && reached ? { ...joined, queue: undefined } : joined
+  }
   // On a group step they join the deciders (AS-7, ADR 0017).
   const next = withDeciders(round, { add: added.flatMap((entry) => entry.members) })
   return withRound({ ...joined, queue: isShort(next) ? UNROUTABLE_QUEUE : undefined }, step, next)
