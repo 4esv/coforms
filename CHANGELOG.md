@@ -144,6 +144,7 @@ Someone who used 0.1.0 gets an interface made for a phone, where one press decid
 
 - An optional answer that a person took back no longer stops a submit: a null is no answer, so its form is not checked, and a required field still says that it is required (FM-4).
 - A person who has decided a step for several people is no longer one of those that the request waits for: the list and the inbox count the same work (AS-2, AS-7, VT-7).
+- The tracker no longer shows the requester what an approver wrote when they returned a step to another approver. The comment follows the rule of the notes, as the comment of a decision does; the requester still reads that the step went back, and the reason when it comes back to them (S14, VT-3, I8).
 - The history of a request says why a task was taken over. The event names its reason `why`, and the timeline did not read it (VT-5, AS-3, S10).
 - A read-only field of the request form keeps the value the server set on it through a submit, and a start or a draft edit cannot write it (FM-3, FM-6).
 - A `field:` target reads the values the submit or the completion records: a person named at a completion receives the next step, and a draft value of a later step picks nobody (AS-1, FM-3, FM-7).

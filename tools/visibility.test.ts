@@ -11,6 +11,9 @@ import type { TargetResolver } from '../engine/routing.js'
 import { startInstance, submitInstance } from '../engine/submission.js'
 import { CONNECTOR_CALLED, timeline } from '../engine/timeline.js'
 import { SENT_OUTCOME, undoAction } from '../engine/undo.js'
+import * as example from '../stories/example-flow.js'
+import * as findStatus from '../stories/S14-find-status/scenario.js'
+import { stepOperation } from './harness/scenario.js'
 
 // Issue #269, VT-2, VT-3, VT-4, WF-5, S12, S14, S16, A4, I4, I8: what the
 // instance read tells a page so the page decides nothing (A9). The view says
@@ -270,4 +273,27 @@ test('#269 VT-4 D1 a private draft answers its activity to a reader of the flow,
   const activity = draftActivity(instance, state.log)
   expect(activity).toEqual({ state: 'draft', starter: SAM, lastActivityAt: T0 + MINUTE })
   expect(JSON.stringify(activity)).not.toContain('private')
+})
+
+test('S14 VT-3 I8 the tracker says that a step went back, and why only to who may read the note', () => {
+  const { guiGolden, guiSeed, SEND_BACK_COMMENT } = findStatus
+  // Jordan returns the request from the registrar to the advisor; the note is theirs.
+  const state = guiGolden.steps.reduce(
+    (held, step, index) => apply(stepOperation(step, index), held),
+    guiSeed()
+  )
+  const instance = instanceOf(state.log, 'inst-1')
+  if (instance === undefined) throw new Error('S14: no instance')
+  const read = (actor: string) =>
+    readInstance(actor, instance, {
+      flow: example.SLUG,
+      definition: example.definitionV1,
+      log: state.log,
+      grants: example.grantsOfPerson(actor),
+    })?.tracker.find((step) => step.key === example.ADVISOR_STEP)
+  expect(read(example.OKAFOR)).toMatchObject({ state: 'sent-back', comment: SEND_BACK_COMMENT })
+  expect(read(example.JORDAN)).toMatchObject({ comment: SEND_BACK_COMMENT })
+  const own = read(example.SAM)
+  expect(own).toMatchObject({ state: 'sent-back' })
+  expect(own).not.toHaveProperty('comment')
 })
