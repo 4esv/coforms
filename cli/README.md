@@ -59,6 +59,7 @@ coforms instance undo <id>                                        # undo a withd
 coforms task list --available | --mine | --started
 coforms task claim <id>
 coforms task complete <id> --outcome approve [--data values.json] [--comment "Within policy"]
+coforms task complete <id> --outcome approve --set approval="signed:Ingrid Soto"  # sign a signature field (FM-8)
 coforms task complete <id> --outcome send_back --to request --comment "Attach your degree audit"
 coforms task takeover <id> --reason "Lee is out until 10/19"
 coforms task release <id> [--reason "..."]

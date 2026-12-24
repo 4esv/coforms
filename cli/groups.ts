@@ -32,6 +32,7 @@ import {
   writeCredential,
 } from './login.js'
 import { currentInstance, openSession, postIntent, type RemoteSession, serverOf } from './remote.js'
+import { valuesOf } from './set.js'
 
 // Issue #258, DX-3, I12, ADR 0010: the command groups that work against the
 // server. `login` and `logout` keep the credential; `flow` pushes, pulls,
@@ -61,7 +62,7 @@ const USAGE = {
   taskShow: 'task show <id>',
   taskClaim: 'task claim <id>',
   taskComplete:
-    'task complete <id> --outcome <outcome> [--data <file>] [--comment <text>] [--to <step>]',
+    'task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]',
   taskDecide: 'task decide <id> --outcome <outcome> [--comment <text>]',
   taskTakeover: 'task takeover <id> --reason <text>',
   taskRelease: 'task release <id> [--reason <text>]',
@@ -302,6 +303,15 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
       .filter((part) => part !== '')
       .join(', ')
     lines.push(`  ${step.key}: ${step.state}${detail === '' ? '' : ` (${detail})`}`)
+  }
+  for (const signature of view.signatures ?? []) {
+    const changed = signature.changed.map((field) => field.key).join(', ')
+    lines.push(
+      `  signed by ${signature.signer} at ${new Date(signature.at).toISOString()}: "${signature.statement}" (${signature.field}, ` +
+        (signature.state === 'valid'
+          ? 'valid)'
+          : `changed after signing${changed === '' ? '' : `: ${changed}`})`)
+    )
   }
   return lines.join('\n')
 }
@@ -545,7 +555,10 @@ export async function runTaskGroup(
       return 0
     }
     const dataFile = optionalFlag(args, '--data')
-    const values = dataFile === undefined ? {} : readValues(cwd, dataFile)
+    const values = {
+      ...(dataFile === undefined ? {} : readValues(cwd, dataFile)),
+      ...valuesOf(args.flags.get('--set') ?? [], view.fields),
+    }
     const asField = view.editable.includes('comment')
     const event = await postIntent(current, 'step.completed@1', {
       instanceId,
