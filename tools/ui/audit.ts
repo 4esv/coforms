@@ -15,6 +15,15 @@ export function auditScreen(page: Page, origin: string) {
     },
     search: (text: string) =>
       page.getByRole('searchbox', { name: 'Search action, person or object' }).fill(text),
+    /** Every row that shows is about this request: the search is done. */
+    only: async (number: string) => {
+      await table
+        .locator('[data-row]')
+        .filter({ hasNotText: number })
+        .first()
+        .waitFor({ state: 'detached', timeout: SHOWS })
+      await table.locator('[data-open-entry]').first().waitFor({ timeout: SHOWS })
+    },
     rows: table.locator('[data-open-entry]'),
     /** What the actions of the rows say, the newest first. */
     actions: async () =>

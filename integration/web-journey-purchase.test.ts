@@ -326,9 +326,10 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       eric,
       'finds the story in the audit log',
       () => log.search(number),
-      () => log.rows.filter({ hasText: 'Submitted a request' }).nth(1).waitFor()
+      () => log.only(number)
     )
     const story = (await log.actions()).join('\n')
+    expect(story.match(/Submitted a request/g)).toHaveLength(2)
     expect(story).toMatch(/Returned/)
     await act(
       eric,
