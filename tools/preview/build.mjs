@@ -130,6 +130,9 @@ const page = {
     if (/^\.\/(static|sql)\.js$/.test(id) && importer?.startsWith(join(root, 'server'))) {
       return shim('node.ts')
     }
+    if (id === './egress.js' && importer?.startsWith(join(root, 'server'))) {
+      return shim('egress.ts')
+    }
     if (id.startsWith('/app/') || id.startsWith('/client/')) {
       return join(root, 'interface', id.replace(/\.js$/, '.ts'))
     }
