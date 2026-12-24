@@ -227,6 +227,14 @@ export function complete(
       reason: `step ${step}: ${actor} lacks step.outcome:${outcome} (AC-4)`,
     }
   }
+  const listed = context.definition.steps.find((candidate) => candidate.key === step)?.outcomes
+  if (listed !== undefined && !listed.includes(outcome)) {
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: ${outcome} is not an outcome of the step (WF-2)`,
+    }
+  }
   const said = comment?.trim() ?? ''
   const unexplained = commentRefusal(context.definition, step, outcome, said)
   if (unexplained !== undefined) return { accepted: false, instance, reason: unexplained }
