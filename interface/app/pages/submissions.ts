@@ -27,24 +27,32 @@ import {
   filtersOf,
   hrefOf,
   isNarrowed,
+  isOwnView,
   isWaiting,
+  readViews,
+  type SavedView,
   stateChips,
   stepName,
   totalsOf,
+  viewName,
   waitsOn,
+  withView,
 } from '../submissions.js'
 import {
   avatar,
   avatarStack,
   button,
+  dialog,
   duration,
   empty,
+  field,
   h,
   icon,
   linkButton,
   ply,
   serial,
   tabs,
+  toast,
 } from '../ui.js'
 
 /** The part of the shell's page context that this page needs. */
@@ -57,6 +65,7 @@ export interface SubmissionsContext {
   readonly signal: AbortSignal
   readonly title: (text: string) => void
   readonly watch: (scope: Scope, onChanged?: () => void) => unknown
+  readonly can: (scope: string, slug?: string) => boolean
 }
 
 const PAGE = 50
@@ -89,7 +98,8 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
   const status = h('p', { class: 'muted small', role: 'status' })
   const notice = h('div', null)
   const heading = h('h1', null, 'Submissions')
-  const views = h('div', null)
+  const views = h('div', { class: 'sub-views' })
+  const saved = h('nav', { class: 'sub-chips sub-saved', aria: { label: 'Saved views' } })
 
   const choose = (next: Filters): void => {
     filters = next
@@ -138,6 +148,87 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     navigate(hrefOf(flow.value === '' ? rest : { ...rest, flow: flow.value }))
   })
 
+  /** The views this person saved in this browser, and the way to save or forget the one on show. */
+  const paintViews = (formTitle?: string): void => {
+    const here = hrefOf(filters)
+    const kept = readSaved(ctx.actor)
+    const keep = (next: readonly SavedView[]): void => {
+      const stored = writeSaved(ctx.actor, next)
+      if (!stored)
+        toast('This browser keeps no views. The address of the page still holds this one.')
+      paintViews(formTitle)
+    }
+    const current = kept.find((view) => view.href === here)
+    saved.hidden = kept.length === 0 && !isOwnView(filters)
+    saved.replaceChildren(
+      ...kept.map((view) =>
+        h(
+          'a',
+          {
+            class: 'sub-chip',
+            href: view.href,
+            aria: { current: view === current ? 'true' : undefined },
+            dataset: { subSaved: view.name },
+          },
+          view.name
+        )
+      ),
+      ...(current !== undefined
+        ? [
+            button({
+              label: 'Forget this view',
+              kind: 'quiet',
+              dataset: { subForget: '' },
+              onClick: () => {
+                keep(kept.filter((view) => view !== current))
+                toast(`Forgot ${current.name}`, {
+                  action: {
+                    label: 'Undo',
+                    run: () => keep(withView(readSaved(ctx.actor), current)),
+                  },
+                })
+              },
+            }),
+          ]
+        : isOwnView(filters)
+          ? [
+              button({
+                label: 'Save this view',
+                kind: 'quiet',
+                dataset: { subSave: '' },
+                onClick: () => {
+                  const name = h('input', {
+                    type: 'text',
+                    value: viewName(filters, formTitle),
+                    dataset: { subViewName: '' },
+                  })
+                  void dialog({
+                    title: 'Save this view',
+                    body: field({
+                      label: 'Name',
+                      control: name,
+                      hint: 'It shows above the list, for you, in this browser.',
+                    }),
+                    actions: [
+                      { label: 'Cancel', kind: 'quiet' },
+                      {
+                        label: 'Save',
+                        kind: 'primary',
+                        value: 'save',
+                        check: () => name.value.trim() !== '',
+                      },
+                    ],
+                  }).then((answer) => {
+                    if (answer !== 'save') return
+                    keep(withView(readSaved(ctx.actor), { name: name.value.trim(), href: here }))
+                  })
+                },
+              }),
+            ]
+          : [])
+    )
+  }
+
   const paintHead = (): void => {
     const known = new Map(flows.map((entry) => [entry.slug, entry.title ?? entry.slug]))
     for (const item of data?.items ?? []) {
@@ -156,6 +247,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     heading.textContent = title ?? 'Submissions'
     ctx.title(filters.flow === undefined ? 'Submissions' : `${title} submissions`)
     views.replaceChildren(...(filters.flow === undefined ? [] : [viewTabs(filters.flow, 'list')]))
+    paintViews(known.get(filters.flow ?? ''))
     if (data === undefined) return
     chips.replaceChildren(
       ...stateChips(data.counts, filters.state).map((chip) => {
@@ -206,7 +298,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
     keepFocus(rows, () =>
       rows.replaceChildren(
         ...(data?.items ?? []).map((item) =>
-          h('li', null, listRow(item, ctx.actor, now, filters.flow !== undefined))
+          h('li', null, listRow(item, ctx, now, filters.flow !== undefined))
         )
       )
     )
@@ -219,6 +311,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
         ? [nothing(filters, data, choose, search)]
         : [
             status,
+            h('p', { class: 'sub-keys muted small' }, 'j and k move, Enter opens, / finds'),
             ...(items.length < total
               ? [
                   button({
@@ -282,6 +375,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
   const body = h(
     'div',
     { class: 'sub-body' },
+    saved,
     chips,
     h(
       'form',
@@ -300,6 +394,7 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
   rows.append(...skeleton(6))
 
   follow(ctx, first.flow, () => void load().catch(() => undefined), paint)
+  moveByKeys(ctx, rows, () => search.focus())
   await Promise.all([
     load(),
     listFlows()
@@ -312,15 +407,24 @@ async function list(ctx: SubmissionsContext, first: Filters): Promise<void> {
   ])
 }
 
-/** One submission as a line: one on a wide screen, two on a phone. */
+/** One submission as a line: one on a wide screen, three short ones on a phone. */
 function listRow(
   item: Submission,
-  actor: string,
+  ctx: SubmissionsContext,
   now: number,
   oneFlow: boolean
 ): HTMLAnchorElement {
   const due = isWaiting(item) ? dueOf(item, now) : undefined
-  const waits = waitsOn(item, actor)
+  const waits = waitsOn(item, ctx.actor, ctx.can('task.reassign', item.flowSlug))
+  const back =
+    item.revisions === 0
+      ? undefined
+      : item.revisions === 1
+        ? 'sent back once'
+        : `sent back ${item.revisions} times`
+  const from = [oneFlow ? undefined : item.starter.displayName, back].filter(
+    (part) => part !== undefined
+  )
   return h(
     'a',
     {
@@ -329,19 +433,8 @@ function listRow(
       dataset: { submission: item.id, state: item.state },
     },
     serial(item.id),
-    h(
-      'span',
-      { class: 'sub-what' },
-      h('span', { class: 'sub-title' }, oneFlow ? item.starter.displayName : titleOf(item)),
-      oneFlow ? null : h('span', { class: 'sub-from' }, item.starter.displayName),
-      item.revisions === 0
-        ? null
-        : h(
-            'span',
-            { class: 'sub-from' },
-            item.revisions === 1 ? 'sent back once' : `sent back ${item.revisions} times`
-          )
-    ),
+    h('span', { class: 'sub-title' }, oneFlow ? item.starter.displayName : titleOf(item)),
+    h('span', { class: 'sub-from' }, from.join(', ')),
     h(
       'span',
       { class: 'sub-where' },
@@ -446,7 +539,10 @@ async function board(ctx: SubmissionsContext, slug: string): Promise<void> {
       ...totalsOf(read).map((entry) =>
         h(
           'span',
-          { class: entry.late === true ? 'sub-bad' : undefined },
+          {
+            class:
+              entry.late === true ? 'sub-bad' : entry.extra === true ? 'board-extra' : undefined,
+          },
           h('b', null, entry.value),
           ` ${entry.label}`
         )
@@ -494,7 +590,7 @@ async function board(ctx: SubmissionsContext, slug: string): Promise<void> {
         ]),
         ...(step.overdue === 0 ? [] : [h('span', { class: 'sub-bad' }, `${step.overdue} overdue`)])
       )
-      fill(column, here, ctx.actor, now, 'Nothing waits here')
+      fill(column, here, ctx, now, 'Nothing waits here')
       const rest = step.waiting - here.length
       column.foot.replaceChildren(
         ...(rest <= 0
@@ -524,7 +620,7 @@ async function board(ctx: SubmissionsContext, slug: string): Promise<void> {
             ),
           ])
     )
-    fill(last, done.items, ctx.actor, now, 'Nothing is done yet')
+    fill(last, done.items, ctx, now, 'Nothing is done yet')
     last.foot.replaceChildren(
       ...(done.total <= done.items.length
         ? []
@@ -605,6 +701,7 @@ async function board(ctx: SubmissionsContext, slug: string): Promise<void> {
   )
   columns.setAttribute('aria-busy', 'true')
   follow(ctx, slug, () => void load().catch(() => undefined), paint)
+  moveByKeys(ctx, columns)
   await load()
   columns.removeAttribute('aria-busy')
 }
@@ -646,7 +743,7 @@ function facts(lines: readonly (string | undefined)[]): readonly HTMLElement[] {
 function fill(
   column: Column,
   items: readonly Submission[],
-  actor: string,
+  ctx: SubmissionsContext,
   now: number,
   none: string
 ): void {
@@ -654,13 +751,13 @@ function fill(
     column.cards.replaceChildren(
       ...(items.length === 0
         ? [h('li', { class: 'board-none' }, none)]
-        : items.map((item) => h('li', null, card(item, actor, now))))
+        : items.map((item) => h('li', null, card(item, ctx, now))))
     )
   )
 }
 
 /** One submission on the board. The column already says the step. */
-function card(item: Submission, actor: string, now: number): HTMLAnchorElement {
+function card(item: Submission, ctx: SubmissionsContext, now: number): HTMLAnchorElement {
   const due = isWaiting(item) ? dueOf(item, now) : undefined
   return h(
     'a',
@@ -677,7 +774,7 @@ function card(item: Submission, actor: string, now: number): HTMLAnchorElement {
           'span',
           { class: `board-waits${item.unroutable ? ' sub-bad' : ''}` },
           people(item),
-          h('span', null, waitsOn(item, actor))
+          h('span', null, waitsOn(item, ctx.actor, ctx.can('task.reassign', item.flowSlug)))
         )
       : null,
     item.dueAt === undefined || due === undefined
@@ -762,6 +859,54 @@ function keepFocus(host: HTMLElement, fillAgain: () => void): void {
   for (const link of host.querySelectorAll<HTMLElement>('[data-submission]')) {
     if (link.dataset.submission === id) link.focus({ preventScroll: true })
   }
+}
+
+/** Where one person's saved views are. A demo browser holds several people. */
+const viewsKey = (actor: string): string => `coforms.views.${actor}`
+
+function readSaved(actor: string): readonly SavedView[] {
+  try {
+    return readViews(localStorage.getItem(viewsKey(actor)))
+  } catch {
+    // A browser that keeps nothing has no saved views.
+    return []
+  }
+}
+
+function writeSaved(actor: string, views: readonly SavedView[]): boolean {
+  try {
+    localStorage.setItem(viewsKey(actor), JSON.stringify(views))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** j and k move between the submissions, Enter opens the link that has the focus, / finds. */
+function moveByKeys(ctx: SubmissionsContext, host: HTMLElement, find?: () => void): void {
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return
+      const from = event.target instanceof HTMLElement ? event.target : undefined
+      if (from?.closest('input, select, textarea, dialog, [role="menu"]') != null) return
+      if (event.key === '/' && find !== undefined) {
+        event.preventDefault()
+        find()
+        return
+      }
+      const step = event.key === 'j' ? 1 : event.key === 'k' ? -1 : 0
+      if (step === 0) return
+      const links = [...host.querySelectorAll<HTMLElement>('a[data-submission]')]
+      const at = links.findIndex((link) => link === document.activeElement)
+      const next = links[at === -1 ? (step === 1 ? 0 : links.length - 1) : at + step]
+      if (next === undefined) return
+      event.preventDefault()
+      next.focus()
+      next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    },
+    { signal: ctx.signal }
+  )
 }
 
 /** Run reads so that only the newest one paints, and none after the reader left. */

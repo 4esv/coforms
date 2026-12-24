@@ -6,10 +6,14 @@ import {
   dueOf,
   filtersOf,
   hrefOf,
+  isOwnView,
+  readViews,
   stateChips,
   stepName,
   totalsOf,
+  viewName,
   waitsOn,
+  withView,
 } from './submissions.js'
 
 // Issue #292, VT-7, A4: what the submissions page says.
@@ -58,8 +62,11 @@ test('#292 a row says who it waits on, and says "you" to the reader', () => {
   expect(waitsOn(item({ assignees: [ana], assigneeCount: 1 }), 'sam')).toBe('For Ana Ruiz')
   expect(waitsOn(item({ state: 'in-progress', holder: ana }), 'sam')).toBe('Open with Ana Ruiz')
   expect(waitsOn(item({ state: 'in-progress', holder: ana }), 'ana')).toBe('Open with you')
-  expect(waitsOn(item({ assignees: [], assigneeCount: 0, unroutable: true }), 'sam')).toBe(
-    'Nobody can act on it'
+  const lost = item({ assignees: [], assigneeCount: 0, unroutable: true })
+  expect(waitsOn(lost, 'sam')).toBe('Reaches nobody: its owner was told')
+  expect(waitsOn(lost, 'sam', true)).toBe('Reaches nobody: choose someone')
+  expect(waitsOn(item({ unroutable: true }), 'sam', true)).toBe(
+    'Too few people to decide: choose someone'
   )
   expect(waitsOn(item({ state: 'done' }), 'sam')).toBe('')
 })
@@ -128,4 +135,21 @@ test('#292 the board names the step that holds the flow up in words', () => {
     '1 done in the last 7 days',
     '3 days from sent to done, typically',
   ])
+})
+
+test('#292 a saved view is a name and the URL of its filters', () => {
+  const late = filtersOf(new URLSearchParams('submissions=1&state=overdue&who=holder'))
+  expect(isOwnView(filtersOf(new URLSearchParams('submissions=1')))).toBe(false)
+  expect(isOwnView(late)).toBe(true)
+  expect(viewName(late)).toBe('Overdue, open with me')
+  const view = { name: 'Late', href: hrefOf(late) }
+  const views = withView([], view)
+  expect(readViews(JSON.stringify(views))).toEqual([view])
+  expect(withView(views, { ...view, name: 'My late ones' })).toEqual([
+    { ...view, name: 'My late ones' },
+  ])
+  expect(readViews('not json')).toEqual([])
+  expect(readViews(JSON.stringify([{ name: 'x', href: 'https://example.org' }, 3, null]))).toEqual(
+    []
+  )
 })

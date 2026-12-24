@@ -2166,13 +2166,14 @@ form.sub-tools {
 .sub-row {
   display: grid;
   grid-template-areas:
-    "number what age"
+    "title title title"
+    "number from age"
     "where waits due";
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 10px;
+  gap: 3px 10px;
   min-height: 64px;
-  padding: 9px 4px;
+  padding: 11px 4px;
   color: var(--ink);
   text-decoration: none;
   border-bottom: 1px solid var(--line);
@@ -2184,10 +2185,6 @@ a.sub-row:hover {
 
 .sub-row > .serial {
   grid-area: number;
-}
-
-.sub-what {
-  grid-area: what;
 }
 
 .sub-where {
@@ -2205,8 +2202,7 @@ a.sub-row:hover {
   font-size: var(--small);
 }
 
-.sub-what,
-.sub-waits > span:last-child,
+.sub-from,
 .sub-step {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2214,11 +2210,13 @@ a.sub-row:hover {
 }
 
 .sub-title {
+  grid-area: title;
   font-weight: 600;
 }
 
 .sub-from {
-  margin-left: 8px;
+  grid-area: from;
+  font-size: var(--small);
   color: var(--muted);
 }
 
@@ -2255,13 +2253,17 @@ a.sub-row:hover {
 
 @container (min-width: 700px) {
   .sub-row {
-    grid-template-areas: "number what where waits age due";
+    grid-template-areas: "number title from where waits age due";
     grid-template-columns:
-      88px minmax(0, 1.3fr) minmax(110px, 0.9fr) minmax(0, 1.2fr)
-      minmax(72px, auto) 116px;
-    gap: 12px;
+      104px minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(120px, 0.9fr)
+      minmax(0, 1.5fr) 88px 116px;
+    gap: 16px;
     min-height: 48px;
     padding-block: 6px;
+  }
+
+  .sub-from {
+    font-size: inherit;
   }
 
   .sub-step {
@@ -2330,14 +2332,19 @@ a.sub-row:hover {
   border-style: dotted;
 }
 
+/* A skipped sheet keeps its place as a line through the middle. */
 .route i[data-state="skipped"] {
-  height: 3px;
+  height: 0;
+  margin-bottom: 6px;
+  background: none;
+  border-width: 0 0 1px;
+  border-color: var(--line-strong);
 }
 
 .board-totals {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 20px;
+  gap: 2px 16px;
 }
 
 .board-totals b {
@@ -2356,6 +2363,7 @@ a.sub-row:hover {
   padding-bottom: 12px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: 1px;
 }
 
 .board > .empty {
@@ -2377,7 +2385,6 @@ a.sub-row:hover {
   grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 0 8px;
-  min-height: 74px;
   padding: 9px 12px;
   background: var(--ply, var(--panel));
   border-bottom: 1px solid var(--edge, var(--line-strong));
@@ -2474,6 +2481,47 @@ a.sub-row:hover {
   display: flex;
   align-items: center;
   min-height: 44px;
+}
+
+/* On a phone the first card stands high: one line of numbers, one of the holdup. */
+@media (max-width: 699px) {
+  .sub-keys,
+  .board-extra {
+    display: none;
+  }
+
+  .page:has(> .sub-body > .board) {
+    gap: 4px;
+  }
+
+  .page > .sub-body:has(> .board) {
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .board-totals,
+  .board-held {
+    font-size: var(--small);
+  }
+
+  .board {
+    margin-inline: calc(-1 * var(--gutter, 16px));
+    padding-inline: var(--gutter, 16px);
+    scroll-padding-inline: var(--gutter, 16px);
+    scroll-snap-type: x mandatory;
+  }
+
+  .board-column {
+    scroll-snap-stop: always;
+  }
+
+  .board-top {
+    padding-block: 6px;
+  }
+
+  .board-number {
+    font-size: 18px;
+  }
 }
 
 @media (min-width: 900px) {
