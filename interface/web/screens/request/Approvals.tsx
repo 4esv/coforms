@@ -1,15 +1,18 @@
 // The steps of a request: who acted, what came of it, whose turn it is and
 // what is left (VT-2). The tracker of the engine decides every state.
 
+import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
 import type { InstanceView, TimelineEntry, TrackerStep } from '../../../client/client.js'
 import type { PublishedForm } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
+import { skipSentence } from '../../lib/conditions.js'
 import { usePeople } from '../../lib/session.js'
-import { conditionWords, humanize, outcomePast, refuses, returns } from '../../lib/words.js'
+import { count, humanize, outcomePast, refuses, returns } from '../../lib/words.js'
 import { Due, Person, When } from '../../ui/status.js'
+import { actsOf } from './acts.js'
 import css from './request.module.css'
 
 type Look = 'done' | 'refused' | 'returned' | 'current' | 'skipped' | 'later'
@@ -41,146 +44,177 @@ export function Approvals(props: {
   const { nameOf } = usePeople()
   const fields = new Map((props.form?.fields ?? []).map((field) => [field.key, field] as const))
   const first = view.tracker[0]?.key
-  const acts = new Map<string, TimelineEntry>()
-  for (const entry of props.timeline ?? []) {
-    if (entry.step === undefined || entry.undone === true) continue
-    if (entry.type === 'step.completed@1' || entry.type === 'step.decided@1')
-      acts.set(entry.step, entry)
-    if (entry.type === 'step.sent-back@1') acts.delete(entry.step)
+  const acts = actsOf(props.timeline)
+  const [unfolded, setUnfolded] = useState(false)
+  // Steps that were not needed and stand next to each other are one line until somebody asks.
+  const runs: (readonly TrackerStep[])[] = []
+  for (const step of view.tracker) {
+    const last = runs.at(-1)
+    if (step.state === 'skipped' && last?.[0]?.state === 'skipped')
+      runs[runs.length - 1] = [...last, step]
+    else runs.push([step])
   }
   return (
     <ol className={css.steps} data-tracker="">
-      {view.tracker.map((tracked) => {
-        const act =
-          tracked.state === 'completed' && groupOf(tracked) === undefined
-            ? acts.get(tracked.key)
-            : undefined
-        const outcomeOf = tracked.outcome ?? act?.outcome
-        const holder = tracked.holder ?? act?.actor
-        const step: TrackerStep = {
-          ...tracked,
-          ...(outcomeOf === undefined ? {} : { outcome: outcomeOf }),
-          ...(holder === undefined ? {} : { holder }),
-        }
-        const look = lookOf(step, view)
-        const group = groupOf(step)
-        const outcome =
-          look === 'skipped'
-            ? 'Skipped'
-            : look === 'current'
-              ? group === undefined
-                ? view.status.queue !== undefined
-                  ? 'No assignee'
-                  : step.holder === undefined
-                    ? 'Waiting'
-                    : 'In review'
-                : `${group.approvals} of ${group.required} approved`
-              : look === 'later'
-                ? ''
-                : step.outcome === undefined
-                  ? step.key === first
-                    ? 'Submitted'
-                    : 'Completed'
-                  : step.key === first && step.outcome === 'submit'
-                    ? 'Submitted'
-                    : humanize(step.outcome) === humanize(step.key)
-                      ? 'Completed'
-                      : outcomePast(step.outcome)
-        const waits =
-          look === 'current' && step.holder === undefined && group === undefined
-            ? (row?.assignees ?? [])
-            : []
-        return (
-          <li key={step.key} data-look={look} data-step={step.key} data-state={step.state}>
-            <span className={css.stepMark} aria-hidden="true">
-              {MARK[look] === undefined ? null : (
-                <Icon icon={MARK[look] as 'check'} size="xsm" color="inherit" />
-              )}
-            </span>
-            <div className={css.stepBody}>
+      {runs.map((run) => {
+        if (run.length > 1 && !unfolded) {
+          return (
+            <li key={run[0]?.key} data-look="skipped" data-skipped={run.length}>
+              <span className={css.stepMark} aria-hidden="true" />
               <div className={css.stepHead}>
-                <strong>{humanize(step.key)}</strong>
-                {outcome === '' ? null : <span className={css.quiet}>{outcome}</span>}
+                <span className={css.quiet} title={run.map((one) => humanize(one.key)).join(', ')}>
+                  {`${count(run.length, 'step')} skipped`}
+                </span>
+                <Button
+                  label="Show"
+                  aria-label={`Show the ${run.length} skipped steps`}
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setUnfolded(true)}
+                />
               </div>
-              {look === 'later' || look === 'skipped' ? null : (
-                <div className={css.stepFacts}>
-                  {step.holder === undefined ? null : (
-                    <Person id={step.holder} name={nameOf(step.holder, view.names)} />
-                  )}
-                  {look === 'current' ? (
-                    step.dueAt === undefined ? null : (
-                      <span className={css.quiet}>
-                        Due <Due inline at={step.dueAt} />
-                      </span>
-                    )
-                  ) : (
-                    <span className={css.quiet}>
-                      <When at={step.lastActivityAt} />
-                    </span>
-                  )}
-                </div>
-              )}
-              {waits.length === 0 ? null : (
-                <div className={css.stepFacts}>
-                  <span className={css.quiet}>Not claimed. Can act:</span>
-                  {waits.slice(0, 3).map((person) => (
-                    <Person key={person.id} id={person.id} name={person.displayName} />
-                  ))}
-                  {(row?.assigneeCount ?? 0) > 3 ? (
-                    <span className={css.quiet}>{`+${(row?.assigneeCount ?? 0) - 3}`}</span>
-                  ) : null}
-                </div>
-              )}
-              {compact || group === undefined ? null : (
-                <ul className={css.deciders}>
-                  {group.decisions.map((decision) => (
-                    <li key={decision.actor}>
-                      <Person id={decision.actor} name={nameOf(decision.actor, view.names)} />
-                      <span
-                        className={css.verdict}
-                        data-tone={refuses(decision.outcome) ? 'error' : undefined}
-                      >
-                        {outcomePast(decision.outcome)}
-                      </span>
-                      {decision.comment === undefined ? null : (
-                        <blockquote>{decision.comment}</blockquote>
-                      )}
-                    </li>
-                  ))}
-                  {look !== 'current'
-                    ? null
-                    : group.pending.map((id) => (
-                        <li key={id}>
-                          <Person id={id} name={nameOf(id, view.names)} />
-                          <span className={css.quiet}>Waiting</span>
-                        </li>
-                      ))}
-                </ul>
-              )}
-              {compact || step.comment === undefined || group !== undefined ? null : (
-                <blockquote>{step.comment}</blockquote>
-              )}
-              {look === 'skipped' && step.condition !== undefined && !compact ? (
-                <p className={css.quiet}>{conditionWords(step.condition, fields)}</p>
-              ) : null}
-              {look !== 'current' || compact ? null : (
-                <>
-                  {step.reminderSentAt === undefined ? null : (
-                    <p className={css.quiet}>
-                      Reminder sent <When at={step.reminderSentAt} />
-                    </p>
-                  )}
-                  {step.escalatedAt === undefined ? null : (
-                    <p className={css.quiet}>
-                      Escalated <When at={step.escalatedAt} />
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          </li>
-        )
+            </li>
+          )
+        }
+        return run.map(stepRow)
       })}
     </ol>
   )
+
+  function stepRow(tracked: TrackerStep): ReactNode {
+    const act = tracked.state === 'completed' ? acts.get(tracked.key) : undefined
+    const outcomeOf = tracked.outcome ?? act?.outcome
+    const holder = groupOf(tracked) === undefined ? (tracked.holder ?? act?.actor) : undefined
+    const step: TrackerStep = {
+      ...tracked,
+      ...(outcomeOf === undefined ? {} : { outcome: outcomeOf }),
+      ...(holder === undefined ? {} : { holder }),
+    }
+    const look = lookOf(step, view)
+    const words = step.comment ?? act?.comment
+    const group = groupOf(step)
+    const outcome =
+      look === 'skipped'
+        ? 'Skipped'
+        : look === 'current'
+          ? group === undefined
+            ? view.status.queue !== undefined
+              ? 'No assignee'
+              : step.holder === undefined
+                ? 'Waiting'
+                : 'In review'
+            : `${group.approvals} of ${group.required} approved`
+          : look === 'later'
+            ? ''
+            : step.outcome === undefined
+              ? step.key === first
+                ? 'Submitted'
+                : 'Completed'
+              : step.key === first && step.outcome === 'submit'
+                ? 'Submitted'
+                : humanize(step.outcome) === humanize(step.key)
+                  ? 'Completed'
+                  : outcomePast(step.outcome)
+    const waits =
+      look === 'current' && step.holder === undefined && group === undefined
+        ? (row?.assignees ?? [])
+        : []
+    return (
+      <li key={step.key} data-look={look} data-step={step.key} data-state={step.state}>
+        <span className={css.stepMark} aria-hidden="true">
+          {MARK[look] === undefined ? null : (
+            <Icon icon={MARK[look] as 'check'} size="xsm" color="inherit" />
+          )}
+        </span>
+        <div className={css.stepBody}>
+          <div className={css.stepHead}>
+            <strong>{humanize(step.key)}</strong>
+            {outcome === '' ? null : <span className={css.quiet}>{outcome}</span>}
+          </div>
+          {look === 'later' || look === 'skipped' ? null : (
+            <div className={css.stepFacts}>
+              {step.holder === undefined ? null : (
+                <Person id={step.holder} name={nameOf(step.holder, view.names)} />
+              )}
+              {look === 'current' ? (
+                step.dueAt === undefined ? null : (
+                  <span className={css.quiet}>
+                    Due <Due inline at={step.dueAt} />
+                  </span>
+                )
+              ) : (
+                <span className={css.quiet}>
+                  <When at={step.lastActivityAt} />
+                </span>
+              )}
+            </div>
+          )}
+          {waits.length === 0 ? null : (
+            <div className={css.stepFacts}>
+              <span className={css.waits}>Can act</span>
+              {waits.slice(0, 3).map((person) => (
+                <Person key={person.id} id={person.id} name={person.displayName} />
+              ))}
+              {(row?.assigneeCount ?? 0) > 3 ? (
+                <span className={css.quiet}>{`+${(row?.assigneeCount ?? 0) - 3}`}</span>
+              ) : null}
+            </div>
+          )}
+          {compact || group === undefined ? null : (
+            <ul className={css.deciders}>
+              {group.decisions.map((decision) => (
+                <li key={decision.actor}>
+                  <Person id={decision.actor} name={nameOf(decision.actor, view.names)} />
+                  <span className={css.verdictAt}>
+                    <span
+                      className={css.verdict}
+                      data-tone={refuses(decision.outcome) ? 'error' : undefined}
+                    >
+                      {outcomePast(decision.outcome)}
+                    </span>
+                    {decision.at === undefined ? null : (
+                      <span className={css.quiet}>
+                        <When at={decision.at} />
+                      </span>
+                    )}
+                  </span>
+                  {decision.comment === undefined ? null : (
+                    <blockquote>{decision.comment}</blockquote>
+                  )}
+                </li>
+              ))}
+              {look !== 'current'
+                ? null
+                : group.pending.map((id) => (
+                    <li key={id}>
+                      <Person id={id} name={nameOf(id, view.names)} />
+                      <span className={css.quiet}>Waiting</span>
+                    </li>
+                  ))}
+            </ul>
+          )}
+          {compact || words === undefined || group !== undefined ? null : (
+            <blockquote>{words}</blockquote>
+          )}
+          {look === 'skipped' && step.condition !== undefined && !compact ? (
+            <p className={css.quiet}>{skipSentence(step.condition, fields)}</p>
+          ) : null}
+          {look !== 'current' || compact ? null : (
+            <>
+              {step.reminderSentAt === undefined ? null : (
+                <p className={css.quiet}>
+                  Reminder sent <When at={step.reminderSentAt} />
+                </p>
+              )}
+              {step.escalatedAt === undefined ? null : (
+                <p className={css.quiet}>
+                  Escalated <When at={step.escalatedAt} />
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </li>
+    )
+  }
 }
