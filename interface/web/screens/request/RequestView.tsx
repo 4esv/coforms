@@ -294,7 +294,15 @@ function Loaded(
     else setDone(result)
   }
 
-  const body = (
+  // Without the form the answers stand in another order and under no step, and
+  // they would move while the reader aims at one.
+  const settled = useRef(false)
+  if (!reads.formLoading) settled.current = true
+  const body = !settled.current ? (
+    <div className={css.loading} aria-busy="true">
+      <TextSkeleton lines={9} />
+    </div>
+  ) : (
     <FormAnswers
       view={view}
       answers={answers}

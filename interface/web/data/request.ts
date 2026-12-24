@@ -84,6 +84,8 @@ export interface RequestReads {
   /** The row is on its way, so whom the step names is not known yet. */
   readonly rowLoading: boolean
   readonly form: PublishedForm | undefined
+  /** The form is on its way, so the steps and the order of the answers are not known yet. */
+  readonly formLoading: boolean
   readonly timeline: Query<readonly TimelineEntry[]>
   readonly mail: Query<readonly MailRow[]>
   readonly comments: Query<Conversation>
@@ -125,11 +127,14 @@ export function useRequest(id: string): RequestReads {
   const comments = useQuery(known ? ['request', id, 'comments'] : null, () =>
     readComments(instanceId ?? id)
   )
+  const rowLoading = row.data === undefined && row.problem === undefined
   return {
     view,
     row: (row.data ?? undefined) as RequestRow | undefined,
-    rowLoading: row.data === undefined && row.problem === undefined,
+    rowLoading,
     form: form.data,
+    formLoading:
+      rowLoading || (slug !== undefined && form.data === undefined && form.problem === undefined),
     timeline,
     mail,
     comments,

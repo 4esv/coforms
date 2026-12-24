@@ -24,9 +24,9 @@ export function Preview(props: {
   readonly onClose: () => void
 }): ReactNode {
   const { row } = props
-  const { view, form, timeline } = useRequest(row.id)
+  const { view, form, formLoading, timeline } = useRequest(row.id)
   const answers =
-    view.data === undefined
+    view.data === undefined || formLoading
       ? []
       : answersOf(view.data, form)
           .filter((answer) => (answer.value ?? '') !== '')
