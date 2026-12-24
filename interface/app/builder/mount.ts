@@ -166,6 +166,7 @@ export async function mountBuilder(options: BuilderOptions): Promise<BuilderHand
     message: '',
     published: '',
     starterMessage: '',
+    starterText: '',
     mode: 'offline',
     people: [],
     recent: new Map(),
