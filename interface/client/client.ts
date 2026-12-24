@@ -582,6 +582,25 @@ export interface Session {
   readonly grants: readonly Grant[]
   readonly expiresAt: number
   readonly csrfToken: string
+  readonly demo?: boolean
+  readonly people?: readonly DemoPerson[]
+}
+
+/**
+ * One person of the demo directory (ID-7, ADR 0016).
+ */
+export interface DemoPerson {
+  readonly id: ActorId
+  readonly displayName: string
+  readonly title?: string
+}
+
+/**
+ * The demo person to become (ID-7, ADR 0016).
+ */
+export interface DemoSignIn {
+  readonly principal: string
+  readonly key?: string
 }
 
 /**
@@ -596,6 +615,7 @@ export interface DirectoryUser {
   readonly email: string
   readonly status: string
   readonly groups: readonly ActorId[]
+  readonly title?: string
   readonly managerId?: ActorId
 }
 
@@ -1092,6 +1112,17 @@ export function authCallbackUrl(code: string, state: string): string {
   return `${configured().baseUrl}/api/v1/auth/callback${search}`
 }
 
+export async function chooseDemoPerson(demoSignIn: DemoSignIn): Promise<Session> {
+  const url = `${configured().baseUrl}/api/v1/auth/demo`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(demoSignIn),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Session
+}
+
 export async function createFlow(createFlow: CreateFlow): Promise<DraftFlow> {
   const url = `${configured().baseUrl}/api/v1/flows`
   const response = await fetch(url, {
@@ -1236,9 +1267,10 @@ export async function listUsers(): Promise<readonly DirectoryUser[]> {
   return (await response.json()) as readonly DirectoryUser[]
 }
 
-export function loginUrl(returnTo?: string): string {
+export function loginUrl(returnTo?: string, key?: string): string {
   const query = new URLSearchParams()
   if (returnTo !== undefined) query.set('returnTo', String(returnTo))
+  if (key !== undefined) query.set('key', String(key))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/auth/login${search}`
 }

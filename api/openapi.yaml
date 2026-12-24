@@ -854,6 +854,7 @@ paths:
   /api/v1/auth/login:
     get:
       operationId: login
+      x-url-only: true
       summary: Start a sign-in
       description: >-
         Answers 302 to the identity provider's authorization endpoint, with the
@@ -861,6 +862,11 @@ paths:
         The request creates no session; the callback creates it. `returnTo` is
         the relative path that the visitor came from, so the sign-in puts the
         browser back on the same location (ID-2).
+
+        A server on the demo directory (ID-7, ADR 0016) answers 200 with a page
+        that lists the demo people instead. A visitor chooses one and becomes
+        that person. A server with a demo key answers 401 with a page that asks
+        for it, until the visit carries it once.
       security: []
       parameters:
         - name: returnTo
@@ -872,7 +878,22 @@ paths:
             cannot trust a value that a caller could change.
           schema:
             type: string
+        - name: key
+          in: query
+          required: false
+          description: >-
+            The demo key (ID-7). The server keeps a proof of it in a cookie and
+            redirects to the same page without it. Ignored without the demo
+            directory.
+          schema:
+            type: string
       responses:
+        '200':
+          description: The page that lists the demo people (ID-7).
+          content:
+            text/html:
+              schema:
+                type: string
         '302':
           description: >-
             Redirect to the identity provider. The `Location` header names its
@@ -937,6 +958,61 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/demo:
+    post:
+      operationId: chooseDemoPerson
+      summary: Become one of the demo people
+      description: >-
+        Opens a cookie session as one person of the demo directory (ID-7,
+        ADR 0016), and ends the session that the request carried. This is the
+        first sign-in and also the switch between people. A request from
+        another origin is refused. A request that carries a live session also
+        needs its CSRF token. A request without one needs the demo key when the
+        server has one: in the body, or as the cookie of an earlier visit. A
+        form post answers 303 to `returnTo` instead of the session.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoSignIn'
+      responses:
+        '200':
+          description: The new session, with its cookie set.
+          headers:
+            Set-Cookie:
+              description: The session cookie, `HttpOnly` and `SameSite=Lax` (ADR 0012).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          description: The body names no person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: >-
+            The request comes from another origin, carries no valid CSRF token,
+            or carries no valid demo key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: >-
+            The server does not use the demo directory, or the directory holds
+            no such active person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/auth/logout:
     post:
       operationId: logout
@@ -978,6 +1054,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CliAuth'
+        '404':
+          description: >-
+            The server uses the demo directory and has no device sign-in. The
+            CLI chooses a person with `coforms login --as` (ID-7).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/session:
     get:
       operationId: readSession
@@ -3189,6 +3273,43 @@ components:
           description: >-
             The token that a state-changing request carries, so a page from
             another origin cannot act as the principal (ADR 0012).
+        demo:
+          type: boolean
+          description: >-
+            True on a server that uses the demo directory, absent otherwise
+            (ID-7). Every page then says that it is a demo.
+        people:
+          type: array
+          description: >-
+            The demo people that the visitor may switch to with
+            `chooseDemoPerson`, on a demo server only (ID-7).
+          items:
+            $ref: '#/components/schemas/DemoPerson'
+    DemoPerson:
+      type: object
+      description: One person of the demo directory (ID-7, ADR 0016).
+      required: [id, displayName]
+      properties:
+        id:
+          $ref: '#/components/schemas/ActorId'
+        displayName:
+          type: string
+        title:
+          type: string
+          description: The job title, when the directory holds one.
+    DemoSignIn:
+      type: object
+      description: The demo person to become (ID-7, ADR 0016).
+      required: [principal]
+      properties:
+        principal:
+          type: string
+          description: >-
+            The id of the person. The address or the full name also names one,
+            for the CLI.
+        key:
+          type: string
+          description: The demo key, when no cookie of an earlier visit proves it.
     DirectoryUser:
       type: object
       description: >-
@@ -3223,6 +3344,9 @@ components:
             The immutable ids of the groups that the user belongs to (ID-4).
           items:
             $ref: '#/components/schemas/ActorId'
+        title:
+          type: string
+          description: The job title, on the demo directory only (ID-7).
         managerId:
           $ref: '#/components/schemas/ActorId'
           description: >-
@@ -3294,7 +3418,8 @@ components:
           description: >-
             The generated password that signs the user in (ID-6, ADR 0012).
             The server returns it once, in this response, and logs it never;
-            the administrator copies it and hands it to the user.
+            the administrator copies it and hands it to the user. It is empty
+            on the demo directory, which has no passwords (ID-7).
         managerId:
           $ref: '#/components/schemas/ActorId'
           description: The immutable id of the user's manager, when the create named one (AS-1, #267).
