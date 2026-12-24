@@ -46,7 +46,7 @@ declared attributes.
 ## Demo without Keycloak
 
 `compose.demo.yaml` runs PostgreSQL, the server and the worker on the demo
-directory (ID-7, ADR 0016). [`docs/deployment.md`](../docs/deployment.md#the-demo)
+directory (ID-7, ADR 0016). [`docs/demo.md`](../docs/demo.md)
 documents it, with the reset command and the demo key.
 
 ## Demo seed
@@ -123,7 +123,7 @@ docker build -f deploy/Dockerfile -t coforms:local .
 docker run --rm -p 8080:8080 coforms:local version
 ```
 
-The image entry point is `node dist/cli/main.js`, so the same image runs
+The image entry point is `node /app/dist/cli/main.js`, so the same image runs
 `serve`, `worker`, `migrate` and `admin`.
 
 ## Email

@@ -32,4 +32,5 @@ COPY server/migrations ./server/migrations
 COPY interface ./interface
 USER coforms
 EXPOSE 8080
-ENTRYPOINT ["node", "dist/cli/main.js"]
+# An absolute path, so that `docker run -w` can name a folder of flow files.
+ENTRYPOINT ["node", "/app/dist/cli/main.js"]
