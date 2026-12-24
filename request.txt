@@ -1,0 +1,20 @@
+0
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-request.test.ts (9 tests) 30434ms
+   ✓ S09 S14 VT-2 AS-2 the advisor reads where a request stands, claims it and approves it 3890ms
+   ✓ S11 WF-3 VT-3 I8 the advisor returns a request with a reason, and loses the draft it becomes 5260ms
+   ✓ S13 WF-4 WF-5 AC-5 the requester withdraws, the reader cancels, and each takes it back 4923ms
+   ✓ S10 AS-3 WF-5 a colleague takes over after the idle time, not before, and the first holder reads why 3670ms
+   ✓ S16 WF-5 I4 an approval is undone with a reason, and the history keeps both 2936ms
+   ✓ S15 VT-5 I4 I8 the audit log is the log of the request in order, and the changes of the form need their scope 1236ms
+   ✓ RT-1 RT-2 A4 two people look at one request: each sees the other, and a claim shows at once 2495ms
+   ✓ I5 A4 a decision on an old view is refused beside the button, and the comment stays 1621ms
+   ✓ OU-1 the request offers its PDF, which the reader may read 689ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  19:22:05
+   Duration  31.02s (tests 98%, import 1%)
+

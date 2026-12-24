@@ -1,0 +1,14 @@
+0
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-inbox.test.ts (3 tests) 11407ms
+   ✓ VT-1 AS-2 S09 a task goes from Available to Assigned to me, and leaves with the decision 3214ms
+   ✓ S16 WF-5 the inbox takes a decision back 2170ms
+   ✓ RT-1 A4 a request that arrives while the inbox is open is announced and does not move the list 1446ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  19:22:05
+   Duration  11.98s (tests 96%, import 3%, transform 1%)
+

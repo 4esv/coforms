@@ -1,0 +1,17 @@
+0
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-access.test.ts (6 tests) 68290ms
+   ✓ WCAG AA names, roles, headings and contrast, light 8273ms
+   ✓ WCAG AA names, roles, headings and contrast, dark 8643ms
+   ✓ WCAG AA names, roles, headings and contrast, phone 7428ms
+   ✓ WCAG 2.1.1 2.1.2 2.4.3 2.4.7 the keyboard reaches everything in order and gets out again 16810ms
+   ✓ WCAG 2.1.2 a menu, a dialog and the search keep the focus and give it back 9093ms
+   ✓ SCREENS.md the list works from the keyboard: move, preview, choose, open 2295ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:22:37
+   Duration  68.89s (tests 99%, import 1%)
+

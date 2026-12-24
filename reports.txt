@@ -1,0 +1,13 @@
+0
+
+ RUN  v5.0.3 /home/runner/work/coforms/coforms
+
+ ✓  integration  integration/web-reports.test.ts (2 tests) 23911ms
+   ✓ VT-9 VT-1 the overview, the list of requests and the inbox count the same 2798ms
+   ✓ VT-9 A9 each number of a form opens exactly the requests that it counts 4677ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  19:22:05
+   Duration  24.52s (tests 98%, import 2%)
+

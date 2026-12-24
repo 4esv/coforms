@@ -1,0 +1,18 @@
+build 0 00 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+server: coforms: serving http://localhost:8090 on localhost:8090
+coforms: this is a demo; anyone who can reach it can act as anyone (set COFORMS_DEMO_KEY to ask for a key)
+
+seed demo --profile organization --config /tmp/c.toml -> 0 w
+  Work order http://localhost:8090/?flow=facilities-request
+  Policy exception http://localhost:8090/?flow=policy-exception
+submissions: 387 (116 open, 248 done, 11 draft, 6 withdrawn, 6 cancelled)
+
+forms for a requester: http://localhost:8090/requests/new
+finding Cost review takes longest: a median of 3 d.
+forms for a requester: http://localhost:8090/requests/new
+finding Cost review takes longest: a median of 3 d.
+done
