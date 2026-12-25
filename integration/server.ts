@@ -86,3 +86,29 @@ async function waitForReady(
   }
   throw new Error(`${readyUrl} did not answer within ${timeoutMs} ms (${lastFailure})\n${stderr()}`)
 }
+
+/**
+ * Run one command of the CLI and wait for it beside the test. A command that
+ * blocks the test for longer than the server keeps a connection leaves the
+ * next `fetch` a connection that the server has closed.
+ */
+export async function commandLine(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv
+): Promise<{ readonly status: number | null; readonly out: string; readonly text: string }> {
+  const cli = join(REPO, 'cli', 'main.ts')
+  const child = spawn(process.execPath, ['--experimental-strip-types', cli, ...args], {
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let out = ''
+  let error = ''
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    out += chunk
+  })
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+    error += chunk
+  })
+  const [status] = (await once(child, 'close')) as [number | null]
+  return { status, out, text: out + error }
+}

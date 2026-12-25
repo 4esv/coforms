@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -23,6 +22,7 @@ import {
 } from '../server/db.js'
 import { databaseUrlForRun, queryDatabase, testDatabaseUrl } from './config.js'
 import { type Demo, type DemoPerson, startDemo } from './demo.js'
+import { commandLine } from './server.js'
 
 // Issue #315, S19, AG-1 to AG-5, AC-1, ID-5, I4, I8, I14, ADR 0035: the keys of
 // agents against a real server. James decides on two forms, and his agent has a
@@ -34,7 +34,6 @@ let monica: DemoPerson
 let james: DemoPerson
 let eric: DemoPerson
 
-const REPO = join(import.meta.dirname, '..')
 const FORM = 'agent-open'
 const OTHER = 'agent-closed'
 const WORDS = ['zebrasubject', 'quaggaanswer', 'okapicomment', 'narwhalfile', OTHER, 'Closed form']
@@ -470,78 +469,69 @@ test('AG-2 AG-3 the agent fills and submits a request of its person, and never o
 test('S19 DX-3 the commands of the story: make a key, prepare, be refused, decide, end it', async () => {
   const id = await start(FORM, 'By the command line', 2)
   const directory = mkdtempSync(join(tmpdir(), 'coforms-agents-cli-'))
-  const run = (args: readonly string[], key?: string) => {
-    const { status, stdout, stderr } = spawnSync(
-      process.execPath,
-      ['--experimental-strip-types', join(REPO, 'cli', 'main.ts'), ...args],
-      {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          COFORMS_SERVER: demo.origin,
-          COFORMS_CREDENTIALS: join(directory, 'credentials.json'),
-          ...(key === undefined ? {} : { COFORMS_AGENT_KEY: key }),
-        },
-      }
-    )
-    return { status, text: stdout + stderr }
-  }
-  const good = (args: readonly string[], key?: string) => {
-    const result = run(args, key)
+  const run = (args: readonly string[], key?: string) =>
+    commandLine(args, {
+      ...process.env,
+      COFORMS_SERVER: demo.origin,
+      COFORMS_CREDENTIALS: join(directory, 'credentials.json'),
+      ...(key === undefined ? {} : { COFORMS_AGENT_KEY: key }),
+    })
+  const good = async (args: readonly string[], key?: string) => {
+    const result = await run(args, key)
     expect(result.status, result.text).toBe(0)
     return result.text
   }
   try {
-    good(['login', '--as', 'James Caldwell'])
+    await good(['login', '--as', 'James Caldwell'])
     const name = 'Command helper'
     const permissions = ['--may', 'read,prepare', '--flow', FORM, '--days', '30']
-    const made = good(['agent', 'add', name, ...permissions])
+    const made = await good(['agent', 'add', name, ...permissions])
     expect(made).toContain(`it may read and prepare on ${FORM} until`)
     const key = /cfa_\S+/.exec(made)?.[0]
-    good(
+    await good(
       [
         ...['task', 'prepare', id, '--outcome', 'approve', '--set', 'note=checked'],
         ...['--comment', 'Within the limit', '--because', 'credits', '--because', 'It is small'],
       ],
       key
     )
-    const refused = run(['task', 'complete', id, '--outcome', 'approve'], key)
+    const refused = await run(['task', 'complete', id, '--outcome', 'approve'], key)
     expect(refused.status).toBe(1)
     expect(refused.text).toContain('a person has to do this')
     expect(refused.text).toContain('may read and prepare')
-    const shown = good(['task', 'show', id])
+    const shown = await good(['task', 'show', id])
     expect(shown).toContain(`prepared by ${name} for ${james.id}, not decided: approve`)
     expect(shown).toContain('because of Credits')
     expect(shown).toContain('because "It is small"')
-    good(['task', 'claim', id])
-    good(['task', 'complete', id, '--outcome', 'approve', '--use-prepared'])
+    await good(['task', 'claim', id])
+    await good(['task', 'complete', id, '--outcome', 'approve', '--use-prepared'])
     const entries = await james.get<TimelineEntry[]>(`/instances/${id}/timeline`)
     expect(entries.find(({ type }) => type === 'step.completed@1')).toMatchObject({
       actor: james.id,
       comment: 'Within the limit',
       prepared: { changed: false, agent: { name } },
     })
-    const history = good(['instance', 'timeline', id])
+    const history = await good(['instance', 'timeline', id])
     expect(history).toContain(`, through ${name}  task.prepared@1`)
     expect(history).toContain(`Prepared by ${name}`)
-    const listed = JSON.parse(good(['agent', 'list', '--json'])) as { agents: Agent[] }
+    const listed = JSON.parse(await good(['agent', 'list', '--json'])) as { agents: Agent[] }
     expect(listed.agents.find((agent) => agent.name === name)?.lastUsedAt).toBeGreaterThan(0)
-    expect(good(['agent', 'activity', name])).toContain('REQ-')
-    expect(good(['agent', 'end', name])).toContain('no longer works')
-    expect(run(['task', 'show', id], key).text).toContain('401')
+    expect(await good(['agent', 'activity', name])).toContain('REQ-')
+    expect(await good(['agent', 'end', name])).toContain('no longer works')
+    expect((await run(['task', 'show', id], key)).text).toContain('401')
 
     // A person sets aside what they do not want, and only their own.
     const other = await start(FORM, 'To set aside', 2)
-    const again = /cfa_\S+/.exec(good(['agent', 'add', name, ...permissions]))?.[0]
-    good(['task', 'prepare', other, '--outcome', 'reject', '--because', 'credits'], again)
-    good(['task', 'set-aside', other, '--agent', name])
-    expect(good(['task', 'show', other])).not.toContain('prepared by')
-    expect(run(['task', 'set-aside', other]).text).toContain('nothing is prepared for you')
+    const again = /cfa_\S+/.exec(await good(['agent', 'add', name, ...permissions]))?.[0]
+    await good(['task', 'prepare', other, '--outcome', 'reject', '--because', 'credits'], again)
+    await good(['task', 'set-aside', other, '--agent', name])
+    expect(await good(['task', 'show', other])).not.toContain('prepared by')
+    expect((await run(['task', 'set-aside', other])).text).toContain('nothing is prepared for you')
 
-    good(['login', '--as', 'Eric Halvorsen'])
-    expect(good(['agent', 'list', '--all'])).toContain('James Caldwell')
-    good(['agent', 'end', name, '--all'])
-    expect(run(['task', 'list'], again).text).toContain('401')
+    await good(['login', '--as', 'Eric Halvorsen'])
+    expect(await good(['agent', 'list', '--all'])).toContain('James Caldwell')
+    await good(['agent', 'end', name, '--all'])
+    expect((await run(['task', 'list'], again)).text).toContain('401')
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -653,19 +643,11 @@ test('AG-5 I14 a person who leaves takes their agents along, in one transaction'
 
 test('I4 AG-2 a rebuild of the projections keeps the agents and their keys', async () => {
   const agent = await makeKey(james, ['read'])
-  const run = spawnSync(
-    process.execPath,
-    [
-      '--experimental-strip-types',
-      join(REPO, 'cli', 'main.ts'),
-      'admin',
-      'rebuild',
-      '--database-url',
-      demo.databaseUrl,
-    ],
-    { encoding: 'utf8' }
+  const run = await commandLine(
+    ['admin', 'rebuild', '--database-url', demo.databaseUrl],
+    process.env
   )
-  expect(run.status, run.stderr + run.stdout).toBe(0)
+  expect(run.status, run.text).toBe(0)
   expect((await agent.read('/session')).status).toBe(200)
 })
 

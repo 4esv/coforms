@@ -8,6 +8,7 @@ import { to } from '../../lib/addresses.js'
 import { count } from '../../lib/words.js'
 import { EmptyState, ErrorState, NoAccess, Page, PageHeader, TextSkeleton } from '../../ui/page.js'
 import { AgentTable } from './AgentTable.js'
+import css from './agents.module.css'
 
 export default function AgentsPage(): ReactNode {
   const { data, problem, reload } = useAllAgents()
@@ -31,7 +32,7 @@ export default function AgentsPage(): ReactNode {
           <ErrorState problem={problem} what="The agents" onRetry={() => void reload()} />
         )
       ) : (
-        <>
+        <div className={css.everybody}>
           {data.enabled ? null : (
             <Banner
               status="info"
@@ -47,7 +48,7 @@ export default function AgentsPage(): ReactNode {
           ) : (
             <AgentTable agents={data.agents} everybody />
           )}
-        </>
+        </div>
       )}
     </Page>
   )

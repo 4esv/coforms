@@ -43,3 +43,10 @@
 .more {
   padding-block-start: var(--spacing-3);
 }
+
+/* The list of the administrator, a table in a frame, keeps the edge of the title. */
+.everybody {
+  display: grid;
+  gap: var(--spacing-4);
+  padding: var(--spacing-2) var(--gutter) var(--spacing-10);
+}
