@@ -5,6 +5,7 @@ import { connectorsOf } from '../../engine/connector.js'
 import { CONTROL_TYPES, fieldsOf, parse, RULE_EFFECTS, serialize } from '../../engine/definition.js'
 import { publishedByHash } from '../../engine/flow.js'
 import { grantsOf } from '../../engine/grants.js'
+import { partStates } from '../../engine/group.js'
 import { instanceOf, type ProjectedInstance, readInstance } from '../../engine/instances.js'
 import { notificationsOf } from '../../engine/notifications.js'
 import { outboxOfEvent } from '../../engine/outbox.js'
@@ -163,6 +164,36 @@ test('#295 DE-4 the history has every state that a person can meet', () => {
   atLeast('timer.fired@1', 100)
   const outcomes = log.filter((event) => event.payload.outcome === 'reject')
   expect(outcomes.length).toBeGreaterThanOrEqual(20)
+})
+
+test.fails('#317 S20 WF-6 several offices check a large purchase at the same time, in every state', () => {
+  const { log, instances } = replay()
+  const step = 'specialist_review'
+  const states = instances.flatMap(({ id }) => {
+    const round = instanceOf(log, id)?.rounds?.[step]
+    return round === undefined ? [] : [{ id, round, parts: partStates(round) }]
+  })
+  const open = states.filter(({ id }) =>
+    instances.some((one) => one.id === id && one.step === step)
+  )
+  const waiting = open.map(({ parts }) => parts.filter(({ state }) => state === 'waiting').length)
+  // One request that waits for every office, and one that waits for the last of them.
+  expect(waiting).toContain(1)
+  expect(Math.max(...waiting)).toBeGreaterThanOrEqual(2)
+  expect(open.some(({ parts }) => parts.some(({ state }) => state === 'approved'))).toBe(true)
+  const decided = log.filter((event) => event.payload.step === step && 'part' in event.payload)
+  const outcomes = new Set(decided.map((event) => event.payload.outcome))
+  expect([...outcomes].sort()).toEqual(expect.arrayContaining(['approve', 'reject']))
+  expect(
+    log.some(({ type, payload }) => type === 'step.sent-back@1' && payload.from === step)
+  ).toBe(true)
+  // Most purchases need some of the offices, and a small one needs none.
+  const applying = states.map(
+    ({ parts }) => parts.filter((part) => part.state !== 'skipped').length
+  )
+  expect(new Set(applying)).toEqual(new Set([1, 2, 3]))
+  const passed = log.filter((event) => (event.payload.skipped as unknown[] | undefined)?.length)
+  expect(JSON.stringify(passed.map((event) => event.payload.skipped))).toContain(step)
 })
 
 test('#295 no two submissions say the same thing, and nobody names the request inside it', () => {
