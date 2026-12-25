@@ -2,7 +2,7 @@
 // one prepares a decision. None of them decides, and the engine would refuse it.
 
 import { humanize, listed } from '../engine/wording.js'
-import { Refusal } from './api.js'
+import { Refusal, sameChange } from './api.js'
 import type { JsonObject } from './protocol.js'
 import {
   answersFor,
@@ -290,15 +290,19 @@ export const prepareDecision: Tool = {
     const mine = view.fields.filter((field) => view.editable.includes(field.key))
     const values = answers === undefined ? undefined : await answersFor(api, mine, answers)
     const id = await api.changeId('prepare_decision', view.instanceId, requestKey)
+    const proposal = {
+      outcome,
+      because: reasons,
+      ...(comment === undefined ? {} : { comment }),
+      ...(values === undefined ? {} : { values }),
+    }
     try {
-      await api.change(id, 'task.prepared@1', {
+      const held = await api.change(id, 'task.prepared@1', {
         instanceId: view.instanceId,
         version: view.version,
-        outcome,
-        because: reasons,
-        ...(comment === undefined ? {} : { comment }),
-        ...(values === undefined ? {} : { values }),
+        ...proposal,
       })
+      sameChange(proposal, held, requestKey)
     } catch (error) {
       fieldRefusal(error, view.fields, 'Nothing was prepared.')
     }

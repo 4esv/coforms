@@ -230,7 +230,7 @@ export const submitRequest: Tool = {
     const waits = row === undefined ? undefined : waitsFor(row)
     return {
       say: sentences(
-        `${now.number} is sent.`,
+        row === undefined ? `${now.number} is sent.` : 'Sent.',
         row !== undefined && standing(row, api.ground.clock())
       ),
       data: {
@@ -473,7 +473,8 @@ const DID: Readonly<Record<string, string>> = {
 
 function didWords(entry: Entry): string {
   const type = entry.type.replace(/@\d+$/, '')
-  if (entry.outcome !== undefined && type !== 'step.sent-back') {
+  // A returned request has words of its own, and a proposal decided nothing (AG-3).
+  if (entry.outcome !== undefined && !['step.sent-back', 'task.prepared'].includes(type)) {
     const labels =
       entry.outcomeLabel === undefined ? undefined : { [entry.outcome]: entry.outcomeLabel }
     const past = outcomePast(entry.outcome, labels)
@@ -775,7 +776,7 @@ export const comment: Tool = {
     },
     {
       onlyForDeciders: flag(
-        'Whether only the people who decide read it, and not the person who asks. The person of the key must be one of them.'
+        'Whether only the people who decide read it, and not the person who asks. The person of the key must be one of them. A reply to such a comment is always one too.'
       ),
       aboutAnswer: text('The key of the answer that it is about.'),
       replyTo: text('The id of the comment that it answers, from read_request.'),
@@ -791,6 +792,7 @@ export const comment: Tool = {
     request: text('The number of the request.'),
     comment: text('The id of the comment.'),
     link: text('The page of the request.'),
+    onlyForDeciders: flag('Whether the person who asks cannot see it.'),
     told: list('Who gets an email about it.', { type: 'string' }),
   }),
   run: async (
@@ -819,16 +821,19 @@ export const comment: Tool = {
     const payload = {
       instanceId: view.instanceId,
       text: words,
-      audience: onlyForDeciders ? 'deciders' : 'everyone',
+      // Without it, a reply keeps to the readers of the comment that it answers (VT-8).
+      ...(onlyForDeciders ? { audience: 'deciders' } : {}),
       ...(aboutAnswer === undefined ? {} : { about: { field: aboutAnswer } }),
       ...(replyTo === undefined ? {} : { replyTo }),
       ...(named.length === 0 ? {} : { mentions: named.map((person) => person.id) }),
     }
     const held = await api.change(id, 'comment.added@1', payload)
-    sameChange({ text: words }, held, requestKey)
+    sameChange(payload, held, requestKey)
+    const inside = held.audience === 'deciders'
     return {
       say: sentences(
         `The comment is on ${view.number}.`,
+        inside && 'Only the people who decide read it.',
         named.length > 0 && `${plural(named.length, 'person gets', 'people get')} an email.`
       ),
       data: {
@@ -839,6 +844,7 @@ export const comment: Tool = {
           number: view.number,
           state: view.status.state,
         }),
+        onlyForDeciders: inside,
         told: named.map((person) => line(person.displayName)),
       },
     }
