@@ -19,7 +19,8 @@ export function agentsScreen(page: Page, origin: string) {
       const sheet = dialog(page)
       await sheet.getByRole('textbox', { name: 'Name' }).fill(name)
       await sheet.locator('[data-agent-never]').waitFor({ timeout: SHOWS })
-      await sheet.getByRole('combobox', { name: 'Forms' }).click()
+      // With a search inside, the field itself is a button and the search the combobox.
+      await sheet.getByLabel(/^Forms/).click()
       await page.getByRole('option', { name: form }).click()
       await page.keyboard.press('Escape')
       await sheet.getByRole('button', { name: 'Add agent', exact: true }).click()
