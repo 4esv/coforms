@@ -4,8 +4,8 @@ import { type ActorId, createOperation, type Operation, type OperationDeps } fro
 
 /**
  * The kinds of change that affect behavior (I14): definitions, connectors,
- * grants, teams, templates, settings and saved views. AC-2 names grant changes in
- * particular. Each one is one operation on the log.
+ * grants, teams, templates, settings, saved views and agents. AC-2 names grant
+ * changes in particular. Each one is one operation on the log.
  */
 export const CONFIG_KINDS = [
   'definition',
@@ -15,6 +15,7 @@ export const CONFIG_KINDS = [
   'template',
   'setting',
   'view',
+  'agent',
 ] as const
 
 /** One kind of configuration change (I14). */

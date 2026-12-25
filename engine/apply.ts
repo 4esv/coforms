@@ -18,8 +18,8 @@ export const emptyState: State = { applied: new Set(), log: [] }
  * Apply one operation and append its event to the log. Pure and deterministic
  * (I6): it reads no clock and no random source. Applying the same operation
  * again returns the same state (I1): its ID is already in `applied`. The event
- * keeps the actor of the operation, so an attributed change stays attributed
- * on the log (I14).
+ * keeps the actor of the operation and the agent it went through, so an
+ * attributed change stays attributed on the log (I14, AG-2).
  */
 export function apply(operation: Operation, state: State): State {
   if (state.applied.has(operation.id)) return state
@@ -29,6 +29,7 @@ export function apply(operation: Operation, state: State): State {
     type: operation.type,
     at: operation.at,
     actor: operation.actor,
+    ...(operation.via === undefined ? {} : { via: operation.via }),
     payload: operation.payload,
   }
   return {

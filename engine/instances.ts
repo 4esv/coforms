@@ -47,6 +47,7 @@ import {
 } from './group.js'
 import { type Assignee, type Instance, mergeAssignees, recordAssignees } from './instance.js'
 import { type ActorId, type Event, eventsOfInstance, type Log } from './operation.js'
+import { type PreparedDecision, preparedFor } from './prepare.js'
 import { reassigned } from './reassign.js'
 import {
   assigneesAddedBy,
@@ -283,6 +284,11 @@ export type InstanceView = {
    * `always` and `never`, and while no holder has a claim.
    */
   readonly takeoverAvailableAt?: number
+  /**
+   * What agents prepared for the open step (AG-4), for the people who can take
+   * the task; absent for anybody else and when there is none.
+   */
+  readonly prepared?: readonly PreparedDecision[]
 }
 
 /**
@@ -506,6 +512,7 @@ function viewForStep(
   const signatures = signatureViews(actor, current, context.definition, reads)
   const takeover = takeoverView(current, actor, currentStep, context.log)
   const tracker = readableTracker(actor, current, context, reads)
+  const prepared = preparedFor(actor, current, context, reads)
   return {
     instanceId: current.instanceId,
     status: status(current, context.definition, context.log, tracker),
@@ -552,6 +559,7 @@ function viewForStep(
     canDecide: canDecide(actor, current),
     ...undoableView(actor, current, context),
     ...reboundView(current, context.log),
+    ...(prepared.length === 0 ? {} : { prepared }),
   }
 }
 

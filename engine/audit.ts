@@ -7,6 +7,7 @@
 // change are worked out only when somebody reads them. The functions are pure
 // (I6), and the caller authorizes the read (I8).
 
+import { AGENT_CHANGE_TYPE } from './agents.js'
 import { CONNECTOR_CHANGE_TYPE } from './connector.js'
 import { DEFINITION_CHANGED, type FlowDefinition } from './definition.js'
 import { classifyChange } from './edit.js'
@@ -23,7 +24,7 @@ export type AuditKind = (typeof AUDIT_KINDS)[number]
 
 /** What an event of one type is about. */
 export function auditKind(type: string): AuditKind {
-  if (/^(identity|user|config\.(grant|team))\./.test(type)) return 'people'
+  if (/^(identity|user|config\.(grant|team|agent))\./.test(type)) return 'people'
   if (type === DEFINITION_PUBLISHED || /^(config\.(definition|flow)|dryrun)\./.test(type)) {
     return 'forms'
   }
@@ -47,6 +48,8 @@ const ACTIONS: Readonly<Record<string, string>> = {
   'task.released@1': 'Released a step',
   'task.reassigned@1': 'Reassigned a request',
   'task.reminded@1': 'Sent a reminder',
+  'task.prepared@1': 'Prepared a decision',
+  'task.prepared-dismissed@1': 'Set a prepared decision aside',
   'event.undone@1': 'Undid an action',
   'comment.added@1': 'Commented',
   'comment.corrected@1': 'Corrected a comment',
@@ -89,6 +92,8 @@ export function auditAction(
     case TEAM_CHANGE_TYPE:
       if (change === 'member-added') return 'Added a team member'
       return change === 'member-removed' ? 'Removed a team member' : 'Created a team'
+    case AGENT_CHANGE_TYPE:
+      return change === 'ended' ? 'Ended an agent' : 'Made a key for an agent'
     case CONNECTOR_CHANGE_TYPE:
       return change === 'removed' ? 'Removed a connector' : 'Changed a connector'
     case VIEW_CHANGE_TYPE:
@@ -158,6 +163,9 @@ export function auditDetails(log: Log): ReadonlyMap<number, () => AuditDetail> {
       const members = (states.get(key) as readonly string[] | undefined) ?? []
       const others = members.filter((member) => member !== payload.member)
       move(event, key, payload.change === 'member-added' ? [...others, payload.member] : others)
+    } else if (type === AGENT_CHANGE_TYPE) {
+      const { agent, change, reason, ...rest } = payload
+      move(event, `agent ${String(agent)}`, change === 'ended' ? undefined : rest)
     } else if (type === CONNECTOR_CHANGE_TYPE) {
       // A definition names its secret and never holds it (ADR 0015).
       move(event, `connector ${String(payload.connector)}`, payload.definition)

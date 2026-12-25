@@ -42,6 +42,8 @@ export type Operation = {
    * it; a change that affects behavior always names its principal.
    */
   readonly actor?: ActorId
+  /** The id of the agent that makes the change for the actor (AG-2); absent when the actor makes it. */
+  readonly via?: string
   readonly payload: Readonly<Record<string, unknown>>
 }
 
@@ -62,6 +64,8 @@ export type Event = {
   readonly receivedAt?: number
   /** Who made the change (I14). It is the actor of the operation that records it. */
   readonly actor?: ActorId
+  /** The id of the agent that made it for the actor (AG-2); absent when the actor made it. */
+  readonly via?: string
   readonly payload: Readonly<Record<string, unknown>>
 }
 

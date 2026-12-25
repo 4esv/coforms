@@ -316,9 +316,13 @@ function skippedSteps(instance: Instance, log: Log): readonly SkippedStep[] {
   return skipped
 }
 
+/** The event of a prepared decision, as a literal: prepare.ts imports the modules that import this one. */
+const PREPARED = 'task.prepared@1'
+
 /** Read the note that one event records (VT-3, WF-3); absent when the event records none. */
 function readNote(event: Event): Note | undefined {
-  if (event.actor === undefined) return undefined
+  // The words that an agent proposes are nobody's note (AG-4).
+  if (event.actor === undefined || event.type === PREPARED) return undefined
   const comment = event.payload.comment
   if (typeof comment !== 'string') return undefined
   const back = event.type === STEP_SENT_BACK
