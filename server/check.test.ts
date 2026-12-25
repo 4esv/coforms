@@ -92,7 +92,7 @@ function appFor(scope: string) {
     })
 }
 
-test.fails('#316 a check answers the cases, the change and its effect on people (DX-6, DF-6)', async () => {
+test('#316 a check answers the cases, the change and its effect on people (DX-6, DF-6)', async () => {
   const check = appFor('flow.build')
   const steps = published.steps.map((step) =>
     step.key === 'manager' ? { ...step, skipWhen: { '<=': [{ var: 'days' }, 5] } } : step
@@ -121,7 +121,7 @@ test.fails('#316 a check answers the cases, the change and its effect on people 
   expect(answer.warnings.map(({ code }) => code)).toEqual(['unknown-team'])
 })
 
-test.fails('#316 a definition with mistakes is an answer and not an error, and so are cases that are wrong', async () => {
+test('#316 a definition with mistakes is an answer and not an error, and so are cases that are wrong', async () => {
   const check = appFor('flow.edit')
   const wrong = (await (
     await check({ definition: { schemaVersion: 2, steps: [{ key: 'a' }] } })
@@ -139,7 +139,7 @@ test.fails('#316 a definition with mistakes is an answer and not an error, and s
   expect(misspelled.valid).toBe(true)
 })
 
-test.fails('#316 whoever may not change the form may not check it, and a body has its limits (I8)', async () => {
+test('#316 whoever may not change the form may not check it, and a body has its limits (I8)', async () => {
   const body = { definition: published }
   expect((await appFor('instance.start')(body)).status).toBe(403)
   const check = appFor('flow.build')

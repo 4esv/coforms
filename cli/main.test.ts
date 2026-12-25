@@ -249,7 +249,7 @@ test('ADR 0018: flow validate warns about a reject that walks on, and dry-run na
   expect(dry.stdout).toContain('outcome: chair reject ends as rejected')
 })
 
-test.fails('#316 flow validate names every mistake with its place, and what a valid file would do (DF-1, AG-6)', () => {
+test('#316 flow validate names every mistake with its place, and what a valid file would do (DF-1, AG-6)', () => {
   const cwd = workdir()
   const write = (steps: readonly unknown[]) =>
     writeFileSync(join(cwd, 'trip.flow.json'), JSON.stringify({ schemaVersion: 2, steps }))

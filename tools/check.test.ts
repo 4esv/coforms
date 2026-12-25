@@ -26,7 +26,7 @@ const request = {
   fields: [{ key: 'total', control: 'number', required: true }],
 }
 
-test.fails('#316 every mistake of a definition is named at once, each with its place (DF-1)', () => {
+test('#316 every mistake of a definition is named at once, each with its place (DF-1)', () => {
   const { problems, definition } = checkDefinition({
     schemaVersion: 2,
     title: 'Trip to {city}',
@@ -66,7 +66,7 @@ test.fails('#316 every mistake of a definition is named at once, each with its p
   }
 })
 
-test.fails('#316 whatever is broken in a definition, a check finds a problem exactly when a push refuses it', () => {
+test('#316 whatever is broken in a definition, a check finds a problem exactly when a push refuses it', () => {
   const documents = ['event-proposal.flow.json'].map(example)
   const values = [undefined, null, 7, '', 'x', [], [7], {}, { x: 1 }, true]
   /** Every place of a document, as the keys that lead to it. */
@@ -109,7 +109,7 @@ test.fails('#316 whatever is broken in a definition, a check finds a problem exa
   expect(broken).toBeGreaterThan(300)
 })
 
-test.fails('#316 the keys that a check knows are the keys of the published schema (DF-1)', () => {
+test('#316 the keys that a check knows are the keys of the published schema (DF-1)', () => {
   const schema = JSON.parse(readFileSync(join(REPO, 'schemas/flow/v2.json'), 'utf8')) as {
     properties: Json
     $defs: Record<string, { properties: Json }>
@@ -125,7 +125,7 @@ test.fails('#316 the keys that a check knows are the keys of the published schem
 const codesOf = (body: unknown, teams?: readonly string[]) =>
   checkDefinition(body, teams).warnings.map(({ code, path }) => `${code} ${path}`)
 
-test.fails('#316 a definition that is valid and would do something else says so', () => {
+test('#316 a definition that is valid and would do something else says so', () => {
   const steps = [
     {
       ...request,
@@ -176,7 +176,8 @@ test.fails('#316 a definition that is valid and would do something else says so'
   ).toEqual(['empty-form /steps/a'])
 })
 
-test.fails('#316 the example and every form of the demo organization is valid and gives no false alarm', () => {
+// It replays six months of the demo, which takes a loaded machine more than the default five seconds.
+test('#316 the example and every form of the demo organization is valid and gives no false alarm', () => {
   expect(checkDefinition(example('event-proposal.flow.json'))).toMatchObject({
     problems: [],
     warnings: [],
@@ -198,9 +199,9 @@ test.fails('#316 the example and every form of the demo organization is valid an
       [],
     ])
   }
-})
+}, 30_000)
 
-test.fails('#316 a case says which way its data goes now and on the published version (DX-6, DF-6)', () => {
+test('#316 a case says which way its data goes now and on the published version (DX-6, DF-6)', () => {
   const published = parse(JSON.stringify(example('event-proposal.flow.json')))
   const file = readCases(example('event-proposal.cases.json'))
   expect(

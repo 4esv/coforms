@@ -82,10 +82,10 @@ export function runCases(definition: FlowDefinition, file: CaseFile): readonly C
 function runCase(definition: FlowDefinition, file: CaseFile, one: Case): CaseResult {
   const starter = one.starter ?? file.starter
   if (starter === undefined) throw new Error(`case "${one.name}" has no starter`)
-  const data = merge(file.data, one.data)
+  const data = mergeData(file.data, one.data)
   const world = { definition, file, starter, membership: membershipOf(file) }
   const walked = walk(world, data, one)
-  const all = merge(data, ...(one.actions ?? []).map((action) => action.data))
+  const all = mergeData(data, ...(one.actions ?? []).map((action) => action.data))
   const mismatches = compare(world, one, data, all, walked)
   return { name: one.name, ok: mismatches.length === 0, mismatches }
 }
@@ -233,7 +233,8 @@ function resolverOf(world: World, data: Data): TargetResolver {
   return createResolver(world.membership, { data, starter: world.starter, managerOf })
 }
 
-function merge(...parts: readonly (Data | undefined)[]): Data {
+/** Values on top of others; `null` takes one away. */
+export function mergeData(...parts: readonly (Data | undefined)[]): Data {
   const all = Object.assign({}, ...parts) as Record<string, JsonValue>
   return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== null))
 }
