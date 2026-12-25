@@ -20,6 +20,7 @@ import {
   timeOf,
   type Values,
   vote,
+  voteFor,
 } from './script.js'
 import { markOf } from './signatures.js'
 
@@ -348,12 +349,143 @@ const purchases: readonly Story[] = [
         [10, '09:44'],
         'Quillhaven accepted the funding clause in writing. The letter is in the contract file.'
       ),
+      voteFor(
+        'information_security',
+        'priya',
+        [10, '14:12'],
+        'The platform stays in our own data center, and its logs go to ours. No open points.'
+      ),
       ...decide('catherine', [9, '11:28'], 'approve', {
         values: () => ({ executive_signature: markOf('catherine') }),
       }),
       ...decide('james', [8, '10:06'], 'issue', {
         values: (x) => ({ po_number: 'PO-48907', expected_delivery: x.date(14) }),
       }),
+    ]
+  ),
+  requisition(
+    'hannah',
+    [9, '09:05'],
+    'Wireless strain sensors for the footbridge',
+    'Harrowgate Instruments',
+    [
+      ['Wireless strain sensor with mounting plate', 640, 48],
+      ['Weatherproof gateway with mobile connection', 2950, 3],
+      ['Installation on the bridge, day', 1480, 4],
+    ],
+    'The award pays for two years of measurements on the footbridge. The present cables have to be removed before the bridge is painted.',
+    () => ({
+      delivery_location: 'Structures Laboratory, high bay',
+      fund_type: 'Sponsored project',
+      cost_center: '20-4110-P26117',
+      award_number: 'NIR-26117',
+      quotations: 'strain-monitoring-three-quotations.pdf',
+    }),
+    [
+      submit([9, '09:31']),
+      ...decide('diane', [8, '11:05'], 'approve'),
+      ...decide('nadia', [6, '09:24'], 'approve', {
+        values: () => ({
+          commodity_code: '1100 Laboratory equipment',
+          procurement_note:
+            'Three complete offers. Harrowgate is the only one with a mobile gateway.',
+        }),
+      }),
+      ...decide('robert', [4, '10:18'], 'approve', { values: financeSigned }),
+      voteFor(
+        'sponsored_programs',
+        'samuel',
+        [3, '13:40'],
+        'The equipment line of the award covers it, and the sponsor has agreed to the change of supplier.'
+      ),
+      voteFor(
+        'installation',
+        'gary',
+        [2, '09:52'],
+        'We close the bridge for two mornings. The crew needs the dates a week before.'
+      ),
+      say(
+        'hannah',
+        [1, '10:06'],
+        '@Priya Natarajan the gateways send over the mobile network and never join the campus one. Is anything else open for you?'
+      ),
+    ]
+  ),
+  requisition(
+    'sarah',
+    [24, '10:40'],
+    'Soil column array with automatic sampling',
+    'Harrowgate Instruments',
+    [
+      ['Column stand with twelve columns', 9850, 1],
+      ['Automatic sampler', 6420, 1],
+    ],
+    'Twelve columns at the same time replace the four that we fill by hand, so one test series takes a month and not three.',
+    () => ({
+      delivery_location: 'Whitlock Engineering Center, room 118',
+      fund_type: 'Sponsored project',
+      cost_center: '20-4110-P23840',
+      award_number: 'NIR-23840',
+      quotations: 'soil-column-quotations.pdf',
+    }),
+    [
+      submit([24, '11:02']),
+      ...decide('diane', [23, '15:10'], 'approve'),
+      ...decide('peter', [22, '09:35'], 'approve', {
+        values: () => ({ commodity_code: '1100 Laboratory equipment' }),
+      }),
+      ...decide('robert', [21, '14:22'], 'approve', { values: financeSigned }),
+      voteFor(
+        'installation',
+        'denise',
+        [20, '08:55'],
+        'Water and drain are on that side of the room already.'
+      ),
+      voteFor(
+        'sponsored_programs',
+        'emily',
+        [20, '13:18'],
+        'The award ends in six weeks, and its terms allow no equipment in the last 90 days. The renewal can pay for it.',
+        'reject'
+      ),
+    ]
+  ),
+  requisition(
+    'amara',
+    [10, '08:42'],
+    'Glove box with solvent purification',
+    'Ferndale Laboratory Systems',
+    [
+      ['Glove box, two stations', 31900, 1],
+      ['Solvent purification unit', 11750, 1],
+    ],
+    'The new catalysts react with air. The group borrows a glove box from another university at present.',
+    () => ({
+      delivery_location: 'Garrison Hall of Chemistry, room 214',
+      fund_type: 'Gift or endowment',
+      quotations: 'glove-box-quotations.pdf',
+    }),
+    [
+      submit([10, '09:10']),
+      ...decide('marcus', [9, '10:25'], 'approve'),
+      ...decide('nadia', [7, '14:02'], 'approve', {
+        values: () => ({ commodity_code: '1100 Laboratory equipment' }),
+      }),
+      ...decide('robert', [5, '11:36'], 'approve', { values: financeSigned }),
+      voteFor(
+        'information_security',
+        'michael',
+        [4, '09:48'],
+        'The control panel is not on any network. Nothing to add.'
+      ),
+      {
+        do: 'send back',
+        by: 'carlos',
+        at: [2, '15:07'],
+        to: 'request',
+        comment:
+          'The floor of room 214 does not carry 1,100 kilograms. Room 108 does, and it has the exhaust. Please talk to the department and change the location.',
+      },
     ]
   ),
   requisition(

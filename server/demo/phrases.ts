@@ -153,6 +153,15 @@ export const PHRASES: Readonly<Record<PhraseKind, Phrases>> = {
     ],
   },
   reject: {
+    'purchase specialist_review information_security': [
+      'It needs an operating system that gets no more updates. Please ask for the current model.',
+    ],
+    'purchase specialist_review sponsored_programs': [
+      'The sponsor does not pay for this in the last three months of an award.',
+    ],
+    'purchase specialist_review installation': [
+      'The floor in that room cannot carry it, and there is no other room this year.',
+    ],
     any: ['Not this year, sorry. Please try again when the new budget is out.'],
     'purchase department_approval': [
       'Sorry, we cannot spend {amount} on this before July.',
@@ -373,6 +382,23 @@ export const PHRASES: Readonly<Record<PhraseKind, Phrases>> = {
     ],
   },
   vote: {
+    'purchase specialist_review information_security': [
+      'It goes on the instrument network, not on the campus one. Fine.',
+      'Updates and sign-in are as we ask for. No concerns.',
+      'Please change the default password when it arrives.',
+      'The supplier keeps no data of ours.',
+    ],
+    'purchase specialist_review sponsored_programs': [
+      'It is in the budget of the award.',
+      'The sponsor allows this, and the award runs long enough.',
+      'Equipment line has enough left.',
+    ],
+    'purchase specialist_review installation': [
+      'Power and floor load are fine in that room.',
+      'We need three days of notice for the delivery.',
+      'The door is wide enough, I measured it.',
+      'Needs one more outlet. We can do it before delivery.',
+    ],
     any: [
       'Approved.',
       'I agree.',

@@ -38,12 +38,13 @@ const WORDS: Readonly<Record<FlowKey, Words>> = {
   purchase: {
     category: 'Finance',
     description:
-      'Buy equipment, supplies, software or a service. Finance reviews a total above $10,000, and the Vice President one above $100,000.',
+      'Buy equipment, supplies, software or a service. Above $10,000, finance and the offices it concerns review it, and the Vice President above $100,000.',
     title: 'Purchase: {title}',
     steps: {
       department_approval: 'Manager approval',
       procurement_review: 'Procurement review',
       finance_approval: 'Finance approval',
+      specialist_review: 'Specialist review',
       executive_approval: 'Executive approval',
       purchase_order: 'Purchase order',
     },

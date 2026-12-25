@@ -220,12 +220,18 @@ test('#316 the example and every form of the demo organization is valid and give
   })
   const published = log.filter((event) => event.type === DEFINITION_PUBLISHED)
   expect(published.length).toBeGreaterThan(9)
-  for (const event of published) {
-    const checked = checkDefinition(event.payload.definition)
-    expect([event.payload.slug, checked.problems, checked.warnings]).toEqual([
-      event.payload.slug,
+  // A purchase that concerns none of the offices goes on without them, and its form means that.
+  const meant: Readonly<Record<string, readonly string[]>> = {
+    'purchase-requisition': ['parts-may-all-skip /steps/specialist_review/parts'],
+  }
+  for (const { payload } of published) {
+    const { definition, slug } = payload as { definition: FlowDefinition; slug: string }
+    const { problems, warnings } = checkDefinition(definition)
+    const parts = definition.steps.some((step) => step.parts !== undefined)
+    expect([slug, problems, warnings.map(({ code, path }) => `${code} ${path}`)]).toEqual([
+      slug,
       [],
-      [],
+      parts ? meant[slug] : [],
     ])
   }
 }, 30_000)

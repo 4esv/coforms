@@ -166,7 +166,7 @@ test('#295 DE-4 the history has every state that a person can meet', () => {
   expect(outcomes.length).toBeGreaterThanOrEqual(20)
 })
 
-test.fails('#317 S20 WF-6 several offices check a large purchase at the same time, in every state', () => {
+test('#317 S20 WF-6 several offices check a large purchase at the same time, in every state', () => {
   const { log, instances } = replay()
   const step = 'specialist_review'
   const states = instances.flatMap(({ id }) => {

@@ -29,7 +29,13 @@ export type Act = { readonly at: Moment; readonly by?: PersonKey } & (
       readonly values?: Values
       readonly comment?: string
     }
-  | { readonly do: 'decide'; readonly outcome: string; readonly comment?: string }
+  | {
+      readonly do: 'decide'
+      readonly outcome: string
+      readonly comment?: string
+      /** The part of the step that the person decides for (WF-6). */
+      readonly part?: string
+    }
   | { readonly do: 'send back'; readonly to: string; readonly comment: string }
   | { readonly do: 'take over'; readonly reason: string }
   | { readonly do: 'release'; readonly reason: string }
@@ -166,6 +172,22 @@ export const vote = (by: PersonKey, at: Moment, comment: string, outcome = 'appr
   by,
   at,
   outcome,
+  comment,
+})
+
+/** One person decides for one part of a step that several offices share (WF-6). */
+export const voteFor = (
+  part: string,
+  by: PersonKey,
+  at: Moment,
+  comment: string,
+  outcome = 'approve'
+): Act => ({
+  do: 'decide',
+  by,
+  at,
+  outcome,
+  part,
   comment,
 })
 

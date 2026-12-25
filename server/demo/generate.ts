@@ -24,7 +24,7 @@ import { COMMITTEE_LIMIT, SIGNATORY_LIMIT } from './flows/contract.js'
 import { BUILDINGS } from './flows/facilities.js'
 import { FLOWS, type FlowKey } from './flows/index.js'
 import { ARTS_AND_SCIENCES, ENGINEERING } from './flows/parts.js'
-import { EXECUTIVE_LIMIT, FINANCE_LIMIT } from './flows/purchase.js'
+import { EXECUTIVE_LIMIT, FINANCE_LIMIT, INSTALLED, NETWORKED } from './flows/purchase.js'
 import { FIRST_TRAVEL_LIMIT, TRAVEL_LIMIT } from './flows/travel.js'
 import { SPEND_LIMIT } from './flows/vendor.js'
 import { GROUPS, managerOf, PEOPLE, type PersonKey, TEAMS } from './people.js'
@@ -66,12 +66,17 @@ type Data = Readonly<Record<string, JsonValue>>
 /** The values of a step or a form, with the workday on which they are written. */
 type Fill = (facts: Facts, day: number) => Data
 
+/** One part of a step, and who decides for it. */
+type Part = { readonly key: string; readonly who: readonly PersonKey[] }
+
 /** One step that a request goes through. */
 type Stage = {
   readonly step: string
   /** Who can take it, the likeliest first; `votes` of them decide when it is set. */
   readonly who: readonly PersonKey[]
   readonly votes?: number
+  /** The parts of the step that decide side by side, with the people of each (WF-6). */
+  readonly parts?: readonly Part[]
   readonly outcome: string
   readonly fill?: (by: PersonKey) => Fill
   /** The usual wait in workdays. */
@@ -203,6 +208,34 @@ function dean(by: PersonKey, signed: boolean): readonly Stage[] {
   return [{ step, who: [who], outcome: 'approve', wait: 1.6, ...(signed ? { fill } : {}) }]
 }
 
+/** The offices that check a large purchase side by side; none when it concerns none of them. */
+function specialists(by: PersonKey, code: string, funded: boolean): readonly Stage[] {
+  const parts: readonly (Part | false)[] = [
+    NETWORKED.some((each) => each.startsWith(code.slice(0, 4))) && {
+      key: 'information_security',
+      who: except(TEAMS['information-security'], by),
+    },
+    funded && { key: 'sponsored_programs', who: except(TEAMS['research-administration'], by) },
+    INSTALLED.some((each) => each.startsWith(code.slice(0, 4))) && {
+      key: 'installation',
+      who: except(TEAMS.facilities, by),
+    },
+  ]
+  const applying = parts.filter((part) => part !== false)
+  if (applying.length === 0) return []
+  return [
+    {
+      step: 'specialist_review',
+      who: applying.flatMap(({ who }) => who),
+      parts: applying,
+      outcome: 'approve',
+      wait: 1.8,
+      reject: true,
+      returns: true,
+    },
+  ]
+}
+
 /** Every request of the catalog, in the order of the catalog. */
 function drafts(chance: Chance): readonly Draft[] {
   let order = 48_120
@@ -299,6 +332,7 @@ function drafts(chance: Chance): readonly Draft[] {
                 conditions: true,
                 fill: () => () => ({ budget_verified: true, finance_signature: markOf('robert') }),
               } as const satisfies Stage,
+              ...specialists(by, code, funded),
             ]
           : []),
         ...(total > EXECUTIVE_LIMIT
@@ -1027,6 +1061,8 @@ type Waiting = {
   readonly due?: readonly Due[]
   /** The step returned the request, and it waits at this earlier one: `request` for the person who asked. */
   readonly returnedTo?: string
+  /** How many offices have decided, on a step that asks several at the same time; one more still waits. */
+  readonly decided?: number
 }
 
 const CIVIL: readonly PersonKey[] = ['monica', 'wei', 'sarah', 'hannah']
@@ -1129,6 +1165,9 @@ const WAITING: readonly Waiting[] = [
     held: ['first'],
     due: ['later', 'today'],
   },
+  { flow: 'purchase', step: 'specialist_review', count: 1, decided: 2 },
+  { flow: 'purchase', step: 'specialist_review', count: 1, decided: 1, due: ['tomorrow'] },
+  { flow: 'purchase', step: 'specialist_review', count: 1, decided: 0 },
   { flow: 'purchase', step: 'executive_approval', count: 1, held: ['first'] },
   {
     flow: 'purchase',
@@ -1144,7 +1183,7 @@ const WAITING: readonly Waiting[] = [
     count: 3,
     from: ELSEWHERE,
     held: ['first'],
-    due: ['late', 'late'],
+    due: ['late', 'tomorrow'],
   },
   { flow: 'travel', step: 'export_control_review', count: 1, held: ['julia'] },
   {
@@ -1180,7 +1219,7 @@ const WAITING: readonly Waiting[] = [
     flow: 'access',
     step: 'security_review',
     count: 4,
-    held: ['priya', 'michael'],
+    held: ['priya', 'michael', 'michael'],
     due: ['tomorrow', 'late', 'late'],
   },
   {
@@ -1260,7 +1299,13 @@ export function generated(now: number): readonly Story[] {
           draft.flow === waiting.flow &&
           // Monica has enough of her own (written.ts), so the others wait in the lists too.
           (waiting.from === undefined ? draft.by !== 'monica' : waiting.from.includes(draft.by)) &&
-          draft.stages({ travel: TRAVEL_LIMIT }).some((stage) => stage.step === waiting.step)
+          draft
+            .stages({ travel: TRAVEL_LIMIT })
+            .some(
+              ({ step, parts = [] }) =>
+                step === waiting.step &&
+                (waiting.decided === undefined || parts.length > waiting.decided)
+            )
       )
       if (fits.length === 0) {
         throw new Error(`demo history: nothing can wait at ${waiting.step}`)
@@ -1370,6 +1415,7 @@ function taker(who: readonly PersonKey[], chance: Chance): PersonKey {
 
 /** One step done as it should be: taken, or voted on, and finished. */
 function done(stage: Stage, from: number, draft: Draft, chance: Chance, say: Say): Passed {
+  if (stage.parts !== undefined) return together(stage, stage.parts, from, draft, chance, say)
   if (stage.votes !== undefined) {
     const acts: Timed[] = []
     let at = from
@@ -1397,6 +1443,43 @@ function done(stage: Stage, from: number, draft: Draft, chance: Chance, say: Say
     at: end,
   }
 }
+
+/** The parts of a step decide side by side, each when its people come to it (WF-6). */
+function together(
+  stage: Stage,
+  parts: readonly Part[],
+  from: number,
+  draft: Draft,
+  chance: Chance,
+  say: Say
+): Passed {
+  const acts = parts.map((part) => {
+    const at = from + waitOf(stage, chance)
+    const comment =
+      chance.next() < 0.6 ? say('vote', draft, `${stage.step} ${part.key}`) : undefined
+    return partAct(part, taker(part.who, chance), at, stage.outcome, comment)
+  })
+  return { acts, at: Math.max(...acts.map((act) => act.at)) }
+}
+
+/** One person decides for one part. */
+const partAct = (
+  part: Part,
+  by: PersonKey,
+  at: number,
+  outcome: string,
+  comment: string | undefined
+): Timed => ({
+  at,
+  make: (moment) => ({
+    do: 'decide',
+    by,
+    at: moment,
+    outcome,
+    part: part.key,
+    ...written(comment),
+  }),
+})
 
 type Passed = { readonly acts: readonly Timed[]; readonly at: number }
 
@@ -1483,7 +1566,17 @@ function waits(
     if (stage.step === waiting.step) {
       const [first] = stage.who
       const holder = held === 'first' ? first : held
-      if (waiting.returnedTo !== undefined && first !== undefined) {
+      if (stage.parts !== undefined) {
+        const passed = together(
+          { ...stage, wait: 0.2 },
+          stage.parts.slice(0, waiting.decided),
+          at,
+          draft,
+          chance,
+          say
+        )
+        acts.push(...passed.acts)
+      } else if (waiting.returnedTo !== undefined && first !== undefined) {
         const to = waiting.returnedTo
         const comment = say(to === 'request' ? 'return' : 'recheck', draft, to)
         const took = at + chance.between(50, DAY / 2)
@@ -1570,7 +1663,9 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
       const took = at + waitOf(stage, chance)
       const comment = say('return', draft, stage.step)
       const again = took + 20 + chance.between(60, 2 * DAY)
-      acts.push(take(by, took), {
+      // Nobody takes a task that several offices share.
+      if (stage.parts === undefined) acts.push(take(by, took))
+      acts.push({
         at: took + 18,
         make: (moment) => ({ do: 'send back', by, at: moment, to: 'request', comment }),
       })
@@ -1589,7 +1684,13 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
     if (refused && stage.reject && (turn < 0.45 || last)) {
       const by = taker(stage.who, chance)
       const took = at + waitOf(stage, chance)
-      acts.push(take(by, took), finish(stage, by, took + 25, 'reject', draft, chance, say))
+      const part = stage.parts?.find(({ who }) => who.includes(by))
+      if (part === undefined) {
+        acts.push(take(by, took), finish(stage, by, took + 25, 'reject', draft, chance, say))
+      } else {
+        const comment = say('reject', draft, `${stage.step} ${part.key}`)
+        acts.push(partAct(part, by, took + 25, 'reject', comment))
+      }
       break
     }
     if (stage.takeover !== undefined && stage.who.length > 1 && turn > 0.9) {
@@ -1605,7 +1706,8 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
       at = over + 21
       continue
     }
-    if (stage.who.length > 1 && stage.votes === undefined && turn > 0.83 && turn <= 0.9) {
+    const alone = stage.votes === undefined && stage.parts === undefined
+    if (stage.who.length > 1 && alone && turn > 0.83 && turn <= 0.9) {
       const [first, second] = stage.who as readonly [PersonKey, PersonKey]
       const took = at + waitOf(stage, chance)
       const reason = say('release', draft, stage.step)
@@ -1618,7 +1720,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
       at = took + 285
       continue
     }
-    if (stage.who.length > 1 && stage.votes === undefined && turn > 0.4 && turn < 0.46) {
+    if (stage.who.length > 1 && alone && turn > 0.4 && turn < 0.46) {
       const [first, second] = stage.who as readonly [PersonKey, PersonKey]
       const given = at + waitOf(stage, chance)
       const reason = say('reassign', draft, stage.step, first)
@@ -1643,7 +1745,7 @@ function happens(draft: Draft, day: number, today: number, chance: Chance, say: 
     }
     const passed = done(stage, at, draft, chance, say)
     const [first] = stage.who
-    if (first !== undefined && stage.votes === undefined && turn > 0.78 && passed.at - at > 260) {
+    if (first !== undefined && alone && turn > 0.78 && passed.at - at > 260) {
       acts.push(...talk(draft, first, at + 55, chance))
     }
     acts.push(...passed.acts)

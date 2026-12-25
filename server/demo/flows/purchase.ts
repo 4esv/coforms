@@ -1,6 +1,9 @@
 // Issue #295, DE-4, WF-1, WF-2: a purchase requisition goes to the head of the
 // department and to procurement, and above two limits to finance and to the
 // vice president. Procurement then issues the purchase order.
+//
+// #317, WF-6: after finance has the money, the offices that a large purchase
+// concerns check it side by side. The commodity code and the fund say which.
 
 import type { Rule, Section } from '../../../engine/definition.js'
 import {
@@ -13,6 +16,7 @@ import {
   FUNDING,
   help,
   is,
+  isNoneOf,
   isNot,
   keysOf,
   may,
@@ -26,6 +30,13 @@ import {
 /** Above these totals finance and the vice president approve too. */
 export const FINANCE_LIMIT = 10_000
 export const EXECUTIVE_LIMIT = 100_000
+
+const LABORATORY = '1100 Laboratory equipment'
+const FURNITURE = '3100 Furniture'
+/** What information security looks at: it runs software or goes on the network. */
+export const NETWORKED = [LABORATORY, '2100 Computer hardware', '2200 Software and subscriptions']
+/** What facilities has to find a place, power or water for. */
+export const INSTALLED = [LABORATORY, FURNITURE]
 
 const requisition: Section = {
   key: 'requisition',
@@ -97,11 +108,11 @@ const review: Section = {
   key: 'procurement_review',
   fields: [
     must('select', 'commodity_code', 'Commodity code', [
-      '1100 Laboratory equipment',
+      LABORATORY,
       '1200 Laboratory supplies',
       '2100 Computer hardware',
       '2200 Software and subscriptions',
-      '3100 Furniture',
+      FURNITURE,
       '4100 Professional services',
       '5100 Maintenance and repair',
       '6100 Printing and publications',
@@ -189,6 +200,37 @@ export const purchase: DemoFlow = {
         editable: ['budget_verified', 'finance_signature'],
         outcomes: ['approve', 'approve_with_conditions', 'reject', 'send_back'],
         transitions: DECISION,
+        skipWhen: upTo('total', FINANCE_LIMIT),
+        rules: conditions,
+        reminderMinutes: 3 * DAY,
+        deadlineMinutes: 5 * DAY,
+      },
+      {
+        key: 'specialist_review',
+        targets: [],
+        parts: [
+          {
+            key: 'information_security',
+            targets: [{ team: cast.team('information-security') }],
+            skipWhen: isNoneOf('commodity_code', NETWORKED),
+          },
+          {
+            key: 'sponsored_programs',
+            targets: [{ team: cast.team('research-administration') }],
+            skipWhen: isNot('fund_type', 'Sponsored project'),
+          },
+          {
+            key: 'installation',
+            targets: [{ team: cast.team('facilities') }],
+            skipWhen: isNoneOf('commodity_code', INSTALLED),
+            // Who prepares the room needs the items and the place, and not the funding.
+            fields: keysOf(requisition, items, review).concat('vendor_name', 'business_purpose'),
+            deadlineMinutes: 7 * DAY,
+          },
+        ],
+        sections: [...read, shownSection(review)],
+        outcomes: ['approve', 'reject', 'send_back'],
+        transitions: REJECTION,
         skipWhen: upTo('total', FINANCE_LIMIT),
         rules: conditions,
         reminderMinutes: 3 * DAY,

@@ -25,17 +25,21 @@ import {
   push,
 } from '../../engine/flow.js'
 import { addGrant, flowOwner, revokeGrant } from '../../engine/grants.js'
+import { currentRound, partStates } from '../../engine/group.js'
 import { uuidv7 } from '../../engine/id.js'
 import { instanceOf, type ProjectedInstance } from '../../engine/instances.js'
 import type { Event, Operation, OperationDeps } from '../../engine/operation.js'
-import { outboxOfEvent } from '../../engine/outbox.js'
+import { type OutboxEntry, outboxOfEvent } from '../../engine/outbox.js'
+import { escalationTargetsOf, targetsOf } from '../../engine/parts.js'
 import { periodEnded, periodStarted } from '../../engine/period.js'
 import { TASK_PREPARED } from '../../engine/prepare.js'
 import {
   assigneesAddedBy,
   nextReminderTimer,
   type ScheduledTimer,
-  timersOfStep,
+  stepOfPart,
+  timerMails,
+  timersOfParts,
 } from '../../engine/reminders.js'
 import { STEP_SENT_BACK } from '../../engine/sendBack.js'
 import { sideEffectKey } from '../../engine/sideEffects.js'
@@ -824,6 +828,7 @@ class World {
           payload: {
             version,
             outcome: act.outcome,
+            ...(act.part === undefined ? {} : { part: act.part }),
             ...(act.comment === undefined ? {} : { comment: act.comment }),
           },
         }
@@ -952,10 +957,12 @@ class World {
       const membership = (principal: string): readonly string[] =>
         this.#groups.get(principal) ?? this.#teams.get(principal) ?? []
       const labels = Array.isArray(due.payload.adds) ? (due.payload.adds as string[]) : []
-      const added = due.kind === 'escalation' ? assigneesAddedBy(due.step, labels, membership) : []
+      const part = typeof due.payload.part === 'string' ? due.payload.part : undefined
+      const added =
+        due.kind === 'escalation' ? assigneesAddedBy(due.step, labels, membership, part) : []
       const instance = instanceOf(this.#logOf(due.instanceId), due.instanceId)
       const away = awayAt(this.#shared, at)
-      const entries = [timerEntry(due)]
+      const entries = this.#timerEmails(due, instance)
       // Whoever stands in for somebody hears of their late task too, as from the worker (AS-8).
       const outbox =
         instance === undefined || away.length === 0
@@ -971,10 +978,24 @@ class World {
     }
   }
 
+  /** The timer of a part tells everybody who has not decided on it, as the worker does (WF-6, SE-3). */
+  #timerEmails(due: DueTimer, instance: ProjectedInstance | undefined): readonly OutboxEntry[] {
+    const entry = timerEntry(due)
+    if (due.payload.part === undefined) return [entry]
+    return timerMails(entry, instance && currentRound(instance))
+  }
+
   /** A step without a deadline keeps reminding (SE-3). */
   #remindAgain(fired: DueTimer): void {
     const instance = instanceOf(this.#logOf(fired.instanceId), fired.instanceId)
-    const step = instance === undefined ? undefined : this.#stepOf(instance)
+    const whole = instance === undefined ? undefined : this.#stepOf(instance)
+    const { part } = fired.payload
+    const step =
+      whole &&
+      stepOfPart(
+        whole,
+        whole.parts?.find(({ key }) => key === part)
+      )
     if (fired.kind !== 'reminder' || step === undefined || step.deadlineMinutes !== undefined)
       return
     const occurrence = Number(fired.payload.occurrence)
@@ -985,6 +1006,7 @@ class World {
         instance: fired.instanceId,
         since: fired.fireAt - occurrence * interval,
         ...(typeof fired.payload.to === 'string' ? { to: fired.payload.to } : {}),
+        ...(typeof part === 'string' ? { part } : {}),
       },
       occurrence + 1
     )
@@ -993,6 +1015,7 @@ class World {
 
   /** Keep the timers as the projection keeps them (server/db.ts, SE-5): a change of task cancels and arms again. */
   #reschedule(operation: Operation, instanceId: string): void {
+    if (operation.type === STEP_DECIDED) this.#settleParts(instanceId)
     if (SAME_TASK.has(operation.type)) return
     for (const timer of [...this.pending.values()]) {
       if (timer.instanceId === instanceId) this.pending.delete(timer.id)
@@ -1003,12 +1026,24 @@ class World {
     const step = this.#stepOf(instance)
     if (step === undefined) return
     const to = instance.holder ?? timerRecipient(instance.assignees, step.key)
-    const timers = timersOfStep(step, {
+    const settings = {
       instance: instanceId,
       since: operation.at,
       ...(to === undefined ? {} : { to }),
-    })
+    }
+    const timers = timersOfParts(step, settings, waitingParts(instance))
     for (const timer of timers) this.#arm(timer, instanceId, step.key)
+  }
+
+  /** A part that has approved waits for nobody, so its timers stop (WF-6, SE-5). */
+  #settleParts(instanceId: string): void {
+    const instance = instanceOf(this.#logOf(instanceId), instanceId)
+    const waiting = instance === undefined ? [] : waitingParts(instance)
+    for (const timer of [...this.pending.values()]) {
+      const { part } = timer.payload
+      if (timer.instanceId !== instanceId || typeof part !== 'string') continue
+      if (!waiting.includes(part)) this.pending.delete(timer.id)
+    }
   }
 
   /** Arm one timer. A timer that fired once never fires again (I3). */
@@ -1115,7 +1150,7 @@ class World {
     for (const step of steps) {
       const scopes = (step.outcomes ?? []).map((outcome) => `step.outcome:${outcome}`)
       if (scopes.length === 0) continue
-      for (const target of [...step.targets, ...(step.escalationTargets ?? [])]) {
+      for (const target of [...targetsOf(step), ...escalationTargetsOf(step)]) {
         const principal =
           'user' in target
             ? target.user
@@ -1148,6 +1183,13 @@ class World {
     else if (this.#own.get(instanceId)?.push(event) === undefined)
       this.#own.set(instanceId, [event])
   }
+}
+
+/** The parts of the open step that nobody has finished (WF-6); none on a step without parts. */
+function waitingParts(instance: ProjectedInstance): readonly string[] {
+  const round = currentRound(instance)
+  if (round === undefined) return []
+  return partStates(round).flatMap(({ key, state }) => (state === 'waiting' ? [key] : []))
 }
 
 function same(a: Grant, b: Grant): boolean {
