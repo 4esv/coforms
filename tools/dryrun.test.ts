@@ -26,6 +26,7 @@ type DryRun = {
     next?: string
     intents: readonly { operation: string; payload: Record<string, unknown> }[]
     timers: readonly { step: string; kind: string; fireAt: number; fired: boolean }[]
+    refused?: { error: string; errors: readonly { path: string; message: string }[] }
   }
 }
 
@@ -194,4 +195,73 @@ test('#88 DR-2 a dry run uses what the reads answered, names the reads to run an
       outcomes: ['approve'],
     },
   ])
+})
+
+const asking = parse(`
+{
+  "schemaVersion": 2,
+  "steps": [
+    {
+      "key": "request",
+      "targets": [{ "starter": "starter" }],
+      "fields": [
+        { "key": "value", "control": "money", "required": true },
+        { "key": "away", "control": "yes-no", "required": true },
+        { "key": "address", "control": "text" },
+        { "key": "agree", "control": "checkbox", "required": true },
+        { "key": "signed", "control": "signature", "required": true }
+      ],
+      "rules": [{ "when": { "==": [{ "var": "away" }, "yes"] }, "effect": "require", "targets": ["address"] }]
+    },
+    {
+      "key": "desk",
+      "targets": [{ "team": "desk" }],
+      "fields": [{ "key": "serial", "control": "text", "required": true }],
+      "editable": ["serial"],
+      "outcomes": ["hand_over"]
+    }
+  ]
+}
+`)
+
+test.fails('#316 DR-1 FM-4 I7 a dry run says what a submit of the same answers would refuse, and still routes them', async () => {
+  const { dryRun } = await dryrun()
+  const run = (data: Record<string, unknown>) =>
+    dryRun({
+      definition: asking,
+      data,
+      actor: 'user:sam',
+      resolve,
+      now: 1_000,
+    })
+  const wrong = run({ value: 'lots', away: 'yes', agree: false, serial: 7, colour: 'red' })
+  expect(wrong.route.active).toEqual(['request', 'desk'])
+  const errors = [
+    { path: 'value', message: 'must be a number' },
+    { path: 'address', message: 'is required' },
+    { path: 'agree', message: 'must be ticked' },
+    { path: 'signed', message: 'is required' },
+  ]
+  expect(wrong.refused).toEqual({ error: expect.stringMatching(/^step request: /), errors })
+  const good = { value: 1, away: 'no', agree: true, signed: { typed: 'Sam Reed' } }
+  expect(run(good)).not.toHaveProperty('refused')
+  // What a submit answers to the same values, through the path that a live one takes.
+  const { startInstance, submitInstance } = await import('../engine/submission.js')
+  const { contentHash } = await import('../engine/instance.js')
+  const deps = { clock: () => 1, ids: () => 'op-1' }
+  const flow = {
+    slug: 'loan',
+    versions: [{ version: 1, contentHash: contentHash(asking), definition: asking }],
+  }
+  const { instance } = startInstance(flow, 'i-1', {}, 'user:sam', deps, resolve)
+  const live = submitInstance(
+    instance,
+    'user:sam',
+    { value: 'lots', away: 'yes', agree: false },
+    0,
+    { flow: 'loan', definition: asking, resolve },
+    deps
+  )
+  expect(live.errors).toEqual(errors)
+  expect(wrong.refused?.error).toBe(live.reason)
 })
