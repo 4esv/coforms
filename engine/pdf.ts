@@ -30,6 +30,7 @@ import {
   listed,
   type Named,
   outcomePast,
+  partNames,
   preparedBy,
   type StatusTone,
   statusWords,
@@ -377,11 +378,15 @@ function writeApprovals(paper: Paper, input: InstancePdfInput, nameOf: NameOf): 
     )
     return step?.outcomeLabels
   }
+  const withPart = (key: string, part: string | undefined): string => {
+    const step = definition.steps.find((one) => one.key === key)
+    return `${stepName(definition, key)}${part === undefined ? '' : `: ${partNames(step, [part])}`}`
+  }
   const rows: TableRow[] = timeline
     .filter(({ type, undone }) => DECIDED[type] !== undefined && undone !== true)
     .map((entry) => ({
       cells: [
-        stepName(definition, entry.step ?? first ?? ''),
+        withPart(entry.step ?? first ?? '', entry.part),
         // A decision for a person who was away names both (AS-8).
         through(
           entry.standsFor === undefined
@@ -410,7 +415,13 @@ function writeApprovals(paper: Paper, input: InstancePdfInput, nameOf: NameOf): 
   const named = (steps: readonly TrackerStep[]): readonly string[] =>
     steps.map(({ key }) => stepName(definition, key))
   const path = pathOf(view.tracker)
-  const skipped = named(view.tracker.filter((step) => !path.includes(step)))
+  const skipped = view.tracker.flatMap((step) =>
+    path.includes(step)
+      ? (step.parts ?? [])
+          .filter((part) => part.state === 'skipped' || part.notNeeded === true)
+          .map(({ key, label }) => `${label ?? humanize(key)} (${stepName(definition, step.key)})`)
+      : named([step])
+  )
   const later = open === undefined ? [] : named(path.filter(({ state }) => state === 'not-reached'))
   if (skipped.length + later.length > 0) paper.y += 7
   if (skipped.length > 0) paper.text(`Not needed: ${skipped.join(', ')}.`, SMALL)
@@ -428,25 +439,44 @@ function noteOf({ actor, comment, prepared }: ShownEntry, nameOf: NameOf): strin
   return [comment, by].filter((part) => part !== undefined).join('\n') || undefined
 }
 
-/** The open step: a row for its holder, or for each person who still has to decide. */
+/**
+ * The open step: a row for its holder, or for the people who still have to
+ * decide. On a step with parts each part that waits has its row (WF-6).
+ */
 function waitingRows(
   open: TrackerStep,
   { definition, timeZone, view, assignees = [] }: InstancePdfInput,
   nameOf: NameOf
 ): readonly TableRow[] {
   const step = stepName(definition, open.key)
-  const due = open.dueAt === undefined ? '' : `Due ${dayAndTime(open.dueAt, timeZone)}`
+  const dueWords = (at: number | undefined): string =>
+    at === undefined ? '' : `Due ${dayAndTime(at, timeZone)}`
+  if (open.parts !== undefined) {
+    return open.parts
+      .filter(({ state }) => state === 'waiting')
+      .map(({ key, label, pending = [], dueAt, required = 1, approvals = 0, unroutable }) => ({
+        cells: [
+          `${step}: ${label ?? humanize(key)}`,
+          pending.length === 0 ? 'No assignee' : peopleNamed(pending.map(nameOf), 'and'),
+          'Waiting',
+          dueWords(dueAt),
+        ],
+        note:
+          unroutable === true && pending.length > 0
+            ? 'Too few people can decide'
+            : required > 1
+              ? `${approvals} of ${required} approvals`
+              : undefined,
+      }))
+  }
+  const due = dueWords(open.dueAt)
   const done = (open.decisions ?? []).filter(({ outcome }) => outcome === open.approves).length
   const note = open.required === undefined ? undefined : `${done} of ${open.required} approvals`
   if (view.status.queue !== undefined) return [{ cells: [step, 'No assignee', 'Waiting', due] }]
   // Those who still have to decide, or those who can take it, as the page says it.
   const waiting = open.pending ?? (open.holder === undefined ? assignees : [])
   if (waiting.length > 0) {
-    const people = waiting.map((person) => nameOf(person))
-    const named =
-      people.length > 4
-        ? `${people.slice(0, 3).join(', ')} and ${people.length - 3} more`
-        : listed(people).replace(' or ', open.pending === undefined ? ' or ' : ' and ')
+    const named = peopleNamed(waiting.map(nameOf), open.pending === undefined ? 'or' : 'and')
     return [{ cells: [step, named, 'Waiting', due], note }]
   }
   return [
@@ -454,6 +484,13 @@ function waitingRows(
       ? { cells: [step, 'Not claimed', 'Waiting', due], note }
       : { cells: [step, nameOf(open.holder), 'In review', due], note },
   ]
+}
+
+/** The names of a few people, or of three and how many more. */
+function peopleNamed(people: readonly string[], joint: 'or' | 'and'): string {
+  return people.length > 4
+    ? `${people.slice(0, 3).join(', ')} and ${people.length - 3} more`
+    : listed(people, joint)
 }
 
 /** The width of a drawn signature on the page (points). */

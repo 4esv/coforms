@@ -328,3 +328,71 @@ test('FM-8 the PDF shows each signature with its name, time, meaning, hash and c
   expect(text).toContain('Changed after the signature: Total with tax')
   expect(renderInstancePdf(signed).equals(pdf)).toBe(true)
 })
+
+test('#317 WF-6 a step with parts has a row for each part that waits, and names those not needed', async () => {
+  const seen = view()
+  const step = {
+    key: 'dean_approval',
+    targets: [],
+    parts: [
+      { key: 'legal', targets: [] },
+      { key: 'finance', label: 'Finance office', targets: [] },
+      { key: 'it', label: 'IT', targets: [] },
+      { key: 'safety', targets: [] },
+    ],
+  }
+  const tracker = seen.tracker.map((one) =>
+    one.key === 'dean_approval'
+      ? {
+          key: one.key,
+          state: 'opened' as const,
+          parts: [
+            { key: 'legal', state: 'approved' as const },
+            {
+              key: 'finance',
+              label: 'Finance office',
+              state: 'waiting' as const,
+              pending: ['user-1', 'user-2'],
+              required: 2,
+              approvals: 0,
+              dueAt: 1_700_400_000_000,
+            },
+            {
+              key: 'it',
+              label: 'IT',
+              state: 'waiting' as const,
+              pending: [],
+              unroutable: true as const,
+            },
+            { key: 'safety', state: 'skipped' as const },
+          ],
+        }
+      : one
+  )
+  const decided: TimelineEntry = {
+    seq: 5,
+    at: 1_700_086_500_000,
+    actor: 'user-3',
+    type: 'step.decided@1',
+    step: 'dean_approval',
+    part: 'legal',
+    outcome: 'approve',
+  }
+  const definition = { ...input.definition, steps: [...input.definition.steps, step] }
+  const text = await textOf(
+    renderInstancePdf({
+      ...input,
+      definition,
+      view: { ...seen, tracker },
+      timeline: [...timeline, decided],
+    })
+  )
+  for (const said of [
+    'Dean approval: Legal Steven Cho Approved Nov 15, 2023, 5:15 PM',
+    'Dean approval: Finance office Wei Zhang and Vivian Osborne Waiting Due Nov 19, 2023, 8:20 AM 0 of 2 approvals',
+    'Dean approval: IT No assignee Waiting',
+    'Not needed: Chair, Safety (Dean approval).',
+  ]) {
+    expect(text).toContain(said)
+  }
+})

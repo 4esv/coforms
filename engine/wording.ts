@@ -28,7 +28,6 @@ export function stepName(definition: Pick<FlowDefinition, 'steps'> | undefined, 
   return step?.label ?? humanize(key)
 }
 
-/** What a table says of a word that people chose: a form may call an outcome `constructor`. */
 /** What people read for some parts of a step (WF-6): "Legal and Finance". */
 export function partNames(step: Pick<FlowStep, 'parts'> | undefined, keys: readonly string[]) {
   const names = keys.map(
@@ -37,6 +36,7 @@ export function partNames(step: Pick<FlowStep, 'parts'> | undefined, keys: reado
   return listed(names, 'and')
 }
 
+/** What a table says of a word that people chose: a form may call an outcome `constructor`. */
 function ownOf<T>(table: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
   return table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined
 }
