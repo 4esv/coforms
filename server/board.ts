@@ -476,15 +476,25 @@ export async function readOpenWorkOf(
   ])
   const teams = teamResolver(changes)
   return tasks.flatMap(({ instanceId, step, holder, assignees }) => {
-    const people = new Set(
-      assignees.flatMap(({ target, members }) => {
-        const live = 'team' in target ? teams(target) : []
-        return live.length > 0 ? live : members
-      })
-    )
-    if (holder !== person && !(holder === undefined && people.has(person))) return []
-    people.delete(person)
-    return [{ instanceId, step, others: people.size }]
+    const parts = new Map<string, Set<string>>()
+    for (const { part = '', target, members } of assignees) {
+      const live = 'team' in target ? teams(target) : []
+      const people = parts.get(part) ?? new Set()
+      parts.set(part, people)
+      for (const one of live.length > 0 ? live : members) people.add(one)
+    }
+    const mine = [...parts.values()].filter((people) => people.has(person))
+    if (holder !== person && !(holder === undefined && mine.length > 0)) return []
+    // Where the person decides for two parts, the one with the fewest others needs the care (WF-6).
+    const others =
+      mine.length > 0 ? mine : [new Set([...parts.values()].flatMap((all) => [...all]))]
+    return [
+      {
+        instanceId,
+        step,
+        others: Math.min(...others.map((people) => people.size - (people.has(person) ? 1 : 0))),
+      },
+    ]
   })
 }
 
@@ -658,7 +668,7 @@ function submissionOf(
   nameOf: (id: string) => string,
   timeZone: string
 ) {
-  const { flow, definitionVersion, starter, holder, assignees, standsFor, ...rest } = row
+  const { flow, definitionVersion, starter, holder, assignees, parts, standsFor, ...rest } = row
   const version = versions.get(boardVersionKey(flow, definitionVersion))
   const person = (id: string) => ({ id, displayName: nameOf(id) })
   // Whom the open step waits for, with who stands in while they are away (AS-8).
@@ -681,13 +691,28 @@ function submissionOf(
     ...(standsFor === undefined ? {} : { standsFor: person(standsFor) }),
     assignees: assignees.slice(0, SHOWN_ASSIGNEES).map(waited),
     assigneeCount: assignees.length,
+    ...(parts === undefined
+      ? {}
+      : {
+          parts: parts.map(({ pending, ...part }) => ({
+            ...part,
+            assignees: pending.slice(0, SHOWN_ASSIGNEES).map(person),
+            assigneeCount: pending.length,
+          })),
+        }),
   }
 }
 
 /** The people whose names one row shows. */
 function peopleOf(row: BoardRow): readonly string[] {
-  const { starter = '', holder = '', standsFor = '', assignees } = row
-  return [starter, holder, standsFor, ...assignees.slice(0, SHOWN_ASSIGNEES)]
+  const { starter = '', holder = '', standsFor = '', assignees, parts = [] } = row
+  return [
+    starter,
+    holder,
+    standsFor,
+    ...assignees.slice(0, SHOWN_ASSIGNEES),
+    ...parts.flatMap(({ pending }) => pending.slice(0, SHOWN_ASSIGNEES)),
+  ]
 }
 
 /** The names the directory answered, kept a while so a list does not ask again for each row. */

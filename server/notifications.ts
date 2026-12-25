@@ -212,7 +212,9 @@ function shown(one: Notification, { requests, isRead, subjectOf, agentOf }: Read
             displayName: requests.nameOf(one.standsFor) ?? one.standsFor,
           },
         }),
-    ...requests.labelsOf(instanceId, one.step, one.outcome),
+    ...(one.parts === undefined ? {} : { parts: one.parts }),
+    ...(one.approved === undefined ? {} : { partApproved: one.approved }),
+    ...requests.labelsOf(instanceId, one.step, one.outcome, one.parts),
     ...(event.actor === undefined
       ? {}
       : {

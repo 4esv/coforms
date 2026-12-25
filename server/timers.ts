@@ -20,8 +20,9 @@ import {
   nextReminderTimer,
   REMINDER_EMAIL,
   type ScheduledTimer,
+  stepOfPart,
   TIMER_FIRED,
-  timersOfStep,
+  timersOfParts,
 } from '../engine/reminders.js'
 import { sideEffectKey } from '../engine/sideEffects.js'
 import { EMAIL_CONNECTOR } from '../engine/submission.js'
@@ -36,6 +37,11 @@ export type StepTimerSchedule = {
   readonly seq: number
   /** The person a timer notifies; absent when the step resolved to nobody. */
   readonly to?: string
+  /**
+   * The parts that wait, on a step with parts (WF-6). Without them such a step
+   * schedules nothing: the round says which parts apply.
+   */
+  readonly parts?: readonly string[]
 }
 
 /** One due timer, as its row holds it (SE-3, SE-4). */
@@ -77,6 +83,7 @@ export function timerFiredOperation(
       timerId: timer.id,
       instanceId: timer.instanceId,
       step: timer.step,
+      ...(typeof timer.payload.part === 'string' ? { part: timer.payload.part } : {}),
       kind: timer.kind,
       fireAt: timer.fireAt,
       outbox,
@@ -103,11 +110,12 @@ export async function scheduleStepTimers(
   client: PoolClient,
   schedule: StepTimerSchedule
 ): Promise<number> {
-  const timers = timersOfStep(schedule.step, {
+  const settings = {
     instance: schedule.instanceId,
     since: schedule.since,
     ...(schedule.to === undefined ? {} : { to: schedule.to }),
-  })
+  }
+  const timers = timersOfParts(schedule.step, settings, schedule.parts ?? [])
   for (const timer of timers) {
     await insertTimer(client, schedule.instanceId, schedule.step.key, timer, schedule.seq)
   }
@@ -129,14 +137,20 @@ export async function scheduleNextReminder(
     readonly occurrence: number
     readonly seq: number
     readonly to?: string
+    readonly part?: string
   }
 ): Promise<boolean> {
+  const { part } = input
   const timer = nextReminderTimer(
-    input.step,
+    stepOfPart(
+      input.step,
+      input.step.parts?.find(({ key }) => key === part)
+    ),
     {
       instance: input.instanceId,
       since: input.since,
       ...(input.to === undefined ? {} : { to: input.to }),
+      ...(part === undefined ? {} : { part }),
     },
     input.occurrence
   )
@@ -167,6 +181,51 @@ export async function cancelStepTimers(
     [input.instanceId, input.step, input.at, input.seq]
   )
   return result.rowCount ?? 0
+}
+
+/**
+ * Keep the timers of the parts in step with its round (WF-6, SE-5, I2). A part
+ * that has approved waits for nobody, so its timers are cancelled in the event
+ * that approved it. An undone decision opens its part again (`reopened`), and
+ * then the timers go on that were cancelled since the step was entered, at the
+ * position `since` of the log. A reminder that fell due in between stays out,
+ * unless the part has no deadline, because then each one schedules the next.
+ */
+export async function settlePartTimers(
+  client: PoolClient,
+  input: {
+    readonly instanceId: string
+    readonly step: FlowStep
+    readonly waiting: readonly string[]
+    readonly reopened?: string
+    readonly since: number
+    readonly at: number
+    readonly seq: number
+  }
+): Promise<void> {
+  const { instanceId, step, waiting, reopened, since, at, seq } = input
+  await client.query(
+    `update timers set cancelled_at = $4, seq = $5
+     where instance_id = $1 and step = $2 and cancelled_at is null and fired_at is null
+       and not (payload->>'part' = any($3::text[]))`,
+    [instanceId, step.key, waiting, at, seq]
+  )
+  const part = step.parts?.find(({ key }) => key === reopened)
+  if (part === undefined || !waiting.includes(part.key)) return
+  const endless = stepOfPart(step, part).deadlineMinutes === undefined
+  await client.query(
+    `with stopped as (
+       select id, kind, fire_at, max(fire_at) filter (where kind = 'escalation') over () as last
+       from timers
+       where instance_id = $1 and step = $2 and payload->>'part' = $3 and seq > $6
+         and cancelled_at is not null and fired_at is null
+     )
+     update timers set cancelled_at = null, seq = $5
+     where id in (select id from stopped
+       where (kind = 'escalation' and fire_at = last)
+          or (kind = 'reminder' and (fire_at > $4 or $7)))`,
+    [instanceId, step.key, part.key, at, seq, since, endless]
+  )
 }
 
 /**

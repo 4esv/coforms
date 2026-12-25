@@ -5128,6 +5128,12 @@ components:
                 On a group step, the decider that `to` replaces (AS-7). They
                 must not have decided. Absent, `to` joins the deciders.
               $ref: '#/components/schemas/ActorId'
+            part:
+              type: string
+              description: >-
+                On a step with parts, the part that `to` joins (WF-6). It may
+                stay out when only one part can be meant: the one that waits for
+                `from`, or the only one that still waits.
             reason:
               type: string
               description: Why the owner reassigns the task (WF-5).
@@ -5142,7 +5148,8 @@ components:
         closes the step when the outcome does not approve or the policy is
         met. A send back stays a `SendBackIntent`. Any view of the current
         round is current; a view from before it answers 409, as does a second
-        decision by the same person. An actor who is not a decider or lacks
+        decision by the same person. On a step with parts a person has one
+        decision in each part that they belong to (WF-6). An actor who is not a decider or lacks
         the outcome's scope answers 403.
       required: [id, type, at, actor, payload]
       properties:
@@ -5172,6 +5179,12 @@ components:
             outcome:
               type: string
               description: The outcome the decider chose (AC-4, WF-2).
+            part:
+              type: string
+              description: >-
+                On a step with parts, the part that the actor decides for (WF-6,
+                ADR 0037). It may stay out when they belong to one part only;
+                otherwise the server answers 409 and names the parts.
             comment:
               type: string
               description: What the decider wants to say with it.
@@ -5397,6 +5410,9 @@ components:
           $ref: '#/components/schemas/ActorId'
           description: >-
             The person whose decision it is, when the actor stood in for them (AS-8).
+        part:
+          type: string
+          description: The part that the person decided for (WF-6); absent on a step without parts.
         outcome:
           type: string
         comment:
@@ -5526,6 +5542,12 @@ components:
               description: >-
                 The note that the target step's people read (WF-3). The
                 engine refuses a blank comment.
+            part:
+              type: string
+              description: >-
+                On a step with parts, the part that the actor decides for (WF-6,
+                ADR 0037). It may stay out when they belong to one part only;
+                otherwise the server answers 409 and names the parts.
             version:
               type: integer
               minimum: 0
@@ -6033,6 +6055,12 @@ components:
           description: >-
             The step key that the payload carries, when it carries one (VT-5,
             VT-6). A send back names the step it reopens.
+        part:
+          type: string
+          description: The part of the step that it is about (WF-6); absent on a step without parts.
+        partLabel:
+          type: string
+          description: What people read for the part (WF-6).
         stepLabel:
           type: string
           description: What the form calls the step (ADR 0032).
@@ -6724,6 +6752,67 @@ components:
             closed.
           items:
             $ref: '#/components/schemas/ActorId'
+        parts:
+          type: array
+          description: >-
+            The parts of the step, in its order (WF-6, ADR 0037). Absent on a
+            step without parts. `required` then counts the parts that apply, and
+            `dueAt` is the earliest due time of a part that still waits.
+          items:
+            $ref: '#/components/schemas/TrackerPart'
+    TrackerPart:
+      type: object
+      description: >-
+        One part of a step (WF-6, S20): where it stands, who may still decide on
+        it, and when it is due. The decisions are in `decisions` of the step, and
+        each one names its part.
+      required: [key, state]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+          description: What a person reads for the part (ADR 0032); absent when the form gives none.
+        state:
+          type: string
+          enum: [not-reached, waiting, approved, decided, closed, skipped]
+          description: >-
+            `not-reached` until the instance enters the step. `decided` chose the
+            outcome that closed the step without approving, `closed` had not
+            approved when another part did that, and `skipped` does not apply.
+        condition:
+          description: The condition that leaves the part out (S20).
+        notNeeded:
+          type: boolean
+          enum: [true]
+          description: >-
+            The answers of now leave this coming part out; a later answer can
+            bring it back. Only for a caller who may read them (I8).
+        required:
+          type: integer
+          description: How many approvals the part needs (AS-7).
+        approvals:
+          type: integer
+          description: How many it has.
+        pending:
+          type: array
+          description: Who may still decide on the part. Empty once it has approved.
+          items:
+            $ref: '#/components/schemas/ActorId'
+        unroutable:
+          type: boolean
+          enum: [true]
+          description: Too few people can decide on the part (I10). The others can go on.
+        decidedAt:
+          type: integer
+          description: The time of its last decision.
+        dueAt:
+          type: integer
+          description: The due time of the part (SE-4), from the entry of the step.
+        reminderSentAt:
+          type: integer
+        escalatedAt:
+          type: integer
     SignatureStrokes:
       type: array
       description: >-
@@ -7658,6 +7747,9 @@ components:
       properties:
         step:
           type: string
+        part:
+          type: string
+          description: The part of the step that the timer belongs to (WF-6).
         kind:
           type: string
           enum: [reminder, escalation]
@@ -7874,6 +7966,34 @@ components:
             $ref: '#/components/schemas/ActorId'
         unroutable:
           type: boolean
+        parts:
+          type: array
+          description: >-
+            Each part of the step (WF-6); absent on a step without parts.
+            `required` of the step then counts the parts that apply.
+          items:
+            $ref: '#/components/schemas/DryRunPart'
+    DryRunPart:
+      type: object
+      description: >-
+        One part of a step in a dry run (S20): who would decide on it, or the
+        condition that leaves it out.
+      required: [key, completion, required, deciders, unroutable]
+      properties:
+        key:
+          type: string
+        completion:
+          $ref: '#/components/schemas/Completion'
+        required:
+          type: integer
+        deciders:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActorId'
+        unroutable:
+          type: boolean
+        condition:
+          description: The condition that was true, so the part does not apply (FM-5).
     DryRunRoute:
       type: object
       description: >-
@@ -7907,6 +8027,9 @@ components:
       properties:
         step:
           type: string
+        part:
+          type: string
+          description: The part of the step that the target belongs to (WF-6).
         target:
           type: object
           additionalProperties: true
@@ -8133,6 +8256,11 @@ components:
         approvals:
           type: integer
           description: How many approvals a group step has (AS-7); absent on any other step.
+        parts:
+          type: array
+          description: The parts of the step that wait for the reader's decision (WF-6).
+          items:
+            type: string
         comments:
           type: integer
           description: >-
@@ -8338,6 +8466,31 @@ components:
           type: boolean
           enum: [true]
           description: The answers of now leave this coming step out, as in `TrackerStep`.
+    SubmissionPart:
+      type: object
+      description: One part of the open step as a list shows it (WF-6), so that it says who the request waits for.
+      required: [key, state, unroutable, overdue, assignees, assigneeCount]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        state:
+          type: string
+          enum: [not-reached, waiting, approved, decided, closed, skipped]
+        unroutable:
+          type: boolean
+        dueAt:
+          type: integer
+        overdue:
+          type: boolean
+        assignees:
+          type: array
+          description: Who may still decide on the part, at most eight.
+          items:
+            $ref: '#/components/schemas/PersonRef'
+        assigneeCount:
+          type: integer
     Submission:
       type: object
       description: Where one submission stands (VT-7).
@@ -8422,6 +8575,11 @@ components:
         unroutable:
           type: boolean
           description: Whether the open step resolved to nobody (I10, AS-5).
+        parts:
+          type: array
+          description: The parts of the open step, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/SubmissionPart'
         submittedAt:
           type: integer
           description: When the starter first submitted it.
@@ -8673,6 +8831,38 @@ components:
         overdue:
           type: integer
           description: Those of them that are past their due time now.
+        parts:
+          type: array
+          description: The parts of the step side by side, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/PartPerformance'
+    PartPerformance:
+      type: object
+      description: >-
+        One part of a step over the period (WF-6, VT-9). `time` runs from the
+        entry of the step until the part had decided, so that the slowest part
+        shows. A part that had not decided when another one closed the step has
+        no pass.
+      required: [key, passes, time, late, timed, open, overdue]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        passes:
+          type: integer
+        time:
+          $ref: '#/components/schemas/PerformanceTimes'
+        late:
+          type: integer
+        timed:
+          type: boolean
+          description: Whether the part has a deadline.
+        open:
+          type: integer
+          description: The requests that wait for the part now.
+        overdue:
+          type: integer
     PerformanceFinding:
       type: object
       description: >-
@@ -8915,6 +9105,21 @@ components:
           $ref: '#/components/schemas/PersonRef'
           description: >-
             The person whose task it is, when the reader stands in for them (AS-8).
+        parts:
+          type: array
+          description: >-
+            The parts of the step that it is about (WF-6): the one that decided,
+            or the ones that wait for the person.
+          items:
+            type: string
+        partLabel:
+          type: string
+          description: What people read for these parts, such as `Legal and Finance`.
+        partApproved:
+          type: boolean
+          description: >-
+            Whether this decision was the last one that the part needed, so that
+            the part itself has approved.
         stepLabel:
           type: string
           description: What the form calls the step (ADR 0032).
@@ -9377,6 +9582,9 @@ components:
             nobody holds is claimed in the same write. `remind` emails and
             notifies the people that the step waits for; the requester and a
             holder of `task.reassign` may, once in four hours for each step.
+            A step with parts takes the approval for the one part that waits for
+            the caller. When two do, that request answers `409`, and the caller
+            decides on it itself (WF-6).
         to:
           $ref: '#/components/schemas/ActorId'
           description: Who gets the task; `reassign` needs it.
@@ -9666,6 +9874,11 @@ components:
         unroutable:
           type: boolean
           description: Whether the open step resolved to nobody (I10, AS-5).
+        parts:
+          type: array
+          description: The parts of the open step, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/SubmissionPart'
         submittedAt:
           type: integer
           description: When the starter first submitted it.
@@ -9719,6 +9932,13 @@ components:
         canClaim:
           type: boolean
           description: Whether a claim comes first, and the caller may make it (AS-2).
+        myParts:
+          type: array
+          description: >-
+            The parts that wait for the caller's decision (WF-6). A decision
+            names its part when there are two. Absent on a step without parts.
+          items:
+            type: string
         needsAnswers:
           type: boolean
           description: >-
@@ -9914,6 +10134,11 @@ components:
         overdue:
           type: integer
           description: Past the due time of the open step now.
+        parts:
+          type: array
+          description: The parts of the step side by side, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/PartPerformance'
     ReportPerson:
       type: object
       required: [principal, open, overdue, mayTake, decided]
@@ -10279,6 +10504,12 @@ components:
           $ref: '#/components/schemas/AuditTarget'
         step:
           type: string
+        part:
+          type: string
+          description: The part of the step that it is about (WF-6); absent on a step without parts.
+        partLabel:
+          type: string
+          description: What people read for the part (WF-6).
         stepLabel:
           type: string
           description: What the form calls the step (ADR 0032).

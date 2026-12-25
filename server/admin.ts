@@ -15,6 +15,7 @@ import { authorize } from '../engine/authorize.js'
 import { csvLine } from '../engine/export.js'
 import { grantsOf } from '../engine/grants.js'
 import type { Event, Log } from '../engine/operation.js'
+import { partsIn } from '../engine/parts.js'
 import { isPreparation, type PreparedUse } from '../engine/prepare.js'
 import { teamsOf } from '../engine/teams.js'
 import { type TimelineEntry, timelineFor } from '../engine/timeline.js'
@@ -240,9 +241,12 @@ type AuditRow = {
   readonly action: string
   readonly target: { readonly type: string; readonly id: string; readonly label: string }
   readonly step?: string
+  /** The part of the step that it is about (WF-6). */
+  readonly part?: string
   readonly outcome?: string
   /** What the form calls them (ADR 0032). */
   readonly stepLabel?: string
+  readonly partLabel?: string
   readonly outcomeLabel?: string
   readonly comment?: string
   readonly reason?: string
@@ -282,7 +286,8 @@ export function* auditRows(
     const labels = requests.labelsOf(
       entry.instance,
       entry.step,
-      isPreparation(entry.type) ? undefined : entry.outcome
+      isPreparation(entry.type) ? undefined : entry.outcome,
+      partsIn(entry)
     )
     const action = auditAction(
       event,
@@ -301,7 +306,7 @@ export function* auditRows(
     // Only an entry that is about to show needs the rights on its request.
     const read = shown(event)
     if (read === undefined) continue
-    const { seq, at, type, step, reason, standsFor } = entry
+    const { seq, at, type, step, part, reason, standsFor } = entry
     // What an agent proposed is no outcome of the request (AG-4).
     const outcome = isPreparation(type) ? undefined : entry.outcome
     const { agent, prepared } = withAgents(log, { via: entry.via, prepared: entry.prepared })
@@ -324,6 +329,7 @@ export function* auditRows(
       action,
       target,
       ...(step === undefined ? {} : { step }),
+      ...(part === undefined ? {} : { part }),
       ...(outcome === undefined ? {} : { outcome }),
       ...labels,
       ...(comment === undefined ? {} : { comment }),

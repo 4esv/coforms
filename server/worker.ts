@@ -30,11 +30,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Pool } from 'pg'
 import { absencesOf } from '../engine/absence.js'
 import { callRecord, parseCallName } from '../engine/connector.js'
+import type { FlowStep } from '../engine/definition.js'
 import type { Event, Log } from '../engine/operation.js'
+import { partsIn } from '../engine/parts.js'
 import { STAND_IN_STARTED } from '../engine/period.js'
 import { standsForOf } from '../engine/standing.js'
 import { SENT_OUTCOME, standingEvents, UNDO_NOTIFICATION } from '../engine/undo.js'
-import { humanize, outcomePast } from '../engine/wording.js'
+import { humanize, outcomePast, partNames } from '../engine/wording.js'
 import { type Config, demoResetTime } from './config.js'
 import { callConnector, egressOf, readConnectors } from './connectors.js'
 import {
@@ -304,7 +306,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       closed: 'withdrawn' | 'cancelled' | null
       due_at: string | null
       own: boolean | null
-      step: { label?: unknown; outcomes?: unknown; outcomeLabels?: unknown } | null
+      step: StepJson | null
       from_label: string | null
       event_type: string | null
       event_reason: string | null
@@ -326,9 +328,17 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
                  and w.stand_in = coalesce(o.payload->>'standIn', o.payload->>'to')
                  and w.starts_at <= $2 and w.ends_at > $2) as away_until,
               i.starter = o.payload->>'to' as own,
-              (select max(t.fire_at) from timers t
-               where t.kind = 'escalation' and t.cancelled_at is null
-                 and t.instance_id = o.instance_id and t.step = o.payload->>'step') as due_at,
+              -- The message about a part tells when that part is due (WF-6).
+              coalesce(
+                (select min((part->>'dueAt')::bigint)
+                 from tasks k, jsonb_array_elements(k.completion->'parts') part
+                 where k.instance_id = o.instance_id and k.step = o.payload->>'step'
+                   and part->>'state' = 'waiting'
+                   and (o.payload->'parts' ? (part->>'key') or o.payload->>'part' = part->>'key'
+                     or not (o.payload ? 'parts' or o.payload ? 'part'))),
+                (select max(t.fire_at) from timers t
+                 where t.kind = 'escalation' and t.cancelled_at is null
+                   and t.instance_id = o.instance_id and t.step = o.payload->>'step')) as due_at,
               jsonb_path_query_first(v.definition, '$.steps[*] ? (@.key == $key)',
                 jsonb_build_object('key', o.payload->>'step')) as step,
               jsonb_path_query_first(v.definition, '$.steps[*] ? (@.key == $key)',
@@ -404,7 +414,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
         ...(row.due_at === null ? {} : { dueAt: Number(row.due_at) }),
         ...(row.own === true ? { own: true } : {}),
         ...(row.event_reason === null ? {} : { reason: row.event_reason }),
-        ...stepFacts(row.step),
+        ...stepFacts(row.step, row.payload),
         ...(row.people ?? {}),
         ...periodFacts(row.payload, row.away_until),
         ...(typeof row.payload.from === 'string'
@@ -433,13 +443,27 @@ function periodFacts(
   }
 }
 
+type StepJson = {
+  label?: unknown
+  outcomes?: unknown
+  outcomeLabels?: unknown
+  parts?: FlowStep['parts']
+}
+
 /** What the definition calls the step of a message, and what the step may answer (WF-2). */
 function stepFacts(
-  step: { label?: unknown; outcomes?: unknown; outcomeLabels?: unknown } | null
+  step: StepJson | null,
+  payload: OutboxRow['payload']
 ): Pick<MailFacts, 'step' | 'outcomes' | 'outcomeLabels'> {
-  const { label, outcomes, outcomeLabels } = step ?? {}
+  const { label, outcomes, outcomeLabels, parts } = step ?? {}
+  const named = partsIn(payload)
+  // With parts it says for which of them the reader has it: "Reviews, Finance" (WF-6).
+  const words = [
+    ...(typeof label === 'string' ? [label] : []),
+    ...(named === undefined || parts === undefined ? [] : [partNames({ parts }, named)]),
+  ]
   return {
-    ...(typeof label === 'string' ? { step: label } : {}),
+    ...(words.length === 0 ? {} : { step: words.join(', ') }),
     ...(Array.isArray(outcomes) ? { outcomes } : {}),
     ...(typeof outcomeLabels === 'object' && outcomeLabels !== null
       ? { outcomeLabels: { ...outcomeLabels } }
@@ -467,7 +491,7 @@ async function forReader(pool: Pool, row: OutboxRow): Promise<MailEntry> {
     row.effect === UNDO_NOTIFICATION
       ? undoneWords(
           log.find(({ seq }) => seq === payload.eventId),
-          (step, outcome) => requests.labelsOf(instanceId, step, outcome)
+          (...place) => requests.labelsOf(instanceId, ...place)
         )
       : undefined
   const facts: MailFacts = {
@@ -537,7 +561,10 @@ function conditionsFor(
   nameOf: (id: string) => string | undefined
 ): readonly string[] {
   const own = standingEvents(log.filter((event) => event.payload.instanceId === instanceId))
-  const last = new Map(own.map((event) => [String(event.payload.step), event] as const))
+  // Each part of a step has a last word of its own (WF-6).
+  const last = new Map(
+    own.map((event) => [JSON.stringify([event.payload.step, event.payload.part]), event] as const)
+  )
   const set = [...last.values()].filter(
     ({ payload }) =>
       typeof payload.comment === 'string' && /condition/.test(String(payload.outcome))
@@ -558,18 +585,22 @@ function conditionsFor(
 /** The undone action as history says it: "Approved at Finance approval". */
 function undoneWords(
   event: Event | undefined,
-  labelsOf: (step?: string, outcome?: string) => { stepLabel?: string; outcomeLabel?: string }
+  labelsOf: (
+    step?: string,
+    outcome?: string,
+    parts?: readonly string[]
+  ) => { stepLabel?: string; outcomeLabel?: string; partLabel?: string }
 ): string | undefined {
   if (event === undefined) return undefined
   const outcome = typeof event.payload.outcome === 'string' ? event.payload.outcome : undefined
   const step = typeof event.payload.step === 'string' ? event.payload.step : undefined
-  const { outcomeLabel, stepLabel } = labelsOf(step, outcome)
+  const { outcomeLabel, partLabel, stepLabel } = labelsOf(step, outcome, partsIn(event.payload))
   const done =
     outcome === undefined
       ? UNDONE[event.type]
       : outcomePast(outcome, outcomeLabel === undefined ? {} : { [outcome]: outcomeLabel })
   if (done === undefined || step === undefined) return done
-  return `${done} at ${stepLabel ?? humanize(step)}`
+  return `${done} at ${stepLabel ?? humanize(step)}${partLabel === undefined ? '' : `, ${partLabel}`}`
 }
 
 const UNDONE: Readonly<Record<string, string>> = {

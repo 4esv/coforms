@@ -902,7 +902,7 @@ function decisionOperation(context: IntentContext, body: Record<string, unknown>
   const payload = isRecord(body.payload) ? body.payload : {}
   const instanceId = stringValue(payload.instanceId)
   const outcome = stringValue(payload.outcome)
-  const { version, comment } = payload
+  const { version, comment, part } = payload
   if ('step' in payload) {
     return { status: 400, error: 'a raw step.decided@1 is refused; post the decision intent' }
   }
@@ -914,6 +914,7 @@ function decisionOperation(context: IntentContext, body: Record<string, unknown>
     !Number.isInteger(version) ||
     version < 0 ||
     (comment !== undefined && typeof comment !== 'string') ||
+    !isPart(part) ||
     typeof body.id !== 'string' ||
     typeof body.at !== 'number'
   ) {
@@ -945,7 +946,8 @@ function decisionOperation(context: IntentContext, body: Record<string, unknown>
       away: awayAt(log, context.now()),
       log,
     },
-    { clock: () => body.at as number, ids: () => body.id as string }
+    { clock: () => body.at as number, ids: () => body.id as string },
+    part
   )
   if (!result.accepted || result.operation === undefined) {
     return {
@@ -979,11 +981,13 @@ function sendBackOperation(context: IntentContext, body: Record<string, unknown>
   const to = stringValue(payload?.to)
   const comment = typeof payload?.comment === 'string' ? payload.comment : undefined
   const version = payload?.version
+  const part = payload?.part
   if (
     instanceId === undefined ||
     to === undefined ||
     to === '' ||
     comment === undefined ||
+    !isPart(part) ||
     typeof version !== 'number' ||
     !Number.isInteger(version) ||
     version < 0 ||
@@ -1017,7 +1021,8 @@ function sendBackOperation(context: IntentContext, body: Record<string, unknown>
       owner: flowOwner(log, instance.flow) ?? principal.id,
       away: awayAt(log, context.now()),
     },
-    { clock: () => body.at as number, ids: () => body.id as string }
+    { clock: () => body.at as number, ids: () => body.id as string },
+    part
   )
   if (!result.accepted || result.operation === undefined) {
     return {
@@ -1341,6 +1346,7 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
   const reason = typeof payload?.reason === 'string' ? payload.reason : undefined
   const to = stringValue(payload?.to)
   const from = stringValue(payload?.from)
+  const part = payload?.part
   const reassigning = body.type === TASK_REASSIGNED
   if (
     instanceId === undefined ||
@@ -1349,6 +1355,7 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
     version < 0 ||
     typeof body.id !== 'string' ||
     typeof body.at !== 'number' ||
+    !isPart(part) ||
     (reassigning && (to === undefined || to === '' || reason === undefined || reason.trim() === ''))
   ) {
     return {
@@ -1372,7 +1379,8 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
         version,
         { flow: instance.flow, grants },
         deps,
-        from
+        from,
+        part
       )
     : release(instance, principal.id, reason, version, { flow: instance.flow, grants }, deps)
   if (!result.accepted || result.operation === undefined) {
@@ -1380,6 +1388,11 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
     return { status: why.includes('task.reassign') ? 403 : 409, error: why }
   }
   return { operation: result.operation }
+}
+
+/** Whether a payload names no part of a step or one (WF-6). The engine says whether the step has it. */
+function isPart(value: unknown): value is string | undefined {
+  return value === undefined || (typeof value === 'string' && value !== '')
 }
 
 /** Remind the people that a request waits for (VT-13). The server clock keeps the pause between two. */

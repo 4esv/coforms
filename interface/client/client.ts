@@ -205,7 +205,8 @@ export interface ReassignIntent {
  * step still waits for others, and the `step.completed@1` that closes the step when the outcome
  * does not approve or the policy is met. A send back stays a `SendBackIntent`. Any view of the
  * current round is current; a view from before it answers 409, as does a second decision by the
- * same person. An actor who is not a decider or lacks the outcome's scope answers 403.
+ * same person. On a step with parts a person has one decision in each part that they belong to
+ * (WF-6). An actor who is not a decider or lacks the outcome's scope answers 403.
  */
 export interface DecisionIntent {
   readonly id: OperationId
@@ -316,6 +317,7 @@ export type Completion = 'all' | { readonly count: number }
 export interface Decision {
   readonly actor: ActorId
   readonly standsFor?: ActorId
+  readonly part?: string
   readonly outcome: string
   readonly comment?: string
   readonly at: number
@@ -581,6 +583,8 @@ export interface TimelineEntry {
   readonly standsFor?: ActorId
   readonly flow?: string
   readonly step?: string
+  readonly part?: string
+  readonly partLabel?: string
   readonly stepLabel?: string
   readonly outcomeLabel?: string
   readonly outcome?: string
@@ -767,6 +771,27 @@ export interface TrackerStep {
   readonly approves?: string
   readonly decisions?: readonly Decision[]
   readonly pending?: readonly ActorId[]
+  readonly parts?: readonly TrackerPart[]
+}
+
+/**
+ * One part of a step (WF-6, S20): where it stands, who may still decide on it, and when it is
+ * due. The decisions are in `decisions` of the step, and each one names its part.
+ */
+export interface TrackerPart {
+  readonly key: string
+  readonly label?: string
+  readonly state: string
+  readonly condition?: Record<string, unknown>
+  readonly notNeeded?: boolean
+  readonly required?: number
+  readonly approvals?: number
+  readonly pending?: readonly ActorId[]
+  readonly unroutable?: boolean
+  readonly decidedAt?: number
+  readonly dueAt?: number
+  readonly reminderSentAt?: number
+  readonly escalatedAt?: number
 }
 
 /**
@@ -1178,6 +1203,7 @@ export interface DryRunRequest {
  */
 export interface DryRunTimer {
   readonly step: string
+  readonly part?: string
   readonly kind: string
   readonly fireAt: number
   readonly fired: boolean
@@ -1281,6 +1307,20 @@ export interface DryRunCompletion {
   readonly required: number
   readonly deciders: readonly ActorId[]
   readonly unroutable: boolean
+  readonly parts?: readonly DryRunPart[]
+}
+
+/**
+ * One part of a step in a dry run (S20): who would decide on it, or the condition that leaves
+ * it out.
+ */
+export interface DryRunPart {
+  readonly key: string
+  readonly completion: Completion
+  readonly required: number
+  readonly deciders: readonly ActorId[]
+  readonly unroutable: boolean
+  readonly condition?: Record<string, unknown>
 }
 
 /**
@@ -1303,6 +1343,7 @@ export interface DryRunSkipped {
  */
 export interface DryRunAssignee {
   readonly step: string
+  readonly part?: string
   readonly target: Record<string, unknown>
   readonly members: readonly ActorId[]
 }
@@ -1409,6 +1450,7 @@ export interface InboxItem {
   readonly lastActivityAt?: number
   readonly required?: number
   readonly approvals?: number
+  readonly parts?: readonly string[]
   readonly comments?: number
   readonly newComments?: number
   readonly names?: Readonly<Record<string, string>>
@@ -1507,6 +1549,21 @@ export interface SubmissionStep {
 }
 
 /**
+ * One part of the open step as a list shows it (WF-6), so that it says who the request waits
+ * for.
+ */
+export interface SubmissionPart {
+  readonly key: string
+  readonly label?: string
+  readonly state: string
+  readonly unroutable: boolean
+  readonly dueAt?: number
+  readonly overdue: boolean
+  readonly assignees: readonly PersonRef[]
+  readonly assigneeCount: number
+}
+
+/**
  * Where one submission stands (VT-7).
  */
 export interface Submission {
@@ -1528,6 +1585,7 @@ export interface Submission {
   readonly assigneeCount: number
   readonly standsFor?: PersonRef
   readonly unroutable: boolean
+  readonly parts?: readonly SubmissionPart[]
   readonly submittedAt?: number
   readonly stepSince?: number
   readonly dueAt?: number
@@ -1640,6 +1698,23 @@ export interface PerformanceStep {
   readonly takeovers: number
   readonly late: number
   readonly outcomes: readonly PerformanceOutcome[]
+  readonly open: number
+  readonly overdue: number
+  readonly parts?: readonly PartPerformance[]
+}
+
+/**
+ * One part of a step over the period (WF-6, VT-9). `time` runs from the entry of the step until
+ * the part had decided, so that the slowest part shows. A part that had not decided when
+ * another one closed the step has no pass.
+ */
+export interface PartPerformance {
+  readonly key: string
+  readonly label?: string
+  readonly passes: number
+  readonly time: PerformanceTimes
+  readonly late: number
+  readonly timed: boolean
   readonly open: number
   readonly overdue: number
 }
@@ -1757,6 +1832,9 @@ export interface Notification {
   readonly actor?: PersonRef
   readonly agent?: AgentRef
   readonly standsFor?: PersonRef
+  readonly parts?: readonly string[]
+  readonly partLabel?: string
+  readonly partApproved?: boolean
   readonly stepLabel?: string
   readonly outcomeLabel?: string
   readonly outcome?: string
@@ -2123,6 +2201,7 @@ export interface InboxRequest {
   readonly assigneeCount: number
   readonly standsFor?: PersonRef
   readonly unroutable: boolean
+  readonly parts?: readonly SubmissionPart[]
   readonly submittedAt?: number
   readonly stepSince?: number
   readonly dueAt?: number
@@ -2137,6 +2216,7 @@ export interface InboxRequest {
   readonly outcomeLabels?: Readonly<Record<string, string>>
   readonly allowedOutcomes: readonly string[]
   readonly canClaim: boolean
+  readonly myParts?: readonly string[]
   readonly needsAnswers: boolean
 }
 
@@ -2229,6 +2309,7 @@ export interface ReportStep {
   readonly timed: boolean
   readonly open: number
   readonly overdue: number
+  readonly parts?: readonly PartPerformance[]
 }
 
 export interface ReportPerson {
@@ -2408,6 +2489,8 @@ export interface AuditEntry {
   readonly action: string
   readonly target: AuditTarget
   readonly step?: string
+  readonly part?: string
+  readonly partLabel?: string
   readonly stepLabel?: string
   readonly outcomeLabel?: string
   readonly outcome?: string

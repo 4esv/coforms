@@ -88,6 +88,7 @@ import {
   type Operation,
   type OperationDeps,
 } from '../engine/operation.js'
+import { partsIn } from '../engine/parts.js'
 import { renderInstancePdf } from '../engine/pdf.js'
 import { isPreparation, PREPARED_DISMISSED, TASK_PREPARED } from '../engine/prepare.js'
 import { readableEvents } from '../engine/readable.js'
@@ -97,7 +98,7 @@ import type { TargetResolver } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
 import { formSources, sourcedDefaults, withSources } from '../engine/sources.js'
-import { type StandInRight, withStanding } from '../engine/standing.js'
+import { type StandInRight, seatsWaiting, withStanding } from '../engine/standing.js'
 import { mayRead } from '../engine/status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
@@ -1706,7 +1707,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       timeline(readableEvents(events, auth.principal.id, log, grants, standsOn(log, standing))).map(
         (entry) => ({
           ...withAgents(log, entry),
-          ...labelsOf(instanceId, entry.step, entry.outcome),
+          ...labelsOf(instanceId, entry.step, entry.outcome, partsIn(entry)),
         })
       )
     )
@@ -1982,7 +1983,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return {
         ...entry,
         ...(number === undefined ? {} : { number }),
-        ...labelsOf(entry.instance, entry.step, entry.outcome),
+        ...labelsOf(entry.instance, entry.step, entry.outcome, partsIn(entry)),
       }
     })
     return c.json(
@@ -2044,6 +2045,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         flow: instance.flow,
         definition: published.definition,
       })
+      // The parts that wait for the reader, their own and in the place of others (WF-6, AS-8).
+      const parts = seatsWaiting(instance, auth.principal.id).map(({ part }) => part)
       items.push({
         instanceId: row.instanceId,
         number: requests.get(row.instanceId)?.number ?? row.instanceId,
@@ -2063,6 +2066,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         ...(row.dueAt === null ? {} : { dueAt: row.dueAt }),
         ...(row.required === null ? {} : { required: row.required }),
         ...(row.approvals === null ? {} : { approvals: row.approvals }),
+        ...(parts.length === 0 ? {} : { parts }),
         lastActivityAt: row.lastActivityAt,
       })
     }
@@ -2559,6 +2563,8 @@ type InboxItem = {
   /** How many approvals a group step needs and has (AS-7); absent on any other step. */
   readonly required?: number
   readonly approvals?: number
+  /** The parts that wait for the reader's decision (WF-6); absent when none does. */
+  readonly parts?: readonly string[]
   readonly lastActivityAt: number
   /** The comments the reader has not seen (VT-8); absent when there are none. */
   readonly newComments?: number

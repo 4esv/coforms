@@ -12,10 +12,11 @@ import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
 import type { Log } from '../engine/operation.js'
 import { PREPARED_DISMISSED, TASK_PREPARED } from '../engine/prepare.js'
 import { TASK_REMINDED } from '../engine/remind.js'
-import { actsFor } from '../engine/standing.js'
+import { actsFor, seatsWaiting } from '../engine/standing.js'
 import { mayRead } from '../engine/status.js'
 import { DRAFT_EDITED } from '../engine/submission.js'
 import { TASK_REASSIGNED, TASK_RELEASED } from '../engine/undo.js'
+import { partNames } from '../engine/wording.js'
 import { isClearedSeedRecord, type Principal, readEventByOperation, readLog } from './db.js'
 import { type Door, refusalOf } from './door.js'
 import { asReadBy, readerOf } from './reader.js'
@@ -204,8 +205,15 @@ function operationsFor(
         return `step ${step.key} has no answer approve; open the request`
       }
       const answer = { instanceId, outcome: 'approve', ...comment }
-      if (currentRound(instance) !== undefined) {
-        return [{ type: STEP_DECIDED, payload: { ...answer, version } }]
+      const round = currentRound(instance)
+      if (round !== undefined) {
+        // One action is one decision (WF-6): two parts of one person are two of them.
+        const parts = seatsWaiting(instance, actor).map(({ part }) => part)
+        if (parts.length > 1) {
+          return `you decide for ${partNames(step, parts)}; open the request and answer for each`
+        }
+        const part = parts.length === 0 ? {} : { part: parts[0] }
+        return [{ type: STEP_DECIDED, payload: { ...answer, ...part, version } }]
       }
       const complete = (at: number): Step => ({
         type: STEP_COMPLETED,

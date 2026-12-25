@@ -27,6 +27,7 @@ import { fold } from '../engine/search.js'
 import { mayRead, type StatusContext } from '../engine/status.js'
 import { EVENT_UNDONE } from '../engine/undo.js'
 import { ACTED } from '../engine/visibility.js'
+import { partNames } from '../engine/wording.js'
 import {
   boardVersionKey,
   numberMissedStarts,
@@ -102,12 +103,16 @@ export type RequestIndex = {
    */
   readonly wordsOf: (entry: RequestEntry) => string
   readonly nameOf: (principal: string) => string | undefined
-  /** What the form of a request calls a step and an outcome of it (ADR 0032); nothing for one without words. */
+  /**
+   * What the form of a request calls a step and an outcome of it (ADR 0032);
+   * nothing for one without words. Parts of the step always have words (WF-6).
+   */
   readonly labelsOf: (
     id: string | undefined,
     step: string | undefined,
-    outcome?: string
-  ) => { readonly stepLabel?: string; readonly outcomeLabel?: string }
+    outcome?: string,
+    parts?: readonly string[]
+  ) => { readonly stepLabel?: string; readonly outcomeLabel?: string; readonly partLabel?: string }
   /** Everyone whose profile the store holds. */
   readonly people: () => readonly Profile[]
   /** Whether one reader may read a request, by the rule of its own read (I8, AC-5, AS-4). */
@@ -191,7 +196,7 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
       state.words.set(entry, { form, starter, words })
       return words
     },
-    labelsOf: (id, step, outcome) => {
+    labelsOf: (id, step, outcome, parts = []) => {
       const entry = rows.get(id ?? '')
       const definition =
         entry && state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
@@ -200,6 +205,7 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
       return {
         ...(found?.label === undefined ? {} : { stepLabel: found.label }),
         ...(words === undefined ? {} : { outcomeLabel: words }),
+        ...(parts.length === 0 ? {} : { partLabel: partNames(found, parts) }),
       }
     },
     people: () => [...state.names.rows].map(([key, person]) => ({ id: key, ...person })),
@@ -421,6 +427,7 @@ type ActedRow = {
   type: string
   actor: string | null
   step: string | null
+  part: string | null
   from: string | null
   stands_for: string | null
   undoes: string | null
@@ -429,8 +436,8 @@ type ActedRow = {
 async function readActed(pool: Pool, after: number): Promise<readonly ActedRow[]> {
   const result = await pool.query<ActedRow>(
     `select seq, payload->>'instanceId' as id, type, actor, payload->>'step' as step,
-            payload->>'from' as from, payload->>'standsFor' as stands_for,
-            payload->>'eventId' as undoes
+            payload->>'part' as part, payload->>'from' as from,
+            payload->>'standsFor' as stands_for, payload->>'eventId' as undoes
      from events where seq > $1 and type = any($2::text[]) order by seq`,
     [after, [...new Set([...ACTED, ...STOOD_IN_TYPES, EVENT_UNDONE])]]
   )
@@ -440,7 +447,7 @@ async function readActed(pool: Pool, after: number): Promise<readonly ActedRow[]
 const STOOD_IN: ReadonlySet<string> = new Set(STOOD_IN_TYPES)
 
 function takeActed(state: Held, rows: readonly ActedRow[]): void {
-  for (const { seq, id, type, actor, step, from, stands_for, undoes } of rows) {
+  for (const { seq, id, type, actor, step, part, from, stands_for, undoes } of rows) {
     state.actedSeq = Number(seq)
     const stood = state.stood.get(id) ?? []
     if (type === EVENT_UNDONE) {
@@ -462,7 +469,11 @@ function takeActed(state: Held, rows: readonly ActedRow[]): void {
       type,
       at: 0,
       ...(actor === null ? {} : { actor }),
-      payload: { instanceId: id, ...(step === null ? {} : { step }) },
+      payload: {
+        instanceId: id,
+        ...(step === null ? {} : { step }),
+        ...(part === null ? {} : { part }),
+      },
     })
     state.acted.set(id, own)
   }

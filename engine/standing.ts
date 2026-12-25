@@ -52,6 +52,9 @@ export type Standing = {
   readonly outcomes: readonly string[]
 }
 
+/** One part that a person may decide on now, and for whom (AS-8); no `standsFor` for themselves. */
+export type PartSeat = { readonly part: string; readonly standsFor?: ActorId }
+
 /** An instance with what a projection knows of its group step, where it holds no round. */
 type Waiting = Instance & {
   readonly pending?: readonly ActorId[]
@@ -200,6 +203,17 @@ export function actsFor(instance: Instance, actor: ActorId): Standing | undefine
         )
       : instance.holder === actor
   return own ? undefined : standingOf(instance, actor)
+}
+
+/** The parts that wait for a decision of the actor, their own or in the place of somebody (WF-6, AS-8). */
+export function seatsWaiting(instance: Waiting, actor: ActorId): readonly PartSeat[] {
+  const standings = standingsOf(instance, actor)
+  return openTasks(instance).flatMap(({ part, named }) => {
+    if (part === undefined) return []
+    if (named.includes(actor)) return [{ part }]
+    const standing = standings.find((one) => one.part === part)
+    return standing === undefined ? [] : [{ part, standsFor: standing.person }]
+  })
 }
 
 /** Whether an actor reads an instance because they decided on it for somebody (ADR 0021). */

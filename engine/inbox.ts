@@ -9,7 +9,7 @@ import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import { groupCompletionOf } from './group.js'
 import type { ActorId } from './operation.js'
 import { evaluateRules } from './rules.js'
-import { actsFor, standingsOf } from './standing.js'
+import { actsFor, seatsWaiting, standingsOf } from './standing.js'
 
 export const INBOX_TABS = ['assigned', 'available', 'returned', 'started'] as const
 export type InboxPlace = (typeof INBOX_TABS)[number]
@@ -110,16 +110,10 @@ export function inboxOffer(
     ),
     canClaim: places.has('available'),
     needsAnswers: lacksAnswers(standing?.person ?? actor, step, context.values, request),
-    ...(step.parts === undefined ? {} : { myParts: partsFor(actor, request) }),
+    ...(step.parts === undefined
+      ? {}
+      : { myParts: seatsWaiting(request.instance, actor).map(({ part }) => part) }),
   }
-}
-
-/** The parts that wait for a person, for themselves or in the place of somebody else (WF-6, AS-8). */
-function partsFor(actor: ActorId, { instance }: InboxRequest): readonly string[] {
-  const stood = standingsOf(instance, actor).map(({ part }) => part)
-  return (instance.openParts ?? []).flatMap(({ key, pending }) =>
-    pending.includes(actor) || stood.includes(key) ? [key] : []
-  )
 }
 
 /** Whether the step requires an answer that the request does not hold yet. A signature is always one. */

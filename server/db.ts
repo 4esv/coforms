@@ -39,7 +39,10 @@ import { flowOwner, GRANT_CHANGE_TYPE, grantsOf } from '../engine/grants.js'
 import {
   approvalsOf,
   currentRound,
+  type GroupRound,
   groupCompletionOf,
+  type PartState,
+  partStates,
   pendingOf,
   requiredOf,
 } from '../engine/group.js'
@@ -55,6 +58,7 @@ import {
   escalationAddsOfEvent,
   escalationAssigneesOfEvent,
   MINUTE_MS,
+  stepOfPart,
   TIMER_FIRED,
   timerEntriesFor,
 } from '../engine/reminders.js'
@@ -70,7 +74,13 @@ import {
 import { STEP_TAKEN_OVER } from '../engine/takeover.js'
 import { TEAM_CHANGE_TYPE, teamMembership } from '../engine/teams.js'
 import { trackerOf } from '../engine/tracker.js'
-import { EVENT_UNDONE, type SentMail, TASK_REASSIGNED, TASK_RELEASED } from '../engine/undo.js'
+import {
+  EVENT_UNDONE,
+  type SentMail,
+  standingEvents,
+  TASK_REASSIGNED,
+  TASK_RELEASED,
+} from '../engine/undo.js'
 import { DRAFT_REBOUND } from '../engine/version.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from '../engine/withdraw.js'
 import { newCsrfToken, newOperationId, newStateId } from './ids.js'
@@ -78,6 +88,7 @@ import {
   cancelStepTimers,
   scheduleNextReminder,
   scheduleStepTimers,
+  settlePartTimers,
   timerEntry,
   timerFiredOperation,
   timerRecipient,
@@ -692,8 +703,9 @@ export async function fireDueTimers(
 /**
  * The emails of one timer (SE-3, SE-4). On a group step each person it waits
  * for at this moment gets their own, and the people an escalation adds get
- * the assignment (AS-7); on any other step it is the one entry. Whoever stands
- * in for one of them now gets a copy (AS-8).
+ * the assignment (AS-7); on any other step it is the one entry. The timer of a
+ * part is about the people of that part (WF-6). Whoever stands in for one of
+ * them now gets a copy (AS-8).
  */
 async function timerEmails(
   client: PoolClient,
@@ -722,14 +734,17 @@ async function emailsOfTimer(
   entry: OutboxEntry,
   added: readonly Assignee[]
 ): Promise<readonly OutboxEntry[]> {
+  type People = { readonly pending: readonly string[]; readonly deciders: readonly string[] }
   const result = await client.query<{
-    completion: { pending: readonly string[]; deciders: readonly string[] } | null
+    completion: (People & { readonly parts?: readonly (People & { key: string })[] }) | null
   }>('select completion from tasks where instance_id = $1 and step = $2', [
     task.instance_id,
     task.step,
   ])
-  const round = result.rows[0]?.completion
-  if (round === null || round === undefined) return [entry]
+  const whole = result.rows[0]?.completion
+  if (whole === null || whole === undefined) return [entry]
+  const { part } = entry.payload
+  const round = whole.parts?.find(({ key }) => key === part) ?? whole
   const joining = added.map((assignee) => ({
     ...assignee,
     members: assignee.members.filter((member) => !round.deciders.includes(member)),
@@ -758,7 +773,8 @@ async function assigneesAtFiring(
   const teams = await teamMembershipAt(client, Number(current.rows[0]?.seq ?? 0))
   const membership = (principal: string): readonly string[] =>
     groupMembers?.get(principal) ?? teams(principal)
-  return assigneesAddedBy(step, labels, membership)
+  const part = typeof payload.part === 'string' ? payload.part : undefined
+  return assigneesAddedBy(step, labels, membership, part)
 }
 
 /** The events that say who is away and who stands in (AS-8, ID-5). */
@@ -1362,10 +1378,16 @@ export async function readInboxRows(
   // scheduled (VT-1, VT-2, SE-4): the instance and step scope it, so another
   // instance's timer never leaks. The newest deadline wins after a close and
   // an undo reschedules the task.
-  const dueAt = `(select max(tm.fire_at) from timers tm
-    where tm.instance_id = i.id
-      and tm.step = coalesce(t.step, i.current_step)
-      and tm.kind = 'escalation')`
+  // A step with parts is due when the first part that waits is (WF-6): of the
+  // reader's own parts in their tabs, and of any part for the starter.
+  const dueAt = `coalesce(
+    (select min((part->>'dueAt')::bigint)
+     from jsonb_array_elements(t.completion->'parts') part
+     where part->>'state' = 'waiting'${tab === 'started' ? '' : " and part->'pending' ? $1"}),
+    (select max(tm.fire_at) from timers tm
+     where tm.instance_id = i.id
+       and tm.step = coalesce(t.step, i.current_step)
+       and tm.kind = 'escalation'))`
   if (tab === 'available') {
     query = `select t.instance_id, i.flow_slug, t.step, t.state as task_state,
                     i.status as instance_status, t.holder,
@@ -1515,6 +1537,8 @@ export type TaskRound = {
   readonly pending: readonly string[]
   readonly deciders: readonly string[]
   readonly decided?: readonly string[]
+  /** Where each part of the step stands (WF-6). */
+  readonly parts?: readonly PartState[]
 }
 
 /** The events by which somebody decided on a step for a person who was away (AS-8). */
@@ -1631,6 +1655,7 @@ export async function readBoardInstances(
       ...(round === undefined
         ? {}
         : { pending: round.pending, deciders: round.deciders, decided: round.decided ?? [] }),
+      ...(round?.parts === undefined ? {} : { openParts: round.parts }),
       ...(stood.has(row.id) ? { stoodIn: stood.get(row.id) } : {}),
       ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
       flow: row.flow_slug,
@@ -2168,7 +2193,8 @@ async function projectRound(client: PoolClient, event: Event): Promise<void> {
   const step = row?.current_step
   if (row === undefined || step === null || step === undefined) return
   if (groupCompletionOf(await stepOfVersion(client, row.hash, step)) === undefined) return
-  const instance = instanceOf(await readInstanceLog(client, instanceId, event.seq), instanceId)
+  const log = await readInstanceLog(client, instanceId, event.seq)
+  const instance = instanceOf(log, instanceId)
   const round = instance === undefined ? undefined : currentRound(instance)
   if (instance === undefined || round === undefined) return
   await client.query(
@@ -2176,6 +2202,7 @@ async function projectRound(client: PoolClient, event: Event): Promise<void> {
      where id = $1`,
     [instanceId, instanceStatus(instance), instance.queue ?? null, instance.version ?? 0, event.seq]
   )
+  const parts = await projectParts(client, event, log, instance, round)
   await client.query(
     `update tasks
      set holder = null, state = $3, assignees = $4::jsonb, queue = $5, completion = $6::jsonb,
@@ -2193,6 +2220,7 @@ async function projectRound(client: PoolClient, event: Event): Promise<void> {
         deciders: round.deciders,
         pending: pendingOf(round),
         decided: round.decisions.map((decision) => decision.actor),
+        ...(parts === undefined ? {} : { parts }),
       }),
       event.type === TIMER_FIRED,
       event.at,
@@ -2200,6 +2228,71 @@ async function projectRound(client: PoolClient, event: Event): Promise<void> {
     ]
   )
 }
+
+/**
+ * The parts of an open round for the task row (WF-6, I4): where each one
+ * stands, who may decide on it and when it is due, so that a list and an email
+ * read them without the log. The timers of the parts follow the same round
+ * (SE-5, I2). Undefined on a step without parts.
+ */
+async function projectParts(
+  client: PoolClient,
+  event: Event,
+  log: readonly Event[],
+  instance: ProjectedInstance,
+  round: GroupRound
+): Promise<readonly unknown[] | undefined> {
+  const definition = publishedByHash(log, instance.definitionVersion)?.definition
+  const step = definition?.steps.find(({ key }) => key === instance.currentStep)
+  if (definition === undefined || step?.parts === undefined) return undefined
+  const states = partStates(round)
+  const waiting = states.flatMap(({ key, state }) => (state === 'waiting' ? [key] : []))
+  const { instanceId } = instance
+  const undone =
+    event.type === EVENT_UNDONE ? log.find(({ seq }) => seq === event.payload.eventId) : undefined
+  const stays = undone === undefined ? STAYS_AT_STEP.has(event.type) : undone.type === STEP_DECIDED
+  if (stays) {
+    const entered = standingEvents(log).findLast(
+      ({ type, payload }) =>
+        (type === STEP_SENT_BACK ? payload.to : payload.currentStep) === step.key
+    )
+    await settlePartTimers(client, {
+      instanceId,
+      step,
+      waiting,
+      ...(typeof undone?.payload.part === 'string' ? { reopened: undone.payload.part } : {}),
+      since: entered?.seq ?? 0,
+      at: event.at,
+      seq: event.seq,
+    })
+  } else {
+    await scheduleStepTimers(client, {
+      instanceId,
+      step,
+      since: event.at,
+      seq: event.seq,
+      parts: waiting,
+    })
+  }
+  const tracked = trackerOf(instance, definition, log).find(({ key }) => key === step.key)
+  return states.map((state) => {
+    const { deciders = [] } = round.parts?.find(({ key }) => key === state.key) ?? {}
+    const dueAt = tracked?.parts?.find(({ key }) => key === state.key)?.dueAt
+    return { ...state, deciders, ...(dueAt === undefined ? {} : { dueAt }) }
+  })
+}
+
+/**
+ * The events of a round that leave the instance at its step; any other one
+ * enters it (SE-5). The undo of anything but a decision projects the instance
+ * again, which schedules its timers anew.
+ */
+const STAYS_AT_STEP: ReadonlySet<string> = new Set([
+  STEP_DECIDED,
+  DECIDER_REMOVED,
+  TASK_REASSIGNED,
+  TIMER_FIRED,
+])
 
 /** The events that the engine folds one instance from (I4): its own, the publications and the teams. */
 async function readInstanceLog(
@@ -2848,7 +2941,15 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
     // is scheduled in the same event that records this one firing (SE-3).
     const [entry] = outboxOfEvent(event)
     if (fired.kind === 'reminder' && entry !== undefined) {
-      const step = await stepOfInstance(client, fired.instanceId, fired.step)
+      const whole = await stepOfInstance(client, fired.instanceId, fired.step)
+      const { part } = entry.payload
+      const step =
+        whole === undefined
+          ? undefined
+          : stepOfPart(
+              whole,
+              whole.parts?.find(({ key }) => key === part)
+            )
       if (step !== undefined && step.deadlineMinutes === undefined) {
         const occurrence = Number(entry.payload.occurrence)
         const at = Number(entry.payload.at)
@@ -2862,6 +2963,7 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
             occurrence: occurrence + 1,
             seq: event.seq,
             ...(to === undefined ? {} : { to }),
+            ...(typeof part === 'string' ? { part } : {}),
           })
         }
       }
@@ -2878,7 +2980,8 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
       const labels = escalationAddsOfEvent(event)
       if (recorded !== undefined || labels.length > 0) {
         const membership = await teamMembershipAt(client, event.seq)
-        const added = recorded ?? assigneesAddedBy(fired.step, labels, membership)
+        const part = typeof event.payload.part === 'string' ? event.payload.part : undefined
+        const added = recorded ?? assigneesAddedBy(fired.step, labels, membership, part)
         const assignees = await taskAssignees(client, fired.instanceId, fired.step)
         const merged = mergeAssignees(assignees, added)
         await client.query(
