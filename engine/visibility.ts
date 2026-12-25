@@ -10,7 +10,7 @@ import type { Instance } from './instance.js'
 import { type ActorId, eventsOfInstance } from './operation.js'
 import { stepForParts } from './parts.js'
 import { evaluateRules } from './rules.js'
-import { standingOf, standingsOf } from './standing.js'
+import { standingsOf } from './standing.js'
 import { mayRead, type StatusContext } from './status.js'
 
 /**
