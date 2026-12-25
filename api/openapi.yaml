@@ -7699,6 +7699,7 @@ components:
             - condition-may-be-empty
             - reject-goes-on
             - parts-may-all-skip
+            - requester-may-approve
         path:
           type: string
         message:

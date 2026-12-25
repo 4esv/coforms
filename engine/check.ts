@@ -19,6 +19,7 @@ import {
   fieldsOf,
   type JsonValue,
   parse,
+  type Target,
 } from './definition.js'
 import type { DefinitionChange } from './edit.js'
 import { partsOf, partWarnings } from './parts.js'
@@ -47,6 +48,7 @@ export const WARNING_CODES = [
   'condition-may-be-empty',
   'reject-goes-on',
   'parts-may-all-skip',
+  'requester-may-approve',
 ] as const
 export type WarningCode = (typeof WARNING_CODES)[number]
 
@@ -456,7 +458,45 @@ function warningsOf(
     ...definition.steps.flatMap((_, index) => stepWarnings(definition, index, at(index), teams)),
     ...transitionWarnings(definition).map(placed('reject-goes-on', 'transitions')),
     ...partWarnings(definition.steps).map(placed('parts-may-all-skip', 'parts')),
+    ...ownApprovals(definition).map(
+      ({ index, message }): Warning => ({
+        code: 'requester-may-approve',
+        path: `${at(index)}/targets`,
+        message,
+      })
+    ),
   ]
+}
+
+/**
+ * The steps where the person who asks can approve, when no other step has
+ * somebody else approve. No rule of the engine keeps people from their own
+ * request, and an author seldom means it. Who is in a team or has a manager is
+ * not in the definition, so those count as somebody else.
+ */
+function ownApprovals(
+  definition: FlowDefinition
+): readonly { readonly index: number; readonly message: string }[] {
+  const [form, ...later] = definition.steps
+  if (form === undefined) return []
+  const chosen = new Set(form.editable ?? fieldsOf(form).map((field) => field.key))
+  const approvals = later.flatMap((step, at) => {
+    const targets = [...step.targets, ...partsOf(step).flatMap((one) => one.targets)]
+    return step.outcomes?.includes('approve') === true && targets.length > 0
+      ? [{ index: at + 1, targets }]
+      : []
+  })
+  const isOwn = (target: Target): boolean =>
+    'starter' in target || ('field' in target && chosen.has(target.field))
+  if (!approvals.every(({ targets }) => targets.every(isOwn))) return []
+  return approvals.map(({ index, targets }) => ({
+    index,
+    message: `${
+      targets.some((target) => 'field' in target)
+        ? 'the person who asks chooses who approves, and can choose themselves'
+        : 'the person who asks approves their own request'
+    }; no other step has somebody else approve, so add one for a team or for their manager`,
+  }))
 }
 
 /** Two of the same key: every reference means the first one. */

@@ -205,7 +205,7 @@ test('#316 a definition that is valid and would do something else says so', () =
   ).toEqual(['empty-form /steps/a'])
 })
 
-test.fails('#316 a form that only its requester has to approve says so, and one more office ends it (I8)', () => {
+test('#316 a form that only its requester has to approve says so, and one more office ends it (I8)', () => {
   const form = { ...request, fields: [{ key: 'lead', control: 'user', required: true }] }
   const step = (key: string, targets: readonly Json[], more: Json = {}) => ({
     key,
