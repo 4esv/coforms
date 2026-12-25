@@ -106,6 +106,7 @@ export const AGENT_ROUTES: Readonly<Record<string, RouteRule>> = {
   'GET /api/v1/flows/:slug/draft': read('flow'),
   'PUT /api/v1/flows/:slug/draft': { needs: ['build'], within: 'flow' },
   'POST /api/v1/flows/:slug/dry-run': { needs: ['build'], within: 'flow' },
+  'POST /api/v1/flows/:slug/check': { needs: ['build'], within: 'flow' },
   'GET /api/v1/flows/:slug/diff': read('flow'),
   'GET /api/v1/flows/:slug/grants': read('flow'),
   'GET /api/v1/flows/:slug/board': read('flow'),

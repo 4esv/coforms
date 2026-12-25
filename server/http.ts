@@ -122,6 +122,7 @@ import {
   readOpenWork,
 } from './board.js'
 import { mountBulk } from './bulk.js'
+import { mountCheck } from './check.js'
 import {
   type CountedInstance,
   commentCounts,
@@ -1110,6 +1111,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         outcome: await runRead(pool, config, connectors, read),
       }))
     )
+    const named = [actor, ...result.assignees.flatMap((assignee) => assignee.members)]
     return c.json({
       flow: slug,
       version: String(versionValue),
@@ -1117,6 +1119,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       now,
       reads: ran,
       ...result,
+      // Who runs it may read no directory, and an id tells them nothing (ID-4).
+      names: Object.fromEntries(await readDisplayNames(pool, [...new Set(named)])),
     })
   })
 
@@ -2057,6 +2061,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountDelivery(app, door)
   mountAccess(app, door)
   mountAgents(app, door)
+  mountCheck(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 

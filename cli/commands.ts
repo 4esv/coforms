@@ -12,7 +12,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { compileRules } from '../engine/compile.js'
+import { checkDefinition, type DefinitionCheck, type Problem } from '../engine/check.js'
 import type { ConditionData } from '../engine/condition.js'
 import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
 import { classifyChange, type DefinitionChange } from '../engine/edit.js'
@@ -281,9 +281,7 @@ async function flowFromSource(
 ): Promise<number> {
   const definition = await readFlowFile(file, cwd)
   if (action === 'push') return pushLocal(file, definition, json, cwd)
-  compileRules(definition)
-  report(json, { ok: true, path: file }, `valid: ${file}`)
-  return 0
+  return reportCheck(file, checkDefinition(definition), json)
 }
 
 /** `flow json <file>`: the canonical file that a source gives, for a review or another tool (I9). */
@@ -321,19 +319,50 @@ async function flowTypes(
 }
 
 /**
- * `flow validate <file>`: parse the file and report the error when it is
- * invalid (DF-1), and warn about a `reject` that walks on (WF-2). The command
- * reads and changes nothing.
+ * `flow validate <file>`: every mistake of the file with its place (DF-1), a
+ * warning about a `reject` that walks on (WF-2), and a note about anything else
+ * that is valid and may not do what its author meant (AG-6). The command reads
+ * and changes nothing.
  */
 function flowValidate(name: string | undefined, json: boolean, cwd: string): number {
   const file = required(name, 'flow validate <file>')
-  const definition = compileRules(validate(readFileSync(join(cwd, file), 'utf8')))
+  const text = readFileSync(join(cwd, file), 'utf8')
+  let body: unknown
+  try {
+    body = JSON.parse(text)
+  } catch {
+    // The parser of the engine says it, as for every other command.
+    validate(text)
+  }
+  return reportCheck(file, checkDefinition(body), json)
+}
+
+function reportCheck(file: string, checked: DefinitionCheck, json: boolean): number {
+  const { definition, problems } = checked
+  const lines = (found: readonly Problem[]): readonly string[] =>
+    found.map(({ path, message }) => (path === '' ? message : `${path}: ${message}`))
+  if (definition === undefined) {
+    const error = lines(problems).join('\n')
+    if (json) process.stdout.write(`${JSON.stringify({ ok: false, error, problems })}\n`)
+    else process.stderr.write(`coforms: ${file} is not valid\n${error}\n`)
+    return 1
+  }
   // A valid flow may still not mean what its words say (WF-2, ADR 0018).
   const warnings = transitionWarnings(definition)
+  const notes = checked.warnings.filter((warning) => warning.code !== 'reject-goes-on')
   report(
     json,
-    { ok: true, path: file, ...(warnings.length === 0 ? {} : { warnings }) },
-    [`valid: ${file}`, ...warnings.map((warning) => `warning: ${warning}`)].join('\n')
+    {
+      ok: true,
+      path: file,
+      ...(warnings.length === 0 ? {} : { warnings }),
+      ...(notes.length === 0 ? {} : { notes }),
+    },
+    [
+      `valid: ${file}`,
+      ...warnings.map((warning) => `warning: ${warning}`),
+      ...lines(notes).map((note) => `note: ${note}`),
+    ].join('\n')
   )
   return 0
 }
