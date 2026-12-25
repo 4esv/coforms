@@ -12,9 +12,11 @@ import {
   medianOf,
   monthMedians,
   noCompare,
+  partRows,
   periodOf,
   shareChange,
   shareOf,
+  slowestPart,
   stepRows,
   submittedIn,
   timeChange,
@@ -103,6 +105,15 @@ const step = (key: string, change: Partial<PerformanceStep> = {}): PerformanceSt
   open: 0,
   overdue: 0,
   ...change,
+})
+const part = (key: string, medianMs?: number) => ({
+  key,
+  passes: 6,
+  time: { count: 6, ...(medianMs === undefined ? {} : { medianMs, slowestTenthMs: medianMs }) },
+  late: 0,
+  timed: false,
+  open: 1,
+  overdue: 0,
 })
 const performance = (
   steps: readonly PerformanceStep[],
@@ -234,5 +245,22 @@ describe('the pictures', () => {
       [5, 3 * DAY],
       [1, undefined],
     ])
+  })
+})
+
+describe('the parts of a step (#317, WF-6)', () => {
+  it('has a row for each part, and says which one the step waits for', () => {
+    const parts = [part('legal', DAY), part('finance', 2 * DAY), part('it')]
+    const now = performance([step('manager'), step('review', { parts })])
+    expect(partRows(stepRows(form(now))).map((row) => row.label)).toEqual([
+      'review: Legal',
+      'review: Finance',
+      'review: It',
+    ])
+    expect(slowestPart(parts)).toBe('Finance takes longest, a median of 2 d')
+    expect(slowestPart([part('legal', DAY), part('it')]), 'one time is no comparison').toBe(
+      undefined
+    )
+    expect(slowestPart(undefined)).toBeUndefined()
   })
 })

@@ -3,6 +3,7 @@
 // the lists behind the counts come from the requests that the reader may open.
 
 import type {
+  PartPerformance,
   PerformanceStep,
   PerformanceTimes,
   Report,
@@ -10,6 +11,7 @@ import type {
   Submission,
 } from '../../../client/client.js'
 import type { FormReport, Period, StepFacts } from '../../data/reports.js'
+import { partName } from '../../lib/parts.js'
 import { count, dateLocale, duration, humanize, outcomePast } from '../../lib/words.js'
 
 export const DAY = 86_400_000
@@ -185,7 +187,7 @@ export const shareOf = (part: number, whole: number): number | undefined =>
 /** What every report knows of a step. */
 export type StepNumbers = Pick<
   PerformanceStep,
-  'key' | 'form' | 'passes' | 'time' | 'waiting' | 'late' | 'open' | 'overdue'
+  'key' | 'form' | 'passes' | 'time' | 'waiting' | 'late' | 'open' | 'overdue' | 'parts'
 >
 
 /** One step of one form over the period, with the same step before. */
@@ -226,6 +228,33 @@ export const stepsOfAll = (report: Report): readonly StepRow<StepNumbers>[] =>
     before: { time: step.before },
     timed: step.timed,
   }))
+
+/** One part of one step over the period (WF-6, VT-9). */
+export interface PartRow {
+  readonly id: string
+  /** "Reviews: Finance". */
+  readonly label: string
+  readonly part: PartPerformance
+}
+
+/** The parts of the steps that have any, in the order of the form. */
+export const partRows = (steps: readonly StepRow[]): readonly PartRow[] =>
+  steps.flatMap(({ id, label, step }) =>
+    (step.parts ?? []).map((part) => ({
+      id: `${id}/${part.key}`,
+      label: `${label}: ${partName(part)}`,
+      part,
+    }))
+  )
+
+/** The part that a step waits for longest: "Finance takes longest, a median of 2 d". */
+export function slowestPart(parts: readonly PartPerformance[] | undefined): string | undefined {
+  const [slowest, next] = [...(parts ?? [])]
+    .filter((part) => part.time.medianMs !== undefined)
+    .sort((a, b) => (b.time.medianMs ?? 0) - (a.time.medianMs ?? 0))
+  if (slowest?.time.medianMs === undefined || next === undefined) return undefined
+  return `${partName(slowest)} takes longest, a median of ${duration(slowest.time.medianMs)}`
+}
 
 /** The steps that kept their due time, as a share; undefined below five. */
 export function onTimeOf({ deadlines }: Pick<ReportTotals, 'deadlines'>): number | undefined {

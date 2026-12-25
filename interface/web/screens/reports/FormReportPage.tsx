@@ -43,12 +43,15 @@ import {
   noCompare,
   outcomesLine,
   outcomeWord,
+  type PartRow,
+  partRows,
   percent,
   periodOf,
   periodWords,
   type StepRow,
   shareChange,
   shareOf,
+  slowestPart,
   stepRows,
   submittedIn,
   timeChange,
@@ -296,6 +299,7 @@ function Report(props: {
         <>
           <StepTimes steps={steps} />
           <StepTable steps={steps} />
+          <PartTable steps={steps} />
           <Weeks data={data} period={period} />
           <Durations data={data} chosen={chosen} done={done} />
           <Outcomes steps={steps} />
@@ -494,6 +498,88 @@ function StepTable({ steps }: { readonly steps: readonly StepRow[] }): ReactNode
         rowKey={(row) => row.id}
         columns={STEP_COLUMNS}
         phoneFirst="late"
+      />
+    </section>
+  )
+}
+
+const PART_COLUMNS: readonly NumberColumn<PartRow>[] = [
+  {
+    key: 'part',
+    label: 'Part',
+    text: true,
+    by: (row) => row.label,
+    cell: (row) => <span title={row.label}>{row.label}</span>,
+  },
+  {
+    key: 'overdue',
+    label: 'Overdue',
+    width: 100,
+    by: (row) => row.part.overdue,
+    cell: (row) => number(row.part.overdue),
+  },
+  {
+    key: 'open',
+    label: 'Open',
+    width: 72,
+    by: (row) => row.part.open,
+    cell: (row) => number(row.part.open),
+  },
+  {
+    key: 'passes',
+    label: 'Decided',
+    width: 100,
+    by: (row) => row.part.passes,
+    cell: (row) => number(row.part.passes),
+  },
+  {
+    key: 'late',
+    label: 'After due',
+    width: 110,
+    by: (row) => row.part.late,
+    cell: (row) =>
+      row.part.timed ? number(row.part.late) : <Took ms={undefined} few="No due time" />,
+  },
+  {
+    key: 'median',
+    label: 'Median time',
+    width: 128,
+    by: (row) => row.part.time.medianMs,
+    cell: (row) => <Took ms={row.part.time.medianMs} />,
+  },
+  {
+    key: 'slowest',
+    label: 'Slowest tenth',
+    width: 138,
+    by: (row) => row.part.time.slowestTenthMs,
+    cell: (row) => <Took ms={row.part.time.slowestTenthMs} />,
+  },
+]
+
+/** The parts that decide side by side (WF-6): which one the step waits for. */
+function PartTable({ steps }: { readonly steps: readonly StepRow[] }): ReactNode {
+  const rows = partRows(steps)
+  if (rows.length === 0) return null
+  const lines = steps.flatMap(({ label, step }) => {
+    const said = slowestPart(step.parts)
+    return said === undefined ? [] : [`${label}: ${said}.`]
+  })
+  return (
+    <section className={css.section} aria-label="Parts" data-report-parts="">
+      <div className={css.sectionHead}>
+        <h2>Parts</h2>
+        <p className={css.quiet}>
+          {lines.length === 0
+            ? 'The parts of a step decide at the same time. The step waits for the last one'
+            : lines.join(' ')}
+        </p>
+      </div>
+      <NumbersTable
+        label="Parts"
+        rows={rows}
+        rowKey={(row) => row.id}
+        columns={PART_COLUMNS}
+        phoneFirst="median"
       />
     </section>
   )

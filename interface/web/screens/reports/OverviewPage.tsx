@@ -36,6 +36,7 @@ import {
   type StepRow,
   shareChange,
   shareOf,
+  slowestPart,
   stepsOfAll,
   submittedIn,
   timeChange,
@@ -503,7 +504,17 @@ function SlowSteps({ steps }: { readonly steps: Steps }): ReactNode {
               label: 'Step',
               text: true,
               by: (row) => row.label,
-              cell: (row) => row.label,
+              // Of the parts side by side, the one that the step waits for (WF-6).
+              cell: (row) => {
+                const part = slowestPart(row.step.parts)
+                return part === undefined ? (
+                  row.label
+                ) : (
+                  <span title={`${row.label}: ${part}`}>
+                    {row.label} <span className={css.quiet}>{part}</span>
+                  </span>
+                )
+              },
             },
             {
               key: 'form',
