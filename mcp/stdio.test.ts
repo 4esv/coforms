@@ -32,7 +32,7 @@ const kit: Kit = {
 const call = (id: number, name: string): string =>
   JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name } })
 
-test.fails('#316 answers come as they are ready, one line each, and a cancelled call gets none', async () => {
+test('#316 answers come as they are ready, one line each, and a cancelled call gets none', async () => {
   const written: string[] = []
   async function* lines(): AsyncGenerator<string> {
     yield call(1, 'slow')
