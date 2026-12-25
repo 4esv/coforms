@@ -17,8 +17,8 @@ import {
   STEP,
 } from './journey.js'
 
-// S06, S09, S11, S14, S15, S18, FM-8, VT-8, VT-9, ADR 0025: one purchase from
-// the first question to the order, through the hands of six people, and one
+// S06, S09, S11, S14, S15, S18, S20, FM-8, VT-8, VT-9, ADR 0025: one purchase from
+// the first question to the order, through the hands of eight people, and one
 // that a department refuses.
 
 let campus: Campus | undefined
@@ -46,7 +46,7 @@ const LINES = [
   ['Installation and training on site', 1, 9_400],
 ] as const
 
-test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order', async () => {
+test('S06 S09 S11 S15 S20 FM-8 a purchase goes from the first question to the order', async () => {
   await open().journey('A', async (journey) => {
     const { origin, enter, act } = journey
     const diane = await enter('Diane Kaplan')
@@ -218,7 +218,7 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
       () => desk.result.getByText(/^Approved /).waitFor()
     )
 
-    /* ---- Finance and the vice president sign ---- */
+    /* ---- Finance signs, and the vice president after the offices ---- */
 
     const signs = async (
       name: string,
@@ -254,6 +254,27 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
         )
     )
     await robert.close()
+
+    /* ---- Two offices have it at the same time, and the last one sends it on ---- */
+
+    const priya = await enter('Priya Natarajan')
+    const gary = await enter('Gary Petersen')
+    for (const person of [priya, gary]) {
+      const list = inboxScreen(person.page, origin)
+      await list.tab('assigned')
+      await list.about(TITLE).click()
+      await requestScreen(person.page, origin).outcome('approve').waitFor()
+    }
+    for (const person of [gary, priya]) {
+      const list = inboxScreen(person.page, origin)
+      await act(
+        person,
+        'approves for an office',
+        () => requestScreen(person.page, origin).decide('approve'),
+        () => list.result.getByText(/^Approved /).waitFor()
+      )
+      await person.close()
+    }
     const catherine = await signs(
       'Catherine Brandt',
       'executive_signature',
@@ -304,8 +325,14 @@ test('S06 S09 S11 S15 FM-8 a purchase goes from the first question to the order'
     const result = requestScreen(monica.page, origin)
     await result.conditions.getByText('Charge the training').waitFor()
     expect((await result.steps()).map(([, state]) => state)).toEqual(
-      Array.from({ length: 6 }, () => 'completed')
+      Array.from({ length: 7 }, () => 'completed')
     )
+    // The operating budget pays, so no sponsor has to agree.
+    expect(await result.parts()).toEqual([
+      ['information_security', 'approved'],
+      ['sponsored_programs', 'skipped'],
+      ['installation', 'approved'],
+    ])
     let pdf: Buffer | undefined
     await act(
       monica,

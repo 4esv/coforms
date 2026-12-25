@@ -91,6 +91,14 @@ export function requestScreen(page: Page, origin: string) {
           all.map((one) => [one.getAttribute('data-step'), one.getAttribute('data-state')])
         ),
 
+    /** The offices that decide side by side on a step, with the state of each (WF-6). */
+    parts: () =>
+      page
+        .locator('[data-tracker]:visible [data-part]')
+        .evaluateAll((all) =>
+          all.map((one) => [one.getAttribute('data-part'), one.getAttribute('data-state')])
+        ),
+
     /** The one button of a step that nobody holds. */
     mayClaim: async () => (await bar.locator('[data-claim], [data-may-claim]').count()) > 0,
     /** Take the step: from its button, or from "More" where nobody else could take it. */
