@@ -248,3 +248,21 @@ test('ADR 0018: flow validate warns about a reject that walks on, and dry-run na
   const dry = coforms(['flow', 'dry-run', 'trip', '--data', 'data.json', '--as', 'sam'], cwd)
   expect(dry.stdout).toContain('outcome: chair reject ends as rejected')
 })
+
+test.fails('#316 flow validate names every mistake with its place, and what a valid file would do (DF-1, AG-6)', () => {
+  const cwd = workdir()
+  const write = (steps: readonly unknown[]) =>
+    writeFileSync(join(cwd, 'trip.flow.json'), JSON.stringify({ schemaVersion: 2, steps }))
+  const request = { key: 'request', targets: [{ starter: 'starter' }] }
+  write([{ ...request, fields: [{ key: 'why', control: 'txt' }], takeover: 'sometimes' }])
+  const refused = coforms(['flow', 'validate', 'trip.flow.json', '--json'], cwd)
+  expect(refused.status).toBe(1)
+  expect(JSON.parse(refused.stdout).problems.map(({ path }: { path: string }) => path)).toEqual([
+    '/steps/request/fields/why/control',
+    '/steps/request/takeover',
+  ])
+  write([{ ...request, fields: [{ key: 'why', control: 'select' }] }])
+  const noted = coforms(['flow', 'validate', 'trip.flow.json'], cwd)
+  expect(noted.status).toBe(0)
+  expect(noted.stdout).toContain('note: /steps/request/fields/why: the field why has nothing')
+})
