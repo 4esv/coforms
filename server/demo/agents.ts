@@ -20,7 +20,7 @@ export type DemoAgent = {
 export const DEMO_AGENTS: readonly DemoAgent[] = [
   { person: 'diane', name: 'Desk helper', flows: ['purchase', 'travel'], made: [14, '09:12'] },
   { person: 'james', name: 'Purchase checker', flows: ['purchase'], made: [12, '10:34'] },
-  { person: 'priya', name: 'Access reader', flows: ['access'], made: [11, '13:47'] },
+  { person: 'priya', name: 'Security reader', flows: ['access', 'purchase'], made: [11, '13:47'] },
 ]
 
 /** When the agents last went through what waits, and how many each prepared then. */
@@ -33,6 +33,8 @@ export const CHANGED: ReadonlySet<number> = new Set([1, 3])
 export const DECIDED_SINCE = 7
 
 export type Proposal = {
+  /** The part of the step that it is for (WF-6). */
+  readonly part?: string
   readonly outcome: string
   readonly comment?: string
   readonly because: readonly PreparedReason[]
@@ -62,7 +64,7 @@ function linesFit({ lines, total }: Values): boolean {
   return Math.abs(sum - number(total)) < 0.01
 }
 
-function purchase(step: string, values: Values): Proposal | undefined {
+function purchase(step: string, values: Values, part?: string): Proposal | undefined {
   const because = [{ field: 'total' }, { field: 'vendor_status' }, { field: 'business_purpose' }]
   const total = dollars(number(values.total))
   const sum = linesFit(values) ? `The lines add up to ${total}` : `The total is ${total}`
@@ -72,6 +74,15 @@ function purchase(step: string, values: Values): Proposal | undefined {
       outcome: 'approve',
       comment: `${sum}, and the purpose names who needs it${active ? '. The vendor is active' : ''}.`,
       because,
+    }
+  }
+  if (step === 'specialist_review' && part === 'information_security') {
+    return {
+      part,
+      outcome: 'approve',
+      comment:
+        'It fits the security policy as it is described. Tell us before it joins the network.',
+      because: [{ field: 'commodity_code' }, { field: 'lines' }, { field: 'delivery_location' }],
     }
   }
   if (step !== 'procurement_review') return undefined
@@ -130,12 +141,17 @@ function access(step: string, values: Values): Proposal | undefined {
   }
 }
 
-const RULES: Partial<Record<FlowKey, (step: string, values: Values) => Proposal | undefined>> = {
+type Rule = (step: string, values: Values, part?: string) => Proposal | undefined
+const RULES: Partial<Record<FlowKey, Rule>> = {
   purchase,
   travel,
   access,
 }
 
-/** What an agent proposes for a request at a step; undefined where it has no rule. */
-export const proposalFor = (flow: FlowKey, step: string, values: Values): Proposal | undefined =>
-  RULES[flow]?.(step, values)
+/** What an agent proposes for a request at a step, or a part of it; undefined where it has no rule. */
+export const proposalFor = (
+  flow: FlowKey,
+  step: string,
+  values: Values,
+  part?: string
+): Proposal | undefined => RULES[flow]?.(step, values, part)

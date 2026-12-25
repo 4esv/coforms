@@ -307,6 +307,10 @@ test('S19 DE-4 the agents of the demo prepared about ten decisions, and people d
     expect(because.length).toBeGreaterThan(1)
     expect(comment).toBeDefined()
   }
+  // One is for a part of a step, and the people of the other parts do not read it (WF-6).
+  const forPart = seen.filter(({ part }) => part !== undefined)
+  expect(forPart.length).toBeGreaterThan(0)
+  expect(new Set(forPart.map(({ part }) => part))).toEqual(new Set(['information_security']))
   // What a person decided after an agent prepared it: most as it was, two of them changed.
   const uses = log.flatMap(({ payload }) =>
     payload.prepared === undefined ? [] : [(payload.prepared as { changed: boolean }).changed]

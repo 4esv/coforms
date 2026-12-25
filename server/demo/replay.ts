@@ -25,7 +25,7 @@ import {
   push,
 } from '../../engine/flow.js'
 import { addGrant, flowOwner, revokeGrant } from '../../engine/grants.js'
-import { currentRound, partStates } from '../../engine/group.js'
+import { currentRound, partStates, partsWaitingFor } from '../../engine/group.js'
 import { uuidv7 } from '../../engine/id.js'
 import { instanceOf, type ProjectedInstance } from '../../engine/instances.js'
 import type { Event, Operation, OperationDeps } from '../../engine/operation.js'
@@ -496,14 +496,21 @@ class World {
         if (log.some((event) => event.type === TASK_PREPARED && event.payload.instanceId === id)) {
           continue
         }
+        // In the parts of a step a person has the ones that wait for them (WF-6).
+        const round = currentRound(instance)
+        const parts = round?.parts === undefined ? undefined : partsWaitingFor(round, person)
         const mine =
+          (parts?.length ?? 0) > 0 ||
           instance.holder === person ||
-          (instance.holder === undefined &&
+          (parts === undefined &&
+            instance.holder === undefined &&
             instance.assignees.some(
               (entry) => entry.step === step && entry.members.includes(person)
             )) ||
           this.#standsOn(instance, person, log, at)
-        const proposal = mine ? proposalFor(flow, step, instance.values ?? {}) : undefined
+        const proposal = mine
+          ? proposalFor(flow, step, instance.values ?? {}, parts?.[0])
+          : undefined
         if (proposal === undefined || instance.withdrawal !== undefined) continue
         this.#prepare(person, agent.id, instance, proposal, at)
         left -= 1
