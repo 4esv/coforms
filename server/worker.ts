@@ -525,8 +525,13 @@ async function absenceFacts(
     const step = typeof one.step === 'string' ? one.step : undefined
     const outcome = typeof one.outcome === 'string' ? one.outcome : undefined
     if (!requests.mayRead(reader, id)) return []
-    const { stepLabel, outcomeLabel } = requests.labelsOf(id, step, outcome)
-    const at = stepLabel ?? humanize(step ?? '')
+    const { stepLabel, outcomeLabel, partLabel } = requests.labelsOf(
+      id,
+      step,
+      outcome,
+      partsIn(one)
+    )
+    const at = placeWords(step ?? '', stepLabel, partLabel)
     const done =
       outcome === undefined
         ? at
@@ -600,7 +605,12 @@ function undoneWords(
       ? UNDONE[event.type]
       : outcomePast(outcome, outcomeLabel === undefined ? {} : { [outcome]: outcomeLabel })
   if (done === undefined || step === undefined) return done
-  return `${done} at ${stepLabel ?? humanize(step)}${partLabel === undefined ? '' : `, ${partLabel}`}`
+  return `${done} at ${placeWords(step, stepLabel, partLabel)}`
+}
+
+/** Where something waits or was decided: "Reviews, Legal and Finance" (WF-6). */
+function placeWords(step: string, stepLabel?: string, partLabel?: string): string {
+  return [stepLabel ?? humanize(step), ...(partLabel === undefined ? [] : [partLabel])].join(', ')
 }
 
 const UNDONE: Readonly<Record<string, string>> = {

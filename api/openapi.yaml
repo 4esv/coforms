@@ -7918,6 +7918,9 @@ components:
       properties:
         step:
           type: string
+        part:
+          type: string
+          description: The part of the step that waits for the person (WF-6).
         person:
           $ref: '#/components/schemas/ActorId'
         standIn:

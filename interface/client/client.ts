@@ -1276,6 +1276,7 @@ export interface DryRunResult {
  */
 export interface DryRunAway {
   readonly step: string
+  readonly part?: string
   readonly person: ActorId
   readonly standIn: ActorId
   readonly until: number

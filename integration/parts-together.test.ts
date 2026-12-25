@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { rmSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -243,18 +243,7 @@ test('SE-2 AS-8 WF-6 the emails say for whom and for which part', async () => {
   const rejection = { instanceId: id, version, part: 'legal', outcome: 'reject' }
   await done(priya.post('step.decided@1', { ...rejection, comment: 'Not on this contract.' }))
   const mail = await catchMail()
-  const worker = startWorker(
-    loadConfig(
-      new Map([
-        ['--database-url', [demo.databaseUrl]],
-        ['--public-url', [demo.origin]],
-        ['--identity-provider', ['demo']],
-        ['--directory-sync-seconds', ['0']],
-        ['--smtp-url', [`smtp://127.0.0.1:${mail.port}`]],
-      ]),
-      {}
-    )
-  )
+  const worker = startWorker(workerConfig(mail.port))
   try {
     const about = () =>
       mail
@@ -281,6 +270,15 @@ test('SE-2 AS-8 WF-6 the emails say for whom and for which part', async () => {
   }
 })
 
+test('AS-8 WF-6 a try of the form says for which part somebody is away', async () => {
+  const data = join(tmpdir(), `coforms-parts-try-${process.pid}.json`)
+  writeFileSync(data, JSON.stringify({ summary: 'A lift' }))
+  const said = cli('Eric Halvorsen', ['flow', 'dry-run', FORM, '--data', data])
+  rmSync(data, { force: true })
+  expect(said).toContain('away: Diane Kaplan (review/legal); Priya Natarajan stands in')
+  expect(said).toContain('away: Diane Kaplan (review/finance); Priya Natarajan stands in')
+})
+
 test('VT-1 VT-11 AS-8 WF-6 the inbox and the bell name the parts, and with the period only the own one stays', async () => {
   const { id } = await start('A drill')
   const row = async (who: DemoPerson) =>
@@ -305,6 +303,34 @@ test('VT-1 VT-11 AS-8 WF-6 the inbox and the bell name the parts, and with the p
   const refused = await priya.post('step.decided@1', { ...helped, outcome: 'approve' })
   expect(refused.status).toBe(403)
 })
+
+test('SE-2 AS-8 WF-6 the message at the end of a period says which part each decision was for', async () => {
+  const mail = await catchMail()
+  const worker = startWorker(workerConfig(mail.port))
+  const over = () =>
+    mail
+      .texts()
+      .find((text) => /^Subject: Your absence is over/m.test(text))
+      ?.replace(/\s+/g, ' ')
+  try {
+    await expect.poll(over, { timeout: 30_000 }).toContain('A crane, Rejected at Reviews, Legal')
+  } finally {
+    await worker.stop()
+    await mail.stop()
+  }
+})
+
+const workerConfig = (port: number) =>
+  loadConfig(
+    new Map([
+      ['--database-url', [demo.databaseUrl]],
+      ['--public-url', [demo.origin]],
+      ['--identity-provider', ['demo']],
+      ['--directory-sync-seconds', ['0']],
+      ['--smtp-url', [`smtp://127.0.0.1:${port}`]],
+    ]),
+    {}
+  )
 
 /** One command of a person who signed in, and what it prints. */
 function cli(who: string, args: readonly string[]): string {

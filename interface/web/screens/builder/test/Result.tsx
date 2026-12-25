@@ -57,6 +57,11 @@ export function Result(props: {
   useEffect(() => setTried([]), [result])
   const walk = useMemo(() => walkOf(model, result, tried), [model, result, tried])
   const first = model.steps[0]?.key
+  const partTitle = (step: string, key: string): string => {
+    const of = model.steps.find((entry) => entry.key === step)
+    const part = of === undefined ? undefined : partOf(of, key)
+    return part === undefined ? wordsOf(key) : nameOfPart(part)
+  }
   const nameOfStep = (key: string): string => {
     const step = model.steps.find((entry) => entry.key === key)
     return step === undefined ? wordsOf(key) : stepName(step)
@@ -142,8 +147,8 @@ export function Result(props: {
         {(result.away ?? [])
           .filter((one) => one.step === key)
           .map((one) => (
-            <span key={one.person} data-test-away={one.person}>
-              {`${nameOf(one.person)} is away until ${exactTime(one.until)}. ${
+            <span key={`${one.person} ${one.part ?? ''}`} data-test-away={one.person}>
+              {`${one.part === undefined ? '' : `${partTitle(key, one.part)}: `}${nameOf(one.person)} is away until ${exactTime(one.until)}. ${
                 one.acts
                   ? `${nameOf(one.standIn)} stands in.`
                   : `${nameOf(one.standIn)} stands in but cannot decide this request.`
@@ -185,11 +190,6 @@ export function Result(props: {
     }
   })
 
-  const partTitle = (step: string, key: string): string => {
-    const of = model.steps.find((entry) => entry.key === step)
-    const part = of === undefined ? undefined : partOf(of, key)
-    return part === undefined ? wordsOf(key) : nameOfPart(part)
-  }
   const change = routeChange(props.before, result)
   const steps = result.route.active.length - 1
   const ended =

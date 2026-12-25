@@ -1157,8 +1157,8 @@ export function dryRunLines(
         `  ${one.step.padEnd(widths[0])}  skipped when ${conditionText(one.condition as JsonValue)}`
     ),
     ...(result.away ?? []).map(
-      ({ step, person, standIn, acts }) =>
-        `away: ${nameOf(person)} (${step}); ${nameOf(standIn)} stands in${acts ? '' : ', but may not act on this request'}`
+      ({ step, part, person, standIn, acts }) =>
+        `away: ${nameOf(person)} (${part === undefined ? step : `${step}/${part}`}); ${nameOf(standIn)} stands in${acts ? '' : ', but may not act on this request'}`
     ),
     ...result.intents.map((intent) => {
       const { to, step } = intent.payload as { to?: string; step?: string }
