@@ -27,8 +27,8 @@ const USAGE = {
   end: 'agent end <name or id> [--all]',
   activity: 'agent activity <name or id> [--limit <n>]',
   prepare:
-    'task prepare <id> --outcome <outcome> --because <field or sentence> [--because ...]... [--comment <text>] [--data <file>] [--set <field>=<value>]...',
-  setAside: 'task set-aside <id> [--agent <name>]',
+    'task prepare <id> --outcome <outcome> [--part <part>] --because <field or sentence> [--because ...]... [--comment <text>] [--data <file>] [--set <field>=<value>]...',
+  setAside: 'task set-aside <id> [--agent <name>] [--part <part>]',
 } as const
 
 const DAY_MS = 86_400_000
@@ -182,10 +182,12 @@ export async function prepareTask(
     throw new Error(`say what it rests on with --because: usage is ${USAGE.prepare}`)
   }
   const comment = optionalFlag(args, '--comment')
+  const part = optionalFlag(args, '--part')
   const event = await postIntent(current, 'task.prepared@1', {
     instanceId: view.instanceId,
     version: view.version,
     outcome,
+    ...(part === undefined ? {} : { part }),
     because,
     ...(comment === undefined ? {} : { comment }),
     ...(Object.keys(values).length === 0 ? {} : { values }),
@@ -193,7 +195,7 @@ export async function prepareTask(
   report(
     json,
     { ok: true, event },
-    `prepared ${outcome} on ${view.instanceId} for ${current.principal.displayName}; they decide`
+    `prepared ${outcome} on ${view.instanceId}${inSeat(event.payload, view.names)} for ${current.principal.displayName}; they decide`
   )
   return 0
 }
@@ -206,8 +208,11 @@ export async function setAside(
   json: boolean
 ): Promise<number> {
   const named = optionalFlag(args, '--agent')
+  const part = optionalFlag(args, '--part')
   const mine = preparedForMe(current, view).filter(
-    ({ agent }) => named === undefined || agent.name === named || agent.id === named
+    (one) =>
+      (named === undefined || one.agent.name === named || one.agent.id === named) &&
+      (part === undefined || one.part === part)
   )
   if (mine.length === 0) throw new Error('nothing is prepared for you on this step')
   const events = []
@@ -232,15 +237,36 @@ function preparedForMe(
   return prepared.filter(({ forPerson }) => forPerson === principal.id)
 }
 
+/** The newest one for the decision that the person makes now: on the part that they name, or their only one (WF-6). */
+function newestForMe(
+  current: RemoteSession,
+  view: InstanceView,
+  part: string | undefined
+): PreparedDecision | undefined {
+  const { myParts = [] } = view
+  const meant = part ?? (myParts.length === 1 ? myParts[0]?.key : undefined)
+  return preparedForMe(current, view).find((one) => one.part === meant)
+}
+
+/** " for legal", " for Eleanor Whitcombe", " for Eleanor Whitcombe (legal)": whose decision an event is about. */
+export function inSeat(
+  { part, standsFor }: Readonly<Record<string, unknown>>,
+  names: Readonly<Record<string, string>> = {}
+): string {
+  if (typeof standsFor !== 'string') return typeof part === 'string' ? ` for ${part}` : ''
+  return ` for ${names[standsFor] ?? standsFor}${typeof part === 'string' ? ` (${part})` : ''}`
+}
+
 /**
  * The prepared decision that a person has in front of them when they decide
  * (AG-4). The record says which one it was, also when they decide otherwise.
  */
 export function preparedHere(
   current: RemoteSession,
-  view: InstanceView
+  view: InstanceView,
+  part?: string
 ): { readonly prepared?: { readonly id: string } } {
-  const [newest] = preparedForMe(current, view)
+  const newest = newestForMe(current, view, part)
   return newest === undefined ? {} : { prepared: { id: newest.id } }
 }
 
@@ -250,10 +276,17 @@ export function preparedHere(
  */
 export function usePrepared(
   current: RemoteSession,
-  view: InstanceView
+  view: InstanceView,
+  part?: string
 ): { readonly comment?: string; readonly values: Record<string, unknown> } {
-  const [newest] = preparedForMe(current, view)
-  if (newest === undefined) throw new Error('nothing is prepared for you on this step')
+  const newest = newestForMe(current, view, part)
+  if (newest === undefined) {
+    throw new Error(
+      part === undefined && (view.myParts ?? []).length > 1
+        ? 'name the part that you decide for with --part'
+        : 'nothing is prepared for you on this step'
+    )
+  }
   if (newest.outdated) {
     throw new Error(
       `what ${newest.agent.name} prepared is out of date: ${and(newest.changedFields ?? []) || 'an answer'} changed since; decide without --use-prepared`
@@ -274,6 +307,7 @@ export function preparedLines({
       (one.standsFor === undefined
         ? ''
         : ` in the place of ${names[one.standsFor] ?? one.standsFor}`) +
+      (one.part === undefined ? '' : ` (${one.part})`) +
       `, not decided: ${one.outcome}` +
       (one.comment === undefined ? '' : `: "${one.comment}"`) +
       (one.outdated

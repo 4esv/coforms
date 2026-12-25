@@ -133,8 +133,8 @@ An agent acts for you with a key of its own. [Agents](agents.md) says what a key
 | `coforms agent list [--all]` | Your agents: what each may do, on which forms, when it was last used and when it ends. `--all` lists everybody's; it needs `org.grants`. |
 | `coforms agent activity <name or id> [--limit <n>]` | What one of your agents did, the newest first. |
 | `coforms agent end <name or id> [--all]` | Ends it. The key stops working at once. `--all` ends an agent of somebody else. |
-| `coforms task prepare <id> --outcome <outcome> --because <field or sentence>... [--comment <text>] [--set <field>=<value>]...` | With the key of an agent: prepares a decision for its person. `--because` names what it rests on: one word is the key of a field, more is a sentence. It changes nothing on the task. |
-| `coforms task set-aside <id> [--agent <name>]` | Drops what your agents prepared for you on this task. |
+| `coforms task prepare <id> --outcome <outcome> [--part <key>] --because <field or sentence>... [--comment <text>] [--set <field>=<value>]...` | With the key of an agent: prepares a decision for its person. `--because` names what it rests on: one word is the key of a field, more is a sentence. `--part` says for which part of the step, when the person decides for more than one. It changes nothing on the task. |
+| `coforms task set-aside <id> [--agent <name>] [--part <key>]` | Drops what your agents prepared for you on this task, or on one part of its step. |
 
 With `COFORMS_AGENT_KEY` set, every command runs as the agent, and the sign-in on the machine is not read.
 

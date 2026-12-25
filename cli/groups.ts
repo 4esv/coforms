@@ -11,7 +11,7 @@ import { minutesOfDuration } from '../engine/duration.js'
 import { classifyChange } from '../engine/edit.js'
 import { flowWarnings } from '../engine/transitions.js'
 import { versionDiff } from '../engine/version.js'
-import { preparedBy, through } from '../engine/wording.js'
+import { and, preparedBy, through } from '../engine/wording.js'
 import {
   type Absence,
   type Conversation,
@@ -52,6 +52,7 @@ import {
   searchStandIns,
 } from '../interface/client/client.js'
 import {
+  inSeat,
   preparedHere,
   preparedLines,
   prepareTask,
@@ -365,7 +366,13 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
     const whose = standsFor === undefined ? '' : ` for ${standsFor}`
     lines.push(`  ended by ${by ?? 'system'}${whose} at ${step}${said}`)
   }
-  if (view.standsFor !== undefined) {
+  if (view.myParts !== undefined && view.myParts.length > 0) {
+    const seats = view.myParts.map(({ key, standsFor }) => {
+      const person = standsFor === undefined ? undefined : (view.names?.[standsFor] ?? standsFor)
+      return `${key}${person === undefined ? '' : ` in the place of ${person}`}`
+    })
+    lines.push(`  you decide for ${and(seats)}`)
+  } else if (view.standsFor !== undefined) {
     lines.push(`  you stand in for ${view.names?.[view.standsFor] ?? view.standsFor}`)
   }
   for (const [person, { until, standIn }] of Object.entries(view.away ?? {})) {
@@ -563,6 +570,7 @@ export async function runInstanceGroup(
           (entry) =>
             `${entry.seq}  ${new Date(entry.at).toISOString()}  ${through(`${nameOf(entry.actor)}${entry.standsFor === undefined ? '' : ` for ${nameOf(entry.standsFor)}`}`, entry.agent?.name)}  ${entry.type}` +
             (entry.step === undefined ? '' : `  ${entry.step}`) +
+            (entry.part === undefined ? '' : `/${entry.part}`) +
             (entry.outcome === undefined ? '' : `  ${entry.outcome}`) +
             (entry.receivedAt === undefined
               ? ''
@@ -775,9 +783,10 @@ export async function runTaskGroup(
   }
   if (action === 'set-aside') return setAside(current, view, args, json)
   // What a person types wins over what was prepared for them.
-  const ready = has(args, '--use-prepared') ? usePrepared(current, view) : undefined
+  const { part } = partOf(args)
+  const ready = has(args, '--use-prepared') ? usePrepared(current, view, part) : undefined
   const comment = optionalFlag(args, '--comment') ?? ready?.comment
-  const prepared = preparedHere(current, view)
+  const prepared = preparedHere(current, view, part)
   if (action === 'complete') {
     const outcome = flag(args, '--outcome', USAGE.taskComplete)
     const to = optionalFlag(args, '--to')
@@ -822,8 +831,7 @@ export async function runTaskGroup(
       ...(comment === undefined ? {} : { comment }),
       ...prepared,
     })
-    const { part } = event.payload
-    const where = typeof part === 'string' ? ` for ${part}` : ''
+    const where = inSeat(event.payload, view.names)
     const closed = event.type === 'step.completed@1' ? ', which completes the step' : ''
     report(json, { ok: true, event }, `decided ${outcome} on ${instanceId}${where}${closed}`)
     return 0
