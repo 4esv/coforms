@@ -30,6 +30,9 @@ public URL. It reads `.env` and the `COFORMS_*` variables of the environment.
 | `COFORMS_DIRECTORY_SYNC_SECONDS` | `300` |
 | `COFORMS_FILES_MAX_MEGABYTES` | `20` |
 | `COFORMS_FILES_DAILY_MEGABYTES` | `1000` |
+| `COFORMS_AGENTS` | `true` |
+| `COFORMS_AGENTS_MAX_DAYS` | `365` |
+| `COFORMS_AGENTS_WRITES` | `60` |
 
 `make worker` runs the worker against the same configuration, and `make doctor`
 runs the operator's check (DE-5). The procedures for backup, restore and

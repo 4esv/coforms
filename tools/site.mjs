@@ -43,6 +43,7 @@ const PARTS = [
       ['acting.md', 'acting/', 'Act on work'],
       ['group-decisions.md', 'group-decisions/', 'Group decisions'],
       ['board.md', 'board/', 'Lists and reports'],
+      ['agents.md', 'agents/', 'Agents'],
       ['realtime-offline.md', 'realtime-offline/', 'Realtime and offline'],
     ],
   ],

@@ -52,6 +52,10 @@ If you want the task now and will decide later, press **Claim**. The others then
 
 Some steps ask several people. Nobody claims them, and each person decides once. See [Group decisions](group-decisions.md).
 
+## When an agent prepared it
+
+An [agent](agents.md) of yours can propose a decision. It stands above the buttons as **Prepared by Desk helper, for you**, with its reasons. **Use this** fills in your decision, and you still press the button. **Set aside** removes it. An agent cannot decide.
+
 ## Sign
 
 A step can ask for your signature. Draw it with a finger or type your name. It is recorded when you press the button of the step, with your account, the time and what you signed. See [Signatures](forms.md#signatures).

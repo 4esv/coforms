@@ -379,6 +379,7 @@ These requirements are on `main` or on the branch that goes there, and in no rel
 | VT-1, VT-7, VT-8 | The inbox, the list and the board of requests, comments and mentions. | |
 | VT-9 | A report over all forms or for one, and its CSV file. | |
 | VT-10 to VT-13, AC-6 | Search, notifications, saved views, bulk actions, the read of access and the audit log (integration/platform.test.ts), each with its page. | A suite in the interface for VT-10, VT-11 and AC-6. |
+| AG-1 to AG-5 | Keys for agents that act for one person, prepared decisions, both names in every history, and the pages for a person and an administrator (S19, ADR 0035, integration/agents.test.ts, integration/web-agents.test.ts). | A list for the reviewer of how often each person changed what was prepared. |
 | DX-5, DX-6 | A flow in TypeScript, the types of its values, and its test cases. | A published package. |
 | DE-5 | Backup and restore with attached files, and the migration of a store that 0.1.0 filled. | A test in CI that upgrades from the released image. |
 

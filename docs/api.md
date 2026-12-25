@@ -10,6 +10,14 @@ Browsers sign in through `GET /api/v1/auth/login`, which sends the visitor to th
 
 Every read and every write is authorized in the engine from the caller's grants. A refusal answers `403` with the reason and the scope that would allow it.
 
+### With the key of an agent
+
+A program that works for one person uses the key of an [agent](agents.md): `Authorization: Bearer cfa_...`. `GET /api/v1/session` then answers the person, and `agent` with the name of the agent, what it may do (`may`), its forms (`flows`) and its end (`expiresAt`). Each event that it makes has the person as `actor` and the agent as `via`.
+
+A call that the key does not allow answers `403` with `code: "agent-refused"`, the reason, and what the key may do in `may`. A key that ended, or that nobody made, answers `401`. A request of a form that the key is not for answers `404`, as one that does not exist. More changes in a minute than the installation allows answer `429` with `Retry-After`.
+
+A key has no realtime channel. Read again, or follow `GET /api/v1/notifications`.
+
 ## Start and send a request
 
 This program sends a travel request on a [demo server](demo.md) and prints `waiting manager_approval 240`. Node 26 runs it as it is: `node submit.ts`. A demo with a key wants it in `COFORMS_DEMO_KEY`.
@@ -84,6 +92,8 @@ Every change is one operation that the server appends to the log. `type` names w
 | `step.decided@1` | `instanceId`, `version`, `outcome`, `comment` |
 | `step.sent-back@1` | `instanceId`, `version`, `to`, `comment` |
 | `task.reminded@1` | `instanceId`, `comment` |
+| `task.prepared@1` | `instanceId`, `version`, `outcome`, `because`, `comment`, `values`; only with the key of an agent |
+| `task.prepared-dismissed@1` | `instanceId`, `prepared` |
 | `file.redacted@1` | `instanceId`, `field`, `reason` |
 
 `step.taken-over@1`, `task.released@1`, `task.reassigned@1`, `event.undone@1`, `comment.added@1` and the others have their payload in [`schemas/events/`](https://github.com/4esv/coforms/tree/main/schemas/events) and in the OpenAPI document. A [connector](connectors.md) and a grant are operations too.
@@ -91,6 +101,27 @@ Every change is one operation that the server appends to the log. `type` names w
 You choose the `id` of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. `version` is the version of the request you read, so nobody acts on an old view.
 
 The answer is the event. A refusal has an `error` with the reason: `400` when the operation cannot be read, `403` when a scope is missing, and `409` when the view is stale or the form is not valid, for example `step request: total must be a number (FM-4)`.
+
+### Prepare a decision
+
+An agent that may `prepare` proposes an outcome to its person. It changes no step, holder or version:
+
+```json
+{
+  "type": "task.prepared@1",
+  "payload": {
+    "instanceId": "REQ-1042",
+    "version": 3,
+    "outcome": "approve",
+    "comment": "Within the limit of the program.",
+    "because": [{ "field": "total" }, { "text": "The vendor is active." }]
+  }
+}
+```
+
+The outcome, the comment and the `values` must be ones that the person could send now, and the answer says why when they are not. The request then answers `prepared` to the people who can take the task: who prepared what, the reasons, and `outdated` with `changedFields` when an answer changed since. The newest one of each agent counts.
+
+When the person uses it, their `step.completed@1`, `step.decided@1` or `step.sent-back@1` names it with `prepared: { "id": "..." }`. The server adds `changed`, which says whether the person changed it.
 
 A body holds at most 1 MiB (`413`), and a definition at most 200 steps and 2,000 fields. The time of an operation is never ahead of the server: a later one is recorded as now.
 
@@ -153,13 +184,15 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `POST /api/v1/notifications/read` | Marks some as read with `ids`, or all up to a position of the log with `through`. |
 | `GET`, `PUT /api/v1/me/preferences` | How the caller hears of each kind: in the product, by email, or both. |
 | `GET`, `POST /api/v1/views`, `PUT`, `DELETE /api/v1/views/{id}` | Saved views of the request list: a name, filters, columns, an order and the height of the rows, private or shared with a team. |
+| `GET`, `POST /api/v1/me/agents`, `DELETE /api/v1/me/agents/{id}` | The agents of the caller, a new one with its key, and the end of one. `GET .../{id}/activity` lists what it did. Not for the key of an agent. |
+| `GET /api/v1/admin/agents`, `DELETE /api/v1/admin/agents/{id}` | The agents of everybody, for a holder of `org.grants`. |
 | `GET /api/v1/unroutable` | The Unroutable queue: the requests without an assignee. |
 | `GET /api/v1/timeline?flow=&type=&kind=&order=&before=&limit=` | The global change feed. `order=desc&limit=50` reads the newest entries; `before` is the last `seq` of a page. |
 | `GET /api/v1/teams` | The teams and their members. |
 | `GET`, `POST /api/v1/admin/users`, `GET /api/v1/admin/groups` | The built-in directory. |
 | `POST /api/v1/admin/users/{id}/deprovision` | Disables a directory user and returns their tasks to the pool. |
 | `GET /api/v1/admin/roles` | The roles that the grants amount to, with who holds each one and where. |
-| `GET /api/v1/admin/audit?actor=&type=&kind=&target=&q=&from=&to=&before=&limit=` | The audit log, newest first: who did what, on what, when, and what it was before and after. `GET /api/v1/admin/audit.csv` exports it with the same filters. |
+| `GET /api/v1/admin/audit?actor=&agent=&type=&kind=&target=&q=&from=&to=&before=&limit=` | The audit log, newest first: who did what, on what, when, and what it was before and after. `GET /api/v1/admin/audit.csv` exports it with the same filters. |
 | `GET /api/v1/admin/mail?status=&template=&flow=&request=&q=&from=&to=&before=&limit=` | What became of every email, the newest first: for an administrator, or for the owner of a form and the email of that form. `POST .../{mailId}/resend` sends one again. |
 | `GET /api/v1/admin/access?person=&flow=` | What one person may do on one form, and the grant that each right comes from. Everybody may ask about `me`. |
 | `GET /api/v1/admin/users/{id}/deactivation` | What a deprovision of that person would do: the tasks that go back, the ones that nobody else could take, and the drafts, forms, teams and people that depend on them. |

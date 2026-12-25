@@ -27,6 +27,7 @@ An administrator builds a form in the browser. A developer can edit the same for
 | approve, sign, comment, return, take over or undo | [Act on work](acting.md) |
 | let a committee decide | [Group decisions](group-decisions.md) |
 | find requests, and act on many of them | [Lists and reports](board.md) |
+| let an assistant prepare your work, and decide yourself | [Agents](agents.md) |
 | see which step takes long | [Reports](board.md#reports) |
 | keep a flow in a repository | [A flow as a file](flow-files.md) |
 | show in a pull request that a change keeps the route | [Test a flow](test-a-flow.md) |

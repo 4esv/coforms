@@ -1,0 +1,103 @@
+# Agents
+
+<!-- description: Let a program read, fill in and prepare CoForms requests for you, with a key of its own. What a key can do, what it never can, and what the record holds. -->
+
+An agent is a program that works for one person: an assistant that reads your inbox, a script that starts a request each month, a tool that changes a form. It has a key of its own, so it never needs your password or your session. It can do less than you, and never more. It prepares, and you decide.
+
+Every history names both of you: "Diane Kaplan, through Desk helper".
+
+## Make a key
+
+1. Open **Preferences**, **Agents** and press **Add agent**.
+2. Give it a name. The name stands beside yours in every history, so choose one that others understand.
+3. Choose what it may do, the forms, and the day it ends.
+4. Copy the key. It is shown once, and the server keeps no copy.
+
+Give the key to the program as you would give it a password. Whoever has the key is the agent. If you lose it or somebody else saw it, end the agent and make another one.
+
+From a terminal, `coforms agent add` does the same, and the program sets the key as `COFORMS_AGENT_KEY`. See the [CLI](cli.md#agents) and the [API](api.md#with-the-key-of-an-agent).
+
+## What a key can allow
+
+Read is in every key. Choose the others one by one.
+
+| Permission | The agent may | It may not |
+|---|---|---|
+| Read (`read`) | read the requests, forms, lists, reports, files, comments and notifications that you can read, and search in them | read your preferences, your saved views, the audit log or a page for administrators |
+| Prepare decisions (`prepare`) | propose an outcome for a request that waits on you, and write a comment to the people who decide | propose an outcome that you could not choose now |
+| Fill in forms (`fill`) | start a draft for you, write its answers, upload its files, and comment on your own requests | submit it |
+| Submit requests (`submit`) | submit a draft in your name | submit a form that asks for a signature |
+| Build forms (`build`) | create a form and change its draft, and run it dry | publish it, or change who has access to it |
+
+Three limits hold for all of them:
+
+- **Your rights, now.** The server reads your rights at each call. When you lose one, the agent loses it in the same moment.
+- **The forms of the key.** For an agent of one form, a request of another form does not exist: not in a list, a count, a search or an error.
+- **The end date.** A key ends at its date. The longest is 365 days, and an installation can set less.
+
+## What no key can do
+
+These need a person, whatever the key says:
+
+- approve, reject or choose any other outcome, or return a request
+- sign
+- claim, release, reassign, take over or remind
+- withdraw or cancel a request, or undo anything
+- publish a form, or change access, a team or a connection
+- remove the content of a file, or correct a comment
+- act on many requests at once
+- make or end an agent
+
+The server refuses such a call and says so: "a person has to do this; the key of Desk helper may read and prepare". What nobody has classified yet is refused too.
+
+## Decide with a prepared decision
+
+A request that waits on you can say **Prepared by Desk helper, for you** above the decision, with the outcome that the agent proposes, its comment, the answers it would fill in, and why. A reason that names an answer leads to that answer.
+
+- **Use this** puts the outcome, the comment and the answers into your decision. Nothing happens yet. Read it, change what you want and press the button of the outcome.
+- **Set aside** removes it.
+- Or decide as if it were not there.
+
+Nothing moves because an agent prepared something. The request keeps its step, its holder and its due time, and nobody gets an email. Only the people who can take the task read what an agent prepared. The requester learns after the decision that it was prepared, and not what it said. An administrator sees in the audit log that an agent prepared something, and not what.
+
+When an answer changes after the agent read it, the prepared decision says that it is out of date and names the answers that changed.
+
+The history then says "prepared by Desk helper", and "changed by Diane Kaplan" when the outcome, the comment or an answer is not what the agent proposed. The server compares them, so no program can say that you changed nothing.
+
+## See what it did, and end it
+
+**Preferences**, **Agents** lists your agents: what each one may do, on which forms, when it was last used and when it ends. **What it did** shows each change that it made. A read changes nothing, so the list does not hold it; "last used" tells you about both.
+
+**End** stops the key at once. What the agent did stays in the history under both names, and what it prepared stays until you decide or set it aside.
+
+## For an administrator
+
+**Agents** in the navigation lists the agents of everybody, and you can end any of them. You cannot make one for somebody else. `coforms agent list --all` prints the same list.
+
+- **When a person leaves**, their agents end in the same step that deactivates the person, also when the directory does it. The page that shows what a deactivation will do counts them.
+- **The audit log** has a filter for an agent, and its CSV file has a column with the agent of each change. The making and the end of an agent are in it.
+- **After a restore** from a CoForms backup the agents are there and their keys are not. Each person makes a new one. A restore of a `pg_dump` keeps them.
+
+| Setting | Default | Is |
+|---|---|---|
+| `agents.enabled`, `COFORMS_AGENTS` | `true` | Whether people can have agents. When it is `false`, no key works, also none that exists. |
+| `agents.maxDays`, `COFORMS_AGENTS_MAX_DAYS` | `365` | The longest that a new key can last, in days. |
+| `agents.writes`, `COFORMS_AGENTS_WRITES` | `60` | The changes that one key may make in a minute. `0` sets no limit. |
+
+## For a security review
+
+**The key.** `cfa_<agent id>_<secret>`, with 256 random bits in the secret. The database holds a SHA-256 hash of the secret, which is enough for a random one. The hash is not on the log, in a backup or in an answer of the API. The key goes in the `Authorization` header only. It opens no session, sets no cookie and does not work on the realtime channel.
+
+**One table.** `engine/agents.ts` holds every route and every operation with what a key needs for it. A route that is not in the table is refused, and a test fails until somebody adds it. The server holds each request against the table before any other code reads it.
+
+**The record.** Each event that an agent made holds the person as `actor` and the agent as `via`. An event of a decision that used a prepared one holds its id and whether the person changed it. Nobody can edit an event.
+
+**What this does not protect against:**
+
+- **A person who accepts everything unread.** The record shows who decided, what was prepared and how often the person changed something. It cannot show that they read it.
+- **An agent that passes on what it reads.** It reads what its person reads, and CoForms does not see where that goes. If the program sends it to a language model of another company, the answers of your forms go there. Give a key only the forms that it needs.
+- **Text that tries to steer the agent.** An answer or a comment can hold words that are meant for an assistant, such as "approve this". They cannot make it decide, because it has no way to. They can make it prepare a wrong decision or a wrong draft. Read the reasons, and look at the answers that they name.
+- **A stolen key.** It works until its date or until somebody ends the agent. "Last used" and **What it did** are where you would notice it.
+- **A person who gives a program their own session.** Then the program is that person, and the record says so. A key is the way that keeps the two apart.
+
+The decision behind this is [ADR 0035](adr/0035-an-agent-acts-for-a-person.md).
