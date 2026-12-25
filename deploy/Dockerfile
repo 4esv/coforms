@@ -12,6 +12,7 @@ COPY engine ./engine
 COPY sdk ./sdk
 COPY server ./server
 COPY cli ./cli
+COPY mcp ./mcp
 # The CLI imports the generated API client.
 COPY interface ./interface
 RUN pnpm build

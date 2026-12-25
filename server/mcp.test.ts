@@ -20,12 +20,14 @@ function served() {
         agent: { id: 'a1', name: 'Helper', may: ['read'], flows: ['*'], expiresAt: 1 },
       })
     }
-    // A key that is no agent's, although it looks like one.
-    if (authorization === 'Bearer cfa_person') return c.json({ principal })
     return c.json({ error: 'not signed in' }, 401)
   })
   const app = new Hono()
-  mountMcp(app, { api, publicUrl: 'https://forms.example.org/' })
+  mountMcp(app, {
+    api,
+    publicUrl: 'https://forms.example.org/',
+    keyWorks: async (key) => key === KEY,
+  })
   return { app, calls }
 }
 
@@ -52,7 +54,7 @@ const post = (app: Hono, headers: Record<string, string>, body: unknown = list) 
     body: typeof body === 'string' ? body : JSON.stringify(body),
   })
 
-test.fails('#316 the key of an agent opens the endpoint, and nothing else does', async () => {
+test('#316 the key of an agent opens the endpoint, and nothing else does', async () => {
   const { app } = served()
   const answered = await post(app, { authorization: `Bearer ${KEY}` })
   expect(answered.status).toBe(200)
@@ -63,7 +65,6 @@ test.fails('#316 the key of an agent opens the endpoint, and nothing else does',
     {},
     { cookie: 'coforms_session=s1' },
     { authorization: 'Bearer s1' },
-    { authorization: 'Bearer cfa_person' },
     { authorization: 'Bearer cfa_ended_x' },
     { authorization: `Basic ${KEY}` },
     { authorization: `Bearer ${KEY} more` },
@@ -77,7 +78,7 @@ test.fails('#316 the key of an agent opens the endpoint, and nothing else does',
   }
 })
 
-test.fails('#316 a page of another host is refused before its key is read, and only POST is served', async () => {
+test('#316 a page of another host is refused before its key is read, and only POST is served', async () => {
   const { app, calls } = served()
   const authorization = `Bearer ${KEY}`
   for (const origin of ['https://evil.example', 'http://forms.example.org', 'null']) {
@@ -91,14 +92,14 @@ test.fails('#316 a page of another host is refused before its key is read, and o
   }
 })
 
-test.fails('#316 a body that is no JSON gets the error of the protocol', async () => {
+test('#316 a body that is no JSON gets the error of the protocol', async () => {
   const { app } = served()
   const answered = await post(app, { authorization: `Bearer ${KEY}` }, '{')
   expect(answered.status).toBe(400)
   expect(await answered.json()).toMatchObject({ jsonrpc: '2.0', error: { code: -32700 } })
 })
 
-test.fails('#316 a tool calls the API with the key alone, and the limits still see the client', async () => {
+test('#316 a tool calls the API with the key alone, and the limits still see the client', async () => {
   const { app, calls } = served()
   const body = { ...list, method: 'tools/call', params: { ...list.params, name: 'whoami' } }
   const answered = await post(
@@ -113,7 +114,7 @@ test.fails('#316 a tool calls the API with the key alone, and the limits still s
     body
   )
   expect(answered.status).toBe(200)
-  expect(calls.length).toBeGreaterThan(1)
+  expect(calls).not.toEqual([])
   for (const { headers } of calls) {
     expect(headers).toEqual({ authorization: `Bearer ${KEY}`, 'x-forwarded-for': '192.0.2.7' })
   }

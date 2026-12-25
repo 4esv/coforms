@@ -7,6 +7,6 @@
     "declaration": false,
     "sourceMap": false
   },
-  "include": ["engine/**/*.ts", "sdk/**/*.ts", "server/**/*.ts", "cli/**/*.ts"],
+  "include": ["engine/**/*.ts", "sdk/**/*.ts", "server/**/*.ts", "cli/**/*.ts", "mcp/**/*.ts"],
   "exclude": ["node_modules", "dist", "**/*.test.ts"]
 }
