@@ -1,0 +1,24 @@
+v1-motion: 1440,1440,6523
+land-nojs: 1440,1440,6437
+v1-route: 1440,1440,6523
+land-phone-first: 390,390,10097
+land-desk: 1440,1440,6657
+land-dark: 1440,1440,6657
+small-first: 1366,1366,6337
+land-mid: 820,820,9110
+land-phone: 390,390,10070
+land-code2: 1440,1440,6372
+phone-code5: 390,390,10097
+role-request: 1440,1440,6657
+edge-first: 980,980,6051
+v1-route-b: 1440,1440,6523
+land-webkit: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.
+land-webkit: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.
+land-webkit: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.
+land-webkit: 1440,1440,6551
+land-webkit: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.
+early: 1440,1440,6657
+v2-agent: 1440,1440,6657
+phone-agent: 390,390,10102
+v3-months: 1440,1440,6657
+phone-months: 390,390,10130
