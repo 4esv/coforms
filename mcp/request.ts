@@ -2,9 +2,11 @@
 // already left out what the person may not read. What people typed goes under
 // `writtenByPeople`, and nothing of it into a sentence.
 
+import type { ControlType } from '../engine/definition.js'
+import { lacksAnswer } from '../engine/fields.js'
 import { and, humanize } from '../engine/wording.js'
 import { type Api, ApiRefusal, Refusal, segment } from './api.js'
-import { ACCEPTS, asked } from './forms.js'
+import { ACCEPTS, acceptsOf, asked } from './forms.js'
 import type { JsonObject } from './protocol.js'
 import { any, flag, list, shape, text, whole } from './schema.js'
 import { lasting, line, moment, people, quoted, sentences } from './words.js'
@@ -364,16 +366,24 @@ export const isEmpty = (value: unknown): boolean =>
 /** The required answers of the open form that nobody gave yet. */
 export function stillMissing(view: View): readonly JsonObject[] {
   const signed = new Set((view.signatures ?? []).map((signature) => signature.field))
-  return view.required
-    .filter((key) => isEmpty(view.values[key]) && !signed.has(key))
-    .flatMap((key) => {
-      const field = view.fields.find((one) => one.key === key)
-      if (field === undefined) return []
-      const { answer, label, accepts, options, onlyAPerson = false } = asked(field)
-      return [
-        { answer, label, accepts, onlyAPerson, ...(options === undefined ? {} : { options }) },
-      ]
+  return view.required.flatMap((key) => {
+    const field = view.fields.find((one) => one.key === key)
+    if (field === undefined || signed.has(key)) return []
+    const control = field.control as ControlType
+    // The rule of the submit itself, so that this never says ready too early (FM-4).
+    if (!lacksAnswer(control, view.values[key], view.editable.includes(key))) return []
+    const {
+      answer,
+      label,
+      accepts,
+      options,
+      onlyAPerson = false,
+    } = asked({
+      ...field,
+      required: true,
     })
+    return [{ answer, label, accepts, onlyAPerson, ...(options === undefined ? {} : { options }) }]
+  })
 }
 
 /** The labels of what is missing, for a sentence. */
@@ -393,7 +403,25 @@ export async function answersFor(
   fields: readonly Field[],
   given: JsonObject
 ): Promise<JsonObject> {
-  const wrong: string[] = []
+  const { answers, wrong } = await readAnswers(api, fields, given)
+  if (wrong.length === 0) return answers
+  throw new Refusal(`Nothing was written. ${wrong.map(({ said }) => said).join(' ')}`)
+}
+
+/** The answers that can be read, and what is wrong with each of the others. */
+export async function readAnswers(
+  api: Api,
+  fields: readonly Field[],
+  given: JsonObject
+): Promise<{
+  readonly answers: JsonObject
+  readonly wrong: readonly {
+    readonly answer: string
+    readonly problem: string
+    readonly said: string
+  }[]
+}> {
+  const wrong: { answer: string; problem: string; said: string }[] = []
   const answers: Record<string, unknown> = {}
   const usable = fields.filter((field) => field.control !== 'static')
   for (const [name, value] of Object.entries(given)) {
@@ -401,20 +429,30 @@ export async function answersFor(
       usable.find((one) => one.key === name) ??
       usable.find((one) => one.label?.toLowerCase() === name.trim().toLowerCase())
     if (field === undefined) {
-      wrong.push(
-        `The form asks no ${quoted(name)}. It asks ${usable.map((one) => one.key).join(', ')}.`
-      )
+      const asks = usable.map((one) => one.key).join(', ')
+      wrong.push({
+        answer: line(name),
+        problem: 'the form asks no such answer',
+        said: `The form asks no ${quoted(name)}. It asks ${asks}.`,
+      })
     } else if (['file', 'signature'].includes(field.control)) {
-      wrong.push(`${field.key} is ${ACCEPTS[field.control]}. Leave it out and tell the person.`)
+      const problem = `is ${ACCEPTS[field.control]}. Leave it out and tell the person.`
+      wrong.push({ answer: field.key, problem, said: `${field.key} ${problem}` })
     } else if (field.control === 'user' && typeof value === 'string') {
-      answers[field.key] = await personFor(api, field, value)
+      const person = await personFor(api, field, value)
+      if (typeof person === 'string') answers[field.key] = person
+      else wrong.push({ answer: field.key, ...person, said: `${field.key} ${person.problem}` })
     } else answers[field.key] = value
   }
-  if (wrong.length > 0) throw new Refusal(`Nothing was written. ${wrong.join(' ')}`)
-  return answers
+  return { answers, wrong }
 }
 
-async function personFor(api: Api, field: Field, name: string): Promise<string> {
+/** The id of a person that a model names, or why there is none. */
+async function personFor(
+  api: Api,
+  field: Field,
+  name: string
+): Promise<string | { readonly problem: string }> {
   const { principal } = await api.whoAmI()
   const wanted = name.trim().toLowerCase()
   if (
@@ -431,11 +469,18 @@ async function personFor(api: Api, field: Field, name: string): Promise<string> 
   )
   const [only, ...others] = exact.length > 0 ? exact : found
   if (only !== undefined && others.length === 0) return only.id
-  throw new Refusal(
-    only === undefined
-      ? `Nothing was written. ${field.key} is a person, and this key finds nobody called ${quoted(name)}; not everybody may look people up. Leave ${field.key} out, and the person chooses on the page.`
-      : `Nothing was written. ${field.key} is a person, and ${quoted(name)} fits several: ${[only, ...others].map((person) => `${line(person.displayName)}${person.email === undefined ? '' : ` (${person.email})`}`).join(', ')}. Give the email address of the right one.`
+  if (only === undefined) {
+    return {
+      problem: `is a person, and this key finds nobody called ${quoted(name)}: a key looks up only the person that it acts for. Leave ${field.key} out, and the person chooses on the page.`,
+    }
+  }
+  const several = [only, ...others].map(
+    (person) =>
+      `${line(person.displayName)}${person.email === undefined ? '' : ` (${person.email})`}`
   )
+  return {
+    problem: `is a person, and ${quoted(name)} fits several: ${several.join(', ')}. Give the email address of the right one.`,
+  }
 }
 
 /** The refusal of a form by field, with what a person reads for each (FM-4). */
@@ -454,7 +499,7 @@ export function fieldRefusal(error: unknown, fields: readonly Field[], what: str
       const accepts =
         field === undefined
           ? ''
-          : ` It takes ${ACCEPTS[field.control] ?? 'a value'}${field.options === undefined ? '' : `: ${field.options.join(', ')}`}.`
+          : ` It takes ${acceptsOf(field, message)}${field.options === undefined ? '' : `: ${field.options.join(', ')}`}.`
       return `${path}${field?.label === undefined ? '' : ` (${quoted(field.label)})`} ${message}.${accepts}`
     })
     throw new Refusal(`${what} ${said.join(' ')}`)

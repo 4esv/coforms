@@ -74,6 +74,8 @@ export type CaseResult = {
   readonly name: string
   readonly ok: boolean
   readonly mismatches: readonly Mismatch[]
+  /** Why the engine refused the submit or an action, also where the case expects that. */
+  readonly refusal?: string
 }
 
 /** Run every case of a file against a definition, in the order of the file. */
@@ -89,7 +91,13 @@ function runCase(definition: FlowDefinition, file: CaseFile, one: Case): CaseRes
   const walked = walk(world, data, one)
   const all = mergeData(data, ...(one.actions ?? []).map((action) => action.data))
   const mismatches = compare(world, one, data, all, walked)
-  return { name: one.name, ok: mismatches.length === 0, mismatches }
+  const refusal = walked.refusal?.reason
+  return {
+    name: one.name,
+    ok: mismatches.length === 0,
+    mismatches,
+    ...(refusal === undefined ? {} : { refusal }),
+  }
 }
 
 type World = {

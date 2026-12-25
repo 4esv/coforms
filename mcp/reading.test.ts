@@ -141,7 +141,7 @@ const use = async (tool: string, values: JsonObject) => {
 }
 const RIGHT = { value: 900, off_campus: 'no', agree: true, keeper: 'Kim Park' }
 
-test.fails('#316 try_form says what a submission would refuse, by field, and still shows the way', async () => {
+test('#316 try_form says what a submission would refuse, by field, and still shows the way', async () => {
   const { said, data } = await use('try_form', {
     form: 'loan',
     answers: { value: 'lots', off_campus: 'yes', agree: false, colour: 'red' },
@@ -160,7 +160,7 @@ test.fails('#316 try_form says what a submission would refuse, by field, and sti
   expect(data.steps.length).toBeGreaterThan(0)
 })
 
-test.fails('#316 try_form takes what start_request takes: a label for a key, and a name for a person', async () => {
+test('#316 try_form takes what start_request takes: a label for a key, and a name for a person', async () => {
   const { said, data } = await use('try_form', {
     form: 'loan',
     answers: { Value: 9000, 'off campus?': 'no', agree: true, keeper: 'Kim Park' },
@@ -174,7 +174,7 @@ test.fails('#316 try_form takes what start_request takes: a label for a key, and
   ])
 })
 
-test.fails('#316 try_form shows where every button leads, and where the person who asks would decide', async () => {
+test('#316 try_form shows where every button leads, and where the person who asks would decide', async () => {
   const { said, data } = await use('try_form', {
     form: 'loan',
     answers: { ...RIGHT, value: 9000 },
@@ -188,14 +188,14 @@ test.fails('#316 try_form shows where every button leads, and where the person w
   expect(said).toContain('could decide on their own request at "Chair approval"')
 })
 
-test.fails('#316 a condition without its answer names the other required answers in the same call', async () => {
+test('#316 a condition without its answer names the other required answers in the same call', async () => {
   const { said, isError } = await use('try_form', { form: 'loan', answers: { value: 900 } })
   expect(isError).toBe(true)
   expect(said).toContain('reads the answer off_campus')
   expect(said).toContain('agree')
 })
 
-test.fails('#316 read_form says when a field is required, hidden or left out, and the columns of a table', async () => {
+test('#316 read_form says when a field is required, hidden or left out, and the columns of a table', async () => {
   const { data } = await use('read_form', { form: 'loan' })
   const asks = Object.fromEntries(
     data.steps[0].asks.map((field: JsonObject) => [field.answer, field])
@@ -210,7 +210,7 @@ test.fails('#316 read_form says when a field is required, hidden or left out, an
   expect(asks.agree.accepts).not.toContain('false')
 })
 
-test.fails('#316 check_form names the teams, and says why a case was refused (DX-6)', async () => {
+test('#316 check_form names the teams, and says why a case was refused (DX-6)', async () => {
   const { data } = await use('check_form', {
     form: 'loan',
     definition: EXAMPLE,
@@ -225,7 +225,7 @@ test.fails('#316 check_form names the teams, and says why a case was refused (DX
   ])
 })
 
-test.fails('#316 save_form_draft runs the cases that come along and says where they are kept (DX-6)', async () => {
+test('#316 save_form_draft runs the cases that come along and says where they are kept (DX-6)', async () => {
   const definitionToSave = JSON.parse(JSON.stringify(definition))
   const cases = {
     people: { ana: {} },

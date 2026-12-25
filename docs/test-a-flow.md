@@ -101,7 +101,7 @@ Only what you name is checked.
 | `at` | the request stands at this step after the actions |
 | `waits` | these are the parts that the open step still waits for |
 | `done` | the request is done, or with `false` it is not |
-| `refused` | the last action is refused, or the submit when there is none: `true`, some words of the reason, or `{ "field": "message" }` |
+| `refused` | the last action is refused, or the submit when there is none: `true`, some words of the reason, or `{ "field": "message" }` for exactly the fields at fault. `true` holds for a wrong reason too, so name the field where you can; `refusal` in the `--json` output is the reason that came |
 
 The kinds of email are `assigned`, `reminder`, `escalation`, `sent back`, `unroutable`, `ended` (an outcome ended the request) and `completed` (the last step is done).
 

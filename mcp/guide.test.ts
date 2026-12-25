@@ -10,6 +10,7 @@ import {
   TAKEOVER_SETTINGS,
   TARGET_KINDS,
 } from '../engine/definition.js'
+import { listedColumns } from '../engine/rows.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { EXAMPLE, EXAMPLE_CASES } from './example.js'
 import { GUIDE } from './guide.js'
@@ -68,4 +69,51 @@ test('#316 the guide names every setting, control, target, effect and expectatio
   expect(missing).toEqual(['anonymous'])
   // It has to fit beside a conversation.
   expect(GUIDE.length).toBeLessThan(16_000)
+})
+
+test('#316 what the guide says of a signature, a table and a refusal in a case is what the engine does', () => {
+  const definition = {
+    schemaVersion: 2,
+    steps: [
+      {
+        key: 'request',
+        targets: [{ starter: 'starter' }],
+        fields: [
+          { key: 'items', control: 'repeating', label: 'Items: name, asset tag and quantity' },
+          { key: 'agree', control: 'checkbox', required: true },
+          { key: 'signed', control: 'signature', required: true },
+          { key: 'plan', control: 'file' },
+          { key: 'lead', control: 'user' },
+        ],
+      },
+      { key: 'desk', targets: [{ field: 'lead' }], outcomes: ['approve'] },
+    ],
+  }
+  const { definition: checked, problems } = checkDefinition(definition)
+  if (checked === undefined) throw new Error(JSON.stringify(problems))
+  expect(listedColumns('Items: name, asset tag and quantity')).toEqual([
+    'name',
+    'asset_tag',
+    'quantity',
+  ])
+  const data = { agree: true, signed: { typed: 'Ana Reyes' }, plan: 'plan.pdf', lead: 'ben' }
+  const cases = readCases({
+    people: { ana: {}, ben: {} },
+    starter: 'ana',
+    data,
+    cases: [
+      { name: 'signed', expect: { at: 'desk', who: { desk: ['ben'] } } },
+      { name: 'by its field', data: { agree: false }, expect: { refused: 'agree' } },
+      { name: 'any reason', data: { signed: null }, expect: { refused: true } },
+      { name: 'another field', data: { signed: null }, expect: { refused: 'agree' } },
+    ],
+  })
+  const results = checkCases(checked, cases)
+  expect(results.map(({ ok }) => ok)).toEqual([true, true, true, false])
+  expect(results.map(({ refusal }) => refusal)).toEqual([
+    undefined,
+    'step request: agree must be ticked',
+    'step request: signed is required',
+    'step request: signed is required',
+  ])
 })

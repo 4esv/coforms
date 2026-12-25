@@ -7,7 +7,25 @@
 import { EXAMPLE, EXAMPLE_CASES } from './example.js'
 import { ACCEPTS } from './forms.js'
 
-const json = (value: unknown): string => `\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\``
+/** JSON with what fits on one line on one line: half the length, and easier to follow. */
+function print(value: unknown, indent = ''): string {
+  if (typeof value !== 'object' || value === null) return JSON.stringify(value)
+  const [open, close] = Array.isArray(value) ? '[]' : '{}'
+  const parts = (inner: string): readonly string[] =>
+    Array.isArray(value)
+      ? value.map((item) => print(item, inner))
+      : Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${print(item, inner)}`)
+  const flat = parts('').join(', ')
+  if (!flat.includes('\n') && indent.length + flat.length < 96) {
+    return Array.isArray(value) ? `[${flat}]` : `{ ${flat} }`
+  }
+  const inner = `${indent}  `
+  return `${open}\n${parts(inner)
+    .map((part) => `${inner}${part}`)
+    .join(',\n')}\n${indent}${close}`
+}
+
+const json = (value: unknown): string => `\`\`\`json\n${print(value)}\n\`\`\``
 
 const controls = Object.entries({ ...ACCEPTS, static: 'nothing; it shows its label as text' })
   .map(([control, accepts]) => `| \`${control}\` | ${accepts.replaceAll('|', '\\|')} |`)
@@ -61,13 +79,13 @@ Each target has exactly one key:
 | Target | Who |
 |---|---|
 | \`{ "manager-of": "starter" }\` | The manager of the person who asks. |
-| \`{ "team": "finance" }\` | A team of CoForms, by its name. |
+| \`{ "team": "finance" }\` | A team of CoForms, by its name. \`check_form\` answers with the ones that exist, in \`teams\`. |
 | \`{ "group": "..." }\` | A group of the directory, by its id. |
 | \`{ "field": "lead" }\` | The person chosen in the field \`lead\`, which has the control \`user\`. |
-| \`{ "user": "..." }\` | One person, by their id. Prefer a team: people leave. |
+| \`{ "user": "..." }\` | One person, by their id, which no tool looks up. Use a team: people leave. |
 | \`{ "starter": "starter" }\` | The person who asks. |
 
-A target that finds nobody leaves the request stuck. \`try_form\` shows it.
+A target that finds nobody leaves the request stuck. Nothing stops people who ask from deciding on their own request when a target finds them. \`try_form\` shows both.
 
 ## Parts
 
@@ -91,6 +109,10 @@ A step has two parts or more. It goes on when each part has approved, and any ot
 ## A field
 
 \`key\` and \`control\` are required. \`label\` is what people read, \`help\` one line under it, \`required\` true or false, \`default\` a first value. \`options\` lists the choices of \`select\`, \`multi-select\` and \`radio\`. \`currency\` (\`"USD"\`) goes with \`money\` and \`repeating\`. \`statement\` says what a person signs in a \`signature\`. \`optionsFrom\` and \`valueFrom\` read from a connection; leave them out unless the person names one.
+
+A \`required\` field needs an answer: a \`checkbox\` has to be ticked (ask a question with \`yes-no\`), a \`multi-select\` needs a choice and a \`repeating\` a row with something in it. A number has no lower or upper limit.
+
+A \`repeating\` field has no setting for its columns: its label lists them after a colon. \`"Items: name, asset tag and quantity"\` is a table "Items" with the keys \`name\`, \`asset_tag\` and \`quantity\`. A column whose name ends in price, cost, amount, total, fee or value holds money.
 
 A step that shows an answer of an earlier step names the field again with the same \`key\` and \`control\`.
 
@@ -124,11 +146,13 @@ Each entry has exactly one of \`{ "end": "word" }\`, \`{ "to": "step key" }\` an
 
 ## Test cases
 
-A case gives the answers of one request and what must follow. The people exist only in the file. \`people\` gives each a \`manager\`, and \`teams\` and \`groups\` their members. \`data\` is a complete request, and each case changes only what it is about; \`null\` takes an answer away. \`actions\` say who does what after the request was sent: \`by\`, \`outcome\`, and \`data\`, \`comment\` and \`to\` where they are needed. \`after\` waits, for example \`"P2D"\`.
+A case gives the answers of one request and what must follow. The people exist only in the file. \`people\` gives each a \`manager\`, and \`teams\` and \`groups\` their members. \`data\` is a complete request, and each case changes only what it is about; \`null\` takes an answer away. In a case a signature is \`{ "typed": "Ana Reyes" }\`, a file is its name and a person is a name from \`people\`. \`actions\` say who does what after the request was sent: \`by\`, \`outcome\`, and \`data\`, \`comment\` and \`to\` where they are needed. \`after\` waits, for example \`"P2D"\`.
 
-\`expect\` holds what you name: \`route\` (every step, when all approve), \`skipped\`, \`who\` (by step), \`outcomes\` (by step), \`fields\` (by step and field: \`shown\`, \`hidden\`, \`required\`, \`optional\`, \`locked\`, \`skipped\`, \`collapsed\`), \`emails\` (\`to\`, \`step\`, \`kind\`), \`at\` (the open step after the actions), \`done\`, and \`refused\` (\`true\`, words of the reason, or a message for each field).
+\`expect\` holds what you name: \`route\` (every step, when all approve), \`skipped\`, \`who\` (by step), \`outcomes\` (by step), \`fields\` (by step and field: \`shown\`, \`hidden\`, \`required\`, \`optional\`, \`locked\`, \`skipped\`, \`collapsed\`), \`emails\` (\`to\`, \`step\`, \`kind\`), \`at\` (the open step after the actions), \`done\`, and \`refused\`.
 
-Write one case for each way through: each side of each condition, a refusal, and each field that a later step has to fill in.
+\`refused\` says why the submit or the last action must be refused. \`{ "serial": "is required" }\` holds when exactly these fields are at fault, with these messages, and \`"serial"\` when the reason has this word in it. \`true\` holds for any reason, also a wrong one, so name the field. \`refusedBecause\` in the answer of \`check_form\` gives the reason.
+
+Write one case for each way through: each side of each condition, a refusal, and each field that a later step has to fill in. CoForms does not store the cases: give them to \`save_form_draft\` too, and to the person as a file.
 
 ## A whole form
 

@@ -54,6 +54,9 @@ export function tableOf(label: string, value: JsonValue | undefined): RowTable {
   return { title, columns, rows, ...sumOf(columns, rows) }
 }
 
+/** The keys of the columns that the label of a section lists; none where it lists none. */
+export const listedColumns = (label: string): readonly string[] => splitLabel(label).listed
+
 /** The name of the section, and the keys of the columns that its label lists. */
 function splitLabel(label: string): { readonly title: string; readonly listed: readonly string[] } {
   const [, title, rest = ''] = /^([^:]+):\s*(.+)$/.exec(label) ?? []

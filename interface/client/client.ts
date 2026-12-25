@@ -1181,6 +1181,7 @@ export interface CheckedCase {
   readonly name: string
   readonly ok: boolean
   readonly mismatches: readonly CaseMismatch[]
+  readonly refusal?: string
   readonly route?: readonly string[]
   readonly publishedRoute?: readonly string[]
   readonly holdsOnPublished?: boolean

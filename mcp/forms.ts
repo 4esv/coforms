@@ -6,16 +6,20 @@ import {
   type FlowDefinition,
   type FlowStep,
   fieldsOf,
+  type RuleEffect,
   type StepCompletion,
   type Target,
 } from '../engine/definition.js'
+import { isAnswered } from '../engine/fields.js'
 import { STARTER_DEFINITION } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
 import { partTimers, stepForParts, targetsOf } from '../engine/parts.js'
+import { listedColumns } from '../engine/rows.js'
 import { destinationOf } from '../engine/transitions.js'
 import { humanize, outcomeVerb, stepName } from '../engine/wording.js'
-import { type Api, ApiRefusal, isObject, Refusal, segment } from './api.js'
+import { type Api, ApiRefusal, isObject, plain, Refusal, segment } from './api.js'
 import type { JsonObject } from './protocol.js'
+import { readAnswers } from './request.js'
 import { flag, list, open, shape, text, whole } from './schema.js'
 import { READS, REPLACES, type Tool } from './tool.js'
 import { lasting, line, people, plural, quoted, sentences } from './words.js'
@@ -81,10 +85,20 @@ export const ACCEPTS: Readonly<Record<string, string>> = {
   'yes-no': '"yes" or "no"',
   email: 'an email address',
   phone: 'a phone number',
-  user: 'a person: "me", or a full name or an email address',
-  repeating: 'a list of rows, each an object such as {"description", "quantity", "unit_price"}',
+  user: '"me", or the id of a person; a key looks nobody up by name, so the person chooses others on the page',
+  repeating: 'a list of rows, each an object with the same keys',
   file: 'a file, which only a person can add, on the page',
   signature: 'a signature, which only a person can give, on the page',
+}
+
+/** What to give for one field. A table lists its columns in its label, and only a tick answers a required box. */
+export function acceptsOf({ control, label, required }: Asked, problem = ''): string {
+  if (control === 'checkbox' && (required === true || problem === 'must be ticked'))
+    return 'true, when the person confirms it'
+  const columns = control === 'repeating' ? listedColumns(label ?? '') : []
+  return columns.length === 0
+    ? (ACCEPTS[control] ?? 'a value')
+    : `a list of rows, each {${columns.map((column) => `"${column}"`).join(', ')}}`
 }
 
 /** Who a target means, in words (AS-1). */
@@ -121,7 +135,7 @@ function peopleWords(completion: StepCompletion | undefined, part = false): stri
 }
 
 function leadsTo(definition: FlowDefinition, step: FlowStep, outcome: string): string {
-  if (outcome === 'send_back') return 'an earlier step that the person names'
+  if (outcome === 'send_back') return SENT_BACK
   const to = destinationOf(definition, step.key, outcome)
   if (to.kind === 'end') return `the end, as ${to.result}`
   if (to.kind !== 'next') return `the step ${quoted(stepName(definition, to.step.key))}`
@@ -134,10 +148,13 @@ const askedField = shape(
     answer: text('The key of the field, which start_request and fill_request take.'),
     label: text('What a person reads.'),
     control: text('The kind of the field.'),
-    required: flag('Whether it has to be filled in. A rule of the form can change that.'),
+    required: flag('Whether it has to be filled in whenever it shows. `when` can add to that.'),
     accepts: text('What to give for it.'),
   },
   {
+    when: list('What the rules of the form change about it, in order; the last one wins.', {
+      type: 'string',
+    }),
     options: list('The values to choose from.', { type: 'string' }),
     help: text('One line of help, from the owner of the form.'),
     currency: text('What an amount counts.'),
@@ -146,7 +163,7 @@ const askedField = shape(
 )
 
 /** What a definition and the read of a request both say of a field. */
-type Asked = {
+export type Asked = {
   readonly key: string
   readonly control: string
   readonly label?: string
@@ -163,12 +180,31 @@ export function asked(field: Asked): JsonObject {
     label: field.label ?? field.key,
     control: field.control,
     required: field.required === true,
-    accepts: ACCEPTS[field.control] ?? 'a value',
+    accepts: acceptsOf(field),
     ...(field.options === undefined ? {} : { options: field.options }),
     ...(field.help === undefined ? {} : { help: field.help }),
     ...(field.currency === undefined ? {} : { currency: field.currency }),
     ...(['file', 'signature'].includes(field.control) ? { onlyAPerson: true } : {}),
   }
+}
+
+const EFFECTS: Readonly<Partial<Record<RuleEffect, string>>> = {
+  require: 'required',
+  show: 'shown',
+  hide: 'hidden',
+  skip: 'left out',
+  lock: 'read only',
+}
+
+/** What the rules of a step do to one field or to its section, in words (FM-2). */
+function whenOf(step: FlowStep, key: string): JsonObject {
+  const section = step.sections?.find(({ fields }) => fields.some((field) => field.key === key))
+  const when = (step.rules ?? []).flatMap((rule) => {
+    const effect = EFFECTS[rule.effect]
+    const named = rule.targets.includes(key) || rule.targets.includes(`section:${section?.key}`)
+    return effect === undefined || !named ? [] : [`${effect} when ${conditionText(rule.when)}`]
+  })
+  return when.length === 0 ? {} : { when }
 }
 
 export const findForms: Tool = {
@@ -394,7 +430,7 @@ function stepOf(definition: FlowDefinition, step: FlowStep, index: number): Json
     name: stepName(definition, step.key),
     who: [...new Set(targetsOf(step).map((target) => targetWords(target, definition)))],
     decidedBy: completionWords(step, index === 0),
-    asks: asks.map(asked),
+    asks: asks.map((field) => ({ ...asked(field), ...whenOf(step, field.key) })),
     shows: fields.filter((field) => !asks.includes(field)).map((field) => field.key),
     outcomes: (index === 0 ? [] : (step.outcomes ?? [])).map((outcome) => ({
       outcome,
@@ -443,6 +479,7 @@ type Checked = {
     readonly name: string
     readonly ok: boolean
     readonly mismatches: readonly JsonObject[]
+    readonly refusal?: string
     readonly route?: readonly string[]
     readonly publishedRoute?: readonly string[]
     readonly holdsOnPublished?: boolean
@@ -496,6 +533,7 @@ export const checkForm: Tool = {
         shape({ code: text('The kind of warning.'), path: text('Where.'), message: text('Why.') })
       ),
       effect: list('What the change does to people, in sentences.', { type: 'string' }),
+      teams: list('The teams that exist here, for the target team.', { type: 'string' }),
     },
     {
       cases: list(
@@ -507,6 +545,9 @@ export const checkForm: Tool = {
             mismatches: list('What did not, with the reason.', open('expected, got and why')),
           },
           {
+            refusedBecause: text(
+              'Why the submit or an action was refused, also where the case expects a refusal. Look whether it is the reason that you meant.'
+            ),
             route: list('The steps that its data leads through.', { type: 'string' }),
             publishedRoute: list('The steps on the published version, where they differ.', {
               type: 'string',
@@ -527,7 +568,10 @@ export const checkForm: Tool = {
     { form, definition, cases }: { form: string; definition: JsonObject; cases?: JsonObject },
     api
   ) => {
-    const checked = await checkDefinitionOf(api, form, definition, cases)
+    const [checked, teams] = await Promise.all([
+      checkDefinitionOf(api, form, definition, cases),
+      api.get<readonly { readonly name: string }[]>('/api/v1/teams'),
+    ])
     const failing = checked.cases?.filter((one) => !one.ok).length ?? 0
     const total = checked.cases?.length ?? 0
     const good = checked.valid && checked.problems.length === 0
@@ -552,9 +596,16 @@ export const checkForm: Tool = {
         problems: checked.problems,
         warnings: checked.warnings,
         effect: checked.effect,
+        teams: teams.map((team) => line(team.name)),
         ...(checked.cases === undefined
           ? {}
-          : { cases: checked.cases.map(({ ok, ...one }) => ({ ...one, holds: ok })) }),
+          : {
+              cases: checked.cases.map(({ ok, refusal, ...one }) => ({
+                ...one,
+                holds: ok,
+                ...(refusal === undefined ? {} : { refusedBecause: plain(refusal) }),
+              })),
+            }),
         ...(checked.publishedVersion === undefined
           ? {}
           : {
@@ -586,26 +637,50 @@ export const saveFormDraft: Tool = {
       basedOn: text(
         'For a form that exists: the draftHash of the draft that you changed, from read_form. What somebody else changed since then stays.'
       ),
+      cases: open(
+        'The test cases, as check_form takes them. They run once more, and the answer says how to keep them: CoForms does not store them.'
+      ),
     }
   ),
-  outputSchema: shape({
-    form: text('The short name.'),
-    link: text('The draft, for the person who looks at it and publishes it.'),
-    draftHash: text('Which copy the draft is now. Give it as basedOn with the next change.'),
-    changed: list('What this call changed in the draft.', { type: 'string' }),
-    published: flag('Always false: a person has to publish the draft.'),
-  }),
+  outputSchema: shape(
+    {
+      form: text('The short name.'),
+      link: text('The draft, for the person who looks at it and publishes it.'),
+      draftHash: text('Which copy the draft is now. Give it as basedOn with the next change.'),
+      changed: list('What this call changed in the draft.', { type: 'string' }),
+      published: flag('Always false: a person has to publish the draft.'),
+    },
+    {
+      cases: shape(
+        {
+          file: text('The file to keep them in, beside the file of the form.'),
+          hold: whole('How many hold on the saved draft.'),
+          fail: list('The names of the ones that do not.', { type: 'string' }),
+        },
+        {},
+        'The test cases that you gave.'
+      ),
+    }
+  ),
   run: async (
     {
       form,
       definition,
       title,
       basedOn,
-    }: { form: string; definition: JsonObject; title?: string; basedOn?: string },
+      cases,
+    }: {
+      form: string
+      definition: JsonObject
+      title?: string
+      basedOn?: string
+      cases?: JsonObject
+    },
     api
   ) => {
-    const checked = await checkDefinitionOf(api, form, definition)
-    if (!checked.valid) {
+    const checked = await checkDefinitionOf(api, form, definition, cases)
+    // A case file that cannot be read is a problem too, and it never costs its author the cases.
+    if (!checked.valid || checked.problems.length > 0) {
       const problems = checked.problems.slice(0, 20).map((one) => `${one.path}: ${one.message}`)
       throw new Refusal(
         `Nothing was saved. The definition has ${plural(checked.problems.length, 'problem')}:\n${problems.join('\n')}`
@@ -613,14 +688,30 @@ export const saveFormDraft: Tool = {
     }
     const current = await currentDraft(api, form, title)
     const link = api.link(`/forms/${encodeURIComponent(form)}/edit/fields`)
+    const fail = (checked.cases ?? []).filter((one) => !one.ok).map((one) => one.name)
+    const kept = {
+      file: `${form}.cases.json`,
+      hold: (checked.cases?.length ?? 0) - fail.length,
+      fail,
+    }
     const told = (draftHash: string, changed: readonly string[]) => ({
       say: sentences(
         changed.length === 0
           ? 'The draft already holds exactly this, so nothing was written.'
           : `The draft of ${form} is saved, with ${plural(changed.length, 'change')}.`,
-        'It is not published: people do not see it until a person opens the link, looks at it and publishes it. Give the person the link.'
+        'It is not published: people do not see it until a person opens the link, looks at it and publishes it. Give the person the link.',
+        cases !== undefined &&
+          `CoForms does not keep the test cases. Give them to the person too, as the file ${kept.file}: "coforms flow test" runs it.`,
+        fail.length > 0 && `${plural(fail.length, 'test case')} did not hold; check_form says why.`
       ),
-      data: { form, link, draftHash, changed, published: false },
+      data: {
+        form,
+        link,
+        draftHash,
+        changed,
+        published: false,
+        ...(cases === undefined ? {} : { cases: kept }),
+      },
     })
     if (current.draftHash === checked.draftHash) return told(current.draftHash, [])
     const untouched = current.draftHash === contentHash(STARTER_DEFINITION)
@@ -715,20 +806,24 @@ type DryRun = {
     readonly end?: string
   }[]
   readonly names?: Readonly<Record<string, string>>
+  readonly refused?: {
+    readonly error: string
+    readonly errors: readonly { readonly path: string; readonly message: string }[]
+  }
 }
 
 export const tryForm: Tool = {
   name: 'try_form',
   title: 'Try a form with made-up answers',
   description:
-    'Runs a form with the answers that you give and says what would happen: the steps, the people that each one goes to here, the steps that are left out and why, the first emails and where each outcome leads. Nothing is saved and nobody gets an email. Use it after save_form_draft, because only this knows the real teams and managers. It runs as the person of the key.',
+    'Runs a form with the answers that you give and says what would happen: what a submission would refuse, the steps, the people that each one goes to here, the steps that are left out and why, the first emails and where each outcome leads. Nothing is saved and nobody gets an email. Use it after save_form_draft, because only this knows the real teams and managers. It runs as the person of the key.',
   needs: 'build',
   annotations: READS,
   inputSchema: shape(
     {
       form: formArgument,
       answers: open(
-        'The answers of the request form, by the key of each field. Leave none out that a condition reads.'
+        'The answers of the request form, by the key of each field, as start_request takes them. Leave none out that a condition reads.'
       ),
     },
     {
@@ -746,6 +841,19 @@ export const tryForm: Tool = {
     form: text('The short name.'),
     version: text('What ran.'),
     link: text('The page of the form.'),
+    accepted: flag(
+      'Whether a submission would take these answers, apart from what only a person adds.'
+    ),
+    refused: list(
+      'What a submission would refuse. The steps are shown as if it were right.',
+      shape(
+        { answer: text('The key.'), problem: text('What is wrong with it.') },
+        { label: text('What a person reads.'), accepts: text('What to give.') }
+      )
+    ),
+    aPersonAdds: list('The required files and signatures, by label. No tool can give them.', {
+      type: 'string',
+    }),
     steps: list(
       'The steps that the answers lead through when everybody approves.',
       shape({
@@ -753,6 +861,9 @@ export const tryForm: Tool = {
         name: text('What people call it.'),
         people: list('Who it goes to.', { type: 'string' }),
         nobody: flag('Whether it reaches nobody, so that a request would be stuck there.'),
+        asksWhoStarted: flag(
+          'Whether the person who asks is one of them and could decide on their own request.'
+        ),
         outcomes: list(
           'What can be chosen, and where it leads.',
           shape({ outcome: text('The outcome.'), leadsTo: text('The step or the end.') })
@@ -783,11 +894,19 @@ export const tryForm: Tool = {
         ? await draftOf(api, form)
         : await publishedForm(api, form, version === 'published' ? undefined : Number(version))
     const { definition } = read
-    const run = await api.send<DryRun>('POST', flowPath(form, '/dry-run'), {
-      version: version === 'draft' ? 'draft' : String(read.version),
-      data: answers,
-      advanceMinutes: afterDays * 24 * 60,
-    })
+    // A condition can read an answer that a later step asks, so those may stand here too.
+    const fields = definition.steps.flatMap(fieldsOf)
+    const { answers: data, wrong } = await readAnswers(api, fields, answers)
+    const run = await api
+      .send<DryRun>('POST', flowPath(form, '/dry-run'), {
+        version: version === 'draft' ? 'draft' : String(read.version),
+        data,
+        advanceMinutes: afterDays * 24 * 60,
+      })
+      .catch((error: unknown) => {
+        throw withOthersMissing(error, definition, data)
+      })
+    const { refused, aPersonAdds } = refusedOf(definition, run.refused, wrong)
     const nameOf = (id: string): string => run.names?.[id] ?? 'somebody'
     const steps = run.route.active.map((key) => {
       const members = [
@@ -798,31 +917,43 @@ export const tryForm: Tool = {
         name: stepName(definition, key),
         people: members.map(nameOf),
         nobody: members.length === 0,
-        outcomes: (run.outcomes ?? [])
-          .filter((one) => one.step === key)
-          .map(({ outcome, to, end }) => ({
-            outcome,
-            leadsTo:
-              to === undefined
-                ? `the end, as ${end === undefined || end === 'done' ? 'completed' : end}`
-                : `the step ${to}`,
-          })),
+        asksWhoStarted: key !== definition.steps[0].key && members.includes(run.actor),
+        outcomes: (definition.steps.find((one) => one.key === key)?.outcomes ?? []).flatMap(
+          (outcome) => {
+            if (outcome === 'send_back') return [{ outcome, leadsTo: SENT_BACK }]
+            const led = run.outcomes?.find((one) => one.step === key && one.outcome === outcome)
+            if (led === undefined) return []
+            const { to, end } = led
+            const last = `the end, as ${end === undefined || end === 'done' ? 'completed' : end}`
+            return [{ outcome, leadsTo: to === undefined ? last : `the step ${to}` }]
+          }
+        ),
       }
     })
+    const own = steps.filter((step) => step.asksWhoStarted && step.outcomes.length > 0)
     const stuck = steps.filter((step) => step.nobody).map((step) => quoted(step.name))
     return {
       say: sentences(
-        `With these answers the request goes through ${plural(steps.length, 'step')}: ${steps.map((step) => `${quoted(step.name)} (${people(step.people)})`).join(', ')}.`,
+        refused.length > 0 &&
+          `A submission with these answers would be refused: ${refused.map(({ answer, problem }) => `${answer}: ${problem}`).join('; ')}.`,
+        aPersonAdds.length > 0 &&
+          `Before it can be sent, a person has to add ${aPersonAdds.map(quoted).join(', ')} on the page.`,
+        `${refused.length > 0 ? 'Taken as they stand, they lead' : 'With these answers the request goes'} through ${plural(steps.length, 'step')}: ${steps.map((step) => `${quoted(step.name)} (${people(step.people)})`).join(', ')}.`,
         run.route.skipped.length > 0 &&
           `${plural(run.route.skipped.length, 'step is', 'steps are')} left out.`,
         stuck.length > 0 &&
           `Nobody would get ${stuck.join(' and ')}, so a request would be stuck there. Correct its targets.`,
+        own.length > 0 &&
+          `${line(nameOf(run.actor))} asks and could decide on their own request at ${own.map((step) => quoted(step.name)).join(' and ')}; nothing in CoForms refuses that.`,
         'Nothing was saved and nobody got an email.'
       ),
       data: {
         form,
         version: run.version,
         link: api.link(`/forms/${encodeURIComponent(form)}`),
+        accepted: refused.length === 0,
+        refused,
+        aPersonAdds,
         steps,
         skipped: run.route.skipped.map(({ step, condition, outcome }) => ({
           step,
@@ -839,6 +970,61 @@ export const tryForm: Tool = {
     }
   },
 }
+
+/** What a submission would refuse (FM-4), and apart from it what no tool can give. */
+function refusedOf(
+  definition: FlowDefinition,
+  refusal: DryRun['refused'],
+  wrong: readonly { readonly answer: string; readonly problem: string }[]
+): { readonly refused: readonly JsonObject[]; readonly aPersonAdds: readonly string[] } {
+  const fields = fieldsOf(definition.steps[0])
+  const named = new Set(wrong.map(({ answer }) => answer))
+  const errors = (refusal?.errors ?? []).filter(({ path }) => !named.has(path))
+  const byPerson = (key: string): boolean =>
+    fields.some((one) => one.key === key && /^(?:file|signature)$/.test(one.control))
+  const label = (key: string) => {
+    const found = fields.find((one) => one.key === key)?.label
+    return found === undefined ? {} : { label: found }
+  }
+  const whole = refusal !== undefined && refusal.errors.length === 0
+  return {
+    refused: [
+      ...wrong.map(({ answer, problem }) => ({ answer, problem, ...label(answer) })),
+      ...errors
+        .filter(({ path }) => !byPerson(path))
+        .map(({ path, message }) => {
+          const field = fields.find((one) => one.key === path)
+          return {
+            answer: path,
+            problem: message,
+            ...label(path),
+            ...(field === undefined ? {} : { accepts: acceptsOf(field, message) }),
+          }
+        }),
+      ...(whole ? [{ answer: '', problem: plain(refusal.error) }] : []),
+    ],
+    aPersonAdds: errors
+      .filter(({ path }) => byPerson(path))
+      .map(({ path }) => labelOf(definition, path)),
+  }
+}
+
+/** A condition that reads an empty answer stops the run, so the other gaps are named with it. */
+function withOthersMissing(error: unknown, definition: FlowDefinition, data: JsonObject): unknown {
+  if (!(error instanceof ApiRefusal) || error.body.code !== 'rule-failed') return error
+  const open = fieldsOf(definition.steps[0]).filter(
+    (field) =>
+      field.required === true &&
+      !/^(?:file|signature|static)$/.test(field.control) &&
+      !isAnswered(field.control, data[field.key])
+  )
+  if (open.length === 0) return error
+  return new Refusal(
+    `${error.message} These required answers are empty: ${open.map(({ key }) => key).join(', ')}.`
+  )
+}
+
+const SENT_BACK = 'an earlier step that the person names'
 
 const EMAILS: Readonly<Record<string, string>> = {
   'send-assignment': 'a task to act on',

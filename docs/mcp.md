@@ -111,9 +111,9 @@ In a checkout, `coforms` is `node` with the argument `/path/to/coforms/cli/main.
 | `whoami` | Says whom the assistant acts for, what the key allows and until when. | `read` |
 | `find_forms` | Lists the forms that you may open. | `read` |
 | `read_form` | Says what a form asks, who decides and where each outcome leads. | `read` |
-| `check_form` | Checks a definition and its test cases, and says what would change. Saves nothing. | `build` |
-| `save_form_draft` | Saves the draft of a form, or makes a new form. A person publishes it. | `build` |
-| `try_form` | Runs a form with made-up answers. Saves nothing and sends nothing. | `build` |
+| `check_form` | Checks a definition and its test cases, says what would change and which teams exist. Saves nothing. | `build` |
+| `save_form_draft` | Saves the draft of a form, or makes a new form. A person publishes it. CoForms does not store test cases, so the assistant gives you the file. | `build` |
+| `try_form` | Runs a form with made-up answers: what a submission would refuse, and the way of the rest. Saves nothing and sends nothing. | `build` |
 | `start_request` | Starts a request as your private draft. | `fill` |
 | `fill_request` | Writes answers into a draft and says what is missing. | `fill` |
 | `submit_request` | Sends a draft to the people who decide. | `submit` |
@@ -124,6 +124,8 @@ In a checkout, `coforms` is `node` with the argument `/path/to/coforms/cli/main.
 | `comment` | Comments on a request, in your name and marked with the assistant's. | `fill` |
 
 A tool that the key does not allow stands in the list too. When the assistant calls it, the answer says what the key may do, so the assistant can tell you what is missing. With `fill` it comments on your own requests; a comment for the people who decide needs `prepare`.
+
+Some answers only you can give, on the page: a file, a signature, and a colleague in a field that asks for a person, because a key looks nobody up. The assistant says which ones are missing and gives you the link.
 
 There are also three documents to read, the guide to the format of a form among them, and two prompts that a client can offer as commands: **Turn a paper form into a CoForms form** and **Go through my tasks**.
 

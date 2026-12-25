@@ -7716,6 +7716,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CaseMismatch'
+        refusal:
+          type: string
+          description: Why the submit or an action was refused, also where the case expects it.
         route:
           type: array
           description: The steps that the data leads through; absent when a condition gives no answer.
