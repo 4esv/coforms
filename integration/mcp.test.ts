@@ -419,6 +419,57 @@ test('#316 what a hostile answer says stays data: it is marked, and no sentence 
   await helper.close()
 })
 
+test.fails('#316 VT-3 AG-6 every person of a request has a name, in an answer and after they left the task', async () => {
+  const http = assistantOf(CLIENTS['the current client over HTTP'])
+  // An answer that is a person is read by a colleague as the name.
+  const monica = await http('Monica Alvarez')
+  const { requests } = await use(monica, 'find_requests', { form: 'system-access', limit: 1 })
+  const mine = await use(monica, 'read_request', { request: requests[0].request })
+  expect(mine.writtenByPeople.answers).toContainEqual({
+    answer: 'access_for',
+    label: expect.any(String),
+    value: expect.stringMatching(/^[A-Z][a-z]+ [A-Z][a-z]+$/),
+  })
+  const trip = { ...TRIP, trip: 'A trip that moves on' }
+  const { request } = await use(monica, 'start_request', {
+    form: 'travel-authorization',
+    answers: trip,
+  })
+  await use(monica, 'submit_request', { request })
+  await monica.close()
+
+  // Diane prepares, and then the task goes to somebody else.
+  const diane = await http('Diane Kaplan')
+  const words = 'The budget holds.'
+  await use(diane, 'prepare_decision', {
+    request,
+    outcome: 'approve',
+    comment: words,
+    because: [{ answer: 'total' }],
+  })
+  await diane.close()
+  const robert = await demo.person('Robert Lindqvist')
+  const rajesh = await demo.person('Rajesh Iyer')
+  const { instanceId, version } = await robert.get<Data>(`/instances/${request}`)
+  const move = { instanceId, version, to: rajesh.id, reason: 'Diane is away' }
+  expect((await robert.post('task.reassigned@1', move)).status).toBe(201)
+  const helper = await http('Rajesh Iyer')
+  const { history, writtenByPeople } = await use(helper, 'read_request', { request })
+  expect(history.map(({ by }: Data) => by)).not.toContain('somebody')
+  expect(history).toContainEqual(
+    expect.objectContaining({ by: 'Diane Kaplan', did: 'prepared a decision' })
+  )
+  // What an agent wrote never looks like the words of its person alone.
+  expect(writtenByPeople.reasons).toContainEqual({
+    by: 'Diane Kaplan',
+    through: expect.stringContaining('Helper'),
+    at: expect.any(String),
+    did: 'prepared a decision',
+    text: words,
+  })
+  await helper.close()
+})
+
 /** An answer without every part that people wrote. */
 function withoutPeople(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutPeople)
