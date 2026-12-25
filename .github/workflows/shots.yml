@@ -1,0 +1,29 @@
+name: Screens
+on:
+  push:
+    branches: ['shots', 'shots-*', '!shots-*-out', '!shots-out']
+permissions:
+  contents: write
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: coforms, POSTGRES_PASSWORD: coforms, POSTGRES_DB: coforms }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U coforms" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium webkit
+      - run: mkdir -p /tmp/pglite && cd /tmp/pglite && npm init -y >/dev/null && npm i @electric-sql/pglite@0.6.4
+      - run: node tools/preview/build.mjs --pglite /tmp/pglite --out /tmp/preview-site
+      - run: node shots/shots.mjs
+        continue-on-error: true
+      - run: |
+          cd /tmp/shots && git init -q -b out && git config user.name ci && git config user.email ci@example.org
+          git add -A && git commit -qm screens
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:refs/heads/${{ github.ref_name }}-out
