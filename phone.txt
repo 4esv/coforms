@@ -1,0 +1,40 @@
+wk-james-0s before: rows=0 mainVisible=false iframes=2 person=View as: Diane Kaplan | Diane Kaplan Try a task | 
+wk-james-2s before: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+wk-james-2s REOPEN ok after 3736 ms
+wk-james-2s after: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+wk-james-2s log []
+wk-james-0s REOPEN NOTHING after 40145 ms
+wk-james-0s after: rows=0 mainVisible=false iframes=1 person=View as: Diane Kaplan | Diane Kaplan Try a task | Skip to content Harrowfield State University Inbox 1 of 11 REQ-1314 Purchase: 24 student workstations for Whitlock 140 $62,592.00 
+wk-james-0s log []
+wk-diane-2s before: rows=11 mainVisible=false iframes=1 person=View as: Diane Kaplan | Diane Kaplan Try a task | Skip to content Harrowfield State University Inbox Assigned to me 11 Unclaimed 0 Returned to me 0 Waiting on others 0 Form All for
+wk-diane-2s REOPEN ok after 1795 ms
+wk-monica-2s before: rows=0 mainVisible=false iframes=2 person=View as: Monica Alvarez | Monica Alvarez Try a task | 
+wk-diane-2s after: rows=11 mainVisible=false iframes=1 person=View as: Diane Kaplan | Diane Kaplan Try a task | Skip to content Harrowfield State University Inbox Assigned to me 11 Unclaimed 0 Returned to me 0 Waiting on others 0 Form All for
+wk-diane-2s log []
+wk-monica-2s REOPEN ok after 1817 ms
+wk-monica-2s after: rows=11 mainVisible=false iframes=1 person=View as: Diane Kaplan | Diane Kaplan Try a task | Skip to content Harrowfield State University Inbox Assigned to me 11 Unclaimed 0 Returned to me 0 Waiting on others 0 Form All for
+wk-monica-2s log []
+wk-james-9s before: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+wk-james-9s REOPEN ok after 2787 ms
+wk-james-9s after: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+wk-james-9s log []
+cr-james-0s before: rows=0 mainVisible=false iframes=2 person=View as: James Caldwell | James Caldwell Try a task | 
+cr-james-0s REOPEN ok after 1330 ms
+cr-james-0s after: rows=11 mainVisible=false iframes=1 person=View as: Diane Kaplan | Diane Kaplan Try a task | Skip to content Harrowfield State University Inbox Assigned to me 11 Unclaimed 0 Returned to me 0 Waiting on others 0 Form All for
+cr-james-0s log []
+cr-james-2s before: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+cr-james-2s REOPEN ok after 2060 ms
+cr-james-2s after: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+cr-james-2s log []
+cr-diane-2s before: rows=11 mainVisible=false iframes=1 person=View as: Diane Kaplan | Diane Kaplan Try a task | Skip to content Harrowfield State University Inbox Assigned to me 11 Unclaimed 0 Returned to me 0 Waiting on others 0 Form All for
+cr-monica-2s before: rows=0 mainVisible=false iframes=1 person=View as: Monica Alvarez | Monica Alvarez Try a task | Skip to content Harrowfield State University Inbox Assigned to me Unclaimed Returned to me Waiting on others Inbox Requests New Se
+cr-diane-2s REOPEN ok after 1556 ms
+cr-diane-2s after: rows=11 mainVisible=false iframes=1 person=View as: Diane Kaplan | Diane Kaplan Try a task | Skip to content Harrowfield State University Inbox Assigned to me 11 Unclaimed 0 Returned to me 0 Waiting on others 0 Form All for
+cr-diane-2s log []
+cr-monica-2s REOPEN ok after 2883 ms
+cr-monica-2s after: rows=6 mainVisible=false iframes=1 person=View as: Monica Alvarez | Monica Alvarez Try a task | Skip to content Harrowfield State University Inbox Assigned to me 6 Unclaimed 0 Returned to me 3 Waiting on others 11 Form All for
+cr-monica-2s log []
+cr-james-9s before: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+cr-james-9s REOPEN ok after 1994 ms
+cr-james-9s after: rows=9 mainVisible=false iframes=1 person=View as: James Caldwell | James Caldwell Try a task | Skip to content Harrowfield State University Inbox Assigned to me 9 Unclaimed 5 Returned to me 0 Waiting on others 0 Form All form
+cr-james-9s log []
