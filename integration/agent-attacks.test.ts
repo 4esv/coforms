@@ -224,3 +224,13 @@ test('AG-1 AG-3 what a key does not allow makes no call to another system and wr
   }
   expect(calls()).toBe(before)
 })
+
+test('AG-3 a type that nobody serves is refused, whatever it is called', async () => {
+  const agent = await makeKey(james, ['read', 'build', 'fill', 'submit', 'prepare'])
+  for (const type of ['constructor', '__proto__', 'step.completed', 'STEP.COMPLETED@1', ' ']) {
+    expect(await agent.post(type, { outcome: 'approve' }), type).toMatchObject({
+      status: 403,
+      body: { code: 'agent-refused' },
+    })
+  }
+})

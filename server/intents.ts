@@ -258,7 +258,8 @@ export function refusedToAgent(
 ): IntentResult | undefined {
   const type = String(body.type)
   const payload = isRecord(body.payload) ? body.payload : {}
-  const need = needRefusal(agent, AGENT_INTENTS[type])
+  const known = Object.hasOwn(AGENT_INTENTS, type) ? AGENT_INTENTS[type] : undefined
+  const need = needRefusal(agent, known)
   if (need !== undefined) return need
   if (type === INSTANCE_STARTED) {
     const slug = stringValue(payload.flow) ?? ''
