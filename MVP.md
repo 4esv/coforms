@@ -80,6 +80,10 @@ These terms are normative. Code, documentation, API and interface use them with 
 | Log | The single sequence of all events, in one global order. |
 | Side effect | An action outside CoForms, such as an email or an outbound request. The worker executes it from the outbox. |
 | Connector | A named external endpoint that an administrator configures. Each connector operation is declared `read` or `write`. |
+| Part | One of several decisions that a step asks for at the same time. Each part has its own targets and its own completion policy. |
+| Stand-in | A person who acts, in their own name, on the tasks of somebody who is away. |
+| Agent | A program that acts for one person with a key of its own. It is never a person and never a principal of a grant. |
+| Prepared decision | An outcome, a comment and the reasons for them that an agent puts on a task. It changes nothing until a person decides. |
 | Dry run | An execution that captures writes and emails and does not send them. It can simulate time. Its records expire. |
 
 ## 4. Invariants
@@ -154,6 +158,7 @@ Requirement IDs are permanent. Do not reuse or renumber them. A withdrawn requir
 | WF-3 | Send back moves the instance to an earlier step. It requires a comment. The log records it as a revision. | A2 |
 | WF-4 | The starter can withdraw an instance, unless the flow prevents it. | A2 |
 | WF-5 | A compensating event can undo each manual action: edit, claim, release, takeover, reassign, outcome, withdraw, cancel. Each flow sets the limits for undo. | A2, I4 |
+| WF-6 | A step can ask several parts for a decision at the same time. It goes on when each part that applies has approved. Any other outcome in one part moves the instance at once. The instance still has one active step. | A1, A4, I5 |
 
 ### 5.5 Assignment (AS)
 
@@ -166,6 +171,7 @@ Requirement IDs are permanent. Do not reuse or renumber them. A withdrawn requir
 | AS-5 | The Unroutable queue operates as I10 states. | I10 |
 | AS-6 | Users with the scope `org.teams` create and maintain teams. | A1 |
 | AS-7 | A step sets its completion policy: the first person (AS-2, the default), every assignee, or a stated number of assignees. Each assignee records one decision. A reject or a send back moves the instance at once. | A2, A8, I5 |
+| AS-8 | A person names a stand-in for a period, for all forms or for some. While it lasts, the tasks of the person also go to the stand-in, who acts in their own name. The record names both. A stand-in has no stand-in of their own, never decides on their own request, and never counts two times in a group. | A1, A2, A8, I13, I14 |
 
 ### 5.6 Access control (AC)
 
@@ -287,17 +293,31 @@ A combination such as "reviewer", "approver" or "administrator approver" is a se
 | DE-4 | A fresh installation shows an empty get-started page. `coforms seed demo` loads an idempotent demo organization: users, groups, teams, grants, a published flow, and instances at different steps. Seeded records are marked; `coforms seed clear` removes only seeded records. | A4 |
 | DE-5 | The installation has documented and tested procedures for backup, restore, schema migration and upgrade. `coforms doctor` checks the configuration, the database, the identity provider and the mail transport, and reports the version. | A3, A8 |
 
+### 5.14 Agents (AG)
+
+An agent helps a person. A person decides. An agent has no grants of its own, so it can never do more than the person that it acts for.
+
+| ID | Requirement | Traces to |
+|---|---|---|
+| AG-1 | A person makes a key for an agent. The key names the agent, what it may do (read, build, fill in, submit, prepare), the forms, and an end date. The agent can do only what the key allows and the person may do at that moment. An installation can turn agents off. | A9, I8 |
+| AG-2 | Each operation that an agent makes records the person and the agent. Each view of the history shows both. | A8, I14 |
+| AG-3 | An agent never decides. The engine refuses an outcome, a signature, a publication, a change of access and an undo from an agent. | A2, A8, A9, I8 |
+| AG-4 | An agent can prepare a decision for a person who may take it. The person sees who prepared it and why, and accepts it, changes it or ignores it. The decision records what was prepared and whether the person changed it. | A4, A8, I16 |
+| AG-5 | A person sees their agents, when each one last acted and what it did, and ends one at once. An administrator does this for all agents. The agents of a person end when the person is deprovisioned. | A8, I14 |
+| AG-6 | The server speaks the Model Context Protocol over HTTP, and the CLI speaks it over standard input and output. Each tool is a sequence of public API calls. What people wrote comes back marked as data, apart from what CoForms says. | A3, A9, I8, I12 |
+
 ## 6. Out of scope
 
 Each item is excluded on purpose. To add an item, amend this document (section 10).
 
 | Excluded | Reason |
 |---|---|
-| Parallel steps | Linear steps with branches (WF-1) are sufficient for the pilot. Concurrency needs a separate design. |
+| Parallel branches of steps | A step with parts (WF-6) asks several people at the same time and keeps one active step. Branches with steps of their own need a separate design. |
+| An agent that decides, or that a grant names | AG-3. A person is responsible for each decision. |
+| A language model in the product | An agent brings its own. CoForms sends no answer of a form to a model. |
 | Co-editing a form during fill-in | One author fills in a form (A5). |
 | Custom PDF templates. Fill-in of existing PDFs. | The default PDF (OU-1) is sufficient for 1.0. |
 | Reporting views beyond VT-7 and VT-9, and BI integration | After 1.0. The API and the log are the integration points. |
-| Delegation and out-of-office | Takeover (AS-3) covers this need for now. |
 | Notification digests | Preferences for each kind are in scope (VT-11). |
 | SCIM provisioning | Synchronization (ID-5) covers deprovisioning. |
 | Slack and Teams notifications | |
@@ -534,3 +554,6 @@ This ledger is append-only. The newest entry is last.
 | 2026-12-24 | Section 8 gains 8.1: what exists after `0.1.0`, with what is missing. FM-8, ID-7, AS-7, VT-7 to VT-9, DX-5 and DX-6 have no milestone of their own; they go out with the next release. | ID-7, FM-5, FM-6, FM-8, WF-2, AS-7, SE-6, SE-7, DR-2, VT-7 to VT-9, DX-5, DX-6 | The requirements that this ledger gained after `0.1.0` stood in no release plan, so a reader could not see which of them exist. |
 | 2026-12-24 | 5.10 gains VT-10 to VT-13: search, notifications, saved views and bulk actions. VT-7 gains the number, the subject and the order by each column. 5.6 gains AC-6, the read of access and the audit log. | VT-7, VT-10, VT-11, VT-12, VT-13, AC-6 | People who work in the product all day had to open requests one at a time, learned of work by email only, and said six characters of an id to each other. An administrator could not see who may do what. |
 | 2026-12-24 | VT-1 names what the inbox shows in place of three fixed tabs. VT-7 separates the list from the board. Section 6 keeps notification digests out and no longer preferences, which VT-11 has. 8.1 says what the new interface has and has not. | VT-1, VT-7, VT-11 | The interface was rebuilt (ADR 0025), and the text described the screens before it. |
+| 2026-12-25 | A new section 5.14 gives AG-1 to AG-6: an agent acts for one person, with a key, and never decides. Section 6 keeps a deciding agent and a built-in language model out. | AG-1 to AG-6, A8, A9 | People already use assistants to build and fill in forms. With the key of a person, the log would say that the person did it. The record must show both, and a decision must stay with a person. |
+| 2026-12-25 | 5.4 gains WF-6, parts of a step. Section 6 keeps parallel branches of steps out. | WF-6, WF-1, AS-7 | Legal, finance and IT often read the same request, and none of them needs the answer of another. One after the other, the request waits three times. |
+| 2026-12-25 | 5.5 gains AS-8, a stand-in, and section 6 loses the delegation row. | AS-8, AS-3 | A takeover needs a peer in the same group. A step that goes to one person, such as the manager of the starter, has none, so it waits until that person is back. |

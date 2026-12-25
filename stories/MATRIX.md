@@ -233,6 +233,51 @@ Refs: WF-2, WF-3, WF-5, SE-2, VT-2, VT-3, DR-1, I1, I4, I6, I7
 | Data | run | run | run | skip |
 | Version | run | run | run | skip |
 
+## S19: An agent prepares, a person decides (`agent-prepares`)
+
+Refs: AG-1 to AG-6, AC-1, AC-4, WF-2, I1, I4, I8, I14, I16
+
+| Operator | api | cli | dry | gui |
+|---|---|---|---|---|
+| Actor | - | - | - | skip |
+| Duplicate | - | - | - | skip |
+| Race | - | - | - | skip |
+| Fault | - | - | - | skip |
+| Offline | - | - | - | skip |
+| Clock | - | - | - | skip |
+| Data | - | - | - | skip |
+| Version | - | - | - | skip |
+
+## S20: Several offices review at the same time (`review-in-parts`)
+
+Refs: WF-6, AS-7, WF-2, WF-3, WF-5, VT-2, SE-3, I1, I5, I7, I10, I13
+
+| Operator | api | cli | dry | gui |
+|---|---|---|---|---|
+| Actor | - | - | - | skip |
+| Duplicate | - | - | - | skip |
+| Race | - | - | - | skip |
+| Fault | - | - | - | skip |
+| Offline | - | - | - | skip |
+| Clock | - | - | - | skip |
+| Data | - | - | - | skip |
+| Version | - | - | - | skip |
+
+## S21: Someone acts while a person is away (`stand-in`)
+
+Refs: AS-8, AS-1, AS-3, AS-4, AC-4, SE-2, I1, I6, I8, I13, I14
+
+| Operator | api | cli | dry | gui |
+|---|---|---|---|---|
+| Actor | - | - | - | skip |
+| Duplicate | - | - | - | skip |
+| Race | - | - | - | skip |
+| Fault | - | - | - | skip |
+| Offline | - | - | - | skip |
+| Clock | - | - | - | skip |
+| Data | - | - | - | skip |
+| Version | - | - | - | skip |
+
 ## S14: Find the status of a submission (`find-status`)
 
 Refs: VT-1, VT-2, VT-3, VT-4, I8
@@ -283,6 +328,9 @@ Refs: WF-5, A2, I4, D6
 - S07 `cli`: The engine path is a transport simulation, and the CLI has no transport to interrupt.
 - S17 `gui`: The page offers the decision (#290), but the browser suite does not drive it yet. The engine path and the integration test are the proof.
 - S18 `gui`: The engine path and the unit tests of the page are the proof until the browser suite drives a rejection.
+- S19 `gui`: The interface path comes after the engine path.
+- S20 `gui`: The interface path comes after the engine path.
+- S21 `gui`: The interface path comes after the engine path.
 
 ## In-scope requirements (MVP.md section 8, `0.1.0`)
 
