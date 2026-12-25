@@ -8,6 +8,7 @@
 // whom at a moment is a pure function of the log and that moment (I6), so a dry
 // run with a moved clock and a page that stays open get the answer of the clock.
 
+import { coversFlow } from './agents.js'
 import { authorize, type Grant } from './authorize.js'
 import { configOperation, configType } from './config.js'
 import { publishedFlow } from './flow.js'
@@ -109,10 +110,6 @@ export function awayAt(log: Log, at: number): readonly Absence[] {
   if (running.length === 0) return running
   const gone = deprovisionedOf(log)
   return running.filter(({ person, standIn }) => !gone.has(person) && !gone.has(standIn))
-}
-
-export function coversFlow(absence: Pick<Absence, 'flows'>, flow: string): boolean {
-  return absence.flows.includes(ALL_FLOWS) || absence.flows.includes(flow)
 }
 
 /** The absence of one person for one form, among those that run (AS-8). There is at most one. */

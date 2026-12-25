@@ -5,7 +5,8 @@
 // the same operation (I2). The right of the stand-in does not wait for it: the
 // clock gives it and takes it (standing.ts).
 
-import { ABSENCE_ENDED, ABSENCE_STARTED, type Absence, coversFlow } from './absence.js'
+import { ABSENCE_ENDED, ABSENCE_STARTED, type Absence } from './absence.js'
+import { coversFlow } from './agents.js'
 import type { FlowDefinition } from './definition.js'
 import { currentRound } from './group.js'
 import type { ProjectedInstance } from './instances.js'

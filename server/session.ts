@@ -5,7 +5,7 @@
 
 import type { Pool } from 'pg'
 import { absencesOf, awayAt } from '../engine/absence.js'
-import { coversFlow } from '../engine/agents.js'
+import { coversFlow, narrowFlows } from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import { describeAbsences } from './absences.js'
 import type { Config } from './config.js'
@@ -79,7 +79,7 @@ export async function sessionExtras(
       absencesOf(log).filter(
         (absence) => absence.person === principal.id && absence.from <= now && now < absence.until
       ),
-    ].map((absences) => describeAbsences(pool, config, log, absences))
+    ].map((absences) => describeAbsences(pool, config, log, narrowFlows(absences, principal.agent)))
   )
   const { agent } = principal
   return {

@@ -3047,7 +3047,8 @@ paths:
       description: >-
         The absences of the caller (AS-8, S21), the newest period first, and
         the ones that run now or later in which the caller stands in for
-        somebody. A day is a day in the time zone of the installation.
+        somebody. A day is a day in the time zone of the installation. An agent
+        reads the ones that are about a form of its key, and changes none.
       responses:
         '200':
           description: The absences of the caller, and those in which they stand in.

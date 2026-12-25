@@ -32,9 +32,9 @@ import {
   randomState,
 } from 'openid-client'
 import type { Pool } from 'pg'
-import { ABSENCE_CHANGE_TYPE, type Absence, awayAt, coversFlow } from '../engine/absence.js'
+import { ABSENCE_CHANGE_TYPE, type Absence, awayAt } from '../engine/absence.js'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
-import { activeAgent } from '../engine/agents.js'
+import { activeAgent, coversFlow } from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import {
   COMMENT_ADDED,
@@ -2502,6 +2502,7 @@ async function namesOf(
     view.closedBy,
     view.undoable?.actor,
     view.standsFor,
+    ...(view.prepared ?? []).flatMap((one) => [one.forPerson, one.standsFor]),
     view.ended?.by,
     view.ended?.standsFor,
     ...view.notes.map((note) => note.actor),

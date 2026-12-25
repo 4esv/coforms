@@ -7,7 +7,8 @@
 // right is read at each moment and stored nowhere (I6): the caller attaches it
 // to the instance that it is about to judge, and it is gone with the period.
 
-import { type Absence, absenceOf, coversFlow } from './absence.js'
+import { type Absence, absenceOf } from './absence.js'
+import { coversFlow } from './agents.js'
 import { authorize, type Grant } from './authorize.js'
 import type { FlowDefinition, FlowStep } from './definition.js'
 import { currentRound, groupCompletionOf, openRound, pendingOf, requiredOf } from './group.js'

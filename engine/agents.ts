@@ -155,8 +155,8 @@ export const AGENT_ROUTES: Readonly<Record<string, RouteRule>> = {
   'PUT /api/v1/views/:id': BY_PERSON,
   'DELETE /api/v1/views/:id': BY_PERSON,
 
-  // Who stands in for whom is the choice of a person (AS-8).
-  'GET /api/v1/me/absences': BY_PERSON,
+  // An agent reads who stands in, on its forms. To choose one is for a person (AS-8).
+  'GET /api/v1/me/absences': read('narrowed'),
   'POST /api/v1/me/absences': BY_PERSON,
   'GET /api/v1/me/absences/people': BY_PERSON,
   'PATCH /api/v1/me/absences/:id': BY_PERSON,
@@ -256,8 +256,25 @@ export function flowRefusal(agent: ActingAgent, slug: string): AgentRefusal | un
     : agentRefusal(agent, `the key of ${agent.name} is only for ${and(agent.flows)}`)
 }
 
-export function coversFlow(agent: Pick<ActingAgent, 'flows'>, slug: string): boolean {
-  return agent.flows.includes(EVERY_FLOW) || agent.flows.includes(slug)
+/** Whether a list of forms, of a key or of an absence, holds a form. */
+export function coversFlow({ flows }: Pick<ActingAgent, 'flows'>, slug: string): boolean {
+  return flows.includes(EVERY_FLOW) || flows.includes(slug)
+}
+
+/**
+ * Some things that each name their forms, as an agent may read them (I8): only
+ * the ones about a form of its key, and of those no other form.
+ */
+export function narrowFlows<T extends { readonly flows: readonly string[] }>(
+  things: readonly T[],
+  agent: Pick<ActingAgent, 'flows'> | undefined
+): readonly T[] {
+  if (agent === undefined || agent.flows.includes(EVERY_FLOW)) return things
+  return things.flatMap((thing) => {
+    if (thing.flows.includes(EVERY_FLOW)) return [thing]
+    const flows = thing.flows.filter((slug) => coversFlow(agent, slug))
+    return flows.length === 0 ? [] : [{ ...thing, flows }]
+  })
 }
 
 /**

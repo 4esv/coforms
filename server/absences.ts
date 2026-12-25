@@ -12,6 +12,7 @@ import {
   managesAbsences,
   runs,
 } from '../engine/absence.js'
+import { narrowFlows } from '../engine/agents.js'
 import { deprovisionedOf } from '../engine/membership.js'
 import type { Log } from '../engine/operation.js'
 import { holdsTerms, searchRank, searchTerms } from '../engine/search.js'
@@ -36,9 +37,9 @@ export function mountAbsences(app: Hono, door: Door): void {
   app.get('/api/v1/me/absences', async (c) => {
     const entered = await door.enter(c)
     if ('refusal' in entered) return entered.refusal
-    const { id } = entered.caller.principal
+    const { id, agent } = entered.caller.principal
     const log = await readLog(pool)
-    const all = absencesOf(log)
+    const all = narrowFlows(absencesOf(log), agent)
     return c.json({
       ...periodOf(config),
       absences: await shown(
