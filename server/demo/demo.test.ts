@@ -1,13 +1,16 @@
 import { expect, test } from 'vitest'
+import { absencesOf, awayAt } from '../../engine/absence.js'
 import { authorize } from '../../engine/authorize.js'
 import { connectorsOf } from '../../engine/connector.js'
 import { CONTROL_TYPES, fieldsOf, parse, RULE_EFFECTS, serialize } from '../../engine/definition.js'
 import { publishedByHash } from '../../engine/flow.js'
 import { grantsOf } from '../../engine/grants.js'
-import { instanceOf, readInstance } from '../../engine/instances.js'
+import { instanceOf, type ProjectedInstance, readInstance } from '../../engine/instances.js'
 import { notificationsOf } from '../../engine/notifications.js'
 import { outboxOfEvent } from '../../engine/outbox.js'
+import { decidedFor } from '../../engine/period.js'
 import { TASK_PREPARED } from '../../engine/prepare.js'
+import { waitsByName } from '../../engine/standing.js'
 import { status } from '../../engine/status.js'
 import { transitionWarnings } from '../../engine/transitions.js'
 import { typeOfFile } from '../filetypes.js'
@@ -280,6 +283,32 @@ test('S19 DE-4 the agents of the demo prepared about ten decisions, and people d
   expect(uses.length).toBeGreaterThan(CHANGED.size)
   expect(uses.filter((changed) => changed).length).toBeGreaterThanOrEqual(CHANGED.size)
 })
+
+test('#318 AS-8 one person is away now, one was, and one will be, with decisions made for the second', () => {
+  for (const now of [NOW, Date.UTC(2026, 11, 25, 10), Date.UTC(2027, 5, 5, 9)]) {
+    const { log, instances } = replay(now === NOW ? undefined : { now })
+    const absences = absencesOf(log)
+    const [past, current, coming] = absences
+    expect(absences.map(({ person }) => person)).toEqual(['u-diane', 'u-eleanor', 'u-helen'])
+    expect(past?.until).toBeLessThan(now)
+    expect(awayAt(log, now)).toEqual([current])
+    expect(coming?.from).toBeGreaterThan(now)
+    const done = decidedFor(log, 'u-diane', past?.from ?? 0, past?.until ?? 0)
+    expect(done.length, new Date(now).toISOString()).toBeGreaterThan(0)
+    expect(done.every(({ actor }) => actor === 'u-eleanor')).toBe(true)
+    // What waits for the one who is away is in the inbox of a person that a visitor starts as.
+    const waiting = instances
+      .filter(({ state }) => state === 'open')
+      .filter(({ id }) => waitsByName(instanceOf(log, id) as ProjectedInstance, 'u-eleanor'))
+    expect(waiting.length).toBeGreaterThan(0)
+    // The worker has told of both ends, so it finds nothing of the past to do.
+    expect(log.filter(({ type }) => type.startsWith('absence.')).map(({ type }) => type)).toEqual([
+      'absence.started@1',
+      'absence.ended@1',
+      'absence.started@1',
+    ])
+  }
+}, 60_000)
 
 test('#295 I6 the same seed and time give the same operations, another seed does not', () => {
   expect(make().operations).toEqual(replay().operations)

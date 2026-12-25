@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { awayAt } from '../../engine/absence.js'
 import type { Grant } from '../../engine/authorize.js'
 import { boardRow } from '../../engine/board.js'
 import { visibleComments } from '../../engine/comments.js'
@@ -22,10 +23,11 @@ import { TASK_PREPARED } from '../../engine/prepare.js'
 import { readableEvents, readerOfEvents } from '../../engine/readable.js'
 import { subjectOf } from '../../engine/request.js'
 import { evaluateRules } from '../../engine/rules.js'
+import { type StandInRight, withStanding } from '../../engine/standing.js'
 import { staysOf } from '../../engine/stays.js'
 import { timelineFor } from '../../engine/timeline.js'
 import { auditRows } from '../admin.js'
-import { grantsFor } from '../intents.js'
+import { grantsFor, standInRights } from '../intents.js'
 import { eventsFor } from '../reader.js'
 import { addressOf, GROUPS, PEOPLE, type PersonKey } from './people.js'
 import { replayHistory } from './replay.js'
@@ -60,6 +62,8 @@ type Case = {
   readonly grants: readonly Grant[]
   readonly instance: ProjectedInstance
   readonly definition: FlowDefinition
+  /** For whom the person stands in now (AS-8); the instance then holds what they have on it. */
+  readonly standing?: readonly StandInRight[]
 }
 
 /** The keys of the fields that a person has, from the events alone. */
@@ -78,6 +82,8 @@ function expectedFields({ person, grants, instance, definition }: Case): Readonl
     }
   }
   if (person === instance.starter) had.add(definition.steps[0]?.key)
+  // A stand-in has the open step of the person who is away, and nothing else of theirs (AS-8).
+  if (instance.standing?.some(({ standIn }) => standIn === person)) had.add(instance.currentStep)
   if (instance.submitted === false && person !== instance.starter) return new Set()
   return new Set(
     definition.steps.flatMap((step) => {
@@ -134,7 +140,12 @@ function leaksOf(one: Case, raw = false): readonly string[] {
     })
   )
   // Every notification that the events could give this person, also the ones for others.
-  const shown = readerOfEvents(person, log, grants)
+  const { standing = [] } = one
+  const live = (each: ProjectedInstance) => {
+    const form = publishedByHash(log, each.definitionVersion)?.definition
+    return form === undefined ? each : withStanding(each, each.flow, form, standing)
+  }
+  const shown = readerOfEvents(person, log, grants, live)
   const told = own
     .flatMap((event) =>
       notificationsOf(event, { starterOf: () => instance.starter, instanceAt: () => id })
@@ -145,10 +156,10 @@ function leaksOf(one: Case, raw = false): readonly string[] {
         : []
     )
   const events = {
-    log: readableLog(log, person, { grants, instanceId: id }),
-    timeline: timelineFor(readableEvents(own, person, log, grants), {}),
+    log: readableLog(log, person, { grants, instanceId: id, standing }),
+    timeline: timelineFor(readableEvents(own, person, log, grants, live), {}),
     // The administrator's state and the change feed pass the events by themselves.
-    state: readableEvents(own, person, log, grants),
+    state: readableEvents(own, person, log, grants, live),
   }
   const answers: Record<string, unknown> = {
     read: view,
@@ -283,6 +294,33 @@ test('VT-4 I8 no way out of a submission holds what its read hides from a person
   const reader = { ...cases[0], person: 'u-nobody', grants: [] } as Case
   expect(leaksOf(reader, true).length).toBeGreaterThan(3)
 }, 30_000)
+
+test('#318 AS-8 I8 a stand-in reads what the open step of the person shows, and nothing more', () => {
+  const now = log.at(-1)?.at ?? 0
+  const away = awayAt(log, now)
+  const standing = standInRights(away, (id) => {
+    const key = PEOPLE.find((person) => users[person.key] === id)?.key as PersonKey
+    return grantsFor(log, actingOf(key))
+  })
+  let read = 0
+  const leaks = away.flatMap(({ standIn }) => {
+    const key = PEOPLE.find((person) => users[person.key] === standIn)?.key as PersonKey
+    const grants = grantsFor(log, actingOf(key))
+    return cases.flatMap(({ instance, definition }) => {
+      const theirs = withStanding(instance, instance.flow, definition, standing)
+      if (theirs.standing === undefined) return []
+      const full = { person: standIn, grants, definition, standing }
+      // Without the right they are not on it at all, unless they were before.
+      if (readInstance(standIn, instance, { flow: instance.flow, definition, log, grants }))
+        return []
+      read += 1
+      expect(expectedFields({ ...full, instance: theirs }).size).toBeGreaterThan(0)
+      return leaksOf({ ...full, instance: theirs })
+    })
+  })
+  expect(leaks).toEqual([])
+  expect(read, 'the stand-in of the demo has work').toBeGreaterThan(0)
+})
 
 test('VT-4 I8 the same holds for random grants and random assignees', () => {
   const random = numbers(20_261_224)

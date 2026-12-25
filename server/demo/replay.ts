@@ -8,6 +8,7 @@
 // The replay reads no clock and no random source (I6). The same people, seed
 // and `now` give the same operations.
 
+import { ABSENCE_CHANGE_TYPE, type Absence, absencesOf, awayAt } from '../../engine/absence.js'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../../engine/action.js'
 import { actingAgent, activeAgent, makeAgent } from '../../engine/agents.js'
 import type { Grant } from '../../engine/authorize.js'
@@ -15,12 +16,20 @@ import { COMMENT_ADDED, commentsOf } from '../../engine/comments.js'
 import { callRecord, changeConnector, parseCallName } from '../../engine/connector.js'
 import { type FlowStep, fieldsOf, type JsonValue } from '../../engine/definition.js'
 import type { StoredFile } from '../../engine/files.js'
-import { changeTitle, createFlow, type Flow, publish, push } from '../../engine/flow.js'
-import { addGrant, revokeGrant } from '../../engine/grants.js'
+import {
+  changeTitle,
+  createFlow,
+  type Flow,
+  publish,
+  publishedByHash,
+  push,
+} from '../../engine/flow.js'
+import { addGrant, flowOwner, revokeGrant } from '../../engine/grants.js'
 import { uuidv7 } from '../../engine/id.js'
 import { instanceOf, type ProjectedInstance } from '../../engine/instances.js'
 import type { Event, Operation, OperationDeps } from '../../engine/operation.js'
 import { outboxOfEvent } from '../../engine/outbox.js'
+import { periodEnded, periodStarted } from '../../engine/period.js'
 import { TASK_PREPARED } from '../../engine/prepare.js'
 import {
   assigneesAddedBy,
@@ -30,6 +39,13 @@ import {
 } from '../../engine/reminders.js'
 import { STEP_SENT_BACK } from '../../engine/sendBack.js'
 import { sideEffectKey } from '../../engine/sideEffects.js'
+import {
+  actsFor,
+  copiedToStandIns,
+  standsForOf,
+  waitsByName,
+  withStanding,
+} from '../../engine/standing.js'
 import { DRAFT_EDITED, INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../../engine/submission.js'
 import { STEP_TAKEN_OVER } from '../../engine/takeover.js'
 import { addTeamMember, createTeam } from '../../engine/teams.js'
@@ -47,8 +63,9 @@ import {
   type IntentContext,
   resolveClientOperation,
   resolverFor,
+  standInRights,
 } from '../intents.js'
-import { type DueTimer, timerFiredOperation, timerRecipient } from '../timers.js'
+import { type DueTimer, timerEntry, timerFiredOperation, timerRecipient } from '../timers.js'
 import {
   AGENT_RUN,
   CHANGED,
@@ -68,6 +85,8 @@ import { labelled } from './labels.js'
 import { newsOf, type PersonNews } from './news.js'
 import { type Cast, GROUPS, PEOPLE, type PersonKey, STEWARD, TEAMS } from './people.js'
 import {
+  AWAY,
+  type Away,
   dateOf,
   type Moment,
   NEW_READER,
@@ -212,6 +231,9 @@ const SAME_TASK: ReadonlySet<string> = new Set([
   TASK_PREPARED,
 ])
 
+/** The acts on a task that a stand-in may do for the person. */
+const BY_STAND_IN: ReadonlySet<string> = new Set(['claim', 'complete', 'decide', 'send back'])
+
 /** A change of a form or of a right, at its time. */
 type Change = { readonly at: number; readonly run: () => void }
 
@@ -320,7 +342,11 @@ class World {
       flows.push({ slug, title: flow.title })
       this.#later(key, slug, published.flow, owner, own)
     }
-    this.#changes.push(...this.#rightsLater(slugOf), ...this.#agentsLater(slugOf))
+    this.#changes.push(
+      ...this.#rightsLater(slugOf),
+      ...this.#agentsLater(slugOf),
+      ...AWAY.map((away) => this.#sets(away))
+    )
     this.#changes.sort((a, b) => a.at - b.at)
     return { flows, teams }
   }
@@ -477,16 +503,9 @@ class World {
     const acting = activeAgent(log, agent, at)
     if (acting === undefined) throw new Error(`demo history: the agent ${agent} ended`)
     const principal = { ...this.#personOf(person), agent: actingAgent(acting) }
-    const result = resolveClientOperation(this.#contextOf(log, principal, at), {
-      id: uuidv7(at, this.#random),
-      type: TASK_PREPARED,
-      at,
-      payload: { instanceId, version: instance.version ?? 0, ...proposal },
-    })
-    if (!('operation' in result)) {
-      throw new Error(`demo history: a prepared decision was refused: ${result.error}`)
-    }
-    this.#append(result.operation)
+    const payload = { instanceId, version: instance.version ?? 0, ...proposal }
+    const id = uuidv7(at, this.#random)
+    this.#append(this.#decide(principal, log, at, { id, type: TASK_PREPARED, payload }))
   }
 
   /** The agent of a person prepares: what they decided then, or its own proposal that they changed. */
@@ -540,6 +559,7 @@ class World {
       log,
       principal,
       grants: grantsFor(log, principal),
+      grantsOf: (id) => grantsFor(log, this.#personOf(id)),
       resolver: (starter, data) =>
         resolverFor(starter, data, this.#teams, this.#groups, {
           managerOf: (person) => this.#managers.get(person),
@@ -548,6 +568,103 @@ class World {
       person: (id) => this.#personOf(id),
       files: this.#stored,
     }
+  }
+
+  /** A person says when they are away. The worker's two messages follow at the ends of the period. */
+  #sets(away: Away): Change {
+    const at = timeOf(this.#input.now, away.set)
+    const run = (): void => {
+      const person = this.#cast.user(away.person)
+      const id = uuidv7(at, this.#random)
+      const payload = {
+        change: 'set',
+        standIn: this.#cast.user(away.standIn),
+        from: dateOf(this.#input.now, away.from),
+        until: dateOf(this.#input.now, away.until),
+        note: away.note,
+      }
+      this.#append(
+        this.#decide(this.#personOf(person), this.#shared, at, {
+          id,
+          type: ABSENCE_CHANGE_TYPE,
+          payload,
+        })
+      )
+      const absence = absencesOf(this.#shared).find((one) => one.id === id)
+      if (absence === undefined) throw new Error('demo history: the log lost an absence')
+      const { from, until } = absence
+      const ends: readonly Change[] = [
+        { at: from + 900, run: () => this.#append(this.#starts(absence, from + 900)) },
+        {
+          at: until + 900,
+          run: () =>
+            this.#append(
+              periodEnded(absence, this.log, {
+                clock: () => until + 900,
+                ids: () => `absence:${id}:ended`,
+              })
+            ),
+        },
+      ]
+      this.#changes.push(...ends)
+      this.#changes.sort((a, b) => a.at - b.at)
+    }
+    return { at, run }
+  }
+
+  #starts(absence: Absence, at: number): Operation {
+    const open = this.projected().flatMap((instance) => {
+      const definition = publishedByHash(this.#shared, instance.definitionVersion)?.definition
+      const owner = flowOwner(this.#shared, instance.flow) ?? ''
+      return definition === undefined || instance.currentStep === undefined
+        ? []
+        : [{ instance, definition, owner }]
+    })
+    const id = `absence:${absence.id}:started:${absence.seq}`
+    const deps = { clock: () => at, ids: () => id }
+    return periodStarted(absence, open, awayAt(this.#shared, at), deps)
+  }
+
+  /**
+   * Who does what the script says that a person did: their stand-in while they
+   * are away, where the engine lets them, and nobody else (AS-8).
+   */
+  #actor(
+    person: string,
+    act: ScheduledAct['act'],
+    instance: ProjectedInstance | undefined,
+    log: readonly Event[],
+    at: number
+  ): string {
+    if (instance === undefined) return person
+    if (act.do === 'undo') {
+      // Only the one who did it takes it back.
+      const last = log.findLast((event) => UNDOABLE_TYPES.includes(event.type))
+      return last !== undefined && standsForOf(last) === person ? (last.actor ?? person) : person
+    }
+    if (!BY_STAND_IN.has(act.do)) return person
+    const absence = awayAt(this.#shared, at).find((one) => one.person === person)
+    const definition = publishedByHash(log, instance.definitionVersion)?.definition
+    if (absence === undefined || definition === undefined) return person
+    const rights = standInRights([absence], (id) => grantsFor(log, this.#personOf(id)))
+    const theirs = withStanding(instance, instance.flow, definition, rights)
+    return actsFor(theirs, absence.standIn) === undefined ? person : absence.standIn
+  }
+
+  /** What the engine makes of one intent, or an error that says why it refused. */
+  #decide(
+    principal: ActingPrincipal,
+    log: readonly Event[],
+    at: number,
+    intent: {
+      readonly id: string
+      readonly type: string
+      readonly payload: Readonly<Record<string, unknown>>
+    }
+  ): Operation {
+    const result = resolveClientOperation(this.#contextOf(log, principal, at), { ...intent, at })
+    if (!('operation' in result)) throw new Error(`${intent.type} was refused: ${result.error}`)
+    return result.operation
   }
 
   #depsAt(at: number): OperationDeps {
@@ -574,29 +691,32 @@ class World {
     this.changeUntil(scheduled.at)
     this.fireUntil(scheduled.at)
     const { story, act, instanceId } = scheduled
-    const by = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
+    const person = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
     if (act.do === 'prepare') {
-      this.#prepareFor(scheduled, by)
+      this.#prepareFor(scheduled, person)
       return
     }
     const log = this.#logOf(instanceId)
     const instance = instanceOf(log, instanceId)
     const at = Math.max(scheduled.at, (this.log.at(-1)?.at ?? 0) + 1)
+    const by = this.#actor(person, act, instance, log, at)
     const { type, payload: written } = this.#intent(scheduled, slug, instance)
     const payload = this.#attached(written, slug, instanceId, instance, by, at)
-    const result = resolveClientOperation(this.#contextOf(log, this.#personOf(by), at), {
-      id: uuidv7(at, this.#random),
-      type,
-      at,
-      payload: { instanceId, ...payload },
-    })
-    if (!('operation' in result)) {
-      throw new Error(`demo history: "${story.name}", ${act.do} was refused: ${result.error}`)
+    const id = uuidv7(at, this.#random)
+    let operation: Operation
+    try {
+      operation = this.#decide(this.#personOf(by), log, at, {
+        id,
+        type,
+        payload: { instanceId, ...payload },
+      })
+    } catch (error) {
+      throw new Error(`demo history: "${story.name}", ${act.do}: ${(error as Error).message}`)
     }
-    this.#append(result.operation)
-    this.#call(result.operation, instanceId)
+    this.#append(operation)
+    this.#call(operation, instanceId)
     if (act.do === 'start') this.#started.push(instanceId)
-    this.#reschedule(result.operation, instanceId)
+    this.#reschedule(operation, instanceId)
   }
 
   /** The answers with a file where the script names one, as if the person had uploaded it. */
@@ -799,7 +919,19 @@ class World {
         this.#groups.get(principal) ?? this.#teams.get(principal) ?? []
       const labels = Array.isArray(due.payload.adds) ? (due.payload.adds as string[]) : []
       const added = due.kind === 'escalation' ? assigneesAddedBy(due.step, labels, membership) : []
-      const operation = timerFiredOperation(due, at, added)
+      const instance = instanceOf(this.#logOf(due.instanceId), due.instanceId)
+      const away = awayAt(this.#shared, at)
+      const entries = [timerEntry(due)]
+      // Whoever stands in for somebody hears of their late task too, as from the worker (AS-8).
+      const outbox =
+        instance === undefined || away.length === 0
+          ? entries
+          : copiedToStandIns(entries, (person) => waitsByName(instance, person), {
+              away,
+              flow: instance.flow,
+              ...(instance.starter === undefined ? {} : { starter: instance.starter }),
+            })
+      const operation = timerFiredOperation(due, at, added, outbox)
       this.#append(operation)
       this.#remindAgain(due)
     }

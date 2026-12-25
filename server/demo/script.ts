@@ -72,6 +72,50 @@ export const NEW_READER: Moment = [9, '14:05']
 /** When finance began to work on the next travel limit, which is not published. */
 export const TRAVEL_DRAFT: Moment = [2, '16:10']
 
+/** One time that a person is away, and who stands in (AS-8). The days are counted as those of a moment. */
+export type Away = {
+  readonly person: PersonKey
+  readonly standIn: PersonKey
+  /** When the person set it. */
+  readonly set: Moment
+  /** The first day and the last one, in workdays from today; negative is in the past. */
+  readonly from: number
+  readonly until: number
+  readonly note: string
+}
+
+/**
+ * The chairs of two departments stand in for each other: Diane was away a month
+ * ago, and Eleanor is away now, so what waits for her is in the inbox of Diane.
+ * Helen has set hers for the week after next.
+ */
+export const AWAY: readonly Away[] = [
+  {
+    person: 'diane',
+    standIn: 'eleanor',
+    set: [27, '16:20'],
+    from: -24,
+    until: -15,
+    note: 'Monica knows the budget lines. The accreditation visit can wait for me.',
+  },
+  {
+    person: 'eleanor',
+    standIn: 'diane',
+    set: [5, '17:05'],
+    from: -2,
+    until: 7,
+    note: 'Paul has the papers of each research proposal.',
+  },
+  {
+    person: 'helen',
+    standIn: 'samuel',
+    set: [1, '11:40'],
+    from: 8,
+    until: 16,
+    note: 'Anything over the limit of the sponsor goes to Daniel.',
+  },
+]
+
 export const submit = (at: Moment, values?: Values): Act =>
   values === undefined ? { do: 'submit', at } : { do: 'submit', at, values }
 
