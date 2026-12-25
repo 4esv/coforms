@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/config.absence.changed@1.json",
+  "title": "CoForms config.absence.changed@1 event payload",
+  "description": "The payload of a config.absence.changed@1 event (#318, S21, AS-8, I14, ADR 0038). A person, or an administrator for them, named a stand-in for a period, changed the absence or ended it. A client posts the days and the engine records the two instants.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["absence", "change", "person", "standIn", "until"],
+  "properties": {
+    "absence": {
+      "description": "The id of the absence.",
+      "type": "string"
+    },
+    "change": {
+      "description": "What happened to it.",
+      "enum": ["set", "changed", "ended"]
+    },
+    "person": {
+      "description": "Who is away (ID-4).",
+      "type": "string"
+    },
+    "standIn": {
+      "description": "Who stands in for them (ID-4).",
+      "type": "string"
+    },
+    "from": {
+      "description": "The first instant of the period, in milliseconds; absent when the absence ended.",
+      "type": "integer"
+    },
+    "until": {
+      "description": "The first instant after the period, in milliseconds. When the absence ended, the instant at which it did.",
+      "type": "integer"
+    },
+    "flows": {
+      "description": "The slugs of the forms, or * alone for every form; absent when the absence ended.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "note": {
+      "description": "What the person wants the stand-in to know.",
+      "type": "string",
+      "minLength": 1
+    },
+    "reason": {
+      "description": "Why an administrator made the change for the person.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "if": {
+    "properties": {
+      "change": {
+        "const": "ended"
+      }
+    }
+  },
+  "then": {},
+  "else": {
+    "required": ["from", "flows"]
+  }
+}

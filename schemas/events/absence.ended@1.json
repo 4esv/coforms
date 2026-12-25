@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/absence.ended@1.json",
+  "title": "CoForms absence.ended@1 event payload",
+  "description": "The payload of an absence.ended@1 event (#318, S21, AS-8, ADR 0038). The period of an absence is over, by its last day or because somebody ended it. The worker records it once (SE-5). The right of the stand-in does not depend on this event: it follows the clock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["absence", "person", "standIn", "until", "outbox"],
+  "properties": {
+    "absence": {
+      "description": "The id of the absence.",
+      "type": "string"
+    },
+    "person": {
+      "description": "Who is away (ID-4).",
+      "type": "string"
+    },
+    "standIn": {
+      "description": "Who stands in for them (ID-4).",
+      "type": "string"
+    },
+    "until": {
+      "description": "The first instant after the period, in milliseconds.",
+      "type": "integer"
+    },
+    "outbox": {
+      "description": "One message to the person with what was decided for them (SE-2).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["operation", "target", "payload"]
+      }
+    }
+  }
+}

@@ -19,6 +19,10 @@
       "description": "The outcome the decider chose (WF-2).",
       "type": "string"
     },
+    "standsFor": {
+      "description": "The person that the actor stood in for (AS-8, ADR 0038). Absent when the actor acted for themselves.",
+      "type": "string"
+    },
     "comment": {
       "description": "What the decider wrote; absent when they wrote nothing.",
       "type": "string",

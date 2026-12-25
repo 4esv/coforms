@@ -29,6 +29,14 @@
           }
         }
       }
+    },
+    "outbox": {
+      "description": "The messages when the person stood in for others: to each of them and to the administrators (AS-8, SE-2). Absent when they did not.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["operation", "target", "payload"]
+      }
     }
   }
 }
