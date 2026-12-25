@@ -207,7 +207,13 @@ import { readFont } from './fonts.js'
 import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
 import { newOperationId } from './ids.js'
 import { mountInbox } from './inbox.js'
-import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
+import {
+  grantsFor,
+  type IntentResult,
+  refusedToAgent,
+  resolveClientOperation,
+  resolverFor,
+} from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { mountWriteLimit } from './limits.js'
 import { siteOf, templateCatalog } from './mail.js'
@@ -2150,6 +2156,10 @@ async function serveOperation(
   const applied = await readEventByOperation(pool, body.id)
   if (applied !== undefined) return retried(c, applied, auth)
   let log = await readLog(pool)
+  // What a key does not allow causes no read of a connector or the directory either (AG-3, I8).
+  const { agent } = auth.principal
+  const kept = agent && refusedToAgent({ log, principal: auth.principal }, intent, agent)
+  if (kept !== undefined && 'error' in kept) return refusedIntent(c, kept)
   // The directory is read once per request (AS-4, #252), and only for an
   // intent that routes a step or claims one (#267): the team projection and
   // the Keycloak groups, so every resolution in this request reads one
@@ -2192,7 +2202,6 @@ async function serveOperation(
   // When another action on the instance landed first, the engine decides
   // again: two decisions on a group step both land, and a second claim is
   // refused as stale. Each round appends one of the competing operations.
-  const { agent } = auth.principal
   for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt += 1) {
     if (attempt > 0) log = await readLog(pool)
     // A key that ended while the request ran writes nothing (AG-5).
@@ -2223,17 +2232,7 @@ async function serveOperation(
         },
         one
       )
-      if ('error' in resolved) {
-        return c.json(
-          {
-            error: resolved.error,
-            ...('code' in resolved ? { code: resolved.code } : {}),
-            ...('may' in resolved ? { may: resolved.may } : {}),
-            ...('errors' in resolved ? { errors: resolved.errors } : {}),
-          },
-          resolved.status
-        )
-      }
+      if ('error' in resolved) return refusedIntent(c, resolved)
       operations.push(resolved.operation)
       if (one !== intent) decided = withOperation(decided, resolved.operation)
     }
@@ -2254,6 +2253,11 @@ async function serveOperation(
     return c.json(answerOf(event), 201)
   }
   return c.json({ error: 'the instance keeps changing, refresh and retry' }, 409)
+}
+
+/** The answer to an intent that was refused, with what a client can react to. */
+function refusedIntent(c: Context, { status, ...why }: Extract<IntentResult, { error: string }>) {
+  return c.json(why, status)
 }
 
 /** The log as it would be with one more operation, for the decision that follows it. */

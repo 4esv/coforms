@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Agent, InstanceView } from '../interface/client/client.js'
+import { queryDatabase } from './config.js'
 import { type Demo, type DemoPerson, startDemo } from './demo.js'
 
 // Issues #315, #316, AG-1 to AG-6, I8, ADR 0035, ADR 0036: attacks on the key of
@@ -181,4 +182,45 @@ test('AG-4 FM-3 a proposal holds no answer that its person could not give', asyn
     const answer = await propose(agent, id, { values: over })
     expect(answer.status, `${slug} ${JSON.stringify([over, answer.body])}`).toBe(status)
   }
+})
+
+test('AG-1 AG-3 what a key does not allow makes no call to another system and writes nothing', async () => {
+  // The demo sends no call, and it writes down each one that a form causes.
+  const definition = {
+    kind: 'http',
+    url: 'https://records.example.org',
+    operations: [{ name: 'term', access: 'read', method: 'GET', path: '/term' }],
+  }
+  const configured = JSON.stringify({ connector: 'records', change: 'configured', definition })
+  queryDatabase(
+    demo.databaseUrl,
+    `insert into events (operation_id, type, at, actor, payload)
+     values ('attack-records', 'config.connector.changed@1', 0, '${eric.id}', '${configured}')`
+  )
+  const term = { control: 'text', key: 'term', label: 'Term', valueFrom: 'records.term' }
+  const fields = [...FIELDS, term]
+  const review = { key: 'review', targets: [{ user: james.id }] }
+  await publish('attack-reads', [review], fields)
+  const id = await start('attack-reads', { summary: 'Reads' })
+  const calls = () =>
+    Number(
+      queryDatabase(
+        demo.databaseUrl,
+        "select count(*) from events where type = 'connector.called@1'"
+      )[0]
+    )
+  const before = calls()
+  expect(before).toBeGreaterThan(0)
+  const reader = await makeKey(james, ['read'], ['attack-reads'])
+  const other = await makeKey(james, ['fill', 'submit', 'prepare'])
+  for (const key of [reader, other]) {
+    for (const [type, payload] of [
+      ['instance.started@1', { flow: 'attack-reads', instanceId: randomUUID(), values: {} }],
+      ['instance.submitted@1', { instanceId: id, version: 1 }],
+      ['step.completed@1', { instanceId: id, version: 1, outcome: 'approve' }],
+    ] as const) {
+      expect((await key.post(type, payload)).status, type).toBeGreaterThanOrEqual(400)
+    }
+  }
+  expect(calls()).toBe(before)
 })

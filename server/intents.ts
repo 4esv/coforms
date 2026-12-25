@@ -247,9 +247,12 @@ export function resolveClientOperation(
   return 'operation' in result ? { operation: { ...result.operation, via: agent.id } } : result
 }
 
-/** Why the key of an agent does not allow an intent (AG-1, AG-3); undefined when it does. */
-function refusedToAgent(
-  { log, principal }: IntentContext,
+/**
+ * Why the key of an agent does not allow an intent (AG-1, AG-3); undefined when it
+ * does. The server asks it before it reads anything for the intent.
+ */
+export function refusedToAgent(
+  { log, principal }: Pick<IntentContext, 'log' | 'principal'>,
   body: Record<string, unknown>,
   agent: ActingAgent
 ): IntentResult | undefined {
