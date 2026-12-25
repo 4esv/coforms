@@ -42,6 +42,7 @@ export interface Operation {
   readonly type: string
   readonly at: number
   readonly actor?: ActorId
+  readonly via?: string
   readonly payload: Record<string, unknown>
 }
 
@@ -264,6 +265,7 @@ export interface InstanceComment {
   readonly seq: number
   readonly at: number
   readonly actor: ActorId
+  readonly agent?: AgentRef
   readonly text: string
   readonly audience: CommentAudience
   readonly about?: CommentAbout
@@ -440,6 +442,7 @@ export interface Event {
   readonly at: number
   readonly receivedAt?: number
   readonly actor?: ActorId
+  readonly via?: string
   readonly payload: Record<string, unknown>
 }
 
@@ -571,6 +574,8 @@ export interface TimelineEntry {
   readonly at: number
   readonly receivedAt?: number
   readonly actor?: ActorId
+  readonly agent?: AgentRef
+  readonly prepared?: PreparedBy
   readonly type: string
   readonly flow?: string
   readonly step?: string
@@ -699,6 +704,7 @@ export interface InstanceView {
   readonly canReassign: boolean
   readonly undoable?: UndoableAction
   readonly takeoverAvailableAt?: number
+  readonly prepared?: readonly PreparedDecision[]
   readonly rebound?: Record<string, unknown>
 }
 
@@ -827,6 +833,7 @@ export interface InstanceField {
 export interface ApiError {
   readonly error: string
   readonly code?: string
+  readonly may?: readonly AgentPermission[]
   readonly errors?: readonly FieldError[]
   readonly conflicts?: readonly MergeConflict[]
 }
@@ -904,6 +911,7 @@ export interface Session {
   readonly features?: Features
   readonly limits?: Limits
   readonly version?: string
+  readonly agent?: SessionAgent
   readonly demo?: boolean
   readonly people?: readonly DemoPerson[]
 }
@@ -1597,6 +1605,7 @@ export interface Notification {
   readonly request: RequestRef
   readonly step?: string
   readonly actor?: PersonRef
+  readonly agent?: AgentRef
   readonly stepLabel?: string
   readonly outcomeLabel?: string
   readonly outcome?: string
@@ -1653,6 +1662,140 @@ export interface NotificationPreferenceChange {
   readonly kind: NotificationKind
   readonly inApp?: boolean
   readonly email?: boolean
+}
+
+/**
+ * What a key allows (AG-1). `read` is in every key. `build` creates a form and changes, checks
+ * and tests its draft. `fill` starts a request, edits the draft, uploads to it and comments on
+ * it. `submit` submits a draft that holds no signature. `prepare` prepares a decision and
+ * comments for the people who decide. No permission lets an agent decide (AG-3).
+ */
+export type AgentPermission = string
+
+/**
+ * The agent through which a person did something (AG-2).
+ */
+export interface AgentRef {
+  readonly id: string
+  readonly name: string
+}
+
+/**
+ * A program that acts for one person with a key of its own (AG-1, ADR 0035). It is never a
+ * principal of a grant.
+ */
+export interface Agent {
+  readonly id: string
+  readonly name: string
+  readonly person: PersonRef
+  readonly may: readonly AgentPermission[]
+  readonly flows: readonly string[]
+  readonly state: string
+  readonly createdAt: number
+  readonly expiresAt: number
+  readonly lastUsedAt?: number
+  readonly endedAt?: number
+  readonly endedBy?: PersonRef
+}
+
+export interface AgentList {
+  readonly enabled: boolean
+  readonly longestDays: number
+  readonly agents: readonly Agent[]
+}
+
+export interface CreateAgent {
+  readonly name: string
+  readonly may: readonly AgentPermission[]
+  readonly flows: readonly string[]
+  readonly expiresAt: number
+}
+
+export interface CreatedAgent {
+  readonly agent: Agent
+  readonly key: string
+}
+
+/**
+ * The key that a request came in with (AG-1).
+ */
+export interface SessionAgent {
+  readonly id: string
+  readonly name: string
+  readonly may: readonly AgentPermission[]
+  readonly flows: readonly string[]
+  readonly expiresAt: number
+}
+
+/**
+ * One reason of a prepared decision: an answer of the request, by the key of its field, or a
+ * sentence. It has exactly one of the two.
+ */
+export interface PreparedReason {
+  readonly field?: string
+  readonly text?: string
+}
+
+/**
+ * The payload of a `task.prepared@1` intent (AG-4): what an agent proposes to its person for
+ * the open step. It needs `prepare`, and the person must be able to take the task and to choose
+ * the outcome now. It changes no version, no holder and no due time. The newest one of an agent
+ * takes the place of the one before. The engine adds the step, the person and a hash of each
+ * answer that the person sees.
+ */
+export interface PreparedIntent {
+  readonly instanceId: string
+  readonly version: number
+  readonly part?: string
+  readonly outcome: string
+  readonly comment?: string
+  readonly values?: Record<string, unknown>
+  readonly because: readonly PreparedReason[]
+}
+
+/**
+ * The payload of a `task.prepared-dismissed@1` intent: the person sets a prepared decision
+ * aside, and nobody reads it any more.
+ */
+export interface PreparedDismissal {
+  readonly instanceId: string
+  readonly prepared: string
+}
+
+/**
+ * On a completion, a decision or a send back of a person: the prepared decision that they had
+ * in front of them (AG-4). The client names the `id`. On the event, the engine adds `changed`.
+ */
+export interface PreparedUse {
+  readonly id: string
+  readonly changed?: boolean
+}
+
+/**
+ * What an agent prepared for the open step (AG-4). It is no decision: it changes nothing until
+ * a person decides.
+ */
+export interface PreparedDecision {
+  readonly id: string
+  readonly agent: AgentRef
+  readonly forPerson: ActorId
+  readonly part?: string
+  readonly outcome: string
+  readonly comment?: string
+  readonly values?: Record<string, unknown>
+  readonly because: readonly PreparedReason[]
+  readonly at: number
+  readonly outdated: boolean
+  readonly changedFields?: readonly string[]
+}
+
+/**
+ * On a decision in the history, what an agent had prepared for it (AG-4).
+ */
+export interface PreparedBy {
+  readonly id: string
+  readonly agent?: AgentRef
+  readonly changed: boolean
 }
 
 export interface ViewDraft {
@@ -1775,6 +1918,7 @@ export interface Features {
   readonly mail: boolean
   readonly connectors: boolean
   readonly demo: boolean
+  readonly agents: boolean
 }
 
 /**
@@ -2041,6 +2185,7 @@ export interface DeactivationPreview {
   readonly drafts: number
   readonly forms: readonly DeactivationForm[]
   readonly teams: readonly string[]
+  readonly agents: readonly AgentRef[]
   readonly reports: number
 }
 
@@ -2101,6 +2246,8 @@ export interface AuditEntry {
   readonly seq: number
   readonly at: number
   readonly actor?: PersonRef
+  readonly agent?: AgentRef
+  readonly prepared?: PreparedBy
   readonly type: string
   readonly kind: AuditKind
   readonly action: string
@@ -2255,6 +2402,17 @@ export async function countNotifications(): Promise<UnreadCount> {
   return (await response.json()) as UnreadCount
 }
 
+export async function createAgent(createAgent: CreateAgent): Promise<CreatedAgent> {
+  const url = `${configured().baseUrl}/api/v1/me/agents`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(createAgent),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as CreatedAgent
+}
+
 export async function createFlow(createFlow: CreateFlow): Promise<DraftFlow> {
   const url = `${configured().baseUrl}/api/v1/flows`
   const response = await fetch(url, {
@@ -2321,6 +2479,24 @@ export async function dryRunFlow(
   return (await response.json()) as DryRunResult
 }
 
+export async function endAgent(agentId: string): Promise<void> {
+  const url = `${configured().baseUrl}/api/v1/me/agents/${agentId}`
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: headers(),
+  })
+  if (![204].includes(response.status)) throw await refusal(response)
+}
+
+export async function endAnyAgent(agentId: string): Promise<void> {
+  const url = `${configured().baseUrl}/api/v1/admin/agents/${agentId}`
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: headers(),
+  })
+  if (![204].includes(response.status)) throw await refusal(response)
+}
+
 export function exportAuditUrl(
   actor?: string,
   type?: string,
@@ -2329,7 +2505,8 @@ export function exportAuditUrl(
   q?: string,
   from?: string,
   to?: string,
-  before?: number
+  before?: number,
+  agent?: string
 ): string {
   const query = new URLSearchParams()
   if (actor !== undefined) query.set('actor', String(actor))
@@ -2340,6 +2517,7 @@ export function exportAuditUrl(
   if (from !== undefined) query.set('from', String(from))
   if (to !== undefined) query.set('to', String(to))
   if (before !== undefined) query.set('before', String(before))
+  if (agent !== undefined) query.set('agent', String(agent))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/admin/audit.csv${search}`
 }
@@ -2429,6 +2607,16 @@ export function instancePdfUrl(instanceId: string, step?: string): string {
   if (step !== undefined) query.set('step', String(step))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/instances/${instanceId}/pdf${search}`
+}
+
+export async function listAgents(): Promise<AgentList> {
+  const url = `${configured().baseUrl}/api/v1/admin/agents`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as AgentList
 }
 
 export async function listConnectors(): Promise<readonly Connection[]> {
@@ -2622,6 +2810,16 @@ export async function listMailTemplates(): Promise<readonly MailTemplate[]> {
   return (await response.json()) as readonly MailTemplate[]
 }
 
+export async function listMyAgents(): Promise<AgentList> {
+  const url = `${configured().baseUrl}/api/v1/me/agents`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as AgentList
+}
+
 export async function listNotifications(
   unread?: string,
   kind?: NotificationKind,
@@ -2758,6 +2956,24 @@ export async function publishFlow(
   return (await response.json()) as PublishedFlow
 }
 
+export async function readAgentActivity(
+  agentId: string,
+  before?: number,
+  limit?: number
+): Promise<AuditPage> {
+  const query = new URLSearchParams()
+  if (before !== undefined) query.set('before', String(before))
+  if (limit !== undefined) query.set('limit', String(limit))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/me/agents/${agentId}/activity${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as AuditPage
+}
+
 export async function readAudit(
   actor?: string,
   type?: string,
@@ -2767,7 +2983,8 @@ export async function readAudit(
   from?: string,
   to?: string,
   before?: number,
-  limit?: number
+  limit?: number,
+  agent?: string
 ): Promise<AuditPage> {
   const query = new URLSearchParams()
   if (actor !== undefined) query.set('actor', String(actor))
@@ -2779,6 +2996,7 @@ export async function readAudit(
   if (to !== undefined) query.set('to', String(to))
   if (before !== undefined) query.set('before', String(before))
   if (limit !== undefined) query.set('limit', String(limit))
+  if (agent !== undefined) query.set('agent', String(agent))
   const search = query.size === 0 ? '' : `?${query}`
   const url = `${configured().baseUrl}/api/v1/admin/audit${search}`
   const response = await fetch(url, {
