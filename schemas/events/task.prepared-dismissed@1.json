@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/task.prepared-dismissed@1.json",
+  "title": "CoForms task.prepared-dismissed@1 event payload",
+  "description": "The payload of a task.prepared-dismissed@1 event (AG-4, S19, ADR 0035). The person that a prepared decision is for set it aside. The task stays as it is.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "step", "prepared"],
+  "properties": {
+    "instanceId": {
+      "description": "The id of the instance (DX-1).",
+      "type": "string"
+    },
+    "step": {
+      "description": "The step that it was prepared for (WF-1).",
+      "type": "string"
+    },
+    "prepared": {
+      "description": "The id of the operation that prepared it (I1).",
+      "type": "string"
+    }
+  }
+}

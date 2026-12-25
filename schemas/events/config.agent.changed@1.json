@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enform.dev/schemas/events/config.agent.changed@1.json",
+  "title": "CoForms config.agent.changed@1 event payload",
+  "description": "The payload of a config.agent.changed@1 event (AG-1, AG-5, I14, ADR 0035). A person made a key for an agent, or somebody ended one. It never holds the key or the hash of it. An agent never writes one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent", "change", "person", "name"],
+  "properties": {
+    "agent": {
+      "description": "The id of the agent.",
+      "type": "string"
+    },
+    "change": {
+      "description": "What happened to it. Nothing about an agent changes between the two; a person who wants another key makes one.",
+      "enum": ["added", "ended"]
+    },
+    "person": {
+      "description": "The person that it acts for (ID-4).",
+      "type": "string"
+    },
+    "name": {
+      "description": "What people read beside the name of the person.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "may": {
+      "description": "What the key allows, on `added`. `read` is always one of them.",
+      "type": "array",
+      "items": {
+        "enum": ["read", "build", "fill", "submit", "prepare"]
+      },
+      "contains": {
+        "const": "read"
+      }
+    },
+    "flows": {
+      "description": "The slugs of the forms that the key is for, or only `*`, on `added`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "expiresAt": {
+      "description": "When the key stops by itself, in milliseconds since the epoch, on `added`.",
+      "type": "integer"
+    },
+    "reason": {
+      "description": "Why it ended, on `ended`: absent when a person ended it with no words, else for example that its person was deactivated.",
+      "type": "string"
+    }
+  }
+}

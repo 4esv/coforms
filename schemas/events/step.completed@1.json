@@ -24,6 +24,20 @@
       "type": "string",
       "minLength": 1
     },
+    "prepared": {
+      "description": "The prepared decision that the person had in front of them (AG-4); absent when there was none. The engine works out whether they decided something else.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "changed"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      }
+    },
     "decision": {
       "description": "On a group step, whether the actor decided. False when the directory closed the step after a person left it (AS-7).",
       "type": "boolean"
