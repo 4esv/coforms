@@ -211,6 +211,7 @@ import { grantsFor, resolveClientOperation, resolverFor } from './intents.js'
 import { endIdpSession, oidcConfiguration, principalFromToken, tokenExpiry } from './keycloak.js'
 import { mountWriteLimit } from './limits.js'
 import { siteOf, templateCatalog } from './mail.js'
+import { mountMcp } from './mcp.js'
 import { mountNotifications, peopleToTell } from './notifications.js'
 import { exportSubmissions, readFlowPerformance, readPeriodQuery } from './performance.js'
 import { readerOf } from './reader.js'
@@ -450,6 +451,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   // Issue #224: the app and the API share one origin. The interface is
   // registered before the API routes, so `/app/*` and `/client/*` never cover
   // `/api/v1`, `/healthz`, `/readyz` or `/version`.
+  mountMcp(app, {
+    api: app,
+    publicUrl: config.publicUrl,
+    keyWorks: async (key) => (await principalOfKey(pool, config, key)) !== undefined,
+  })
   mountKeyLink(app, config)
   mountInterface(app)
 
