@@ -7,7 +7,7 @@ import { STARTER_DEFINITION } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
 import { destinationOf } from '../engine/transitions.js'
 import { outcomeVerb, stepName } from '../engine/wording.js'
-import { type Api, ApiRefusal, isObject, Refusal } from './api.js'
+import { type Api, ApiRefusal, isObject, Refusal, segment } from './api.js'
 import type { JsonObject } from './protocol.js'
 import { flag, list, open, shape, text, whole } from './schema.js'
 import { READS, REPLACES, type Tool } from './tool.js'
@@ -23,8 +23,7 @@ export type FormSummary = {
   readonly updatedAt: number
 }
 
-export const flowPath = (slug: string, rest = ''): string =>
-  `/api/v1/flows/${encodeURIComponent(slug)}${rest}`
+export const flowPath = (slug: string, rest = ''): string => `/api/v1/flows/${segment(slug)}${rest}`
 
 export const formArgument = text(
   'The short name of the form, as find_forms gives it under `form`, for example travel-request.',

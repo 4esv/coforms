@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { Api, type Call, idFrom, Refusal, sameChange } from './api.js'
 import { kitOf, TOOLS } from './kit.js'
+import type { JsonObject } from './protocol.js'
 import { shape, text } from './schema.js'
 import { READS, runTool, type Tool } from './tool.js'
 import { DATA_NOTE } from './words.js'
@@ -79,6 +80,42 @@ test('#316 a wrong argument is a result that says what to correct, and nothing i
   expect(said).toContain('Nothing was done. form is missing')
   expect(said).toContain('from is not an argument')
   expect(said).toContain('answers must be an object')
+})
+
+test('#316 AG-3 I8 no name leads a tool to another route than its own', async () => {
+  const names = ['..', '.', '../log', '..%2flog', '%2e%2e', 'x/../../log', 'x?y=1', 'x#', '\\..']
+  const asks = (name: string) => [
+    ['read_request', { request: name }, 'instances'],
+    ['fill_request', { request: name, answers: {} }, 'instances'],
+    ['submit_request', { request: name }, 'instances'],
+    ['comment', { request: name, text: 'x' }, 'instances'],
+    ['prepare_decision', { request: name, outcome: 'x', because: [{ reason: 'x' }] }, 'instances'],
+    ['read_form', { form: name }, 'flows'],
+    ['start_request', { form: name }, 'flows'],
+    ['try_form', { form: name, answers: {} }, 'flows'],
+  ]
+  for (const name of [...names, 'half \ud83d']) {
+    for (const [called, values, place] of asks(name)) {
+      const paths: string[] = []
+      const api = new Api(
+        ground(async (_, path) => {
+          paths.push(path)
+          return { status: 404, body: { error: 'none' } }
+        })
+      )
+      const found = TOOLS.find((one) => one.name === called) as Tool
+      expect((await runTool(found, values as JsonObject, api)).isError, `${called} ${name}`).toBe(
+        true
+      )
+      for (const path of paths) {
+        const { pathname } = new URL(path, 'https://forms.example.org')
+        // One part after the place, and the list of forms that a refusal looks into.
+        expect(pathname, `${called} ${name}`).toMatch(
+          new RegExp(`^/api/v1/(?:${place}/[^/]+(?:/draft|/dry-run)?|flows)$`)
+        )
+      }
+    }
+  }
 })
 
 test('#316 a refusal of the API reaches the model as a sentence without what is internal', async () => {

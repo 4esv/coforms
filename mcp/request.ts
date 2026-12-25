@@ -3,7 +3,7 @@
 // `writtenByPeople`, and nothing of it into a sentence.
 
 import { humanize } from '../engine/wording.js'
-import { type Api, ApiRefusal, Refusal } from './api.js'
+import { type Api, ApiRefusal, Refusal, segment } from './api.js'
 import { ACCEPTS, asked } from './forms.js'
 import type { JsonObject } from './protocol.js'
 import { any, flag, list, shape, text, whole } from './schema.js'
@@ -142,7 +142,7 @@ const numberOf = (request: string): string => {
 }
 
 export const instancePath = (request: string, rest = ''): string =>
-  `/api/v1/instances/${encodeURIComponent(numberOf(request))}${rest}`
+  `/api/v1/instances/${segment(numberOf(request))}${rest}`
 
 /** One request, or a refusal that does not say whether it exists (I8). */
 export async function viewOf(api: Api, request: string): Promise<View> {
@@ -315,7 +315,7 @@ async function personFor(api: Api, field: Field, name: string): Promise<string> 
   if (PERSON_ID.test(wanted)) return wanted
   const { people: found } = await api.get<{
     readonly people: readonly (PersonRef & { readonly email?: string })[]
-  }>(`/api/v1/search?kinds=people&q=${encodeURIComponent(name.slice(0, 200))}`)
+  }>(`/api/v1/search?${new URLSearchParams({ kinds: 'people', q: name.slice(0, 200) })}`)
   const exact = found.filter((person) =>
     [person.displayName.toLowerCase(), person.email?.toLowerCase()].includes(wanted)
   )

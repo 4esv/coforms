@@ -265,3 +265,21 @@ test('#316 what is no request gets 400, and a fault of the server says nothing o
   expect(JSON.stringify(failed.body)).not.toContain('secret')
   expect(failed.fault).toBeInstanceOf(Error)
 })
+
+test('#316 a value in the place of a text is told to the client, and is no fault', async () => {
+  // A plain object with this member breaks whoever turns it into a text.
+  const odd = { toString: 1 }
+  const header = headers({ 'mcp-protocol-version': EARLIER[0] })
+  const prompt = kit.prompts[0]?.name
+  const given = Object.fromEntries((kit.prompts[0]?.arguments ?? []).map(({ name }) => [name, odd]))
+  for (const [method, params] of [
+    ['tools/call', { name: odd }],
+    ['prompts/get', { name: odd }],
+    ['prompts/get', { name: prompt, arguments: { ...given, other: odd } }],
+  ] as const) {
+    const reply = await answer(ask(method, params), kit, header)
+    expect([reply.status, code(reply)], method).toEqual([200, -32602])
+  }
+  const wrong = { _meta: { 'io.modelcontextprotocol/protocolVersion': odd } }
+  expect(code(await answer(ask('tools/list', wrong), kit, current('tools/list')))).toBe(-32020)
+})

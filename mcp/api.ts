@@ -5,6 +5,7 @@
 
 import { createHash } from 'node:crypto'
 import type { JsonObject } from './protocol.js'
+import { quoted } from './words.js'
 
 export type Method = 'GET' | 'POST' | 'PUT'
 export type Answer = { readonly status: number; readonly body: unknown }
@@ -23,6 +24,17 @@ export type Ground = {
 
 /** A reason why a tool gives no result. A model reads it and corrects its call. */
 export class Refusal extends Error {}
+
+/**
+ * One part of a path, as the caller of a tool gave it. Dots alone would lead to
+ * another route, and half a character has no form in an address, so neither is a name.
+ */
+export function segment(name: string): string {
+  if (/^\.{1,2}$/.test(name) || !name.isWellFormed()) {
+    throw new Refusal(`Nothing was done. There is nothing with the name ${quoted(name)}.`)
+  }
+  return encodeURIComponent(name)
+}
 
 /** What the API answered instead of a result. */
 export class ApiRefusal extends Refusal {

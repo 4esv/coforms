@@ -195,7 +195,7 @@ const mismatch = (name: string, inHeader: string | undefined, inBody: unknown): 
     HEADER_MISMATCH,
     inHeader === undefined
       ? `The header ${name} is missing`
-      : `Header mismatch: ${name} says '${inHeader}' and the body says '${String(inBody)}'`,
+      : `Header mismatch: ${name} says '${inHeader}' and the body says '${shown(inBody)}'`,
     400
   )
 
@@ -300,7 +300,7 @@ async function serve(
     case 'tools/call': {
       const { name, arguments: values = {} } = params
       if (typeof name !== 'string' || !kit.tools.some((tool) => tool.name === name)) {
-        throw new ProtocolError(INVALID_PARAMS, `Unknown tool: ${String(name)}`, 200)
+        throw new ProtocolError(INVALID_PARAMS, `Unknown tool: ${shown(name)}`, 200)
       }
       if (!isObject(values)) throw new ProtocolError(INVALID_PARAMS, 'arguments is an object', 200)
       return kit.callTool(name, values)
@@ -317,16 +317,20 @@ async function serve(
       const { name, arguments: values = {} } = params
       const prompt = kit.prompts.find((one) => one.name === name)
       if (prompt === undefined) {
-        throw new ProtocolError(INVALID_PARAMS, `Unknown prompt: ${String(name)}`, 200)
+        throw new ProtocolError(INVALID_PARAMS, `Unknown prompt: ${shown(name)}`, 200)
       }
       const given = isObject(values) ? values : {}
       const absent = prompt.arguments?.find((one) => one.required && !given[one.name])
       if (absent !== undefined) {
         throw new ProtocolError(INVALID_PARAMS, `The argument ${absent.name} is missing`, 200)
       }
-      const text = prompt.text(
-        Object.fromEntries(Object.entries(given).map(([key, value]) => [key, String(value)]))
+      const texts = Object.entries(given).flatMap(([key, value]) =>
+        typeof value === 'string' ? [[key, value]] : []
       )
+      if (texts.length < Object.keys(given).length) {
+        throw new ProtocolError(INVALID_PARAMS, 'Each argument of a prompt is a text', 200)
+      }
+      const text = prompt.text(Object.fromEntries(texts))
       return {
         description: prompt.description,
         messages: [{ role: 'user', content: { type: 'text', text } }],
@@ -342,6 +346,10 @@ function whole<Item>(params: JsonObject, items: readonly Item[]): readonly Item[
   if (params.cursor === undefined) return items
   throw new ProtocolError(INVALID_PARAMS, 'There is no page with this cursor', 200)
 }
+
+/** What a client sent in the place of a text; an object can break when it is turned into one. */
+const shown = (value: unknown): string =>
+  typeof value === 'string' ? value : String(JSON.stringify(value))
 
 function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
