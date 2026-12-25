@@ -1096,6 +1096,63 @@ export interface DefinitionChange {
   readonly after?: Record<string, unknown>
 }
 
+export interface FlowCheckRequest {
+  readonly definition: Record<string, unknown>
+  readonly cases?: Record<string, unknown>
+}
+
+export interface FlowCheck {
+  readonly slug: string
+  readonly valid: boolean
+  readonly problems: readonly FlowProblem[]
+  readonly warnings: readonly FlowWarning[]
+  readonly cases?: readonly CheckedCase[]
+  readonly draftHash?: string
+  readonly publishedVersion?: number
+  readonly changes: readonly DefinitionChange[]
+  readonly needs: string
+  readonly effect: readonly string[]
+}
+
+/**
+ * One reason that a save would refuse the definition.
+ */
+export interface FlowProblem {
+  readonly path: string
+  readonly message: string
+}
+
+/**
+ * Something that is valid and may not do what its author meant.
+ */
+export interface FlowWarning {
+  readonly code: string
+  readonly path: string
+  readonly message: string
+}
+
+/**
+ * One test case of a definition (DX-6).
+ */
+export interface CheckedCase {
+  readonly name: string
+  readonly ok: boolean
+  readonly mismatches: readonly CaseMismatch[]
+  readonly route?: readonly string[]
+  readonly publishedRoute?: readonly string[]
+  readonly holdsOnPublished?: boolean
+}
+
+/**
+ * One expectation that did not hold.
+ */
+export interface CaseMismatch {
+  readonly what: string
+  readonly expected: string
+  readonly got: string
+  readonly why: readonly string[]
+}
+
 /**
  * What a dry run takes (DR-1, DR-4, DR-5): the version to run (a published version number, or
  * `draft`; absent means the draft), the data of the request form, the person to run as, and how
@@ -1165,6 +1222,7 @@ export interface DryRunResult {
   readonly writes: readonly DryRunCall[]
   readonly completions?: readonly DryRunCompletion[]
   readonly outcomes?: readonly DryRunOutcome[]
+  readonly names?: Readonly<Record<string, string>>
 }
 
 /**
@@ -2379,6 +2437,20 @@ export async function checkAccess(person: string, flow: string): Promise<AccessC
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as AccessCheck
+}
+
+export async function checkFlow(
+  flowCheckRequest: FlowCheckRequest,
+  slug: string
+): Promise<FlowCheck> {
+  const url = `${configured().baseUrl}/api/v1/flows/${slug}/check`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(flowCheckRequest),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as FlowCheck
 }
 
 export async function chooseDemoPerson(demoSignIn: DemoSignIn): Promise<Session> {

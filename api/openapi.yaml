@@ -2397,6 +2397,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/flows/{slug}/check:
+    post:
+      operationId: checkFlow
+      summary: Check a definition without saving it
+      description: >-
+        Everything that is wrong with a definition, in one answer (DF-1, AG-6):
+        each problem that would refuse a save, by its path; warnings about what
+        is valid and would not do what its author meant, such as a condition
+        that reads an answer which may be empty; the test cases (DX-6), each
+        beside what the published version does with the same data; and the
+        difference to the published version (DF-6). It writes nothing. The slug
+        may be one that no flow has yet. It needs `flow.edit` or `flow.build`
+        on the flow.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: The flow slug (ID-1).
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowCheckRequest'
+      responses:
+        '200':
+          description: What the check found; also for a definition with problems.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowCheck'
+        '400':
+          description: The body has no definition, or more than 100 cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: >-
+            The principal may not change the flow, or the CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/flows/{slug}/publish:
     post:
       operationId: publishFlow
@@ -6992,6 +7045,140 @@ components:
           description: The value before the change, when one place changed.
         after:
           description: The value after the change, when one place changed.
+    FlowCheckRequest:
+      type: object
+      required: [definition]
+      properties:
+        definition:
+          type: object
+          description: A definition document (`schemas/flow/v2.json`), right or wrong.
+          additionalProperties: true
+        cases:
+          type: object
+          description: Its test cases, as a case file holds them (`schemas/cases/v1.json`), at most 100.
+          additionalProperties: true
+    FlowCheck:
+      type: object
+      required: [slug, valid, problems, warnings, changes, needs, effect]
+      properties:
+        slug:
+          type: string
+        valid:
+          type: boolean
+          description: Whether a save would take the definition. A valid one can still have warnings.
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowProblem'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowWarning'
+        cases:
+          type: array
+          description: The result of each test case, in the order of the file; absent without cases or with a problem.
+          items:
+            $ref: '#/components/schemas/CheckedCase'
+        draftHash:
+          type: string
+          description: >-
+            The content hash that the draft would have, as `readDraft` answers
+            it, so a client knows that a definition is saved already.
+        publishedVersion:
+          type: integer
+          description: The version that the changes are measured from; absent when nothing is published.
+        changes:
+          type: array
+          description: The difference from the published version, or from nothing (DF-6).
+          items:
+            $ref: '#/components/schemas/DefinitionChange'
+        needs:
+          type: string
+          description: The scope that a publication of the changes needs (DF-5).
+          enum: [flow.edit, flow.build]
+        effect:
+          type: array
+          description: What the change does to the people who use the form, in sentences.
+          items:
+            type: string
+    FlowProblem:
+      type: object
+      description: One reason that a save would refuse the definition.
+      required: [path, message]
+      properties:
+        path:
+          type: string
+          description: >-
+            Where it is, with steps, sections and fields by key, for example
+            `/steps/request/fields/total/control`; by position where a key is
+            missing or stands twice. Empty for the document as a whole.
+        message:
+          type: string
+    FlowWarning:
+      type: object
+      description: Something that is valid and may not do what its author meant.
+      required: [code, path, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - unknown-key
+            - duplicate-key
+            - empty-form
+            - no-targets
+            - target-field
+            - unknown-team
+            - no-options
+            - never-filled-in
+            - condition-operator
+            - condition-field
+            - condition-may-be-empty
+            - reject-goes-on
+        path:
+          type: string
+        message:
+          type: string
+    CheckedCase:
+      type: object
+      description: One test case of a definition (DX-6).
+      required: [name, ok, mismatches]
+      properties:
+        name:
+          type: string
+        ok:
+          type: boolean
+        mismatches:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseMismatch'
+        route:
+          type: array
+          description: The steps that the data leads through; absent when a condition gives no answer.
+          items:
+            type: string
+        publishedRoute:
+          type: array
+          description: The steps on the published version, only where they differ.
+          items:
+            type: string
+        holdsOnPublished:
+          type: boolean
+          description: Whether the case holds on the published version; absent when there is none.
+    CaseMismatch:
+      type: object
+      description: One expectation that did not hold.
+      required: [what, expected, got, why]
+      properties:
+        what:
+          type: string
+        expected:
+          type: string
+        got:
+          type: string
+        why:
+          type: array
+          items:
+            type: string
     DryRunRequest:
       type: object
       description: >-
@@ -7142,6 +7329,11 @@ components:
             ADR 0018). `send_back` is absent, because the person names its step.
           items:
             $ref: '#/components/schemas/DryRunOutcome'
+        names:
+          type: object
+          description: The display names of the people that the run names, by id (ID-4). For display only.
+          additionalProperties:
+            type: string
     DryRunOutcome:
       type: object
       description: >-
