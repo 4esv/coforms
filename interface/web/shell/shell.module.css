@@ -47,6 +47,19 @@
   border-block-end: 1px solid var(--color-border);
 }
 
+/* While the reader is away: quiet, and on every page. */
+.away {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-1) var(--spacing-4) var(--spacing-1) var(--spacing-6);
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-background-muted);
+  color: var(--color-text-secondary);
+}
+
 .searchBox {
   display: flex;
   align-items: center;

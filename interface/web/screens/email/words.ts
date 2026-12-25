@@ -92,6 +92,21 @@ const TEMPLATES: Readonly<Record<string, TemplateWords>> = {
     when: 'A comment names somebody',
     to: 'The person that it names',
   },
+  'send-stand-in-started': {
+    name: 'Standing in begins',
+    when: 'The absence of a person begins',
+    to: 'The person who stands in',
+  },
+  'send-absence-ended': {
+    name: 'Absence over',
+    when: 'The absence of a person is over',
+    to: 'The person who was away',
+  },
+  'send-stand-in-gone': {
+    name: 'Stand-in left',
+    when: 'The person who stands in has no account any more',
+    to: 'The person who is away, and the administrators',
+  },
 }
 
 /** The words of a template, or what the server calls it. */
@@ -113,6 +128,12 @@ export const VARIABLES: Readonly<Record<string, readonly [string, string]>> = {
   reason: ['Reason', 'What that person gave as the reason'],
   result: ['Result', 'What the request ended as'],
   outcome: ['Outcome', 'What the last person chose'],
+  person: ['Person away', 'Who is away'],
+  standIn: ['Stand-in', 'Who stands in for them'],
+  from: ['First day', 'When the absence began'],
+  until: ['Last day', 'Until when the person is away'],
+  note: ['Note', 'What the person wrote for the stand-in'],
+  requests: ['Requests', 'The requests that the email lists'],
   undone: ['Undone action', 'The action that somebody took back'],
 }
 export const variableWords = (name: string): readonly [string, string] =>

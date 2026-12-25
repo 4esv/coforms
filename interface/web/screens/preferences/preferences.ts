@@ -21,6 +21,10 @@ const KINDS: Readonly<Record<string, KindWords>> = {
   reminder: { label: 'Due soon', about: 'The reminder that the form sends before a step is due' },
   overdue: { label: 'Overdue', about: 'A request that waits for you is past its due time' },
   closed: { label: 'Withdrawn or cancelled', about: 'While the request was with you' },
+  'stand-in': {
+    label: 'Absences',
+    about: 'You begin to stand in for somebody, your own absence is over, or your stand-in left',
+  },
   unroutable: { label: 'No assignee', about: 'A request of a form that you own reaches nobody' },
 }
 

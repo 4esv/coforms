@@ -1,0 +1,75 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.days {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-4);
+}
+
+.days[data-phone] {
+  grid-template-columns: 1fr;
+}
+
+/* What the stand-in can do and cannot, said before the act. */
+.may {
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-element);
+  color: var(--color-text-secondary);
+}
+
+.may p {
+  margin: 0;
+}
+
+.may p + p {
+  margin-block-start: var(--spacing-2);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
+  padding-block: var(--spacing-3);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.facts {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.facts strong {
+  font-weight: var(--font-weight-medium);
+}
+
+.quiet {
+  color: var(--color-text-secondary);
+}
+
+.note {
+  max-inline-size: 60ch;
+  overflow-wrap: anywhere;
+}
+
+.gone {
+  color: var(--color-text-error);
+}
+
+.acts {
+  display: flex;
+  gap: var(--spacing-2);
+}

@@ -117,15 +117,12 @@
   }
 }
 
-.through {
+/* Who acted, for whom, and through which agent. */
+.acting {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-2);
+  gap: 0 var(--spacing-1-5);
   min-inline-size: 0;
   max-inline-size: 100%;
-}
-
-.through > :last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

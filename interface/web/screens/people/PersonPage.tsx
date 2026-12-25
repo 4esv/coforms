@@ -7,7 +7,7 @@ import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { type ReactNode, useMemo, useState } from 'react'
-import type { DirectoryUser, Submission } from '../../../client/client.js'
+import type { AbsenceList, DirectoryUser, Submission } from '../../../client/client.js'
 import {
   administrators,
   type Directory,
@@ -21,6 +21,7 @@ import {
   teamWords,
   usesOf,
 } from '../../data/access.js'
+import { useAbsencesOf } from '../../data/away.js'
 import {
   TEAM,
   useChange,
@@ -42,6 +43,8 @@ import { Due, None, StatusText } from '../../ui/status.js'
 import { type DataColumn, pixel, proportional, usePhone } from '../../ui/table.js'
 import { AssignRole } from '../access/AssignRole.js'
 import { HeldTable } from '../access/HeldTable.js'
+import { Absences } from '../away/Absences.js'
+import { AwayDialog } from '../away/AwayDialog.js'
 import { stepOf } from '../requests/columns.js'
 import { DeactivateDialog, type Left, Numbers } from './Deactivate.js'
 import { History } from './History.js'
@@ -51,7 +54,7 @@ import css from './people.module.css'
 import { ReassignDialog, type Refused, RefusedList } from './Reassign.js'
 import { leavingOf } from './work.js'
 
-type Asking = 'role' | 'team' | 'reassign' | 'deactivate' | undefined
+type Asking = 'role' | 'team' | 'reassign' | 'away' | 'deactivate' | undefined
 
 export default function PersonPage({ params }: ScreenProps): ReactNode {
   const id = params.id ?? ''
@@ -105,6 +108,7 @@ function PersonRecord(props: {
   const roles = useRoles()
   const work = useOpenWork(user.id)
   const forms = useFormSteps()
+  const absences = useAbsencesOf(user.id)
   const [asking, setAsking] = useState<Asking>(undefined)
   const [left, setLeft] = useState<Left | undefined>(undefined)
   const [chosen, setChosen] = useState<Set<string>>(new Set())
@@ -125,13 +129,21 @@ function PersonRecord(props: {
   const picked = movable.filter((row) => chosen.has(row.id))
   const tab = search.get('tab') ?? (phone ? 'details' : 'work')
 
-  const details = <PersonDetails {...props} />
+  const details = (
+    <>
+      <PersonDetails {...props} />
+      <PersonAway user={user} read={absences.data} />
+    </>
+  )
   const copy = (text: string, done: string): void =>
     void navigator.clipboard.writeText(text).then(() => toast({ body: done }))
   const lastAdministrator = last.size === 1 && last.has(principal.key)
   const menu = [
     ...(can('org.teams') && active
       ? [{ label: 'Add to a team', onClick: () => setAsking('team') }]
+      : []),
+    ...(can('org.grants') && active
+      ? [{ label: 'Name a stand-in', onClick: () => setAsking('away') }]
       : []),
     { label: 'Check access', href: to.checkAccess({ person: user.id }) },
     { label: 'Copy email', onClick: () => copy(user.email, 'Email copied') },
@@ -302,6 +314,14 @@ function PersonRecord(props: {
       {asking === 'team' ? (
         <AddToTeam user={user} directory={directory} onClose={() => setAsking(undefined)} />
       ) : null}
+      {asking === 'away' && absences.data !== undefined ? (
+        <AwayDialog
+          {...(user.id === me.id ? {} : { person: user })}
+          timeZone={absences.data.timeZone}
+          longestDays={absences.data.longestDays}
+          onClose={() => setAsking(undefined)}
+        />
+      ) : null}
       {asking === 'reassign' ? (
         <ReassignDialog
           rows={picked.length === 0 ? movable : picked}
@@ -397,6 +417,28 @@ function PersonDetails(props: {
           )}
         </MetadataListItem>
       </MetadataList>
+    </section>
+  )
+}
+
+/** When the person is away and who stands in (AS-8). Nothing while no absence runs or is planned. */
+function PersonAway(props: {
+  readonly user: DirectoryUser
+  readonly read: AbsenceList | undefined
+}): ReactNode {
+  const { user, read } = props
+  const { me } = useSession()
+  const open = (read?.absences ?? []).filter((absence) => absence.state !== 'over').reverse()
+  if (read === undefined || open.length === 0) return null
+  return (
+    <section className={css.away} aria-label="Away" data-person-away="">
+      <h2>Away, and who stands in</h2>
+      <Absences
+        {...(user.id === me.id ? {} : { person: user })}
+        absences={open}
+        timeZone={read.timeZone}
+        longestDays={read.longestDays}
+      />
     </section>
   )
 }

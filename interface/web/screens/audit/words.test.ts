@@ -98,6 +98,21 @@ test('A8 a team change names who came and who went', () => {
   expect(nameFor(GROUP.replace('6', '7'), {})).toBe('Unknown person')
 })
 
+test('AS-8 A8 a change of an absence says who stands in, for which days and forms', () => {
+  const [from, until] = [Date.UTC(2026, 6, 1), Date.UTC(2026, 6, 15)]
+  const set = { person: 'x', standIn: ANA, from, until, flows: ['*'] }
+  const row = entry({ type: 'config.absence.changed@1', after: set as never })
+  expect(differencesOf(row, names).map((one) => one.title)).toEqual([
+    'Stand-in',
+    'Away from',
+    'Away until',
+    'Forms',
+  ])
+  expect(detailOf(row, names)).toBe('Stand-in: Ana Whitfield, and 3 more')
+  const earlier = { ...row, before: set as never, after: { ...set, until: from + 60_000 } as never }
+  expect(differencesOf(earlier, names).map((one) => one.title)).toEqual(['Away until'])
+})
+
 test('A8 what happened to a request says the outcome, the step and the words', () => {
   const done = entry({ type: 'step.completed@1', step: 'manager_approval', outcome: 'approve' })
   expect(detailOf(done)).toBe('Manager approval')

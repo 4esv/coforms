@@ -32,12 +32,14 @@ import { ErrorState, Page, PageHeader, PageSection, TextSkeleton } from '../../u
 import { None } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { MyAgents } from '../agents/MyAgents.js'
+import { WhenAway } from './Away.js'
 import { bytes, clearChoices, type Kept, keptHere, kindWords, zones } from './preferences.js'
 import css from './preferences.module.css'
 
 const PARTS = [
   { key: 'general', label: 'General' },
   { key: 'notifications', label: 'Notifications' },
+  { key: 'away', label: 'When you are away' },
   { key: 'agents', label: 'Agents' },
   { key: 'appearance', label: 'Appearance' },
   { key: 'device', label: 'This device' },
@@ -68,6 +70,8 @@ export default function PreferencesPage({ params }: ScreenProps): ReactNode {
           <General />
         ) : part === 'notifications' ? (
           <NotificationChoices />
+        ) : part === 'away' ? (
+          <WhenAway />
         ) : part === 'agents' ? (
           <MyAgents />
         ) : part === 'appearance' ? (
@@ -322,6 +326,8 @@ function NotificationChoices(): ReactNode {
                   <td data-channel="inApp">
                     {row.required ? (
                       <span className={css.about}>Always on</span>
+                    ) : !row.inAppAvailable ? (
+                      <span className={css.about}>Email only</span>
                     ) : (
                       <Switch
                         label={`${words.label}, in CoForms`}

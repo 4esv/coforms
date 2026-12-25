@@ -21,6 +21,11 @@
   border-inline-start: 1px solid var(--color-border);
 }
 
+.away {
+  margin-block-start: var(--spacing-6);
+}
+
+.away h2,
 .details h2 {
   margin: 0 0 var(--spacing-3);
   font-size: var(--text-supporting-size);

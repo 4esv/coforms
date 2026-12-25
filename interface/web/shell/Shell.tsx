@@ -23,6 +23,7 @@ import { readTrail } from '../lib/trail.js'
 import { InboxIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
 import { usePhone } from '../ui/table.js'
 import { AccountMenu } from './AccountMenu.js'
+import { AwayLine } from './AwayLine.js'
 import { CommandMenu } from './CommandMenu.js'
 import { Notifications } from './Notifications.js'
 import { entryOf, navFor, startsRequest } from './nav.js'
@@ -183,6 +184,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
             phone={phone}
             organization={organizationOf(session)}
           />
+          <AwayLine />
           <div className={css.screen}>{children}</div>
           {/* A request and a form have a bar of their own at the thumb; the header leads back. */}
           {phone && !hasOwnBar(path) && !(path === to.inbox() && search.has('request')) ? (

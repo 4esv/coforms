@@ -19,7 +19,7 @@ import { type SearchableItem, Typeahead, TypeaheadItem } from '@astryxdesign/cor
 import { type ReactNode, useMemo } from 'react'
 import type { FormField, JsonValue } from '../../../app/form.js'
 import { search } from '../../../client/client.js'
-import { usePeople } from '../../lib/session.js'
+import { type PersonRef, usePeople } from '../../lib/session.js'
 import { humanize, moneyValue } from '../../lib/words.js'
 import { AnswerValue } from '../answers.js'
 import { LockIcon } from '../icons.js'
@@ -395,6 +395,10 @@ const personItem = (person: {
   auxiliaryData: { title: person.title },
 })
 
+/** The people that the search of the server names, for who may not read the directory. */
+const findPeople = async (words: string): Promise<readonly PersonRef[]> =>
+  (await search(words, 'people', 10)).people
+
 /** Choose a person by name; the value is the principal, never the name (ID-4). */
 export function PersonField(props: {
   readonly label: string
@@ -407,9 +411,15 @@ export function PersonField(props: {
   /** Leave these out, such as the person who has the task now. */
   readonly without?: readonly string[]
   readonly people?: readonly { readonly id: string; readonly displayName: string }[]
+  /** Where the names come from for a reader who may not read the directory. */
+  readonly find?: (words: string) => Promise<readonly PersonRef[]>
+  /** The name of the chosen person, when a read carries it. */
+  readonly name?: string | undefined
+  /** The name goes with the id, for a page that says it in a sentence. */
+  readonly onName?: (name: string | undefined) => void
 }): ReactNode {
   const { people, nameOf } = usePeople()
-  const { without, value: held } = props
+  const { without, value: held, find = findPeople, onName } = props
   const left = without?.join(' ') ?? ''
   const source = useMemo(() => {
     const out = new Set(left.split(' '))
@@ -427,11 +437,9 @@ export function PersonField(props: {
       search: async (query: string): Promise<PersonItem[]> =>
         all.length > 0
           ? fits(query)
-          : (await search(query, 'people', 10)).people
-              .filter((person) => !out.has(person.id))
-              .map(personItem),
+          : (await find(query)).filter((person) => !out.has(person.id)).map(personItem),
     }
-  }, [people, left])
+  }, [people, left, find])
   const known = people.find((person) => person.id === held)
   return (
     <Typeahead<PersonItem>
@@ -449,10 +457,13 @@ export function PersonField(props: {
         held === undefined
           ? null
           : known === undefined
-            ? { id: held, label: nameOf(held) }
+            ? { id: held, label: props.name ?? nameOf(held) }
             : personItem(known)
       }
-      onChange={(item) => props.onChange(item?.id)}
+      onChange={(item) => {
+        props.onChange(item?.id)
+        onName?.(item?.label)
+      }}
       renderItem={(item) => (
         <TypeaheadItem
           item={item}

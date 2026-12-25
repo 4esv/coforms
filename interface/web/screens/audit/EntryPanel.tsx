@@ -47,12 +47,16 @@ export function Actor({ entry }: { readonly entry: AuditEntry }): ReactNode {
   if (actor === undefined) return <span className={css.quiet}>System</span>
   const named = actor.displayName !== actor.id
   const person = <Person id={actor.id} name={named ? actor.displayName : 'Unknown person'} />
-  return entry.agent === undefined ? (
-    person
-  ) : (
-    <span className={css.through} data-through={entry.agent.id}>
+  const { agent, standsFor } = entry
+  if (agent === undefined && standsFor === undefined) return person
+  return (
+    <span className={css.acting} data-through={agent?.id}>
       {person}
-      <span className={css.quiet}>{`through ${entry.agent.name}`}</span>
+      {/* AS-8: the stand-in acted, and it counts as the decision of the person. */}
+      {standsFor === undefined ? null : (
+        <span className={css.quiet}>{`for ${standsFor.displayName}`}</span>
+      )}
+      {agent === undefined ? null : <span className={css.quiet}>{`through ${agent.name}`}</span>}
     </span>
   )
 }

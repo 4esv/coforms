@@ -4,7 +4,8 @@
 
 import { describeTarget } from '../../../app/format.js'
 import type { AuditChange, AuditEntry } from '../../../client/client.js'
-import { conditionWords, duration, humanize, outcomeVerb } from '../../lib/words.js'
+import { EVERY_FORM } from '../../lib/away.js'
+import { conditionWords, duration, exactTime, humanize, outcomeVerb } from '../../lib/words.js'
 
 type Data = Readonly<Record<string, unknown>>
 const isData = (value: unknown): value is Data =>
@@ -34,6 +35,7 @@ export const EVENTS: readonly {
   { value: 'dryrun.ran@1', label: 'Form tested', area: 'forms' },
   { value: 'config.grant.changed@1', label: 'Access changed', area: 'people' },
   { value: 'config.team.changed@1', label: 'Team changed', area: 'people' },
+  { value: 'config.absence.changed@1', label: 'Absence changed', area: 'people' },
   { value: 'user.deprovisioned@1', label: 'Person deactivated', area: 'people' },
   { value: 'user.provisioned@1', label: 'Person reactivated', area: 'people' },
   { value: 'identity.principal.updated@1', label: 'Profile updated', area: 'people' },
@@ -368,6 +370,7 @@ export function differencesOf(entry: AuditEntry, names: Names = {}): readonly Di
     return [sides('Members', people(before), people(after))]
   }
   if (entry.type === 'config.flow.title@1') return [sides('Title', plain(before), plain(after))]
+  if (entry.type.startsWith('config.absence.')) return absenceSides(before, after, names)
   if (entry.type.startsWith('config.connector.')) return connectorSides(before, after)
   const [was, is] = [before, after].map((value) => (isData(value) ? value : {})) as [Data, Data]
   return [...new Set([...Object.keys(was), ...Object.keys(is)])]
@@ -381,6 +384,26 @@ const sides = (title: string, before: string[], after: string[]): Difference => 
   after,
   routing: false,
 })
+
+function absenceSides(before: unknown, after: unknown, names: Names): Difference[] {
+  const at = (value: unknown): string[] => (typeof value === 'number' ? [exactTime(value)] : [])
+  const words = (value: unknown): Readonly<Record<string, string[]>> =>
+    !isData(value)
+      ? {}
+      : {
+          'Stand-in': typeof value.standIn === 'string' ? [nameFor(value.standIn, names)] : [],
+          'Away from': at(value.from),
+          'Away until': at(value.until),
+          Forms: listed(value.flows).map((slug) =>
+            slug === EVERY_FORM ? 'Every form' : (names[slug] ?? humanize(slug))
+          ),
+          Note: plain(value.note),
+        }
+  const [was, is] = [words(before), words(after)]
+  return ['Stand-in', 'Away from', 'Away until', 'Forms', 'Note']
+    .map((key) => sides(key, was[key] ?? [], is[key] ?? []))
+    .filter((one) => one.before.join() !== one.after.join())
+}
 
 function connectorSides(before: unknown, after: unknown): Difference[] {
   const words = (value: unknown): Readonly<Record<string, string[]>> => {

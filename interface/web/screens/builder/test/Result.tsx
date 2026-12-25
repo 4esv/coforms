@@ -132,6 +132,17 @@ export function Result(props: {
         ) : reason === names || members.length === 0 ? null : (
           <span>Because the step goes to: {reason}</span>
         )}
+        {(result.away ?? [])
+          .filter((one) => one.step === key)
+          .map((one) => (
+            <span key={one.person} data-test-away={one.person}>
+              {`${nameOf(one.person)} is away until ${exactTime(one.until)}. ${
+                one.acts
+                  ? `${nameOf(one.standIn)} stands in.`
+                  : `${nameOf(one.standIn)} stands in but cannot decide this request.`
+              }`}
+            </span>
+          ))}
         <span>
           {completion === undefined
             ? decisionWords(step)
