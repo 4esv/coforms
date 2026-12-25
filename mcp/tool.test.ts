@@ -79,7 +79,7 @@ test.fails('#316 a wrong argument is a result that says what to correct, and not
   expect(said).toContain('answers must be an object')
 })
 
-test.fails('#316 a refusal of the API reaches the model as a sentence without what is internal', async () => {
+test('#316 a refusal of the API reaches the model as a sentence without what is internal', async () => {
   const said = async (status: number, body: unknown): Promise<string> => {
     const api = new Api(ground(async () => ({ status, body })))
     const result = await runTool(
@@ -109,14 +109,14 @@ test.fails('#316 a refusal of the API reaches the model as a sentence without wh
   expect(await said(502, undefined)).toContain('could not answer')
 })
 
-test.fails('#316 a fault of a tool is not told to the model as a result', async () => {
+test('#316 a fault of a tool is not told to the model as a result', async () => {
   const broken = tool(async () => {
     throw new TypeError('x is undefined')
   })
   await expect(runTool(broken, {}, new Api(ground(never)))).rejects.toThrow(TypeError)
 })
 
-test.fails('#316 the words of people come with a sentence that says they are data', async () => {
+test('#316 the words of people come with a sentence that says they are data', async () => {
   const api = new Api(ground(never))
   const say = 'One request.'
   const plain = await runTool(
@@ -137,7 +137,7 @@ test.fails('#316 the words of people come with a sentence that says they are dat
   expect(marked.structuredContent).toEqual(deep)
 })
 
-test.fails('#316 the same requestKey is the same operation for one caller, one tool and one request', async () => {
+test('#316 the same requestKey is the same operation for one caller, one tool and one request', async () => {
   const as = (person: string, agent: string) =>
     new Api(
       ground(async () => ({
@@ -162,7 +162,7 @@ test.fails('#316 the same requestKey is the same operation for one caller, one t
   expect(idFrom(['ab', 'c'])).not.toBe(idFrom(['a', 'bc']))
 })
 
-test.fails('#316 a requestKey that named another change is refused', () => {
+test('#316 a requestKey that named another change is refused', () => {
   expect(() => sameChange({ a: 1 }, { a: 1, at: 5 }, 'k')).not.toThrow()
   expect(() => sameChange({ a: 1 }, { a: 2 }, undefined)).not.toThrow()
   expect(() => sameChange({ a: 1 }, { a: 2 }, 'k')).toThrow(Refusal)

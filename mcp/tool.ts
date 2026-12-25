@@ -1,7 +1,9 @@
 // AG-6: what a tool is, and how its result and its refusal reach the model.
 
-import type { Api } from './api.js'
+import { type Api, Refusal } from './api.js'
 import type { JsonObject, ToolListing, ToolResult } from './protocol.js'
+import { mistakesOf } from './schema.js'
+import { DATA_NOTE } from './words.js'
 
 /** The result of a tool: a few sentences of CoForms, and the data beside them. */
 export type Told = { readonly say: string; readonly data: JsonObject }
@@ -21,7 +23,45 @@ export const READS = {
   openWorldHint: false,
 } as const
 
-/** Run one tool with what the model sent. */
-export async function runTool(_tool: Tool, _values: JsonObject, _api: Api): Promise<ToolResult> {
-  throw new Error('not implemented')
+/** A tool that adds something, or writes over a draft of its own person. */
+export const ADDS = { ...READS, readOnlyHint: false, idempotentHint: false } as const
+
+/** A tool that replaces what others may have written, or sends something on its way. A careful client asks first. */
+export const REPLACES = { ...ADDS, destructiveHint: true } as const
+
+/** Run one tool with what the model sent. A refusal is a result, so that the model reads it and corrects itself. */
+export async function runTool(tool: Tool, values: JsonObject, api: Api): Promise<ToolResult> {
+  const mistakes = mistakesOf(tool.inputSchema, values)
+  if (mistakes.length > 0) {
+    return refused(`Nothing was done. ${mistakes.map((mistake) => `${ended(mistake)}`).join(' ')}`)
+  }
+  try {
+    const { say, data } = await tool.run(values, api)
+    const people = holdsPeople(data)
+    return {
+      content: [
+        { type: 'text', text: people ? `${say}\n\n${DATA_NOTE}` : say },
+        // A client from before structured results reads the same data here.
+        { type: 'text', text: JSON.stringify(data) },
+      ],
+      structuredContent: data,
+    }
+  } catch (error) {
+    if (error instanceof Refusal) return refused(error.message)
+    throw error
+  }
+}
+
+const ended = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)
+
+const refused = (text: string): ToolResult => ({
+  content: [{ type: 'text', text }],
+  isError: true,
+})
+
+/** Whether an answer holds a part that people wrote, at any depth. */
+function holdsPeople(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(holdsPeople)
+  if (typeof value !== 'object' || value === null) return false
+  return 'writtenByPeople' in value || Object.values(value).some(holdsPeople)
 }

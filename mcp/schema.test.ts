@@ -52,7 +52,7 @@ const wrong: readonly (readonly [unknown, string])[] = [
   [{ name: 'a', answers: 'x' }, 'answers must be an object'],
 ]
 
-test.fails('#316 the check of the arguments agrees with a full validator, and says what to correct', () => {
+test('#316 the check of the arguments agrees with a full validator, and says what to correct', () => {
   const full = ajv.compile(schema)
   for (const value of right) {
     expect([value, mistakesOf(schema, value), full(value)]).toEqual([value, [], true])

@@ -1,4 +1,8 @@
 // AG-6: the JSON Schemas of the tools, and the check of what a model sends.
+//
+// The check covers the part of JSON Schema that these builders write and
+// nothing else, so it stays small, and it answers in sentences that let a model
+// correct its call. mcp/schema.test.ts holds it against a full validator.
 
 import type { JsonObject } from './protocol.js'
 
@@ -53,4 +57,72 @@ export function shape(
 }
 
 /** Everything that is wrong with a value, each as a sentence with the name of the argument. */
-export const mistakesOf = (_schema: Schema, _value: unknown): readonly string[] => []
+export function mistakesOf(schema: Schema, value: unknown, name = ''): readonly string[] {
+  const at = name === '' ? 'The arguments' : name
+  const { type } = schema
+  if (type === undefined) return []
+  if (type === 'object') {
+    if (!isObject(value)) return [`${at} must be an object`]
+    const properties = (schema.properties ?? {}) as Readonly<Record<string, Schema>>
+    const required = (schema.required ?? []) as readonly string[]
+    const inside = (key: string): string => (name === '' ? key : `${name}.${key}`)
+    const known = Object.keys(properties)
+    return [
+      ...required
+        .filter((key) => value[key] === undefined)
+        .map((key) => `${inside(key)} is missing: ${String(properties[key].description ?? '')}`),
+      ...Object.entries(value).flatMap(([key, entry]) => {
+        if (Object.hasOwn(properties, key)) {
+          return entry === undefined ? [] : mistakesOf(properties[key], entry, inside(key))
+        }
+        if (schema.additionalProperties !== false) return []
+        const names = known.length === 0 ? 'it takes none' : `it takes ${known.join(', ')}`
+        return [`${inside(key)} is not an argument; ${names}`]
+      }),
+    ]
+  }
+  if (type === 'array') {
+    if (!Array.isArray(value)) return [`${at} must be a list`]
+    const { minItems = 0, maxItems = Number.POSITIVE_INFINITY } = schema as Limits
+    if (value.length < minItems) return [`${at} needs at least ${minItems}`]
+    if (value.length > maxItems) return [`${at} takes at most ${maxItems}`]
+    return value.flatMap((entry, index) =>
+      mistakesOf(schema.items as Schema, entry, `${name}[${index}]`)
+    )
+  }
+  if (type === 'boolean') return typeof value === 'boolean' ? [] : [`${at} must be true or false`]
+  if (type === 'integer') {
+    const { minimum = Number.MIN_SAFE_INTEGER, maximum = Number.MAX_SAFE_INTEGER } =
+      schema as Limits
+    if (!Number.isSafeInteger(value)) return [`${at} must be a whole number`]
+    const number = value as number
+    return number < minimum || number > maximum
+      ? [`${at} must be from ${minimum} to ${maximum}`]
+      : []
+  }
+  if (typeof value !== 'string') return [`${at} must be a text`]
+  const { minLength = 0, maxLength = Number.POSITIVE_INFINITY, pattern } = schema as Limits
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
+    return [`${at} must be one of ${schema.enum.join(', ')}`]
+  }
+  if (value.length < minLength) return [`${at} is empty`]
+  if (value.length > maxLength) return [`${at} has at most ${maxLength} characters`]
+  if (pattern !== undefined && !new RegExp(pattern, 'u').test(value)) {
+    return [`${at} does not fit: ${String(schema.description ?? '')}`]
+  }
+  return []
+}
+
+type Limits = {
+  readonly minItems?: number
+  readonly maxItems?: number
+  readonly minimum?: number
+  readonly maximum?: number
+  readonly minLength?: number
+  readonly maxLength?: number
+  readonly pattern?: string
+}
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
