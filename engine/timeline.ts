@@ -19,6 +19,7 @@ import {
   readAbout,
 } from './comments.js'
 import type { ActorId, Event, Log } from './operation.js'
+import type { PreparedUse } from './prepare.js'
 import { STEP_SENT_BACK } from './sendBack.js'
 import { type AlreadySentEffect, EVENT_UNDONE, readAlreadySent, undoneSeqs } from './undo.js'
 
@@ -64,6 +65,10 @@ export type TimelineEntry = {
   readonly receivedAt?: number
   /** Who made the change (I14); absent for an occurrence that is not a change. */
   readonly actor?: ActorId
+  /** The id of the agent through which the actor did it (AG-2). */
+  readonly via?: string
+  /** On a decision, the prepared one that it answers (AG-4). */
+  readonly prepared?: PreparedUse
   /** The versioned event type (MVP.md 9.1). */
   readonly type: string
   /** The slug of the flow that the entry belongs to, when the event names one (VT-6). */
@@ -106,7 +111,7 @@ export type TimelineKind = (typeof TIMELINE_KINDS)[number]
 
 /** The kind of one event type (VT-6). What names no form and no person belongs to a submission. */
 export function kindOf(type: string): TimelineKind {
-  if (/^(identity|config\.(grant|team))\./.test(type)) return 'people'
+  if (/^(identity|config\.(grant|team|agent))\./.test(type)) return 'people'
   return isConfigChange(type) ? 'forms' : 'submissions'
 }
 
@@ -206,6 +211,7 @@ function aboutOf(event: Event): Pick<TimelineEntry, 'instance' | 'person' | 'tea
   const person =
     (team === undefined ? undefined : text(payload.member)) ??
     (type.startsWith('config.grant.') ? text(payload.principal) : undefined) ??
+    (type.startsWith('config.agent.') ? text(payload.person) : undefined) ??
     (type.startsWith('identity.') ? text(payload.id) : undefined) ??
     (type.startsWith('task.reassigned') ? text(payload.to) : undefined) ??
     (type.startsWith('step.taken-over') ? text(payload.from) : undefined)
@@ -235,6 +241,7 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
       ? event.payload.eventId
       : undefined
   const alreadySent = undoes === undefined ? [] : readAlreadySent(event)
+  const prepared = event.payload.prepared
   return {
     seq: event.seq,
     at: event.at,
@@ -242,6 +249,8 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
       ? { receivedAt: event.receivedAt }
       : {}),
     ...(event.actor === undefined ? {} : { actor: event.actor }),
+    ...(event.via === undefined ? {} : { via: event.via }),
+    ...(isUse(prepared) ? { prepared } : {}),
     type: event.type,
     ...(flow === undefined ? {} : { flow }),
     ...(step === undefined ? {} : { step }),
@@ -256,6 +265,11 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
     ...(undoes === undefined ? {} : { undoes }),
     ...(alreadySent.length === 0 ? {} : { alreadySent }),
   }
+}
+
+/** Whether a payload says which prepared decision it answers; a dismissal names only an id. */
+function isUse(value: unknown): value is PreparedUse {
+  return typeof value === 'object' && value !== null && 'changed' in value
 }
 
 /**

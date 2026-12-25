@@ -16,6 +16,16 @@
 // maps the engine's refusal to 400, 403 or 409.
 
 import { claim, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
+import {
+  type ActingAgent,
+  AGENT_INTENTS,
+  type AgentPermission,
+  agentRefusal,
+  coversFlow,
+  flowRefusal,
+  narrowGrants,
+  needRefusal,
+} from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import {
   addComment,
@@ -27,7 +37,7 @@ import {
 import { CompletionRefused, resolveCompletion } from '../engine/completions.js'
 import { CONNECTOR_CHANGE_TYPE, ConnectorRefused, changeConnector } from '../engine/connector.js'
 import { decide, STEP_DECIDED } from '../engine/decide.js'
-import { type Target, takeoverIdleMs } from '../engine/definition.js'
+import { type FlowStep, type JsonValue, type Target, takeoverIdleMs } from '../engine/definition.js'
 import { FILE_REDACTED, redactFile, type StoredFile, unknownFiles } from '../engine/files.js'
 import { publishedByHash, publishedFlow } from '../engine/flow.js'
 import {
@@ -41,10 +51,18 @@ import {
 import { instanceOf, refreshLive } from '../engine/instances.js'
 import { deprovisionedOf } from '../engine/membership.js'
 import type { ActorId, Log, Operation } from '../engine/operation.js'
+import {
+  dismissPrepared,
+  PREPARED_DISMISSED,
+  prepareDecision,
+  preparedUse,
+  TASK_PREPARED,
+} from '../engine/prepare.js'
 import { reassign, release } from '../engine/reassign.js'
 import { remind, TASK_REMINDED } from '../engine/remind.js'
 import type { TargetResolver } from '../engine/routing.js'
-import { STEP_SENT_BACK, sendBack } from '../engine/sendBack.js'
+import { SEND_BACK_OUTCOME, STEP_SENT_BACK, sendBack } from '../engine/sendBack.js'
+import { signatureFields } from '../engine/signature.js'
 import type { Sources } from '../engine/sources.js'
 import {
   DRAFT_EDITED,
@@ -94,6 +112,8 @@ const HOUR_MS = 3_600_000
 export type ActingPrincipal = {
   readonly id: ActorId
   readonly groups: readonly string[]
+  /** The agent that acts for them, when the request came in with its key (AG-1). */
+  readonly agent?: ActingAgent
 }
 
 /**
@@ -138,6 +158,8 @@ export type IntentResult =
       readonly error: string
       /** A stable name of the refusal, for a client that reacts to it. */
       readonly code?: string
+      /** What the key allows, when an agent was refused (AG-3). */
+      readonly may?: readonly AgentPermission[]
       readonly errors?: readonly unknown[]
     }
 
@@ -164,6 +186,8 @@ export const INTENT_TYPES: readonly string[] = [
   CONNECTOR_CHANGE_TYPE,
   COMMENT_ADDED,
   COMMENT_CORRECTED,
+  TASK_PREPARED,
+  PREPARED_DISMISSED,
 ]
 
 /**
@@ -197,6 +221,7 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
   if (type === TASK_REASSIGNED) return !('assignees' in payload)
   if (type === TASK_REMINDED) return !('people' in payload)
   if (type === FILE_REDACTED) return !('file' in payload)
+  if (type === TASK_PREPARED || type === PREPARED_DISMISSED) return !('step' in payload)
   return !hasEngineTakeoverField(payload)
 }
 
@@ -205,12 +230,126 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
  * engine decided, or the refusal (ADR 0010, #222, #256, A9). The session
  * principal is the actor, so a client-supplied actor is ignored for
  * authorization (I8). A raw start or completion is refused: the client posts
- * the intent. A type that no resolver serves answers 400.
+ * the intent. A type that no resolver serves answers 400. The operation of an
+ * agent names it beside its person (AG-2), and what its key does not allow is
+ * refused before anything is decided (AG-3).
  */
 export function resolveClientOperation(
   context: IntentContext,
   body: Record<string, unknown>
 ): IntentResult {
+  const { agent } = context.principal
+  if (agent === undefined) return withPrepared(context, body, decideIntent(context, body))
+  const refusal = refusedToAgent(context, body, agent)
+  if (refusal !== undefined) return refusal
+  const narrowed = { ...context, grants: narrowGrants(context.grants, agent) }
+  const result = decideIntent(narrowed, body)
+  return 'operation' in result ? { operation: { ...result.operation, via: agent.id } } : result
+}
+
+/** Why the key of an agent does not allow an intent (AG-1, AG-3); undefined when it does. */
+function refusedToAgent(
+  { log, principal }: IntentContext,
+  body: Record<string, unknown>,
+  agent: ActingAgent
+): IntentResult | undefined {
+  const type = String(body.type)
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const need = needRefusal(agent, AGENT_INTENTS[type])
+  if (need !== undefined) return need
+  if (type === INSTANCE_STARTED) {
+    const slug = stringValue(payload.flow) ?? ''
+    return (
+      flowRefusal(agent, slug) ??
+      signsFor(agent, publishedFlow(log, slug)?.definition.steps[0], payload.values)
+    )
+  }
+  const instanceId = stringValue(payload.instanceId) ?? ''
+  const instance = instanceOf(log, instanceId)
+  // A request of another form is not there for this key, as one that does not exist (I8).
+  if (instance === undefined || !coversFlow(agent, instance.flow)) {
+    return { status: 400, error: `the log holds no instance ${instanceId} (DX-1)` }
+  }
+  const form = publishedByHash(log, instance.definitionVersion)?.definition.steps[0]
+  if (type === DRAFT_EDITED) return signsFor(agent, form, payload.values)
+  if (type === INSTANCE_SUBMITTED && form !== undefined && signatureFields(form).length > 0) {
+    return agentRefusal(agent, 'the form asks for a signature, so a person has to submit it')
+  }
+  if (type === COMMENT_ADDED) {
+    const own = agent.may.includes('fill') && instance.starter === principal.id
+    if (own || (agent.may.includes('prepare') && payload.audience === 'deciders')) return undefined
+    return agentRefusal(
+      agent,
+      'a key that may fill comments on the requests of its person, and one that may prepare comments for the people who decide'
+    )
+  }
+  return undefined
+}
+
+/** Why an agent may not send the values of a request form: one of them would sign it (AG-3). */
+function signsFor(
+  agent: ActingAgent,
+  form: FlowStep | undefined,
+  values: unknown
+): IntentResult | undefined {
+  const signed =
+    form === undefined || !isRecord(values)
+      ? undefined
+      : signatureFields(form).find((field) => Object.hasOwn(values, field.key))
+  return signed === undefined
+    ? undefined
+    : agentRefusal(agent, `${signed.key} is a signature, and a person signs`)
+}
+
+/** The intents by which a person decides, and the outcome that each one chooses. */
+const DECIDES: Readonly<Record<string, (payload: Record<string, unknown>) => unknown>> = {
+  [STEP_COMPLETED]: ({ outcome }) => outcome,
+  [STEP_DECIDED]: ({ outcome }) => outcome,
+  [STEP_SENT_BACK]: () => SEND_BACK_OUTCOME,
+}
+
+/**
+ * The decision with the prepared one that the person had in front of them (AG-4).
+ * The client names it, and the engine says whether the person changed it.
+ */
+function withPrepared(
+  { log, principal }: IntentContext,
+  body: Record<string, unknown>,
+  result: IntentResult
+): IntentResult {
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const chosen = DECIDES[String(body.type)]
+  if (!('operation' in result) || chosen === undefined || payload.prepared === undefined) {
+    return result
+  }
+  const id = isRecord(payload.prepared) ? stringValue(payload.prepared.id) : undefined
+  const instance = instanceOf(log, stringValue(payload.instanceId) ?? '')
+  const published =
+    instance === undefined ? undefined : publishedByHash(log, instance.definitionVersion)
+  const use =
+    id === undefined || instance === undefined || published === undefined
+      ? undefined
+      : preparedUse(
+          instance,
+          principal.id,
+          id,
+          {
+            outcome: String(chosen(payload)),
+            comment: stringValue(payload.comment),
+            values: isRecord(payload.values)
+              ? (payload.values as Readonly<Record<string, JsonValue>>)
+              : {},
+          },
+          { definition: published.definition, log }
+        )
+  if (use === undefined) {
+    return { status: 400, error: 'nothing with that id was prepared for you on this step' }
+  }
+  const { operation } = result
+  return { operation: { ...operation, payload: { ...operation.payload, prepared: use } } }
+}
+
+function decideIntent(context: IntentContext, body: Record<string, unknown>): IntentResult {
   const { log, principal, grants } = context
   const actor = principal.id
   try {
@@ -353,6 +492,9 @@ export function resolveClientOperation(
     if (body.type === COMMENT_ADDED || body.type === COMMENT_CORRECTED) {
       return commentOperation(context, body)
     }
+    if (body.type === TASK_PREPARED || body.type === PREPARED_DISMISSED) {
+      return preparationOperation(context, body)
+    }
     return { status: 400, error: `the operation type ${String(body.type)} is not served` }
   } catch (error) {
     if (error instanceof ConnectorRefused) {
@@ -370,6 +512,69 @@ export function resolveClientOperation(
     if (refusalStatus(message) === 403) return { status: 403, error: message }
     return { status: 400, error: message }
   }
+}
+
+/** Prepare a decision for the person of an agent, or set one aside, through the engine (AG-4). */
+function preparationOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
+  const { log, principal, grants } = context
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const { part, outcome, comment, values, because, version, prepared } = payload
+  const preparing = body.type === TASK_PREPARED
+  // Without an agent there is nobody to name as the one who prepared it.
+  if (preparing && principal.agent === undefined) {
+    return { status: 403, error: 'only an agent prepares a decision; you can make it (AG-4)' }
+  }
+  const wrong =
+    typeof body.id !== 'string' || typeof payload.instanceId !== 'string' || 'step' in payload
+      ? 'it needs an id and an instance, and names no step'
+      : !preparing
+        ? typeof prepared === 'string'
+          ? undefined
+          : 'prepared is the id of a prepared decision'
+        : typeof outcome !== 'string' || !Number.isInteger(version) || !Array.isArray(because)
+          ? 'a prepared decision needs the version that was read, an outcome and because'
+          : (comment !== undefined && typeof comment !== 'string') ||
+              (part !== undefined && typeof part !== 'string') ||
+              (values !== undefined && !isRecord(values))
+            ? 'comment and part are texts, and values holds answers by the key of their field'
+            : undefined
+  if (wrong !== undefined) return { status: 400, error: wrong }
+  const recorded = instanceOf(log, payload.instanceId as string)
+  const definition =
+    recorded === undefined
+      ? undefined
+      : publishedByHash(log, recorded.definitionVersion)?.definition
+  if (recorded === undefined || definition === undefined) {
+    return { status: 400, error: `the log holds no instance ${payload.instanceId} (DX-1)` }
+  }
+  const instance = refreshLive(
+    recorded,
+    context.resolver(recorded.starter, recorded.values ?? {}),
+    definition
+  )
+  const at = context.now()
+  const deps = { clock: () => at, ids: () => body.id as string }
+  const result = preparing
+    ? prepareDecision(
+        instance,
+        principal.id,
+        {
+          ...(part === undefined ? {} : { part: part as string }),
+          outcome: outcome as string,
+          ...(comment === undefined ? {} : { comment: comment as string }),
+          ...(values === undefined
+            ? {}
+            : { values: values as Readonly<Record<string, JsonValue>> }),
+          because: because as readonly unknown[],
+        },
+        version as number,
+        { flow: instance.flow, definition, log, grants },
+        deps
+      )
+    : dismissPrepared(instance, principal.id, prepared as string, log, deps)
+  if (result.accepted) return { operation: result.operation }
+  const { status, reason, errors } = result
+  return { status, error: reason, ...(errors === undefined ? {} : { errors }) }
 }
 
 /** The file values of an intent that nobody uploaded (FM-4, ADR 0031). A start has no upload yet. */
@@ -1258,7 +1463,8 @@ function connectorOperation(context: IntentContext, body: Record<string, unknown
 /**
  * The grants that apply to one principal (AC-1, I8, #222): its own grants, the
  * grants of the groups the session lists, and the grants of the teams that hold
- * it. The log is the source of truth, so a rebuild reproduces the set.
+ * it. The log is the source of truth, so a rebuild reproduces the set. An agent
+ * has those of its person on the forms of its key (AG-1).
  */
 export function grantsFor(log: Log, principal: ActingPrincipal): readonly Grant[] {
   const held = new Set<string>([principal.id])
@@ -1271,7 +1477,8 @@ export function grantsFor(log: Log, principal: ActingPrincipal): readonly Grant[
     if (!namesAnIdentity(team.name)) held.add(team.name)
     held.add(`team:${team.name}`)
   }
-  return grantsOf(log).filter((grant) => held.has(grant.principal))
+  const own = grantsOf(log).filter((grant) => held.has(grant.principal))
+  return principal.agent === undefined ? own : narrowGrants(own, principal.agent)
 }
 
 /** The teams that a principal belongs to, directly or through one of its groups (AS-6). */

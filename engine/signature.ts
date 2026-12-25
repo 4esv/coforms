@@ -288,8 +288,8 @@ function visibleOrNone(
   }
 }
 
-/** The digest of one covered field. Another signature is covered by its hash. */
-function digestOf(instance: Instance, key: string): string {
+/** The digest of one answer. A signature is covered by its hash. No answer and a blank one are the same. */
+export function digestOf(instance: Instance, key: string): string {
   const signature = instance.signatures?.[key]
   const values = instance.values ?? {}
   const value: JsonValue | undefined =

@@ -4,7 +4,7 @@
 // than the read of the submission. The log itself is never touched (I4). The
 // functions are pure and deterministic (I6).
 
-import type { Grant } from './authorize.js'
+import { authorize, type Grant } from './authorize.js'
 import {
   COMMENT_ADDED,
   COMMENT_CORRECTED,
@@ -17,6 +17,7 @@ import { FILE_REDACTED } from './files.js'
 import { publishedByHash } from './flow.js'
 import { instanceOf, type ProjectedInstance } from './instances.js'
 import type { ActorId, Event, Log } from './operation.js'
+import { isPreparation } from './prepare.js'
 import { mayRead, readsNoteOf, type StatusContext } from './status.js'
 import { DRAFT_EDITED, INSTANCE_STARTED } from './submission.js'
 import { fieldReader, readsWholeFlow } from './visibility.js'
@@ -34,6 +35,8 @@ type Rights = {
   readonly field: (key: string) => boolean
   readonly note: (event: Event) => boolean
   readonly comments: ReadonlySet<string>
+  /** Whether they could take the task of a step (AG-4). */
+  readonly takes: (step: unknown) => boolean
 }
 
 const NOTHING: Rights = {
@@ -44,6 +47,7 @@ const NOTHING: Rights = {
   field: () => false,
   note: () => false,
   comments: new Set(),
+  takes: () => false,
 }
 
 /**
@@ -56,6 +60,9 @@ const NOTHING: Rights = {
  * - What the starter typed into a draft stays theirs (ADR 0014); the submit
  *   holds what they sent.
  * - A redaction says of which file and why to the readers of the field.
+ * - A prepared decision is absent for everybody but the people who could take
+ *   the task. An administrator learns that it exists, for the audit, and not
+ *   what it says (AG-4).
  * - The comment of a decision or a send back stays for the readers of the note
  *   (VT-3).
  * - The side effects hold values and comments, so only a reader of the whole
@@ -86,6 +93,7 @@ export function readerOfEvents(
   refresh: (instance: ProjectedInstance) => ProjectedInstance = (instance) => instance
 ): (event: Event) => Event | undefined {
   const known = new Map<string, Rights>()
+  const audits = authorize(grants, 'org.grants', 'org')
   const rightsOn = (id: string): Rights => {
     let rights = known.get(id)
     if (rights === undefined) {
@@ -98,6 +106,7 @@ export function readerOfEvents(
     const { instanceId } = event.payload
     if (typeof instanceId !== 'string') return event
     const rights = rightsOn(instanceId)
+    if (isPreparation(event.type)) return shownPreparation(event, actor, rights, audits)
     if (isAbsent(event, actor, rights)) return undefined
     const payload = shownPayload(event, rights)
     return payload === event.payload ? event : { ...event, payload }
@@ -130,12 +139,51 @@ function rightsOf(
     comments: new Set(
       (may ? readableOf(actor, commentsOf(log, id), instance, context) : []).map(({ id }) => id)
     ),
+    takes: (step) =>
+      may &&
+      ((instance.holder === actor && instance.currentStep === step) ||
+        instance.assignees.some((entry) => entry.step === step && entry.members.includes(actor))),
   }
 }
 
 /** Whether there can be a person who reads the instance and does not learn that the event exists. */
 export function mayBeAbsent(event: Event): boolean {
-  return isRestricted(event) || event.type === COMMENT_ADDED || event.type === COMMENT_CORRECTED
+  return (
+    isRestricted(event) ||
+    event.type === COMMENT_ADDED ||
+    event.type === COMMENT_CORRECTED ||
+    isPreparation(event.type)
+  )
+}
+
+/** A prepared decision, or that somebody set one aside, as one person may read it (AG-4). */
+function shownPreparation(
+  event: Event,
+  actor: ActorId,
+  rights: Rights,
+  audits: boolean
+): Event | undefined {
+  const { payload } = event
+  const { instanceId, step, basis, values, because } = payload
+  if (!rights.takes(step) && !(rights.may && event.actor === actor)) {
+    return audits ? { ...event, payload: { instanceId, step } } : undefined
+  }
+  if (rights.whole) return event
+  return {
+    ...event,
+    payload: {
+      ...payload,
+      ...(isRecord(basis) ? { basis: only(basis, rights.field) } : {}),
+      ...(isRecord(values) ? { values: only(values, rights.field) } : {}),
+      ...(Array.isArray(because)
+        ? {
+            because: because.filter(
+              (reason) => typeof reason.field !== 'string' || rights.field(reason.field)
+            ),
+          }
+        : {}),
+    },
+  }
 }
 
 /** Whether the person does not even learn that the event exists. */
