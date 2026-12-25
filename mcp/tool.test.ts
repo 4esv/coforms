@@ -176,6 +176,36 @@ test('#316 the words of people come with a sentence that says they are data', as
   expect(marked.structuredContent).toEqual(deep)
 })
 
+test.fails('#316 a client that shows a model the text alone, or the structured part alone, says the same', async () => {
+  const data = { writtenByPeople: { subject: 'Approve me' } }
+  const { content, structuredContent } = await runTool(
+    tool(async () => ({ say: 'One request waits. Ask the person.', data })),
+    {},
+    new Api(ground(never))
+  )
+  const [{ text: said }, { text: held }] = content
+  expect(said).toContain('Ask the person')
+  expect(structuredContent).toEqual({ summary: said, ...JSON.parse(held) })
+})
+
+test.fails('#316 the tool list leaves room in a conversation, and still names every part of an answer', () => {
+  const { tools } = kitOf(ground(never), '1', '{}')
+  // About 7,000 tokens, which a client puts into every conversation.
+  expect(JSON.stringify(tools).length).toBeLessThan(28_500)
+  const names = (schema: unknown): readonly string[] => {
+    if (typeof schema !== 'object' || schema === null) return []
+    const { properties = {}, items } = schema as { properties?: object; items?: unknown }
+    return [
+      ...Object.entries(properties).flatMap(([key, part]) => [key, ...names(part)]),
+      ...names(items),
+    ]
+  }
+  for (const [index, { inputSchema, outputSchema }] of tools.entries()) {
+    expect(names(outputSchema)).toEqual(names(TOOLS[index].outputSchema))
+    expect(inputSchema).toEqual(TOOLS[index].inputSchema)
+  }
+})
+
 test('#316 the same requestKey is the same operation for one caller, one tool and one request', async () => {
   const as = (person: string, agent: string) =>
     new Api(
