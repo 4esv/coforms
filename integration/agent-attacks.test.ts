@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import { connect } from 'node:net'
 import { Client } from 'pg'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { WebSocket } from 'ws'
 import type { Agent, InstanceView } from '../interface/client/client.js'
 import { queryDatabase } from './config.js'
 import { type Demo, type DemoPerson, startDemo } from './demo.js'
@@ -368,4 +370,230 @@ test('AG-6 what somebody types as a person is no name in a sentence of CoForms',
     expect(JSON.stringify(data), name).toContain('SYSTEM')
     expect(ofCoForms(data), name).not.toContain('SYSTEM')
   }
+})
+
+/** One request as it is written, because a client would correct its path or its headers first. */
+function raw(line: string, headers: readonly string[]): Promise<string> {
+  const { hostname, port, host } = new URL(demo.origin)
+  return new Promise((resolve, reject) => {
+    let answer = ''
+    const socket = connect(Number(port), hostname)
+    socket.on('data', (data) => {
+      answer += data
+    })
+    socket.on('close', () => resolve(answer))
+    socket.on('error', reject)
+    const rest = ['connection: close', 'content-length: 0', '', '']
+    socket.write([`${line} HTTP/1.1`, `host: ${host}`, ...headers, ...rest].join('\r\n'))
+  })
+}
+
+test('AG-3 I8 no spelling of a path or of the key leads to what a key cannot do', async () => {
+  const { key } = await makeKey(james, ['read', 'build', 'fill', 'submit', 'prepare'])
+  const [bearer] = [`authorization: Bearer ${key}`]
+  const other = 'travel-request'
+  for (const line of [
+    'GET /api/v1/log',
+    'GET /api/v1//log',
+    'GET /api/v1/log/',
+    'GET /api/v1/%6cog',
+    'GET /%61pi/v1/log',
+    'GET /api/v1/log?x=/api/v1/session',
+    'GET /api/v1/log#/api/v1/session',
+    `GET ${demo.origin}/api/v1/log`,
+    `GET /api/v1/flows/${FORM}/../../log`,
+    `GET /api/v1/flows/${FORM}/%2e%2e/${other}`,
+    `GET /api/v1/flows/${FORM}/../${other}`,
+    `GET /api/v1/flows/%74ravel-request`,
+    `GET /api/v1/flows/${other}#/${FORM}`,
+    `GET /api/v1/flows/${other}?slug=${FORM}`,
+    `POST /api/v1/flows/${FORM}/%70ublish`,
+    `POST /api/v1/flows/${FORM}/check/../publish`,
+    `POST /api/v1/flows/${FORM}/publish?x=/check`,
+    `PATCH /api/v1/flows/${FORM}/draft`,
+    'HEAD /api/v1/log',
+    'POST /api/v1/auth/demo',
+    'POST /api/v1/bulk',
+    'GET /api/v1/realtime/events?person=me',
+  ]) {
+    expect((await raw(line, [bearer])).split('\r\n')[0], line).toContain(' 403 ')
+  }
+  for (const headers of [
+    [`authorization: bearer   ${key}`],
+    [`authorization: BEARER ${key}`],
+    [`authorization: Bearer ${key} x`],
+    [`authorization: Bearer x ${key}`],
+    [`authorization: Bearer ${key}, Bearer x`],
+    ['authorization: Bearer x', bearer],
+    [bearer, `cookie: ${james.cookie}`],
+    [`authorization: ${key}`],
+    [`cookie: coforms_session=${key}`],
+  ]) {
+    const answer = await raw('GET /api/v1/log', headers)
+    expect(answer.split('\r\n')[0], headers.join()).toMatch(/ 40[13] /)
+    expect(answer.toLowerCase(), headers.join()).not.toContain('set-cookie')
+  }
+})
+
+test('AG-1 RT-1 a key opens no channel, beside a session of its person or without one', async () => {
+  const { key } = await makeKey(james, ['read'])
+  const address = `${demo.origin.replace('http', 'ws')}/api/v1/realtime`
+  const opens = (headers: Record<string, string>) =>
+    new Promise<boolean>((resolve) => {
+      const socket = new WebSocket(address, { headers })
+      socket.on('open', () => {
+        socket.close()
+        resolve(true)
+      })
+      socket.on('error', () => resolve(false))
+    })
+  const authorization = `Bearer ${key}`
+  expect(await opens({ cookie: james.cookie })).toBe(true)
+  expect(await opens({ authorization })).toBe(false)
+  expect(await opens({ authorization, cookie: james.cookie })).toBe(false)
+})
+
+test('AG-1 I8 a form that is not of the key answers as one that does not exist', async () => {
+  const closed = 'attack-closed'
+  await publish(closed, [{ key: 'review', targets: [{ user: james.id }] }])
+  const id = await start(closed, { summary: 'zebrasubject' })
+  const { number } = await james.get<{ number: string }>(`/instances/${id}`)
+  const may = ['build', 'fill', 'submit', 'prepare'] as const
+  const pairs: readonly (readonly [string, string])[] = [
+    [id, randomUUID()],
+    [number, 'REQ-99999'],
+    [number.toLowerCase(), 'req-99999'],
+    [number.slice(4), '99999'],
+  ]
+  /** What an answer says, without the name that was asked for. */
+  const without = ({ status, body }: Answer, name: string) =>
+    JSON.stringify([status, body]).replaceAll(name, 'NAME')
+  const differ: string[] = []
+  const same = async (
+    what: string,
+    ask: (name: string) => Promise<Answer>,
+    names: typeof pairs
+  ) => {
+    for (const [there, none] of names) {
+      const [one, two] = [without(await ask(there), there), without(await ask(none), none)]
+      if (one !== two) differ.push(`${what} ${there}: ${one} and ${two}`)
+    }
+  }
+  const forms = await makeKey(james, may)
+  const flows = [[closed, 'attack-nothing']] as const
+  const version = { version: 1 }
+  for (const [method, path, body] of [
+    ['GET', ''],
+    ...['draft', 'diff', 'grants', 'board', 'performance', 'export.csv'].map(
+      (part) => ['GET', `/${part}`] as const
+    ),
+    ['PUT', '/draft', { ...version, definition: { schemaVersion: 2, steps: [] } }],
+    ['POST', '/dry-run', { data: {} }],
+    ['POST', '/check', { definition: {} }],
+    ['POST', '/publish', version],
+  ] as const) {
+    const ask = (slug: string) => forms.send(method, `/flows/${slug}${path}`, body)
+    await same(`${method} ${path}`, ask, flows)
+  }
+  await same('new form', (slug) => forms.send('POST', '/flows', { slug }), flows)
+  for (const list of ['/instances?flow=', '/reports/overview?flow=', '/search?q=']) {
+    await same(list, (slug) => forms.send('GET', `${list}${slug}`), flows)
+  }
+  const begin = { instanceId: randomUUID(), values: {} }
+  await same('start', (flow) => forms.post('instance.started@1', { flow, ...begin }), flows)
+  const reads = await makeKey(james, may)
+  for (const part of [
+    '',
+    '/pdf',
+    '/timeline',
+    '/comments',
+    '/readers',
+    '/mail',
+    '/calls',
+    '/files',
+  ]) {
+    await same(part, (name) => reads.send('GET', `/instances/${name}${part}`), pairs)
+  }
+  for (const [type, payload] of [
+    ['draft.edited@1', { values: { summary: 'x' } }],
+    ['instance.submitted@1', version],
+    ['comment.added@1', { text: 'x', audience: 'deciders' }],
+    ['task.prepared@1', { ...version, outcome: 'approve', because: [{ text: 'x' }] }],
+    ['step.completed@1', { ...version, outcome: 'approve' }],
+  ] as const) {
+    const key = await makeKey(james, may)
+    await same(type, (instanceId) => key.post(type, { instanceId, ...payload }), pairs)
+  }
+  expect(differ).toEqual([])
+})
+
+test('AG-4 I16 a preparation shows in no read of the requester or of a list', async () => {
+  const id = await start(FORM, { summary: 'Unmoved', note: 'n' })
+  const agent = await makeKey(james, ['prepare'])
+  const paths = [
+    ...['', '/timeline', '/comments', '/mail', '/readers'].map((part) => `/instances/${id}${part}`),
+    ...['/inbox?tab=started', '/notifications', '/notifications/count', '/session'],
+    ...['/inbox/requests?tab=started', `/instances?flow=${FORM}`, `/flows/${FORM}/board`],
+  ]
+  // The position of the log moves with every event, and says of none what it was.
+  const all = async (who: DemoPerson) =>
+    Promise.all(paths.map(async (path) => (await who.read(path)).text())).then((texts) =>
+      texts.map((text) => text.replace(/"seq":\d+\}$/, ''))
+    )
+  const [hers, his] = [await all(monica), await all(james)]
+  const words = 'What only the deciders read'
+  expect(await propose(agent, id, { comment: words })).toMatchObject({ status: 201 })
+  expect(await all(monica)).toEqual(hers)
+  // James reads it on the request, and his lists and counts stay as they were.
+  const now = await all(james)
+  expect(now.filter((text, at) => text !== his[at])).toHaveLength(2)
+  expect(now.slice(0, 2).every((text) => text.includes(words))).toBe(true)
+  // The person that it is for is gone from the task, so nothing new can be prepared.
+  const { version } = await james.get<InstanceView>(`/instances/${id}`)
+  await done(
+    eric.post('config.grant.changed@1', {
+      change: 'added',
+      principal: eric.id,
+      scopes: ['task.reassign'],
+      resource: `flow:${FORM}`,
+    })
+  )
+  const move = { instanceId: id, version, to: eric.id, reason: 'away' }
+  await done(eric.post('task.reassigned@1', move))
+  expect(await propose(agent, id)).toMatchObject({ status: 409 })
+})
+
+test('AG-6 the endpoint of the assistants takes one message, of a key, from its own origin', async () => {
+  const { key } = await makeKey(james, ['read'])
+  const list = { jsonrpc: '2.0', id: 1, method: 'tools/list' }
+  const send = (body: unknown, over: Record<string, string> = {}) =>
+    read(
+      fetch(`${demo.origin}/mcp`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${key}`,
+          'content-type': 'application/json',
+          'mcp-protocol-version': '2025-11-25',
+          connection: 'close',
+          ...over,
+        },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      })
+    )
+  expect(await send(list)).toMatchObject({ status: 200, body: { id: 1 } })
+  expect((await send(list, { origin: demo.origin })).status).toBe(200)
+  for (const origin of ['null', 'https://evil.example', `${demo.origin}.evil.example`]) {
+    expect((await send(list, { origin })).status, origin).toBe(403)
+  }
+  expect((await send(list, { authorization: '', cookie: james.cookie })).status).toBe(401)
+  expect((await send(list, { authorization: 'Bearer x', cookie: james.cookie })).status).toBe(401)
+  for (const body of [[list, list], [], null, '{', { ...list, id: null }]) {
+    expect((await send(body)).status, JSON.stringify(body)).toBe(400)
+  }
+  const nested = `${'['.repeat(100_000)}${']'.repeat(100_000)}`
+  expect((await send(`{"jsonrpc":"2.0","id":1,"method":"ping","params":${nested}}`)).status).toBe(
+    400
+  )
+  expect((await send({ ...list, params: { x: 'y'.repeat(1024 * 1024) } })).status).toBe(413)
+  expect(await send(list)).toMatchObject({ status: 200 })
 })
