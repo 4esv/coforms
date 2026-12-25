@@ -14,6 +14,7 @@ import {
   answersSchema,
   type Field,
   fieldRefusal,
+  inPlaceSchema,
   instancePath,
   linkOf,
   missingSchema,
@@ -271,6 +272,7 @@ export const rowSchema = (more: Readonly<Record<string, JsonObject>> = {}): Json
     {
       step: text('The open step, as people call it.'),
       waitsFor: waitsSchema,
+      inPlaceOf: inPlaceSchema,
       sent: text('When it was first sent.'),
       result: text('How it ended, when an outcome ended it.'),
     }
@@ -287,6 +289,7 @@ export function rowTold(api: Api, row: Row, answers = false): JsonObject {
     startedBy: line(row.starter.displayName),
     ...(row.currentStep === undefined ? {} : { step: openStep(row) }),
     ...(waits === undefined ? {} : { waitsFor: waits }),
+    ...(row.standsFor === undefined ? {} : { inPlaceOf: line(row.standsFor.displayName) }),
     ...(row.submittedAt === undefined ? {} : { sent: moment(row.submittedAt) }),
     ...(row.result === undefined ? {} : { result: row.result }),
     writtenByPeople: {
@@ -425,6 +428,8 @@ type Entry = {
   readonly at: number
   readonly actor?: string
   readonly agent?: { readonly name: string }
+  readonly standsFor?: string
+  readonly prepared?: { readonly agent?: { readonly name: string }; readonly changed: boolean }
   readonly type: string
   readonly stepLabel?: string
   readonly step?: string
@@ -525,7 +530,10 @@ export const readRequest: Tool = {
             due: text('When it is due.'),
             decisions: list(
               'What each person decided, on a step that asks several.',
-              shape({ by: text('The person.'), outcome: text('What they chose.') })
+              shape(
+                { by: text('The person.'), outcome: text('What they chose.') },
+                { inPlaceOf: text('Whose decision it is, when somebody stood in for them.') }
+              )
             ),
             waitsForDecisionOf: list('Who has not decided yet.', { type: 'string' }),
           }
@@ -569,13 +577,17 @@ export const readRequest: Tool = {
           ),
           prepared: list(
             'What agents prepared for the open step. It decides nothing.',
-            shape({
-              agent: text('The agent.'),
-              outcome: text('What it proposes.'),
-              comment: text('The words that it proposes.'),
-              reasons: list('Its reasons, or the answers that it names.', { type: 'string' }),
-              outdated: flag('Whether an answer changed since.'),
-            })
+            shape(
+              {
+                agent: text('The agent.'),
+                for: text('The person who can use it.'),
+                outcome: text('What it proposes.'),
+                comment: text('The words that it proposes.'),
+                reasons: list('Its reasons, or the answers that it names.', { type: 'string' }),
+                outdated: flag('Whether an answer changed since.'),
+              },
+              { inPlaceOf: text('Whose decision it is for, when that person stands in for them.') }
+            )
           ),
         }
       ),
@@ -584,6 +596,7 @@ export const readRequest: Tool = {
       result: text('How it ended, when an outcome ended it.'),
       step: text('The open step, as people call it.'),
       waitsFor: waitsSchema,
+      inPlaceOf: inPlaceSchema,
       sent: text('When it was first sent.'),
       signatures: list(
         'Who signed, checked now.',
@@ -601,6 +614,9 @@ export const readRequest: Tool = {
           { at: text('When.'), by: text('Who, or CoForms itself.'), did: text('What.') },
           {
             through: text('The agent that did it for that person.'),
+            inPlaceOf: text('The person who was away and for whom it was done.'),
+            preparedBy: text('The agent that had prepared the decision.'),
+            changedByPerson: flag('Whether the person decided something else than it prepared.'),
             step: text('The step.'),
             undone: flag('Whether somebody undid it later.'),
           }
@@ -615,7 +631,8 @@ export const readRequest: Tool = {
     const view = await viewOf(api, request)
     const path = instancePath(view.instanceId)
     const all = onlyAnswers === undefined
-    const [row, readers, talk, entries] = await Promise.all([
+    const [{ principal }, row, readers, talk, entries] = await Promise.all([
+      api.whoAmI(),
       rowOf(api, view),
       api.get<readonly { readonly id: string; readonly displayName: string }[]>(`${path}/readers`),
       all
@@ -630,6 +647,7 @@ export const readRequest: Tool = {
       ...Object.fromEntries(readers.map((person) => [person.id, person.displayName])),
       ...talk.names,
       ...view.names,
+      [principal.id]: principal.displayName,
       ...(row === undefined ? {} : { [row.starter.id]: row.starter.displayName }),
     }
     const by = (id: string | undefined): string =>
@@ -651,12 +669,12 @@ export const readRequest: Tool = {
       label: view.outcomeLabels?.[outcome] ?? humanize(outcome),
       commentRequired: needsComment(view, outcome),
     }))
-    const prepared = (view.prepared ?? []).map((one) => preparedTold(one))
+    const prepared = (view.prepared ?? []).map((one) => preparedTold(one, by))
     return {
       say: sentences(
         row === undefined ? `${view.number}.` : standing(row, api.ground.clock()),
         choices.length > 0 &&
-          'The person of this key may decide on it. You cannot; prepare_decision puts a proposal in front of them.',
+          `The person of this key may decide on it${view.standsFor === undefined ? '' : ` in the place of ${by(view.standsFor)}, who is away`}. You cannot; prepare_decision puts a proposal in front of them.`,
         missing.length > 0 && `It still needs ${missingWords(missing)}.`,
         unknown !== undefined &&
           unknown.length > 0 &&
@@ -672,6 +690,7 @@ export const readRequest: Tool = {
         ...(view.status.result === undefined ? {} : { result: view.status.result }),
         ...(row === undefined || waits === undefined ? {} : { step: openStep(row) }),
         ...(waits === undefined ? {} : { waitsFor: waits }),
+        ...(view.standsFor === undefined ? {} : { inPlaceOf: by(view.standsFor) }),
         ...(row?.submittedAt === undefined ? {} : { sent: moment(row.submittedAt) }),
         path: view.tracker.map((step) => ({
           step: step.key,
@@ -691,6 +710,7 @@ export const readRequest: Tool = {
                 decisions: step.decisions.map((one) => ({
                   by: by(one.actor),
                   outcome: one.outcome,
+                  ...(one.standsFor === undefined ? {} : { inPlaceOf: by(one.standsFor) }),
                 })),
               }),
           ...(step.pending === undefined ? {} : { waitsForDecisionOf: step.pending.map(by) }),
@@ -714,6 +734,13 @@ export const readRequest: Tool = {
                 by: by(entry.actor),
                 did: didWords(entry),
                 ...(entry.agent === undefined ? {} : { through: line(entry.agent.name) }),
+                ...(entry.standsFor === undefined ? {} : { inPlaceOf: by(entry.standsFor) }),
+                ...(entry.prepared?.agent === undefined
+                  ? {}
+                  : {
+                      preparedBy: line(entry.prepared.agent.name),
+                      changedByPerson: entry.prepared.changed,
+                    }),
                 ...(entry.step === undefined
                   ? {}
                   : { step: entry.stepLabel ?? humanize(entry.step) }),
@@ -746,8 +773,10 @@ export const readRequest: Tool = {
 }
 
 /** What an agent wrote may repeat what people wrote, so it stands with their words. */
-const preparedTold = (one: Prepared): JsonObject => ({
+const preparedTold = (one: Prepared, by: (id: string) => string): JsonObject => ({
   agent: line(one.agent.name),
+  for: by(one.forPerson),
+  ...(one.standsFor === undefined ? {} : { inPlaceOf: by(one.standsFor) }),
   outcome: one.outcome,
   comment: one.comment ?? '',
   reasons: one.because.map((reason) => reason.text ?? `the answer ${reason.field}`),

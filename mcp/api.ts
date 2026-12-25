@@ -51,6 +51,8 @@ export type Session = {
   readonly principal: { readonly id: string; readonly displayName: string; readonly email?: string }
   readonly organization?: string
   readonly inbox?: number
+  /** The absences that run now in which the person stands in (AS-8). */
+  readonly standsInFor?: readonly { readonly person: { readonly displayName: string } }[]
   readonly agent?: {
     readonly id: string
     readonly name: string

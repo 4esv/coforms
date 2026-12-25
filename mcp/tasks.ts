@@ -1,12 +1,13 @@
 // AG-3, AG-4, AG-6, VT-1: the tools about the person and their work. The last
 // one prepares a decision. None of them decides, and the engine would refuse it.
 
-import { humanize, listed } from '../engine/wording.js'
+import { and, humanize, listed } from '../engine/wording.js'
 import { Refusal, sameChange } from './api.js'
 import type { JsonObject } from './protocol.js'
 import {
   answersFor,
   fieldRefusal,
+  inPlaceSchema,
   linkOf,
   type Row,
   requestArgument,
@@ -33,6 +34,7 @@ const NEVER = [
   'publish a form',
   'change who may do what',
   'take, assign or give back a task',
+  'say that somebody is away or who stands in for them',
   'withdraw, cancel or undo anything',
 ]
 
@@ -58,6 +60,9 @@ export const whoami: Tool = {
     },
     {
       organization: text('The organization of this installation.'),
+      standsInFor: list('Who is away now and has the person of the key as their stand-in.', {
+        type: 'string',
+      }),
       key: shape(
         {
           name: text('What people read beside the name of the person.'),
@@ -71,13 +76,16 @@ export const whoami: Tool = {
     }
   ),
   run: async (_: JsonObject, api) => {
-    const { principal, organization, agent, inbox = 0 } = await api.whoAmI()
+    const { principal, organization, agent, inbox = 0, standsInFor = [] } = await api.whoAmI()
+    const away = [...new Set(standsInFor.map(({ person }) => line(person.displayName)))]
     const may = agent?.may ?? Object.keys(CAN)
     const can = may.map((permission) => CAN[permission] ?? permission)
     const everywhere = agent === undefined || agent.flows.includes('*')
     return {
       say: sentences(
         `You act for ${line(principal.displayName)}${organization ? ` at ${line(organization)}` : ''}.`,
+        away.length > 0 &&
+          `They stand in for ${and(away)}, who ${away.length === 1 ? 'is' : 'are'} away.`,
         `You can ${can.join('; ')}.`,
         !everywhere && `Only on ${plural(agent.flows.length, 'form')}: ${agent.flows.join(', ')}.`,
         `You can never ${NEVER.join('; ')}. A person does that on the page.`,
@@ -93,6 +101,7 @@ export const whoami: Tool = {
         waitingForThePerson: inbox,
         link: api.link('/inbox'),
         ...(organization ? { organization } : {}),
+        ...(away.length === 0 ? {} : { standsInFor: away }),
         ...(agent === undefined
           ? {}
           : {
@@ -118,7 +127,7 @@ export const myTasks: Tool = {
   name: 'my_tasks',
   title: 'The tasks of the person',
   description:
-    'Lists what waits for the person of this key, the nearest due time first: tasks that they may decide on and requests of theirs that came back. Use it for "what do I have to do". Read a request with read_request before you say anything about it.',
+    'Lists what waits for the person of this key, the nearest due time first: tasks that they may decide on, also in the place of somebody who is away (inPlaceOf), and requests of theirs that came back. Use it for "what do I have to do". Read a request with read_request before you say anything about it.',
   needs: 'read',
   annotations: READS,
   inputSchema: shape(
@@ -232,13 +241,16 @@ export const prepareDecision: Tool = {
       requestKey: requestKeyArgument,
     }
   ),
-  outputSchema: shape({
-    request: text('The number of the request.'),
-    outcome: text('What you proposed.'),
-    preparedFor: text('The person who decides.'),
-    decided: flag('Always false.'),
-    link: text('The page where the person decides.'),
-  }),
+  outputSchema: shape(
+    {
+      request: text('The number of the request.'),
+      outcome: text('What you proposed.'),
+      preparedFor: text('The person who decides.'),
+      decided: flag('Always false.'),
+      link: text('The page where the person decides.'),
+    },
+    { inPlaceOf: inPlaceSchema }
+  ),
   run: async (
     {
       request,
@@ -308,12 +320,15 @@ export const prepareDecision: Tool = {
     }
     const { principal } = await api.whoAmI()
     const name = line(principal.displayName)
+    const { standsFor } = view
+    const away = standsFor === undefined ? undefined : line(view.names?.[standsFor] ?? 'somebody')
     return {
-      say: `The proposal ${quoted(view.outcomeLabels?.[outcome] ?? humanize(outcome))} on ${view.number} is in front of ${name}. Nothing is decided: ${name} reads it on the page and decides.`,
+      say: `The proposal ${quoted(view.outcomeLabels?.[outcome] ?? humanize(outcome))} on ${view.number} is in front of ${name}. Nothing is decided: ${name} reads it on the page and decides${away === undefined ? '' : ` for ${away}, who is away`}.`,
       data: {
         request: view.number,
         outcome,
         preparedFor: name,
+        ...(away === undefined ? {} : { inPlaceOf: away }),
         decided: false,
         link: linkOf(api, {
           id: view.instanceId,

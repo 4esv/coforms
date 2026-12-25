@@ -18,7 +18,15 @@ export const requestKeyArgument = text(
   { minLength: 1, maxLength: 200 }
 )
 
-type PersonRef = { readonly id: string; readonly displayName: string }
+type PersonRef = {
+  readonly id: string
+  readonly displayName: string
+  /** While they are away: the last day, and who stands in (AS-8). */
+  readonly away?: {
+    readonly until: string
+    readonly standIn: { readonly displayName: string }
+  }
+}
 
 /**
  * A person in a sentence. A form can route to whoever its starter names, and the
@@ -42,6 +50,8 @@ export type Row = {
   readonly currentStep?: string
   readonly steps: readonly { readonly key: string; readonly label?: string }[]
   readonly holder?: PersonRef
+  /** The person who is away and in whose place the reader has it (AS-8). */
+  readonly standsFor?: PersonRef
   readonly assignees: readonly PersonRef[]
   readonly assigneeCount: number
   readonly unroutable: boolean
@@ -96,7 +106,11 @@ export type View = {
     readonly lastActivityAt?: number
     readonly dueAt?: number
     readonly required?: number
-    readonly decisions?: readonly { readonly actor: string; readonly outcome: string }[]
+    readonly decisions?: readonly {
+      readonly actor: string
+      readonly outcome: string
+      readonly standsFor?: string
+    }[]
     readonly pending?: readonly string[]
   }[]
   readonly visible: readonly string[]
@@ -117,6 +131,8 @@ export type View = {
     Record<string, { readonly to?: string; readonly end?: string; readonly comment?: string }>
   >
   readonly previousSteps: readonly string[]
+  /** The person who is away and in whose place the reader would decide (AS-8). */
+  readonly standsFor?: string
   readonly withdrawal?: string
   readonly closeReason?: string
   readonly prepared?: readonly Prepared[]
@@ -127,6 +143,7 @@ export type Prepared = {
   readonly id: string
   readonly agent: { readonly name: string }
   readonly forPerson: string
+  readonly standsFor?: string
   readonly outcome: string
   readonly comment?: string
   readonly values?: JsonObject
@@ -183,6 +200,14 @@ export const waitsSchema = shape(
     heldBy: text('The person who took the task.'),
     since: text('Since when it waits at this step.'),
     due: text('When it is due.'),
+    away: list(
+      'Who of them is away, until when, and who acts in their place.',
+      shape({
+        person: text('Who is away.'),
+        until: text('Their last day away.'),
+        standIn: text('Who stands in for them.'),
+      })
+    ),
   },
   'Who the open step waits for; absent when no step is open.'
 )
@@ -193,6 +218,17 @@ const OPEN: ReadonlySet<string> = new Set(['waiting', 'in-progress'])
 export function waitsFor(row: Row): JsonObject | undefined {
   if (!OPEN.has(row.state)) return undefined
   const names = row.assignees.map((person) => line(personName(person)))
+  const away = (row.holder === undefined ? row.assignees : [row.holder]).flatMap((person) =>
+    person.away === undefined
+      ? []
+      : [
+          {
+            person: line(personName(person)),
+            until: person.away.until,
+            standIn: line(person.away.standIn.displayName),
+          },
+        ]
+  )
   return {
     people: names,
     nobody: row.unroutable,
@@ -201,8 +237,14 @@ export function waitsFor(row: Row): JsonObject | undefined {
     ...(row.holder === undefined ? {} : { heldBy: line(personName(row.holder)) }),
     ...(row.stepSince === undefined ? {} : { since: moment(row.stepSince) }),
     ...(row.dueAt === undefined ? {} : { due: moment(row.dueAt) }),
+    ...(away.length === 0 ? {} : { away }),
   }
 }
+
+/** The person who is away and in whose place the person of the key would decide (AS-8). */
+export const inPlaceSchema = text(
+  'The person who is away and whose decision it is. The person of the key stands in for them, and the record names both.'
+)
 
 /** What people call the open step of a row. */
 export function openStep(row: Row): string | undefined {
