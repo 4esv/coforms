@@ -108,6 +108,7 @@ The guide is in [`docs/`](docs/index.md) and on [4esv.github.io/coforms](https:/
 | build a form | [Build a form](docs/builder.md) |
 | connect another system | [Connections](docs/connectors.md) |
 | keep a form in a repository | [A flow as a file](docs/flow-files.md), [Test a flow](docs/test-a-flow.md) |
+| let an AI assistant work with it | [Use an AI assistant](docs/mcp.md) |
 | use it from a program or a shell | [API](docs/api.md), [CLI](docs/cli.md) |
 | run it | [Deployment](docs/deployment.md), [Operations](docs/operations.md), [Security](docs/security.md) |
 | change it | [Contributing](CONTRIBUTING.md), [scope](MVP.md), [decisions](docs/adr/) |

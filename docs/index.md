@@ -32,6 +32,7 @@ An administrator builds a form in the browser. A developer can edit the same for
 | keep a flow in a repository | [A flow as a file](flow-files.md) |
 | show in a pull request that a change keeps the route | [Test a flow](test-a-flow.md) |
 | start or read requests from a program | [API](api.md) |
+| let an AI assistant fill in, look up and prepare | [Use an AI assistant](mcp.md) |
 | tell another system that a step is done, or fill a field from one | [Connections](connectors.md) |
 | run it for real | [Deployment](deployment.md) |
 

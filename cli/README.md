@@ -1,6 +1,6 @@
 # CLI
 
-The `coforms` command (MVP.md 9.1, DX-3). Command groups: `login`, `flow`, `grant`, `instance`, `task`, `agent`, `undo`, `log`. Each command accepts `--json`. Command names, flags, exit codes and `--json` output are a public surface.
+The `coforms` command (MVP.md 9.1, DX-3). Command groups: `login`, `flow`, `grant`, `instance`, `task`, `agent`, `undo`, `log`. `coforms mcp` gives an AI assistant the tools of a server ([docs/mcp.md](../docs/mcp.md)). Each command accepts `--json`. Command names, flags, exit codes and `--json` output are a public surface.
 
 The CLI uses only the public HTTP API (I12), through the client generated from `api/openapi.yaml` (DX-4). It holds no state transition and no authorization: it reads what it needs from the server, posts one client intent (ADR 0010) and reports what the engine answered. The exit code is 0 on success and 1 on a refusal or a bad command line; with `--json` a refusal is `{ "ok": false, "error": "<reason>" }`.
 

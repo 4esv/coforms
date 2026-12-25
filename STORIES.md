@@ -115,7 +115,7 @@ This table records where each story was done. Update it in the same pull request
 | S16 | #53 | stories/S16-undo/scenario.test.ts, stories/S16-undo/operators.test.ts, stories/S16-undo/gui.test.ts | 5bf4a30 ec6ab98 9b79685 7ebabdc 0abfea9 | #269 | db9c85b 7fb6eb8 | Done |
 | S17 | #293 | stories/S17-committee-sign-off/scenario.test.ts, stories/S17-committee-sign-off/operators.test.ts, tools/group-completion.test.ts, integration/group-completion.test.ts | 4c005dc 2c27ac1 | #290, #294 | 22d6166 7ca9029 | Interface in progress |
 | S18 | none | stories/S18-reject-request/scenario.test.ts, stories/S18-reject-request/operators.test.ts, tools/outcome-transitions.test.ts, integration/outcomes.test.ts | 2bc0e0a c0a53b5 | #290 | 5135563 089b169 c2b7eb0 | Interface in progress |
-| S19 | #315 | stories/S19-agent-prepares/scenario.test.ts, stories/S19-agent-prepares/operators.test.ts, tools/agents.test.ts, tools/agent-table.test.ts, integration/agents.test.ts | cfa26d4 ad593aa 7676c81 1791e0b 4dd5dc4 | #315 | 98acf82 | Interface in progress |
+| S19 | #315, #316 | stories/S19-agent-prepares/scenario.test.ts, stories/S19-agent-prepares/operators.test.ts, tools/agents.test.ts, tools/agent-table.test.ts, integration/agents.test.ts, integration/mcp.test.ts | cfa26d4 ad593aa 7676c81 1791e0b 4dd5dc4 | #315 | 98acf82 | Interface in progress |
 | S20 | | | | | | Not started |
 | S21 | | | | | | Not started |
 
@@ -136,6 +136,7 @@ Some requirements of MVP.md that no story cites have their evidence here.
 | VT-9 | none | tools/performance.test.ts, tools/export.test.ts, interface/app/performance.test.ts, integration/performance.test.ts | Done |
 | DX-5 | none | tools/authoring.test.ts, cli/flowtest.test.ts | Done |
 | DX-6 | none | tools/flow-cases.test.ts, cli/flowtest.test.ts | Done |
+| AG-6 | #316 | mcp/protocol.test.ts, mcp/stdio.test.ts, mcp/schema.test.ts, mcp/tool.test.ts, mcp/guide.test.ts, server/mcp.test.ts, server/check.test.ts, tools/check.test.ts, integration/mcp.test.ts | Done |
 
 ## Cast
 

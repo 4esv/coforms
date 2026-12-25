@@ -44,6 +44,7 @@ const PARTS = [
       ['group-decisions.md', 'group-decisions/', 'Group decisions'],
       ['board.md', 'board/', 'Lists and reports'],
       ['agents.md', 'agents/', 'Agents'],
+      ['mcp.md', 'mcp/', 'Use an AI assistant'],
       ['realtime-offline.md', 'realtime-offline/', 'Realtime and offline'],
     ],
   ],
