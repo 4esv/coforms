@@ -266,6 +266,7 @@ export default defineFlow({
       fields: ['reason', 'note'],
       editable: ['note'],
       outcomes: ['approve', 'reject', 'send_back'],
+      transitions: { reject: { end: 'rejected', comment: 'required' } },
     },
   ],
 })
