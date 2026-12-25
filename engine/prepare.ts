@@ -238,14 +238,12 @@ export function preparedUse(
   const signs = signatureKeys(context.definition)
   const before = instance.values ?? {}
   const answers = [...new Set([...Object.keys(values), ...Object.keys(decided.values ?? {})])]
+  // A null empties an answer, and a key that is left out keeps it.
+  const after = (given: Values, key: string) =>
+    answer((Object.hasOwn(given, key) ? given : before)[key])
   const sameAnswers = answers
     .filter((key) => !signs.has(key))
-    .every((key) =>
-      isDeepStrictEqual(
-        answer(decided.values?.[key] ?? before[key]),
-        answer(values[key] ?? before[key])
-      )
-    )
+    .every((key) => isDeepStrictEqual(after(decided.values ?? {}, key), after(values, key)))
   const same =
     decided.outcome === outcome && (decided.comment?.trim() ?? '') === comment && sameAnswers
   return { id, changed: !same }

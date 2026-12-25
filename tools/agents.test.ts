@@ -439,6 +439,30 @@ test('#315 AG-4 the decision records what was prepared and whether the person ch
   expect(timeline(decided.log).at(-1)).not.toHaveProperty('via')
 })
 
+test('#315 AG-4 to empty an answer is a change, whoever of the two did it', () => {
+  const held = seedClaimed(waiting, LEE)
+  const change = { instanceId: INSTANCE_ID, values: { term: 'Spring' } }
+  const filled = apply(
+    { id: 'term', type: 'draft.edited@1', at: 5, actor: SAM, payload: change },
+    held
+  )
+  const changed = (proposed: object, decided: object) => {
+    const version = instanceOf(filled.log, INSTANCE_ID)?.version
+    const agent = {}
+    const intent = { version, outcome: 'approve', because, ...proposed }
+    const state = landed(filled, post(filled, 'task.prepared@1', intent, { agent }))
+    const id = state.log.at(-1)?.operationId
+    const decision = { version, outcome: 'approve', values: {}, prepared: { id }, ...decided }
+    const result = post(state, 'step.completed@1', decision)
+    if (!('operation' in result)) throw new Error(result.error)
+    return (result.operation.payload.prepared as { changed: boolean }).changed
+  }
+  expect(changed({}, { values: { term: null } })).toBe(true)
+  expect(changed({ values: { term: null } }, {})).toBe(true)
+  expect(changed({ values: { term: null } }, { values: { term: null } })).toBe(false)
+  expect(changed({}, { values: { term: 'Spring' } })).toBe(false)
+})
+
 /* ---- The contract ------------------------------------------------------------------ */
 
 test('#315 the payloads have the published shape', () => {
