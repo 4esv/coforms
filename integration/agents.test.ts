@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { afterAll, beforeAll, expect, test } from 'vitest'
@@ -32,6 +34,7 @@ let monica: DemoPerson
 let james: DemoPerson
 let eric: DemoPerson
 
+const REPO = join(import.meta.dirname, '..')
 const FORM = 'agent-open'
 const OTHER = 'agent-closed'
 const WORDS = ['zebrasubject', 'quaggaanswer', 'okapicomment', 'narwhalfile', OTHER, 'Closed form']
@@ -464,6 +467,86 @@ test('AG-2 AG-3 the agent fills and submits a request of its person, and never o
   expect(bell).toContain(agent.agent.name)
 })
 
+test('S19 DX-3 the commands of the story: make a key, prepare, be refused, decide, end it', async () => {
+  const id = await start(FORM, 'By the command line', 2)
+  const directory = mkdtempSync(join(tmpdir(), 'coforms-agents-cli-'))
+  const run = (args: readonly string[], key?: string) => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', join(REPO, 'cli', 'main.ts'), ...args],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          COFORMS_SERVER: demo.origin,
+          COFORMS_CREDENTIALS: join(directory, 'credentials.json'),
+          ...(key === undefined ? {} : { COFORMS_AGENT_KEY: key }),
+        },
+      }
+    )
+    return { status, text: stdout + stderr }
+  }
+  const good = (args: readonly string[], key?: string) => {
+    const result = run(args, key)
+    expect(result.status, result.text).toBe(0)
+    return result.text
+  }
+  try {
+    good(['login', '--as', 'James Caldwell'])
+    const name = 'Command helper'
+    const permissions = ['--may', 'read,prepare', '--flow', FORM, '--days', '30']
+    const made = good(['agent', 'add', name, ...permissions])
+    expect(made).toContain(`it may read and prepare on ${FORM} until`)
+    const key = /cfa_\S+/.exec(made)?.[0]
+    good(
+      [
+        ...['task', 'prepare', id, '--outcome', 'approve', '--set', 'note=checked'],
+        ...['--comment', 'Within the limit', '--because', 'credits', '--because', 'It is small'],
+      ],
+      key
+    )
+    const refused = run(['task', 'complete', id, '--outcome', 'approve'], key)
+    expect(refused.status).toBe(1)
+    expect(refused.text).toContain('a person has to do this')
+    expect(refused.text).toContain('may read and prepare')
+    const shown = good(['task', 'show', id])
+    expect(shown).toContain(`prepared by ${name} for ${james.id}, not decided: approve`)
+    expect(shown).toContain('because of Credits')
+    expect(shown).toContain('because "It is small"')
+    good(['task', 'claim', id])
+    good(['task', 'complete', id, '--outcome', 'approve', '--use-prepared'])
+    const entries = await james.get<TimelineEntry[]>(`/instances/${id}/timeline`)
+    expect(entries.find(({ type }) => type === 'step.completed@1')).toMatchObject({
+      actor: james.id,
+      comment: 'Within the limit',
+      prepared: { changed: false, agent: { name } },
+    })
+    const history = good(['instance', 'timeline', id])
+    expect(history).toContain(`, through ${name}  task.prepared@1`)
+    expect(history).toContain(`Prepared by ${name}`)
+    const listed = JSON.parse(good(['agent', 'list', '--json'])) as { agents: Agent[] }
+    expect(listed.agents.find((agent) => agent.name === name)?.lastUsedAt).toBeGreaterThan(0)
+    expect(good(['agent', 'activity', name])).toContain('REQ-')
+    expect(good(['agent', 'end', name])).toContain('no longer works')
+    expect(run(['task', 'show', id], key).text).toContain('401')
+
+    // A person sets aside what they do not want, and only their own.
+    const other = await start(FORM, 'To set aside', 2)
+    const again = /cfa_\S+/.exec(good(['agent', 'add', name, ...permissions]))?.[0]
+    good(['task', 'prepare', other, '--outcome', 'reject', '--because', 'credits'], again)
+    good(['task', 'set-aside', other, '--agent', name])
+    expect(good(['task', 'show', other])).not.toContain('prepared by')
+    expect(run(['task', 'set-aside', other]).text).toContain('nothing is prepared for you')
+
+    good(['login', '--as', 'Eric Halvorsen'])
+    expect(good(['agent', 'list', '--all'])).toContain('James Caldwell')
+    good(['agent', 'end', name, '--all'])
+    expect(run(['task', 'list'], again).text).toContain('401')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 test('AC-1 a grant that James loses, his agents lose at the same moment', async () => {
   const agent = await makeKey(james, ['prepare'])
   const id = await start(FORM, 'Lost grant', 1)
@@ -574,7 +657,7 @@ test('I4 AG-2 a rebuild of the projections keeps the agents and their keys', asy
     process.execPath,
     [
       '--experimental-strip-types',
-      join(import.meta.dirname, '..', 'cli', 'main.ts'),
+      join(REPO, 'cli', 'main.ts'),
       'admin',
       'rebuild',
       '--database-url',

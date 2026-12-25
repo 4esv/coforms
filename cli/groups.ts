@@ -10,6 +10,7 @@ import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine
 import { minutesOfDuration } from '../engine/duration.js'
 import { classifyChange } from '../engine/edit.js'
 import { versionDiff } from '../engine/version.js'
+import { preparedBy, through } from '../engine/wording.js'
 import {
   type Conversation,
   createFlow,
@@ -39,6 +40,14 @@ import {
   type Submission,
   type SubmissionFilter,
 } from '../interface/client/client.js'
+import {
+  preparedHere,
+  preparedLines,
+  prepareTask,
+  runAgentGroup,
+  setAside,
+  usePrepared,
+} from './agents.js'
 import { type Args, flag, has, optionalFlag, report, required } from './args.js'
 import { download, filesText, withUploads } from './files.js'
 import { FLOW_SUFFIX, readFlowFile, slugOfFile } from './flowfile.js'
@@ -90,8 +99,8 @@ const USAGE = {
   taskShow: 'task show <id>',
   taskClaim: 'task claim <id>',
   taskComplete:
-    'task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]',
-  taskDecide: 'task decide <id> --outcome <outcome> [--comment <text>]',
+    'task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>] [--use-prepared]',
+  taskDecide: 'task decide <id> --outcome <outcome> [--comment <text>] [--use-prepared]',
   taskTakeover: 'task takeover <id> --reason <text>',
   taskRelease: 'task release <id> [--reason <text>]',
   taskReassign: 'task reassign <id> --to <principal> --reason <text> [--from <principal>]',
@@ -110,6 +119,17 @@ const USAGE = {
   flowExport:
     'flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]',
 } as const
+
+/** The `agent` group (S19): the keys of a person's agents. */
+export async function runAgents(
+  action: string | undefined,
+  name: string | undefined,
+  args: Args,
+  json: boolean,
+  env: NodeJS.ProcessEnv
+): Promise<number> {
+  return runAgentGroup(action, name, args, json, requireServer(args, env), env)
+}
 
 /** The server of a command that needs one, or the message that says how to sign in. */
 function requireServer(args: Args, env: NodeJS.ProcessEnv): string {
@@ -344,6 +364,7 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
           : `changed after signing${changed === '' ? '' : `: ${changed}`})`)
     )
   }
+  lines.push(...preparedLines(view))
   return lines.join('\n')
 }
 
@@ -406,7 +427,7 @@ function conversationText({ comments, names }: Conversation): string {
   const lineOf = (comment: Conversation['comments'][number]): string => {
     const about = comment.about?.field ?? comment.about?.step
     return [
-      `${comment.replyTo === undefined ? '' : '  '}${names[comment.actor] ?? comment.actor}`,
+      `${comment.replyTo === undefined ? '' : '  '}${through(names[comment.actor] ?? comment.actor, comment.agent?.name)}`,
       `${new Date(comment.at).toISOString()}  ${comment.id}`,
       ...(about === undefined ? [] : [`about ${about}`]),
       ...(comment.audience === 'deciders' ? ['only the people who decide'] : []),
@@ -489,14 +510,17 @@ export async function runInstanceGroup(
       entries
         .map(
           (entry) =>
-            `${entry.seq}  ${new Date(entry.at).toISOString()}  ${entry.actor ?? 'system'}  ${entry.type}` +
+            `${entry.seq}  ${new Date(entry.at).toISOString()}  ${through(entry.actor ?? 'system', entry.agent?.name)}  ${entry.type}` +
             (entry.step === undefined ? '' : `  ${entry.step}`) +
             (entry.outcome === undefined ? '' : `  ${entry.outcome}`) +
             (entry.receivedAt === undefined
               ? ''
               : `  received ${new Date(entry.receivedAt).toISOString()}`) +
             (entry.result === undefined ? '' : `  ended as ${entry.result}`) +
-            (entry.comment === undefined ? '' : `  "${entry.comment}"`)
+            (entry.comment === undefined ? '' : `  "${entry.comment}"`) +
+            (entry.prepared?.agent === undefined
+              ? ''
+              : `  ${preparedBy(entry.prepared.agent.name, entry.prepared.changed, entry.actor ?? 'system')}`)
         )
         .join('\n') || 'no events'
     )
@@ -517,7 +541,7 @@ export async function runInstanceGroup(
   const current = await session(args, env)
   if (action === 'file') {
     const field = required(args.positionals[3], USAGE.instanceFile)
-    const token = current.credential.accessToken
+    const { token } = current
     const { path, file } = await download(
       instanceId,
       field,
@@ -680,22 +704,39 @@ export async function runTaskGroup(
     )
     return 0
   }
+  if (action === 'prepare') {
+    return prepareTask(
+      current,
+      view,
+      await formValues(instanceId, view.fields, args, cwd),
+      args,
+      json
+    )
+  }
+  if (action === 'set-aside') return setAside(current, view, args, json)
+  // What a person types wins over what was prepared for them.
+  const ready = has(args, '--use-prepared') ? usePrepared(current, view) : undefined
+  const comment = optionalFlag(args, '--comment') ?? ready?.comment
+  const prepared = preparedHere(current, view)
   if (action === 'complete') {
     const outcome = flag(args, '--outcome', USAGE.taskComplete)
     const to = optionalFlag(args, '--to')
-    const comment = optionalFlag(args, '--comment')
     if (to !== undefined) {
       // A send back names the step it returns to and carries the note (S11, WF-3).
       const event = await postIntent(current, 'step.sent-back@1', {
         instanceId,
         to,
         ...(comment === undefined ? {} : { comment }),
+        ...prepared,
         version: view.version,
       })
       report(json, { ok: true, event }, `sent ${instanceId} back to ${to}`)
       return 0
     }
-    const values = await formValues(instanceId, view.fields, args, cwd)
+    const values = {
+      ...ready?.values,
+      ...(await formValues(instanceId, view.fields, args, cwd)),
+    }
     const asField = view.editable.includes('comment')
     const event = await postIntent(current, 'step.completed@1', {
       instanceId,
@@ -704,6 +745,7 @@ export async function runTaskGroup(
       // A step may also hold the comment in a field of that name.
       values: comment === undefined || !asField ? values : { ...values, comment },
       ...(comment === undefined ? {} : { comment }),
+      ...prepared,
     })
     report(json, { ok: true, event }, outcomeText(event, instanceId, outcome))
     return 0
@@ -711,12 +753,12 @@ export async function runTaskGroup(
   if (action === 'decide') {
     // One person's decision on a group step (S17, AS-7); nobody claims it first.
     const outcome = flag(args, '--outcome', USAGE.taskDecide)
-    const comment = optionalFlag(args, '--comment')
     const event = await postIntent(current, 'step.decided@1', {
       instanceId,
       version: view.version,
       outcome,
       ...(comment === undefined ? {} : { comment }),
+      ...prepared,
     })
     const closed = event.type === 'step.completed@1' ? ', which completes the step' : ''
     report(json, { ok: true, event }, `decided ${outcome} on ${instanceId}${closed}`)
@@ -799,7 +841,7 @@ export async function runLog(args: Args, json: boolean, env: NodeJS.ProcessEnv):
     log
       .map(
         (event) =>
-          `${event.seq}  ${new Date(event.at).toISOString()}  ${event.actor ?? 'system'}  ${event.type}` +
+          `${event.seq}  ${new Date(event.at).toISOString()}  ${through(event.actor ?? 'system', event.via)}  ${event.type}` +
           (typeof event.payload.instanceId === 'string' ? `  ${event.payload.instanceId}` : '')
       )
       .join('\n') || 'no events'
@@ -1086,7 +1128,7 @@ export async function runRemoteFlow(
       optionalFlag(args, '--state') as SubmissionFilter | undefined
     )
     const response = await fetch(url, {
-      headers: { authorization: `Bearer ${current.credential.accessToken}` },
+      headers: { authorization: `Bearer ${current.token}` },
     })
     if (!response.ok || response.body === null) {
       const body = (await response.json().catch(() => ({}))) as { error?: string }
