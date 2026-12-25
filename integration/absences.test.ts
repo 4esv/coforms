@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { type AddressInfo, createServer } from 'node:net'
@@ -10,6 +9,7 @@ import { loadConfig } from '../server/config.js'
 import { createPool, fireDueAbsences, rebuild } from '../server/db.js'
 import { startWorker } from '../server/worker.js'
 import { type Demo, type DemoPerson, startDemo } from './demo.js'
+import { commandLine } from './server.js'
 
 // Issue #318, S21, AS-8, AS-7, SE-2, SE-5, I2, I3, I4, I5, I8, ADR 0038: a person
 // names a stand-in for a period, through the real server and PostgreSQL. Diane is
@@ -273,25 +273,19 @@ test('S21 AS-8 two absences sent at once for the same days: one lands (I5)', asy
 
 test('S21 DX-3 the command line names a stand-in, shows for whom a task is, and ends it', async () => {
   const open = await start('From the command line')
-  const as = (who: string, args: readonly string[]) => {
+  const as = async (who: string, args: readonly string[]) => {
     const env = {
       ...process.env,
       COFORMS_CREDENTIALS: join(tmpdir(), `coforms-away-${process.pid}-${who.replace(' ', '')}`),
       COFORMS_SERVER: demo.origin,
     }
-    const cli = join(import.meta.dirname, '..', 'cli', 'main.ts')
-    const run = (rest: readonly string[]) =>
-      spawnSync(process.execPath, ['--experimental-strip-types', cli, ...rest], {
-        encoding: 'utf8',
-        env,
-      })
-    expect(run(['login', '--as', who]).status).toBe(0)
-    const done = run(args)
+    expect((await commandLine(['login', '--as', who], env)).status).toBe(0)
+    const done = await commandLine(args, env)
     rmSync(env.COFORMS_CREDENTIALS, { force: true })
-    return { status: done.status, out: done.stdout, error: done.stderr }
+    return done
   }
   const period = ['--from', day(0), '--until', day(1), '--form', SLUG]
-  const set = as('Diane Kaplan', [
+  const set = await as('Diane Kaplan', [
     'away',
     'set',
     ...period,
@@ -299,23 +293,23 @@ test('S21 DX-3 the command line names a stand-in, shows for whom a task is, and 
     'priya natarajan',
     '--json',
   ])
-  expect(set.status, set.out).toBe(0)
+  expect(set.status, set.text).toBe(0)
   expect(JSON.parse(set.out).absence).toMatchObject({ standIn: { id: priya.id }, flows: [SLUG] })
-  expect(as('Diane Kaplan', ['away', 'show']).out).toMatch(
+  expect((await as('Diane Kaplan', ['away', 'show'])).out).toMatch(
     /running {2}Diane Kaplan from \S+ to \S+ {2}Priya Natarajan stands in {2}away-test/
   )
-  const list = as('Priya Natarajan', ['task', 'list', '--available'])
+  const list = await as('Priya Natarajan', ['task', 'list', '--available'])
   expect(list.out).toContain(`${open}  ${SLUG}  review  unopened  for Diane Kaplan`)
-  expect(as('Priya Natarajan', ['task', 'show', open]).out).toContain(
+  expect((await as('Priya Natarajan', ['task', 'show', open])).out).toContain(
     'you stand in for Diane Kaplan'
   )
-  const nobody = as('Diane Kaplan', ['away', 'set', ...period, '--stand-in', 'Nobody Here'])
-  expect(nobody.error).toContain('nobody here is called Nobody Here')
-  const shown = as('Eric Halvorsen', ['away', 'show', '--person', 'Diane Kaplan', '--json'])
+  const nobody = await as('Diane Kaplan', ['away', 'set', ...period, '--stand-in', 'Nobody Here'])
+  expect(nobody.text).toContain('nobody here is called Nobody Here')
+  const shown = await as('Eric Halvorsen', ['away', 'show', '--person', 'Diane Kaplan', '--json'])
   const states = (JSON.parse(shown.out).absences as Absence[]).map(({ state }) => state)
   expect(states.filter((state) => state === 'running')).toHaveLength(1)
-  expect(as('Diane Kaplan', ['away', 'end']).out).toMatch(/^ended: /)
-  expect(as('Priya Natarajan', ['task', 'list']).out).not.toContain(open)
+  expect((await as('Diane Kaplan', ['away', 'end'])).out).toMatch(/^ended: /)
+  expect((await as('Priya Natarajan', ['task', 'list'])).out).not.toContain(open)
   await claimAndApprove(diane, open)
 })
 

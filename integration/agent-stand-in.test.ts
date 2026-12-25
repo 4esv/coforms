@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,12 +14,12 @@ import type { Call } from '../mcp/api.js'
 import { kitOf } from '../mcp/kit.js'
 import { newOperationId } from '../server/ids.js'
 import { type Demo, type DemoPerson, startDemo } from './demo.js'
+import { commandLine } from './server.js'
 
 // Issues #315, #316 and #318, S19, S21, AG-1 to AG-6, AS-8, I8: agents and
 // stand-ins together, on a real server. Diane is away, Priya stands in for her,
 // and each of them has an agent.
 
-const REPO = join(import.meta.dirname, '..')
 const FORM = 'place-open'
 const OTHER = 'place-closed'
 const DAY = 24 * 3_600_000
@@ -218,7 +217,7 @@ test('AG-4 AG-6 AS-8 an agent of a stand-in finds the task, prepares it, and eve
   const text = await pdfText(new Uint8Array(await pdf.arrayBuffer()))
   expect(text).toContain('Priya Natarajan for Diane Kaplan')
   expect(text).toContain('Prepared by Desk helper.')
-  const history = cli('Priya Natarajan', ['instance', 'timeline', id])
+  const history = await cli('Priya Natarajan', ['instance', 'timeline', id])
   expect(history).toMatch(
     /Priya Natarajan for Diane Kaplan, through Desk helper {2}task\.prepared@1/
   )
@@ -246,7 +245,9 @@ test('AG-4 AS-8 I6 the right to prepare and what was prepared end with the perio
   const { version } = await priya.get<InstanceView>(`/instances/${id}`)
   const payload = { instanceId: id, version, outcome: 'reject', because: [{ field: 'summary' }] }
   await done(intent(helper, 'task.prepared@1', { ...payload, comment: 'Too expensive.' }))
-  expect(cli('Priya Natarajan', ['task', 'show', id])).toContain('in the place of Diane Kaplan')
+  expect(await cli('Priya Natarajan', ['task', 'show', id])).toContain(
+    'in the place of Diane Kaplan'
+  )
   expect((await priya.get<InstanceView>(`/instances/${id}`)).prepared).toHaveLength(1)
   await done(diane.send('DELETE', `/me/absences/${absence}`))
   await helper.get(`/instances/${id}`, 403)
@@ -257,23 +258,17 @@ test('AG-4 AS-8 I6 the right to prepare and what was prepared end with the perio
 })
 
 /** One command of a person who signed in, and what it prints. */
-function cli(who: string, args: readonly string[]): string {
+async function cli(who: string, args: readonly string[]): Promise<string> {
   const env = {
     ...process.env,
     COFORMS_CREDENTIALS: join(tmpdir(), `coforms-place-${process.pid}`),
     COFORMS_SERVER: demo.origin,
   }
-  const run = (rest: readonly string[]) =>
-    spawnSync(
-      process.execPath,
-      ['--experimental-strip-types', join(REPO, 'cli', 'main.ts'), ...rest],
-      { encoding: 'utf8', env }
-    )
-  expect(run(['login', '--as', who]).status).toBe(0)
-  const { status, stdout, stderr } = run(args)
+  expect((await commandLine(['login', '--as', who], env)).status).toBe(0)
+  const { status, out, text } = await commandLine(args, env)
   rmSync(env.COFORMS_CREDENTIALS, { force: true })
-  expect(status, stderr).toBe(0)
-  return stdout
+  expect(status, text).toBe(0)
+  return out
 }
 
 async function pdfText(data: Uint8Array): Promise<string> {
