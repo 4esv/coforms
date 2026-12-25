@@ -1,0 +1,1 @@
+import{n as e}from"./react-Clc_c9iq.js";e();
