@@ -31,8 +31,8 @@ Read is in every key. Choose the others one by one.
 
 Three limits hold for all of them:
 
-- **Your rights, now.** The server reads your rights at each call. When you lose one, the agent loses it in the same moment.
-- **The forms of the key.** For an agent of one form, a request of another form does not exist: not in a list, a count, a search or an error.
+- **Your rights, now.** The server reads your rights at each call. When you lose one, the agent loses it in the same moment. A group of your directory is the exception: a change there counts for you and your agents after the next synchronization (`COFORMS_DIRECTORY_SYNC_SECONDS`, 300 by default). With the schedule off, it counts when you sign in the next time.
+- **The forms of the key.** For an agent of one form, a request of another form does not exist: not in a list, a count, a search or an error. The names of the teams and who is in them are not part of a form, and every key reads them.
 - **The end date.** A key ends at its date. The longest is 365 days, and an installation can set less.
 
 ## What no key can do
@@ -86,11 +86,11 @@ The history then says "prepared by Desk helper", and "changed by Diane Kaplan" w
 
 ## For a security review
 
-**The key.** `cfa_<agent id>_<secret>`, with 256 random bits in the secret. The database holds a SHA-256 hash of the secret, which is enough for a random one. The hash is not on the log, in a backup or in an answer of the API. The key goes in the `Authorization` header only. It opens no session, sets no cookie and does not work on the realtime channel.
+**The key.** `cfa_<agent id>_<secret>`, with 256 random bits in the secret. The database holds a SHA-256 hash of the secret, which is enough for a random one. The hash is not on the log, in a file of `coforms admin backup` or in an answer of the API. A `pg_dump` holds it, as it holds the whole database. The key goes in the `Authorization` header only. It opens no session, sets no cookie and does not work on the realtime channel.
 
-**One table.** `engine/agents.ts` holds every route and every operation with what a key needs for it. A route that is not in the table is refused, and a test fails until somebody adds it. The server holds each request against the table before any other code reads it.
+**One table.** `engine/agents.ts` holds every route and every operation with what a key needs for it. A route that is not in the table is refused, and a test fails until somebody adds it. The server holds each request against the table before a route reads it, and each operation before it reads or calls anything for it. An end of the key counts in the transaction that writes, so nothing lands after it.
 
-**The record.** Each event that an agent made holds the person as `actor` and the agent as `via`. An event of a decision that used a prepared one holds its id and whether the person changed it. Nobody can edit an event.
+**The record.** Each event that an agent made holds the person as `actor` and the agent as `via`. An event of a decision that used a prepared one holds its id and whether the person changed it. Nobody can edit an event. The record of a call that a form makes to another system names the request and the operation, and neither the person nor the agent that opened the form.
 
 **What this does not protect against:**
 
