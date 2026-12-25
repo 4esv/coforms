@@ -30,12 +30,19 @@ import {
   listed,
   type Named,
   outcomePast,
+  preparedBy,
   type StatusTone,
   statusWords,
   stepName,
+  through,
 } from './wording.js'
 
 export type { FontSource } from './typeset.js'
+
+/** What an agent did shows its name beside the person (AG-2, AG-4). */
+type OfAgent = { readonly agent?: { readonly name: string } }
+type ShownEntry = Omit<TimelineEntry, 'via' | 'prepared'> &
+  OfAgent & { readonly prepared?: { readonly changed: boolean } & OfAgent }
 
 /** The input of one PDF render (OU-1): the read, what names it, and the one clock. */
 export type InstancePdfInput = {
@@ -64,9 +71,9 @@ export type InstancePdfInput = {
   /** The display names of people, by principal (ID-4). */
   readonly names: Readonly<Record<string, string>>
   /** The request's own timeline entries, in log order (VT-5, I4). */
-  readonly timeline: readonly TimelineEntry[]
+  readonly timeline: readonly ShownEntry[]
   /** The comments that this person reads and that may leave the product (VT-8). */
-  readonly comments?: readonly Comment[]
+  readonly comments?: readonly (Comment & OfAgent)[]
   readonly fonts?: FontSource
 }
 
@@ -375,13 +382,13 @@ function writeApprovals(paper: Paper, input: InstancePdfInput, nameOf: NameOf): 
     .map((entry) => ({
       cells: [
         stepName(definition, entry.step ?? first ?? ''),
-        nameOf(entry.actor),
+        through(nameOf(entry.actor), entry.agent?.name),
         entry.outcome === undefined
           ? DECIDED[entry.type]
           : outcomePast(entry.outcome, labelsOf(entry.step)),
         dayAndTime(entry.at, timeZone),
       ],
-      note: entry.comment,
+      note: noteOf(entry, nameOf),
     }))
   const open = view.tracker.find(({ key }) => key === view.status.currentStep)
   if (open !== undefined) rows.push(...waitingRows(open, input, nameOf))
@@ -403,6 +410,16 @@ function writeApprovals(paper: Paper, input: InstancePdfInput, nameOf: NameOf): 
   if (skipped.length > 0) paper.text(`Not needed: ${skipped.join(', ')}.`, SMALL)
   if (later.length > 0) paper.text(`Still to come: ${later.join(', ')}.`, SMALL)
   paper.y += 6
+}
+
+/** The comment of a decision, and the agent that prepared it (AG-4). */
+function noteOf({ actor, comment, prepared }: ShownEntry, nameOf: NameOf): string | undefined {
+  const agent = prepared?.agent?.name
+  const by =
+    prepared === undefined || agent === undefined
+      ? undefined
+      : `${preparedBy(agent, prepared.changed, nameOf(actor))}.`
+  return [comment, by].filter((part) => part !== undefined).join('\n') || undefined
 }
 
 /** The open step: a row for its holder, or for each person who still has to decide. */
@@ -537,7 +554,7 @@ function writeComments(paper: Paper, input: InstancePdfInput, nameOf: NameOf): v
     for (const comment of [thread, ...comments.filter(({ replyTo }) => replyTo === thread.id)]) {
       const indent = comment === thread ? 0 : 18
       const at = { x: paper.left + indent, width: paper.width - indent }
-      const who = nameOf(comment.actor)
+      const who = through(nameOf(comment.actor), comment.agent?.name)
       const { about } = comment
       const place =
         about === undefined

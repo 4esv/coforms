@@ -15,8 +15,10 @@ import { authorize } from '../engine/authorize.js'
 import { csvLine } from '../engine/export.js'
 import { grantsOf } from '../engine/grants.js'
 import type { Event, Log } from '../engine/operation.js'
+import { isPreparation, type PreparedUse } from '../engine/prepare.js'
 import { teamsOf } from '../engine/teams.js'
 import { type TimelineEntry, timelineFor } from '../engine/timeline.js'
+import { type AgentRef, agentRef, withAgents } from './agents.js'
 import { readLog } from './db.js'
 import { listDirectoryGroups } from './directory.js'
 import type { Door } from './door.js'
@@ -69,24 +71,7 @@ export function mountAdmin(app: Hono, door: Door): void {
     if ('refusal' in entered) return entered.refusal
     const query = readAuditQuery((name) => c.req.query(name))
     if ('error' in query) return c.json(query, 400)
-    const { log, reader } = entered
-    const requests = await readRequests(pool)
-    const rows = auditRows(log, reader, requests, query)
-    const page: AuditRow[] = []
-    let more = false
-    for (const row of rows) {
-      if (page.length === query.limit) {
-        more = true
-        break
-      }
-      page.push(row)
-    }
-    const details = auditDetails(log)
-    const last = page.at(-1)?.seq
-    return c.json({
-      items: page.map((row) => ({ ...row, ...details.get(row.seq)?.() })),
-      ...(more && last !== undefined ? { nextBefore: last } : {}),
-    })
+    return c.json(auditPage(entered.log, entered.reader, await readRequests(pool), query))
   })
 
   app.get('/api/v1/admin/audit.csv', async (c) => {
@@ -99,7 +84,7 @@ export function mountAdmin(app: Hono, door: Door): void {
     const details = auditDetails(log)
     const rows = auditRows(log, reader, requests, query)
     async function* lines(): AsyncGenerator<string> {
-      yield `\uFEFF${csvLine(['seq', 'at', 'actor', 'actor_id', 'action', 'type', 'kind', 'target_type', 'target', 'target_id', 'before', 'after', 'changes'])}`
+      yield `\uFEFF${csvLine(['seq', 'at', 'actor', 'actor_id', 'action', 'type', 'kind', 'target_type', 'target', 'target_id', 'before', 'after', 'changes', 'agent', 'agent_id', 'prepared_by', 'prepared_changed'])}`
       for (const row of rows) {
         const detail: AuditDetail = details.get(row.seq)?.() ?? {}
         yield csvLine([
@@ -116,11 +101,39 @@ export function mountAdmin(app: Hono, door: Door): void {
           detail.before === undefined ? undefined : JSON.stringify(detail.before),
           detail.after === undefined ? undefined : JSON.stringify(detail.after),
           detail.changes?.map(({ path, message }) => `${path}: ${message}`).join('\n'),
+          row.agent?.name,
+          row.agent?.id,
+          row.prepared?.agent?.name,
+          row.prepared?.changed,
         ])
       }
     }
     return door.csv(c, 'audit-log', lines())
   })
+}
+
+/** One page of the audit log for one reader, with what each change of configuration did. */
+export function auditPage(
+  log: Log,
+  reader: Reader,
+  requests: RequestIndex,
+  query: AuditQuery
+): { readonly items: readonly (AuditRow & AuditDetail)[]; readonly nextBefore?: number } {
+  const page: AuditRow[] = []
+  let more = false
+  for (const row of auditRows(log, reader, requests, query)) {
+    if (page.length === query.limit) {
+      more = true
+      break
+    }
+    page.push(row)
+  }
+  const details = auditDetails(log)
+  const last = page.at(-1)?.seq
+  return {
+    items: page.map((row) => ({ ...row, ...details.get(row.seq)?.() })),
+    ...(more && last !== undefined ? { nextBefore: last } : {}),
+  }
 }
 
 function named(
@@ -152,8 +165,10 @@ function placeOf(resource: string, requests: RequestIndex) {
 
 /* ---- The audit log ---------------------------------------------------------- */
 
-type AuditQuery = {
+export type AuditQuery = {
   readonly actor?: string
+  /** Only what this agent did (AG-5). */
+  readonly agent?: string
   readonly type?: string
   readonly kind?: AuditKind
   readonly target?: string
@@ -164,7 +179,7 @@ type AuditQuery = {
   readonly limit: number
 }
 
-function readAuditQuery(
+export function readAuditQuery(
   read: (name: string) => string | undefined
 ): AuditQuery | { readonly error: string } {
   const text = (name: string): string | undefined => read(name)?.trim() || undefined
@@ -188,12 +203,13 @@ function readAuditQuery(
   if (before !== undefined && (!Number.isSafeInteger(before) || before < 1)) {
     return { error: 'before is the seq of an entry' }
   }
-  const only = (name: 'actor' | 'type' | 'target' | 'q') => {
+  const only = (name: 'actor' | 'agent' | 'type' | 'target' | 'q') => {
     const value = text(name)
     return value === undefined ? {} : { [name]: value }
   }
   return {
     ...only('actor'),
+    ...only('agent'),
     ...only('type'),
     ...only('target'),
     ...only('q'),
@@ -209,6 +225,10 @@ type AuditRow = {
   readonly seq: number
   readonly at: number
   readonly actor?: { readonly id: string; readonly displayName: string }
+  /** The agent that did it for the actor (AG-2). */
+  readonly agent?: AgentRef
+  /** On a decision, what an agent had prepared for it (AG-4). */
+  readonly prepared?: PreparedUse & { readonly agent?: AgentRef }
   readonly type: string
   readonly kind: AuditKind
   readonly action: string
@@ -248,11 +268,16 @@ export function* auditRows(
     if (query.from !== undefined && entry.at < query.from) continue
     if (query.to !== undefined && entry.at > query.to) continue
     if (query.actor !== undefined && entry.actor !== query.actor) continue
+    if (query.agent !== undefined && entry.via !== query.agent) continue
     const kind = auditKind(entry.type)
     if (query.kind !== undefined && kind !== query.kind) continue
     const target = targetOf(entry, event, requests)
     if (query.target !== undefined && ![target.id, target.label].includes(query.target)) continue
-    const labels = requests.labelsOf(entry.instance, entry.step, entry.outcome)
+    const labels = requests.labelsOf(
+      entry.instance,
+      entry.step,
+      isPreparation(entry.type) ? undefined : entry.outcome
+    )
     const action = auditAction(
       event,
       entry.outcome === undefined || labels.outcomeLabel === undefined
@@ -262,13 +287,18 @@ export function* auditRows(
     const actor = entry.actor === undefined ? '' : (requests.nameOf(entry.actor) ?? entry.actor)
     if (
       words !== undefined &&
-      !`${action}\n${target.label}\n${actor}`.toLowerCase().includes(words)
+      !`${action}\n${target.label}\n${actor}\n${agentRef(log, entry.via)?.name ?? ''}`
+        .toLowerCase()
+        .includes(words)
     )
       continue
     // Only an entry that is about to show needs the rights on its request.
     const read = shown(event)
     if (read === undefined) continue
-    const { seq, at, type, step, outcome, reason } = entry
+    const { seq, at, type, step, reason } = entry
+    // What an agent proposed is no outcome of the request (AG-4).
+    const outcome = isPreparation(type) ? undefined : entry.outcome
+    const { agent, prepared } = withAgents(log, { via: entry.via, prepared: entry.prepared })
     const comment = [read.payload.comment, read.payload.text].includes(entry.comment)
       ? entry.comment
       : undefined
@@ -276,6 +306,8 @@ export function* auditRows(
       seq,
       at,
       ...(entry.actor === undefined ? {} : { actor: { id: entry.actor, displayName: actor } }),
+      ...(agent === undefined ? {} : { agent }),
+      ...(prepared === undefined ? {} : { prepared }),
       type,
       kind,
       action,
@@ -298,6 +330,9 @@ function targetOf(
   if (entry.instance !== undefined) {
     const label = requests.get(entry.instance)?.number ?? entry.instance
     return { type: 'request', id: entry.instance, label }
+  }
+  if (typeof payload.agent === 'string') {
+    return { type: 'agent', id: payload.agent, label: String(payload.name) }
   }
   if (entry.team !== undefined) return { type: 'team', id: entry.team, label: entry.team }
   // The change feed names nobody when a person changed something about themselves.

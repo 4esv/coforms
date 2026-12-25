@@ -58,6 +58,8 @@ export type Comment = {
   readonly seq: number
   readonly at: number
   readonly actor: ActorId
+  /** The id of the agent that wrote it for the actor (AG-2). */
+  readonly via?: string
   readonly text: string
   readonly audience: Audience
   readonly about?: About
@@ -102,6 +104,7 @@ export function commentsOf(log: Log, instanceId: string): readonly Comment[] {
         seq: event.seq,
         at: event.at,
         actor: event.actor,
+        ...optional('via', event.via),
         text,
         audience: audienceOf(event),
         ...optional('about', readAbout(event.payload.about)),

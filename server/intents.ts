@@ -280,7 +280,7 @@ function refusedToAgent(
     if (own || (agent.may.includes('prepare') && payload.audience === 'deciders')) return undefined
     return agentRefusal(
       agent,
-      'a key that may fill comments on the requests of its person, and one that may prepare comments for the people who decide'
+      'a key that may fill can comment on the requests of its person; one that may prepare can comment for the people who decide (audience deciders)'
     )
   }
   return undefined

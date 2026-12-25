@@ -4,7 +4,7 @@ import type { Pool } from 'pg'
 import { expect, test } from 'vitest'
 import { parse } from 'yaml'
 import { AGENT_INTENTS, AGENT_ROUTES } from '../engine/agents.js'
-import { defaultConfig } from '../server/config.js'
+import { defaultConfig, loadConfig } from '../server/config.js'
 import { createApp } from '../server/http.js'
 import { INTENT_TYPES } from '../server/intents.js'
 
@@ -27,7 +27,7 @@ function routes(): readonly string[] {
   ]
 }
 
-test.fails('#315 AG-1 AG-3 every route of the API says what a key needs for it', () => {
+test('#315 AG-1 AG-3 every route of the API says what a key needs for it', () => {
   expect([...routes()].sort()).toEqual(Object.keys(AGENT_ROUTES).sort())
 })
 
@@ -60,4 +60,14 @@ test('#315 AG-3 the contract has every route that a key can use', () => {
     .map(([route]) => route.replaceAll(/:\w+/g, ':x'))
     .filter((route) => !named.has(route))
   expect(missing).toEqual([])
+})
+
+test('#315 AG-1 the settings of the agents have defaults, and a wrong one names itself', () => {
+  expect(defaultConfig.agents).toEqual({ enabled: true, maxDays: 365, writes: 60 })
+  const set = (env: Record<string, string>) =>
+    loadConfig(new Map(), { COFORMS_CONFIG: '/nowhere', ...env }).agents
+  expect(set({ COFORMS_AGENTS: 'false' }).enabled).toBe(false)
+  expect(set({ COFORMS_AGENTS_MAX_DAYS: '30' }).maxDays).toBe(30)
+  expect(() => set({ COFORMS_AGENTS: 'maybe' })).toThrow(/agents\.enabled/)
+  expect(() => set({ COFORMS_AGENTS_MAX_DAYS: '0' })).toThrow(/agents\.maxDays/)
 })

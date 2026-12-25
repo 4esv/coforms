@@ -31,7 +31,7 @@ import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
 import type { Event, Log } from '../engine/operation.js'
 import { SENT_OUTCOME, standingEvents, UNDO_NOTIFICATION } from '../engine/undo.js'
-import { humanize, outcomePast } from '../engine/wording.js'
+import { humanize, outcomePast, through } from '../engine/wording.js'
 import { type Config, demoResetTime } from './config.js'
 import { callConnector, egressOf, readConnectors } from './connectors.js'
 import {
@@ -292,6 +292,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       number: number | null
       starter: string | null
       actor: string | null
+      agent: string | null
       closed: 'withdrawn' | 'cancelled' | null
       due_at: string | null
       own: boolean | null
@@ -304,6 +305,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
               e.type as event_type, e.payload->>'reason' as event_reason,
               p.email as recipient, f.title as form, n.number, i.withdrawal as closed,
               nullif(s.display_name, '') as starter, nullif(a.display_name, '') as actor,
+              case when e.actor = a.id then g.name end as agent,
               i.starter = o.payload->>'to' as own,
               (select max(t.fire_at) from timers t
                where t.kind = 'escalation' and t.cancelled_at is null
@@ -323,6 +325,12 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
        -- A message about a reassigned task names nobody; its event does (WF-5).
        left join principals a on a.id = coalesce(o.payload->>'actor',
          case when e.type = 'task.reassigned@1' then e.actor end)
+       -- The agent that acted for the person (AG-2). Its first event holds its name.
+       left join lateral (
+         select m.payload->>'name' as name from events m
+         where m.type = 'config.agent.changed@1' and m.payload->>'agent' = e.via
+           and m.payload ? 'name'
+         order by m.seq limit 1) g on true
        where o.status in ('queued', 'failed')
          and o.attempts < $1
          and o.next_attempt_at <= $2
@@ -371,7 +379,7 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
         ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
         ...(row.form === null ? {} : { form: row.form }),
         ...(row.starter === null ? {} : { starter: row.starter }),
-        ...(row.actor === null ? {} : { actor: row.actor }),
+        ...(row.actor === null ? {} : { actor: through(row.actor, row.agent ?? undefined) }),
         ...(row.closed === null ? {} : { closed: row.closed }),
         ...(row.due_at === null ? {} : { dueAt: Number(row.due_at) }),
         ...(row.own === true ? { own: true } : {}),

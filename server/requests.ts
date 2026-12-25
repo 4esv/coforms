@@ -9,6 +9,7 @@
 
 import type { Hono } from 'hono'
 import type { Pool } from 'pg'
+import { coversFlow } from '../engine/agents.js'
 import { authorize } from '../engine/authorize.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
 import { exportedValues } from '../engine/export.js'
@@ -146,9 +147,12 @@ export async function readRequests(pool: Pool): Promise<RequestIndex> {
   /** One request as the engine reads it for one reader, with their live teams and groups (AS-4). */
   const readAs = (reader: Reader, id: string) => {
     const entry = rows.get(id)
-    const definition =
-      entry && state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
-    return entry && definition && asRead(entry, definition, reader, state)
+    // A request of another form is not there for an agent (AG-1).
+    if (entry === undefined || (reader.agent && !coversFlow(reader.agent, entry.flow))) {
+      return undefined
+    }
+    const definition = state.versions.get(boardVersionKey(entry.flow, entry.definitionVersion))
+    return definition && asRead(entry, definition, reader, state)
   }
   const index: RequestIndex = {
     get: (id) => rows.get(id),

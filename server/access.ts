@@ -4,6 +4,7 @@
 
 import type { Hono } from 'hono'
 import { accessOf, ownedBy } from '../engine/access.js'
+import { agentState } from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import { publishedFlow } from '../engine/flow.js'
 import { grantsOf } from '../engine/grants.js'
@@ -24,7 +25,7 @@ import type { Door } from './door.js'
 import { grantsFor, teamsHeldBy } from './intents.js'
 import { readerOf } from './reader.js'
 import { readRequests } from './requests.js'
-import { DeprovisionRefused, decideDeprovision } from './sync.js'
+import { DeprovisionRefused, decideDeprovision, openAgentsOf } from './sync.js'
 
 export function mountAccess(app: Hono, door: Door): void {
   const { pool, config } = door
@@ -192,6 +193,9 @@ export function mountAccess(app: Hono, door: Door): void {
       ).map(({ slug, alone }) => ({ slug, title: requests.titleOf(slug), onlyOwner: alone })),
       teams: teamsHeldBy(log, person),
       reports: users.filter((user) => user.managerId === person.id).length,
+      agents: openAgentsOf(log, person.id)
+        .filter((agent) => agentState(agent, Date.now()) === 'active')
+        .map(({ id, name }) => ({ id, name })),
     }
   }
 }

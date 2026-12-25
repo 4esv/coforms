@@ -19,6 +19,7 @@
 // they read no clock, no random source and no I/O of their own.
 
 import type { CompletionContext } from './action.js'
+import { type Agent, endAgent } from './agents.js'
 import { authorize, type Grant } from './authorize.js'
 import { removeDecider } from './decide.js'
 import type { Instance } from './instance.js'
@@ -53,6 +54,8 @@ export type DeprovisionOptions = {
    * Absent leaves group steps as they are.
    */
   readonly contextOf?: (instance: Instance) => CompletionContext | undefined
+  /** The agents of the principal that have not ended: they end with them (AG-5). */
+  readonly agents?: readonly Agent[]
 }
 
 /**
@@ -91,6 +94,8 @@ export type DeprovisionResult = {
   readonly releases: readonly Operation[]
   /** What each group step recorded when the principal left its deciders (AS-7), in order. */
   readonly removals?: readonly Operation[]
+  /** The end of each agent of the principal (AG-5, I14). */
+  readonly endings?: readonly Operation[]
   /** Why the engine refused the deprovision (ID-5); absent when it accepted. */
   readonly reason?: string
 }
@@ -192,5 +197,8 @@ export function deprovision(
     )
   }
   const operation = createOperation(USER_DEPROVISIONED, { principal, released }, deps, actor)
-  return { accepted: true, instances: next, operation, releases, removals }
+  const endings = (options.agents ?? []).map((agent) =>
+    endAgent(agent, actor, deps, deprovisionReason(principal))
+  )
+  return { accepted: true, instances: next, operation, releases, removals, endings }
 }

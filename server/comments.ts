@@ -22,6 +22,7 @@ import { deprovisionedOf, USER_DEPROVISIONED, USER_PROVISIONED } from '../engine
 import type { Event, Log } from '../engine/operation.js'
 import { mayRead } from '../engine/status.js'
 import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
+import { withAgents } from './agents.js'
 import {
   type EventRow,
   eventOf,
@@ -51,7 +52,7 @@ export async function readConversation(pool: Pool, open: OpenInstance) {
   const people = comments.flatMap((comment) => [comment.actor, ...comment.mentions])
   return {
     comments: comments.map((comment) => ({
-      ...comment,
+      ...withAgents(log, comment),
       ...(comment.actor === principal ? { correctUntil: comment.at + CORRECTION_MS } : {}),
     })),
     names: Object.fromEntries(await readDisplayNames(pool, [...new Set([starter, ...people])])),
@@ -198,7 +199,7 @@ async function readCommentEvents(
 ): Promise<ReadonlyMap<string, readonly Event[]>> {
   if (instanceIds.length === 0) return new Map()
   const result = await pool.query<EventRow>(
-    `select seq, operation_id, type, at, received_at, actor, payload from events
+    `select seq, operation_id, type, at, received_at, actor, via, payload from events
      where payload->>'instanceId' = any($1::text[]) and type = any($2::text[])
      order by seq`,
     [instanceIds, [COMMENT_ADDED, COMMENT_CORRECTED]]

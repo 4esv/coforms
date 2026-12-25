@@ -81,6 +81,16 @@ export function outcomePast(outcome: string, labels?: Named['outcomeLabels']): s
   return past === undefined ? `Chose “${words}”` : [past, ...rest].join(' ')
 }
 
+/** Who did something, with the agent that did it for them (AG-2): "Priya Shah, through Desk helper". */
+export function through(person: string, agent: string | undefined): string {
+  return agent === undefined ? person : `${person}, through ${agent}`
+}
+
+/** What an agent had to do with a decision (AG-4): "Prepared by Desk helper, changed by Priya Shah". */
+export function preparedBy(agent: string, changed: boolean, person: string): string {
+  return `Prepared by ${agent}${changed ? `, changed by ${person}` : ''}`
+}
+
 /** "Approve", "Approve or Reject", "Approve, Reject or Return for changes". */
 export function listed(items: readonly string[]): string {
   const last = items.at(-1) ?? ''

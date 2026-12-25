@@ -7,6 +7,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { Context, Hono } from 'hono'
 import type { Pool, PoolClient } from 'pg'
+import { agentRefusal } from '../engine/agents.js'
 import { fieldsOf } from '../engine/definition.js'
 import { type FileValue, fileKeys, type StoredFile, shownFiles } from '../engine/files.js'
 import { publishedByHash } from '../engine/flow.js'
@@ -141,6 +142,14 @@ export function mountFiles(
     if (found instanceof Response) return found
     const { instance } = found
     const field = c.req.param('field')
+    // An agent fills in a draft. The files of a later step belong to its decision (AG-3).
+    if (principal.agent !== undefined && instance.submitted !== false) {
+      const { status, ...refusal } = agentRefusal(
+        principal.agent,
+        'a person has to upload to this step; an agent uploads to a draft'
+      )
+      return c.json(refusal, status)
+    }
     if (instance.currentStep === undefined || instance.withdrawal !== undefined) {
       return c.json({ error: 'the request is closed and takes no file' }, 409)
     }
