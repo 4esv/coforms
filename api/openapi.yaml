@@ -6531,6 +6531,15 @@ components:
             step is a group step and they are one of the people it waits for.
             The page offers `allowedOutcomes` to them with no claim first; the
             engine still authorizes the write (A9, I8).
+        myParts:
+          type: array
+          description: >-
+            The parts of the open step that wait for the actor's decision
+            (WF-6), their own or in the place of a person who is away (AS-8), in
+            the order of the step. With two of them a decision names its part.
+            Absent when there is none.
+          items:
+            $ref: '#/components/schemas/OwnPart'
         canReassign:
           type: boolean
           description: >-
@@ -6760,6 +6769,22 @@ components:
             `dueAt` is the earliest due time of a part that still waits.
           items:
             $ref: '#/components/schemas/TrackerPart'
+    OwnPart:
+      type: object
+      description: One part of a step that waits for a decision of the reader (WF-6).
+      required: [key, allowedOutcomes]
+      properties:
+        key:
+          type: string
+        allowedOutcomes:
+          type: array
+          description: What the reader may choose for this part (AC-4).
+          items:
+            type: string
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            Whose decision it is, when the reader stands in for somebody (AS-8).
     TrackerPart:
       type: object
       description: >-

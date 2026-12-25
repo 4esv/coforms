@@ -124,6 +124,17 @@ describe('what an action leaves out', () => {
     )
   })
 
+  it('sends a person who is in two parts of a step to the request (#317, WF-6)', () => {
+    const part = (key: string, state = 'waiting') => ({ key, state, assignees: [{ id: 'me' }] })
+    const both = open('a', { parts: [part('legal'), part('finance')] })
+    const one = open('b', { parts: [part('legal'), part('finance', 'approved')] })
+    const plan = planOf('approve', [both, one], context)
+    expect(ids(plan.can)).toBe('b')
+    expect(planWords('approve', plan)).toBe(
+      '1 of 2 can be approved. 1 waits for you in two parts, so open it.'
+    )
+  })
+
   it('leaves the answer to the server while the form is not read', () => {
     const unknown = { ...context, ask: () => undefined }
     expect(planOf('approve', [open('a', { currentStep: 'review' })], unknown).can).toHaveLength(1)

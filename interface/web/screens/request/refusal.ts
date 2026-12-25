@@ -13,15 +13,19 @@ export function plainRefusal(problem: Problem, nameOf: (id: string) => string): 
     ? 'This request changed while you had it open. What you typed is kept. Read it again, then decide.'
     : /no current step|one person completes this step/i.test(message)
       ? 'Somebody else has decided this step already.'
-      : /takeover needs/i.test(message)
-        ? message
-            .replace(ID, (id) => nameOf(id))
-            .replace(
-              /^(.*?) is idle for \d+ ms, so the takeover needs (\d+) ms more/,
-              (_, name: string, more: string) =>
-                `${name} worked on it a moment ago. You can take it over in ${duration(Number(more))}`
-            )
-        : message.replace(ID, (id) => nameOf(id))
+      : /^(.*: )?the part .* has approved/i.test(message)
+        ? 'Somebody else has decided this part already.'
+        : /name the part/i.test(message)
+          ? 'You are in more than one part. Choose which one you decide for.'
+          : /takeover needs/i.test(message)
+            ? message
+                .replace(ID, (id) => nameOf(id))
+                .replace(
+                  /^(.*?) is idle for \d+ ms, so the takeover needs (\d+) ms more/,
+                  (_, name: string, more: string) =>
+                    `${name} worked on it a moment ago. You can take it over in ${duration(Number(more))}`
+                )
+            : message.replace(ID, (id) => nameOf(id))
   return words === message
     ? problem
     : new Problem(problem.kind, words, problem.fields, problem.status)

@@ -11,6 +11,7 @@ import type { RequestRow } from '../../data/requests.js'
 import { isMine } from '../../lib/away.js'
 import type { Problem } from '../../lib/errors.js'
 import { type Act, INTENT, type Intent } from '../../lib/intents.js'
+import { type MyPart, partsOf } from '../../lib/parts.js'
 import { useSession } from '../../lib/session.js'
 import { refuses, returns } from '../../lib/words.js'
 
@@ -24,6 +25,13 @@ export interface Decision {
   /** The reader may take the task and decide later. */
   readonly mayClaim: boolean
   readonly holds: boolean
+  /** The parts of the step that wait for the reader (WF-6); none on a step without parts. */
+  readonly parts: readonly MyPart[]
+  /** The part that the decision is for: the only one, or the one that the reader chose. */
+  readonly part: MyPart | undefined
+  readonly choosePart: (key: string) => void
+  /** The reader is in more than one part and must say which one first. */
+  readonly needsPart: boolean
   /** The fields that the step lets the reader change. */
   readonly fields: readonly FormField[]
   readonly values: Readonly<Record<string, JsonValue | undefined>>
@@ -101,6 +109,13 @@ export function useDecision(
   )
   const fields = acts ? model.fields.filter((field) => field.editable) : []
 
+  const parts = useMemo(() => partsOf(view), [view])
+  const [chosen, choosePart] = useState<string | undefined>(undefined)
+  const part = parts.length === 1 ? parts[0] : parts.find(({ key }) => key === chosen)
+  const needsPart = parts.length > 1 && part === undefined
+  // The intent names the part also when there is one, so a retry never decides for another (I1).
+  const forPart = part === undefined ? {} : { part: part.key }
+
   // What the person typed outlives a new read of the same step (A4).
   const [typed, setTyped] = useState<Readonly<Record<string, JsonValue | undefined>>>({})
   const [comment, setComment] = useState('')
@@ -117,6 +132,7 @@ export function useDecision(
     setUsed(undefined)
     if (comment.trim() !== '') setLeft(comment)
     setComment('')
+    choosePart(undefined)
   }
   /** What the decision carried is with the request now. */
   const sent = (refused: Problem | undefined): Problem | undefined => {
@@ -165,11 +181,17 @@ export function useDecision(
 
   return {
     acts,
-    outcomes: view.allowedOutcomes.filter((outcome) => !returns(outcome)),
+    outcomes: (part?.allowedOutcomes ?? view.allowedOutcomes).filter(
+      (outcome) => !returns(outcome)
+    ),
     mayReturn: acts && (holds || direct || view.canDecide) && returnSteps.length > 0,
     returnSteps,
     mayClaim: !draft && free && view.status.queue === undefined && known && (!complete || named),
     holds,
+    parts,
+    part,
+    choosePart,
+    needsPart,
     fields,
     values,
     set,
@@ -213,7 +235,7 @@ export function useDecision(
         return sent(
           await act({
             type: INTENT.decided,
-            payload: { version: view.version, outcome, ...said, ...seen },
+            payload: { version: view.version, outcome, ...forPart, ...said, ...seen },
           })
         )
       }
@@ -238,7 +260,7 @@ export function useDecision(
       sent(
         await act(...claiming(), {
           type: INTENT.sentBack,
-          payload: { to, comment: words, version, ...seen },
+          payload: { to, comment: words, version, ...forPart, ...seen },
         })
       ),
     claim: () => act({ type: INTENT.claimed, payload: { expectedVersion: view.version } }),

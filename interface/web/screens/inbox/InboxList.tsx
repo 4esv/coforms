@@ -7,6 +7,7 @@ import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import type { InboxGroup, InboxRow } from '../../data/inbox.js'
 import { awayWords, forPerson } from '../../lib/away.js'
+import { placeWords } from '../../lib/parts.js'
 import { commentWords, duration, humanize } from '../../lib/words.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { Due, Face, useNow } from '../../ui/status.js'
@@ -85,8 +86,12 @@ function Row(props: {
   const { row, unread, left } = props
   const now = useNow()
   const form = row.flowTitle ?? humanize(row.flowSlug)
-  const step = row.stepLabel ?? humanize(row.currentStep ?? '')
   const others = row.part === 'others'
+  // The parts that wait for the reader, or for the others (WF-6): "Reviews: Legal".
+  const parts = others
+    ? row.parts
+    : row.parts?.filter((part) => row.myParts?.includes(part.key) === true)
+  const step = placeWords(row.stepLabel ?? humanize(row.currentStep ?? ''), parts)
   const holder = row.holder ?? row.assignees[0]
   const person = others ? holder : row.part === 'returned' ? undefined : row.starter
   const more = others && row.holder === undefined ? row.assigneeCount - 1 : 0

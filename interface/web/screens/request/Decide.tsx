@@ -16,6 +16,7 @@ import type { RequestRow } from '../../data/requests.js'
 import { forWhom, isMine } from '../../lib/away.js'
 import type { Problem } from '../../lib/errors.js'
 import { useOnline } from '../../lib/live.js'
+import { approvedWords, partName } from '../../lib/parts.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { count, refuses } from '../../lib/words.js'
@@ -80,9 +81,14 @@ export function Decide(props: {
   const [to, setTo] = useState<string | undefined>(undefined)
   // One text for the bar and its dialogs, so closing one, or losing the task, loses no word.
   const { comment: words, setComment: setWords } = decision
-  const step = stepName(view, view.status.currentStep ?? '')
+  const { part, parts, needsPart } = decision
+  // In parts it can be for two people, so the chosen part says for whom (WF-6, AS-8).
+  const inPlaceOf = parts.length === 0 ? view.standsFor : part?.standsFor
+  const named = stepName(view, view.status.currentStep ?? '')
+  const step = part === undefined ? named : `${named}: ${partName(part)}`
   const { refusals, others, primary } = ordered(decision.outcomes)
-  const group = groupOf(view.tracker.find((entry) => entry.key === view.status.currentStep))
+  const tracked = view.tracker.find((entry) => entry.key === view.status.currentStep)
+  const group = groupOf(tracked)
 
   const toFirst = (key: string | undefined): void => {
     props.onShowForm()
@@ -104,7 +110,7 @@ export function Decide(props: {
     setTo(undefined)
     setAsking('return')
   }
-  const when = decision.acts && !acting && online
+  const when = decision.acts && !acting && online && !needsPart
   useShortcut(
     { keys: 'a', label: primary === undefined ? 'Approve' : outcomeName(view, primary) },
     () => primary !== undefined && choose(primary),
@@ -171,7 +177,12 @@ export function Decide(props: {
   const long = phone && primary !== undefined && outcomeName(view, primary).length > 14
   const tight = width < ROOMY
   const folds = width < ALL_FIT
-  const blocked = online ? {} : { isDisabled: true, tooltip: 'You are offline' }
+  const blocked = !online
+    ? { isDisabled: true, tooltip: 'You are offline' }
+    : needsPart
+      ? { isDisabled: true, tooltip: 'Choose the part that you decide for' }
+      : {}
+  const stopped = !online || needsPart
   // A phone has room for the primary button and the one beside it.
   const refusalsInBar = phone && decision.mayReturn ? [] : refusals
   const othersInBar = folds
@@ -186,11 +197,11 @@ export function Decide(props: {
   const writes = commenting || decision.comment !== ''
   const inMenu = [
     ...(long && decision.mayReturn
-      ? [{ label: 'Return for changes…', isDisabled: !online, onClick: askReturn }]
+      ? [{ label: 'Return for changes…', isDisabled: stopped, onClick: askReturn }]
       : []),
     ...hidden.map((outcome) => ({
       label: `${outcomeName(view, outcome)}${decision.needsComment(outcome) || refuses(outcome) ? '…' : ''}`,
-      isDisabled: !online,
+      isDisabled: stopped,
       ...(refuses(outcome) ? { variant: 'destructive' as const } : {}),
       onClick: () => choose(outcome),
     })),
@@ -237,9 +248,9 @@ export function Decide(props: {
                 {step}
               </strong>
             )}
-            {view.standsFor === undefined ? null : (
+            {inPlaceOf === undefined ? null : (
               <span className="truncate" data-stands-for="">
-                {`You decide${forWhom(nameOf(view.standsFor, view.names))}`}
+                {`You decide${forWhom(nameOf(inPlaceOf, view.names))}`}
               </span>
             )}
             {wanted.length > 0 ? (
@@ -255,7 +266,7 @@ export function Decide(props: {
                   : `${count(wanted.length, 'answer')} required`}
               </button>
             ) : group === undefined ? null : (
-              <span>{`${group.approvals} of ${group.required} approved`}</span>
+              <span>{approvedWords(tracked)}</span>
             )}
           </>
         }
@@ -272,6 +283,27 @@ export function Decide(props: {
               <div role="alert">
                 <Banner status="error" title={problem.message} />
               </div>
+            )}
+            {parts.length < 2 ? null : (
+              <RadioList
+                label="Decide for"
+                description="You have more than one part. Each one takes a decision of its own."
+                orientation="horizontal"
+                value={part?.key ?? ''}
+                onChange={decision.choosePart}
+                data-decide-for=""
+              >
+                {parts.map((one) => (
+                  <RadioListItem
+                    key={one.key}
+                    value={one.key}
+                    label={partName(one)}
+                    {...(one.standsFor === undefined
+                      ? {}
+                      : { description: `For ${nameOf(one.standsFor, view.names)}` })}
+                  />
+                ))}
+              </RadioList>
             )}
             {writes ? <DecisionComment decision={decision} focus={commenting} view={view} /> : null}
           </>

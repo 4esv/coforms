@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { AuditEntry } from '../../../client/client.js'
+import type { AuditChange, AuditEntry } from '../../../client/client.js'
 import {
   detailOf,
   differenceOf,
@@ -137,4 +137,33 @@ test('A8 a claim that a decision made by itself is no row of its own, and one be
   const folded = foldClaims(rows)
   expect(folded.rows.map((row) => row.seq)).toEqual([9, 7, 6])
   expect(folded.claims.get(9)?.seq).toBe(8)
+})
+
+test('#317 WF-6 a change of a part names the step, the part and both sides', () => {
+  const at = '/steps/review/parts/finance'
+  const change = (path: string, message: string, before?: unknown, after?: unknown) =>
+    differenceOf({ path, message, before, after } as AuditChange)
+  expect(change(at, 'a part was added to step review: finance')).toEqual({
+    title: 'Part added to Review: Finance',
+    before: [],
+    after: [],
+    routing: true,
+  })
+  const condition = { '<=': [{ var: 'amount' }, 500] }
+  expect(change(`${at}/skipWhen`, 'changed', undefined, condition)).toMatchObject({
+    title: 'When Review: Finance is skipped',
+    before: ['Never'],
+    routing: true,
+  })
+  expect(change(`${at}/fields`, 'changed', undefined, ['amount'])).toMatchObject({
+    title: 'What people see at Review: Finance',
+    before: ['Every field of the step'],
+    after: ['Amount'],
+  })
+  const parts = [{ key: 'legal' }, { key: 'it', label: 'IT' }]
+  expect(change('/steps/review/parts', 'changed', undefined, parts)).toMatchObject({
+    title: 'Parts of Review',
+    before: ['No parts'],
+    after: ['Legal', 'IT'],
+  })
 })

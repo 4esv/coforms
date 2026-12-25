@@ -58,9 +58,17 @@ import {
 import { isLiveTarget } from './resolve.js'
 import { type TargetResolver, UNROUTABLE_QUEUE } from './routing.js'
 import { evaluateRules } from './rules.js'
+import { outcomesOf } from './seat.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK } from './sendBack.js'
 import { type SignatureView, signatureKeys, signatureViews, withSignatures } from './signature.js'
-import { actsFor, standingOf, standingsOf, standsForOf, withStoodIn } from './standing.js'
+import {
+  actsFor,
+  seatsWaiting,
+  standingOf,
+  standingsOf,
+  standsForOf,
+  withStoodIn,
+} from './standing.js'
 import {
   mayRead,
   type Note,
@@ -116,6 +124,14 @@ type InstanceViewField = {
   readonly currency?: string
   readonly statement?: string
   readonly options?: readonly string[]
+}
+
+/** One part that waits for a decision of the reader, and what they may choose there (WF-6, AC-4). */
+export type OwnPart = {
+  readonly key: string
+  readonly allowedOutcomes: readonly string[]
+  /** Whose decision it is, when the reader stands in for somebody (AS-8). */
+  readonly standsFor?: ActorId
 }
 
 /**
@@ -268,6 +284,12 @@ export type InstanceView = {
    * when the actor acts for themselves, or not at all.
    */
   readonly standsFor?: ActorId
+  /**
+   * The parts of the open step that wait for the actor's decision (WF-6), their
+   * own or in the place of a person who is away (AS-8), in the order of the
+   * step. With two of them a decision names its part. Absent when there is none.
+   */
+  readonly myParts?: readonly OwnPart[]
   /**
    * The one action the actor may undo now, with the end of its undo period
    * (S16, WF-5, #269); absent when there is none. The page offers Undo on it
@@ -582,6 +604,7 @@ function viewForStep(
     canReassign: open(current) && isFlowOwner(context),
     canDecide: canDecide(actor, current),
     ...(standing === undefined ? {} : { standsFor: standing.person }),
+    ...ownParts(actor, current, currentStep, context),
     ...undoableView(actor, current, context),
     ...reboundView(current, context.log),
     ...(prepared.length === 0 ? {} : { prepared }),
@@ -621,6 +644,32 @@ function canDecide(actor: ActorId, instance: ProjectedInstance): boolean {
   const round = currentRound(instance)
   if (round === undefined || !open(instance)) return false
   return pendingOf(round).includes(actor) || standingOf(instance, actor) !== undefined
+}
+
+/** The parts of the open step that the actor may decide on now (WF-6, AS-8). */
+function ownParts(
+  actor: ActorId,
+  instance: ProjectedInstance,
+  step: FlowStep | undefined,
+  context: StatusContext
+): Pick<InstanceView, 'myParts'> {
+  if (step?.parts === undefined || !canDecide(actor, instance)) return {}
+  const resource = `flow:${context.flow}/step:${step.key}`
+  const standings = standingsOf(instance, actor)
+  const myParts = seatsWaiting(instance, actor).map((seat): OwnPart => {
+    const { part, standsFor } = seat
+    const theirs = outcomesOf(seat, standings)
+    return {
+      key: part,
+      allowedOutcomes: (step.outcomes ?? []).filter(
+        (outcome) =>
+          theirs?.includes(outcome) ??
+          authorize(context.grants, `step.outcome:${outcome}`, resource)
+      ),
+      ...(standsFor === undefined ? {} : { standsFor }),
+    }
+  })
+  return { myParts }
 }
 
 /** The open step that an actor has in the place of another person (AS-8). */

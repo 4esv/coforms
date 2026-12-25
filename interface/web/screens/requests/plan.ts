@@ -3,6 +3,7 @@
 // request on its own (A9, I2), and its answer is what counts.
 
 import type { RequestRow } from '../../data/requests.js'
+import { waitingParts } from '../../lib/parts.js'
 import { count } from '../../lib/words.js'
 import { isOpen, waitsFor } from './columns.js'
 
@@ -16,6 +17,7 @@ export type Reason =
   | 'not-held'
   | 'no-approval'
   | 'needs-answer'
+  | 'two-parts'
   | 'no-right'
 
 const WORDS: Readonly<Record<Reason, (many: boolean) => string>> = {
@@ -28,6 +30,8 @@ const WORDS: Readonly<Record<Reason, (many: boolean) => string>> = {
       ? 'ask for another decision than an approval'
       : 'asks for another decision than an approval',
   'needs-answer': (many) => (many ? 'need answers first' : 'needs an answer first'),
+  'two-parts': (many) =>
+    many ? 'wait for you in two parts, so open them' : 'waits for you in two parts, so open it',
   'no-right': (many) => (many ? 'are not yours to change' : 'is not yours to change'),
 }
 
@@ -50,6 +54,9 @@ export interface PlanContext {
   readonly ask: (row: RequestRow) => StepAsk | undefined
 }
 
+const isIn = (part: NonNullable<RequestRow['parts']>[number], person: string): boolean =>
+  part.assignees.some(({ id }) => id === person)
+
 function reasonFor(kind: ActKind, row: RequestRow, context: PlanContext): Reason | undefined {
   const { me, can, ask } = context
   if (!isOpen(row)) return 'closed'
@@ -63,6 +70,8 @@ function reasonFor(kind: ActKind, row: RequestRow, context: PlanContext): Reason
       if (!waitsFor(row, me)) return 'not-mine'
       const step = ask(row)
       if (step?.approves === false) return 'no-approval'
+      // One approval is for one part, and the server does not choose it (WF-6).
+      if (waitingParts(row.parts).filter((part) => isIn(part, me)).length > 1) return 'two-parts'
       return step?.answers === true ? 'needs-answer' : undefined
     }
     case 'remind':

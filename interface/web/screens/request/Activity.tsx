@@ -183,7 +183,7 @@ export function Activity(props: {
         type: entry.type,
         who: timer ? 'Reminder' : throughActs(who(entry.actor), entry.agent),
         what: timer
-          ? `sent${entry.step === undefined ? '' : ` for ${stepName(view, entry.step)}`}`
+          ? `sent${entry.step === undefined ? '' : ` for ${stepName(view, entry.step)}${entry.partLabel === undefined ? '' : `: ${entry.partLabel}`}`}`
           : said(entry),
         tone: toneOf(entry),
         ...(entry.agent === undefined ? {} : { icon: AgentIcon }),

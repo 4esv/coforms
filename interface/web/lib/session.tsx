@@ -50,7 +50,8 @@ export interface SessionValue {
   readonly sync: Sync
 }
 
-const SessionContext = createContext<SessionValue | undefined>(undefined)
+/** Exported for the tests that render a screen without a server. */
+export const SessionContext = createContext<SessionValue | undefined>(undefined)
 
 /** The session of the page. A screen renders inside one always. */
 export function useSession(): SessionValue {

@@ -11,6 +11,7 @@ import {
   undoneTitle,
 } from './decided.js'
 import { plainRefusal } from './refusal.js'
+import { eventWords } from './sentences.js'
 
 const view = (change: Record<string, unknown>): InstanceView =>
   ({
@@ -133,4 +134,70 @@ it('S16 an undo says what it took back, and whose it was', () => {
   expect(at('step.decided@1', 'ann')).toBe('Your decision was undone')
   expect(at('step.sent-back@1', 'bo')).toBe('The decision was undone')
   expect(at('step.taken-over@1', 'bo')).toBe('The last action was undone')
+})
+
+describe('the words about a part of a step (#317, WF-6)', () => {
+  const review = {
+    key: 'review',
+    state: 'opened',
+    required: 2,
+    approves: 'approve',
+    decisions: [{ actor: 'a', outcome: 'approve', at: 5, part: 'legal' }],
+    parts: [
+      { key: 'legal', state: 'approved', pending: [] },
+      { key: 'finance', state: 'waiting', pending: ['b'] },
+    ],
+  }
+  const open = view({ status: { currentStep: 'review', state: 'in-progress' }, tracker: [review] })
+
+  it('names the part of the decision and who the request waits for', () => {
+    expect(titleOf(open, 'approve', name, { key: 'finance' })).toBe('You approved this for Finance')
+    expect(titleOf(open, 'approve', name, { key: 'finance', standsFor: 'b' })).toBe(
+      'You approved this for Bo Marsh (Finance)'
+    )
+    // The reader acts for somebody in one part and for themselves in the other one.
+    expect(titleOf({ ...open, standsFor: 'b' }, 'approve', name, { key: 'legal' })).toBe(
+      'You approved this for Legal'
+    )
+    expect(detailOf(open, name, undefined, 0)).toBe('Waits for Finance. Legal approved.')
+    const short = review.parts.map((part) => ({ ...part, unroutable: part.key === 'finance' }))
+    expect(
+      detailOf(view({ ...open, tracker: [{ ...review, parts: short }] }), name, undefined, 0)
+    ).toBe('Waits for Finance. Legal approved. Too few people are assigned to Finance.')
+    const entry = { type: 'step.decided@1', step: 'review', outcome: 'approve', partLabel: 'Legal' }
+    expect(eventWords(entry, 'request')).toBe('approved this (Review: Legal)')
+    expect(eventWords({ ...entry, forWhom: 'Bo Marsh' }, 'request')).toBe(
+      'approved this for Bo Marsh (Review: Legal)'
+    )
+  })
+
+  it('says who decided for the part of the reader while the step goes on', () => {
+    const said = (me: string, parts: readonly string[]) =>
+      overtakenWords({
+        view: open,
+        timeline: [],
+        step: 'review',
+        me,
+        nameOf: name,
+        tried: false,
+        parts,
+      })
+    expect(said('b', ['legal'])).toEqual({
+      who: 'Ann Lee approved this for Legal.',
+      mine: 'Your decision is not needed any more.',
+    })
+    const stood = { ...review.decisions[0], standsFor: 'b' }
+    const inPlace = view({ ...open, tracker: [{ ...review, decisions: [stood] }] })
+    const told = { view: inPlace, timeline: [], step: 'review', nameOf: name, tried: false }
+    expect(overtakenWords({ ...told, me: 'b', parts: ['legal'] })?.who).toBe(
+      'Ann Lee approved this for you (Legal).'
+    )
+    expect(said('a', ['legal']), 'the reader decided').toBeUndefined()
+    expect(said('b', ['finance']), 'the part still waits').toBeUndefined()
+  })
+
+  it('knows a decision of the reader by its part', () => {
+    expect(standsFrom(open, [], 'a', 'review', 0, 'legal')).toBe(true)
+    expect(standsFrom(open, [], 'a', 'review', 0, 'finance')).toBe(false)
+  })
 })

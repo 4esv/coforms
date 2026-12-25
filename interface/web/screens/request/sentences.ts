@@ -38,11 +38,14 @@ export function eventWords(
     readonly outcomeLabel?: string | undefined
     /** The name of the person in whose place it was done (AS-8). */
     readonly forWhom?: string | undefined
+    readonly partLabel?: string | undefined
   },
   first: string | undefined,
   nameOf: (step: string) => string = humanize
 ): string {
-  const step = entry.step === undefined ? '' : nameOf(entry.step)
+  const named = entry.step === undefined ? '' : nameOf(entry.step)
+  // On a step with parts the act is about one of them (WF-6): "Reviews: Finance".
+  const step = entry.partLabel === undefined ? named : `${named}: ${entry.partLabel}`
   const place = forWhom(entry.forWhom)
   const about = `${place}${step === '' ? '' : ` (${step})`}`
   if (entry.type === 'instance.submitted@1' || entry.type.startsWith('comment.')) {

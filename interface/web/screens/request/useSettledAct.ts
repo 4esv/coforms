@@ -25,6 +25,8 @@ const DECIDES: ReadonlySet<string> = new Set([INTENT.decided, INTENT.completed, 
 export interface Choice {
   readonly step: string
   readonly outcome: string
+  /** The part of the step that it was for (WF-6). */
+  readonly part?: string | undefined
 }
 interface Attempt extends Choice {
   /** The newest event before it. */
@@ -35,6 +37,7 @@ const choiceOf = (step: string, intent: Intent): Choice => ({
   step,
   outcome:
     intent.type === INTENT.sentBack ? 'send_back' : String(intent.payload.outcome ?? 'complete'),
+  ...(typeof intent.payload.part === 'string' ? { part: intent.payload.part } : {}),
 })
 
 /** The same intents against the request as it is now, or undefined when they fit no more. */
@@ -102,7 +105,9 @@ export function useSettledAct(
       return refused
     }
     const { now, timeline } = found
-    if (standsFrom(now, timeline, me.id, attempt.step, attempt.since)) return undefined
+    if (standsFrom(now, timeline, me.id, attempt.step, attempt.since, attempt.part)) {
+      return undefined
+    }
     if (now.status.currentStep !== attempt.step || now.status.state === 'done') {
       setTooLate(attempt.step)
       await reload()
@@ -156,7 +161,7 @@ export function useSettledAct(
       over = true
       setOpen(undefined)
       await reload()
-      if (standsFrom(found.now, found.timeline, me.id, open.step, open.since)) {
+      if (standsFrom(found.now, found.timeline, me.id, open.step, open.since, open.part)) {
         setProblem(undefined)
         stands.current(open)
       } else if (found.now.status.currentStep === open.step) {

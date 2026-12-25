@@ -8,6 +8,7 @@ import type { Control, JsonValue } from '../../../app/form.js'
 import type { RequestRow, ViewKey } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import { awayWords, forPerson } from '../../lib/away.js'
+import { partsSentence, placeWords } from '../../lib/parts.js'
 import { useSession } from '../../lib/session.js'
 import { commentWords, duration, exactTime, humanize, statusOf } from '../../lib/words.js'
 import { answerWords } from '../../ui/answers.js'
@@ -29,6 +30,12 @@ export const stepOf = (row: RequestRow): string | undefined =>
   row.currentStep === undefined
     ? undefined
     : stepWords(row.steps.find((step) => step.key === row.currentStep) ?? { key: row.currentStep })
+
+/** The open step with the parts that it waits for (WF-6): "Reviews: Legal and Registrar". */
+export const placeOf = (row: RequestRow): string | undefined => {
+  const step = stepOf(row)
+  return step === undefined ? undefined : placeWords(step, row.parts)
+}
 
 /** Whether the open step waits for a person: they hold it, or they are one of those who may take it. */
 export const waitsFor = (row: RequestRow, person: string): boolean =>
@@ -71,7 +78,8 @@ export function Assignees({ row }: { readonly row: RequestRow }): ReactNode {
       </span>
     )
   }
-  if (row.unroutable || row.assigneeCount === 0)
+  // With parts, one can have nobody while people decide on the others (WF-6, I10).
+  if ((row.unroutable && row.parts === undefined) || row.assigneeCount === 0)
     return <span className={css.error}>No assignee</span>
   const mine = waitsFor(row, me.id)
   const first = row.assignees[0]
@@ -99,12 +107,17 @@ export function Assignees({ row }: { readonly row: RequestRow }): ReactNode {
 /** Where a request stands: its state and, while it is open, the step that it waits at. */
 export function Standing({ row }: { readonly row: RequestRow }): ReactNode {
   const step = isOpen(row) ? stepOf(row) : undefined
+  const parts = partsSentence(row.parts)
   return (
     <span
       className={css.standing}
-      title={step === undefined ? undefined : `Step ${row.stepIndex} of ${row.stepCount}: ${step}`}
+      title={
+        step === undefined
+          ? undefined
+          : `Step ${row.stepIndex} of ${row.stepCount}: ${step}${parts === '' ? '' : `. ${parts}`}`
+      }
     >
-      <StatusText status={statusOf(row)} at={step} />
+      <StatusText status={statusOf(row)} at={isOpen(row) ? placeOf(row) : undefined} />
     </span>
   )
 }
@@ -202,9 +215,9 @@ const COLUMNS: readonly RequestColumn[] = [
       row.currentStep === undefined ? (
         <None label="No open step" />
       ) : (
-        <span className="truncate">{stepOf(row)}</span>
+        <span className="truncate">{placeOf(row)}</span>
       ),
-    text: stepOf,
+    text: placeOf,
   },
   {
     key: 'assignee',

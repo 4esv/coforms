@@ -299,6 +299,28 @@
   gap: 0 var(--spacing-3);
 }
 
+/* Each part of a step has its line, and its people stand under it. */
+.parts {
+  list-style: none;
+  margin: var(--spacing-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--spacing-3);
+}
+
+.parts > li {
+  padding-inline-start: var(--spacing-3);
+  border-inline-start: 2px solid var(--color-border);
+}
+
+.parts > li[data-state="waiting"] {
+  border-inline-start-color: var(--color-border-emphasized);
+}
+
+.parts .deciders {
+  margin-block-start: var(--spacing-1);
+}
+
 .verdictAt {
   display: inline-flex;
   gap: var(--spacing-2);

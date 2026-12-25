@@ -3,6 +3,7 @@
 // what may be offered; the engine still decides each (A9).
 
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { type ReactNode, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
@@ -10,6 +11,7 @@ import type { InstanceView } from '../../../client/client.js'
 import { GRANT, useChange } from '../../data/people.js'
 import type { RequestRow } from '../../data/requests.js'
 import { type Act, INTENT } from '../../lib/intents.js'
+import { partName, waitingParts } from '../../lib/parts.js'
 import { navigate } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useToast } from '../../lib/toast.js'
@@ -42,13 +44,22 @@ export function RequestActions(props: {
   const now = useNow()
   const [reason, setReason] = useState('')
   const [person, setPerson] = useState<string | undefined>(undefined)
+  const [chosen, choosePart] = useState<string | undefined>(undefined)
   const step = view.status.currentStep
   const open = step !== undefined && view.status.state !== 'draft'
   const name = stepName(view, step ?? '')
-  const group = groupOf(view.tracker.find((entry) => entry.key === step))
+  const tracked = view.tracker.find((entry) => entry.key === step)
+  const group = groupOf(tracked)
+  // A person joins one part (WF-6): first the one that has too few people.
+  const parts = waitingParts(tracked?.parts)
+  const part =
+    parts.find(({ key }) => key === chosen) ??
+    parts.find(({ unroutable }) => unroutable === true) ??
+    parts[0]
   const ask = (next: Asking): void => {
     setReason('')
     setPerson(undefined)
+    choosePart(undefined)
     setAsking(next)
   }
   const close = (): void => {
@@ -138,7 +149,7 @@ export function RequestActions(props: {
         title={assigns ? `Assign ${number}` : `Reassign ${number}`}
         description={
           view.status.holder === undefined
-            ? `The person you choose decides on ${name}. They are told by email.`
+            ? `The person you choose decides on ${part === undefined ? name : `${name}, ${partName(part)}`}. They are told by email.`
             : `${nameOf(view.status.holder, view.names)} has it now. The person you choose is told by email.`
         }
         onClose={close}
@@ -159,13 +170,35 @@ export function RequestActions(props: {
             }
             const refused = await act({
               type: INTENT.reassigned,
-              payload: { version: view.version, to: person, reason: reason.trim() },
+              payload: {
+                version: view.version,
+                to: person,
+                reason: reason.trim(),
+                ...(part === undefined ? {} : { part: part.key }),
+              },
             })
             said(`${number} is assigned to ${nameOf(person, view.names)}`)(refused)
             return refused
           },
         }}
       >
+        {parts.length < 2 ? null : (
+          <RadioList
+            label="Part"
+            value={part?.key ?? ''}
+            onChange={choosePart}
+            data-reassign-part=""
+          >
+            {parts.map((one) => (
+              <RadioListItem
+                key={one.key}
+                value={one.key}
+                label={partName(one)}
+                {...(one.unroutable === true ? { description: 'Too few people' } : {})}
+              />
+            ))}
+          </RadioList>
+        )}
         <PersonField
           label="Assign to"
           isRequired

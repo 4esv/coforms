@@ -8,6 +8,7 @@ import type { RequestRow } from '../../data/requests.js'
 import { forWhom } from '../../lib/away.js'
 import { list } from '../../lib/conditions.js'
 import { type Act, INTENT } from '../../lib/intents.js'
+import { partNames } from '../../lib/parts.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { count, exactTime, humanize } from '../../lib/words.js'
 import { usePhone } from '../../ui/phone.js'
@@ -101,16 +102,24 @@ export function Banners(props: {
   // An administrator who may give rights away gives this one to themselves in the same step.
   const assigns = view.canReassign || (props.form !== undefined && can('org.grants'))
   if (status.queue !== undefined) {
+    // One part of a step can have too few people while the others go on (WF-6, I10).
+    const short = (step?.parts ?? []).filter((part) => part.unroutable === true)
     banners.push(
       <Banner
         key="nobody"
         container="section"
         status="error"
-        title="Nobody is assigned"
+        title={
+          short.length === 0
+            ? 'Nobody is assigned'
+            : `Too few people are assigned to ${partNames(short)}`
+        }
         description={
-          assigns
-            ? `${stepName(view, status.currentStep ?? '')} waits until a person is assigned to it.`
-            : 'The owner of the form was told by email and can assign it.'
+          !assigns
+            ? 'The owner of the form was told by email and can assign it.'
+            : short.length === 0
+              ? `${stepName(view, status.currentStep ?? '')} waits until a person is assigned to it.`
+              : `${stepName(view, status.currentStep ?? '')} waits until a person is assigned. The other parts can go on.`
         }
         {...(assigns
           ? {

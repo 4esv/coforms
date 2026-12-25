@@ -7,6 +7,7 @@ import { type InstanceView, listInstances, type TimelineEntry } from '../../../c
 import { forWhom } from '../../lib/away.js'
 import { list } from '../../lib/conditions.js'
 import type { Problem } from '../../lib/errors.js'
+import { approvedWords, type MyPart, partName, partNames, partsSentence } from '../../lib/parts.js'
 import { dueInSentence, outcomePast, returns } from '../../lib/words.js'
 import { actsOf } from './acts.js'
 import { stepName } from './names.js'
@@ -37,13 +38,26 @@ export function didThis(past: string): string {
   return [act.toLowerCase(), 'this', ...how].join(' ')
 }
 
-/** What the reader decided. */
+/**
+ * What the reader decided: "You approved this", "You approved this for Finance"
+ * (WF-6), "You approved this for Ruth Okafor (Finance)" (AS-8).
+ */
 export const titleOf = (
   before: InstanceView,
   outcome: string,
-  nameOf: (id: string) => string
-): string =>
-  `You ${didThis(pastOf(before, outcome))}${forWhom(before.standsFor === undefined ? undefined : nameOf(before.standsFor))}`
+  nameOf: (id: string) => string,
+  part?: Pick<MyPart, 'key' | 'label' | 'standsFor'>
+): string => {
+  const person = part === undefined ? before.standsFor : part.standsFor
+  const inPlace = forWhom(person === undefined ? undefined : nameOf(person))
+  const about =
+    part === undefined
+      ? ''
+      : person === undefined
+        ? ` for ${partName(part)}`
+        : ` (${partName(part)})`
+  return `You ${didThis(pastOf(before, outcome))}${inPlace}${about}`
+}
 export const shortOf = (before: InstanceView, outcome: string): string => pastOf(before, outcome)
 
 /** Who can act on the open step now, when the list says so. */
@@ -81,8 +95,13 @@ export function detailOf(
   const step = after.tracker.find((entry) => entry.key === status.currentStep)
   const group = groupOf(step)
   const due = step?.dueAt === undefined ? '' : `, ${dueInSentence(step.dueAt, now)}`
+  if (step?.parts !== undefined) {
+    const short = step.parts.filter((part) => part.unroutable === true)
+    const nobody = short.length === 0 ? '' : ` Too few people are assigned to ${partNames(short)}.`
+    return `${partsSentence(step.parts)}${nobody}${step.dueAt === undefined ? '' : ` It is ${dueInSentence(step.dueAt, now)}.`}`
+  }
   if (group !== undefined) {
-    const said = `${group.approvals} of ${group.required} approved`
+    const said = approvedWords(step)
     return group.pending.length === 0 || group.pending.length > 3
       ? `${said}${due}.`
       : `${said}, waiting on ${list(group.pending.map(nameOf))}${due}.`
@@ -116,15 +135,18 @@ export function standsFrom(
   timeline: readonly TimelineEntry[],
   me: string,
   step: string,
-  since: number
+  since: number,
+  /** The part that the decision was for (WF-6). The reader may have decided on another one before. */
+  part?: string
 ): boolean {
-  const own = groupOf(after.tracker.find((entry) => entry.key === step))?.decisions
-  if (own?.some((one) => one.actor === me) === true) return true
+  const own = after.tracker.find((entry) => entry.key === step)?.decisions
+  if (own?.some((one) => one.actor === me && one.part === part) === true) return true
   return timeline.some(
     (entry) =>
       entry.seq > since &&
       entry.actor === me &&
       entry.undone !== true &&
+      entry.part === part &&
       (entry.type === BACK ||
         (entry.step === step && entry.type.startsWith('step.completed')) ||
         (entry.step === step && entry.type.startsWith('step.decided')))
@@ -144,15 +166,34 @@ export function overtakenWords(props: {
   readonly nameOf: (id: string) => string
   /** The reader pressed a button for it, and the server had the other decision already. */
   readonly tried: boolean
+  /** The parts of the step that waited for the reader (WF-6). */
+  readonly parts?: readonly string[] | undefined
 }): { readonly who: string; readonly mine: string } | undefined {
   const { view, timeline = [], step, me, nameOf } = props
-  if (view.status.currentStep === step && view.status.state !== 'done') return undefined
+  const tracked = view.tracker.find((entry) => entry.key === step)
+  const open = view.status.currentStep === step && view.status.state !== 'done'
   const mine = props.tried
     ? 'Your decision came after that, so it was not needed and does not count.'
     : 'Your decision is not needed any more.'
   const inPlace = (person: string | undefined): string =>
     forWhom(person === undefined ? undefined : person === me ? 'you' : nameOf(person))
-  const group = groupOf(view.tracker.find((entry) => entry.key === step))
+  // A part needs one of several people, so another one can end the reader's turn
+  // while the step goes on (WF-6).
+  const over = (tracked?.parts ?? []).filter(
+    (part) => part.state === 'approved' && props.parts?.includes(part.key) === true
+  )
+  if (over.length > 0) {
+    const by = (tracked?.decisions ?? []).filter((one) => over.some(({ key }) => key === one.part))
+    if (by.length === 0 || by.some((one) => one.actor === me)) return undefined
+    // "Ann Lee approved this for Legal", "Ann Lee approved this for you (Legal)".
+    const names = list([...new Set(by.map((one) => nameOf(one.actor)))])
+    const [first] = by
+    const forOne = by.length === 1 ? inPlace(first?.standsFor) : ''
+    const about = forOne === '' ? ` for ${partNames(over)}` : `${forOne} (${partNames(over)})`
+    return { who: `${names} approved this${about}.`, mine }
+  }
+  if (open) return undefined
+  const group = tracked?.parts === undefined ? groupOf(tracked) : undefined
   if (group !== undefined && group.decisions.length > 0) {
     if (group.decisions.some((one) => one.actor === me)) return undefined
     const said = new Map<string, string[]>()

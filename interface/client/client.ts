@@ -708,6 +708,7 @@ export interface InstanceView {
   readonly names?: Readonly<Record<string, string>>
   readonly canRelease: boolean
   readonly canDecide: boolean
+  readonly myParts?: readonly OwnPart[]
   readonly canReassign: boolean
   readonly undoable?: UndoableAction
   readonly standsFor?: ActorId
@@ -772,6 +773,15 @@ export interface TrackerStep {
   readonly decisions?: readonly Decision[]
   readonly pending?: readonly ActorId[]
   readonly parts?: readonly TrackerPart[]
+}
+
+/**
+ * One part of a step that waits for a decision of the reader (WF-6).
+ */
+export interface OwnPart {
+  readonly key: string
+  readonly allowedOutcomes: readonly string[]
+  readonly standsFor?: ActorId
 }
 
 /**

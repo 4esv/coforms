@@ -12,6 +12,7 @@ import {
 } from '../../../client/client.js'
 import { type PublishedForm, useEvents } from '../../data/request.js'
 import { notNeeded } from '../../lib/conditions.js'
+import { partName } from '../../lib/parts.js'
 import { useQuery } from '../../lib/query.js'
 import { usePeople } from '../../lib/session.js'
 import { logTime, outcomePast, preparedWords, throughActs, zoneName } from '../../lib/words.js'
@@ -180,8 +181,12 @@ function AuditRow(props: {
     ['Event', event.type],
     ['Reference', event.operationId],
   ]
+  const part = view.tracker
+    .find((one) => one.key === step)
+    ?.parts?.find((one) => one.key === payload.part)
+  const partLabel = part === undefined ? undefined : partName(part)
   const label = eventWords(
-    { type: event.type, step, outcome, forWhom: people('standsFor') },
+    { type: event.type, step, outcome, partLabel, forWhom: people('standsFor') },
     view.tracker[0]?.key,
     (key) => stepName(view, key)
   )

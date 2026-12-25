@@ -34,6 +34,7 @@ import type { Problem } from '../../lib/errors.js'
 import { type Act, changedRequest, INTENT } from '../../lib/intents.js'
 import { useLive } from '../../lib/live.js'
 import { tellNews, useNews } from '../../lib/news.js'
+import { approvedWords, partNames, partsOf, partsSentence } from '../../lib/parts.js'
 import { usePref } from '../../lib/prefs.js'
 import { navigate, useSearch } from '../../lib/router.js'
 import { usePeople, useSession } from '../../lib/session.js'
@@ -162,7 +163,12 @@ function Loaded(
   const [open, setOpen] = usePref('request.panel', true)
   const [asking, setAsking] = useState<Asking | undefined>(undefined)
   const who = (person: string): string => nameOf(person, view.names)
-  const posted = useSettledAct(view, reads, who, (choice) => void decided(choice.outcome))
+  const posted = useSettledAct(
+    view,
+    reads,
+    who,
+    (choice) => void decided(choice.outcome, choice.part)
+  )
   const plain = (problem: Problem): Problem => plainRefusal(problem, who)
   // The control that the reader pressed may be gone after the act; the focus then goes on.
   const acted = useRef(false)
@@ -191,18 +197,26 @@ function Loaded(
   }
   const decision = useDecision(view, row, intent.act)
   // A step that was the reader's turn, and that somebody else ended while it stood open here.
-  const turn = useRef<string | undefined>(undefined)
-  if (decision.acts) turn.current = view.status.currentStep
+  const turn = useRef<{ readonly step: string; readonly parts: readonly string[] } | undefined>(
+    undefined
+  )
+  if (decision.acts && view.status.currentStep !== undefined) {
+    turn.current = {
+      step: view.status.currentStep,
+      parts: decision.parts.map(({ key }) => key),
+    }
+  }
   const overtaken =
     decision.acts || turn.current === undefined || done !== undefined || posted.acting
       ? undefined
       : overtakenWords({
           view,
           timeline: reads.timeline.data,
-          step: turn.current,
+          step: turn.current.step,
+          parts: turn.current.parts,
           me: me.id,
           nameOf: who,
-          tried: posted.tooLate === turn.current,
+          tried: posted.tooLate === turn.current.step,
         })
   // What a line said about the request before this change is not true any more.
   const version = useRef(view.version)
@@ -260,24 +274,30 @@ function Loaded(
   const others = present.filter((person) => person.id !== me.id)
 
   /** The decision stands: read the request again and say where it went. */
-  async function decided(outcome: string): Promise<void> {
+  async function decided(outcome: string, part?: string): Promise<void> {
+    const decidedPart = partsOf(view).find(({ key }) => key === part)
     const [after, next] = await Promise.all([
       readInstance(view.instanceId).catch(() => undefined),
       readTurn(view.instanceId),
     ])
     const undoable = after?.undoable
+    // A person in two parts of the step still has the other one to decide (WF-6).
+    const rest = partsOf(after)
     const mine = undoable?.actor === me.id ? undoable : undefined
     const result: Decided = {
       instanceId: view.instanceId,
       number,
       subject,
       outcome,
-      title: titleOf(view, outcome, who),
+      title: titleOf(view, outcome, who, decidedPart),
       past: shortOf(view, outcome),
       detail:
         after === undefined
           ? undefined
-          : detailOf(after, (one) => nameOf(one, after.names), next, now),
+          : [
+              detailOf(after, (one) => nameOf(one, after.names), next, now),
+              rest.length === 0 ? '' : `Your decision for ${partNames(rest)} is still needed.`,
+            ].join(' '),
       undo:
         after === undefined || mine === undefined
           ? undefined
@@ -291,7 +311,8 @@ function Loaded(
                 },
               }),
     }
-    if (props.onDecided !== undefined) props.onDecided(result)
+    if (rest.length > 0) setDone(result)
+    else if (props.onDecided !== undefined) props.onDecided(result)
     else {
       if (row !== undefined) leaveInbox({ ...row, id: view.instanceId })
       setDone(result)
@@ -547,7 +568,7 @@ function Loaded(
                 overtaken={overtaken?.who}
                 labelOf={labelOf}
                 onShowForm={() => narrow && show('request')}
-                onDone={(outcome) => void decided(outcome)}
+                onDone={(outcome) => void decided(outcome, decision.part?.key)}
               />
             )}
           </>
@@ -634,7 +655,18 @@ function Turn(props: {
   const step = view.tracker.find((entry) => entry.key === key)
   const group = groupOf(step)
   const others = turn.ids.length - 1 + turn.more
-  const late = step?.dueAt !== undefined && step.dueAt < now
+  // The time that counts for the reader is that of their own parts (WF-6).
+  const mine = partsOf(view)
+  const dueAt =
+    mine.length === 0
+      ? step?.dueAt
+      : mine.map((part) => part.dueAt ?? Number.POSITIVE_INFINITY).sort((a, b) => a - b)[0]
+  const due = dueAt === undefined || dueAt === Number.POSITIVE_INFINITY ? undefined : dueAt
+  const late = due !== undefined && due < now
+  const what = `${stepName(view, key)}${mine.length === 0 ? '' : `, ${partNames(mine)}`}`
+  // In two parts it can be for two people, and the choice of the part says for whom (WF-6, AS-8).
+  const places = new Set(mine.map(({ standsFor }) => standsFor))
+  const person = mine.length === 0 ? view.standsFor : places.size === 1 ? [...places][0] : undefined
   // A group decides together; otherwise one of several does.
   const who =
     group !== undefined || others === 0
@@ -643,11 +675,9 @@ function Turn(props: {
   return (
     <p className={css.turn} data-turn="you" data-late={late ? '' : undefined}>
       <span>
-        <strong>
-          {`${who}${forWhom(view.standsFor === undefined ? undefined : nameOf(view.standsFor, view.names))}: ${stepName(view, key)}`}
-        </strong>
-        {group === undefined ? null : `, ${group.approvals} of ${group.required} approved`}
-        {step?.dueAt === undefined ? null : `, ${dueInSentence(step.dueAt, now)}`}
+        <strong>{`${who}${forWhom(person === undefined ? undefined : nameOf(person, view.names))}: ${what}`}</strong>
+        {group === undefined ? null : `, ${approvedWords(step)}`}
+        {due === undefined ? null : `, ${dueInSentence(due, now)}`}
       </span>
     </p>
   )
@@ -705,7 +735,9 @@ function Facts(props: {
       ) : null}
       {!open || said || turn.ids.length === 0 ? null : (
         <span data-turn={mine ? 'you' : undefined} className={mine ? css.yourTurn : undefined}>
-          {`Assigned to ${turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}${view.standsFor === undefined && away !== undefined ? `, ${awayWords(away, now)}` : ''}`}
+          {tracker?.parts === undefined
+            ? `Assigned to ${turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}${view.standsFor === undefined && away !== undefined ? `, ${awayWords(away, now)}` : ''}`
+            : partsSentence(tracker.parts)}
         </span>
       )}
       {open && !said && tracker?.dueAt !== undefined ? (

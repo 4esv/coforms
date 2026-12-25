@@ -10,11 +10,13 @@ import type { PublishedForm } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
 import { forWhom } from '../../lib/away.js'
 import { notNeeded } from '../../lib/conditions.js'
+import { approvedWords, partsSentence } from '../../lib/parts.js'
 import { usePeople } from '../../lib/session.js'
 import { count, humanize, outcomePast, preparedWords, refuses, returns } from '../../lib/words.js'
 import { Away, Due, Person, When } from '../../ui/status.js'
 import { actsOf } from './acts.js'
 import { stepName } from './names.js'
+import { PartRows } from './PartRows.js'
 import css from './request.module.css'
 
 /** A step that was skipped, or one to come that the answers of now leave out. */
@@ -141,7 +143,7 @@ export function Approvals(props: {
               : step.holder === undefined
                 ? 'Waiting'
                 : 'In review'
-            : `${group.approvals} of ${group.required} approved`
+            : (approvedWords(step) ?? '')
           : look === 'later'
             ? view.status.currentStep === undefined
               ? 'Not reached'
@@ -181,7 +183,7 @@ export function Approvals(props: {
                 </span>
               )}
               {look === 'current' ? (
-                step.dueAt === undefined ? null : (
+                step.dueAt === undefined || (step.parts !== undefined && !compact) ? null : (
                   <span className={css.quiet}>
                     <Due at={step.dueAt} inline />
                   </span>
@@ -207,7 +209,21 @@ export function Approvals(props: {
               ) : null}
             </div>
           )}
-          {compact || group === undefined ? null : (
+          {step.parts === undefined || look === 'skipped' ? null : compact ? (
+            look === 'current' ? (
+              <p className={css.quiet}>{partsSentence(step.parts)}</p>
+            ) : null
+          ) : (
+            <PartRows
+              step={step}
+              reached={look !== 'later'}
+              fields={fields}
+              nameOf={(id) => nameOf(id, view.names)}
+              labels={view.outcomeLabels}
+              away={view.away}
+            />
+          )}
+          {compact || group === undefined || step.parts !== undefined ? null : (
             <ul className={css.deciders}>
               {group.decisions.map((decision) => (
                 <li key={decision.actor}>

@@ -266,6 +266,52 @@ const SETTINGS: Readonly<
   },
 }
 
+/** What a part of a step sets that a step does not (WF-6). */
+const OF_PART: Readonly<Record<string, string>> = {
+  fields: 'What people see at',
+  label: 'Name of',
+}
+
+/** A change under `/steps/<step>/parts` (WF-6): the whole list, one part, or one setting of it. */
+function partDifference(
+  change: AuditChange,
+  step: string,
+  [key, name]: readonly (string | undefined)[],
+  names: Names
+): Difference {
+  const { before, after } = change
+  if (key === undefined) {
+    const parts = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.map((part) =>
+            isData(part) ? String(part.label ?? humanize(String(part.key))) : humanize(String(part))
+          )
+        : ['No parts']
+    return { title: `Parts of ${step}`, before: parts(before), after: parts(after), routing: true }
+  }
+  const part = `${step}: ${humanize(key)}`
+  if (name === undefined) {
+    const how = /removed/.test(change.message) ? 'removed from' : 'added to'
+    const title = `Part ${how} ${part}`
+    return { title, before: [], after: [], routing: true }
+  }
+  const setting = SETTINGS[name]
+  if (setting !== undefined) {
+    const words = (value: unknown): readonly string[] =>
+      value === undefined ? [setting.none] : setting.words(value, names)
+    const routing = setting.routing === true
+    return { title: setting.title(part), before: words(before), after: words(after), routing }
+  }
+  const words = (value: unknown): readonly string[] =>
+    name === 'fields'
+      ? Array.isArray(value)
+        ? value.map((one) => humanize(String(one)))
+        : ['Every field of the step']
+      : plain(value)
+  const title = `${OF_PART[name] ?? humanize(name)} ${part}`
+  return { title, before: words(before), after: words(after), routing: false }
+}
+
 const PARTS: Readonly<Record<string, string>> = {
   label: 'Label',
   required: 'Whether an answer is required',
@@ -312,6 +358,9 @@ export function differenceOf(change: AuditChange, names: Names = {}): Difference
       after: [],
       routing: true,
     }
+  }
+  if (root === 'steps' && rest[0] === 'parts') {
+    return partDifference(change, step, rest.slice(1), names)
   }
   const setting = rest.length === 1 ? SETTINGS[rest[0] ?? ''] : undefined
   if (root === 'steps' && setting !== undefined) {
@@ -427,7 +476,7 @@ const joined = (lines: readonly string[]): string => lines.join(', ')
 
 /** The one line of a table that says what exactly was done. */
 export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): string {
-  const { step, stepLabel, comment, reason, type } = entry
+  const { step, stepLabel, partLabel, comment, reason, type } = entry
   const differences = differencesOf(entry, names)
   if (type.startsWith('config.grant.')) {
     const change = differences[0]
@@ -454,7 +503,8 @@ export function detailOf(entry: AuditEntry, names: Names = {}, form?: string): s
     return `${first.title}${change}${more === 0 ? '' : `, and ${more} more`}`
   }
   // The action of the entry is the outcome already.
-  const place = step === undefined ? '' : (stepLabel ?? humanize(step))
+  const named = step === undefined ? '' : (stepLabel ?? humanize(step))
+  const place = partLabel === undefined ? named : `${named}: ${partLabel}`
   const said = comment ?? reason
   return [place, said === undefined ? '' : `“${said}”`].filter((part) => part !== '').join(': ')
 }

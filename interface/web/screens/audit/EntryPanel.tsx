@@ -101,6 +101,7 @@ export function EntryPanel(props: {
         {entry.step === undefined ? null : (
           <MetadataListItem label="Step">
             {entry.stepLabel ?? humanize(entry.step)}
+            {entry.partLabel === undefined ? null : `: ${entry.partLabel}`}
           </MetadataListItem>
         )}
         {props.claimed === undefined ? null : (

@@ -28,7 +28,7 @@ import { ActionDialog, SideSheet } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
 import { InsetFrame } from '../../ui/inset.js'
 import { usePhone } from '../../ui/table.js'
-import { stepOf } from './columns.js'
+import { placeOf, stepOf } from './columns.js'
 import { type ActKind, askOf, doneWord, type Plan, planOf, planWords, resultWords } from './plan.js'
 import css from './requests.module.css'
 
@@ -322,6 +322,7 @@ const LEFT = {
   'not-held': 'You have not claimed it.',
   'no-approval': 'This step asks for another decision.',
   'needs-answer': 'It needs an answer first.',
+  'two-parts': 'You are in two parts of it. Open it and decide on each.',
   'no-right': 'You may not change it.',
 } as const
 
@@ -340,7 +341,7 @@ function Subjects({ rows }: { readonly rows: readonly RequestRow[] }): ReactNode
           </span>
           {row.currentStep === undefined ? null : (
             <span className={css.quiet}>
-              {phone ? `${row.number} · ${stepOf(row)}` : stepOf(row)}
+              {phone ? `${row.number} · ${placeOf(row)}` : placeOf(row)}
             </span>
           )}
         </li>
