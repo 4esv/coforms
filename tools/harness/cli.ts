@@ -6,9 +6,10 @@ import { isClientIntent, resolveClientOperation } from '../../server/intents.js'
 import {
   directoryOf,
   grantsApplying,
-  groupsOf,
   type Managers,
   type Membership,
+  NO_KEY,
+  principalOf,
 } from './directory.js'
 import { fromView, type StateView, toView } from './scenario.js'
 
@@ -99,10 +100,12 @@ function run(argv: readonly string[]): State {
   const membership = JSON.parse(argument(argv, '--membership') ?? '{}') as Membership
   const managers = JSON.parse(argument(argv, '--managers') ?? '{}') as Managers
   const actor = operation.actor ?? ''
+  const principal = principalOf(prior.log, operation, membership)
+  if (principal === undefined) fail(NO_KEY.error)
   const resolved = resolveClientOperation(
     {
       log: prior.log,
-      principal: { id: actor, groups: groupsOf(membership, actor) },
+      principal,
       grants: grantsApplying(prior.log, actor, bootstrap, membership),
       resolver: directoryOf(prior.log, membership, managers),
       now: () => operation.at,

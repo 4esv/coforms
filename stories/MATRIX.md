@@ -239,14 +239,14 @@ Refs: AG-1 to AG-6, AC-1, AC-4, WF-2, I1, I4, I8, I14, I16
 
 | Operator | api | cli | dry | gui |
 |---|---|---|---|---|
-| Actor | - | - | - | skip |
-| Duplicate | - | - | - | skip |
-| Race | - | - | - | skip |
-| Fault | - | - | - | skip |
-| Offline | - | - | - | skip |
-| Clock | - | - | - | skip |
-| Data | - | - | - | skip |
-| Version | - | - | - | skip |
+| Actor | run | run | run | skip |
+| Duplicate | run | run | run | skip |
+| Race | run | run | run | skip |
+| Fault | run | run | run | skip |
+| Offline | run | run | run | skip |
+| Clock | run | run | run | skip |
+| Data | run | run | run | skip |
+| Version | run | run | run | skip |
 
 ## S20: Several offices review at the same time (`review-in-parts`)
 

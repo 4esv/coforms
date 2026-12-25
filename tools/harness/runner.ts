@@ -28,6 +28,7 @@ import {
   type GuiStep,
   goldenViewPrefix,
   guiCoverage,
+  operationOf,
   type Scenario,
   type StateView,
   type Step,
@@ -129,16 +130,7 @@ async function cliRun(scenario: Scenario): Promise<RunOutcome> {
     state = await cliApply(posted, state, scenario)
     if (step.intent !== undefined) {
       const event = state.log.find((entry) => entry.operationId === operation.id)
-      const actual =
-        event === undefined
-          ? undefined
-          : {
-              id: event.operationId,
-              type: event.type,
-              at: event.at,
-              actor: event.actor,
-              payload: event.payload,
-            }
+      const actual = event === undefined ? undefined : operationOf(event)
       if (!sameOperation(actual, operation)) {
         throw new Error(
           `cli mode: step ${i + 1} resolved to an event that differs from the declared step`
@@ -271,13 +263,7 @@ async function guiRun(scenario: Scenario, options: RunOptions): Promise<RunOutco
               const step = scenario.steps[k]
               if (step === undefined) return false
               const expected = stepOperation(step, k, clock)
-              const actual = {
-                id: event.operationId,
-                type: event.type,
-                at: event.at,
-                actor: event.actor,
-                payload: event.payload,
-              }
+              const actual = operationOf(event)
               if (sameOperation(actual, expected)) return false
               mismatch = `\nfirst mismatch at engine step ${k + 1}:\n${JSON.stringify(actual)}\n${JSON.stringify(expected)}`
               return true
@@ -295,13 +281,7 @@ async function guiRun(scenario: Scenario, options: RunOptions): Promise<RunOutco
         for (let k = 0; k < covered; k += 1) {
           const event = state.log[seedLength + first + k]
           const expected = stepOperation(scenario.steps[first + k], first + k, clock)
-          const actual: Operation = {
-            id: event.operationId,
-            type: event.type,
-            at: event.at,
-            actor: event.actor,
-            payload: event.payload,
-          }
+          const actual: Operation = operationOf(event)
           if (!sameOperation(actual, expected)) {
             throw new Error(
               `gui mode: step ${i + 1} did not map to engine step ${first + k + 1}\n${JSON.stringify(actual)}\n${JSON.stringify(expected)}`
@@ -583,16 +563,7 @@ export async function waitForEvent(api: Api, length: number): Promise<void> {
 export function replayPrefix(serverState: State, seedLength: number): State {
   let state = emptyState
   for (const event of serverState.log.slice(seedLength)) {
-    state = apply(
-      {
-        id: event.operationId,
-        type: event.type,
-        at: event.at,
-        actor: event.actor,
-        payload: event.payload,
-      },
-      state
-    )
+    state = apply(operationOf(event), state)
   }
   return state
 }
@@ -640,16 +611,7 @@ export async function postStep(
   }
   if ('error' in expected) return
   const event = api.state().log.find((entry) => entry.operationId === posted.id)
-  const actual =
-    event === undefined
-      ? undefined
-      : {
-          id: event.operationId,
-          type: event.type,
-          at: event.at,
-          actor: event.actor,
-          payload: event.payload,
-        }
+  const actual = event === undefined ? undefined : operationOf(event)
   if (!sameOperation(actual, expected.operation)) {
     throw new Error(
       `step ${index + 1}: the server's event differs from the engine's prediction\n${JSON.stringify(actual)}\n${JSON.stringify(expected.operation)}`

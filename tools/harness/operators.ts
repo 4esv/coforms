@@ -43,6 +43,7 @@ import { type Deliveries, postStep, runSteps, withScenarioApi } from './runner.j
 import {
   clockOf,
   goldenView,
+  operationOf,
   type Scenario,
   type StateView,
   type Step,
@@ -417,13 +418,7 @@ export function runFaultOperator(scenario: Scenario): readonly FaultVariant[] {
  */
 function runFault(scenario: Scenario, variant: FaultVariant): void {
   const state = prefix(scenario, variant.boundary)
-  const applied: Operation[] = state.log.map((event) => ({
-    id: event.operationId,
-    type: event.type,
-    at: event.at,
-    actor: event.actor,
-    payload: event.payload,
-  }))
+  const applied: Operation[] = state.log.map(operationOf)
 
   // Restart the server (I4): rebuild the derived state from the log alone.
   const rebuilt = rebuild(state.log)
@@ -549,6 +544,7 @@ function logShape(view: StateView): readonly unknown[] {
     operationId: event.operationId,
     type: event.type,
     actor: event.actor,
+    via: event.via,
     payload: Object.keys(event.payload).sort(),
   }))
 }
