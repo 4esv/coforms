@@ -117,9 +117,9 @@ This table records where each story was done. Update it in the same pull request
 | S18 | none | stories/S18-reject-request/scenario.test.ts, stories/S18-reject-request/operators.test.ts, tools/outcome-transitions.test.ts, integration/outcomes.test.ts | 2bc0e0a c0a53b5 | #290 | 5135563 089b169 c2b7eb0 | Interface in progress |
 | S19 | #315, #316 | stories/S19-agent-prepares/scenario.test.ts, stories/S19-agent-prepares/operators.test.ts, tools/agents.test.ts, tools/agent-table.test.ts, integration/agents.test.ts, integration/mcp.test.ts | b34c070 7e9f32e 73e7c3f 3e2a300 7f44940 | #315 | 7dd8ec5 | Interface in progress |
 | S20 | | | | | | Not started |
-| S21 | | | | | | Not started |
+| S21 | #318 | stories/S21-stand-in/scenario.test.ts, stories/S21-stand-in/operators.test.ts, tools/stand-in.test.ts, integration/absences.test.ts, interface/web/lib/away.test.ts | 272b8d68 400cba71 9f6b79f8 dfd197ba 58ba1854 | #318 | ef1bfeca 01fec543 | Interface in progress |
 
-Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17, S18 and S19 have their interface, but no `gui` suite drives it yet, so they are not Done.
+Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17, S18, S19 and S21 have their interface, but no `gui` suite drives it yet, so they are not Done.
 
 Some requirements of MVP.md that no story cites have their evidence here.
 

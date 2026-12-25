@@ -81,6 +81,8 @@ While a request is back with its requester, only that person reads and writes th
 - **Reassign** is for an owner of the form, a person who holds `task.reassign`. It needs a reason. It is also the way out for a request [without an assignee](routing.md#no-assignee).
 - **Take over** is for a colleague who may act on the same step. The step says when: always, after the holder has been idle for a time, or never. It needs a reason, and the holder gets an email.
 
+A step that goes to one person waits while that person is on leave, unless they name a [stand-in](away.md) for that time.
+
 **Send reminder** tells the people that a request waits for. The requester and an owner of the form may, once in four hours for each step.
 
 These are in the menu at the top of the request.
@@ -125,6 +127,7 @@ An email holds two things from the form. One is the subject of the request, as y
 | `fields` | The answers that the form names in `emailFields`. |
 | `result`, `outcome` | How the request ended, and what the last person chose. |
 | `undone` | The action that somebody undid. |
+| `person`, `standIn`, `from`, `until`, `note`, `requests` | In the emails about an absence: who is away, who stands in, the days, the note, and the requests that wait or that were decided. |
 | `link` | The page of the request. |
 
 ## Choose what reaches you

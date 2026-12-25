@@ -27,6 +27,8 @@ Group membership synchronizes from the identity provider at sign-in and on a sch
 
 The first eligible person to claim a task holds it. Each step sets when another eligible person may take it over: always, after an idle period (the default is one hour), or never. A flow owner, who holds `task.reassign`, can give a task to somebody else at any time. [Act on work](acting.md#hand-on-or-take-over) says what each person sees.
 
+A step that goes to one person has nobody who could take it over. For the days that this person is away, they name a [stand-in](away.md), who gets what waits for them by name.
+
 ## Where an outcome leads
 
 An outcome completes the step and the request goes to the next one. That is also true for an outcome named `reject`, unless the step says otherwise. Set `transitions` on the step to say where an outcome leads:

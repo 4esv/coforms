@@ -87,7 +87,7 @@ Truncates every projection and folds the log again, in one transaction. It keeps
 
 ## The worker
 
-`coforms worker` runs beside the server and does four things on a schedule: makes the [connector calls](connectors.md) of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording `queued`, `sent` or `failed` with the attempt count and the last error on each message; fires the timers that are due, exactly once each; and synchronizes group membership from the identity provider. A flow owner sends a message again from the request ("Send again"), or through `POST /api/v1/instances/{id}/mail/{mailId}/resend`: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.
+`coforms worker` runs beside the server and does four things on a schedule: makes the [connector calls](connectors.md) of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording `queued`, `sent` or `failed` with the attempt count and the last error on each message; fires the timers that are due, exactly once each, and with them the start and the end of an [absence](away.md); and synchronizes group membership from the identity provider. A flow owner sends a message again from the request ("Send again"), or through `POST /api/v1/instances/{id}/mail/{mailId}/resend`: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.
 
 ## Directory sync and deprovisioning
 

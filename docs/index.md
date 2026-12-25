@@ -20,6 +20,7 @@ CoForms is approval software for requests that need several people. Somebody fil
 | You want to | Read |
 |---|---|
 | approve, sign, comment, return, take over or undo | [Act on work](acting.md) |
+| have somebody decide while you are on leave | [When somebody is away](away.md) |
 | find requests, and act on many of them | [Lists and reports](board.md) |
 | see which step takes long | [Reports](board.md#reports) |
 | build a form in the browser | [Build a form](builder.md) |

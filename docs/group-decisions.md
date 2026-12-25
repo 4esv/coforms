@@ -35,6 +35,8 @@ These steps capture no values, so they list no `editable` fields. The request fo
 
 The people are fixed when the request enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for.
 
+A person who is away can have a [stand-in](away.md), whose decision then counts as that of the person. Each person takes part once, so somebody who decides here already cannot decide for another one too.
+
 A flow owner can add a person with a reassign, or replace one who has not decided. An escalation adds its targets to the people who decide. If too few people are found to reach the number, the task has [no assignee](routing.md#no-assignee).
 
 ## Test it

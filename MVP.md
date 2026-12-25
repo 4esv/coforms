@@ -374,6 +374,7 @@ These requirements are on `main` or on the branch that goes there, and in no rel
 | FM-8 | The signature control. | |
 | WF-2 | An outcome leads to the next step, a named step or an end (S18). | A suite in the interface. |
 | AS-7 | Every assignee or a stated number of them decides (S17, integration/web-requests.test.ts). | |
+| AS-8 | A stand-in for a period, in the engine, the CLI, the emails and the interface (S21, ADR 0038, integration/absences.test.ts). | A suite in the interface. |
 | SE-1, SE-2 | A page for the delivery of every email. A form names the answers that its emails hold (ADR 0034). | The status `bounced`: the worker reads no bounces. |
 | OU-1 | A printed request with its answers, approvals, signatures and comments, in a type face that has the letters of every name. | |
 | VT-1, VT-7, VT-8 | The inbox, the list and the board of requests, comments and mentions. | |

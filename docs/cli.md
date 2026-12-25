@@ -149,6 +149,8 @@ coforms task complete <id> --outcome approve --use-prepared
 
 ## When you are away
 
+[When somebody is away](away.md) explains what a stand-in may do.
+
 | Command | Does |
 |---|---|
 | `coforms away set --from <day> --until <day> --stand-in <person> [--form <slug>]... [--note <text>]` | Names a person who acts for you from the first day to the last one, both included. A day is `YYYY-MM-DD` or `today`. A person is a full name or an id. Without `--form` it is for every form. |

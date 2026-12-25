@@ -184,6 +184,7 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `GET /api/v1/notifications?unread=&kind=&before=&limit=` | What the caller was told, newest first, and the unread count. `GET /api/v1/notifications/count` answers the count alone. |
 | `POST /api/v1/notifications/read` | Marks some as read with `ids`, or all up to a position of the log with `through`. |
 | `GET`, `PUT /api/v1/me/preferences` | How the caller hears of each kind: in the product, by email, or both. |
+| `GET`, `POST /api/v1/me/absences`, `PATCH`, `DELETE /api/v1/me/absences/{id}` | When the caller is away and who [stands in](away.md), and for whom the caller stands in. An administrator has the same for everybody under `/api/v1/admin/absences`. |
 | `GET`, `POST /api/v1/views`, `PUT`, `DELETE /api/v1/views/{id}` | Saved views of the request list: a name, filters, columns, an order and the height of the rows, private or shared with a team. |
 | `GET`, `POST /api/v1/me/agents`, `DELETE /api/v1/me/agents/{id}` | The agents of the caller, a new one with its key, and the end of one. `GET .../{id}/activity` lists what it did. Not for the key of an agent. |
 | `GET /api/v1/admin/agents`, `DELETE /api/v1/admin/agents/{id}` | The agents of everybody, for a holder of `org.grants`. |

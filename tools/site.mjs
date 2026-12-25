@@ -48,6 +48,7 @@ const PARTS = [
     [
       ['acting.md', 'Act on work'],
       ['board.md', 'Lists and reports'],
+      ['away.md', 'When somebody is away'],
       ['realtime-offline.md', 'Realtime and offline'],
     ],
   ],
