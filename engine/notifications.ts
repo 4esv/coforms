@@ -115,9 +115,14 @@ export function notificationsOf(
     const instanceId = own ?? text(entry.payload.instance)
     if (kind === undefined || to === undefined || instanceId === undefined) continue
     // One event says one thing once, also when two targets name the same person.
-    if (told.some((one) => one.to === to && one.kind === kind && one.instanceId === instanceId)) {
-      continue
-    }
+    // A decision in the place of somebody, in another part, is another thing (AS-8, WF-6).
+    const standsFor = text(entry.payload.standsFor)
+    const same = (one: Notification): boolean =>
+      one.to === to &&
+      one.kind === kind &&
+      one.instanceId === instanceId &&
+      one.standsFor === standsFor
+    if (told.some(same)) continue
     told.push({
       id: `${event.operationId}:${index}`,
       to,

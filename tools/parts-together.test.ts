@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { instanceOf } from '../engine/instances.js'
+import { notificationsOf } from '../engine/notifications.js'
 import { partsIn } from '../engine/parts.js'
 import { timeline } from '../engine/timeline.js'
 import type { IntentResult } from '../server/intents.js'
@@ -179,6 +180,15 @@ test('#318 SE-2 AS-8 WF-6 the emails name the parts of each person, their own an
   ])
   expect(said).toEqual([
     [OKAFOR, ['legal', 'finance'], LIN],
+    [LIN, ['legal', 'finance'], OKAFOR],
+    [DANA, ['finance'], undefined],
+    [LIN, ['office'], undefined],
+  ])
+  // The product tells Lin both things too, because each one is a decision of its own.
+  if (sent === undefined) throw new Error('nothing was sent')
+  const told = notificationsOf(sent, { starterOf: () => SAM, instanceAt: () => undefined })
+  expect(told.map(({ to, parts, standsFor }) => [to, parts, standsFor])).toEqual([
+    [OKAFOR, ['legal', 'finance'], undefined],
     [LIN, ['legal', 'finance'], OKAFOR],
     [DANA, ['finance'], undefined],
     [LIN, ['office'], undefined],
