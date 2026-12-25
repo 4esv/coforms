@@ -28,10 +28,8 @@
       "type": "number"
     },
     "outbox": {
-      "description": "The one side effect that the timer causes, committed with the firing (I2, SE-1).",
+      "description": "The side effects that the timer causes, committed with the firing (I2, SE-1): one, or on a group step one for each person it still waits for (AS-7).",
       "type": "array",
-      "minItems": 1,
-      "maxItems": 1,
       "items": {
         "$ref": "#/$defs/outboxEntry"
       }

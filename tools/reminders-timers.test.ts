@@ -151,5 +151,14 @@ test('#248 I2 I3 the timer.fired@1 schema matches the worker payload', () => {
   expect(validate({ ...payload, kind: 'other' }), 'the kind is a reminder or an escalation').toBe(
     false
   )
-  expect(validate({ ...payload, outbox: [] }), 'a firing carries one side effect').toBe(false)
+  // A group step tells each person that it still waits for, and nobody when no
+  // seat is filled (AS-7, ADR 0017).
+  const each = ['user:lee', 'user:ana'].map((to) => ({
+    ...timer.entry,
+    payload: { ...timer.entry.payload, to },
+  }))
+  for (const outbox of [each, []]) {
+    expect(validate({ ...payload, outbox }), 'one message for each person').toBe(true)
+  }
+  expect(validate({ ...payload, outbox: [{}] }), 'a message names its effect').toBe(false)
 })
