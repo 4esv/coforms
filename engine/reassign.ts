@@ -22,6 +22,7 @@ import {
   isShort,
   partsWaitingFor,
   roundOfPart,
+  stoodInRound,
   withDeciders,
   withRound,
 } from './group.js'
@@ -223,6 +224,8 @@ function deciderRefusal(
   from: ActorId | undefined
 ): string | undefined {
   if (round.deciders.includes(to) || hasDecided(round, to)) return `${to} already decides on it`
+  // Who decided for a person who is away has had their one turn in the round (AS-8).
+  if (stoodInRound(round, to)) return `${to} already decided there for somebody else`
   if (from === undefined) return undefined
   if (hasDecided(round, from)) return `${from} has already decided, so nobody can replace them`
   return round.deciders.includes(from) ? undefined : `${from} does not decide on it`

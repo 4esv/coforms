@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { instanceOf } from '../engine/instances.js'
 import { notificationsOf } from '../engine/notifications.js'
 import { partsIn } from '../engine/parts.js'
+import { reassign } from '../engine/reassign.js'
 import { timeline } from '../engine/timeline.js'
 import type { IntentResult } from '../server/intents.js'
 import {
@@ -15,6 +16,7 @@ import {
   OKAFOR,
   OKAFORS,
   SAM,
+  SLUG,
   world,
 } from './standInWorld.js'
 
@@ -231,4 +233,53 @@ test('#318 AG-4 AS-8 WF-6 with the period ends what was prepared in the place of
   expect(run.decide(LIN, 'legal', { prepared: { id: legal } })).toMatchObject({ status: 403 })
   expect(run.prepare(LIN, LINS, { part: 'legal' })).toMatchObject({ status: 403 })
   expect(run.decide(LIN, 'office', { prepared: { id: office } })).toHaveProperty('operation')
+})
+
+test('#318 I8 FM-3 WF-6 a stand-in reads the fields of the part that they decide for, before and after it', () => {
+  const form = formOf({
+    fields: [
+      { key: 'summary', control: 'text' },
+      { key: 'note', control: 'text', default: 'for finance' },
+    ],
+    parts: [
+      { key: 'legal', targets: [{ user: OKAFOR }], fields: ['summary'] },
+      { key: 'finance', targets: [{ user: DANA }] },
+    ],
+  })
+  const run = world(form)
+  const shown = () => run.view(LIN)?.fields.map(({ key }) => key)
+  expect(shown()).toEqual(['summary'])
+  expect(run.view(DANA)?.fields.map(({ key }) => key)).toEqual(['summary', 'note'])
+  expect(run.decide(LIN, 'legal')).toHaveProperty('operation')
+  run.now += 30 * DAY
+  expect(run.view(LIN)?.canDecide).toBe(false)
+  expect(shown()).toEqual(['summary'])
+})
+
+test('#318 WF-3 AS-8 WF-6 a stand-in returns a request for one part, and the event names both', () => {
+  const run = at()
+  const back = { to: 'request', comment: 'Which contract?' }
+  expect(why(run.act(LIN, 'step.sent-back@1', back))).toMatch(/name the part/)
+  expect(run.act(LIN, 'step.sent-back@1', { ...back, part: 'finance' })).toHaveProperty('operation')
+  expect(run.last()).toMatchObject({
+    actor: LIN,
+    payload: { from: 'advisor', part: 'finance', standsFor: OKAFOR },
+  })
+})
+
+test('#318 AS-7 AS-8 WF-5 an owner cannot give a part to somebody who decided there for another person', () => {
+  const run = at()
+  expect(run.decide(LIN, 'finance')).toHaveProperty('operation')
+  const instance = instanceOf(run.log(), ID)
+  if (instance === undefined) throw new Error('no instance')
+  const context = {
+    flow: SLUG,
+    grants: [{ principal: SAM, scopes: ['task.reassign'], resource: `flow:${SLUG}` }],
+  }
+  const deps = { clock: () => run.now, ids: () => 'give' }
+  const version = instance.version ?? 0
+  const give = (to: string, part: string) =>
+    reassign(instance, SAM, to, 'Too much work', version, context, deps, undefined, part)
+  expect(give(LIN, 'finance').reason).toMatch(/user:lin already decided there/)
+  expect(give(SAM, 'finance').accepted).toBe(true)
 })
