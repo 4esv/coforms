@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { TimelineEntry } from '../client/client.js'
 import { dayHeading, daysOf, type FeedNames, foldedSentence, sentenceOf } from './activity.js'
+import { sentence, withAgent } from './timeline.js'
 
 // Issue #290, VT-6: the change feed reads as sentences.
 
@@ -70,4 +71,12 @@ test('#290 VT-6 a day holds its entries, and what nobody did by hand is one line
   expect(foldedSentence(reminders, names).parts).toEqual(['2 reminders went out'])
   expect(dayHeading(NOON - 2 * DAY, NOON)).toBe('Monday 21 December')
   expect(dayHeading(NOON - 365 * DAY, NOON)).toBe('Tuesday 23 December 2025')
+})
+
+test('#315 AG-2 AG-4 the history names the agent, and a proposal reads as one', () => {
+  expect(withAgent('Dilys Morgan', { name: 'Desk helper' })).toBe(
+    'Dilys Morgan, through Desk helper,'
+  )
+  expect(withAgent('Dilys Morgan', undefined)).toBe('Dilys Morgan')
+  expect(sentence(entry('task.prepared@1', { step: 'manager' }))).toBe('prepared a decision')
 })

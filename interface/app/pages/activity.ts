@@ -27,6 +27,7 @@ import { rowLink } from '../parts.js'
 import { rewrite } from '../router.js'
 import { readTitles } from '../rows.js'
 import type { PageContext } from '../shell.js'
+import { withAgent } from '../timeline.js'
 import {
   avatar,
   button,
@@ -357,7 +358,7 @@ function feedEntry(entry: TimelineEntry, given: FeedNames, raw: boolean): HTMLEl
       h(
         'p',
         null,
-        sentence(doer, sentenceOf(entry, names), names),
+        sentence(doer, sentenceOf(entry, names), names, entry.agent),
         entry.undone === true ? h('span', { class: 'muted' }, ' (undone)') : null,
         entry.receivedAt === undefined
           ? null
@@ -384,12 +385,13 @@ function mark(id: string | undefined, names: FeedNames): HTMLElement {
 function sentence(
   actor: string | undefined,
   parts: readonly Part[],
-  names: FeedNames
+  names: FeedNames,
+  agent?: TimelineEntry['agent']
 ): readonly Child[] {
   return [
     actor === undefined
       ? null
-      : h('strong', { class: 'timeline-actor' }, `${whoIs(actor, names)} `),
+      : h('strong', { class: 'timeline-actor' }, `${withAgent(whoIs(actor, names), agent)} `),
     h(
       'span',
       { class: 'timeline-type' },

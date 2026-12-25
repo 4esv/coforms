@@ -357,6 +357,7 @@ export function talkOn(ctx: PageContext, id: string): Talk {
           'p',
           { class: 'comment-head' },
           h('strong', null, name),
+          comment.agent === undefined ? null : h('span', null, `through ${comment.agent.name}`),
           h(
             'time',
             { dateTime: at, title: new Date(comment.at).toLocaleString() },

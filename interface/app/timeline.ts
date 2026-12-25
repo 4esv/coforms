@@ -13,6 +13,11 @@ export function actorName(id: string, names?: Readonly<Record<string, string>>):
   return id.startsWith('system:') && names?.[id] === undefined ? 'CoForms' : nameOf(id, names)
 }
 
+/** Who did it, with the agent that did it for them (AG-2). */
+export function withAgent(name: string, agent: { readonly name: string } | undefined): string {
+  return agent === undefined ? name : `${name}, through ${agent.name},`
+}
+
 const POSITIVE = 'approve'
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
@@ -152,7 +157,9 @@ export function timelineList(options: {
             h(
               'strong',
               { class: 'timeline-actor' },
-              entry.actor === undefined ? 'CoForms' : actorName(entry.actor, names)
+              entry.actor === undefined
+                ? 'CoForms'
+                : withAgent(actorName(entry.actor, names), entry.agent)
             ),
             ' ',
             h('span', { class: 'timeline-type' }, options.say?.(entry) ?? sentence(entry)),
