@@ -3,6 +3,7 @@ import { readCases } from '../engine/caseFile.js'
 import { checkCases, checkDefinition } from '../engine/check.js'
 import { type FlowDefinition, type JsonValue, parse } from '../engine/definition.js'
 import { dryRun } from '../engine/dryrun.js'
+import { STARTER_DEFINITION } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
 import { Api, type Call } from './api.js'
 import { EXAMPLE, EXAMPLE_CASES } from './example.js'
@@ -87,11 +88,20 @@ const server: Call = async (method, path, body) => {
     return ok({ people: path.includes('Kim') ? [{ id: KIM, displayName: 'Kim Park' }] : [] })
   }
   if (route === '/api/v1/flows') return ok([{ slug: 'loan', title: 'Loan', updatedAt: 1 }])
+  if (route === '/api/v1/flows/fresh/draft') {
+    const changes = [{ message: 'a step was removed: start' }]
+    if (method === 'PUT') return ok({ version: 1, draftHash: 'h2', changes })
+    return ok({
+      version: 1,
+      draftHash: contentHash(STARTER_DEFINITION),
+      definition: STARTER_DEFINITION,
+    })
+  }
   if (route === '/api/v1/flows/loan/draft' || route === '/api/v1/flows/loan') {
     if (method === 'PUT') return ok({ version: 1, draftHash: 'h2', changes: [] })
     return ok({ version: 1, draftHash: 'h1', definition })
   }
-  if (route === '/api/v1/flows/loan/check') {
+  if (/^.api.v1.flows.(?:loan|fresh).check$/.test(route)) {
     const checked = checkDefinition(sent.definition, ['chairs'])
     if (checked.definition === undefined) throw new Error(JSON.stringify(checked.problems))
     return ok({
@@ -247,4 +257,19 @@ test('#316 save_form_draft runs the cases that come along and says where they ar
   expect(data.cases).toMatchObject({ file: 'loan.cases.json', hold: 1, fail: ['wrong'] })
   expect(said).toContain('loan.cases.json')
   expect(said).toContain('does not keep')
+})
+
+test.fails('#316 a search for a form that finds nothing names the forms that there are', async () => {
+  const { said, data } = await use('find_forms', { query: 'borrow a projector' })
+  expect(data).toMatchObject({ forms: [], total: 0 })
+  expect(said).toContain('No form fits all of these words')
+  expect(said).toContain('"Loan" (loan)')
+})
+
+test.fails('#316 a new form is saved without words about a step that nobody made, and with its warnings', async () => {
+  const saved = await use('save_form_draft', { form: 'fresh', definition: EXAMPLE })
+  expect(saved.data.changed).toEqual(['the whole form: the draft was empty before'])
+  expect(saved.said).toContain('The draft of fresh is saved.')
+  // Its team does not exist, and nobody would get the request.
+  expect(saved.said).toContain('there is no team equipment-desk here')
 })

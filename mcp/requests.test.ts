@@ -23,6 +23,8 @@ type Setup = {
   readonly entries?: readonly JsonObject[]
   /** What the API answers to a change, when it refuses it. */
   readonly refuses?: JsonObject
+  /** More of the row that the lists give, or null for no row. */
+  readonly row?: JsonObject | null
   /** The key may not read the form. */
   readonly noForm?: boolean
 }
@@ -54,13 +56,20 @@ function apiOf(setup: Setup, sent: JsonObject[] = []): Call {
     ...{ id: ID, number: 'REQ-7', subject: 'A trip', flowSlug: 'trip', version: 1 },
     ...{ starter: { id: starter, displayName: 'Monica Alvarez' }, state: 'waiting', steps: [] },
     ...{ assignees: [], assigneeCount: 0, unroutable: false, overdue: false, revisions: 0 },
+    ...setup.row,
   }
+  const items = setup.row === null ? [] : [row]
   const reads: Readonly<Record<string, unknown>> = {
     '/api/v1/session': {
       principal: { id: 'diane', displayName: 'Diane Kaplan' },
       agent: { ...AGENT, may: setup.may ?? ['read', 'prepare'], flows: ['*'], expiresAt: 9 },
     },
-    '/api/v1/instances': { items: [row] },
+    '/api/v1/instances': { items, total: items.length },
+    '/api/v1/inbox/requests': {
+      items: items.map((one) => ({ ...one, allowedOutcomes: ['approve'], needsAnswers: false })),
+      total: items.length,
+      counts: { assigned: items.length, available: 0, returned: 0, started: 0 },
+    },
     [`/api/v1/instances/${ID}/readers`]: [],
     [`/api/v1/instances/${ID}/timeline`]: setup.entries ?? [],
     [`/api/v1/instances/${ID}/comments`]: {
@@ -259,4 +268,23 @@ test('#316 an answer that is cut says so in the sentence, with the way to read a
   const one = await use('read_request', { request, onlyAnswers: ['note'] }, { view })
   expect(one.content[0].text).not.toContain('Only the beginning')
   expect(dataOf(one).writtenByPeople.answers[0].value).toHaveLength(7_000)
+})
+
+test.fails('#316 a search that finds nothing says that drafts are apart', async () => {
+  const none = async (values: JsonObject) =>
+    (await use('find_requests', values, { row: null })).content[0].text
+  expect(await none({ query: 'Bergen' })).toContain('state draft')
+  expect(await none({ state: 'draft' })).toBe('No request fits.')
+})
+
+test.fails('#316 AS-8 the list of tasks says for whom the person would decide', async () => {
+  const row = {
+    assignees: [{ id: 'ruth', displayName: 'Ruth Okafor' }],
+    assigneeCount: 1,
+    standsFor: { id: 'ruth', displayName: 'Ruth Okafor' },
+  }
+  const { content } = await use('my_tasks', {}, { row })
+  expect(content[0].text).toContain(
+    'It waits for the person of this key too, in the place of Ruth Okafor, who is away.'
+  )
 })
