@@ -12,13 +12,15 @@ CoForms is a self-hosted system for requests that need several people: a purchas
 
 ## Try it
 
-You need Docker. This builds the image, starts a demo and serves it at `http://localhost:8080`:
+Open **[coforms.aesv.io/demo](https://coforms.aesv.io/demo/)**. It is the whole of CoForms in your browser: a made-up university with 48 people, ten forms and about 380 requests. There is nothing to install and no account. What you do stays in your browser, and nobody else sees it.
+
+To run a real server that several people share, you need Docker. This builds the image, starts a demo and serves it at `http://localhost:8080`:
 
 ```sh
 git clone https://github.com/4esv/coforms.git && cd coforms && deploy/demo.sh up
 ```
 
-The command prints a link with a key. Open it and choose a person. The demo is a made-up university with 48 people, ten forms and about 380 requests, and it has no passwords. [Try it](docs/try.md) says what to do first, and `deploy/demo.sh down --volumes --yes` removes the demo.
+The command prints a link with a key. Open it and choose a person. It is the same university, and it has no passwords. [Try it](docs/try.md) says what to do first, and `deploy/demo.sh down --volumes --yes` removes the demo.
 
 ## What it does
 

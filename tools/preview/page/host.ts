@@ -522,9 +522,15 @@ export async function switchTo(id: PaneId, person: string): Promise<void> {
   if (before === undefined) return
   // The page where one chooses a person is nobody's: who is chosen there goes to their inbox.
   const now = pathOf(before.url)
-  const url = now.startsWith('/sign-in') ? '/' : now
+  let url = now.startsWith('/sign-in') ? '/' : now
   // While the server starts nobody can say, and the product then says it on the page.
   const may = !state.live || (await opens(person, url).catch(() => false))
+  // An inbox opens for everybody. The request that was open in it may not.
+  const chosen = chosenIn(url)
+  if (chosen !== undefined) {
+    const open = state.live && (await reads(person, `/api/v1/instances/${chosen}`))
+    if (!open) url = '/inbox'
+  }
   // Somebody else was chosen, or another page opened, while the server answered.
   if (state.panes.find((pane) => pane.id === id)?.frames.at(-1) !== before.frames.at(-1)) return
   viewAs(id, person, may ? url : '/')
@@ -536,6 +542,12 @@ export async function switchTo(id: PaneId, person: string): Promise<void> {
 const pathOf = (address: string): string => {
   const { pathname, search } = new URL(address, 'https://coforms.preview')
   return pathname + search
+}
+
+/** The request that is open in the inbox at this address. */
+const chosenIn = (address: string): string | undefined => {
+  const { pathname, searchParams } = new URL(address, 'https://coforms.preview')
+  return pathname === '/inbox' ? (searchParams.get('request') ?? undefined) : undefined
 }
 
 /** What a page of the administration asks for, as the navigation of the product has it (shell/nav.ts). */

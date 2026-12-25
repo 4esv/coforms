@@ -13,7 +13,8 @@ An administrator builds a form in the browser. A developer can edit the same for
 
 ## Start
 
-- [Try it](try.md): a university with 48 people and about 380 requests on your machine. It needs Docker.
+- [The demo](https://coforms.aesv.io/demo/): a university with 48 people and about 380 requests, in your browser, with nothing to install.
+- [Try it](try.md): the same university on your machine. It needs Docker.
 - [Concepts](concepts.md): the words that every page here uses, in one travel request.
 
 ## What you can do

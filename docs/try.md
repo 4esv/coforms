@@ -4,6 +4,10 @@
 
 The demo is a made-up university: 48 people with managers and teams, ten forms, and about 380 requests of the last six months. It has no passwords. You choose a person and act as them.
 
+## In your browser
+
+Open [coforms.aesv.io/demo](https://coforms.aesv.io/demo/). The server and its database run inside the page, so there is nothing to install, and what you do stays in your browser. Two people on two computers do not see each other's work there. For that, start a server of your own.
+
 ## Start it
 
 You need Docker and a copy of the repository. No image is published yet, so the command builds one first.

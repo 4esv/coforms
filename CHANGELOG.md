@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- A page that a person may not open says whom to ask, in words of the interface. The browser edition opens the inbox of the next person without the request that the one before had open there (I8, DE-4).
 - After a decision the request leaves the list, the tab and the number in the navigation in the same moment (VT-1, A4).
 - An undo from the history of a request says so in the line at its top, as the Undo button does, and covers nothing (S16).
 - The total of the rows of a table stands there once: when an amount of the same part of the form says it, the page, the form and the PDF show that one. An amount has its cents everywhere (FM-1, OU-1).
@@ -114,6 +115,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 - The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).
 ### Added
 
+- A public demo at [coforms.aesv.io/demo](https://coforms.aesv.io/demo/): the whole of CoForms in the browser of the visitor, with the made-up university and nothing to install. The README and the documentation start with it (DE-4).
 - A Home page: what needs you now, what you started with one small sheet per step, and your drafts. A form names its steps and who they are for before you fill it in, and the button that sends it names the next step (#290, VT-1, VT-2, S06, A4).
 - A demo server marks the header with "Demo", and your name there is the switch that makes you another person on the page you are on (#290, ID-7).
 - Two people shape one form together: the builder shows the flow as a row of step sheets over the form of the chosen step, edits save by themselves, another person's edits appear at once with their name, and a place both changed differently shows both values and a choice (#294, DF-3, S03, A1, A4).

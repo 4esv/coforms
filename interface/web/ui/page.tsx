@@ -279,8 +279,7 @@ export function ErrorState(props: {
   readonly page?: boolean
 }): ReactNode {
   const { problem, what = 'This page', compact = false, page = false } = props
-  if (problem.kind === 'no-access')
-    return <NoAccess reason={problem.message} compact={compact} page={page} />
+  if (problem.kind === 'no-access') return <NoAccess compact={compact} page={page} />
   if (problem.kind === 'not-found') {
     return (
       <EmptyState
@@ -315,7 +314,7 @@ export function NoAccess(props: {
   return (
     <EmptyState
       title="You do not have access to this page"
-      description={props.reason ?? 'An administrator can give you access.'}
+      description={props.reason ?? 'Ask the person who sent you here, or an administrator.'}
       action={<Button label="Go to Inbox" href={to.inbox()} />}
       compact={props.compact === true}
       page={props.page === true}

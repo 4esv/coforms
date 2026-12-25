@@ -616,6 +616,11 @@ await step('people and sign-in', async () => {
     await viewAs(page, email)
   }
   assert.match(await who(page).textContent(), /Priya Natarajan/)
+  // The request that one person has open in the inbox is no page of the next one.
+  await viewAs(page, 'diane.kaplan@example.org')
+  await until('a request opens', async () => /\/inbox\?.*request=/.test(await addressOf(page)))
+  await viewAs(page, 'james.caldwell@example.org')
+  assert.equal(await product(page).getByText('You do not have access').count(), 0)
   // Another person stays on a page that they may open, and gets their inbox otherwise.
   await product(page).locator('a[href="/requests"]').first().click()
   await until('the list opens', async () => /\/requests$/.test(await addressOf(page)))
