@@ -287,6 +287,9 @@ test('S06 S09 S11 S15 S20 FM-8 a purchase goes from the first question to the or
 
     await go(james.page, 'Inbox')
     await desk.tab('unclaimed')
+    // It came back a moment ago. An open list does not move by itself: it says so, and James asks for it.
+    await desk.about(TITLE).or(desk.fresh).first().waitFor({ timeout: SHOWS })
+    if (await desk.fresh.isVisible()) await desk.showNew()
     await desk.about(TITLE).click()
     // Who orders reads the conditions of the approval before (ADR 0021).
     await task.conditions.getByText('Charge the training').waitFor()
