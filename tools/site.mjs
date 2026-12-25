@@ -85,6 +85,7 @@ const PARTS = [
     [
       ['api.md', 'Use the API'],
       ['agents.md', 'Use it from an agent'],
+      ['mcp.md', 'Use an AI assistant'],
       ['reference', 'API reference'],
     ],
   ],

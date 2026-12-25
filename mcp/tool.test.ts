@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { Api, type Call, idFrom, Refusal, sameChange } from './api.js'
 import { kitOf, TOOLS } from './kit.js'
@@ -177,4 +179,12 @@ test('#316 the prompts leave the decision and the publication to the person', ()
   expect(form).toContain('I publish it myself')
   expect(tasks).toContain('I decide on the page')
   expect(instructions).toContain('you can never decide')
+})
+
+test('#316 the documentation names every tool with the permission that it needs', () => {
+  const page = readFileSync(join(import.meta.dirname, '..', 'docs', 'mcp.md'), 'utf8')
+  const rows = [...page.matchAll(/^\| `([a-z_]+)` \| .+ \| `([a-z]+)` \|$/gm)]
+  expect(rows.map(([, name, needs]) => [name, needs])).toEqual(
+    TOOLS.map(({ name, needs }) => [name, needs])
+  )
 })

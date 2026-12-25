@@ -15,7 +15,7 @@ Every history names both of you: "Diane Kaplan, through Desk helper".
 
 Give the key to the program as you would give it a password. Whoever has the key is the agent. If you lose it or somebody else saw it, end the agent and make another one.
 
-From a terminal, `coforms agent add` does the same, and the program sets the key as `COFORMS_AGENT_KEY`. See the [CLI](cli.md#agents) and the [API](api.md#with-the-key-of-an-agent).
+From a terminal, `coforms agent add` does the same, and the program sets the key as `COFORMS_AGENT_KEY`. An AI assistant connects as [Use an AI assistant](mcp.md) says. See the [CLI](cli.md#agents) and the [API](api.md#with-the-key-of-an-agent).
 
 ## What a key can allow
 

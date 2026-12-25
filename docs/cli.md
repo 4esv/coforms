@@ -28,6 +28,7 @@ These read the configuration file, the `COFORMS_*` environment and the flags; a 
 | `coforms seed demo [--profile story\|organization]` | Loads a demo and prints its credentials once. `story` (the default) has the six people and the one flow of the golden paths, for scripts and tests. `organization` is a made-up university with 48 people, ten flows and six months of requests. A second run changes nothing. |
 | `coforms seed clear --yes` | Removes only the records the seed created. |
 | `coforms doctor` | Reports the version and checks the configuration, the session key, the database, the identity provider and email. |
+| `coforms mcp [--server <url>]` | Gives an AI assistant the tools of a server over standard input and output. `COFORMS_AGENT_KEY` holds the key of the agent. See [Use an AI assistant](mcp.md). |
 | `coforms version` | Prints `coforms <version>`. |
 
 Backup, restore and upgrade are described step by step in [Operations](operations.md).
@@ -41,7 +42,7 @@ These need no server:
 | Command | Does |
 |---|---|
 | `coforms flow init <slug> [--ts]` | Writes `<slug>.flow.json` with one request step, or with `--ts` a `<slug>.flow.ts` with a request and an approval. |
-| `coforms flow validate <file>` | Checks the file and compiles its rules. Names the first error. Warns about a `reject` that goes on to the next step. |
+| `coforms flow validate <file>` | Checks the file and compiles its rules. Names every error with its place. Warns about a `reject` that goes on to the next step, and notes what is valid and may not do what you meant, such as a key that nothing reads. |
 | `coforms flow test [<file> \| <folder>] [<case file>]` | Runs the test cases of a flow, or of every flow in a folder. The default is this folder, and the cases beside each flow. Exits with 1 when a case does not hold. |
 | `coforms flow json <file> [--out <file>]` | The canonical JSON of a flow file. |
 | `coforms flow types <file> [--out <file>]` | TypeScript types for the values, the steps and the outcomes. |
