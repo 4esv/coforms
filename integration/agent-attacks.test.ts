@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import type { Agent, InstanceView } from '../interface/client/client.js'
+import { type Demo, type DemoPerson, startDemo } from './demo.js'
+
+// Issues #315, #316, AG-1 to AG-6, I8, ADR 0035, ADR 0036: attacks on the key of
+// an agent, against a real server. James decides, Monica asks, Eric administers.
+// integration/agents.test.ts has the story; this file has what somebody would
+// try who holds a key and wants more than it allows.
+
+let demo: Demo
+let monica: DemoPerson
+let james: DemoPerson
+let eric: DemoPerson
+let group = ''
+
+const DAY = 24 * 3_600_000
+const FORM = 'attack-open'
+const FIELDS = [
+  { control: 'text', key: 'summary', label: 'Summary' },
+  { control: 'long-text', key: 'note', label: 'Note' },
+]
+
+type Answer = { readonly status: number; readonly body: Record<string, unknown> }
+type Key = {
+  readonly agent: Agent
+  readonly key: string
+  readonly send: (method: string, path: string, body?: unknown) => Promise<Answer>
+  readonly post: (type: string, payload: Record<string, unknown>) => Promise<Answer>
+}
+
+async function read(answer: Promise<Response>): Promise<Answer> {
+  const given = await answer
+  const text = await given.text()
+  let body: Record<string, unknown> = { text }
+  try {
+    body = JSON.parse(text) as Record<string, unknown>
+  } catch {}
+  return { status: given.status, body }
+}
+
+async function done(answer: Promise<Response>): Promise<Record<string, unknown>> {
+  const { status, body } = await read(answer)
+  if (status >= 300) throw new Error(`${status} ${JSON.stringify(body)}`)
+  return body
+}
+
+let made = 0
+async function makeKey(
+  who: DemoPerson,
+  may: readonly string[],
+  flows: readonly string[] = [FORM]
+): Promise<Key> {
+  const name = `Attacker ${++made}`
+  const { agent, key } = (await done(
+    who.send('POST', '/me/agents', { name, may, flows, expiresAt: Date.now() + DAY })
+  )) as { agent: Agent; key: string }
+  const send: Key['send'] = (method, path, body) =>
+    read(
+      fetch(`${demo.origin}/api/v1${path}`, {
+        method,
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+    )
+  const post: Key['post'] = (type, payload) =>
+    send('POST', '/operations', { id: randomUUID(), type, at: Date.now(), payload })
+  return { agent, key, send, post }
+}
+
+/** Publish a form with a request step and the given steps, that Monica starts and James decides. */
+async function publish(
+  slug: string,
+  steps: readonly Record<string, unknown>[],
+  fields: readonly Record<string, unknown>[] = FIELDS
+): Promise<void> {
+  await done(eric.send('POST', '/flows', { slug, title: slug }))
+  const definition = {
+    schemaVersion: 2,
+    steps: [
+      { key: 'request', targets: [{ starter: 'starter' }], fields },
+      ...steps.map((step) => ({ fields, outcomes: ['approve', 'reject'], ...step })),
+    ],
+  }
+  await done(eric.send('PUT', `/flows/${slug}/draft`, { version: 1, definition }))
+  await done(eric.send('POST', `/flows/${slug}/publish`, { version: 1 }))
+  for (const [who, scopes] of [
+    [monica, ['instance.start', 'flow.read']],
+    [james, ['flow.read', 'instance.read', 'flow.build']],
+    [james, ['step.outcome:approve', 'step.outcome:reject']],
+  ] as const) {
+    const change = { change: 'added', principal: who.id, scopes, resource: `flow:${slug}` }
+    await done(eric.post('config.grant.changed@1', change))
+  }
+}
+
+async function start(slug: string, values: Record<string, unknown>): Promise<string> {
+  const instanceId = randomUUID()
+  await done(monica.post('instance.started@1', { flow: slug, instanceId, values }))
+  const { version } = await monica.get<InstanceView>(`/instances/${instanceId}`)
+  await done(monica.post('instance.submitted@1', { instanceId, version, values }))
+  return instanceId
+}
+
+const propose = async (key: Key, instanceId: string, over: Record<string, unknown> = {}) =>
+  key.post('task.prepared@1', {
+    instanceId,
+    version: (await james.get<InstanceView>(`/instances/${instanceId}`)).version,
+    outcome: 'approve',
+    because: [{ field: 'summary' }],
+    ...over,
+  })
+
+beforeAll(async () => {
+  demo = await startDemo('agent-attacks')
+  ;[monica, james, eric] = await Promise.all([
+    demo.person('Monica Alvarez'),
+    demo.person('James Caldwell'),
+    demo.person('Eric Halvorsen'),
+  ])
+  const session = await james.get<{ principal: { groups: string[] } }>('/session')
+  group = session.principal.groups[0] ?? ''
+  await publish(FORM, [{ key: 'review', targets: [{ user: james.id }], editable: ['note'] }])
+}, 180_000)
+
+afterAll(() => demo?.stop())
+
+test('AG-4 AS-4 an agent prepares for a person who has the task through a group or a team', async () => {
+  expect(group).not.toBe('')
+  await publish('attack-group', [{ key: 'review', targets: [{ group }] }])
+  await publish('attack-team', [{ key: 'review', targets: [{ team: 'procurement' }] }])
+  for (const slug of ['attack-group', 'attack-team']) {
+    const agent = await makeKey(james, ['prepare'], [slug])
+    const id = await start(slug, { summary: 'For the group' })
+    expect(await propose(agent, id), slug).toMatchObject({ status: 201 })
+    const { prepared } = await james.get<InstanceView>(`/instances/${id}`)
+    expect(prepared, slug).toMatchObject([{ outcome: 'approve', forPerson: james.id }])
+    const aside = { instanceId: id, prepared: prepared?.[0]?.id }
+    await done(james.post('task.prepared-dismissed@1', aside))
+  }
+})

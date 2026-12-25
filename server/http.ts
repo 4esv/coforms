@@ -88,7 +88,7 @@ import {
   type OperationDeps,
 } from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
-import { isPreparation } from '../engine/prepare.js'
+import { isPreparation, PREPARED_DISMISSED, TASK_PREPARED } from '../engine/prepare.js'
 import { readableEvents } from '../engine/readable.js'
 import { TASK_REMINDED } from '../engine/remind.js'
 import { groupsNamedIn } from '../engine/resolve.js'
@@ -271,6 +271,9 @@ const ROUTING_INTENTS: ReadonlySet<string> = new Set([
   COMMENT_CORRECTED,
   // A reminder routes nothing either, and it goes to the people of now (VT-13, AS-4).
   TASK_REMINDED,
+  // A prepared decision is for a person who can take the task now (AG-4, AS-4).
+  TASK_PREPARED,
+  PREPARED_DISMISSED,
 ])
 
 /** The intents of the conversation (VT-8). */
@@ -2407,7 +2410,7 @@ function routingStarters(
   actor: string
 ): readonly (string | undefined)[] {
   if (body.type === STEP_CLAIMED || body.type === TASK_REMINDED) return []
-  if (COMMENT_TYPES.has(String(body.type))) return []
+  if (COMMENT_TYPES.has(String(body.type)) || isPreparation(String(body.type))) return []
   if (body.type === INSTANCE_STARTED) return [actor]
   const payload = isRecord(body.payload) ? body.payload : {}
   const instanceId = payload.instanceId
