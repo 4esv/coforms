@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,13 +17,13 @@ import { newOperationId } from '../server/ids.js'
 import { startWorker } from '../server/worker.js'
 import { type Demo, type DemoPerson, startDemo } from './demo.js'
 import { catchMail } from './mailbox.js'
+import { commandLine } from './server.js'
 
 // Issues #315, #316, #317 and #318, S19, S20, S21, AG-4, AG-6, AS-8, WF-6: an
 // agent, a stand-in and the parts of a step on a real server. Diane is in legal
 // and in finance and away, Priya stands in for her and is in the office that
 // installs things, and an agent of Priya prepares.
 
-const REPO = join(import.meta.dirname, '..')
 const FORM = 'parts-together'
 const DAY = 24 * 3_600_000
 const day = (offset: number): string =>
@@ -199,13 +198,15 @@ test('AG-4 AS-8 WF-6 every record says who decided, for whom, for which part and
     comment,
     because: reasons,
   })
-  const shown = cli('Priya Natarajan', ['task', 'show', id])
+  const shown = await cli('Priya Natarajan', ['task', 'show', id])
   expect(shown).toContain(
     'you decide for legal in the place of Diane Kaplan, finance in the place of Diane Kaplan and office'
   )
   expect(shown).toMatch(/prepared by Desk helper for .* in the place of Diane Kaplan \(legal\)/)
   const decide = ['task', 'decide', id, '--outcome', 'approve', '--part', 'legal', '--use-prepared']
-  expect(cli('Priya Natarajan', decide)).toBe(`decided approve on ${id} for Diane Kaplan (legal)\n`)
+  expect(await cli('Priya Natarajan', decide)).toBe(
+    `decided approve on ${id} for Diane Kaplan (legal)\n`
+  )
   // The proposal is gone with its part, and the rest of the step goes on.
   const view = await read(priya, id)
   expect(view.prepared).toBeUndefined()
@@ -219,7 +220,7 @@ test('AG-4 AS-8 WF-6 every record says who decided, for whom, for which part and
     partLabel: 'Legal',
     prepared: { changed: false, agent: { name: HELPER } },
   })
-  expect(cli('Priya Natarajan', ['instance', 'timeline', id])).toMatch(
+  expect(await cli('Priya Natarajan', ['instance', 'timeline', id])).toMatch(
     /Priya Natarajan for Diane Kaplan {2}step\.decided@1 {2}review\/legal {2}approve .* {2}Prepared by Desk helper$/m
   )
   const pdf = await monica.read(`/instances/${id}/pdf`)
@@ -273,7 +274,7 @@ test('SE-2 AS-8 WF-6 the emails say for whom and for which part', async () => {
 test('AS-8 WF-6 a try of the form says for which part somebody is away', async () => {
   const data = join(tmpdir(), `coforms-parts-try-${process.pid}.json`)
   writeFileSync(data, JSON.stringify({ summary: 'A lift' }))
-  const said = cli('Eric Halvorsen', ['flow', 'dry-run', FORM, '--data', data])
+  const said = await cli('Eric Halvorsen', ['flow', 'dry-run', FORM, '--data', data])
   rmSync(data, { force: true })
   expect(said).toContain('away: Diane Kaplan (review/legal); Priya Natarajan stands in')
   expect(said).toContain('away: Diane Kaplan (review/finance); Priya Natarajan stands in')
@@ -333,23 +334,17 @@ const workerConfig = (port: number) =>
   )
 
 /** One command of a person who signed in, and what it prints. */
-function cli(who: string, args: readonly string[]): string {
+async function cli(who: string, args: readonly string[]): Promise<string> {
   const env = {
     ...process.env,
     COFORMS_CREDENTIALS: join(tmpdir(), `coforms-parts-${process.pid}`),
     COFORMS_SERVER: demo.origin,
   }
-  const run = (rest: readonly string[]) =>
-    spawnSync(
-      process.execPath,
-      ['--experimental-strip-types', join(REPO, 'cli', 'main.ts'), ...rest],
-      { encoding: 'utf8', env }
-    )
-  expect(run(['login', '--as', who]).status).toBe(0)
-  const { status, stdout, stderr } = run(args)
+  expect((await commandLine(['login', '--as', who], env)).status).toBe(0)
+  const { status, out, text } = await commandLine(args, env)
   rmSync(env.COFORMS_CREDENTIALS, { force: true })
-  expect(status, stderr).toBe(0)
-  return stdout
+  expect(status, text).toBe(0)
+  return out
 }
 
 async function pdfText(data: Uint8Array): Promise<string> {
