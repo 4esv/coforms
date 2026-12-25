@@ -25,12 +25,11 @@ import {
   validate,
 } from '../engine/flow.js'
 import type { ActorId, OperationDeps } from '../engine/operation.js'
-import { partWarnings } from '../engine/parts.js'
 import type { RunSources } from '../engine/run.js'
 import { loadSandbox } from '../engine/sandbox.js'
-import { transitionWarnings } from '../engine/transitions.js'
+import { flowWarnings } from '../engine/transitions.js'
 import { versionDiff } from '../engine/version.js'
-import { outcomeRoutes, runFlow } from '../engine/workflow.js'
+import { outcomeRoutes, runFlow, skippedPartsOf } from '../engine/workflow.js'
 import { bootstrap } from '../server/bootstrap.js'
 import { type Config, configPath, loadConfig, writeConfig } from '../server/config.js'
 import { newEncryptionKey, validEncryptionKey } from '../server/crypto.js'
@@ -353,7 +352,7 @@ function reportCheck(file: string, checked: DefinitionCheck, json: boolean): num
     return 1
   }
   // A valid flow may still not mean what its words say (WF-2, ADR 0018).
-  const warnings = [...transitionWarnings(definition), ...partWarnings(definition.steps)]
+  const warnings = flowWarnings(definition)
   const notes = checked.warnings.filter(
     ({ code }) => code !== 'reject-goes-on' && code !== 'parts-may-all-skip'
   )
@@ -405,7 +404,12 @@ function pushLocal(file: string, definition: FlowDefinition, json: boolean, cwd:
   const flow = readFlow(slug, cwd)
   const pushed = push(flow, definition, CLI_DEPS, LOCAL_PRINCIPAL)
   writeFlow(slug, pushed.flow, cwd)
-  report(json, { ok: true, slug, path: file }, `pushed ${file}`)
+  const warnings = flowWarnings(definition)
+  report(
+    json,
+    { ok: true, slug, path: file, ...(warnings.length === 0 ? {} : { warnings }) },
+    [`pushed ${file}`, ...warnings.map((warning) => `warning: ${warning}`)].join('\n')
+  )
   return 0
 }
 
@@ -471,6 +475,15 @@ function flowDryRun(name: string | undefined, args: Args, json: boolean, cwd: st
     lines.push(`skipped: ${run.route.skipped.map((skip) => skip.step).join(', ')}`)
   }
   const active = flow.draft.steps.filter((step) => run.route.active.includes(step.key))
+  // The parts of an active step that do not apply (S20, WF-6).
+  const skippedParts = active.flatMap((step) =>
+    skippedPartsOf(step, data).map((skip) => ({ step: step.key, ...skip }))
+  )
+  if (skippedParts.length > 0) {
+    lines.push(
+      `skipped parts: ${skippedParts.map(({ step, part }) => `${step}/${part}`).join(', ')}`
+    )
+  }
   const outcomes = outcomeRoutes(flow.draft, active, data)
   for (const { step, outcome, to, back, end } of outcomes) {
     const leads = to === undefined ? `ends as ${end}` : `${back === true ? 'back to' : 'to'} ${to}`
@@ -479,7 +492,15 @@ function flowDryRun(name: string | undefined, args: Args, json: boolean, cwd: st
   lines.push(`intents: ${run.intents.length}`)
   report(
     json,
-    { ok: true, slug, actor, route: run.route, outcomes, intents: run.intents },
+    {
+      ok: true,
+      slug,
+      actor,
+      route: run.route,
+      ...(skippedParts.length === 0 ? {} : { skippedParts }),
+      outcomes,
+      intents: run.intents,
+    },
     lines.join('\n')
   )
   return 0

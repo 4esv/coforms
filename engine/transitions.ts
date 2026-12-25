@@ -7,6 +7,7 @@
 // Every function is pure (I6).
 
 import type { FlowDefinition, FlowStep } from './definition.js'
+import { partWarnings } from './parts.js'
 
 /** The outcome that sends an instance back to a step that the person names (WF-3). */
 export const SEND_BACK_OUTCOME = 'send_back'
@@ -189,6 +190,11 @@ function stepsWithoutEnd(steps: readonly FlowStep[]): readonly string[] {
     })
   }
   return steps.filter((_, index) => !ends.has(index)).map((step) => step.key)
+}
+
+/** Everything that a valid flow may not mean: `flow validate` and `flow push` print it. */
+export function flowWarnings(definition: FlowDefinition): readonly string[] {
+  return [...transitionWarnings(definition), ...partWarnings(definition.steps)]
 }
 
 /**

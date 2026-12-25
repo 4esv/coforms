@@ -9,6 +9,7 @@ import { isTsNode, tsNodeText } from '../engine/condition.js'
 import { type FlowDefinition, type JsonValue, parse, serialize } from '../engine/definition.js'
 import { minutesOfDuration } from '../engine/duration.js'
 import { classifyChange } from '../engine/edit.js'
+import { flowWarnings } from '../engine/transitions.js'
 import { versionDiff } from '../engine/version.js'
 import { preparedBy, through } from '../engine/wording.js'
 import {
@@ -72,6 +73,7 @@ import {
   removeCredential,
   writeCredential,
 } from './login.js'
+import { partLines, partsText, skippedPartsOf } from './parts.js'
 import {
   currentInstance,
   openSession,
@@ -116,11 +118,13 @@ const USAGE = {
   taskShow: 'task show <id>',
   taskClaim: 'task claim <id>',
   taskComplete:
-    'task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>] [--use-prepared]',
-  taskDecide: 'task decide <id> --outcome <outcome> [--comment <text>] [--use-prepared]',
+    'task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step> [--part <part>]] [--use-prepared]',
+  taskDecide:
+    'task decide <id> --outcome <outcome> [--part <part>] [--comment <text>] [--use-prepared]',
   taskTakeover: 'task takeover <id> --reason <text>',
   taskRelease: 'task release <id> [--reason <text>]',
-  taskReassign: 'task reassign <id> --to <principal> --reason <text> [--from <principal>]',
+  taskReassign:
+    'task reassign <id> --to <principal> --reason <text> [--from <principal>] [--part <part>]',
   awaySet:
     'away set --from <day> --until <day> --stand-in <person> [--form <slug>]... [--note <text>] [--person <person> --reason <text>]',
   awayShow: 'away show [--person <person>]',
@@ -373,7 +377,7 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
     const detail = [
       step.holder === undefined ? '' : `holder ${step.holder}`,
       step.comment === undefined ? '' : `"${step.comment}"`,
-      step.required === undefined || step.decisions === undefined
+      step.parts !== undefined || step.required === undefined || step.decisions === undefined
         ? ''
         : `${step.decisions.filter((one) => one.outcome === step.approves).length} of ${step.required} approve`,
       (step.pending ?? []).length === 0 ? '' : `waits for ${(step.pending ?? []).join(', ')}`,
@@ -382,8 +386,12 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
     ]
       .filter((part) => part !== '')
       .join(', ')
+    if (step.parts !== undefined && step.state === 'opened') {
+      lines.push(`  ${step.key}: ${partsText(step)}`, ...partLines(step))
+      continue
+    }
     const state = step.notNeeded === true ? 'not needed as it stands' : step.state
-    lines.push(`  ${step.key}: ${state}${detail === '' ? '' : ` (${detail})`}`)
+    lines.push(`  ${step.key}: ${state}${detail === '' ? '' : ` (${detail})`}`, ...partLines(step))
   }
   for (const signature of view.signatures ?? []) {
     const changed = signature.changed.map((field) => field.key).join(', ')
@@ -430,12 +438,13 @@ function submissionText(item: Submission, now: number): string {
   if (item.state !== 'waiting' && item.state !== 'in-progress') return `${start}  ${item.state}`
   const people = item.assignees.map((person) => person.displayName).join(', ')
   const rest = item.assigneeCount - item.assignees.length
+  const waiting = (item.parts ?? []).flatMap(({ key, state }) => (state === 'waiting' ? [key] : []))
   const waits =
     item.holder !== undefined
       ? `held by ${item.holder.displayName}`
       : item.unroutable
         ? 'nobody can act'
-        : `for ${people}${rest > 0 ? ` and ${rest} more` : ''}`
+        : `for ${people}${rest > 0 ? ` and ${rest} more` : ''}${waiting.length === 0 ? '' : ` (${waiting.join(', ')})`}`
   const hours =
     item.stepSince === undefined ? '' : `  ${Math.floor((now - item.stepSince) / 3_600_000)}h`
   return `${start}  ${item.currentStep ?? ''} (${item.stepIndex}/${item.stepCount})  ${waits}${hours}${item.overdue ? '  overdue' : ''}`
@@ -700,6 +709,12 @@ function tabOf(args: Args): string {
   return 'my'
 }
 
+/** `--part <part>`: the part of the step that the intent is about (S20, WF-6). */
+function partOf(args: Args): { readonly part?: string } {
+  const part = optionalFlag(args, '--part')
+  return part === undefined ? {} : { part }
+}
+
 /** The `task` group (S09, S10, S11): the assignee's and the holder's commands. */
 export async function runTaskGroup(
   action: string | undefined,
@@ -723,7 +738,8 @@ export async function runTaskGroup(
             // The task of a person who is away, and whose it is (S21, AS-8).
             (item.standsFor === undefined ? '' : `  for ${item.standsFor.displayName}`) +
             (item.holder === undefined ? '' : `  ${item.holder}`) +
-            (item.required === undefined ? '' : `  ${item.approvals ?? 0} of ${item.required}`)
+            (item.required === undefined ? '' : `  ${item.approvals ?? 0} of ${item.required}`) +
+            (item.parts === undefined ? '' : `  ${item.parts.join(', ')}`)
         )
         .join('\n') || 'no tasks'
     )
@@ -772,6 +788,7 @@ export async function runTaskGroup(
         to,
         ...(comment === undefined ? {} : { comment }),
         ...prepared,
+        ...partOf(args),
         version: view.version,
       })
       report(json, { ok: true, event }, `sent ${instanceId} back to ${to}`)
@@ -801,11 +818,14 @@ export async function runTaskGroup(
       instanceId,
       version: view.version,
       outcome,
+      ...partOf(args),
       ...(comment === undefined ? {} : { comment }),
       ...prepared,
     })
+    const { part } = event.payload
+    const where = typeof part === 'string' ? ` for ${part}` : ''
     const closed = event.type === 'step.completed@1' ? ', which completes the step' : ''
-    report(json, { ok: true, event }, `decided ${outcome} on ${instanceId}${closed}`)
+    report(json, { ok: true, event }, `decided ${outcome} on ${instanceId}${where}${closed}`)
     return 0
   }
   if (action === 'takeover') {
@@ -838,6 +858,7 @@ export async function runTaskGroup(
       to,
       reason,
       ...(from === undefined ? {} : { from }),
+      ...partOf(args),
     })
     report(json, { ok: true, event }, `reassigned ${instanceId} to ${to}`)
     return 0
@@ -1068,6 +1089,11 @@ function performanceText(read: FlowPerformance): string {
     if (step.outcomes.length > 0) {
       lines.push(`  ${step.outcomes.map((entry) => `${entry.outcome} ${entry.count}`).join(', ')}`)
     }
+    for (const part of step.parts ?? []) {
+      lines.push(
+        `  part ${part.key}: ${timesText(part.time)}; late ${part.late}, open ${part.open}, overdue ${part.overdue}`
+      )
+    }
   }
   return lines.join('\n')
 }
@@ -1087,7 +1113,8 @@ export function dryRunLines(
   result: DryRunResult,
   nameOf: (id: string) => string
 ): readonly string[] {
-  const { active, skipped } = result.route
+  const { active } = result.route
+  const skipped = [...skippedPartsOf(result.completions), ...result.route.skipped]
   const targetText = (target: object): string => {
     const [[kind, name]] = Object.entries(target) as [string, string][]
     return kind === 'starter' ? kind : `${kind}:${kind === 'user' ? nameOf(name) : name}`
@@ -1095,8 +1122,14 @@ export function dryRunLines(
   const rows = active.flatMap((step) =>
     result.assignees
       .filter((entry) => entry.step === step)
-      .map((entry, index) => [
-        index === 0 ? step : '',
+      .map(({ part, ...entry }, index, all) => [
+        part === undefined
+          ? index === 0
+            ? step
+            : ''
+          : part === all[index - 1]?.part
+            ? ''
+            : `${step}/${part}`,
         targetText(entry.target),
         entry.members.map(nameOf).join(', ') || 'nobody (Unroutable)',
       ])
@@ -1125,7 +1158,7 @@ export function dryRunLines(
     }),
     ...result.timers.map(
       (timer) =>
-        `timer: ${timer.kind} at ${new Date(timer.fireAt).toISOString()}${timer.fired ? ' fired' : ''}`
+        `timer: ${timer.kind}${timer.part === undefined ? '' : ` for ${timer.part}`} at ${new Date(timer.fireAt).toISOString()}${timer.fired ? ' fired' : ''}`
     ),
   ]
 }
@@ -1195,10 +1228,21 @@ export async function runRemoteFlow(
       slug
     )
     const changes = written.changes ?? []
+    const warnings = flowWarnings(definition)
     report(
       json,
-      { ok: true, slug, path: file, version: written.version, changes },
-      `pushed ${file} (draft version ${written.version}, ${changes.length} change${changes.length === 1 ? '' : 's'})`
+      {
+        ok: true,
+        slug,
+        path: file,
+        version: written.version,
+        changes,
+        ...(warnings.length === 0 ? {} : { warnings }),
+      },
+      [
+        `pushed ${file} (draft version ${written.version}, ${changes.length} change${changes.length === 1 ? '' : 's'})`,
+        ...warnings.map((warning) => `warning: ${warning}`),
+      ].join('\n')
     )
     return 0
   }
