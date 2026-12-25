@@ -77,7 +77,7 @@ const post = (method: string, params: JsonObject = {}, name?: string) =>
 const code = (reply: { readonly body?: JsonObject }): unknown =>
   (reply.body?.error as JsonObject | undefined)?.code
 
-test.fails('#316 the current version needs no handshake, and each result says what it is', async () => {
+test('#316 the current version needs no handshake, and each result says what it is', async () => {
   const found = await post('server/discover')
   expect(found).toMatchObject({
     status: 200,
@@ -117,7 +117,7 @@ test.fails('#316 the current version needs no handshake, and each result says wh
   })
 })
 
-test.fails('#316 a list never holds the text behind it, and a read gives it', async () => {
+test('#316 a list never holds the text behind it, and a read gives it', async () => {
   const uri = 'coforms://guide/ümlaut'
   expect(JSON.stringify((await post('resources/list')).body)).not.toContain('# Guide')
   const encoded = `=?base64?${Buffer.from(uri).toString('base64')}?=`
@@ -131,7 +131,7 @@ test.fails('#316 a list never holds the text behind it, and a read gives it', as
   expect(code(await post('prompts/get', { name: 'greet' }, 'greet'))).toBe(-32602)
 })
 
-test.fails('#316 the headers repeat the body, or the request is refused with 400 and -32020', async () => {
+test('#316 the headers repeat the body, or the request is refused with 400 and -32020', async () => {
   const body = now('tools/call', { name: 'echo' })
   const right = {
     'mcp-protocol-version': CURRENT,
@@ -158,7 +158,7 @@ test.fails('#316 the headers repeat the body, or the request is refused with 400
   expect((await answer(body, kit)).status).toBe(200)
 })
 
-test.fails('#316 an unknown version, a missing field and an unknown method each have their own answer', async () => {
+test('#316 an unknown version, a missing field and an unknown method each have their own answer', async () => {
   const versioned = (version: string) =>
     ask('tools/list', { _meta: { ...meta, 'io.modelcontextprotocol/protocolVersion': version } })
   const old = await answer(
@@ -199,7 +199,7 @@ test.fails('#316 an unknown version, a missing field and an unknown method each 
   }
 })
 
-test.fails('#316 an earlier client opens with initialize and gets the shape that it knows', async () => {
+test('#316 an earlier client opens with initialize and gets the shape that it knows', async () => {
   for (const version of EARLIER) {
     const header = headers({ 'mcp-protocol-version': version })
     const opened = await answer(
@@ -231,7 +231,7 @@ test.fails('#316 an earlier client opens with initialize and gets the shape that
   expect(code(await answer(ask('server/discover'), kit))).toBe(-32601)
 })
 
-test.fails('#316 a request without a version, or of a version that nobody serves, is refused', async () => {
+test('#316 a request without a version, or of a version that nobody serves, is refused', async () => {
   const none = await answer(ask('tools/list'), kit, headers({}))
   expect([none.status, code(none)]).toEqual([400, -32020])
   const early = await answer(
@@ -242,7 +242,7 @@ test.fails('#316 a request without a version, or of a version that nobody serves
   expect([early.status, code(early)]).toEqual([400, -32022])
 })
 
-test.fails('#316 what is no request gets 400, and a fault of the server says nothing of its reason', async () => {
+test('#316 what is no request gets 400, and a fault of the server says nothing of its reason', async () => {
   for (const wrong of [
     null,
     7,
