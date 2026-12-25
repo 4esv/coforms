@@ -419,7 +419,7 @@ test('#316 what a hostile answer says stays data: it is marked, and no sentence 
   await helper.close()
 })
 
-test.fails('#316 VT-3 AG-6 every person of a request has a name, in an answer and after they left the task', async () => {
+test('#316 VT-3 AG-6 every person of a request has a name, in an answer and after they left the task', async () => {
   const http = assistantOf(CLIENTS['the current client over HTTP'])
   // An answer that is a person is read by a colleague as the name.
   const monica = await http('Monica Alvarez')

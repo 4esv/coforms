@@ -1,19 +1,28 @@
 // AG-3, AG-4, AG-6, VT-1: the tools about the person and their work. The last
 // one prepares a decision. None of them decides, and the engine would refuse it.
 
+import { type FlowDefinition, fieldsOf, type JsonValue } from '../engine/definition.js'
+import { groupCompletionOf } from '../engine/group.js'
+import { evaluateRules } from '../engine/rules.js'
+import { destinationOf, REJECTED } from '../engine/transitions.js'
 import { and, humanize, listed } from '../engine/wording.js'
-import { Refusal, sameChange } from './api.js'
+import { type Api, Refusal, sameChange } from './api.js'
+import { publishedForm } from './forms.js'
 import type { JsonObject } from './protocol.js'
 import {
   answersFor,
   fieldRefusal,
   inPlaceSchema,
   linkOf,
+  missingSchema,
+  missingWords,
   partName,
   partOfStep,
   type Row,
   requestArgument,
   requestKeyArgument,
+  rowOf,
+  stillMissing,
   type View,
   viewOf,
 } from './request.js'
@@ -275,7 +284,11 @@ export const prepareDecision: Tool = {
       decided: flag('Always false.'),
       link: text('The page where the person decides.'),
     },
-    { inPlaceOf: inPlaceSchema, part: text('The part of the step that it is for.') }
+    {
+      inPlaceOf: inPlaceSchema,
+      part: text('The part of the step that it is for.'),
+      stillMissing: missingSchema,
+    }
   ),
   run: async (
     {
@@ -354,8 +367,13 @@ export const prepareDecision: Tool = {
     const { standsFor } = seat ?? view
     const named = seat === undefined ? '' : ` for ${partOfStep(view, seat.key)}`
     const away = standsFor === undefined ? undefined : line(view.names?.[standsFor] ?? 'somebody')
+    const missing = await missingFor(api, view, outcome, values ?? {}, principal.id)
     return {
-      say: `The proposal ${quoted(view.outcomeLabels?.[outcome] ?? humanize(outcome))} on ${view.number}${named} is in front of ${name}. Nothing is decided: ${name} reads it on the page and decides${away === undefined ? '' : ` for ${away}, who is away`}.`,
+      say: sentences(
+        `The proposal ${quoted(view.outcomeLabels?.[outcome] ?? humanize(outcome))} on ${view.number}${named} is in front of ${name}. Nothing is decided: ${name} reads it on the page and decides${away === undefined ? '' : ` for ${away}, who is away`}.`,
+        missing.length > 0 &&
+          `The step also needs ${missingWords(missing)}, which the proposal does not hold. ${name} has to fill that in before the decision counts${missing.every((one) => one.onlyAPerson) ? '' : '; when you know the answer, prepare the decision again with answers'}.`
+      ),
       data: {
         request: view.number,
         outcome,
@@ -363,6 +381,7 @@ export const prepareDecision: Tool = {
         ...(seat === undefined ? {} : { part: seat.key }),
         ...(away === undefined ? {} : { inPlaceOf: away }),
         decided: false,
+        ...(missing.length === 0 ? {} : { stillMissing: missing }),
         link: linkOf(api, {
           id: view.instanceId,
           number: view.number,
@@ -371,6 +390,48 @@ export const prepareDecision: Tool = {
       },
     }
   },
+}
+
+/**
+ * What the person has to fill in before they can use a proposal (FM-4, AG-4).
+ * The step with its rules says it, with the proposed answers in place. A
+ * rejection and a return need no answers, and a decision of several people
+ * takes none (ADR 0018, AS-7).
+ */
+async function missingFor(
+  api: Api,
+  view: View,
+  outcome: string,
+  values: JsonObject,
+  person: string
+): Promise<readonly JsonObject[]> {
+  const filled = { ...view, values: { ...view.values, ...values } }
+  if (outcome === 'send_back' || view.editable.length === 0) return []
+  // The proposal stands already, so a form that this key cannot read is no refusal here.
+  const definition = await definitionOf(api, view).catch(() => undefined)
+  const step = definition?.steps.find((one) => one.key === view.status.currentStep)
+  if (definition === undefined || step === undefined) return stillMissing(filled)
+  const to = destinationOf(definition, step.key, outcome)
+  if (to.kind === 'back' || (to.kind === 'end' && to.result === REJECTED)) return []
+  if (groupCompletionOf(step) !== undefined || step.parts !== undefined) return []
+  try {
+    const { fields } = evaluateRules(step, filled.values as Values, person)
+    return stillMissing({
+      ...filled,
+      fields: fieldsOf(step),
+      required: Object.keys(fields).filter((key) => fields[key].required && fields[key].visible),
+    })
+  } catch {
+    // A rule reads an answer that the person does not see, so the read knows better.
+    return stillMissing(filled)
+  }
+}
+
+type Values = Readonly<Record<string, JsonValue>>
+
+async function definitionOf(api: Api, view: View): Promise<FlowDefinition | undefined> {
+  const row = await rowOf(api, view)
+  return row && (await publishedForm(api, row.flowSlug, row.version)).definition
 }
 
 /**

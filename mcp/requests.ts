@@ -38,7 +38,7 @@ import {
 } from './request.js'
 import { choice, flag, list, shape, text, whole } from './schema.js'
 import { ADDS, READS, REPLACES, type Told, type Tool } from './tool.js'
-import { line, moment, plural, quoted, sentences } from './words.js'
+import { agentNamed, line, moment, plural, quoted, sentences } from './words.js'
 
 const draftOutput = shape(
   {
@@ -483,8 +483,6 @@ const DID: Readonly<Record<string, string>> = {
   'task.reminded': 'sent a reminder',
   'task.prepared': 'prepared a decision',
   'task.prepared-dismissed': 'set a prepared decision aside',
-  'comment.added': 'commented',
-  'comment.corrected': 'corrected a comment',
   'instance.withdrawn': 'withdrew the request',
   'instance.cancelled': 'cancelled the request',
   'instance.undone': 'opened the request again',
@@ -505,7 +503,29 @@ function didWords(entry: Entry): string {
   return DID[type] ?? humanize(type).toLowerCase()
 }
 
-const MOST_COMMENTS = 50
+/** The agent through which a person did something, as every entry says it (AG-2). */
+const throughOf = ({ agent }: Pick<Entry, 'agent'>): { readonly through?: string } =>
+  agent === undefined ? {} : { through: agentNamed(agent.name) }
+
+/** How many comments come with a request, and how many with a call that reads on in them. */
+const NEWEST_COMMENTS = 10
+const MORE_COMMENTS = 30
+
+/** One page of a conversation: the newest ones, or the ones before a comment, with how many are older still. */
+function commentPage(
+  comments: readonly Comment[],
+  before: string | undefined,
+  number: string
+): { readonly page: readonly Comment[]; readonly older: number } {
+  const end = before === undefined ? comments.length : comments.findIndex(({ id }) => id === before)
+  if (end === -1) {
+    throw new Refusal(
+      `${number} has no comment ${quoted(before ?? '')} that the person may read. commentsBefore takes the id of a comment, from read_request.`
+    )
+  }
+  const older = Math.max(0, end - (before === undefined ? NEWEST_COMMENTS : MORE_COMMENTS))
+  return { page: comments.slice(older, end), older }
+}
 
 export const readRequest: Tool = {
   name: 'read_request',
@@ -521,6 +541,10 @@ export const readRequest: Tool = {
         'The keys of single answers, to get only these, in full. Without it, all answers come, and a very long one is cut.',
         { type: 'string' },
         { minItems: 1, maxItems: 50 }
+      ),
+      commentsBefore: text(
+        `The id of a comment, to get only the ${MORE_COMMENTS} comments before it. Without it, the newest ${NEWEST_COMMENTS} come.`,
+        { minLength: 1, maxLength: 200 }
       ),
     }
   ),
@@ -585,10 +609,11 @@ export const readRequest: Tool = {
         })
       ),
       writtenByPeople: peopleSchema(
-        { subject: text('What the request is about.'), answers: answersSchema },
+        { subject: text('What the request is about.') },
         {
+          answers: answersSchema,
           comments: list(
-            'The conversation, oldest first; the newest 50.',
+            'The conversation, oldest first; olderComments says how many came before.',
             shape(
               {
                 comment: text('The id, for replyTo of the tool comment.'),
@@ -598,6 +623,7 @@ export const readRequest: Tool = {
                 onlyForDeciders: flag('Whether the person who asks cannot see it.'),
               },
               {
+                through: text('The agent that wrote it for that person.'),
                 about: text('The key of the answer or the step that it is about.'),
                 replyTo: text('The comment that it answers.'),
               }
@@ -605,12 +631,15 @@ export const readRequest: Tool = {
           ),
           reasons: list(
             'What people wrote with a decision, a return or another action.',
-            shape({
-              by: text('Who.'),
-              at: text('When.'),
-              did: text('What they did.'),
-              text: text('What they wrote.'),
-            })
+            shape(
+              {
+                by: text('Who.'),
+                at: text('When.'),
+                did: text('What they did.'),
+                text: text('What they wrote.'),
+              },
+              { through: text('The agent that wrote it for that person.') }
+            )
           ),
           prepared: list(
             'What agents prepared for the open step. It decides nothing.',
@@ -651,8 +680,11 @@ export const readRequest: Tool = {
         })
       ),
       stillMissing: missingSchema,
+      olderComments: whole(
+        'How many comments are older than the ones here. commentsBefore gives them.'
+      ),
       history: list(
-        'What happened, oldest first.',
+        'What happened, oldest first. The comments stand under writtenByPeople alone.',
         shape(
           { at: text('When.'), by: text('Who, or CoForms itself.'), did: text('What.') },
           {
@@ -669,17 +701,22 @@ export const readRequest: Tool = {
     }
   ),
   run: async (
-    { request, onlyAnswers }: { request: string; onlyAnswers?: readonly string[] },
+    {
+      request,
+      onlyAnswers,
+      commentsBefore,
+    }: { request: string; onlyAnswers?: readonly string[]; commentsBefore?: string },
     api
   ) => {
     const view = await viewOf(api, request)
     const path = instancePath(view.instanceId)
-    const all = onlyAnswers === undefined
+    const all = onlyAnswers === undefined && commentsBefore === undefined
+    const talks = all || commentsBefore !== undefined
     const [{ principal }, row, readers, talk, entries] = await Promise.all([
       api.whoAmI(),
       rowOf(api, view),
       api.get<readonly { readonly id: string; readonly displayName: string }[]>(`${path}/readers`),
-      all
+      talks
         ? api.get<{
             readonly comments: readonly Comment[]
             readonly names: Readonly<Record<string, string>>
@@ -698,15 +735,25 @@ export const readRequest: Tool = {
       id === undefined ? 'CoForms' : line(names[id] ?? 'somebody')
     const missing = view.status.state === 'draft' ? stillMissing(view) : []
     const waits = row === undefined ? undefined : waitsFor(row)
-    const reasons = entries.flatMap((entry) => {
-      const words = entry.type.startsWith('comment.')
-        ? entry.reason
-        : (entry.comment ?? entry.reason)
+    const { page, older } = commentPage(talk.comments, commentsBefore, view.number)
+    // The conversation has the comments, so the history does not say each one again.
+    const events = entries.filter((entry) => !entry.type.startsWith('comment.'))
+    const reasons = events.flatMap((entry) => {
+      const words = entry.comment ?? entry.reason
       return words === undefined
         ? []
-        : [{ by: by(entry.actor), at: moment(entry.at), did: didWords(entry), text: words }]
+        : [
+            {
+              by: by(entry.actor),
+              ...throughOf(entry),
+              at: moment(entry.at),
+              did: didWords(entry),
+              text: words,
+            },
+          ]
     })
-    const answers = answersOf({ ...view, names }, onlyAnswers)
+    const answers =
+      all || onlyAnswers !== undefined ? answersOf({ ...view, names }, onlyAnswers) : undefined
     const unknown = onlyAnswers?.filter((key) => !view.fields.some((field) => field.key === key))
     const choices = view.allowedOutcomes.map((outcome) => ({
       outcome,
@@ -723,7 +770,9 @@ export const readRequest: Tool = {
         missing.length > 0 && `It still needs ${missingWords(missing)}.`,
         unknown !== undefined &&
           unknown.length > 0 &&
-          `The person sees no answer ${unknown.map(quoted).join(', ')} here.`
+          `The person sees no answer ${unknown.map(quoted).join(', ')} here.`,
+        older > 0 &&
+          `${plural(older, 'older comment is', 'older comments are')} not here: give the id of the oldest one here as commentsBefore.`
       ),
       data: {
         request: view.number,
@@ -801,16 +850,16 @@ export const readRequest: Tool = {
         ...(missing.length === 0 ? {} : { stillMissing: missing }),
         ...(all
           ? {
-              history: entries.map((entry) => ({
+              history: events.map((entry) => ({
                 at: moment(entry.at),
                 by: by(entry.actor),
                 did: didWords(entry),
-                ...(entry.agent === undefined ? {} : { through: line(entry.agent.name) }),
+                ...throughOf(entry),
                 ...(entry.standsFor === undefined ? {} : { inPlaceOf: by(entry.standsFor) }),
                 ...(entry.prepared?.agent === undefined
                   ? {}
                   : {
-                      preparedBy: line(entry.prepared.agent.name),
+                      preparedBy: agentNamed(entry.prepared.agent.name),
                       changedByPerson: entry.prepared.changed,
                     }),
                 ...(entry.step === undefined
@@ -821,24 +870,25 @@ export const readRequest: Tool = {
               })),
             }
           : {}),
+        ...(older === 0 ? {} : { olderComments: older }),
         writtenByPeople: {
           subject: view.subject,
-          answers,
-          ...(all
+          ...(answers === undefined ? {} : { answers }),
+          ...(talks
             ? {
-                comments: talk.comments.slice(-MOST_COMMENTS).map((one) => ({
+                comments: page.map((one) => ({
                   comment: one.id,
                   by: by(one.actor),
+                  ...throughOf(one),
                   at: moment(one.at),
                   text: one.text,
                   onlyForDeciders: one.audience === 'deciders',
                   ...(one.about === undefined ? {} : { about: one.about.field ?? one.about.step }),
                   ...(one.replyTo === undefined ? {} : { replyTo: one.replyTo }),
                 })),
-                reasons,
-                ...(prepared.length === 0 ? {} : { prepared }),
               }
             : {}),
+          ...(all ? { reasons, ...(prepared.length === 0 ? {} : { prepared }) } : {}),
         },
       },
     }
@@ -856,7 +906,7 @@ function seatsTold(view: View, by: (id: string) => string): string {
 
 /** What an agent wrote may repeat what people wrote, so it stands with their words. */
 const preparedTold = (one: Prepared, by: (id: string) => string): JsonObject => ({
-  agent: line(one.agent.name),
+  agent: agentNamed(one.agent.name),
   for: by(one.forPerson),
   ...(one.standsFor === undefined ? {} : { inPlaceOf: by(one.standsFor) }),
   ...(one.part === undefined ? {} : { part: one.part }),
@@ -939,7 +989,9 @@ export const comment: Tool = {
       ...(replyTo === undefined ? {} : { replyTo }),
       ...(named.length === 0 ? {} : { mentions: named.map((person) => person.id) }),
     }
-    const held = await api.change(id, 'comment.added@1', payload)
+    const held = await api
+      .change(id, 'comment.added@1', payload)
+      .catch((error) => commentRefusal(api, view, onlyForDeciders, error))
     sameChange(payload, held, requestKey)
     const inside = held.audience === 'deciders'
     return {
@@ -961,6 +1013,33 @@ export const comment: Tool = {
       },
     }
   },
+}
+
+/**
+ * What a key may comment on, with the argument of this tool (AG-1). The API says
+ * it in its own words, which name no argument here.
+ */
+async function commentRefusal(
+  api: Api,
+  view: View,
+  onlyForDeciders: boolean,
+  error: unknown
+): Promise<never> {
+  if (!(error instanceof ApiRefusal) || error.body.code !== 'agent-refused') throw error
+  const { principal, agent } = await api.whoAmI()
+  const may = agent?.may ?? []
+  const own = (await rowOf(api, view))?.starter.id === principal.id
+  if (may.includes('prepare') && !own && !onlyForDeciders) {
+    throw new Refusal(
+      `Nothing was written. ${view.number} is the request of somebody else, and there this key comments only for the people who decide. Give onlyForDeciders true when the person wants that: whoever asks does not see such a comment.`
+    )
+  }
+  if (may.includes('fill') || may.includes('prepare')) {
+    throw new Refusal(
+      `Nothing was written. ${own ? 'A comment on a request of the person needs a key with fill' : 'With fill a key comments on the requests of its own person only, and on others it needs prepare'}. This key may ${may.join(', ')}. Tell the person; they can write it on the page.`
+    )
+  }
+  throw error
 }
 
 async function namedReaders(

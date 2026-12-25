@@ -3,7 +3,7 @@
 import { type Api, Refusal } from './api.js'
 import type { JsonObject, ToolListing, ToolResult } from './protocol.js'
 import { mistakesOf } from './schema.js'
-import { DATA_NOTE } from './words.js'
+import { DATA_NOTE, FORM_NOTE } from './words.js'
 
 /** The result of a tool: a few sentences of CoForms, and the data beside them. */
 export type Told = { readonly say: string; readonly data: JsonObject }
@@ -37,10 +37,13 @@ export async function runTool(tool: Tool, values: JsonObject, api: Api): Promise
   }
   try {
     const { say, data } = await tool.run(values, api)
-    const people = holdsPeople(data)
+    const notes = [
+      ...(holds(data, ['writtenByPeople']) ? [DATA_NOTE] : []),
+      ...(holds(data, ['description', 'help']) ? [FORM_NOTE] : []),
+    ]
     return {
       content: [
-        { type: 'text', text: people ? `${say}\n\n${DATA_NOTE}` : say },
+        { type: 'text', text: [say, ...notes].join('\n\n') },
         // A client from before structured results reads the same data here.
         { type: 'text', text: JSON.stringify(data) },
       ],
@@ -59,9 +62,12 @@ const refused = (text: string): ToolResult => ({
   isError: true,
 })
 
-/** Whether an answer holds a part that people wrote, at any depth. */
-function holdsPeople(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(holdsPeople)
+/** Whether an answer has one of these keys, at any depth. */
+function holds(value: unknown, keys: readonly string[]): boolean {
+  if (Array.isArray(value)) return value.some((entry) => holds(entry, keys))
   if (typeof value !== 'object' || value === null) return false
-  return 'writtenByPeople' in value || Object.values(value).some(holdsPeople)
+  return (
+    keys.some((key) => Object.hasOwn(value, key)) ||
+    Object.values(value).some((entry) => holds(entry, keys))
+  )
 }
