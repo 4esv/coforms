@@ -207,10 +207,17 @@ function schedule(input: ReplayInput, random: RandomBytes): readonly ScheduledAc
   return acts.sort((a, b) => a.at - b.at)
 }
 
-/** Whether the agent of a person may have prepared this decision: it is recent, and on a form of the agent. */
+/**
+ * Whether the agent of a person, or of who stands in for them, may have prepared
+ * this decision: it is recent, and on a form of the agent.
+ */
 const helped = ({ flow }: Story, { by, at: [workdays] }: Story['acts'][number]): boolean =>
   workdays <= DECIDED_SINCE &&
-  DEMO_AGENTS.some(({ person, flows }) => person === by && flows.includes(flow))
+  DEMO_AGENTS.some(
+    ({ person, flows }) =>
+      flows.includes(flow) &&
+      (person === by || AWAY.some((away) => away.person === by && away.standIn === person))
+  )
 
 /** The first call after this one is slow, so there is a call that was sent again. */
 const LAST_WEEKS: Moment = [12, '08:00']
@@ -232,7 +239,13 @@ const SAME_TASK: ReadonlySet<string> = new Set([
 ])
 
 /** The acts on a task that a stand-in may do for the person. */
-const BY_STAND_IN: ReadonlySet<string> = new Set(['claim', 'complete', 'decide', 'send back'])
+const BY_STAND_IN: ReadonlySet<string> = new Set([
+  'claim',
+  'complete',
+  'decide',
+  'send back',
+  'prepare',
+])
 
 /** A change of a form or of a right, at its time. */
 type Change = { readonly at: number; readonly run: () => void }
@@ -422,6 +435,8 @@ class World {
   >()
   /** How many decisions an agent had prepared, so that a few of them were changed. */
   #helped = 0
+  /** Whether one of them was in the place of a person who is away (AS-8). */
+  #helpedInPlace = false
 
   /** Three people make an agent, and each agent goes through what waits (AG-1, AG-4). */
   #agentsLater(slugOf: (key: FlowKey) => string): readonly Change[] {
@@ -480,7 +495,8 @@ class World {
           (instance.holder === undefined &&
             instance.assignees.some(
               (entry) => entry.step === step && entry.members.includes(person)
-            ))
+            )) ||
+          this.#standsOn(instance, person, log, at)
         const proposal = mine ? proposalFor(flow, step, instance.values ?? {}) : undefined
         if (proposal === undefined || instance.withdrawal !== undefined) continue
         this.#prepare(person, agent.id, instance, proposal, at)
@@ -509,7 +525,7 @@ class World {
   }
 
   /** The agent of a person prepares: what they decided then, or its own proposal that they changed. */
-  #prepareFor({ story, instanceId, like, at }: ScheduledAct, by: string): void {
+  #prepareFor({ story, instanceId, like, at }: ScheduledAct, person: string, by: string): void {
     const agent = this.agents.get(by)
     const instance = instanceOf(this.#logOf(instanceId), instanceId)
     const step = instance?.currentStep
@@ -526,11 +542,14 @@ class World {
     })
     // A signature and a file are for the person, so the agent leaves those steps alone.
     if (Object.values(values ?? {}).some((value) => typeof value === 'object')) return
-    if (instance.holder !== by || this.#helped >= DECIDED) return
-    const changed = CHANGED.has(this.#helped)
+    const inPlace = by !== person
+    if (instance.holder !== person) return
+    if (inPlace ? this.#helpedInPlace : this.#helped >= DECIDED) return
+    const changed = inPlace ? like.comment !== undefined : CHANGED.has(this.#helped)
     // What a person says in their own voice is not what an agent wrote for them.
     if (!changed && like.comment !== undefined) return
-    this.#helped += 1
+    if (inPlace) this.#helpedInPlace = true
+    else this.#helped += 1
     this.#prepare(
       by,
       agent.id,
@@ -568,6 +587,23 @@ class World {
       person: (id) => this.#personOf(id),
       files: this.#stored,
     }
+  }
+
+  /** Whether somebody has the open task of a request in the place of a person who is away (AS-8). */
+  #standsOn(
+    instance: ProjectedInstance,
+    standIn: string,
+    log: readonly Event[],
+    at: number
+  ): boolean {
+    const definition = publishedByHash(log, instance.definitionVersion)?.definition
+    if (definition === undefined) return false
+    const rights = standInRights(
+      awayAt(this.#shared, at),
+      (id) => grantsFor(log, this.#personOf(id)),
+      standIn
+    )
+    return actsFor(withStanding(instance, instance.flow, definition, rights), standIn) !== undefined
   }
 
   /** A person says when they are away. The worker's two messages follow at the ends of the period. */
@@ -644,11 +680,8 @@ class World {
     }
     if (!BY_STAND_IN.has(act.do)) return person
     const absence = awayAt(this.#shared, at).find((one) => one.person === person)
-    const definition = publishedByHash(log, instance.definitionVersion)?.definition
-    if (absence === undefined || definition === undefined) return person
-    const rights = standInRights([absence], (id) => grantsFor(log, this.#personOf(id)))
-    const theirs = withStanding(instance, instance.flow, definition, rights)
-    return actsFor(theirs, absence.standIn) === undefined ? person : absence.standIn
+    if (absence === undefined || !this.#standsOn(instance, absence.standIn, log, at)) return person
+    return absence.standIn
   }
 
   /** What the engine makes of one intent, or an error that says why it refused. */
@@ -692,15 +725,15 @@ class World {
     this.fireUntil(scheduled.at)
     const { story, act, instanceId } = scheduled
     const person = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
-    if (act.do === 'prepare') {
-      this.#prepareFor(scheduled, person)
-      return
-    }
     const log = this.#logOf(instanceId)
     const instance = instanceOf(log, instanceId)
     const at = Math.max(scheduled.at, (this.log.at(-1)?.at ?? 0) + 1)
     const by = this.#actor(person, act, instance, log, at)
-    const { type, payload: written } = this.#intent(scheduled, slug, instance)
+    if (act.do === 'prepare') {
+      this.#prepareFor(scheduled, person, by)
+      return
+    }
+    const { type, payload: written } = this.#intent(scheduled, slug, instance, by)
     const payload = this.#attached(written, slug, instanceId, instance, by, at)
     const id = uuidv7(at, this.#random)
     let operation: Operation
@@ -753,7 +786,8 @@ class World {
   #intent(
     scheduled: ScheduledAct,
     slug: string,
-    instance: ProjectedInstance | undefined
+    instance: ProjectedInstance | undefined,
+    by: string
   ): { readonly type: string; readonly payload: Record<string, unknown> } {
     const { story, act } = scheduled
     const version = instance?.version ?? 0
@@ -781,7 +815,7 @@ class World {
             outcome: act.outcome,
             values: values(act.values),
             ...(act.comment === undefined ? {} : { comment: act.comment }),
-            ...this.#seen(scheduled, instance),
+            ...this.#seen(scheduled.instanceId, instance, by),
           },
         }
       case 'decide':
@@ -846,10 +880,10 @@ class World {
 
   /** The prepared decision that the person had in front of them, as the interface names it (AG-4). */
   #seen(
-    { instanceId, act, story }: ScheduledAct,
-    instance: ProjectedInstance | undefined
+    instanceId: string,
+    instance: ProjectedInstance | undefined,
+    by: string
   ): { readonly prepared?: { readonly id: string } } {
-    const by = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
     const found = this.#own
       .get(instanceId)
       ?.findLast(

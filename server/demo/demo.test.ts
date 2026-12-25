@@ -310,6 +310,23 @@ test('#318 AS-8 one person is away now, one was, and one will be, with decisions
   }
 }, 60_000)
 
+test('S19 S21 AG-4 AS-8 the agent of a stand-in prepared for the one who is away: one open, one decided', () => {
+  for (const now of [NOW, Date.UTC(2026, 11, 25, 10), Date.UTC(2027, 5, 5, 9)]) {
+    const { log, instances } = replay(now === NOW ? undefined : { now })
+    const inPlace = log.filter(
+      ({ type, payload }) => type === TASK_PREPARED && payload.standsFor === 'u-eleanor'
+    )
+    expect(inPlace.every(({ actor, via }) => actor === 'u-diane' && via !== undefined)).toBe(true)
+    const open = new Set(instances.filter(({ state }) => state === 'open').map(({ id }) => id))
+    expect(inPlace.some(({ payload }) => open.has(String(payload.instanceId)))).toBe(true)
+    const uses = log.filter(
+      ({ payload }) => payload.prepared !== undefined && payload.standsFor === 'u-eleanor'
+    )
+    expect(uses, new Date(now).toISOString()).toHaveLength(1)
+    expect(uses[0]).toMatchObject({ actor: 'u-diane', type: 'step.completed@1' })
+  }
+}, 60_000)
+
 test('#295 I6 the same seed and time give the same operations, another seed does not', () => {
   expect(make().operations).toEqual(replay().operations)
   expect(replay({ seed: 'other' }).operations[0].id).not.toBe(replay().operations[0].id)
