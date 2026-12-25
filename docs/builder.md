@@ -89,4 +89,4 @@ It is the same as `coforms flow dry-run`: it runs the code that a real request r
 
 ## The same form as a file
 
-Everything the builder does to a draft, the CLI does from a file: `coforms flow pull`, `push`, `diff`, `dry-run` and `publish`. See [A flow as a file](flow-files.md).
+Everything the builder does to a draft, the CLI does from a file: `coforms flow pull`, `push`, `diff`, `dry-run` and `publish`. See [A form as a file](flow-files.md).

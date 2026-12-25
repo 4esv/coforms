@@ -34,7 +34,7 @@ Backup, restore and upgrade are described step by step in [Operations](operation
 
 ## Flow commands
 
-[A flow as a file](flow-files.md) and [Test a flow](test-a-flow.md) explain these with examples. A flow file is `<slug>.flow.json`, or `<slug>.flow.ts` where a command reads one.
+[A form as a file](flow-files.md) and [Test a form](test-a-flow.md) explain these with examples. A flow file is `<slug>.flow.json`, or `<slug>.flow.ts` where a command reads one.
 
 These need no server:
 
@@ -77,13 +77,16 @@ The server is `--server`, else `COFORMS_SERVER`, else the last sign-in. The cred
 
 | Command | Does |
 |---|---|
-| `coforms grant add <principal> <scope[,scope]> <resource>` | Grants the scopes. `user:lee`, `group:CS-Chairs` or `team:registrar-office` on `org`, `flow:<slug>` or `flow:<slug>/step:<key>`. |
-| `coforms grant list <resource>` | Lists the grants on the resource as scopes. |
+| `coforms grant add <principal> <scope[,scope]> <resource>` | Grants the scopes on `org`, `flow:<slug>` or `flow:<slug>/step:<key>`. |
+| `coforms grant list <resource>` | Lists the grants on `flow:<slug>` or `flow:<slug>/step:<key>` as scopes. |
 | `coforms grant revoke <principal> <scope[,scope]> <resource>` | Revokes the scopes. |
 
+The principal is an id for a person and `group:` with an id for a group. A team goes by its name. `coforms login` prints your own id, **Copy ID** on the page of a person gives theirs, and `GET /api/v1/admin/users` and `GET /api/v1/admin/groups` list them. A grant to a name that is no id is kept and gives nobody anything, so check it with `coforms grant list` or **Check access**.
+
 ```sh
-coforms grant add group:All-Students instance.start flow:course-overload
-coforms grant add user:jordan step.outcome:send_back flow:course-overload/step:registrar
+coforms grant add group:4ee8dff3-64a7-4955-a7ea-04bd44116e88 instance.start flow:course-overload
+coforms grant add 4b571b5b-dafe-46de-9141-8e9721d4dff0 step.outcome:send_back flow:course-overload/step:registrar
+coforms grant add team:registrar-office step.outcome:approve flow:course-overload/step:registrar
 coforms grant list flow:course-overload
 ```
 

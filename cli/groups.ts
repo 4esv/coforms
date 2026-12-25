@@ -895,7 +895,7 @@ function personOf(people: readonly DirectoryUser[], text: string): string {
 }
 
 /** A dry run for a person to read: each step with who it goes to and why, then what is sent. */
-function dryRunLines(
+export function dryRunLines(
   slug: string,
   result: DryRunResult,
   nameOf: (id: string) => string

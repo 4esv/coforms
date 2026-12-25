@@ -4,7 +4,7 @@
 
 This page takes a fresh machine to a running CoForms with a demo organization. It needs Docker with Compose, Node 26 and pnpm 10, and a copy of the repository.
 
-To look around first, [try the demo](try.md): it needs Docker and nothing else.
+To look around first, [try the demo](try.md) in your browser. These steps give you `main`, which this guide describes. The last release, [0.1.0](https://github.com/4esv/coforms/releases/tag/v0.1.0), is older and has another interface.
 
 ## 1. Get the code
 
@@ -89,5 +89,5 @@ Only the seeded records go. The append-only log keeps their events as the audit 
 
 - Follow [what to do first](try.md#what-to-do-first) as these people.
 - Build your own form in the browser: [Build a form](builder.md).
-- Or write it as a file: [A flow as a file](flow-files.md).
+- Or write it as a file: [A form as a file](flow-files.md).
 - Put it on a server: [Deployment](deployment.md).

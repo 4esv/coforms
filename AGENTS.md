@@ -40,7 +40,7 @@ A change is done when it meets `MVP.md` section 11.6. All items, each time.
 | `make stack` | The local stack from `deploy/compose.yaml` (#97). |
 | `make init`, `make seed`, `make worker`, `make doctor` | The documented bootstrap (DE-1), the demo seed (DE-4), the worker and the operator's check (DE-5) against the stack. |
 | `node cli/main.ts flow test examples` | The test cases of the example flows. |
-| `make site` | The documentation site from `docs/`, the charter documents and the ADRs into `site/` (#266). |
+| `make site` | The landing page (`tools/website/landing.mjs`), the documentation from `docs/`, the API reference, the charter documents and the ADRs into `site/` (#266). |
 
 To see a change, run the demo server without Keycloak ([`docs/demo.md`](docs/demo.md)). The pictures in `docs/assets` come from it: `node tools/pictures.mjs <url>` takes them, never edit one by hand.
 

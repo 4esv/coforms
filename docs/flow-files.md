@@ -1,24 +1,24 @@
-# A flow as a file
+# A form as a file
 
 <!-- description: Keep a CoForms form in a repository: pull it as canonical JSON or write it in TypeScript with checked field keys, push it to the draft, dry-run it in the terminal, publish it, and generate types for its values. -->
 
-A flow is one document. The builder edits it in the browser, and the `coforms` command moves it between a file and the server. Both change the same draft.
+People see a form. The files and the commands call it a flow, and it is one document. The builder edits it in the browser, and the `coforms` command moves it between a file and the server. Both change the same draft.
 
 ## Pull, edit, push
 
 ```sh
 coforms login --server http://localhost:8080 --as "Eric Halvorsen"
-coforms flow pull travel-request
-# edit travel-request.flow.json
-coforms flow validate travel-request.flow.json
-coforms flow push travel-request.flow.json
-coforms flow diff travel-request --from 2 --to draft
-coforms flow publish travel-request
+coforms flow pull travel-authorization
+# edit travel-authorization.flow.json
+coforms flow validate travel-authorization.flow.json
+coforms flow push travel-authorization.flow.json
+coforms flow diff travel-authorization --from 2 --to draft
+coforms flow publish travel-authorization
 ```
 
 `--as` works on a [demo server](demo.md). Elsewhere `coforms login --server <url>` opens the sign-in of your organization.
 
-- The name of the file is the slug of the flow: `travel-request.flow.json`.
+- The name of the file is the slug of the flow: `travel-authorization.flow.json`.
 - A pull writes the **canonical form**: a fixed order of the keys, two spaces, one newline at the end. The same draft always gives the same bytes, so a diff in Git shows only real changes.
 - A push makes the draft equal to the file. If somebody changed the draft in the browser since your last pull, pull first and merge in Git. Otherwise your file replaces their change. The log keeps both.
 - The first push of a new slug creates the flow. That needs `flow.build` on the organization or on that slug.

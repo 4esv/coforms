@@ -1,4 +1,4 @@
-# Test a flow
+# Test a form
 
 <!-- description: Write test cases for a CoForms form and run them without a server: the route, the people, the buttons, the fields, the emails and the refusals that must follow from the data of one request. -->
 

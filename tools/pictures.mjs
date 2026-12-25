@@ -107,6 +107,20 @@ const PICTURES = [
     on: DESK,
     open: (page) => page.goto(`${url}/reports/travel-authorization`),
   },
+  {
+    name: 'slow-step',
+    person: MAIN.owner,
+    on: PHONE,
+    open: async (page) => {
+      await page.goto(`${url}/reports/travel-authorization`)
+      const chart = page.getByRole('heading', { name: 'Time by step' })
+      await chart.waitFor()
+      await chart.evaluate((node) => {
+        node.style.scrollMarginTop = '80px'
+        node.scrollIntoView({ block: 'start' })
+      })
+    },
+  },
 ]
 
 const browser = await chromium.launch()

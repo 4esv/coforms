@@ -2,7 +2,9 @@
 
 <!-- description: Deploy CoForms with Docker Compose or on bare metal with systemd: the one container image, the configuration file with environment overrides, the COFORMS_* variables, PostgreSQL, Keycloak and SMTP, health endpoints and the first administrator. -->
 
-CoForms ships one executable in one container image, a Compose file and two systemd units. It needs PostgreSQL for the store and the job queue, Keycloak for sign-in, and an SMTP server for email. Nothing else.
+CoForms is one executable in one container image, with a Compose file and two systemd units. It needs PostgreSQL for the store and the job queue, Keycloak for sign-in and an SMTP server for email.
+
+This page describes `main`. The last release, [0.1.0](https://github.com/4esv/coforms/releases/tag/v0.1.0), is older: read [its own copy of this page](https://github.com/4esv/coforms/blob/v0.1.0/docs/deployment.md) if you deploy it.
 
 ## The pieces
 

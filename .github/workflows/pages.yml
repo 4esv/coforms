@@ -1,7 +1,8 @@
-name: Documentation site
+name: Site
 
-# Issue #266: build the documentation site from docs/, the charter documents
-# and the ADRs, and publish it to GitHub Pages on every push to main. The
+# Issue #266: build the site (the landing page, docs/, the API reference, the
+# charter documents and the ADRs), and publish it to GitHub Pages on every push
+# to main. Its canonical address is coforms.aesv.io, and GitHub Pages is a copy. The
 # repository's Pages source must be set to "GitHub Actions" once; until then
 # the deploy step is skipped and the build still proves the site renders.
 
@@ -13,6 +14,9 @@ on:
     paths:
       - docs/**
       - tools/site.mjs
+      - tools/website/**
+      - engine/**
+      - server/demo/**
       - MVP.md
       - STORIES.md
       - CHANGELOG.md
@@ -59,8 +63,6 @@ jobs:
         uses: actions/configure-pages@v6
 
       - name: Build the site
-        env:
-          SITE_URL: ${{ steps.pages.outputs.base_url && format('{0}/', steps.pages.outputs.base_url) || 'https://4esv.github.io/coforms/' }}
         run: node tools/site.mjs site
 
       - name: Upload the site

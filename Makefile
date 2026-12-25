@@ -52,9 +52,9 @@ rules:
 # Regenerate the interface API client from api/openapi.yaml (DX-4, I12). The
 # generated client is checked in, and tools/client.test.ts fails when it drifts
 # from the generator output.
-# The documentation site (#266): docs/, the charter documents and the ADRs as
-# static HTML with the metadata a search engine reads. SITE_URL sets the
-# canonical root; the Pages workflow passes the deployment's URL.
+# The site (#266): the landing page, docs/, the API reference, the charter
+# documents and the ADRs as static HTML, with Markdown copies for an agent.
+# SITE_URL sets the canonical root and SITE_DEMO_URL the address of the demo.
 site:
 	node tools/site.mjs site
 
