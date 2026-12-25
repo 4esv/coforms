@@ -784,6 +784,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       summaries
         .filter((summary) => !cleared.has(summary.slug))
         .filter((summary) => mayReadFlow(grants, summary.slug))
+        .map((summary) => ({
+          ...summary,
+          mayStart:
+            summary.publishedVersion !== undefined &&
+            authorize(grants, 'instance.start', `flow:${summary.slug}`),
+        }))
     )
   })
 
