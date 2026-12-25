@@ -1980,8 +1980,8 @@ export interface PreparedReason {
  * The payload of a `task.prepared@1` intent (AG-4): what an agent proposes to its person for
  * the open step. It needs `prepare`, and the person must be able to take the task and to choose
  * the outcome now. It changes no version, no holder and no due time. The newest one of an agent
- * takes the place of the one before. The engine adds the step, the person and a hash of each
- * answer that the person sees.
+ * on a step, or on a part of it, takes the place of the one before. The engine adds the step,
+ * the person and a hash of each answer that the person sees.
  */
 export interface PreparedIntent {
   readonly instanceId: string

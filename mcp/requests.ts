@@ -4,7 +4,7 @@
 import { conditionText } from '../engine/cases.js'
 import { fieldsOf } from '../engine/definition.js'
 import { validateField } from '../engine/fields.js'
-import { humanize, outcomePast } from '../engine/wording.js'
+import { and, humanize, outcomePast } from '../engine/wording.js'
 import { type Api, ApiRefusal, idFrom, Refusal, sameChange } from './api.js'
 import { formArgument, publishedForm } from './forms.js'
 import type { JsonObject } from './protocol.js'
@@ -21,6 +21,8 @@ import {
   missingWords,
   openStep,
   type Prepared,
+  partName,
+  partOfStep,
   peopleSchema,
   type Row,
   requestArgument,
@@ -32,6 +34,7 @@ import {
   viewOf,
   waitsFor,
   waitsSchema,
+  yourPartsSchema,
 } from './request.js'
 import { choice, flag, list, shape, text, whole } from './schema.js'
 import { ADDS, READS, REPLACES, type Told, type Tool } from './tool.js'
@@ -433,6 +436,7 @@ type Entry = {
   readonly type: string
   readonly stepLabel?: string
   readonly step?: string
+  readonly partLabel?: string
   readonly outcome?: string
   readonly outcomeLabel?: string
   readonly comment?: string
@@ -532,10 +536,30 @@ export const readRequest: Tool = {
               'What each person decided, on a step that asks several.',
               shape(
                 { by: text('The person.'), outcome: text('What they chose.') },
-                { inPlaceOf: text('Whose decision it is, when somebody stood in for them.') }
+                {
+                  inPlaceOf: text('Whose decision it is, when somebody stood in for them.'),
+                  part: text('The part of the step that it is for.'),
+                }
               )
             ),
             waitsForDecisionOf: list('Who has not decided yet.', { type: 'string' }),
+            parts: list(
+              'The parts that decide at the same time, when the step has parts.',
+              shape(
+                {
+                  part: text('The key.'),
+                  name: text('What people call it.'),
+                  state: text(
+                    'not-reached, waiting, approved, decided (its answer ended the step), closed (another part ended the step first) or skipped.'
+                  ),
+                  waitsForDecisionOf: list('Who can still decide for it.', { type: 'string' }),
+                },
+                {
+                  because: text('The condition that leaves it out.'),
+                  due: text('When it is due.'),
+                }
+              )
+            ),
           }
         )
       ),
@@ -586,7 +610,10 @@ export const readRequest: Tool = {
                 reasons: list('Its reasons, or the answers that it names.', { type: 'string' }),
                 outdated: flag('Whether an answer changed since.'),
               },
-              { inPlaceOf: text('Whose decision it is for, when that person stands in for them.') }
+              {
+                inPlaceOf: text('Whose decision it is for, when that person stands in for them.'),
+                part: text('The part of the step that it is for.'),
+              }
             )
           ),
         }
@@ -597,6 +624,9 @@ export const readRequest: Tool = {
       step: text('The open step, as people call it.'),
       waitsFor: waitsSchema,
       inPlaceOf: inPlaceSchema,
+      yourParts: yourPartsSchema({
+        canChoose: list('The outcomes that the person may choose for it.', { type: 'string' }),
+      }),
       sent: text('When it was first sent.'),
       signatures: list(
         'Who signed, checked now.',
@@ -618,6 +648,7 @@ export const readRequest: Tool = {
             preparedBy: text('The agent that had prepared the decision.'),
             changedByPerson: flag('Whether the person decided something else than it prepared.'),
             step: text('The step.'),
+            part: text('The part of the step, as people call it.'),
             undone: flag('Whether somebody undid it later.'),
           }
         )
@@ -670,11 +701,12 @@ export const readRequest: Tool = {
       commentRequired: needsComment(view, outcome),
     }))
     const prepared = (view.prepared ?? []).map((one) => preparedTold(one, by))
+    const yours = view.myParts ?? []
     return {
       say: sentences(
         row === undefined ? `${view.number}.` : standing(row, api.ground.clock()),
         choices.length > 0 &&
-          `The person of this key may decide on it${view.standsFor === undefined ? '' : ` in the place of ${by(view.standsFor)}, who is away`}. You cannot; prepare_decision puts a proposal in front of them.`,
+          `The person of this key may decide on it${seatsTold(view, by)}. You cannot; prepare_decision puts a proposal in front of them${yours.length < 2 ? '' : ', for one part at a time'}.`,
         missing.length > 0 && `It still needs ${missingWords(missing)}.`,
         unknown !== undefined &&
           unknown.length > 0 &&
@@ -690,7 +722,19 @@ export const readRequest: Tool = {
         ...(view.status.result === undefined ? {} : { result: view.status.result }),
         ...(row === undefined || waits === undefined ? {} : { step: openStep(row) }),
         ...(waits === undefined ? {} : { waitsFor: waits }),
-        ...(view.standsFor === undefined ? {} : { inPlaceOf: by(view.standsFor) }),
+        ...(view.standsFor === undefined || yours.length > 0
+          ? {}
+          : { inPlaceOf: by(view.standsFor) }),
+        ...(yours.length === 0
+          ? {}
+          : {
+              yourParts: yours.map(({ key, allowedOutcomes, standsFor }) => ({
+                part: key,
+                name: partOfStep(view, key),
+                canChoose: allowedOutcomes,
+                ...(standsFor === undefined ? {} : { inPlaceOf: by(standsFor) }),
+              })),
+            }),
         ...(row?.submittedAt === undefined ? {} : { sent: moment(row.submittedAt) }),
         path: view.tracker.map((step) => ({
           step: step.key,
@@ -711,6 +755,21 @@ export const readRequest: Tool = {
                   by: by(one.actor),
                   outcome: one.outcome,
                   ...(one.standsFor === undefined ? {} : { inPlaceOf: by(one.standsFor) }),
+                  ...(one.part === undefined ? {} : { part: one.part }),
+                })),
+              }),
+          ...(step.parts === undefined
+            ? {}
+            : {
+                parts: step.parts.map((part) => ({
+                  part: part.key,
+                  name: partName(part),
+                  state: part.state,
+                  waitsForDecisionOf: (part.pending ?? []).map(by),
+                  ...(part.condition === undefined
+                    ? {}
+                    : { because: conditionText(part.condition) }),
+                  ...(part.dueAt === undefined ? {} : { due: moment(part.dueAt) }),
                 })),
               }),
           ...(step.pending === undefined ? {} : { waitsForDecisionOf: step.pending.map(by) }),
@@ -744,6 +803,7 @@ export const readRequest: Tool = {
                 ...(entry.step === undefined
                   ? {}
                   : { step: entry.stepLabel ?? humanize(entry.step) }),
+                ...(entry.partLabel === undefined ? {} : { part: entry.partLabel }),
                 ...(entry.undone === true ? { undone: true } : {}),
               })),
             }
@@ -772,11 +832,21 @@ export const readRequest: Tool = {
   },
 }
 
+/** ", for Legal in the place of Ruth Okafor, who is away, and for Finance", behind what the person may do. */
+function seatsTold(view: View, by: (id: string) => string): string {
+  const away = (person: string | undefined): string =>
+    person === undefined ? '' : ` in the place of ${by(person)}, who is away`
+  const parts = view.myParts ?? []
+  if (parts.length === 0) return away(view.standsFor)
+  return `, ${and(parts.map(({ key, standsFor }) => `for ${partOfStep(view, key)}${away(standsFor)}`))}`
+}
+
 /** What an agent wrote may repeat what people wrote, so it stands with their words. */
 const preparedTold = (one: Prepared, by: (id: string) => string): JsonObject => ({
   agent: line(one.agent.name),
   for: by(one.forPerson),
   ...(one.standsFor === undefined ? {} : { inPlaceOf: by(one.standsFor) }),
+  ...(one.part === undefined ? {} : { part: one.part }),
   outcome: one.outcome,
   comment: one.comment ?? '',
   reasons: one.because.map((reason) => reason.text ?? `the answer ${reason.field}`),

@@ -9,9 +9,12 @@ import {
   fieldRefusal,
   inPlaceSchema,
   linkOf,
+  partName,
+  partOfStep,
   type Row,
   requestArgument,
   requestKeyArgument,
+  type View,
   viewOf,
 } from './request.js'
 import { needsComment, type Page, pageArguments, pageTold, rowSchema } from './requests.js'
@@ -121,6 +124,8 @@ type TaskRow = Row & {
   readonly allowedOutcomes: readonly string[]
   readonly outcomeLabels?: Readonly<Record<string, string>>
   readonly needsAnswers: boolean
+  /** The parts of the step that wait for the person (WF-6). */
+  readonly myParts?: readonly string[]
 }
 
 export const myTasks: Tool = {
@@ -153,6 +158,13 @@ export const myTasks: Tool = {
             })
           ),
           needsAnswers: flag('Whether the person has to fill something in to decide.'),
+          yourParts: list(
+            'The parts of the step that wait for the person: none on a step without parts. Each one takes a decision of its own.',
+            shape({
+              part: text('The key, for prepare_decision.'),
+              name: text('What people call it.'),
+            })
+          ),
         })
       ),
       total: whole('How many there are, over all pages.'),
@@ -188,7 +200,13 @@ export const myTasks: Tool = {
       data: {
         ...data,
         requests: rows.map((row, index) => {
-          const { allowedOutcomes, outcomeLabels, needsAnswers } = page.items[index]
+          const {
+            allowedOutcomes,
+            outcomeLabels,
+            needsAnswers,
+            myParts = [],
+            parts,
+          } = page.items[index]
           return {
             ...row,
             canChoose: allowedOutcomes.map((outcome) => ({
@@ -196,6 +214,10 @@ export const myTasks: Tool = {
               label: outcomeLabels?.[outcome] ?? humanize(outcome),
             })),
             needsAnswers,
+            yourParts: myParts.map((key) => ({
+              part: key,
+              name: partName(parts?.find((part) => part.key === key) ?? { key }),
+            })),
           }
         }),
         counts: page.counts,
@@ -228,6 +250,10 @@ export const prepareDecision: Tool = {
       ),
     },
     {
+      part: text(
+        'The part of the step that it is for, from yourParts of read_request. Needed when the person has more than one: one call for each part.',
+        { minLength: 1 }
+      ),
       comment: text(
         'The words that the person could send with the decision. The person who asks reads them, so write to them.',
         { maxLength: 4000 }
@@ -249,11 +275,12 @@ export const prepareDecision: Tool = {
       decided: flag('Always false.'),
       link: text('The page where the person decides.'),
     },
-    { inPlaceOf: inPlaceSchema }
+    { inPlaceOf: inPlaceSchema, part: text('The part of the step that it is for.') }
   ),
   run: async (
     {
       request,
+      part,
       outcome,
       because,
       comment,
@@ -261,6 +288,7 @@ export const prepareDecision: Tool = {
       requestKey,
     }: {
       request: string
+      part?: string
       outcome: string
       because: readonly { readonly answer?: string; readonly reason?: string }[]
       comment?: string
@@ -275,9 +303,11 @@ export const prepareDecision: Tool = {
         `Nothing was prepared. ${view.number} does not wait for a decision of this person now. my_tasks lists what does.`
       )
     }
-    if (!view.allowedOutcomes.includes(outcome)) {
+    const seat = partFor(view, part)
+    const allowed = seat?.allowedOutcomes ?? view.allowedOutcomes
+    if (!allowed.includes(outcome)) {
       throw new Refusal(
-        `Nothing was prepared. The person may choose ${listed(view.allowedOutcomes)} on ${view.number}, and not ${quoted(outcome)}.`
+        `Nothing was prepared. The person may choose ${listed(allowed)} on ${view.number}, and not ${quoted(outcome)}.`
       )
     }
     if (needsComment(view, outcome) && !comment?.trim()) {
@@ -303,6 +333,7 @@ export const prepareDecision: Tool = {
     const values = answers === undefined ? undefined : await answersFor(api, mine, answers)
     const id = await api.changeId('prepare_decision', view.instanceId, requestKey)
     const proposal = {
+      ...(seat === undefined ? {} : { part: seat.key }),
       outcome,
       because: reasons,
       ...(comment === undefined ? {} : { comment }),
@@ -320,14 +351,16 @@ export const prepareDecision: Tool = {
     }
     const { principal } = await api.whoAmI()
     const name = line(principal.displayName)
-    const { standsFor } = view
+    const { standsFor } = seat ?? view
+    const named = seat === undefined ? '' : ` for ${partOfStep(view, seat.key)}`
     const away = standsFor === undefined ? undefined : line(view.names?.[standsFor] ?? 'somebody')
     return {
-      say: `The proposal ${quoted(view.outcomeLabels?.[outcome] ?? humanize(outcome))} on ${view.number} is in front of ${name}. Nothing is decided: ${name} reads it on the page and decides${away === undefined ? '' : ` for ${away}, who is away`}.`,
+      say: `The proposal ${quoted(view.outcomeLabels?.[outcome] ?? humanize(outcome))} on ${view.number}${named} is in front of ${name}. Nothing is decided: ${name} reads it on the page and decides${away === undefined ? '' : ` for ${away}, who is away`}.`,
       data: {
         request: view.number,
         outcome,
         preparedFor: name,
+        ...(seat === undefined ? {} : { part: seat.key }),
         ...(away === undefined ? {} : { inPlaceOf: away }),
         decided: false,
         link: linkOf(api, {
@@ -338,4 +371,30 @@ export const prepareDecision: Tool = {
       },
     }
   },
+}
+
+/**
+ * The part that a proposal is for (WF-6): the one that the model names, or the
+ * only one that waits for the person. Undefined on a step without parts.
+ */
+function partFor(
+  view: View,
+  part: string | undefined
+): NonNullable<View['myParts']>[number] | undefined {
+  const mine = view.myParts ?? []
+  const names = mine.map(({ key }) => `${key} (${partOfStep(view, key)})`)
+  if (mine.length === 0) {
+    if (part === undefined) return undefined
+    throw new Refusal(
+      `Nothing was prepared. The open step of ${view.number} has no parts, so leave part out.`
+    )
+  }
+  const found =
+    part === undefined && mine.length === 1 ? mine[0] : mine.find(({ key }) => key === part)
+  if (found !== undefined) return found
+  throw new Refusal(
+    part === undefined
+      ? `Nothing was prepared. The person decides for more than one part of this step: ${and(names)}. Give the part, one call for each.`
+      : `Nothing was prepared. The part ${quoted(part)} does not wait for the person on ${view.number}. These do: ${and(names)}.`
+  )
 }

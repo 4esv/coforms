@@ -2,11 +2,18 @@
 // a form. None of them publishes: that is for a person (AG-3).
 
 import { conditionText } from '../engine/cases.js'
-import { type FlowDefinition, type FlowStep, fieldsOf, type Target } from '../engine/definition.js'
+import {
+  type FlowDefinition,
+  type FlowStep,
+  fieldsOf,
+  type StepCompletion,
+  type Target,
+} from '../engine/definition.js'
 import { STARTER_DEFINITION } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
+import { partTimers, stepForParts, targetsOf } from '../engine/parts.js'
 import { destinationOf } from '../engine/transitions.js'
-import { outcomeVerb, stepName } from '../engine/wording.js'
+import { humanize, outcomeVerb, stepName } from '../engine/wording.js'
 import { type Api, ApiRefusal, isObject, Refusal, segment } from './api.js'
 import type { JsonObject } from './protocol.js'
 import { flag, list, open, shape, text, whole } from './schema.js'
@@ -98,11 +105,19 @@ export function labelOf(definition: FlowDefinition, key: string): string {
 
 function completionWords(step: FlowStep, first: boolean): string {
   if (first) return 'the person who asks fills it in'
-  if (step.completion === 'all') return 'everybody who is asked must approve'
-  if (typeof step.completion === 'object') {
-    return `${step.completion.count} of the people who are asked must approve`
+  if (step.parts !== undefined) return 'each part that applies must approve; parts says who decides'
+  return peopleWords(step.completion)
+}
+
+/** How many of the people who are asked must approve (AS-7). */
+function peopleWords(completion: StepCompletion | undefined, part = false): string {
+  if (completion === 'all') return 'everybody who is asked must approve'
+  if (typeof completion === 'object') {
+    return `${completion.count} of the people who are asked must approve`
   }
-  return 'the first of them who takes the task decides'
+  return part
+    ? 'one of them decides, and nobody takes the task first'
+    : 'the first of them who takes the task decides'
 }
 
 function leadsTo(definition: FlowDefinition, step: FlowStep, outcome: string): string {
@@ -292,6 +307,22 @@ export const readForm: Tool = {
             ),
           },
           {
+            parts: list(
+              'The parts that decide at the same time, when the step has parts. The request goes on when each part that applies has approved, and another outcome in one part ends the step for all.',
+              shape(
+                {
+                  part: text('The key of the part.'),
+                  name: text('What people call it.'),
+                  who: list('Who decides for it, in words.', { type: 'string' }),
+                  decidedBy: text('How many of them it takes.'),
+                  shows: list('The keys of the answers that its people see.', { type: 'string' }),
+                },
+                {
+                  skippedWhen: text('The condition that leaves the part out.'),
+                  dueAfter: text('How long the part may take.'),
+                }
+              )
+            ),
             skippedWhen: text('The condition that leaves the step out.'),
             dueAfter: text('How long the step may take.'),
           }
@@ -361,7 +392,7 @@ function stepOf(definition: FlowDefinition, step: FlowStep, index: number): Json
   return {
     step: step.key,
     name: stepName(definition, step.key),
-    who: step.targets.map((target) => targetWords(target, definition)),
+    who: [...new Set(targetsOf(step).map((target) => targetWords(target, definition)))],
     decidedBy: completionWords(step, index === 0),
     asks: asks.map(asked),
     shows: fields.filter((field) => !asks.includes(field)).map((field) => field.key),
@@ -370,6 +401,24 @@ function stepOf(definition: FlowDefinition, step: FlowStep, index: number): Json
       label: outcomeVerb(outcome, step.outcomeLabels),
       leadsTo: leadsTo(definition, step, outcome),
     })),
+    ...(step.parts === undefined
+      ? {}
+      : {
+          parts: step.parts.map((part) => {
+            const { deadlineMinutes } = partTimers(step, part)
+            return {
+              part: part.key,
+              name: part.label ?? humanize(part.key),
+              who: part.targets.map((target) => targetWords(target, definition)),
+              decidedBy: peopleWords(part.completion, true),
+              shows: fieldsOf(stepForParts(step, new Set([part.key]))).map((field) => field.key),
+              ...(part.skipWhen === undefined ? {} : { skippedWhen: conditionText(part.skipWhen) }),
+              ...(deadlineMinutes === undefined
+                ? {}
+                : { dueAfter: lasting(deadlineMinutes * 60_000) }),
+            }
+          }),
+        }),
     ...(step.skipWhen === undefined ? {} : { skippedWhen: conditionText(step.skipWhen) }),
     ...(step.deadlineMinutes === undefined
       ? {}

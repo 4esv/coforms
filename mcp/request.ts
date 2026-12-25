@@ -2,7 +2,7 @@
 // already left out what the person may not read. What people typed goes under
 // `writtenByPeople`, and nothing of it into a sentence.
 
-import { humanize } from '../engine/wording.js'
+import { and, humanize } from '../engine/wording.js'
 import { type Api, ApiRefusal, Refusal, segment } from './api.js'
 import { ACCEPTS, asked } from './forms.js'
 import type { JsonObject } from './protocol.js'
@@ -36,6 +36,14 @@ type PersonRef = {
 const personName = (person: PersonRef): string =>
   person.displayName === person.id ? 'somebody without a name here' : person.displayName
 
+/** One part of the open step, as a row of the list has it (WF-6). */
+type RowPart = {
+  readonly key: string
+  readonly label?: string
+  readonly state: string
+  readonly assignees: readonly PersonRef[]
+}
+
 /** A row of the request list (VT-7). */
 export type Row = {
   readonly id: string
@@ -54,6 +62,8 @@ export type Row = {
   readonly standsFor?: PersonRef
   readonly assignees: readonly PersonRef[]
   readonly assigneeCount: number
+  /** The parts of the open step that decide at the same time (WF-6). */
+  readonly parts?: readonly RowPart[]
   readonly unroutable: boolean
   readonly submittedAt?: number
   readonly stepSince?: number
@@ -110,8 +120,18 @@ export type View = {
       readonly actor: string
       readonly outcome: string
       readonly standsFor?: string
+      readonly part?: string
     }[]
     readonly pending?: readonly string[]
+    readonly parts?: readonly {
+      readonly key: string
+      readonly label?: string
+      readonly state: string
+      readonly condition?: never
+      readonly notNeeded?: boolean
+      readonly pending?: readonly string[]
+      readonly dueAt?: number
+    }[]
   }[]
   readonly visible: readonly string[]
   readonly editable: readonly string[]
@@ -133,6 +153,12 @@ export type View = {
   readonly previousSteps: readonly string[]
   /** The person who is away and in whose place the reader would decide (AS-8). */
   readonly standsFor?: string
+  /** The parts that wait for the reader, and for whom they would decide there (WF-6, AS-8). */
+  readonly myParts?: readonly {
+    readonly key: string
+    readonly allowedOutcomes: readonly string[]
+    readonly standsFor?: string
+  }[]
   readonly withdrawal?: string
   readonly closeReason?: string
   readonly prepared?: readonly Prepared[]
@@ -144,6 +170,7 @@ export type Prepared = {
   readonly agent: { readonly name: string }
   readonly forPerson: string
   readonly standsFor?: string
+  readonly part?: string
   readonly outcome: string
   readonly comment?: string
   readonly values?: JsonObject
@@ -200,6 +227,15 @@ export const waitsSchema = shape(
     heldBy: text('The person who took the task.'),
     since: text('Since when it waits at this step.'),
     due: text('When it is due.'),
+    parts: list(
+      'The parts of the step that decide at the same time, when it has parts. It waits for each one that is waiting.',
+      shape({
+        part: text('The key.'),
+        name: text('What people call it.'),
+        state: text('waiting, approved, skipped (it does not apply) or closed.'),
+        people: list('Who can still decide for it, at most eight.', { type: 'string' }),
+      })
+    ),
     away: list(
       'Who of them is away, until when, and who acts in their place.',
       shape({
@@ -237,9 +273,39 @@ export function waitsFor(row: Row): JsonObject | undefined {
     ...(row.holder === undefined ? {} : { heldBy: line(personName(row.holder)) }),
     ...(row.stepSince === undefined ? {} : { since: moment(row.stepSince) }),
     ...(row.dueAt === undefined ? {} : { due: moment(row.dueAt) }),
+    ...(row.parts === undefined
+      ? {}
+      : {
+          parts: row.parts.map((part) => ({
+            part: part.key,
+            name: partName(part),
+            state: part.state,
+            people: part.assignees.map((person) => line(personName(person))),
+          })),
+        }),
     ...(away.length === 0 ? {} : { away }),
   }
 }
+
+/** What people call a part of a step (WF-6, ADR 0032). */
+export const partName = (part: { readonly key: string; readonly label?: string }): string =>
+  part.label ?? humanize(part.key)
+
+/** What people call one part of the open step of a request. */
+export function partOfStep(view: View, key: string): string {
+  const step = view.tracker.find((one) => one.key === view.status.currentStep)
+  return partName(step?.parts?.find((part) => part.key === key) ?? { key })
+}
+
+/** The parts of the open step that wait for the person of the key (WF-6). */
+export const yourPartsSchema = (more: Readonly<Record<string, JsonObject>> = {}): JsonObject =>
+  list(
+    'The parts of the step that wait for the person of the key, when the step has parts. Each one takes a decision of its own, so prepare_decision needs the part when there are two.',
+    shape(
+      { part: text('The key, for prepare_decision.'), name: text('What people call it.'), ...more },
+      { inPlaceOf: inPlaceSchema }
+    )
+  )
 
 /** The person who is away and in whose place the person of the key would decide (AS-8). */
 export const inPlaceSchema = text(
@@ -267,12 +333,14 @@ export function standing(row: Row, now: number): string {
   if (row.unroutable) {
     return `${row.number} is at ${step}, which reaches nobody. A person who owns the form has to assign it.`
   }
+  // On a step with parts it waits for each part that nobody finished (WF-6).
+  const parts = (row.parts ?? []).filter((part) => part.state === 'waiting').map(partName)
   const who =
     row.holder === undefined
       ? people(row.assignees.map(personName), row.assigneeCount)
       : line(personName(row.holder))
   return sentences(
-    `${row.number} waits for ${who} at ${step}${row.stepSince === undefined ? '' : `, for ${lasting(now - row.stepSince)}`}.`,
+    `${row.number} waits for ${who} at ${step}${parts.length === 0 ? '' : ` (${and(parts)})`}${row.stepSince === undefined ? '' : `, for ${lasting(now - row.stepSince)}`}.`,
     row.overdue && 'It is overdue.'
   )
 }
