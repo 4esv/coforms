@@ -163,7 +163,7 @@ The intents are `claim`, `release`, `approve`, `reassign` (with `to` and `reason
 | `PUT /api/v1/flows/{slug}/title` | Gives the form another title. |
 | `POST /api/v1/flows/{slug}/publish` | Publishes the draft as the next version. |
 | `GET /api/v1/flows/{slug}/diff?from=&to=` | The differences between two versions, or a version and the draft. |
-| `POST /api/v1/flows/{slug}/dry-run` | Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers. `as` needs `org.impersonate`. |
+| `POST /api/v1/flows/{slug}/dry-run` | Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers, and in `refused` what a submit of the same data would refuse, by field. `as` needs `org.impersonate`. |
 | `POST /api/v1/flows/{slug}/check` | Checks a `definition`, and `cases` when you send some, and saves nothing: every problem and warning with its path, the result of each case, the changes against the published version, and which permission a save would need. |
 | `GET /api/v1/flows/{slug}/grants` | The grants of the flow, as scopes. |
 | `GET /api/v1/instances?flow=&step=&state=&assignee=&holder=&starter=&q=&dueFrom=&dueTo=&updatedFrom=&updatedTo=&submittedFrom=&submittedTo=&returned=&zone=&fields=&sort=&order=&limit=&cursor=` | The requests the caller may read, with the step, who it waits on, the age and the due time, in pages, and the count of each state. `state` takes several with commas. `sort` takes every column, and `field:<key>` with a `flow`. `fields` adds answers of that form to each row. A range takes days, also `today+7` and `today-30`, in the time zone `zone`. |

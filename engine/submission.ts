@@ -708,6 +708,29 @@ export function draftValues(
   }
 }
 
+/**
+ * Why a submit of these answers would be refused, or undefined when the form
+ * takes them (FM-4, DR-1). A dry run asks it, so it says what a live submit says
+ * (I7). A value of a later step routes the run and is no answer of this form.
+ */
+export function submitRefusal(
+  definition: FlowDefinition,
+  data: ConditionData,
+  actor: ActorId
+): { readonly error: string; readonly errors: readonly FieldError[] } | undefined {
+  const request = requestStep(definition)
+  const editable = requestEditable(request)
+  const answers = Object.fromEntries(
+    Object.entries(data).filter(([key]) => editable.includes(key))
+  ) as Readonly<Record<string, JsonValue>>
+  const draft: Instance = { ...createInstance(definition, []), starter: actor, values: data }
+  const { reason, errors } = validateStep(request, actor, draft, answers, editable)
+  if (reason === undefined) return undefined
+  return errors === undefined
+    ? { error: `step ${request.key}: ${reason}`, errors: [] }
+    : { error: `step ${request.key}: ${reason} (FM-4)`, errors }
+}
+
 /** The fields that only a step after the request form declares. */
 function laterKeys(definition: FlowDefinition): ReadonlySet<string> {
   const form = new Set(fieldsOf(requestStep(definition)).map((field) => field.key))

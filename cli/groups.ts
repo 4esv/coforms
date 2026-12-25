@@ -1168,7 +1168,15 @@ export function dryRunLines(
       (timer) =>
         `timer: ${timer.kind}${timer.part === undefined ? '' : ` for ${timer.part}`} at ${new Date(timer.fireAt).toISOString()}${timer.fired ? ' fired' : ''}`
     ),
+    ...refusedLines(result.refused),
   ]
+}
+
+/** What a submit of the same data would refuse (FM-4). */
+function refusedLines(refused: DryRunResult['refused']): readonly string[] {
+  if (refused === undefined) return []
+  if (refused.errors.length === 0) return [`a submit would be refused: ${refused.error}`]
+  return refused.errors.map(({ path, message }) => `a submit would be refused: ${path} ${message}`)
 }
 
 /** Write the types of a flow to standard output, or to the file that `--out` names (DX-3). */

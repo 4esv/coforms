@@ -16,6 +16,7 @@ import { taskEmails } from './action.js'
 import type { ConditionData } from './condition.js'
 import { callEntries } from './connector.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import type { FieldError } from './fields.js'
 import {
   applyingParts,
   type GroupCompletion,
@@ -33,6 +34,7 @@ import { type ScheduledTimer, timerMails, timersOfParts } from './reminders.js'
 import { resolveAssignees, type TargetResolver } from './routing.js'
 import { type Sources, sourcedDefaults, withSources } from './sources.js'
 import { type AwayOn, awayOnStep, withStandIns } from './standing.js'
+import { submitRefusal } from './submission.js'
 import {
   type OutcomeRoute,
   outcomeRoutes,
@@ -107,6 +109,8 @@ export type DryRunResult = {
   readonly outcomes?: readonly OutcomeRoute[]
   /** The people of the steps who are away at the simulated time, with who stands in (AS-8); absent when nobody is. */
   readonly away?: readonly DryRunAway[]
+  /** Why a live submit of the data would be refused, by field (FM-4, I7); absent when the form takes it. */
+  readonly refused?: { readonly error: string; readonly errors: readonly FieldError[] }
 }
 
 /** One person whom a step waits for by name and who is away (AS-8). */
@@ -260,7 +264,9 @@ export function dryRun(options: DryRunOptions): DryRunResult {
   const calls = callsOf(active, data, assignees, options.actor)
   const later = on(options.now + (options.advanceMs ?? 0))
   const away = active.slice(1).flatMap((step) => awayOnStep(step, assignees, later))
+  const refused = submitRefusal(definition, data, options.actor)
   return {
+    ...(refused === undefined ? {} : { refused }),
     reads: calls.filter((call) => isRead(call.operation)),
     writes: calls.filter((call) => !isRead(call.operation)),
     route: { active: active.map((step) => step.key), skipped },

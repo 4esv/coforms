@@ -1269,6 +1269,16 @@ export interface DryRunResult {
   readonly outcomes?: readonly DryRunOutcome[]
   readonly names?: Readonly<Record<string, string>>
   readonly away?: readonly DryRunAway[]
+  readonly refused?: DryRunRefusal
+}
+
+/**
+ * Why a submit of the data would be refused (FM-4, I7). The run still routes the data, as if it
+ * were accepted. Absent when the request form takes the data.
+ */
+export interface DryRunRefusal {
+  readonly error: string
+  readonly errors: readonly FieldError[]
 }
 
 /**

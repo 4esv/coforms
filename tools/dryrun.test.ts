@@ -224,7 +224,7 @@ const asking = parse(`
 }
 `)
 
-test.fails('#316 DR-1 FM-4 I7 a dry run says what a submit of the same answers would refuse, and still routes them', async () => {
+test('#316 DR-1 FM-4 I7 a dry run says what a submit of the same answers would refuse, and still routes them', async () => {
   const { dryRun } = await dryrun()
   const run = (data: Record<string, unknown>) =>
     dryRun({

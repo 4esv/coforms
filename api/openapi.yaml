@@ -7911,6 +7911,24 @@ components:
             the simulated time, with who stands in (AS-8). Absent when nobody is.
           items:
             $ref: '#/components/schemas/DryRunAway'
+        refused:
+          $ref: '#/components/schemas/DryRunRefusal'
+    DryRunRefusal:
+      type: object
+      description: >-
+        Why a submit of the data would be refused (FM-4, I7). The run still
+        routes the data, as if it were accepted. Absent when the request form
+        takes the data.
+      required: [error, errors]
+      properties:
+        error:
+          type: string
+          description: The reason, as the submit would give it.
+        errors:
+          type: array
+          description: Every answer at fault, by field path; empty when `error` alone says it.
+          items:
+            $ref: '#/components/schemas/FieldError'
     DryRunAway:
       type: object
       description: One person who is away at the simulated time (AS-8).
