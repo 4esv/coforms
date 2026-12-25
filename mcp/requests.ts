@@ -62,7 +62,7 @@ async function draftTold(api: Api, view: View, first: string): Promise<Told> {
         ? 'Every required answer is there. Show the person what you filled in before submit_request sends it.'
         : `It still needs ${plural(missing.length, 'answer')}: ${missingWords(missing)}. Ask the person; do not make up an answer.`,
       byPerson.length > 0 &&
-        'A file or a signature can only be given on the page. Give the person the link.'
+        `Only the person can add ${missingWords(byPerson)}, on the page. Give them the link.`
     ),
     data: {
       request: view.number,
@@ -222,10 +222,23 @@ export const submitRequest: Tool = {
     } catch (error) {
       if (view.status.state !== 'draft') await draftOnly(api, request, 'it cannot be sent again')
       const missing = stillMissing(view)
+      const page = linkOf(api, { id: view.instanceId, number: view.number, state: 'draft' })
       if (missing.length > 0 && error instanceof ApiRefusal && error.body.code === undefined) {
+        const byPerson = missing.filter((one) => one.onlyAPerson)
+        const answers = missing.filter((one) => !one.onlyAPerson)
         throw new Refusal(
-          `Nothing was sent. ${view.number} still needs ${missingWords(missing)}. Ask the person, and give the answers with fill_request.`
+          sentences(
+            'Nothing was sent.',
+            answers.length > 0 &&
+              `${view.number} still needs ${missingWords(answers)}. Ask the person, and give the answers with fill_request.`,
+            byPerson.length > 0 &&
+              `A person has to add ${missingWords(byPerson)} on the page, and no tool can: ${page}`
+          )
         )
+      }
+      // A signature stands for its person, so the whole form is theirs to send (AG-3).
+      if (error instanceof ApiRefusal && error.body.code === 'agent-refused') {
+        throw new Refusal(`${error.message} The page of the draft: ${page}`)
       }
       fieldRefusal(error, view.fields, 'Nothing was sent.')
     }
