@@ -7,7 +7,7 @@ The last release is 0.1.0. The demo and this guide show the code of today, which
 ## In a workflow
 
 - **Two steps never run side by side.** [Several people can decide on one step](group-decisions.md), together or in any number, but the next step starts when that one is done.
-- **A person cannot name a substitute.** An owner of the form reassigns the work of somebody who is away, one request or many.
+- **A stand-in covers a person, not a role.** Somebody who is away [names a stand-in](away.md) for some days. The stand-in decides what waits for that person by name, and never signs as them.
 - **One installation serves one organization.**
 
 ## What you bring
