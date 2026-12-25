@@ -65,6 +65,7 @@ import {
 import { runFlowTest } from './flowtest.js'
 import {
   runAdminDeprovision,
+  runAgents,
   runGrantGroup,
   runInstanceGroup,
   runLog,
@@ -171,6 +172,7 @@ function run(argv: readonly string[], json: boolean, cwd: string): number | Prom
   if (group === 'grant') return runGrantGroup(action, args, json, process.env)
   if (group === 'instance') return runInstanceGroup(action, name, args, json, process.env, cwd)
   if (group === 'task') return runTaskGroup(action, name, args, json, process.env, cwd)
+  if (group === 'agent') return runAgents(action, name, args, json, process.env)
   if (group === 'undo') return runUndo(action, args, json, process.env)
   if (group === 'log') return runLog(args, json, process.env)
   if (SERVICE_COMMANDS.has(group)) return runServiceCommand(group, action, args, json)
@@ -540,7 +542,8 @@ function printHelp(): void {
       '  login [--server <url>] [--username <name> --password <secret> | --as <demo person>], logout',
       '  grant add|list|revoke',
       '  instance list|start|edit|submit|show|timeline|comment|comments|withdraw|cancel|undo',
-      '  task list|show|claim|complete|decide|takeover|release|reassign',
+      '  task list|show|claim|complete|decide|takeover|release|reassign|prepare|set-aside',
+      '  agent add|list|end|activity (the keys of your agents; COFORMS_AGENT_KEY signs in as one)',
       '  undo <event-seq> --instance <id> --reason <text>',
       '  log [--instance <id>] [--limit <n>]',
       '',

@@ -1,6 +1,6 @@
 # CLI
 
-The `coforms` command (MVP.md 9.1, DX-3). Command groups: `login`, `flow`, `grant`, `instance`, `task`, `undo`, `log`. Each command accepts `--json`. Command names, flags, exit codes and `--json` output are a public surface.
+The `coforms` command (MVP.md 9.1, DX-3). Command groups: `login`, `flow`, `grant`, `instance`, `task`, `agent`, `undo`, `log`. Each command accepts `--json`. Command names, flags, exit codes and `--json` output are a public surface.
 
 The CLI uses only the public HTTP API (I12), through the client generated from `api/openapi.yaml` (DX-4). It holds no state transition and no authorization: it reads what it needs from the server, posts one client intent (ADR 0010) and reports what the engine answered. The exit code is 0 on success and 1 on a refusal or a bad command line; with `--json` a refusal is `{ "ok": false, "error": "<reason>" }`.
 
@@ -67,6 +67,22 @@ coforms task takeover <id> --reason "Lee is out until 10/19"
 coforms task release <id> [--reason "..."]
 coforms task reassign <id> --to user:ana --reason "Ana knows the case"
 ```
+
+## Agents (S19)
+
+```sh
+coforms agent add "Desk helper" --may read,prepare --flow course-overload --days 30   # prints the key once
+export COFORMS_AGENT_KEY=<key>                                    # from here the CLI is the agent
+coforms task prepare <id> --outcome approve --comment "Within the limit" --because overload_credits --because advisor_note
+unset COFORMS_AGENT_KEY                                           # and here the person again
+coforms task show <id>                                            # who prepared what, and why
+coforms task complete <id> --outcome approve [--use-prepared]     # the person decides
+coforms task set-aside <id>                                       # or drops what was prepared
+coforms agent activity "Desk helper"                              # what it did
+coforms agent end "Desk helper"
+```
+
+`--because` with one word is the key of a field; with more it is a sentence. A key cannot decide, whatever it may do ([docs/agents.md](../docs/agents.md)).
 
 ## Undo and the log (S16)
 

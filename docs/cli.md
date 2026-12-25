@@ -113,11 +113,35 @@ coforms grant list flow:course-overload
 | `coforms task list [--available \| --mine \| --started]` | The inbox tabs. |
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
-| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>]` | Completes it with an outcome, which may end the request or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a return returns to. |
-| `coforms task decide <id> --outcome <outcome> [--comment <text>]` | Records your decision on a step that needs several people. Nobody claims it first. |
+| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>] [--use-prepared]` | Completes it with an outcome, which may end the request or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a return returns to. |
+| `coforms task decide <id> --outcome <outcome> [--comment <text>] [--use-prepared]` | Records your decision on a step that needs several people. Nobody claims it first. |
 | `coforms task takeover <id> --reason <text>` | Takes over a claimed task when the step allows it. |
 | `coforms task release <id> [--reason <text>]` | Releases it to the pool. |
 | `coforms task reassign <id> --to <principal> --reason <text> [--from <principal>]` | Reassigns it as a flow owner. On a step that needs several people, the person joins them, or replaces `--from`. |
+
+## Agents
+
+An agent acts for you with a key of its own. [Agents](agents.md) says what a key can do and what it never can.
+
+| Command | Does |
+|---|---|
+| `coforms agent add "<name>" --may <permission[,permission]> --flow <slug> [--flow <slug>]... --days <n>` | Makes an agent and prints its key once. The permissions are `read`, `build`, `fill`, `submit` and `prepare`. `--flow '*'` is every form of yours. |
+| `coforms agent list [--all]` | Your agents: what each may do, on which forms, when it was last used and when it ends. `--all` lists everybody's; it needs `org.grants`. |
+| `coforms agent activity <name or id> [--limit <n>]` | What one of your agents did, the newest first. |
+| `coforms agent end <name or id> [--all]` | Ends it. The key stops working at once. `--all` ends an agent of somebody else. |
+| `coforms task prepare <id> --outcome <outcome> --because <field or sentence>... [--comment <text>] [--set <field>=<value>]...` | With the key of an agent: prepares a decision for its person. `--because` names what it rests on: one word is the key of a field, more is a sentence. It changes nothing on the task. |
+| `coforms task set-aside <id> [--agent <name>]` | Drops what your agents prepared for you on this task. |
+
+With `COFORMS_AGENT_KEY` set, every command runs as the agent, and the sign-in on the machine is not read.
+
+```sh
+coforms agent add "Desk helper" --may read,prepare --flow course-overload --days 30
+COFORMS_AGENT_KEY=<key> coforms task prepare <id> --outcome approve --because overload_credits
+coforms task show <id>
+coforms task complete <id> --outcome approve --use-prepared
+```
+
+`task complete` and `task decide` record which prepared decision you had in front of you, and whether you decided as it says. `--use-prepared` takes its comment and its answers; you still name the outcome, and what you type wins.
 
 ## Undo and the log
 

@@ -11,7 +11,6 @@ import {
   setClient,
 } from '../interface/client/client.js'
 import {
-  type Credential,
   credentialsPath,
   freshCredential,
   normalizeServer,
@@ -31,10 +30,14 @@ import {
 /** The environment variable that names the server when `--server` is absent. */
 export const SERVER_ENV = 'COFORMS_SERVER'
 
+/** The environment variable with the key of an agent (AG-1). It wins over a sign-in. */
+export const AGENT_KEY_ENV = 'COFORMS_AGENT_KEY'
+
 /** One signed-in session of the CLI: the server, the credential and the principal it acts as. */
 export type RemoteSession = {
   readonly server: string
-  readonly credential: Credential
+  /** What signs the requests: the access token of a person or the key of their agent. */
+  readonly token: string
   readonly principal: { readonly id: string; readonly displayName: string }
 }
 
@@ -58,11 +61,14 @@ export function serverOf(
  * Sign the client with the stored credential of the server, refreshing it
  * when it is stale (ADR 0012), and read the principal the CLI acts as. A
  * server without a stored credential asks the person to run `coforms login`.
+ * With `COFORMS_AGENT_KEY` the CLI is the agent, and no credential is read.
  */
 export async function openSession(
   server: string,
   env: NodeJS.ProcessEnv = process.env
 ): Promise<RemoteSession> {
+  const key = env[AGENT_KEY_ENV]
+  if (key !== undefined && key !== '') return sessionOf(server, key)
   const path = credentialsPath(env)
   const stored = readCredential(path, server)
   if (stored === undefined) {
@@ -70,10 +76,14 @@ export async function openSession(
   }
   const credential = await freshCredential(stored, { fetch, now: () => Date.now() })
   if (credential !== stored) writeCredential(path, server, credential)
-  const config: ClientConfig = { baseUrl: server, token: credential.accessToken }
+  return sessionOf(server, credential.accessToken)
+}
+
+async function sessionOf(server: string, token: string): Promise<RemoteSession> {
+  const config: ClientConfig = { baseUrl: server, token }
   setClient(config)
-  const session = await readSession()
-  return { server, credential, principal: session.principal }
+  const { principal } = await readSession()
+  return { server, token, principal }
 }
 
 /** The injected sources of the CLI (I6): the wall clock and a random UUIDv7 per operation. */

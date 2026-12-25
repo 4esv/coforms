@@ -10,6 +10,7 @@
 import type { Grant } from './authorize.js'
 import { configOperation, configType } from './config.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
+import { and } from './wording.js'
 
 export const AGENT_CHANGE_TYPE = configType('agent')
 
@@ -243,11 +244,6 @@ export function flowRefusal(agent: ActingAgent, slug: string): AgentRefusal | un
 
 export function coversFlow(agent: Pick<ActingAgent, 'flows'>, slug: string): boolean {
   return agent.flows.includes(EVERY_FLOW) || agent.flows.includes(slug)
-}
-
-function and(items: readonly string[]): string {
-  const last = items.at(-1) ?? ''
-  return items.length < 2 ? last : `${items.slice(0, -1).join(', ')} and ${last}`
 }
 
 /**

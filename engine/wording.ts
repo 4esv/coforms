@@ -97,6 +97,12 @@ export function listed(items: readonly string[]): string {
   return items.length < 2 ? last : `${items.slice(0, -1).join(', ')} or ${last}`
 }
 
+/** "a, b and c". */
+export function and(items: readonly string[]): string {
+  const last = items.at(-1) ?? ''
+  return items.length < 2 ? last : `${items.slice(0, -1).join(', ')} and ${last}`
+}
+
 const LOCALE = 'en-US'
 
 /** The newer versions of the language data put a narrow space before AM, which few fonts have. */
