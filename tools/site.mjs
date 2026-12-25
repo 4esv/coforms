@@ -652,7 +652,7 @@ function llms(site) {
 > CoForms is free, open source software (MIT) for forms that several people decide on. It runs on your own server with PostgreSQL. A form is built in the browser or kept as a file with tests, each step goes to the people who have to decide, and everything the interface does is in one HTTP API.
 
 - Version 0.1.0 is released, the main branch is ahead of it, and nobody runs it in production yet.
-- A request stands at one step at a time. There are no parallel steps.
+- A request stands at one step at a time. Several offices can decide on that step at the same time, and there are no branches with steps of their own.
 - An agent works for one person with a key of its own, and never decides. It uses the Model Context Protocol (\`POST /mcp\` or \`coforms mcp\`), the HTTP API or the \`coforms\` command, which answers in JSON with \`--json\`.
 - The API, the command and the files say flow and instance for what people call a form and a request.
 - The API as one OpenAPI 3.1 document: ${site.root}openapi.json

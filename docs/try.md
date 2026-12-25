@@ -1,6 +1,6 @@
 # Try the demo
 
-<!-- description: Try CoForms as the people of a made-up university: in your browser with nothing to install, or on your machine with Docker. Six things to do first, from a decision to a change of a form. -->
+<!-- description: Try CoForms as the people of a made-up university: in your browser with nothing to install, or on your machine with Docker. Seven things to do first, from a decision to a change of a form. -->
 
 The demo is a made-up university: 48 people with managers and teams, ten forms, and about 380 requests of the last six months. It has no passwords. You choose a person and act as them.
 
@@ -13,9 +13,10 @@ Open [coforms.aesv.io/demo](https://coforms.aesv.io/demo/). The server and its d
 1. **As Diane Kaplan, decide.** Your inbox holds what your department asks for. Open a purchase, read it and press **Approve**. Some have a decision that Diane's [agent](agents.md) prepared, with its reasons; use it, change it or set it aside. Some rows say "for Eleanor Whitcombe": she is away, and Diane is her [stand-in](away.md). The agent prepared one of those too. The next request opens by itself, and **Undo** stands beside the message for some seconds.
 2. **As James Caldwell, work in procurement.** Claim a purchase requisition, choose a commodity code and approve it. Or return it for changes with a comment, then switch to the person who sent it.
 3. **As Michael Tanaka, decide with others.** A contract waits for the review committee, and some of its members have approved it. Find it in your inbox and add your decision.
-4. **As Robert Lindqvist, find what is stuck.** Open **Requests** and the view **No assignee**. One travel request reached nobody, because the president has no manager. Give it to somebody. Then open **Reports** to see which step is late most often.
-5. **As Eric Halvorsen, change a form.** Open **Forms**, then the travel request. Move the limit of the cost review and test it. Nothing reaches the people who fill it in until you publish.
-6. **As Monica Alvarez, send a request.** Press **New request** and choose the travel request. Send one under $2,000, then one above. The second one goes to Accounts Payable as well.
+4. **As Priya Natarajan, decide for one office.** Hannah Brooks asks for strain sensors for the footbridge. Sponsored programs and facilities have approved, and the request waits for information security. Approve it, and it goes on.
+5. **As Robert Lindqvist, find what is stuck.** Open **Requests** and the view **No assignee**. One travel request reached nobody, because the president has no manager. Give it to somebody. Then open **Reports** to see which step is late most often.
+6. **As Eric Halvorsen, change a form.** Open **Forms**, then the travel request. Move the limit of the cost review and test it. Nothing reaches the people who fill it in until you publish.
+7. **As Monica Alvarez, send a request.** Press **New request** and choose the travel request. Send one under $2,000, then one above. The second one goes to Accounts Payable as well.
 
 On a server of your own, **View as** is in the menu under your name. The history of a request says who did what, and you can undo your latest action for a while. Press `?` for the keys, and Ctrl or Cmd and K to find anything.
 
