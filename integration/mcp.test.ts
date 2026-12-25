@@ -419,7 +419,7 @@ test('#316 what a hostile answer says stays data: it is marked, and no sentence 
   await helper.close()
 })
 
-test('#316 VT-3 AG-6 every person of a request has a name, in an answer and after they left the task', async () => {
+test('#316 VT-3 AG-6 every person of a request has a name, in an answer and after they left', async () => {
   const http = assistantOf(CLIENTS['the current client over HTTP'])
   // An answer that is a person is read by a colleague as the name.
   const monica = await http('Monica Alvarez')
@@ -438,7 +438,7 @@ test('#316 VT-3 AG-6 every person of a request has a name, in an answer and afte
   await use(monica, 'submit_request', { request })
   await monica.close()
 
-  // Diane prepares, and then the task goes to somebody else.
+  // Diane prepares, Robert gives the task to somebody else and leaves the organization.
   const diane = await http('Diane Kaplan')
   const words = 'The budget holds.'
   await use(diane, 'prepare_decision', {
@@ -453,11 +453,16 @@ test('#316 VT-3 AG-6 every person of a request has a name, in an answer and afte
   const { instanceId, version } = await robert.get<Data>(`/instances/${request}`)
   const move = { instanceId, version, to: rajesh.id, reason: 'Diane is away' }
   expect((await robert.post('task.reassigned@1', move)).status).toBe(201)
+  const eric = await demo.person('Eric Halvorsen')
+  expect((await eric.send('POST', `/admin/users/${robert.id}/deprovision`, {})).status).toBe(200)
   const helper = await http('Rajesh Iyer')
   const { history, writtenByPeople } = await use(helper, 'read_request', { request })
   expect(history.map(({ by }: Data) => by)).not.toContain('somebody')
-  expect(history).toContainEqual(
-    expect.objectContaining({ by: 'Diane Kaplan', did: 'prepared a decision' })
+  expect(history).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ by: 'Diane Kaplan', did: 'prepared a decision' }),
+      expect.objectContaining({ by: 'Robert Lindqvist', did: expect.stringContaining('assigned') }),
+    ])
   )
   // What an agent wrote never looks like the words of its person alone.
   expect(writtenByPeople.reasons).toContainEqual({
