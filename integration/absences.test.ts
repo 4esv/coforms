@@ -211,6 +211,24 @@ test('S21 AS-8 I8 a stand-in has the tasks of the person for the period, and not
 
   const open = await start('Second request')
   expect((await inboxOf(priya)).map((one) => one.id)).toEqual([open])
+  // From the list too, where one press claims and approves (VT-13).
+  const listed = await start('From the list')
+  const bulk = await done<{ results: { ok: boolean }[] }>(
+    priya.send('POST', '/bulk', {
+      id: randomUUID(),
+      requests: [listed],
+      intent: { type: 'approve' },
+    })
+  )
+  expect(bulk.results).toMatchObject([{ ok: true }])
+  expect(
+    (await eric.get<Entry[]>(`/instances/${listed}/timeline`))
+      .filter(({ standsFor }) => standsFor !== undefined)
+      .map(({ type, actor, standsFor }) => [type, actor, standsFor])
+  ).toEqual([
+    ['step.claimed@1', priya.id, diane.id],
+    ['step.completed@1', priya.id, diane.id],
+  ])
   const over = await done<Absence>(diane.send('DELETE', `/me/absences/${absence.id}`))
   expect(over.state).toBe('over')
   expect(await inboxOf(priya)).toEqual([])
