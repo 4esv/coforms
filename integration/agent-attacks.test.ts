@@ -155,3 +155,30 @@ test('AG-2 DF-6 the difference that a person reads before they publish names the
     { actor: james.id, agent: { id: agent.agent.id, name: agent.agent.name } },
   ])
 })
+
+test('AG-4 FM-3 a proposal holds no answer that its person could not give', async () => {
+  const [summary, note] = FIELDS
+  const hides = { when: { '!=': [{ var: 'note' }, 'open'] }, effect: 'hide', targets: ['extra'] }
+  const extra = { control: 'text', key: 'extra', label: 'Extra' }
+  const review = {
+    key: 'review',
+    targets: [{ user: james.id }],
+    fields: [summary, note, extra],
+    rules: [hides],
+  }
+  await publish('attack-hidden', [{ ...review, editable: ['note', 'extra'] }])
+  await publish('attack-locked', [{ ...review, editable: ['note'] }])
+  for (const [slug, over, status] of [
+    ['attack-hidden', { extra: 'planted' }, 409],
+    ['attack-locked', { extra: 'planted' }, 409],
+    ['attack-locked', { extra: 'planted', note: 'open' }, 409],
+    ['attack-hidden', { summary: 'other' }, 409],
+    ['attack-hidden', { nothing: 1 }, 409],
+    ['attack-hidden', { extra: 'asked now', note: 'open' }, 201],
+  ] as const) {
+    const agent = await makeKey(james, ['prepare'], [slug])
+    const id = await start(slug, { summary: 'Hidden', note: 'closed' })
+    const answer = await propose(agent, id, { values: over })
+    expect(answer.status, `${slug} ${JSON.stringify([over, answer.body])}`).toBe(status)
+  }
+})

@@ -23,6 +23,7 @@ import {
   type Operation,
   type OperationDeps,
 } from './operation.js'
+import { evaluateRules } from './rules.js'
 import { digestOf, signatureKeys } from './signature.js'
 import { destinationOf } from './transitions.js'
 import { standingEvents } from './undo.js'
@@ -157,6 +158,12 @@ export function prepareDecision(
     if (checked.reason !== undefined) {
       const { reason, errors } = checked
       return { ...refused(409, `step ${step}: ${reason}`), ...(errors ? { errors } : {}) }
+    }
+    // The form of the person does not show what a rule hides, so they would accept it unseen.
+    const { fields } = evaluateRules(definitionStep, { ...instance.values, ...values }, person)
+    const hidden = Object.keys(values).find((key) => !fields[key]?.visible || fields[key].skipped)
+    if (hidden !== undefined) {
+      return refused(409, `step ${step}: ${hidden} is not asked with these answers (FM-2)`)
     }
   }
   const reads = fieldReader(person, instance, context)
