@@ -1064,6 +1064,7 @@ export interface FlowSummary {
   readonly category?: string
   readonly draftVersion: number
   readonly publishedVersion?: number
+  readonly mayStart?: boolean
   readonly updatedAt: number
 }
 

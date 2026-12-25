@@ -6964,6 +6964,9 @@ components:
           description: >-
             The newest published version, absent before the first publication
             (DF-2).
+        mayStart:
+          type: boolean
+          description: Whether the caller may start a request on it now, as the search says it (AC-1).
         updatedAt:
           type: number
           description: >-
