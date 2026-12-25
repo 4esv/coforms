@@ -266,3 +266,31 @@ test('#316 flow validate names every mistake with its place, and what a valid fi
   expect(noted.status).toBe(0)
   expect(noted.stdout).toContain('note: /steps/request/fields/why: the field why has nothing')
 })
+
+test('#316 mcp refuses to start without the key of an agent and a server, and prints nothing', () => {
+  const cwd = workdir()
+  const run = (env: Readonly<Record<string, string>>) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [entry, 'mcp'], {
+      cwd,
+      encoding: 'utf8',
+      input: '',
+      env: {
+        ...process.env,
+        COFORMS_CREDENTIALS: join(cwd, 'none.json'),
+        COFORMS_SERVER: '',
+        COFORMS_AGENT_KEY: '',
+        ...env,
+      },
+    })
+    // The output belongs to the protocol, so a reason never goes there.
+    expect(stdout).toBe('')
+    return { status, stderr }
+  }
+  expect(run({})).toMatchObject({ status: 1, stderr: expect.stringContaining('COFORMS_AGENT_KEY') })
+  const session = run({ COFORMS_AGENT_KEY: 'a-session-of-a-person' })
+  expect(session).toMatchObject({ status: 1, stderr: expect.stringContaining('cfa_') })
+  const nowhere = run({ COFORMS_AGENT_KEY: 'cfa_a1_x' })
+  expect(nowhere).toMatchObject({ status: 1, stderr: expect.stringContaining('--server') })
+  const ready = run({ COFORMS_AGENT_KEY: 'cfa_a1_x', COFORMS_SERVER: 'http://127.0.0.1:9' })
+  expect(ready).toEqual({ status: 0, stderr: '' })
+})

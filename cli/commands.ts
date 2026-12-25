@@ -76,6 +76,7 @@ import {
   runUndo,
   writeTypes,
 } from './groups.js'
+import { runMcp } from './mcp.js'
 import { serverOf } from './remote.js'
 import { readFlow, writeFlow } from './store.js'
 
@@ -175,6 +176,7 @@ function run(argv: readonly string[], json: boolean, cwd: string): number | Prom
   if (group === 'agent') return runAgents(action, name, args, json, process.env)
   if (group === 'undo') return runUndo(action, args, json, process.env)
   if (group === 'log') return runLog(args, json, process.env)
+  if (group === 'mcp') return runMcp(args, process.env)
   if (SERVICE_COMMANDS.has(group)) return runServiceCommand(group, action, args, json)
   throw new Error(`unknown command group: ${group}`.trim())
 }
@@ -562,6 +564,8 @@ function printHelp(): void {
       '  demo      make a demo server ready (demo prepare), start it again from nothing (demo reset --yes)',
       '            or replace what it holds with a backup (demo restore <file> --yes)',
       '  doctor    check the configuration, the database, the identity provider and email, and report the version',
+      '  mcp       give an AI assistant the tools of a server over standard input and output;',
+      '            COFORMS_AGENT_KEY holds the key of the agent',
       '  version   print the version',
       '  help      print this help',
       '',
