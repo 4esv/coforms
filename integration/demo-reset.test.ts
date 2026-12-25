@@ -54,7 +54,14 @@ const titled = (id: string) => ({
 
 const addresses = async () => (await listDirectoryUsers(config)).map((person) => person.email)
 
-test('ID-7 a reset starts the demo again while it is read, and a follower goes on', async () => {
+/**
+ * Do something while a follower and a reader hold connections, and give both
+ * back whatever happens: the end of the suite waits for every connection, so
+ * one that a failed assertion left behind would stop it for good.
+ */
+async function whileRead<T>(
+  work: (published: readonly string[], stopReading: () => Promise<Reads>) => Promise<T>
+): Promise<T> {
   const hub = createHub()
   const published: string[] = []
   hub.configure({
@@ -64,33 +71,51 @@ test('ID-7 a reset starts the demo again while it is read, and a follower goes o
   })
   const off = hub.subscribe({ flow: 'trip' }, (message) => published.push(String(message.seq)))
   const stop = await followLog(hub, pool)
+  let reading = true
+  const reader = (async (): Promise<Reads> => {
+    const found = { reads: 0, slowest: 0 }
+    while (reading) {
+      const at = Date.now()
+      expect((await listFlowSummaries(pool)).length).toBeGreaterThan(0)
+      found.slowest = Math.max(found.slowest, Date.now() - at)
+      found.reads += 1
+    }
+    return found
+  })()
+  const stopReading = (): Promise<Reads> => {
+    reading = false
+    return reader
+  }
+  try {
+    return await work(published, stopReading)
+  } finally {
+    off()
+    await Promise.allSettled([stopReading(), stop()])
+  }
+}
+type Reads = { readonly reads: number; readonly slowest: number }
+
+test('ID-7 a reset starts the demo again while it is read, and a follower goes on', async () => {
   const before = await addresses()
   const head = await readHead(pool)
   await createDirectoryUser(config, { email: 'visitor@example.org', displayName: 'A Visitor' })
 
-  let reading = true
-  let reads = 0
-  let slowest = 0
-  const reader = (async () => {
-    while (reading) {
-      const at = Date.now()
-      expect((await listFlowSummaries(pool)).length).toBeGreaterThan(0)
-      slowest = Math.max(slowest, Date.now() - at)
-      reads += 1
-    }
-  })()
-  await resetDemo(config, pool)
-  reading = false
-  await reader
-  const { seq } = await appendOperation(pool, titled('after the reset'))
-  await vi.waitFor(() => expect(published).toEqual([String(seq)]))
-  off()
-
-  expect(reads).toBeGreaterThan(10)
-  expect(slowest).toBeLessThan(1500)
+  await whileRead(async (published, stopReading) => {
+    await resetDemo(config, pool)
+    const { reads, slowest } = await stopReading()
+    const { seq } = await appendOperation(pool, titled('after the reset'))
+    await vi.waitFor(() => expect(published).toEqual([String(seq)]))
+    expect(reads).toBeGreaterThan(10)
+    expect(slowest).toBeLessThan(1500)
+  })
   expect(await addresses()).toEqual(before)
   expect((await readLog(pool))[0]?.seq).toBeGreaterThan(head)
-  await stop()
+})
+
+test('ID-7 a failed assertion while the demo is read leaves no connection behind', async () => {
+  const failed = whileRead(async () => expect('this').toBe('that'))
+  await expect(failed).rejects.toThrow('that')
+  expect(pool.totalCount - pool.idleCount).toBe(0)
 })
 
 test('ID-7 DE-5 a backup of a demo brings back its people and its log', async () => {
