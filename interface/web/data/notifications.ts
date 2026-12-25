@@ -32,7 +32,9 @@ const small = (words: string): string => `${words.slice(0, 1).toLowerCase()}${wo
 
 /** What happened, with the person first: "Diane Kaplan approved this (Manager approval)". */
 export function notificationWords(note: Notification): string {
-  const step = note.stepLabel ?? (note.step === undefined ? '' : humanize(note.step))
+  const named = note.stepLabel ?? (note.step === undefined ? '' : humanize(note.step))
+  // With parts, the work and the decision are about one of them (WF-6).
+  const step = note.partLabel === undefined ? named : `${named}: ${note.partLabel}`
   const about = step === '' ? '' : ` (${step})`
   const forStep = step === '' ? '' : ` for ${step}`
   const who = note.actor === undefined ? undefined : throughActs(note.actor.displayName, note.agent)
@@ -51,6 +53,9 @@ export function notificationWords(note: Notification): string {
       return who === undefined ? 'You were mentioned' : `${who} mentioned you`
     case 'decided': {
       const past = outcomePast(note.outcome ?? 'complete', note.outcomeLabel)
+      if (note.partApproved === true && note.partLabel !== undefined) {
+        return `${note.partLabel} approved this${named === '' ? '' : ` (${named})`}`
+      }
       if (who === undefined) return `${past}${about}`
       if (past.startsWith('Chose')) return `${who} ${small(past)}${about}`
       // "approved this with conditions (Manager approval)"

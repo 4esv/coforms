@@ -37,6 +37,14 @@ test('VT-11 a notification says who did what, and never a raw kind', () => {
       })
     )
   ).toBe('Omar Reyes approved this with conditions (Legal)')
+  // A part of a step says for whom the work is, and that the part has approved (WF-6).
+  const part = { step: 'reviews', partLabel: 'Finance' }
+  expect(notificationWords(note(part))).toBe('Assigned to you for Reviews: Finance')
+  const approved = { ...part, kind: 'decided' as const, outcome: 'approve', actor }
+  expect(notificationWords(note({ ...approved, partApproved: true }))).toBe(
+    'Finance approved this (Reviews)'
+  )
+  expect(notificationWords(note(approved))).toBe('Omar Reyes approved this (Reviews: Finance)')
   expect(notificationWords(note({ kind: 'returned', actor }))).toBe(
     'Omar Reyes returned it for changes'
   )

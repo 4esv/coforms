@@ -8,7 +8,7 @@
 
 import type { Absence } from './absence.js'
 import { authorize, type Grant } from './authorize.js'
-import { currentRound, pendingOf } from './group.js'
+import { currentRound, partsWaitingFor, pendingOf } from './group.js'
 import type { ProjectedInstance } from './instances.js'
 import type { ActorId, Log, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
@@ -80,7 +80,7 @@ export function remind(
         people.map((to) => ({
           operation: REMINDER_EMAIL,
           target: EMAIL_CONNECTOR,
-          payload: { to, step, actor, ...words },
+          payload: { to, step, ...partsOfPerson(instance, to), actor, ...words },
         })),
         (person) => waitsByName(instance, person),
         {
@@ -93,6 +93,16 @@ export function remind(
       actor
     ),
   }
+}
+
+/** The parts of the step that the person has not decided on (WF-6), so the message names them. */
+function partsOfPerson(
+  instance: ProjectedInstance,
+  person: ActorId
+): { readonly parts?: readonly string[] } {
+  const round = currentRound(instance)
+  const parts = round === undefined ? [] : partsWaitingFor(round, person)
+  return parts.length === 0 ? {} : { parts }
 }
 
 /** Who a step waits for: the ones who have not decided, the holder, or everyone who may claim it. */

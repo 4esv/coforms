@@ -20,6 +20,7 @@ import type { Event, Operation, OperationDeps } from '../engine/operation.js'
 import { outboxOfEvent } from '../engine/outbox.js'
 import { partWarnings } from '../engine/parts.js'
 import { reassign } from '../engine/reassign.js'
+import { remind } from '../engine/remind.js'
 import { timerMails, timersOfParts } from '../engine/reminders.js'
 import { type TargetResolver, UNROUTABLE_ALERT, UNROUTABLE_QUEUE } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
@@ -717,4 +718,23 @@ test('#317 parts in TypeScript, with a rule that runs in the sandbox (DX-5, FM-5
   const required = (amount: number) =>
     dryRun({ ...base, data: { amount, title: '' } }).completions?.[0].required
   expect([required(1), required(9)]).toEqual([1, 2])
+})
+
+test('#317 VT-13 a reminder that a person sends names the parts that wait for the reader', () => {
+  const run = new Run()
+  run.try(ANA, 'legal')
+  const asked = remind(
+    run.instance,
+    SAM,
+    undefined,
+    { grants: [], log: run.state.log, now: 1 },
+    run.deps()
+  )
+  if (!asked.accepted) throw new Error(asked.reason)
+  const outbox = asked.operation.payload.outbox as readonly { payload: Record<string, unknown> }[]
+  expect(outbox.map(({ payload }) => [payload.to, payload.parts])).toEqual([
+    [ANA, ['finance']],
+    [KIM, ['finance']],
+    [JO, ['finance', 'it']],
+  ])
 })
