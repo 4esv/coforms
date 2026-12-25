@@ -1,0 +1,48 @@
+name: Screens
+on:
+  push:
+    branches: ['shots-site']
+permissions:
+  contents: write
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium webkit
+      - run: node tools/site.mjs /tmp/site && node shots/shots.mjs
+      - run: |
+          cd /tmp/shots && git init -q -b out && git config user.name ci && git config user.email ci@example.org
+          git add -A && git commit -qm screens
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:refs/heads/shots-site-out
+  pictures:
+    runs-on: ubuntu-latest
+    if: contains(github.event.head_commit.message, 'pictures')
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: coforms, POSTGRES_PASSWORD: coforms, POSTGRES_DB: coforms }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U coforms" --health-interval 3s --health-retries 20
+    env:
+      COFORMS_IDENTITY_PROVIDER: demo
+      COFORMS_DATABASE_URL: postgres://coforms:coforms@localhost:5432/coforms
+      COFORMS_PUBLIC_URL: http://localhost:8080
+      COFORMS_ORGANIZATION: Harrowfield State University
+      COFORMS_TIME_ZONE: America/New_York
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && pnpm build:web
+      - run: node cli/main.ts demo prepare && (node cli/main.ts serve &) && sleep 5 && node tools/pictures.mjs http://localhost:8080 /tmp/pictures
+        continue-on-error: true
+      - run: |
+          cd /tmp/pictures && git init -q -b out && git config user.name ci && git config user.email ci@example.org
+          git add -A && git commit -qm pictures
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:refs/heads/shots-site-pictures

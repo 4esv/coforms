@@ -1,0 +1,364 @@
+[
+{
+"name": "v1-route",
+"path": "",
+"full": false,
+"steps": [
+[
+"wait",
+"900"
+]
+]
+},
+{
+"name": "v1-route-b",
+"path": "",
+"full": false,
+"steps": [
+[
+"select",
+"#starter",
+"margaret"
+],
+[
+"select",
+"#total",
+"3200"
+],
+[
+"select",
+"#region",
+"Domestic"
+],
+[
+"wait",
+"1500"
+]
+]
+},
+{
+"name": "v1-motion",
+"path": "",
+"full": false,
+"steps": [
+[
+"select",
+"#total",
+"3200"
+],
+[
+"wait",
+"1"
+]
+]
+},
+{
+"name": "v2-agent",
+"path": "",
+"full": false,
+"steps": [
+[
+"top",
+"#program"
+],
+[
+"wait",
+"10500"
+],
+[
+"shot",
+"",
+"refused"
+],
+[
+"click",
+"#approve"
+],
+[
+"wait",
+"900"
+]
+]
+},
+{
+"name": "v3-months",
+"path": "",
+"full": false,
+"steps": [
+[
+"top",
+"#where"
+],
+[
+"wait",
+"1500"
+],
+[
+"shot",
+"",
+"early"
+],
+[
+"wait",
+"8000"
+],
+[
+"shot",
+"",
+"mid"
+],
+[
+"wait",
+"9000"
+]
+]
+},
+{
+"name": "land-desk",
+"path": "",
+"still": true
+},
+{
+"name": "land-phone",
+"path": "",
+"size": "phone",
+"still": true
+},
+{
+"name": "land-phone-first",
+"path": "",
+"size": "phone",
+"full": false,
+"steps": [
+[
+"wait",
+"900"
+]
+]
+},
+{
+"name": "land-mid",
+"path": "",
+"size": "mid",
+"still": true
+},
+{
+"name": "land-dark",
+"path": "",
+"scheme": "dark",
+"still": true
+},
+{
+"name": "land-webkit",
+"path": "",
+"full": false,
+"engine": "webkit",
+"steps": [
+[
+"wait",
+"900"
+]
+]
+},
+{
+"name": "land-code2",
+"path": "",
+"full": false,
+"steps": [
+[
+"check",
+"input[name=limit][value='2']"
+],
+[
+"top",
+"#file"
+],
+[
+"wait",
+"300"
+]
+]
+},
+{
+"name": "role-request",
+"path": "",
+"full": false,
+"size": "desk",
+"steps": [
+[
+"top",
+"#gets"
+],
+[
+"check",
+"#role-submit"
+],
+[
+"wait",
+"900"
+]
+]
+},
+{
+"name": "phone-agent",
+"path": "",
+"full": false,
+"size": "phone",
+"steps": [
+[
+"top",
+"#program"
+],
+[
+"wait",
+"9500"
+],
+[
+"shot",
+"",
+"asked"
+],
+[
+"top",
+"#turns"
+],
+[
+"wait",
+"300"
+],
+[
+"shot",
+"",
+"turns"
+],
+[
+"top",
+"#ask"
+],
+[
+"wait",
+"2600"
+],
+[
+"shot",
+"",
+"ask"
+],
+[
+"click",
+"#approve"
+],
+[
+"wait",
+"900"
+]
+]
+},
+{
+"name": "phone-months",
+"path": "",
+"full": false,
+"size": "phone",
+"steps": [
+[
+"top",
+"#where"
+],
+[
+"wait",
+"13000"
+],
+[
+"shot",
+"",
+"a"
+],
+[
+"top",
+"#play"
+],
+[
+"wait",
+"6000"
+]
+]
+},
+{
+"name": "phone-code5",
+"path": "",
+"full": false,
+"size": "phone",
+"steps": [
+[
+"check",
+"input[name=limit][value='5']"
+],
+[
+"top",
+"#limit"
+],
+[
+"wait",
+"300"
+]
+]
+},
+{
+"name": "small-first",
+"path": "",
+"size": "small",
+"full": false,
+"steps": [
+[
+"wait",
+"900"
+]
+]
+},
+{
+"name": "edge-first",
+"path": "",
+"size": "edge",
+"full": false,
+"steps": [
+[
+"select",
+"#total",
+"3200"
+],
+[
+"wait",
+"1500"
+]
+]
+},
+{
+"name": "land-nojs",
+"path": "",
+"nojs": true,
+"full": true
+},
+{
+"name": "early",
+"path": "",
+"full": false,
+"steps": [
+[
+"top",
+"#program"
+],
+[
+"wait",
+"6200"
+],
+[
+"click",
+"#approve"
+],
+[
+"wait",
+"700"
+]
+]
+}
+]
