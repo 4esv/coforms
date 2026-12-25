@@ -32,10 +32,27 @@ const phone = async (name, type, device) => {
   } catch (e) { say(`${name} FAILED ${String(e).slice(0, 400)} ${JSON.stringify(bad)}`); await p.screenshot({ path: `${OUT}/${name}-x.png` }).catch(() => {}) }
   await b.close()
 }
-const run = (name, cmd, args) => new Promise((ok) => {
-  const t = Date.now(); let s = ''; const p = spawn(cmd, args); const add = (d) => { s += d }; p.stdout.on('data', add); p.stderr.on('data', add)
-  const timer = setTimeout(() => p.kill('SIGKILL'), 300_000)
-  p.on('close', (code) => { clearTimeout(timer); writeFileSync(`${OUT}/${name}.txt`, `${name} -> ${code} in ${Date.now() - t} ms\n${s.slice(-30_000)}`); ok() })
-})
-await Promise.all([phone('iphone-webkit', webkit, 'iPhone 15'), phone('pixel-chromium', chromium, 'Pixel 7'), run('prove', 'node', ['tools/preview/prove-page.mjs', site, '--out', `${OUT}/proof`])])
+const again = async (name, type, device, who, wait, open) => {
+  const b = await type.launch(); const c = await b.newContext({ ...devices[device] }); const p = await c.newPage(); const bad = []
+  p.on('console', (m) => bad.push(m.type() + ' ' + m.text().slice(0, 160))); p.on('pageerror', (e) => bad.push(String(e).slice(0, 200)))
+  const look = async (n) => { const f = p.frameLocator('iframe').last(); const rows = await f.locator('[data-row]').count().catch(() => -1)
+    const main = await f.locator('main').first().isVisible().catch(() => 'x'); const text = (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 90)
+    const inner = (await f.locator('body').innerText({ timeout: 2000 }).catch(() => '-')).replace(/\s+/g, ' ').slice(0, 130)
+    say(`${name} ${n}: rows=${rows} mainVisible=${main} iframes=${await p.locator('iframe').count()} person=${await p.locator('[data-person-menu]').getAttribute('aria-label', { timeout: 1000 }).catch(() => '-')} | ${text} | ${inner}`) }
+  try {
+    await p.goto('http://127.0.0.1:8099/demo/'); const f = p.frameLocator('iframe').last()
+    await f.locator('[data-row]').first().waitFor({ timeout: 60000 })
+    if (open) { await f.locator('[data-row]').first().click(); await f.getByRole('button', { name: 'Approve', exact: true }).waitFor({ timeout: 20000 }) }
+    if (who) { await p.locator('[data-person-menu]').first().click(); await p.locator(`[data-view-as="${who}"]`).click() }
+    await p.waitForTimeout(wait); await look('before'); const t = Date.now(); await p.goto('http://127.0.0.1:8099/demo/')
+    const ok = await p.frameLocator('iframe').last().locator('[data-row]').first().waitFor({ timeout: 40000 }).then(() => true, () => false)
+    say(`${name} REOPEN ${ok ? 'ok' : 'NOTHING'} after ${Date.now() - t} ms`); await look('after'); await p.screenshot({ path: `${OUT}/${name}.png` })
+  } catch (e) { say(`${name} FAILED ${String(e).replace(/\s+/g, ' ').slice(0, 300)}`); await look('failed').catch(() => {}); await p.screenshot({ path: `${OUT}/${name}-x.png` }).catch(() => {}) }
+  say(`${name} log ${JSON.stringify(bad.filter((x) => !/stylesheet/.test(x)).slice(0, 8))}`); await b.close()
+}
+const J = 'james.caldwell@example.org', M = 'monica.alvarez@example.org'
+for (const [k, t, d] of [['wk', webkit, 'iPhone 15'], ['cr', chromium, 'Pixel 7']]) {
+  await Promise.all([again(`${k}-james-2s`, t, d, J, 2200, true), again(`${k}-james-0s`, t, d, J, 0, true)])
+  await Promise.all([again(`${k}-monica-2s`, t, d, M, 2200, true), again(`${k}-diane-2s`, t, d, undefined, 2200, false), again(`${k}-james-9s`, t, d, J, 9000, true)])
+}
 process.exit(0)
