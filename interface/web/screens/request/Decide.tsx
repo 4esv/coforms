@@ -24,6 +24,7 @@ import { CommentIcon } from '../../ui/icons.js'
 import css from './decide.module.css'
 import { focusField } from './FormAnswers.js'
 import { outcomeName, stepName } from './names.js'
+import { AllPrepared } from './Prepared.js'
 import type { Decision } from './useDecision.js'
 
 const POSITIVE = ['approve', 'accept', 'submit', 'complete', 'done']
@@ -62,6 +63,7 @@ export function Decide(props: {
   readonly acts: ReadonlyMap<string, TimelineEntry>
   /** Who ended the step that the reader had open: "Ann Lee approved this." */
   readonly overtaken: string | undefined
+  readonly labelOf: (field: string) => string
   /** The fields stand in another tab of a narrow view. */
   readonly onShowForm: () => void
   /** After a decision stood: the outcome, and the step that the request went back to. */
@@ -252,20 +254,21 @@ export function Decide(props: {
           </>
         }
         above={
-          problem === undefined || refused.length > 0 ? (
-            writes ? (
-              <DecisionComment decision={decision} focus={commenting} view={view} />
-            ) : null
-          ) : (
-            <>
+          <>
+            <AllPrepared
+              view={view}
+              decision={decision}
+              labelOf={props.labelOf}
+              acting={acting}
+              onShow={toFirst}
+            />
+            {problem === undefined || refused.length > 0 ? null : (
               <div role="alert">
                 <Banner status="error" title={problem.message} />
               </div>
-              {writes ? (
-                <DecisionComment decision={decision} focus={commenting} view={view} />
-              ) : null}
-            </>
-          )
+            )}
+            {writes ? <DecisionComment decision={decision} focus={commenting} view={view} /> : null}
+          </>
         }
       >
         {tight || writes ? null : (

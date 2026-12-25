@@ -24,6 +24,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'instance.undone@1': 'reopened the request',
   'event.undone@1': 'undid an action',
   'comment.added@1': 'commented',
+  'task.prepared@1': 'prepared a decision',
+  'task.prepared-dismissed@1': 'set aside a prepared decision',
 }
 
 /** An event as the rest of a sentence that begins with a person. */
@@ -42,6 +44,8 @@ export function eventWords(
   if (entry.type === 'instance.submitted@1' || entry.type.startsWith('comment.')) {
     return WORDS[entry.type] ?? ''
   }
+  // A proposal is no decision, so it never reads like one (AG-4, I16).
+  if (entry.type.startsWith('task.prepared')) return `${WORDS[entry.type] ?? ''}${about}`
   if (entry.outcome !== undefined && entry.outcome !== 'submit') {
     const past = outcomePast(entry.outcome, entry.outcomeLabel)
     if (returns(entry.outcome)) return `returned the request for changes${about}`

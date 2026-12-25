@@ -152,6 +152,8 @@ One thing has one word on every screen:
 | Open | Submitted and not finished | pending, active |
 | Overdue, "2 days overdue" | After the due time of the step | late, expired |
 | Median time | The time in the middle, one figure in the sentence, the chart and the table | average, typical wait |
+| Agent, "through Desk helper" | A program with a key that acts for a person; both names stand together | bot, robot, assistant, token |
+| Prepared by …, Proposes | What an agent wrote for a decision. It is no decision | suggested by AI, recommended |
 | Role, permission, access | What a person may do | grant, scope, policy |
 | Sending is off | This server sends no email or call | demo |
 
@@ -178,6 +180,7 @@ A number says what it counts and opens exactly that. Three numbers stand in the 
 | `data-reassign-reason`, `data-takeover-reason`, `data-withdraw-reason`, `data-cancel-reason`, `data-undo` | the other actions |
 | `data-timeline`, `data-timeline-section`, `data-timeline-seq`, `data-timeline-type`, `data-timeline-undone`, `data-timeline-changes`, `data-undo-action`, `data-undo-reason` | the history |
 | `data-decided`, `data-undo-decision`, `data-next`, `data-answers-wanted`, `data-more-decisions` | the decision, and what follows it |
+| `data-prepared` with `data-used` and `data-outdated`, `data-prepared-outcome`, `data-because`, `data-use-prepared`, `data-set-aside` | what an agent prepared |
 | `data-comments-on`, `data-comment-text`, `data-comment-send`, `data-correct`, `data-mention` | comments |
 | `data-status-line`, `data-tracker`, `data-presence`, `data-print-pdf`, `data-more` | the request |
 | `data-connection` with `data-mode`, `data-logout`, `data-demo-person` | the account menu |

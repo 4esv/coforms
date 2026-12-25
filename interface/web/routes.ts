@@ -39,6 +39,7 @@ export const ROUTES: readonly Route[] = [
   { path: '/audit', load: () => import('./screens/audit/AuditPage.js') },
   { path: '/access/check', load: () => import('./screens/access/AccessPage.js') },
   { path: '/access/roles/:role', load: () => import('./screens/access/RolePage.js') },
+  { path: '/agents', load: () => import('./screens/agents/AgentsPage.js') },
   { path: '/preferences', load: () => import('./screens/preferences/PreferencesPage.js') },
   { path: '/preferences/:part', load: () => import('./screens/preferences/PreferencesPage.js') },
   ...(__DEV_PAGES__

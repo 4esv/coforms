@@ -30,6 +30,7 @@ export const INTENT = {
   undone: 'event.undone@1',
   commented: 'comment.added@1',
   corrected: 'comment.corrected@1',
+  setAside: 'task.prepared-dismissed@1',
 } as const
 
 export interface Intent {

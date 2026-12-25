@@ -31,7 +31,7 @@ import type { Pool } from 'pg'
 import { callRecord, parseCallName } from '../engine/connector.js'
 import type { Event, Log } from '../engine/operation.js'
 import { SENT_OUTCOME, standingEvents, UNDO_NOTIFICATION } from '../engine/undo.js'
-import { humanize, outcomePast, through } from '../engine/wording.js'
+import { humanize, outcomePast } from '../engine/wording.js'
 import { type Config, demoResetTime } from './config.js'
 import { callConnector, egressOf, readConnectors } from './connectors.js'
 import {
@@ -379,7 +379,8 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
         ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
         ...(row.form === null ? {} : { form: row.form }),
         ...(row.starter === null ? {} : { starter: row.starter }),
-        ...(row.actor === null ? {} : { actor: through(row.actor, row.agent ?? undefined) }),
+        ...(row.actor === null ? {} : { actor: row.actor }),
+        ...(row.agent === null ? {} : { agent: row.agent }),
         ...(row.closed === null ? {} : { closed: row.closed }),
         ...(row.due_at === null ? {} : { dueAt: Number(row.due_at) }),
         ...(row.own === true ? { own: true } : {}),

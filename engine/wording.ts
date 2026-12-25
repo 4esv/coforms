@@ -86,6 +86,11 @@ export function through(person: string, agent: string | undefined): string {
   return agent === undefined ? person : `${person}, through ${agent}`
 }
 
+/** The same before a verb, as an email has it: "Priya Shah, through Desk helper, commented". */
+export function throughActs(person: string, agent: string | undefined): string {
+  return agent === undefined ? person : `${through(person, agent)},`
+}
+
 /** What an agent had to do with a decision (AG-4): "Prepared by Desk helper, changed by Priya Shah". */
 export function preparedBy(agent: string, changed: boolean, person: string): string {
   return `Prepared by ${agent}${changed ? `, changed by ${person}` : ''}`

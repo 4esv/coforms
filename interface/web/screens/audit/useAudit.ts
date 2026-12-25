@@ -27,6 +27,8 @@ export interface AuditFilter {
   readonly area: string
   readonly event: string
   readonly object: string
+  /** The id of an agent: only what came in with its key (AG-2). */
+  readonly agent: string
   /** `2026-11-01..2026-11-30`, or empty for any time. */
   readonly period: string
 }
@@ -37,6 +39,7 @@ export const filterOf = (search: URLSearchParams): AuditFilter => ({
   area: search.get('area') ?? '',
   event: search.get('event') ?? '',
   object: search.get('object') ?? '',
+  agent: search.get('agent') ?? '',
   period: search.get('period') ?? '',
 })
 
@@ -53,10 +56,11 @@ const asked = (filter: AuditFilter) =>
   ] as const
 
 const read = (filter: AuditFilter, before?: number, limit = PAGE): Promise<AuditPage> =>
-  readAudit(...asked(filter), before, limit)
+  readAudit(...asked(filter), before, limit, some(filter.agent))
 
 /** The file with everything that the filters match, not only the rows that show. */
-export const exportOf = (filter: AuditFilter): string => exportAuditUrl(...asked(filter))
+export const exportOf = (filter: AuditFilter): string =>
+  exportAuditUrl(...asked(filter), undefined, some(filter.agent))
 
 export interface Audit {
   readonly rows: readonly AuditEntry[] | undefined

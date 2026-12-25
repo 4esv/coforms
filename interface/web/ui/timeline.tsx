@@ -17,6 +17,8 @@ export interface TimelineItem {
   readonly icon?: ComponentType<SVGProps<SVGSVGElement>>
   /** What somebody wrote with it. */
   readonly quote?: string | undefined
+  /** A fact about it, in small words: what an agent had prepared. */
+  readonly note?: string | undefined
   /** Delivery states, a result, a way to undo it. */
   readonly more?: ReactNode
   /** An event that was undone stays, and says so. */
@@ -71,6 +73,7 @@ export function Timeline({ items }: { readonly items: readonly TimelineItem[] })
                     {item.undone === true ? <span className={css.quiet}> (undone)</span> : null}
                   </p>
                   {item.quote === undefined ? null : <blockquote>{item.quote}</blockquote>}
+                  {item.note === undefined ? null : <p className={css.quiet}>{item.note}</p>}
                   {item.more}
                 </div>
                 <time dateTime={new Date(item.at).toISOString()} title={exactTime(item.at)}>

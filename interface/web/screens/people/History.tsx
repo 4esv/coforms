@@ -9,7 +9,7 @@ import { type Directory, principalOf, scopeWords, teamWords } from '../../data/a
 import { to } from '../../lib/addresses.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
 import { useQuery } from '../../lib/query.js'
-import { humanize, outcomePast } from '../../lib/words.js'
+import { humanize, outcomePast, throughActs } from '../../lib/words.js'
 import { EmptyState, ErrorState, TextSkeleton } from '../../ui/page.js'
 import { Timeline, type TimelineItem } from '../../ui/timeline.js'
 import { hrefOf } from './parts.js'
@@ -140,7 +140,7 @@ export function History(props: {
           (entry): TimelineItem => ({
             key: entry.seq,
             at: entry.at,
-            who: entry.actor?.displayName ?? 'CoForms',
+            who: throughActs(entry.actor?.displayName ?? 'CoForms', entry.agent),
             what: wordsOf(entry, directory),
             type: entry.type,
             quote: entry.reason ?? entry.comment,

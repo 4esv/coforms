@@ -195,6 +195,11 @@ export function DeactivateDialog(props: {
             {data.reports === 0 ? null : (
               <li>{`${count(data.reports, 'person', 'people')} ${data.reports === 1 ? 'has' : 'have'} them as the manager. Requests for a manager need another one.`}</li>
             )}
+            {data.agents.length === 0 ? null : (
+              <li data-agents-end="">
+                {`Their ${data.agents.length === 1 ? 'agent ends' : 'agents end'} with them: ${list(data.agents.map((agent) => agent.name))}.`}
+              </li>
+            )}
             {data.drafts === 0 ? null : (
               <li>{`${count(data.drafts, 'draft')} of theirs ${data.drafts === 1 ? 'is' : 'are'} never submitted.`}</li>
             )}

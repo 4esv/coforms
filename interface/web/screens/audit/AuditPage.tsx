@@ -11,11 +11,12 @@ import { Link } from '@astryxdesign/core/Link'
 import { ResizeHandle, useResizable } from '@astryxdesign/core/Resizable'
 import { type ReactNode, type UIEvent, useMemo } from 'react'
 import type { AuditEntry } from '../../../client/client.js'
+import { useAllAgents } from '../../data/agents.js'
 import { useForms } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import { useSearch } from '../../lib/router.js'
 import { usePeople } from '../../lib/session.js'
-import { count, humanize } from '../../lib/words.js'
+import { count, humanize, through } from '../../lib/words.js'
 import { SideSheet } from '../../ui/dialogs.js'
 import { FilterBar } from '../../ui/filters.js'
 import { DownloadIcon } from '../../ui/icons.js'
@@ -42,6 +43,7 @@ const CLEAR = {
   area: null,
   event: null,
   object: null,
+  agent: null,
   period: null,
   open: null,
 } as const
@@ -56,6 +58,7 @@ export default function AuditPage(): ReactNode {
   const names = useNames()
   const { people } = usePeople()
   const forms = useForms()
+  const agents = useAllAgents()
   const audit = useAudit(filter)
   const grantForms = useGrantForms(audit.rows)
   const opened = Number(search.get('open')) || undefined
@@ -165,6 +168,10 @@ export default function AuditPage(): ReactNode {
           },
           ...formOptions,
         ]
+  const agentOptions = (agents.data?.agents ?? []).map((agent) => ({
+    value: agent.id,
+    label: `${agent.name} (${agent.person.displayName})`,
+  }))
   const clear = (): void => change(CLEAR)
 
   /** The next rows load before the reader reaches the end of the ones there are. */
@@ -188,6 +195,7 @@ export default function AuditPage(): ReactNode {
         form={grantForms.get(entry.seq)}
         onObject={(object) => change({ ...CLEAR, object }, { push: true })}
         onPerson={(person) => change({ ...CLEAR, person }, { push: true })}
+        onAgent={(agent) => change({ ...CLEAR, agent }, { push: true })}
       />
     )
 
@@ -239,6 +247,18 @@ export default function AuditPage(): ReactNode {
             options: EVENTS.filter((event) => filter.area === '' || event.area === filter.area),
           },
           { key: 'object', label: 'Form', value: filter.object, options: objects },
+          // A server where nobody made an agent has nothing to choose from here.
+          ...(agentOptions.length === 0
+            ? []
+            : [
+                {
+                  key: 'agent',
+                  label: 'Agent',
+                  value: filter.agent,
+                  options: agentOptions,
+                  more: true,
+                },
+              ]),
           {
             key: 'period',
             label: 'Period',
@@ -331,7 +351,7 @@ export default function AuditPage(): ReactNode {
               fact: <span className={`tnum ${css.quiet}`}>{auditTime(row.at, now)}</span>,
               detail: (
                 <>
-                  <span>{row.actor?.displayName ?? 'System'}</span>
+                  <span>{through(row.actor?.displayName ?? 'System', row.agent)}</span>
                   {/* Who changed their own profile is not said twice. */}
                   {objectOf(row, names).label === row.actor?.displayName ? null : (
                     <span>{objectOf(row, names).label}</span>
