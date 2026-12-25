@@ -199,6 +199,12 @@ export function pendingOf(round: GroupRound): readonly ActorId[] {
   return [...new Set(open.flatMap(pendingOf))]
 }
 
+/** The parts that nobody has finished yet (WF-6), in the order of the step. */
+export function waitingParts(round: GroupRound): readonly string[] {
+  if (round.closed === true) return []
+  return applyingParts(round).filter((key) => !isMet(roundOfPart(round, key)))
+}
+
 /** The parts that wait for the decision of a person (WF-6), in the order of the step. */
 export function partsWaitingFor(round: GroupRound, person: ActorId): readonly string[] {
   if (round.closed === true) return []

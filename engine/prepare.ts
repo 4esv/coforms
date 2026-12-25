@@ -12,7 +12,7 @@ import { authorize, type Grant } from './authorize.js'
 import { type FlowDefinition, fieldsOf, type JsonValue } from './definition.js'
 import { editableKeys } from './editable.js'
 import type { FieldError } from './fields.js'
-import { currentRound, pendingOf } from './group.js'
+import { currentRound, roundOfPart, waitingParts } from './group.js'
 import type { Instance } from './instance.js'
 import {
   type ActorId,
@@ -24,8 +24,9 @@ import {
   type OperationDeps,
 } from './operation.js'
 import { evaluateRules } from './rules.js'
+import { type NoSeat, outcomesOf, type Seat, seatOf } from './seat.js'
 import { digestOf, signatureKeys } from './signature.js'
-import { actsFor, standingOf } from './standing.js'
+import { actsFor, standingsOf } from './standing.js'
 import { destinationOf } from './transitions.js'
 import { standingEvents } from './undo.js'
 import { fieldReader } from './visibility.js'
@@ -116,25 +117,18 @@ export function prepareDecision(
   if (step === undefined || definitionStep === undefined || instance.submitted === false) {
     return refused(409, 'the request waits for no decision')
   }
-  // Parts of a step (WF-6) bring their own check with them.
-  if (draft.part !== undefined) return refused(400, `step ${step} has no part ${draft.part}`)
   const round = currentRound(instance)
   const read = instance.version ?? 0
   if (round === undefined ? version !== read : version < round.since) {
     return refused(409, `step ${step}: the view is stale, refresh and retry`)
   }
-  const standing = actsFor(instance, person)
-  if (standing === undefined && !takers(instance).includes(person)) {
-    return refused(
-      403,
-      `step ${step}: ${person} cannot take this task, so there is nothing to prepare`
-    )
+  const seat = seatFor(instance, person, draft.part)
+  if ('refusal' in seat) {
+    const status = seat.about === 'made' ? 409 : seat.about === 'part' ? 400 : 403
+    return refused(status, `step ${step}: ${seat.refusal}`)
   }
   // Whose task it is: the step asks them, whoever decides in their place.
-  const as = standing?.person ?? person
-  if (round !== undefined && !pendingOf(round).includes(as)) {
-    return refused(409, `step ${step}: ${person} has already decided`)
-  }
+  const as = seat.standsFor ?? person
   if (instance.holder !== undefined && instance.holder !== as) {
     return refused(409, `step ${step}: ${instance.holder} has the task now`)
   }
@@ -143,7 +137,7 @@ export function prepareDecision(
     return refused(400, `step ${step}: ${outcome} is not an outcome of the step (WF-2)`)
   }
   const chooses =
-    standing?.outcomes.includes(outcome) ??
+    outcomesOf(seat, standingsOf(instance, person))?.includes(outcome) ??
     authorize(context.grants, `step.outcome:${outcome}`, stepResource(context.flow, step))
   if (!chooses) {
     return refused(403, `step ${step}: ${as} lacks step.outcome:${outcome} (AC-4)`)
@@ -189,8 +183,8 @@ export function prepareDecision(
   const payload = {
     instanceId: instance.instanceId,
     step,
+    ...seat,
     forPerson: person,
-    ...(standing === undefined ? {} : { standsFor: standing.person }),
     outcome,
     ...(comment === '' ? {} : { comment }),
     ...(Object.keys(values).length === 0 ? {} : { values }),
@@ -210,7 +204,8 @@ export function dismissPrepared(
 ): PrepareResult {
   const found = openPreparations(instance, log).find((event) => event.operationId === id)
   // Somebody else's looks like none: they never learn of it from here (I8).
-  if (found === undefined || (found.actor !== person && !takes(instance, person))) {
+  const part = partOf(found)
+  if (found === undefined || (found.actor !== person && !takes(instance, person, part))) {
     return refused(409, 'there is no such prepared decision on this task')
   }
   if (found.payload.forPerson !== person) {
@@ -219,6 +214,7 @@ export function dismissPrepared(
   const payload = {
     instanceId: instance.instanceId,
     step: String(found.payload.step),
+    ...(part === undefined ? {} : { part }),
     ...(found.payload.standsFor === undefined
       ? {}
       : { standsFor: String(found.payload.standsFor) }),
@@ -231,7 +227,8 @@ export function dismissPrepared(
  * What a decision says about the prepared one that the person had in front of
  * them (AG-4). The engine compares them, so no client can say that a person
  * changed nothing. `values` are the ones that the person sent. A proposal for a
- * decision in the place of somebody is for no other decision (AS-8).
+ * decision in the place of somebody is for no other decision (AS-8), and one for
+ * a part of the step for no other part (WF-6).
  */
 export function preparedUse(
   instance: Instance,
@@ -241,6 +238,7 @@ export function preparedUse(
     readonly outcome: string
     readonly comment?: string
     readonly values?: Values
+    readonly part?: string
     /** The person in whose place they decided. */
     readonly standsFor?: ActorId
   },
@@ -252,6 +250,7 @@ export function preparedUse(
       event.operationId === id &&
       event.payload.forPerson === person &&
       event.payload.standsFor === decided.standsFor &&
+      event.payload.part === decided.part &&
       event.payload.step === instance.currentStep
   )
   if (found === undefined) return undefined
@@ -288,7 +287,8 @@ function answer(value: JsonValue | undefined): JsonValue | undefined {
  * What agents prepared for the open step, the newest first, for one reader
  * (AG-4). Only the people who can take the task get any (I8), and what is for a
  * stand-in only the stand-in, because the right of nobody else says whether it
- * still counts (AS-8). `reads` is the reader's right to each field.
+ * still counts (AS-8). On a step with parts each one is for a part and for the
+ * people of that part (WF-6). `reads` is the reader's right to each field.
  */
 export function preparedFor(
   actor: ActorId,
@@ -296,9 +296,10 @@ export function preparedFor(
   context: { readonly definition: FlowDefinition; readonly log: Log },
   reads: (field: string) => boolean
 ): readonly PreparedDecision[] {
-  if (instance.submitted === false || !takes(instance, actor)) return []
+  if (instance.submitted === false) return []
   const agents = agentsOf(context.log)
   return openPreparations(instance, context.log)
+    .filter((event) => takes(instance, actor, partOf(event)))
     .filter(({ payload }) => payload.standsFor === undefined || payload.forPerson === actor)
     .map((event): PreparedDecision => {
       const { payload } = event
@@ -331,10 +332,36 @@ export function preparedFor(
     .reverse()
 }
 
-/** Whoever can take the open task: its assignees and holder, or the people that a group step asks. */
-function takers(instance: Instance): readonly ActorId[] {
+/**
+ * The seat that the person would decide from (AS-7, AS-8, WF-6), or why there is
+ * none. A person whose colleague holds the task gets their words from the caller.
+ */
+function seatFor(instance: Instance, person: ActorId, part: string | undefined): Seat | NoSeat {
   const round = currentRound(instance)
-  if (round !== undefined) return round.deciders
+  if (round !== undefined) return seatOf(round, person, part, standingsOf(instance, person))
+  if (part !== undefined) {
+    return { about: 'part', refusal: `the step has no parts, so it has no part ${part}` }
+  }
+  const standing = actsFor(instance, person)
+  if (standing !== undefined) return { standsFor: standing.person }
+  return takers(instance).includes(person)
+    ? {}
+    : {
+        about: 'person',
+        refusal: `${person} cannot take this task, so there is nothing to prepare`,
+      }
+}
+
+const partOf = (event: Event | undefined): string | undefined => {
+  const part = event?.payload.part
+  return typeof part === 'string' ? part : undefined
+}
+
+/** Whoever can take the open task: its assignees and holder, or the people that a group step asks. */
+function takers(instance: Instance, part?: string): readonly ActorId[] {
+  const round = currentRound(instance)
+  if (round !== undefined)
+    return part === undefined ? round.deciders : roundOfPart(round, part).deciders
   return [
     ...(instance.holder === undefined ? [] : [instance.holder]),
     ...instance.assignees
@@ -344,8 +371,11 @@ function takers(instance: Instance): readonly ActorId[] {
 }
 
 /** The same for one person, who may also stand in for one of them now (AS-8). */
-function takes(instance: Instance, person: ActorId): boolean {
-  return takers(instance).includes(person) || standingOf(instance, person) !== undefined
+function takes(instance: Instance, person: ActorId, part: string | undefined): boolean {
+  return (
+    takers(instance, part).includes(person) ||
+    standingsOf(instance, person).some((one) => one.part === part)
+  )
 }
 
 /**
@@ -354,7 +384,8 @@ function takes(instance: Instance, person: ActorId): boolean {
  * step is completed. One that waits while somebody else sends the request back
  * stays, and says then which answers changed. One for a decision in the place of
  * somebody counts while its person stands in for them, so it ends with the
- * period and with the decision of either of them (AS-8).
+ * period and with the decision of either of them (AS-8). One for a part of the
+ * step ends with the part (WF-6), whoever approved it.
  */
 function openPreparations(instance: Instance, log: Log): readonly Event[] {
   const step = instance.currentStep
@@ -372,13 +403,26 @@ function openPreparations(instance: Instance, log: Log): readonly Event[] {
       (type === 'step.decided@1' && payload.step === step) ||
       (type === 'step.sent-back@1' && payload.from === step)
     ) {
-      const { standsFor } = payload
-      open = open.filter((one) => one.actor !== actor && one.actor !== standsFor)
+      const { standsFor, part } = payload
+      const approved = Array.isArray(payload.approvedParts) ? payload.approvedParts : []
+      open = open.filter(
+        (one) =>
+          !approved.includes(one.payload.part) &&
+          (one.payload.part !== part || (one.actor !== actor && one.actor !== standsFor))
+      )
     }
   }
-  return open.filter(({ payload: { forPerson, standsFor } }) =>
-    standsFor === undefined ? true : standingOf(instance, String(forPerson))?.person === standsFor
-  )
+  const round = currentRound(instance)
+  const parts = round?.parts === undefined ? undefined : waitingParts(round)
+  return open.filter(({ payload: { forPerson, standsFor, part } }) => {
+    if (parts !== undefined && !parts.includes(String(part))) return false
+    return (
+      standsFor === undefined ||
+      standingsOf(instance, String(forPerson)).some(
+        (one) => one.person === standsFor && one.part === part
+      )
+    )
+  })
 }
 
 function ownEvents(instance: Instance, log: Log): readonly Event[] {

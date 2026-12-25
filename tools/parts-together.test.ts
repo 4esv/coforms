@@ -44,7 +44,7 @@ const idOf = (result: IntentResult): string => {
 }
 const PREPARED = 'task.prepared@1'
 
-test.fails('#317 AG-4 WF-6 an agent names the part when its person is in more than one', () => {
+test('#317 AG-4 WF-6 an agent names the part when its person is in more than one', () => {
   const run = at(false)
   expect(run.prepare(OKAFOR, OKAFORS)).toMatchObject({ status: 400 })
   expect(why(run.prepare(OKAFOR, OKAFORS))).toMatch(/legal and finance; name the part/)
@@ -57,7 +57,7 @@ test.fails('#317 AG-4 WF-6 an agent names the part when its person is in more th
   expect(run.last().payload.part).toBe('office')
 })
 
-test.fails('#317 AG-4 WF-6 I8 a prepared decision is for one part, and only its people read it', () => {
+test('#317 AG-4 WF-6 I8 a prepared decision is for one part, and only its people read it', () => {
   const run = at(false)
   const legal = idOf(run.prepare(OKAFOR, OKAFORS, { part: 'legal' }))
   const finance = idOf(run.prepare(OKAFOR, OKAFORS, { part: 'finance', comment: 'Paid' }))
@@ -84,7 +84,7 @@ test.fails('#317 AG-4 WF-6 I8 a prepared decision is for one part, and only its 
   ])
 })
 
-test.fails('#317 AG-4 WF-6 a prepared decision ends with the decision on its part, and an undo brings it back', () => {
+test('#317 AG-4 WF-6 a prepared decision ends with the decision on its part, and an undo brings it back', () => {
   const run = at(false)
   const legal = idOf(run.prepare(OKAFOR, OKAFORS, { part: 'legal' }))
   const finance = idOf(run.prepare(OKAFOR, OKAFORS, { part: 'finance' }))
@@ -110,7 +110,7 @@ test.fails('#317 AG-4 WF-6 a prepared decision ends with the decision on its par
   expect(parts()).toEqual(['finance'])
 })
 
-test.fails('#317 AG-4 WF-6 a part that others approved has nothing prepared left', () => {
+test('#317 AG-4 WF-6 a part that others approved has nothing prepared left', () => {
   const form = formOf({
     fields: [{ key: 'summary', control: 'text' }],
     parts: [
@@ -185,7 +185,7 @@ test('#318 SE-2 AS-8 WF-6 the emails name the parts of each person, their own an
   ])
 })
 
-test.fails('#318 AG-4 AS-8 WF-6 the agent of a stand-in prepares for one part, and the record names all three', () => {
+test('#318 AG-4 AS-8 WF-6 the agent of a stand-in prepares for one part, and the record names all three', () => {
   const run = at()
   expect(why(run.prepare(LIN, LINS))).toMatch(/name the part/)
   const legal = idOf(run.prepare(LIN, LINS, { part: 'legal' }))
@@ -212,7 +212,7 @@ test.fails('#318 AG-4 AS-8 WF-6 the agent of a stand-in prepares for one part, a
   expect(instanceOf(run.log(), ID)?.currentStep).toBe('advisor')
 })
 
-test.fails('#318 AG-4 AS-8 WF-6 with the period ends what was prepared in the place of somebody, and what is for the part of the person stays', () => {
+test('#318 AG-4 AS-8 WF-6 with the period ends what was prepared in the place of somebody, and what is for the part of the person stays', () => {
   const run = at()
   const legal = idOf(run.prepare(LIN, LINS, { part: 'legal' }))
   const office = idOf(run.prepare(LIN, LINS, { part: 'office' }))

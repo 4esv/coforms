@@ -27,8 +27,12 @@ export type Seat = {
   readonly standsFor?: ActorId
 }
 
-/** Why the person has no decision to make, in the words that follow "step <key>:". */
-export type NoSeat = { readonly refusal: string }
+/**
+ * Why the person has no decision to make, in the words that follow "step <key>:":
+ * the part does not exist or has no name in the request (`part`), nobody asks
+ * the person (`person`), or the decision is made (`made`).
+ */
+export type NoSeat = { readonly refusal: string; readonly about: 'part' | 'person' | 'made' }
 
 /**
  * The part that a person decides for now, or why they cannot decide (AS-7,
@@ -46,12 +50,12 @@ export function seatOf(
   const tookPart = (own: GroupRound): boolean =>
     hasDecided(own, person) || stoodInRound(own, person)
   if (round.parts === undefined) {
-    if (part !== undefined) return { refusal: `the step has no parts, so it has no part ${part}` }
-    if (tookPart(round)) return { refusal: decided(person) }
+    if (part !== undefined) return none('part', `the step has no parts, so it has no part ${part}`)
+    if (tookPart(round)) return none('made', decided(person))
     if (round.deciders.includes(person)) return {}
     const [standing] = standings
     return standing === undefined
-      ? { refusal: `${person} is not an assignee` }
+      ? none('person', `${person} is not an assignee`)
       : { standsFor: standing.person }
   }
   const mine = applyingParts(round).filter((key) => {
@@ -64,20 +68,21 @@ export function seatOf(
   })
   if (part !== undefined) {
     const unknown = unknownPart(round, part)
-    if (unknown !== undefined) return { refusal: unknown }
-    if (!mine.includes(part)) return { refusal: `${person} is not an assignee of the part ${part}` }
+    if (unknown !== undefined) return none('part', unknown)
+    if (!mine.includes(part))
+      return none('person', `${person} is not an assignee of the part ${part}`)
   } else if (mine.length > 1) {
-    return { refusal: `${person} decides for ${mine.join(' and ')}; name the part` }
+    return none('part', `${person} decides for ${mine.join(' and ')}; name the part`)
   }
   const key = part ?? mine[0]
-  if (key === undefined) return { refusal: `${person} is not an assignee` }
+  if (key === undefined) return none('person', `${person} is not an assignee`)
   const own = roundOfPart(round, key)
-  if (tookPart(own)) return { refusal: `${decided(person)} (part ${key})` }
-  if (isMet(own)) return { refusal: `the part ${key} has approved, so it needs no more decisions` }
+  if (tookPart(own)) return none('made', `${decided(person)} (part ${key})`)
+  if (isMet(own)) return none('made', `the part ${key} has approved, so it needs no more decisions`)
   if (own.deciders.includes(person)) return { part: key }
   const standing = standings.find((one) => one.part === key)
   return standing === undefined
-    ? { refusal: `${person} is not an assignee of the part ${key}` }
+    ? none('person', `${person} is not an assignee of the part ${key}`)
     : { part: key, standsFor: standing.person }
 }
 
@@ -103,6 +108,8 @@ export function unknownPart(round: GroupRound, part: string): string | undefined
     ? undefined
     : `the part ${part} does not apply to this request`
 }
+
+const none = (about: NoSeat['about'], refusal: string): NoSeat => ({ refusal, about })
 
 function decided(person: ActorId): string {
   return `${person} has already decided; undo that decision to change it`

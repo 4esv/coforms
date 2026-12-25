@@ -19,7 +19,7 @@ import { publishedByHash } from './flow.js'
 import { instanceOf, type ProjectedInstance } from './instances.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { isPreparation } from './prepare.js'
-import { standingOf } from './standing.js'
+import { standingOf, standingsOf } from './standing.js'
 import { mayRead, readsNoteOf, type StatusContext } from './status.js'
 import { DRAFT_EDITED, INSTANCE_STARTED } from './submission.js'
 import { fieldReader, readsWholeFlow } from './visibility.js'
@@ -37,8 +37,8 @@ type Rights = {
   readonly field: (key: string) => boolean
   readonly note: (event: Event) => boolean
   readonly comments: ReadonlySet<string>
-  /** Whether they could take the task of a step (AG-4). */
-  readonly takes: (step: unknown) => boolean
+  /** Whether they could take the task of a step (AG-4), or that of one part of it (WF-6). */
+  readonly takes: (step: unknown, part: unknown) => boolean
 }
 
 const NOTHING: Rights = {
@@ -155,11 +155,14 @@ function rightsOf(
     comments: new Set(
       (may ? readableOf(actor, commentsOf(log, id), instance, context) : []).map(({ id }) => id)
     ),
-    takes: (step) =>
+    takes: (step, part) =>
       may &&
       ((instance.holder === actor && instance.currentStep === step) ||
-        (standsOn !== undefined && standsOn === step) ||
-        instance.assignees.some((entry) => entry.step === step && entry.members.includes(actor))),
+        (instance.currentStep === step &&
+          standingsOf(instance, actor).some((one) => one.part === part)) ||
+        instance.assignees.some(
+          (entry) => entry.step === step && entry.part === part && entry.members.includes(actor)
+        )),
   }
 }
 
@@ -181,8 +184,8 @@ function shownPreparation(
   audits: boolean
 ): Event | undefined {
   const { payload } = event
-  const { instanceId, step, basis, values, because } = payload
-  if (!rights.takes(step) && !(rights.may && event.actor === actor)) {
+  const { instanceId, step, part, basis, values, because } = payload
+  if (!rights.takes(step, part) && !(rights.may && event.actor === actor)) {
     return audits ? { ...event, payload: { instanceId, step } } : undefined
   }
   if (rights.whole) return event

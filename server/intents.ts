@@ -367,6 +367,7 @@ function withPrepared(
             values: isRecord(payload.values)
               ? (payload.values as Readonly<Record<string, JsonValue>>)
               : {},
+            part: stringValue(result.operation.payload.part),
             standsFor: stringValue(result.operation.payload.standsFor),
           },
           { definition: published.definition, log }

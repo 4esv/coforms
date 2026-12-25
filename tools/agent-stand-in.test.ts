@@ -133,7 +133,7 @@ test('#318 AG-4 AS-7 AS-8 in a group the proposal is for the decision of the per
   expect(at.last()).toMatchObject({
     payload: { standsFor: OKAFOR, prepared: { id: operationId, changed: true } },
   })
-  expect(at.prepare(LIN, LINS)).toMatchObject({ status: 403 })
+  expect(at.prepare(LIN, LINS)).toMatchObject({ status: 409 })
 
   // The other way round: Okafor decides from the road, and nothing is left to prepare.
   const other = world(GROUP)

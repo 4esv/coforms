@@ -29,7 +29,7 @@ import { type Assignee, type Instance, mergeAssignees } from './instance.js'
 import { type ActorId, createOperation, type OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
 import { UNROUTABLE_QUEUE } from './routing.js'
-import { type NoSeat, type Seat, unknownPart } from './seat.js'
+import { type Seat, unknownPart } from './seat.js'
 import { assignmentEmails } from './submission.js'
 import { TASK_REASSIGNED, TASK_RELEASED } from './undo.js'
 
@@ -192,7 +192,7 @@ function seatFor(
   to: ActorId,
   from: ActorId | undefined,
   part: string | undefined
-): Seat | NoSeat {
+): Seat | { readonly refusal: string } {
   if (round.parts === undefined) {
     const why = part === undefined ? deciderRefusal(round, to, from) : unknownPart(round, part)
     return why === undefined ? {} : { refusal: why }

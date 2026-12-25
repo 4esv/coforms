@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enform.dev/schemas/events/task.prepared@1.json",
   "title": "CoForms task.prepared@1 event payload",
-  "description": "The payload of a task.prepared@1 event (AG-4, S19, ADR 0035). An agent, which the event names in `via`, proposes a decision on the open step to the person that it acts for, who is the actor. It is no decision: it changes no version, holder or due time. The newest one of an agent on a step takes the place of the one before. A client posts the instance, the version, the outcome, the comment, the values and the reasons, and the engine adds the rest.",
+  "description": "The payload of a task.prepared@1 event (AG-4, S19, ADR 0035). An agent, which the event names in `via`, proposes a decision on the open step to the person that it acts for, who is the actor. It is no decision: it changes no version, holder or due time. The newest one of an agent on a step, or on a part of it, takes the place of the one before. A client posts the instance, the version, the outcome, the comment, the values and the reasons, and the engine adds the rest.",
   "type": "object",
   "additionalProperties": false,
   "required": ["instanceId", "step", "forPerson", "outcome", "because", "basis"],
@@ -16,7 +16,7 @@
       "type": "string"
     },
     "part": {
-      "description": "The part of the step, when the step has parts.",
+      "description": "The part of the step that the person would decide for, when the step has parts (WF-6). A client names it when the person is in more than one, and the engine always says it.",
       "type": "string"
     },
     "forPerson": {
