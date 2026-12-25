@@ -254,14 +254,14 @@ Refs: WF-6, AS-7, WF-2, WF-3, WF-5, VT-2, SE-3, I1, I5, I7, I10, I13
 
 | Operator | api | cli | dry | gui |
 |---|---|---|---|---|
-| Actor | - | - | - | skip |
-| Duplicate | - | - | - | skip |
-| Race | - | - | - | skip |
-| Fault | - | - | - | skip |
-| Offline | - | - | - | skip |
-| Clock | - | - | - | skip |
-| Data | - | - | - | skip |
-| Version | - | - | - | skip |
+| Actor | run | run | run | skip |
+| Duplicate | run | run | run | skip |
+| Race | run | run | run | skip |
+| Fault | run | run | run | skip |
+| Offline | run | run | run | skip |
+| Clock | run | run | run | skip |
+| Data | run | run | run | skip |
+| Version | run | run | run | skip |
 
 ## S21: Someone acts while a person is away (`stand-in`)
 

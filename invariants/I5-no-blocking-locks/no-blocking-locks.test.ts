@@ -128,6 +128,39 @@ test('#293 decisions from one view all land in any order, and exactly one comple
   }
 })
 
+test('#317 parts that decide from one view all land in any order, and exactly one completes the step (I5, WF-6)', () => {
+  const rule = { parts: { legal: {}, finance: { completion: { count: 2 } }, it: {} } }
+  const members = { legal: ['a'], finance: ['a', 'b'], it: ['c'] }
+  // One person is in two parts, so the four decisions come from three people.
+  const seats = [
+    ['a', 'legal'],
+    ['a', 'finance'],
+    ['b', 'finance'],
+    ['c', 'it'],
+  ] as const
+  const orders = seats.flatMap((_, first) =>
+    seats.flatMap((__, second) =>
+      seats.flatMap((___, third) => {
+        const rest = [0, 1, 2, 3].filter((at) => ![first, second, third].includes(at))
+        return rest.length === 1 ? [[first, second, third, ...rest]] : []
+      })
+    )
+  )
+  expect(orders).toHaveLength(24)
+  for (const order of orders) {
+    let state = submitted(rule, members)
+    // Everyone read the instance before anyone decided.
+    const read = instanceIn(state).version ?? 0
+    for (const at of order) {
+      const [person, part] = seats[at] ?? ['', '']
+      state = approve(state, rule, person, read, part)
+    }
+    const types = state.log.slice(4).map((event) => event.type)
+    expect(types).toEqual([...Array(3).fill('step.decided@1'), 'step.completed@1'])
+    expect(instanceIn(state).done).toBe(true)
+  }
+})
+
 test('VT-8 a comment between a read and a decision does not make the decision stale (I5)', () => {
   const read = tripIn(waiting())
   const now = tripIn(said(said(waiting(), OKAFOR, 'Which bus?'), LEE, 'The red one.'))

@@ -147,3 +147,17 @@ test('#293 a group step keeps the deciders that resolved at its entry (I13, AS-7
   const view = readInstance(OWNER, instanceIn(state), context, resolverOf(['b', 'c']))
   expect(view?.tracker[1]).toMatchObject({ required: 2, pending: ['a', 'b'] })
 })
+
+test('#317 each part keeps the people that resolved at its entry (I13, WF-6)', () => {
+  const rule = { parts: { legal: {}, finance: {} } }
+  const state = submitted(rule, { legal: ['a'], finance: ['b'] })
+  const grants = [{ principal: OWNER, scopes: ['instance.read'], resource: 'flow:flow' }]
+  const context = { flow: 'flow', definition: definitionOf(rule), log: state.log, grants }
+  // Both teams have other members now; the read still names the ones who were asked.
+  const now = resolverOf({ legal: ['c'], finance: [] })
+  const view = readInstance(OWNER, instanceIn(state), context, now)
+  expect(view?.tracker[1]?.parts).toMatchObject([
+    { key: 'legal', pending: ['a'] },
+    { key: 'finance', pending: ['b'] },
+  ])
+})

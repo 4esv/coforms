@@ -116,3 +116,23 @@ test('#293 a group step that its people cannot complete is Unroutable and alerts
     }
   }
 })
+
+test('#317 a part that its people cannot complete is Unroutable, whoever the others have (I10, WF-6)', () => {
+  const rule = { parts: { legal: {}, finance: { completion: { count: 2 } } } }
+  for (const legal of [[], ['a']]) {
+    for (const finance of [[], ['b'], ['b', 'c']]) {
+      const state = submitted(rule, { legal, finance })
+      const short = [
+        ...(legal.length < 1 ? ['legal'] : []),
+        ...(finance.length < 2 ? ['finance'] : []),
+      ]
+      const alerts = outboxOf(state.log).filter((entry) => entry.operation === UNROUTABLE_ALERT)
+      expect(instanceIn(state).queue).toBe(short.length > 0 ? UNROUTABLE_QUEUE : undefined)
+      expect(alerts.map(({ payload }) => [payload.to, payload.parts])).toEqual(
+        short.length > 0 ? [[GROUP_OWNER, short]] : []
+      )
+      // The people whom a part does have get their task all the same.
+      expect(instanceIn(state).rounds?.committee?.deciders).toEqual([...legal, ...finance])
+    }
+  }
+})

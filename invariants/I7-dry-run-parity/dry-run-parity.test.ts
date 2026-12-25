@@ -145,6 +145,31 @@ test('#293 a dry run asks the same deciders as the live run (I7, AS-7)', () => {
   }
 })
 
+test('#317 a dry run asks the same people for each part as the live run (I7, WF-6)', () => {
+  const rule = {
+    parts: { legal: {}, finance: { completion: { count: 2 } }, it: { skipWhen: true } },
+  }
+  const all = { legal: ['a'], finance: ['a', 'b'], it: ['c'] }
+  for (const members of [all, { ...all, finance: ['b'] }, { ...all, legal: [] }]) {
+    const live = submitted(rule, members)
+    const rehearsal = dryRun({
+      definition: definitionOf(rule),
+      data: {},
+      actor: STARTER,
+      resolve: resolverOf(members),
+      now: 0,
+    })
+    const instance = instanceIn(live)
+    const parts = rehearsal.completions?.[0]?.parts?.map(({ key, deciders }) => [key, deciders])
+    const asked = instance.rounds?.committee?.parts?.map(({ key, deciders }) => [key, deciders])
+    expect(parts).toEqual(asked)
+    expect(rehearsal.completions?.[0]?.unroutable).toBe(instance.queue !== undefined)
+    // A dry run says that the step has too few people, and lists no alert for it.
+    const sent = outboxOf(live.log).filter(({ operation }) => operation === 'send-assignment')
+    expect(rehearsal.intents).toEqual(sent)
+  }
+})
+
 test('S18 a dry run names the step that each live outcome leads to (I7, WF-2)', () => {
   const now = { data: {}, actor: STARTER, resolve: resolverOf(['a']), now: 0 }
   const routes = dryRun({ definition: outcomes, ...now }).outcomes ?? []
