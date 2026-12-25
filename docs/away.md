@@ -39,6 +39,8 @@ The stand-in has nothing else of yours:
 - not what you do for somebody else. If you stand in for a third person, that does not pass on
 - not a reassign, a release or a takeover of your task
 
+An [agent](agents.md) of the stand-in can prepare such a decision, as it can for the requests of the stand-in, and only while the time runs. Your own agent gets nothing new because you are away.
+
 In a group each person counts once. When your stand-in is in the same group, they decide for themselves only, and yours waits for you.
 
 ## What the others see
