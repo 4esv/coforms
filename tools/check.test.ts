@@ -205,6 +205,33 @@ test('#316 a definition that is valid and would do something else says so', () =
   ).toEqual(['empty-form /steps/a'])
 })
 
+test.fails('#316 a form that only its requester has to approve says so, and one more office ends it (I8)', () => {
+  const form = { ...request, fields: [{ key: 'lead', control: 'user', required: true }] }
+  const step = (key: string, targets: readonly Json[], more: Json = {}) => ({
+    key,
+    targets,
+    outcomes: ['approve', 'send_back'],
+    ...more,
+  })
+  const codes = (...steps: readonly Json[]) =>
+    codesOf({ schemaVersion: 2, steps: [form, ...steps] }, ['finance'])
+  const own = 'requester-may-approve /steps/lead/targets'
+  expect(codes(step('lead', [{ field: 'lead' }]))).toEqual([own])
+  expect(codes(step('lead', [{ starter: 'starter' }]))).toEqual([own])
+  expect(codes(step('lead', [{ field: 'lead' }]), step('desk', [{ team: 'finance' }]))).toEqual([])
+  expect(codes(step('lead', [{ field: 'lead' }, { team: 'finance' }]))).toEqual([])
+  expect(codes(step('lead', [{ 'manager-of': 'starter' }]))).toEqual([])
+  // To confirm that something arrived is no approval.
+  expect(codes(step('lead', [{ starter: 'starter' }], { outcomes: ['received'] }))).toEqual([])
+  // Somebody else chose the person there.
+  const names = step('desk', [{ team: 'finance' }], {
+    outcomes: ['forward'],
+    fields: [{ key: 'buyer', control: 'user', required: true }],
+    editable: ['buyer'],
+  })
+  expect(codes(names, step('lead', [{ field: 'buyer' }]))).toEqual([])
+})
+
 // It replays six months of the demo, which takes a loaded machine more than the default five seconds.
 test('#316 the example and every form of the demo organization is valid and gives no false alarm', () => {
   expect(checkDefinition(example('event-proposal.flow.json'))).toMatchObject({
