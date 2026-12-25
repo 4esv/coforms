@@ -25,7 +25,7 @@ const schema = (path: string) => JSON.parse(readFileSync(join(REPO, 'schemas', p
 /** Every JSON block of the guide. */
 const blocks = [...GUIDE.matchAll(/```json\n([\s\S]*?)\n```/g)].map(([, text]) => JSON.parse(text))
 
-test.fails('#316 the whole form of the guide is valid, gives no warning, and all its cases hold', () => {
+test('#316 the whole form of the guide is valid, gives no warning, and all its cases hold', () => {
   const definition = blocks.find((block) => block.schemaVersion !== undefined)
   const cases = blocks.find((block) => block.cases !== undefined)
   expect(definition).toEqual(EXAMPLE)
@@ -41,7 +41,7 @@ test.fails('#316 the whole form of the guide is valid, gives no warning, and all
   }
 })
 
-test.fails('#316 every other JSON block of the guide is a part that a definition takes', () => {
+test('#316 every other JSON block of the guide is a part that a definition takes', () => {
   const parts = blocks.filter((block) => block.schemaVersion === undefined && !('cases' in block))
   expect(parts).toHaveLength(2)
   const [condition, step] = parts
@@ -50,7 +50,7 @@ test.fails('#316 every other JSON block of the guide is a part that a definition
   expect(checked).toMatchObject({ problems: [], warnings: [] })
 })
 
-test.fails('#316 the guide names every setting, control, target, effect and expectation of the format', () => {
+test('#316 the guide names every setting, control, target, effect and expectation of the format', () => {
   const missing = [
     ...Object.values(KNOWN_KEYS).flat(),
     ...CONTROL_TYPES,
