@@ -406,7 +406,9 @@ export const findRequests: Tool = {
       Object.entries(asked).filter((entry): entry is [string, string] => entry[1] !== undefined)
     )
     const found = await api.get<Page>(`/api/v1/instances?${search}`)
-    return pageTold(api, found, 'request fits', 'requests fit', answerKeys !== undefined)
+    const told = pageTold(api, found, 'request fits', 'requests fit', answerKeys !== undefined)
+    if (found.total > 0 || state !== undefined) return told
+    return { ...told, say: `${told.say} Drafts are not among them: state draft gives those.` }
   },
 }
 
@@ -427,7 +429,15 @@ export function pageTold(
   return {
     say: sentences(
       total === 0 ? `No ${one}.` : `${plural(total, one, many)}.`,
-      ...items.slice(0, 5).map((row) => standing(row, now)),
+      ...items
+        .slice(0, 5)
+        .map((row) =>
+          sentences(
+            standing(row, now),
+            row.standsFor !== undefined &&
+              `It waits for the person of this key too, in the place of ${line(row.standsFor.displayName)}, who is away.`
+          )
+        ),
       items.length > 5 && 'The rest stands in the data.',
       nextCursor !== undefined && 'There are more; ask again with nextCursor.'
     ),

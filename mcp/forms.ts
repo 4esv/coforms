@@ -254,7 +254,8 @@ export const findForms: Tool = {
   ) => {
     const from = startOf(cursor)
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    const fits = (await listForms(api)).filter((form) => {
+    const all = await listForms(api)
+    const fits = all.filter((form) => {
       const about = [form.slug, form.title, form.description, form.category].join(' ').toLowerCase()
       return words.every((word) => about.includes(word))
     })
@@ -263,7 +264,7 @@ export const findForms: Tool = {
     return {
       say: sentences(
         fits.length === 0
-          ? 'No form that you may open fits. Try fewer or other words.'
+          ? noFormFits(all, words)
           : `${plural(fits.length, 'form fits', 'forms fit')}: ${page.map((form) => quoted(form.title ?? form.slug)).join(', ')}.`,
         more && 'There are more; ask again with nextCursor.',
         fits.length > 0 && 'read_form says what one asks and who decides.'
@@ -283,6 +284,19 @@ export const findForms: Tool = {
       },
     }
   },
+}
+
+/** How many forms a search that found nothing names. */
+const NAMED_FORMS = 20
+
+/** The words of a person are seldom those of a title, so a search that finds nothing names what there is. */
+function noFormFits(all: readonly FormSummary[], words: readonly string[]): string {
+  if (all.length === 0) return 'There is no form that you may open.'
+  const names = all
+    .slice(0, NAMED_FORMS)
+    .map((form) => `${quoted(form.title ?? form.slug)} (${form.slug})`)
+  const more = all.length - names.length
+  return `No form fits ${words.length > 1 ? 'all of these words' : 'this word'}. ${more > 0 ? `The first ${names.length} of the ${all.length} that you may open` : 'The ones that you may open'}: ${names.join(', ')}.`
 }
 
 function startOf(cursor: string | undefined): number {
@@ -685,15 +699,21 @@ export const saveFormDraft: Tool = {
       hold: (checked.cases?.length ?? 0) - fail.length,
       fail,
     }
-    const told = (draftHash: string, changed: readonly string[]) => ({
+    const told = (draftHash: string, changed: readonly string[], made = false) => ({
       say: sentences(
         changed.length === 0
           ? 'The draft already holds exactly this, so nothing was written.'
-          : `The draft of ${form} is saved, with ${plural(changed.length, 'change')}.`,
+          : `The draft of ${form} is saved${made ? '' : `, with ${plural(changed.length, 'change')}`}.`,
         'It is not published: people do not see it until a person opens the link, looks at it and publishes it. Give the person the link.',
         cases !== undefined &&
           `CoForms does not keep the test cases. Give them to the person too, as the file ${kept.file}: "coforms flow test" runs it.`,
-        fail.length > 0 && `${plural(fail.length, 'test case')} did not hold; check_form says why.`
+        fail.length > 0 && `${plural(fail.length, 'test case')} did not hold; check_form says why.`,
+        checked.warnings.length > 0 &&
+          `${plural(checked.warnings.length, 'warning')} about what people would run into: ${checked.warnings
+            .slice(0, 5)
+            .map(({ message }) => message)
+            .join('; ')}.`,
+        checked.warnings.length > 5 && 'check_form gives the others.'
       ),
       data: {
         form,
@@ -720,6 +740,10 @@ export const saveFormDraft: Tool = {
         definition,
         baseHash: basedOn ?? current.draftHash,
       })
+      // A new draft starts as one empty step, which its author never saw.
+      if (untouched) {
+        return told(saved.draftHash, ['the whole form: the draft was empty before'], true)
+      }
       return told(
         saved.draftHash,
         saved.changes.slice(0, MAX_CHANGES).map((change) => change.message)

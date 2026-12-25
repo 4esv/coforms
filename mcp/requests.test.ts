@@ -270,14 +270,14 @@ test('#316 an answer that is cut says so in the sentence, with the way to read a
   expect(dataOf(one).writtenByPeople.answers[0].value).toHaveLength(7_000)
 })
 
-test.fails('#316 a search that finds nothing says that drafts are apart', async () => {
+test('#316 a search that finds nothing says that drafts are apart', async () => {
   const none = async (values: JsonObject) =>
     (await use('find_requests', values, { row: null })).content[0].text
   expect(await none({ query: 'Bergen' })).toContain('state draft')
   expect(await none({ state: 'draft' })).toBe('No request fits.')
 })
 
-test.fails('#316 AS-8 the list of tasks says for whom the person would decide', async () => {
+test('#316 AS-8 the list of tasks says for whom the person would decide', async () => {
   const row = {
     assignees: [{ id: 'ruth', displayName: 'Ruth Okafor' }],
     assigneeCount: 1,

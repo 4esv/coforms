@@ -259,14 +259,14 @@ test('#316 save_form_draft runs the cases that come along and says where they ar
   expect(said).toContain('does not keep')
 })
 
-test.fails('#316 a search for a form that finds nothing names the forms that there are', async () => {
+test('#316 a search for a form that finds nothing names the forms that there are', async () => {
   const { said, data } = await use('find_forms', { query: 'borrow a projector' })
   expect(data).toMatchObject({ forms: [], total: 0 })
   expect(said).toContain('No form fits all of these words')
   expect(said).toContain('"Loan" (loan)')
 })
 
-test.fails('#316 a new form is saved without words about a step that nobody made, and with its warnings', async () => {
+test('#316 a new form is saved without words about a step that nobody made, and with its warnings', async () => {
   const saved = await use('save_form_draft', { form: 'fresh', definition: EXAMPLE })
   expect(saved.data.changed).toEqual(['the whole form: the draft was empty before'])
   expect(saved.said).toContain('The draft of fresh is saved.')
