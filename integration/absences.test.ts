@@ -326,7 +326,10 @@ test('S21 SE-5 SE-2 I3 I4 the two ends are jobs: one message each, and a rebuild
     )
     await fireDueAbsences(pool, Date.now())
     expect(await fireDueAbsences(pool, Date.now())).toBe(0)
-    const [started, ...more] = await messages('send-stand-in-started')
+    // The demo organization has absences of its own.
+    const [started, ...more] = (await messages('send-stand-in-started')).filter(
+      ({ absence }) => absence === id
+    )
     expect(more).toEqual([])
     expect(started).toMatchObject({ to: priya.id, person: diane.id })
     // Not her own request: its owner hears that nobody can act on it.
@@ -351,7 +354,7 @@ test('S21 SE-5 SE-2 I3 I4 the two ends are jobs: one message each, and a rebuild
       ])
     )
     await claimAndApprove(priya, open)
-    await fireDueAbsences(pool, Date.now() + 10 * DAY)
+    await fireDueAbsences(pool, Date.now() + 5 * DAY)
     const ended = await messages('send-absence-ended')
     expect(ended).toHaveLength(before + 1)
     const mine = ended.find((one) => one.absence === id)
