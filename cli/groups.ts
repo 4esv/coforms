@@ -12,20 +12,29 @@ import { classifyChange } from '../engine/edit.js'
 import { versionDiff } from '../engine/version.js'
 import { preparedBy, through } from '../engine/wording.js'
 import {
+  type Absence,
   type Conversation,
+  createAbsence,
   createFlow,
+  createOwnAbsence,
   type DirectoryUser,
   type DryRunResult,
   deprovisionUser,
   dryRunFlow,
+  endAbsence,
+  endOwnAbsence,
   exportFlowUrl,
   type FlowPerformance,
   type InstanceView,
+  listAbsences,
   listFiles,
   listInstanceReaders,
   listInstances,
+  listOwnAbsences,
   listUsers,
+  type NewAbsence,
   type PerformanceTimes,
+  type PersonRef,
   publishFlow,
   RequestRefused,
   readComments,
@@ -39,6 +48,7 @@ import {
   renameFlow,
   type Submission,
   type SubmissionFilter,
+  searchStandIns,
 } from '../interface/client/client.js'
 import {
   preparedHere,
@@ -62,7 +72,14 @@ import {
   removeCredential,
   writeCredential,
 } from './login.js'
-import { currentInstance, openSession, postIntent, type RemoteSession, serverOf } from './remote.js'
+import {
+  currentInstance,
+  openSession,
+  operationId,
+  postIntent,
+  type RemoteSession,
+  serverOf,
+} from './remote.js'
 import { valuesOf } from './set.js'
 
 // Issue #258, DX-3, I12, ADR 0010: the command groups that work against the
@@ -104,6 +121,10 @@ const USAGE = {
   taskTakeover: 'task takeover <id> --reason <text>',
   taskRelease: 'task release <id> [--reason <text>]',
   taskReassign: 'task reassign <id> --to <principal> --reason <text> [--from <principal>]',
+  awaySet:
+    'away set --from <day> --until <day> --stand-in <person> [--form <slug>]... [--note <text>] [--person <person> --reason <text>]',
+  awayShow: 'away show [--person <person>]',
+  awayEnd: 'away end [<id>] [--person <person> --reason <text>]',
   undo: 'undo <event-seq> --instance <id> --reason <text>',
   log: 'log [--instance <id>] [--limit <n>]',
   adminDeprovision: 'admin deprovision <user-id>',
@@ -335,9 +356,19 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
       (status.holder === undefined ? '' : `; holder: ${status.holder}`),
   ]
   if (view.ended !== undefined) {
-    const { by, step, comment } = view.ended
+    const { by, standsFor, step, comment } = view.ended
     const said = comment === undefined ? '' : `: "${comment}"`
-    lines.push(`  ended by ${by ?? 'system'} at ${step}${said}`)
+    const whose = standsFor === undefined ? '' : ` for ${standsFor}`
+    lines.push(`  ended by ${by ?? 'system'}${whose} at ${step}${said}`)
+  }
+  if (view.standsFor !== undefined) {
+    lines.push(`  you stand in for ${view.names?.[view.standsFor] ?? view.standsFor}`)
+  }
+  for (const [person, { until, standIn }] of Object.entries(view.away ?? {})) {
+    const last = new Date(until).toISOString().slice(0, 10)
+    lines.push(
+      `  ${view.names?.[person] ?? person} is away until ${last}; ${standIn.displayName} stands in`
+    )
   }
   for (const step of view.tracker) {
     const detail = [
@@ -510,7 +541,7 @@ export async function runInstanceGroup(
       entries
         .map(
           (entry) =>
-            `${entry.seq}  ${new Date(entry.at).toISOString()}  ${through(entry.actor ?? 'system', entry.agent?.name)}  ${entry.type}` +
+            `${entry.seq}  ${new Date(entry.at).toISOString()}  ${through(entry.standsFor === undefined ? (entry.actor ?? 'system') : `${entry.actor ?? 'system'} for ${entry.standsFor}`, entry.agent?.name)}  ${entry.type}` +
             (entry.step === undefined ? '' : `  ${entry.step}`) +
             (entry.outcome === undefined ? '' : `  ${entry.outcome}`) +
             (entry.receivedAt === undefined
@@ -678,6 +709,8 @@ export async function runTaskGroup(
         .map(
           (item) =>
             `${item.instanceId}  ${item.flowSlug}  ${item.step}  ${item.state}` +
+            // The task of a person who is away, and whose it is (S21, AS-8).
+            (item.standsFor === undefined ? '' : `  for ${item.standsFor.displayName}`) +
             (item.holder === undefined ? '' : `  ${item.holder}`) +
             (item.required === undefined ? '' : `  ${item.approvals ?? 0} of ${item.required}`)
         )
@@ -799,6 +832,107 @@ export async function runTaskGroup(
     return 0
   }
   throw new Error(`unknown task command: ${action ?? ''}`.trim())
+}
+
+/** The one person that a name or an id means, or an error that says what to write. */
+async function colleague(said: string): Promise<PersonRef> {
+  const found = await searchStandIns(said)
+  const exact = found.filter(
+    ({ id, displayName }) => id === said || displayName.toLowerCase() === said.toLowerCase()
+  )
+  const [one, ...others] = exact.length > 0 ? exact : found
+  if (one === undefined) throw new Error(`nobody here is called ${said}`)
+  if (others.length > 0) {
+    const names = [one, ...others].map(({ id, displayName }) => `${displayName} (${id})`)
+    throw new Error(`${said} fits several people, so give an id: ${names.join(', ')}`)
+  }
+  return one
+}
+
+/** One absence on one line. */
+function absenceText({ id, person, standIn, from, until, flows, state, ...more }: Absence): string {
+  const forms = flows.includes('*') ? 'every form' : flows.join(', ')
+  const gone = more.standInGone === true ? ' (their account is closed, so nobody stands in)' : ''
+  return `${id}  ${state}  ${person.displayName} from ${from} to ${until}  ${standIn.displayName} stands in${gone}  ${forms}`
+}
+
+/**
+ * The `away` group (S21, AS-8): when a person is away and who stands in. With
+ * `--person` an administrator does it for somebody else, with a reason.
+ */
+export async function runAwayGroup(
+  action: string | undefined,
+  name: string | undefined,
+  args: Args,
+  json: boolean,
+  env: NodeJS.ProcessEnv
+): Promise<number> {
+  if (action === 'show') {
+    await session(args, env)
+    const wanted = optionalFlag(args, '--person')
+    if (wanted !== undefined) {
+      const person = await colleague(wanted)
+      const { absences } = await listAbsences(person.id)
+      const lines = absences.map(absenceText).join('\n')
+      report(json, { ok: true, absences }, lines || `${person.displayName} has no absence`)
+      return 0
+    }
+    const { absences, standsInFor } = await listOwnAbsences()
+    const lines = [...absences, ...standsInFor].map(absenceText).join('\n')
+    report(json, { ok: true, absences, standsInFor }, lines || 'you have no absence')
+    return 0
+  }
+  if (action === 'set') {
+    const from = flag(args, '--from', USAGE.awaySet)
+    const until = flag(args, '--until', USAGE.awaySet)
+    const chosen = flag(args, '--stand-in', USAGE.awaySet)
+    await session(args, env)
+    const standIn = (await colleague(chosen)).id
+    const note = optionalFlag(args, '--note')
+    const flows = args.flags.get('--form')
+    const draft: NewAbsence = {
+      id: operationId(),
+      standIn,
+      from,
+      until,
+      ...(flows === undefined ? {} : { flows: [...flows] }),
+      ...(note === undefined ? {} : { note }),
+    }
+    const wanted = optionalFlag(args, '--person')
+    const absence =
+      wanted === undefined
+        ? await createOwnAbsence(draft)
+        : await createAbsence({
+            ...draft,
+            person: (await colleague(wanted)).id,
+            reason: flag(args, '--reason', USAGE.awaySet),
+          })
+    report(json, { ok: true, absence }, absenceText(absence))
+    return 0
+  }
+  if (action === 'end') {
+    await session(args, env)
+    const wanted = optionalFlag(args, '--person')
+    const person = wanted === undefined ? undefined : await colleague(wanted)
+    const { absences } =
+      person === undefined ? await listOwnAbsences() : await listAbsences(person.id)
+    const live = absences.filter((absence) => absence.state !== 'over')
+    // Without an id: the one that runs, or the only one that will.
+    const running = live.filter((absence) => absence.state === 'running')
+    const meant = name === undefined ? (running.length > 0 ? running : live) : [{ id: name }]
+    if (meant.length === 0) throw new Error('there is no absence to end')
+    const [one, ...others] = meant
+    if (one === undefined || others.length > 0) {
+      throw new Error(`several absences could end, so give an id: usage is ${USAGE.awayEnd}`)
+    }
+    const reason = optionalFlag(args, '--reason')
+    const end = { id: operationId(), ...(reason === undefined ? {} : { reason }) }
+    const absence =
+      person === undefined ? await endOwnAbsence(end, one.id) : await endAbsence(end, one.id)
+    report(json, { ok: true, absence }, `ended: ${absenceText(absence)}`)
+    return 0
+  }
+  throw new Error(`unknown away command: ${action ?? ''}`.trim())
 }
 
 /** `undo <event-seq> --instance <id> --reason <text>` (S16, WF-5): the compensating event. */
@@ -969,6 +1103,10 @@ export function dryRunLines(
     ...skipped.map(
       (one) =>
         `  ${one.step.padEnd(widths[0])}  skipped when ${conditionText(one.condition as JsonValue)}`
+    ),
+    ...(result.away ?? []).map(
+      ({ step, person, standIn, acts }) =>
+        `away: ${nameOf(person)} (${step}); ${nameOf(standIn)} stands in${acts ? '' : ', but may not act on this request'}`
     ),
     ...result.intents.map((intent) => {
       const { to, step } = intent.payload as { to?: string; step?: string }

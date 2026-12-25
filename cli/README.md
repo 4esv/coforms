@@ -84,6 +84,15 @@ coforms agent end "Desk helper"
 
 `--because` with one word is the key of a field; with more it is a sentence. A key cannot decide, whatever it may do ([docs/agents.md](../docs/agents.md)).
 
+## When you are away (S21)
+
+```sh
+coforms away set --from 2026-07-01 --until 2026-07-14 --stand-in "Dana Lin" [--form purchase] [--note "Call me about the lab"]
+coforms away show
+coforms away end
+coforms away set --person "Ruth Okafor" --reason "On leave" --from today --until 2026-07-14 --stand-in "Dana Lin"
+```
+
 ## Undo and the log (S16)
 
 ```sh

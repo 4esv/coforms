@@ -66,6 +66,7 @@ import { runFlowTest } from './flowtest.js'
 import {
   runAdminDeprovision,
   runAgents,
+  runAwayGroup,
   runGrantGroup,
   runInstanceGroup,
   runLog,
@@ -174,6 +175,7 @@ function run(argv: readonly string[], json: boolean, cwd: string): number | Prom
   if (group === 'instance') return runInstanceGroup(action, name, args, json, process.env, cwd)
   if (group === 'task') return runTaskGroup(action, name, args, json, process.env, cwd)
   if (group === 'agent') return runAgents(action, name, args, json, process.env)
+  if (group === 'away') return runAwayGroup(action, name, args, json, process.env)
   if (group === 'undo') return runUndo(action, args, json, process.env)
   if (group === 'log') return runLog(args, json, process.env)
   if (group === 'mcp') return runMcp(args, process.env)
@@ -578,6 +580,7 @@ function printHelp(): void {
       '  instance list|start|edit|submit|show|timeline|comment|comments|withdraw|cancel|undo',
       '  task list|show|claim|complete|decide|takeover|release|reassign|prepare|set-aside',
       '  agent add|list|end|activity (the keys of your agents; COFORMS_AGENT_KEY signs in as one)',
+      '  away set|show|end, when you are away and who stands in; --person for somebody else',
       '  undo <event-seq> --instance <id> --reason <text>',
       '  log [--instance <id>] [--limit <n>]',
       '',

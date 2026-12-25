@@ -114,7 +114,7 @@ coforms grant list flow:course-overload
 
 | Command | Does |
 |---|---|
-| `coforms task list [--available \| --mine \| --started]` | The inbox tabs. |
+| `coforms task list [--available \| --mine \| --started]` | The inbox tabs. A task of somebody for whom you stand in says `for` and their name. |
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
 | `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>] [--use-prepared]` | Completes it with an outcome, which may end the request or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a return returns to. |
@@ -146,6 +146,16 @@ coforms task complete <id> --outcome approve --use-prepared
 ```
 
 `task complete` and `task decide` record which prepared decision you had in front of you, and whether you decided as it says. `--use-prepared` takes its comment and its answers; you still name the outcome, and what you type wins.
+
+## When you are away
+
+| Command | Does |
+|---|---|
+| `coforms away set --from <day> --until <day> --stand-in <person> [--form <slug>]... [--note <text>]` | Names a person who acts for you from the first day to the last one, both included. A day is `YYYY-MM-DD` or `today`. A person is a full name or an id. Without `--form` it is for every form. |
+| `coforms away show` | Your absences, and the people for whom you stand in. |
+| `coforms away end [<id>]` | Ends the one that runs now, or the one that you name. What the stand-in decided stands. |
+
+An administrator adds `--person <person> --reason <text>` to `set` and `end`, and `--person <person>` to `show`, to do it for somebody else.
 
 ## Undo and the log
 

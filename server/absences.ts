@@ -14,9 +14,10 @@ import {
 } from '../engine/absence.js'
 import { deprovisionedOf } from '../engine/membership.js'
 import type { Log } from '../engine/operation.js'
+import { holdsTerms, searchRank, searchTerms } from '../engine/search.js'
 import type { Config } from './config.js'
 import { dayOf } from './days.js'
-import { type Principal, readDisplayNames, readLog } from './db.js'
+import { listPrincipals, type Principal, readDisplayNames, readLog } from './db.js'
 import type { Door } from './door.js'
 import { newOperationId } from './ids.js'
 import { grantsFor } from './intents.js'
@@ -25,6 +26,9 @@ type Side = 'me' | 'admin'
 
 /** What a client may say about an absence. The engine and the intent check each value. */
 const FIELDS = ['standIn', 'from', 'until', 'flows', 'note', 'reason'] as const
+
+/** How many people one search for a stand-in answers. */
+const MOST_PEOPLE = 10
 
 export function mountAbsences(app: Hono, door: Door): void {
   const { pool, config } = door
@@ -59,6 +63,36 @@ export function mountAbsences(app: Hono, door: Door): void {
     const person = c.req.query('person')?.trim()
     const wanted = absencesOf(log).filter((one) => !person || one.person === person)
     return c.json({ ...periodOf(config), absences: await shown(log, wanted) })
+  })
+
+  // A person who may not read the directory still has to find a colleague by name.
+  // It answers names alone, and only the people who have an account here.
+  app.get('/api/v1/me/absences/people', async (c) => {
+    const entered = await door.enter(c)
+    if ('refusal' in entered) return entered.refusal
+    const { id } = entered.caller.principal
+    const q = (c.req.query('q') ?? '').trim()
+    const terms = searchTerms(q)
+    if (q.length < 2 || terms.length === 0) return c.json([])
+    const gone = deprovisionedOf(await readLog(pool))
+    const found = (await listPrincipals(pool)).filter(
+      (person) =>
+        person.id !== id &&
+        person.displayName !== '' &&
+        !gone.has(person.id) &&
+        (person.id === q || holdsTerms(terms, [person.displayName]))
+    )
+    const ranked = found.sort(
+      (a, b) =>
+        searchRank(terms, a.id, a.displayName) - searchRank(terms, b.id, b.displayName) ||
+        a.displayName.localeCompare(b.displayName)
+    )
+    return c.json(
+      ranked.slice(0, MOST_PEOPLE).map((person) => ({
+        id: person.id,
+        displayName: person.displayName,
+      }))
+    )
   })
 
   for (const side of ['me', 'admin'] as const) {

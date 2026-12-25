@@ -3613,6 +3613,19 @@ export async function search(q: string, kinds?: string, limit?: number): Promise
   return (await response.json()) as SearchResults
 }
 
+export async function searchStandIns(q: string): Promise<readonly PersonRef[]> {
+  const query = new URLSearchParams()
+  query.set('q', String(q))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/me/absences/people${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as readonly PersonRef[]
+}
+
 export function streamEventsUrl(instance?: string, flow?: string, person?: string): string {
   const query = new URLSearchParams()
   if (instance !== undefined) query.set('instance', String(instance))

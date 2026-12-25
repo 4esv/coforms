@@ -3109,6 +3109,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/me/absences/people:
+    get:
+      operationId: searchStandIns
+      summary: Find a person who could stand in
+      description: >-
+        A person who may not read the directory still names a colleague (AS-8).
+        It answers at most ten names, for two letters or more, of the people who
+        have signed in here, and never the caller.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          description: The words of a name, or a principal id as it is.
+      responses:
+        '200':
+          description: The people, the best match first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PersonRef'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/me/absences/{absenceId}:
     patch:
       operationId: changeOwnAbsence

@@ -158,6 +158,7 @@ export const AGENT_ROUTES: Readonly<Record<string, RouteRule>> = {
   // Who stands in for whom is the choice of a person (AS-8).
   'GET /api/v1/me/absences': BY_PERSON,
   'POST /api/v1/me/absences': BY_PERSON,
+  'GET /api/v1/me/absences/people': BY_PERSON,
   'PATCH /api/v1/me/absences/:id': BY_PERSON,
   'DELETE /api/v1/me/absences/:id': BY_PERSON,
 
