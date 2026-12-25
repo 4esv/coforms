@@ -84,6 +84,7 @@ import { definitionByHash, mergeDefinitions } from '../engine/merge.js'
 import {
   createOperation,
   type Event,
+  eventsOfInstance,
   type Log,
   type Operation,
   type OperationDeps,
@@ -98,7 +99,7 @@ import type { TargetResolver } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
 import { formSources, sourcedDefaults, withSources } from '../engine/sources.js'
-import { type StandInRight, seatsWaiting, withStanding } from '../engine/standing.js'
+import { type StandInRight, seatsWaiting, standsForOf, withStanding } from '../engine/standing.js'
 import { mayRead } from '../engine/status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
@@ -1526,12 +1527,19 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // knows when the Undo control stops being offered.
     const undoHours = published.definition.undoHours ?? DEFAULT_UNDO_HOURS
     const requests = await readRequests(pool)
+    const history = readableEvents(
+      eventsOfInstance(log, instanceId),
+      auth.principal.id,
+      log,
+      grantsFor(log, auth.principal),
+      standsOn(log, standing)
+    )
     return c.json({
       ...view,
       number: requests.get(instanceId)?.number ?? instanceId,
       subject: requests.subjectFor(readerOf(auth.principal, log, standing), instanceId),
       ...(view.closedAt === undefined ? {} : { undoUntil: view.closedAt + undoHours * HOUR_MS }),
-      ...(await namesOf(pool, view, instance, awayAt(log, now), config.timeZone)),
+      ...(await namesOf(pool, view, instance, history, awayAt(log, now), config.timeZone)),
     })
   })
 
@@ -2485,13 +2493,16 @@ function routingStarters(
 /**
  * The display names of the principals a read names (ID-4, VT-3), from the
  * profile cache: the status and tracker holders, the deciders of each group
- * step (AS-7), the note authors, the closer and the actor of an undoable
- * action. A principal the cache does not hold is absent.
+ * step (AS-7), the note authors, the closer, the actor of an undoable action,
+ * the people that the shown answers name (FM-1), and whoever did something that
+ * the reader finds in the history, also after they left the task or the
+ * organization. A principal the cache does not hold is absent.
  */
 async function namesOf(
   pool: Pool,
   view: InstanceView,
   instance: ProjectedInstance,
+  history: readonly Event[],
   away: readonly Absence[],
   timeZone: string
 ): Promise<{
@@ -2516,6 +2527,11 @@ async function namesOf(
       ...(step.decisions ?? []).flatMap(({ actor, standsFor }) => [actor, standsFor]),
       ...(step.pending ?? []),
     ]),
+    ...view.fields.flatMap(({ key, control }) => {
+      const value = control === 'user' ? view.values[key] : undefined
+      return typeof value === 'string' ? [value] : []
+    }),
+    ...history.flatMap((event) => [event.actor, standsForOf(event)]),
   ])
   const names = new Map((await listPrincipals(pool)).map((one) => [one.id, one.displayName]))
   const notes = awayNotes(

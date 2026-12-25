@@ -6513,7 +6513,8 @@ components:
           description: >-
             The display names of the principals the view names (VT-3, ID-4),
             keyed by principal id, so the page says "held by Ana" and not an
-            id. The server fills it from its directory cache; a name never
+            id: the people of the steps, the people that the answers name,
+            and whoever acts in the history that the reader may read. The server fills it from its directory cache; a name never
             identifies anyone, the id does.
           additionalProperties:
             type: string
