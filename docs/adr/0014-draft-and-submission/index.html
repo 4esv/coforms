@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0014: A start creates a private draft; a submit routes it · CoForms</title>
+<meta name="description" content="The glossary of MVP.md defines a draft as an instance before submission, whose contents only its author can see (D1, VT-4). S06 starts a draft with coforms…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0014-draft-and-submission/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0014: A start creates a private draft; a submit routes it">
+<meta property="og:description" content="The glossary of MVP.md defines a draft as an instance before submission, whose contents only its author can see (D1, VT-4). S06 starts a draft with coforms…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0014-draft-and-submission/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0014-draft-and-submission.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0014: A start creates a private draft; a submit routes it","description":"The glossary of MVP.md defines a draft as an instance before submission, whose contents only its author can see (D1, VT-4). S06 starts a draft with coforms…","url":"https://coforms.aesv.io/docs/adr/0014-draft-and-submission/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0014: A start creates a private draft; a submit routes it","item":"https://coforms.aesv.io/docs/adr/0014-draft-and-submission/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0014-a-start-creates-a-private-draft-a-submit-routes-it">0014: A start creates a private draft; a submit routes it</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-11-05</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>S06, S07, FM-4, FM-7, RT-3, RT-5, VT-4, SE-1, SE-2, D1, I2, I5, I8, ADR 0010</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>The glossary of <code>MVP.md</code> defines a draft as an instance before submission, whose contents only its author can see (D1, VT-4). S06 starts a draft with <code>coforms instance start</code> and submits it with <code>coforms instance submit</code>. RT-3 makes drafts local first: the browser saves each edit on the device and sends it to the server as an idempotent operation, and RT-5 queues a submission made offline. FM-4 runs every rule and validation again at each submission.</p>
+<p>Before this decision the engine had two models at once. The start routed the instance to the first step whose skip condition was false and recorded its assignees, so an assignee could read a draft before its author submitted it, and nothing validated the values a start recorded (#202). The demo seed and the interface modelled the request form as a first step that the starter claimed and completed, and the <code>instance.submitted@1</code> event only set a flag and recorded the assignment email after that completion. Neither model let a browser stream edits to a draft, and the live path sent no task-assigned email.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p>The request form is the first step of the definition. A start (<code>instance.started@1</code>) creates a draft on it: the instance records the starter, the values it holds and the first step as its current step, and it routes nothing. While the instance is a draft, only its starter may read its contents, no task row exists, and the engine refuses a claim, a completion, a send back and a takeover on it. The starter edits a draft with <code>draft.edited@1</code> operations, each a merge of values with a client-created id (I1), so a browser can send one operation per edit (RT-3).</p>
+<p>A submit (<code>instance.submitted@1</code>) is the starter&#39;s completion of the request form. The engine validates the values against the first step&#39;s fields and rules (FM-4), refuses with every error named by path, and otherwise records the first step as completed, routes to the next step whose skip condition is false (or the Unroutable queue), records the assignees, the skipped steps and the merged values, and carries the task-assigned email of each assignee in the same operation (I2, SE-2). A completion of a later step records the task-assigned email of the next step&#39;s assignees in the same way.</p>
+<p>An unsubmitted draft appears only in its starter&#39;s Started by me tab, as a draft. A draft that is withdrawn is discarded. A send back to the request form makes the instance a draft again: the starter corrects it and submits it again through the same submit, which records the next revision of the request form (WF-3).</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Keep routing at the start and validate the start&#39;s values.</strong> Rejected. A local-first draft is created on the first keystroke, when the values cannot be valid yet, and the route would be decided on values the author is still typing.</li>
+<li><strong>Model submission as the starter claiming and completing the first step.</strong> Rejected. It needs a <code>step.outcome</code> grant and a claim for the author&#39;s own form, and it leaves <code>instance.submitted@1</code> without a meaning.</li>
+<li><strong>A draft table outside the log.</strong> Rejected by I4 and D3: a draft edit is a change that must rebuild from the log.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>Easier: one submission path for the CLI, the API and the browser, one place for the request form&#39;s validation, and a draft that is honestly private.</li>
+<li>Harder: the start, the submit and the completion change shape before the first release (<code>MVP.md</code> 9.3), and every scenario, projection and test that started an instance and claimed it at once now submits first.</li>
+<li>Constraint: the first step of a definition is the request form; a flow whose first step targets someone other than the starter still starts as the starter&#39;s draft.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0014-draft-and-submission.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0014-draft-and-submission.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

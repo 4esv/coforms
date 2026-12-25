@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fields and conditions · CoForms</title>
+<meta name="description" content="The seventeen form controls of CoForms, signatures, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/forms/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Fields and conditions">
+<meta property="og:description" content="The seventeen form controls of CoForms, signatures, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/forms/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/forms.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Fields and conditions","description":"The seventeen form controls of CoForms, signatures, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or…","url":"https://coforms.aesv.io/docs/forms/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Fields and conditions","item":"https://coforms.aesv.io/docs/forms/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="fields-and-conditions">Fields and conditions</h1>
+<p>Each step of a flow shows a form. The form is part of the flow definition, so it is versioned, diffable and the same whether it was built in the browser or in a file. The server runs every rule and every validation again each time somebody submits; it never trusts the client&#39;s view of the form.</p>
+<h2 id="controls"><a class="anchor" href="#controls">Controls</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Captures</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>text</code></td>
+<td>One line of text.</td>
+</tr>
+<tr>
+<td><code>long-text</code></td>
+<td>Several lines of text.</td>
+</tr>
+<tr>
+<td><code>number</code></td>
+<td>A number.</td>
+</tr>
+<tr>
+<td><code>money</code></td>
+<td>An amount, with the <code>currency</code> of the field as a code of ISO 4217, for example <code>USD</code> (<a href="../../docs/adr/0033-currency/">ADR 0033</a>).</td>
+</tr>
+<tr>
+<td><code>date</code></td>
+<td>A date.</td>
+</tr>
+<tr>
+<td><code>select</code></td>
+<td>One option from a list.</td>
+</tr>
+<tr>
+<td><code>multi-select</code></td>
+<td>Several options from a list.</td>
+</tr>
+<tr>
+<td><code>checkbox</code></td>
+<td>A checked state.</td>
+</tr>
+<tr>
+<td><code>radio</code></td>
+<td>One option, each shown.</td>
+</tr>
+<tr>
+<td><code>yes-no</code></td>
+<td>Yes or no.</td>
+</tr>
+<tr>
+<td><code>email</code></td>
+<td>An email address.</td>
+</tr>
+<tr>
+<td><code>phone</code></td>
+<td>A phone number.</td>
+</tr>
+<tr>
+<td><code>file</code></td>
+<td>A file, with its content (<a href="#files">Files</a>).</td>
+</tr>
+<tr>
+<td><code>user</code></td>
+<td>A person from the directory. A step can target the person chosen here (<code>field:&lt;key&gt;</code>).</td>
+</tr>
+<tr>
+<td><code>static</code></td>
+<td>Text the form shows and does not capture.</td>
+</tr>
+<tr>
+<td><code>repeating</code></td>
+<td>A section the author can repeat: a list of rows with the same fields. Its <code>currency</code> is that of the prices and values in the rows.</td>
+</tr>
+<tr>
+<td><code>signature</code></td>
+<td>A signature, typed or drawn, with who signed, when and what they signed (<a href="#signatures">Signatures</a>).</td>
+</tr>
+</tbody></table></div>
+<p>A value has a longest size: 2,000 characters on one line, 50,000 for <code>long-text</code>, and 200,000 for all the rows of a <code>repeating</code> section together. A longer one is refused when the person submits, with the field and the limit.</p>
+<p>Each field has a key, a label, optional help text, and whether it is required. Choice controls have an option list. A person with <code>flow.edit</code> can change labels, help text and options; adding or removing a field needs <code>flow.build</code>.</p>
+<h2 id="files"><a class="anchor" href="#files">Files</a></h2>
+<p>A <code>file</code> field takes one file: a PDF, an image, plain text or CSV, a Word, Excel, PowerPoint or OpenDocument file without macros, or a ZIP archive. Whoever may change the field uploads the file, and whoever reads the field opens it. A PDF or an image opens in the browser; the rest is a download.</p>
+<p>The value of the field is <code>{ &quot;id&quot;, &quot;name&quot;, &quot;size&quot;, &quot;type&quot;, &quot;sha256&quot; }</code>. A signature covers it, so a file that was exchanged after somebody signed shows as changed. A file that was chosen and never sent is removed after a day. An older request may hold only the name of a file.</p>
+<p>A holder of <code>org.redact</code> can remove the content for good, for example when somebody attached a passport. The name, the digest and the reason stay on the timeline. <a href="../../docs/adr/0031-files/">ADR 0031</a> says how files are stored.</p>
+<h2 id="options-from-another-system"><a class="anchor" href="#options-from-another-system">Options from another system</a></h2>
+<p>The options and the default of a field can also come from another system, such as the budget codes of the finance system. See <a href="../../docs/connectors/#fill-a-field">Connections</a>.</p>
+<h2 id="signatures"><a class="anchor" href="#signatures">Signatures</a></h2>
+<p>A person signs a <code>signature</code> field by typing their name or drawing with a finger, a pen or a mouse. The <code>statement</code> of the field says what they sign; without one the label does.</p>
+<div class="block"><pre tabindex="0"><code>{ <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;approval&quot;</span>, <span class="c-string">&quot;control&quot;</span>: <span class="c-string">&quot;signature&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Signature&quot;</span>, <span class="c-string">&quot;statement&quot;</span>: <span class="c-string">&quot;I approve this purchase&quot;</span>, <span class="c-string">&quot;required&quot;</span>: <span class="c-word">true</span> }</code></pre></div>
+<p>The signature is made when the person sends the step. The server, not the page, records the signed-in person, its own time, the statement, the outcome they chose, and a SHA-256 hash over the form version and every value the person could see at that moment. A client sends only the mark, <code>{ &quot;typed&quot;: &quot;Ingrid Soto&quot; }</code> or <code>{ &quot;drawn&quot;: [[x, y, x, y, ...]] }</code> with whole numbers in a box of 600 by 200, and any other key is refused.</p>
+<p>Each read checks the signature again. It is <strong>valid</strong>, or it says <strong>changed after signing</strong> and names the fields. After a return and a change, a required signature must be made again. So must one that another person made: a takeover or a reassignment never carries a signature over. Undoing the completion removes its signature. The signatures stand in the instance read under <code>signatures</code> and not under <code>values</code>, on the request page and in the PDF.</p>
+<p>What to know when you build a form:</p>
+<ul>
+<li>A field that the signer saw empty and that a later step fills in counts as a change. Show such a field on the later step only.</li>
+<li>A draft holds no signature, and a step that needs several decisions takes none.</li>
+<li>A rule or a skip condition cannot read a signature. Set <code>required</code> to demand one.</li>
+</ul>
+<p>A signature here is evidence with an audit trail: this account sent this mark over these values at this time. It is not a digital certificate, and CoForms makes no claim that it meets a law or a regulation such as 21 CFR Part 11, eIDAS or the ESIGN Act. On a demo server, where anyone acts as anyone, it proves nothing. <a href="../../docs/adr/0020-signature-control/">ADR 0020</a> has the exact record and hash.</p>
+<h2 id="sections"><a class="anchor" href="#sections">Sections</a></h2>
+<p>A section groups fields under a heading, and can be collapsed by default. A rule can show, hide, collapse, require, lock or skip a whole section.</p>
+<h2 id="visible-and-editable-per-step"><a class="anchor" href="#visible-and-editable-per-step">Visible and editable per step</a></h2>
+<p>Each step lists which fields it shows and which fields its holder may edit. A finance step can show the request read-only and add a budget code. The server does not send a field that a step does not show to that step&#39;s holder at all.</p>
+<h2 id="rules"><a class="anchor" href="#rules">Rules</a></h2>
+<p>A rule is one condition with one effect on the fields and sections it targets:</p>
+<div class="block"><pre tabindex="0"><code>{ <span class="c-string">&quot;when&quot;</span>: { <span class="c-string">&quot;&gt;&quot;</span>: [{ <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;total&quot;</span> }, <span class="c-number">400</span>] }, <span class="c-string">&quot;effect&quot;</span>: <span class="c-string">&quot;require&quot;</span>, <span class="c-string">&quot;targets&quot;</span>: [<span class="c-string">&quot;quote&quot;</span>] }</code></pre></div>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Effect</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>show</code>, <code>hide</code></td>
+<td>Presentation only. A hidden field keeps its value.</td>
+</tr>
+<tr>
+<td><code>collapse</code></td>
+<td>Collapses a section.</td>
+</tr>
+<tr>
+<td><code>require</code></td>
+<td>Makes the targets required.</td>
+</tr>
+<tr>
+<td><code>lock</code></td>
+<td>Makes the targets read-only.</td>
+</tr>
+<tr>
+<td><code>skip</code></td>
+<td>Drops the targets from the step&#39;s capture: absent from the view, not required, not recorded.</td>
+</tr>
+</tbody></table></div>
+<p>Rules apply in document order and a later rule wins per target. A condition reads the instance&#39;s values at the root, plus the reserved <code>context</code> root: <code>context.step</code> is the current step and <code>context.user</code> the acting principal, so a rule can depend on data, on the step and on the person.</p>
+<p>A step&#39;s <strong>skip when</strong> condition uses the same expression format and skips the whole step. The timeline then records the step as skipped with the condition, for example &quot;Not needed: Estimated total is at most 400.00&quot;.</p>
+<h2 id="one-expression-format"><a class="anchor" href="#one-expression-format">One expression format</a></h2>
+<p>Every condition is a JSON expression tree in the JSON Logic form. The builder writes it as a sentence (&quot;Skipped when Estimated total ≤ 400&quot;), and a developer writes it in the file. The two are the same tree, so a condition written in the builder round-trips through <code>coforms flow pull</code> and back. The engine evaluates a path read (<code>var</code>), the comparisons (<code>==</code>, <code>===</code>, <code>!=</code>, <code>!==</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>), membership (<code>in</code>), the logic operators (<code>and</code>, <code>or</code>, <code>not</code> or <code>!</code>, <code>if</code>, <code>!!</code>) and arithmetic (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>). An unknown operator or a path the data does not have is an error, never a silent false. The condition builder draws comparisons, all-of, any-of and not; a tree it cannot draw is shown as JSON and kept intact.</p>
+<p>When a condition does not fit in comparisons, write it as a <a href="../../docs/rules/">rule in TypeScript</a>.</p>
+<h2 id="validation"><a class="anchor" href="#validation">Validation</a></h2>
+<p>The server validates each submit against the published version the request runs on: required fields, control types, option lists, and every rule. A refusal names the field and the reason, and the page shows it on the field.</p>
+<h2 id="printing"><a class="anchor" href="#printing">Printing</a></h2>
+<p><strong>Print</strong> on a request (<code>/api/v1/instances/&lt;id&gt;/pdf</code>) shows it as the current step does, with the same visibility rules as the page: the subject, the status and the facts, the answers in their sections, rows as a table with their total, the approvals with person, outcome and date, the signatures and the comments that everybody in the request can read. A signature stands with the person, the time, the statement, the start of the hash and the result of the check. Each page names the request, and the foot says who printed it and when, in the time zone of the organization. A name prints in Latin, Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Chinese, Japanese and Korean script.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/builder/"><span>Before</span> Build a form</a><a rel="next" href="../../docs/routing/"><span>Next</span> Who a step goes to</a></nav>
+<footer class="foot">
+<p><a href="../../docs/forms.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/forms.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/" aria-current="page">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#controls">Controls</a></li><li><a href="#files">Files</a></li><li><a href="#options-from-another-system">Options from another system</a></li><li><a href="#signatures">Signatures</a></li><li><a href="#sections">Sections</a></li><li><a href="#visible-and-editable-per-step">Visible and editable per step</a></li><li><a href="#rules">Rules</a></li><li><a href="#one-expression-format">One expression format</a></li><li><a href="#validation">Validation</a></li><li><a href="#printing">Printing</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

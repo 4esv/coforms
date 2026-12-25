@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Act on work · CoForms</title>
+<meta name="description" content="What a person does with a CoForms request: submit a form, decide, comment, return it, take over, hand on, withdraw, cancel and undo. Every action is…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/acting/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Act on work">
+<meta property="og:description" content="What a person does with a CoForms request: submit a form, decide, comment, return it, take over, hand on, withdraw, cancel and undo. Every action is…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/acting/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/acting.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Act on work","description":"What a person does with a CoForms request: submit a form, decide, comment, return it, take over, hand on, withdraw, cancel and undo. Every action is…","url":"https://coforms.aesv.io/docs/acting/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Act on work","item":"https://coforms.aesv.io/docs/acting/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="act-on-work">Act on work</h1>
+<p>Every action on a request names the person who took it and the time, and stands in the history of the request. Most can be undone for a time that the form sets.</p>
+<p>To do all of this once as other people, <a href="../../docs/try/">try the demo</a>.</p>
+<h2 id="find-your-work"><a class="anchor" href="#find-your-work">Find your work</a></h2>
+<picture>
+  <source srcset="../../assets/inbox-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/inbox-light.webp" alt="The inbox on a desktop: the requests that wait for a decision by due date, and beside them the chosen request with its answers and the decision at the bottom." width="1440" height="900">
+</picture><p>The <strong>Inbox</strong> has four lists, each with its count:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>List</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Assigned to me</td>
+<td>Everything that waits for you: what you claimed, and what you may claim because the step goes to you or to your team.</td>
+</tr>
+<tr>
+<td>Unclaimed</td>
+<td>The part of it that went to several people and that nobody has claimed.</td>
+</tr>
+<tr>
+<td>Returned to me</td>
+<td>Your requests that somebody returned for changes.</td>
+</tr>
+<tr>
+<td>Waiting on others</td>
+<td>What you submitted and who has it now.</td>
+</tr>
+</tbody></table></div>
+<p>The requests stand by due date, the overdue ones first. The chosen one opens beside the list, and after a decision the next one follows. <code>j</code> and <code>k</code> move, <code>a</code> approves, <code>r</code> returns for changes and <code>x</code> rejects.</p>
+<p><strong>Requests</strong> lists everything you may read, also what is done. See <a href="../../docs/board/">Lists and reports</a>.</p>
+<h2 id="submit-a-request"><a class="anchor" href="#submit-a-request">Submit a request</a></h2>
+<picture>
+  <source srcset="../../assets/new-request-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/new-request-light.webp" alt="A new travel request on a desktop: the form in sections, what happens next beside it, and how many required answers are left." width="1440" height="900">
+</picture><p>Press <strong>New request</strong> and choose a form. The page shows the steps that follow and who gets them. Each answer is saved on your device at once and then on the server, and only you can read it until you submit. <strong>Review and submit</strong> shows every answer, what is still missing and who gets it next.</p>
+<p>You find what you began under <strong>Drafts</strong>, on every device where you sign in. If you may not start a form, the page says so and names who can let you.</p>
+<h2 id="decide"><a class="anchor" href="#decide">Decide</a></h2>
+<picture>
+  <source srcset="../../assets/request-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/request-light.webp" alt="A purchase on a desktop: the answers with a table of line items and their total, and beside them each step with who approved it, who it waits for and that it is a day overdue." width="1440" height="900">
+</picture><p>Open the request. The answers stand in the middle, and <strong>Overview</strong>, <strong>Comments</strong>, <strong>Activity</strong> and <strong>Files</strong> beside them. If it waits for you, the decision stays at the bottom, also on a phone. Fill in what your step asks for, add a comment if you want one, and press a button. One press claims the task and records your decision. The page then says where the request went, offers <strong>Undo</strong>, and names the next one that waits for you.</p>
+<p>Some outcomes need a comment. Some lead elsewhere than to the next step: a rejection can end the request, and its page then says who rejected it, on which step and why. See <a href="../../docs/routing/#where-an-outcome-leads">Where an outcome leads</a>.</p>
+<p>If you want the task now and will decide later, press <strong>Claim</strong>. The others then see that you have it.</p>
+<p>Some steps ask several people. Nobody claims them, and each person decides once. See <a href="../../docs/group-decisions/">Group decisions</a>.</p>
+<h2 id="sign"><a class="anchor" href="#sign">Sign</a></h2>
+<p>A step can ask for your signature. Draw it with a finger or type your name. It is recorded when you press the button of the step, with your account, the time and what you signed. See <a href="../../docs/forms/#signatures">Signatures</a>.</p>
+<h2 id="talk-about-it"><a class="anchor" href="#talk-about-it">Talk about it</a></h2>
+<p><strong>Comments</strong> holds the conversation. Whoever may read the request can read it and write in it, also after the end. A comment changes nothing about the task, so a decision somebody is making stays valid.</p>
+<ul>
+<li><strong>About an answer.</strong> The bubble next to an answer starts a comment about it.</li>
+<li><strong>To a person.</strong> Type <code>@</code> and choose somebody. The list offers only people who may read the comment, and the person you name is told.</li>
+<li><strong>Only for the people who handle it.</strong> Somebody who acts on the request, or an owner of the form, can keep a comment to those people. The requester does not see it anywhere, and the PDF does not hold it.</li>
+<li><strong>A mistake.</strong> You can correct your own comment for 15 minutes. The first text stays readable. Nobody can delete a comment.</li>
+</ul>
+<p>While a request is back with its requester, only that person reads and writes there. The others read it when it is submitted again.</p>
+<h2 id="return-for-changes"><a class="anchor" href="#return-for-changes">Return for changes</a></h2>
+<p><strong>Return for changes</strong> asks for a comment and the step to return to. When it goes back to the request form, the requester finds it under <strong>Returned to me</strong> with the comment, corrects it and submits it again. Until then only that person can read it. The history keeps both rounds.</p>
+<h2 id="hand-on-or-take-over"><a class="anchor" href="#hand-on-or-take-over">Hand on, or take over</a></h2>
+<ul>
+<li><strong>Release task</strong> gives back a task that you claimed.</li>
+<li><strong>Reassign</strong> is for an owner of the form, a person who holds <code>task.reassign</code>. It needs a reason. It is also the way out for a request <a href="../../docs/routing/#no-assignee">without an assignee</a>.</li>
+<li><strong>Take over</strong> is for a colleague who may act on the same step. The step says when: always, after the holder has been idle for a time, or never. It needs a reason, and the holder gets an email.</li>
+</ul>
+<p><strong>Send reminder</strong> tells the people that a request waits for. The requester and an owner of the form may, once in four hours for each step.</p>
+<p>These are in the menu at the top of the request.</p>
+<h2 id="withdraw-or-cancel"><a class="anchor" href="#withdraw-or-cancel">Withdraw or cancel</a></h2>
+<p>The requester can <strong>withdraw</strong> a request. A person who holds <code>instance.cancel</code> on the form can <strong>cancel</strong> it. A cancellation needs a reason, and a withdrawal can have one. Both end the request and stop its reminders. If somebody held the task, that person gets an email.</p>
+<h2 id="undo"><a class="anchor" href="#undo">Undo</a></h2>
+<p>You can undo the latest action on a request while the undo time of the form runs, unless the final step is done. <strong>Undo</strong> stands beside the message after you act, and later in <strong>Activity</strong>. It adds an event and deletes nothing, so the history shows both. An email that went out stays out.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Who may undo it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>claim, release, decision, return, reassign</td>
+<td>the person who did it, or a flow owner</td>
+</tr>
+<tr>
+<td>takeover</td>
+<td>the same, and the person it took the task from</td>
+</tr>
+<tr>
+<td>withdraw, cancel</td>
+<td>the person who did it</td>
+</tr>
+</tbody></table></div>
+<p>Access that you gave is not undone this way. Remove it on the Permissions tab of the form, or under Roles and access.</p>
+<h2 id="read-what-happened"><a class="anchor" href="#read-what-happened">Read what happened</a></h2>
+<p><strong>Activity</strong> on a request has the timeline, the audit log with every event in order, and each email as queued, sent or failed, with <strong>Send again</strong> for those who may. The audit log can include the changes to the form itself.</p>
+<p><strong>Audit log</strong> in the navigation shows the same for the whole organization, to an administrator: who did what, on what and when, with filters and a CSV file.</p>
+<h2 id="what-an-email-says"><a class="anchor" href="#what-an-email-says">What an email says</a></h2>
+<p>The subject line says what is needed, the number and the subject of the request, and the day it is due: &quot;Approval needed: REQ-1323 Records Specialist, due Jan 2&quot;. The email then says who asks or who acted, quotes what that person wrote, gives the facts, and has one button and the same address as text. At the end it says why you get it and links to your preferences, where you choose which kinds you want. Every time is in the time zone of the organization.</p>
+<p>An email holds two things from the form. One is the subject of the request, as you see it in the product. The other is the answers that the form names in <a href="../../docs/flow-files/"><code>emailFields</code></a>, such as a total, and only the ones that your steps show you. All other answers stay in the product. An administrator sees every kind of email with a preview under <strong>Email</strong>, <strong>Templates</strong>. The templates read these variables:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>form</code>, <code>number</code>, <code>subject</code></td>
+<td>The title of the form, the number of the request, and what it is about.</td>
+</tr>
+<tr>
+<td><code>starter</code></td>
+<td>Who submitted it.</td>
+</tr>
+<tr>
+<td><code>step</code></td>
+<td>The step that the message is about.</td>
+</tr>
+<tr>
+<td><code>actor</code></td>
+<td>Who returned it, took it over, closed it or undid it.</td>
+</tr>
+<tr>
+<td><code>comment</code>, <code>reason</code></td>
+<td>What that person wrote.</td>
+</tr>
+<tr>
+<td><code>due</code></td>
+<td>When the step is due, in the time zone of the organization.</td>
+</tr>
+<tr>
+<td><code>answers</code></td>
+<td>What the step may answer, such as Approve or Return for changes.</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td>The answers that the form names in <code>emailFields</code>.</td>
+</tr>
+<tr>
+<td><code>result</code>, <code>outcome</code></td>
+<td>How the request ended, and what the last person chose.</td>
+</tr>
+<tr>
+<td><code>undone</code></td>
+<td>The action that somebody undid.</td>
+</tr>
+<tr>
+<td><code>link</code></td>
+<td>The page of the request.</td>
+</tr>
+</tbody></table></div>
+<h2 id="choose-what-reaches-you"><a class="anchor" href="#choose-what-reaches-you">Choose what reaches you</a></h2>
+<p>The bell counts what is new. <strong>Preferences</strong>, <strong>Notifications</strong> says for each kind whether it shows in CoForms, comes by email, or both.</p>
+<h2 id="from-a-terminal"><a class="anchor" href="#from-a-terminal">From a terminal</a></h2>
+<p><code>coforms task</code> and <code>coforms instance</code> do the same. See the <a href="../../docs/cli/#tasks">CLI</a>.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/limits/"><span>Before</span> What it does not do</a><a rel="next" href="../../docs/board/"><span>Next</span> Lists and reports</a></nav>
+<footer class="foot">
+<p><a href="../../docs/acting.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/acting.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/" aria-current="page">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-your-work">Find your work</a></li><li><a href="#submit-a-request">Submit a request</a></li><li><a href="#decide">Decide</a></li><li><a href="#sign">Sign</a></li><li><a href="#talk-about-it">Talk about it</a></li><li><a href="#return-for-changes">Return for changes</a></li><li><a href="#hand-on-or-take-over">Hand on, or take over</a></li><li><a href="#withdraw-or-cancel">Withdraw or cancel</a></li><li><a href="#undo">Undo</a></li><li><a href="#read-what-happened">Read what happened</a></li><li><a href="#what-an-email-says">What an email says</a></li><li><a href="#choose-what-reaches-you">Choose what reaches you</a></li><li><a href="#from-a-terminal">From a terminal</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

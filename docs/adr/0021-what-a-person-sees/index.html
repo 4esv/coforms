@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0021: A person sees the fields of their own steps · CoForms</title>
+<meta name="description" content="The read of a submission left out the fields that its open step does not show. The other reads did not. Whoever might read a submission got every value and…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0021-what-a-person-sees/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0021: A person sees the fields of their own steps">
+<meta property="og:description" content="The read of a submission left out the fields that its open step does not show. The other reads did not. Whoever might read a submission got every value and…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0021-what-a-person-sees/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0021-what-a-person-sees.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0021: A person sees the fields of their own steps","description":"The read of a submission left out the fields that its open step does not show. The other reads did not. Whoever might read a submission got every value and…","url":"https://coforms.aesv.io/docs/adr/0021-what-a-person-sees/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0021: A person sees the fields of their own steps","item":"https://coforms.aesv.io/docs/adr/0021-what-a-person-sees/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0021-a-person-sees-the-fields-of-their-own-steps">0021: A person sees the fields of their own steps</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>VT-3, VT-4, VT-5, VT-8, VT-9, FM-3, FM-8, OU-1, I4, I6, I8, ADR 0014, ADR 0019</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>The read of a submission left out the fields that its open step does not show. The other reads did not. Whoever might read a submission got every value and every comment from the log, printed the form of any step, and read the comment of a send back in the timeline although the notes of the read withheld it. The open step also decided what everybody saw, so a starter read the answers of the approver whose turn it was.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><code>visibleSteps</code> (<code>engine/visibility.ts</code>) answers which steps of a submission a person has. A field is visible to a person when one of those steps shows it, after its rules.</p>
+<ul>
+<li>The starter has the request form.</li>
+<li>A person has each step that they were an assignee, a holder or a decider of.</li>
+<li>A holder of <code>instance.read</code> on the flow has every step, and reads every field.</li>
+<li>A draft is its starter&#39;s alone (ADR 0014).</li>
+</ul>
+<p>Every way out asks it:</p>
+<ul>
+<li><strong>The read of a submission</strong> shows the open step to the people who have it, and to anybody else the last step that was theirs. The starter keeps reading what they sent.</li>
+<li><strong>The PDF</strong> prints a step that the person has, and refuses another one with 403.</li>
+<li><strong>Signatures</strong> show with their field, and a reader who does not have every covered field gets no hash (ADR 0020).</li>
+<li><strong>The CSV file</strong> has an empty cell for a field that the reader does not see.</li>
+<li><strong>The log, the timeline, the change feed and the state</strong> pass <code>readableEvents</code> (<code>engine/readable.ts</code>). It takes values, signatures, comments and side effects out of the answer. The log itself stays as it is (I4).</li>
+<li><strong>A comment about a field</strong> that a person does not see is absent for them, with its thread, also in the counts and on the realtime channel. It cannot name such a person, and nobody can write one about a field that they do not see.</li>
+</ul>
+<p>The comment of a send back or a decision is a part of the decision, and not an answer of a step. Everyone who reads the submission reads it, in every way out: the read, the timeline, the log, the notifications and the PDF. &quot;Approved with conditions&quot; binds the starter and the next people, so it never shows without its conditions. The dialog of a decision says who will read the words before they are sent.</p>
+<p>A form may keep them for one step with <code>commentReaders: &quot;deciders&quot;</code>. Then the comment follows the notes: its author, the holders of an outcome scope of its step, and for the request form the starter. No email carries it to anybody else. The comment of the decision that ended the submission is for everyone who reads it also then, because it says why it ended.</p>
+<p>A comment of the conversation keeps its own rule (ADR 0019): one for the people who decide stays with them.</p>
+<p><code>org.grants</code> alone gives the whole log and not what people wrote in it: an administrator sees that each event happened, and its values only as far as they may read the submission. What a starter typed into a draft and did not send stays theirs for every reader.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Keep the comment of a decision with the people of its step, always.</strong> This was the first decision here. Rejected after use: the starter read &quot;Approved with conditions&quot; and could not find the conditions, and the person who placed the order did not know them either. People write a comment to a decision so that the others follow it, and a step where they do not can say so.</li>
+<li><strong>Hide by the open step alone, everywhere.</strong> Rejected. The answer would change with each step, so a person could wait for the step that shows more.</li>
+<li><strong>A list of readers on each field.</strong> Rejected. The steps already say who works with which field (FM-3), and a second list would disagree with them.</li>
+<li><strong>Refuse the log and the timeline to everybody but the flow owner.</strong> Rejected. The starter follows their request there (VT-5).</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>A flow published before this decision shows the comments of its decisions to every reader of the submission from now on, also old ones. A step that must keep them needs <code>commentReaders</code>; a new version applies to new submissions.</li>
+<li>A flow author who wants the starter to see an answer of a later step puts the reader on that step or says it in a comment. The request form can also hold the field without <code>editable</code>.</li>
+<li>Who has a task, the outcomes and the reasons of a takeover, a reassignment and a close stay visible to every reader of the submission.</li>
+<li>A rule can still tell a person something about a hidden field, when it shows or hides a field of theirs because of it. That is the author&#39;s choice (FM-2).</li>
+<li>A new event type that holds an answer or a comment under a new name needs a line in <code>readable.ts</code>. The property test in <code>server/demo/privacy.test.ts</code> reads every submission of the demo organization by every way for every person, and fails when a way says more.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0021-what-a-person-sees.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0021-what-a-person-sees.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox and notifications · CoForms</title>
+<meta name="description" content="The CoForms API for inbox and notifications. What waits for the caller, what they were told, and how they want to hear of it.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/reference/inbox/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Inbox and notifications">
+<meta property="og:description" content="The CoForms API for inbox and notifications. What waits for the caller, what they were told, and how they want to hear of it.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/reference/inbox/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/reference/inbox.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Inbox and notifications","description":"The CoForms API for inbox and notifications. What waits for the caller, what they were told, and how they want to hear of it.","url":"https://coforms.aesv.io/docs/reference/inbox/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Inbox and notifications","item":"https://coforms.aesv.io/docs/reference/inbox/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1>Inbox and notifications</h1>
+<p class="lede">What waits for the caller, what they were told, and how they want to hear of it.</p>
+<section class="operation" aria-labelledby="readInbox">
+<h2 id="readInbox">Read the inbox</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>inbox</code></p>
+<p>The tasks of one tab of the inbox: the tasks that the principal holds, the tasks that it may claim, or the instances that it started. An item shows one step of one instance with its state, its holder, its due time and the last activity on it, so the reader sees whether nobody has opened the task yet, who holds it, and how long it sits there. The engine authorizes every item: a task appears only when the principal is a target of its step, its holder, or the starter.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>tab</code> <span class="type">&quot;my&quot; | &quot;available&quot; | &quot;started&quot;</span> <span class="where">query</span></dt><dd>The tab to read: <code>my</code> (the tasks the principal holds), <code>available</code> (the tasks it may claim) or <code>started</code> (the instances it started).</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/inbox"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The tasks of the tab, in the engine's order.<details><summary>What it holds</summary><p>A list of <code>InboxItem</code>.</p><dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the instance that the task belongs to.</dd></div>
+<div><dt><code>number</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The number that people say for the request, such as <code>REQ-1042</code>.</dd></div>
+<div><dt><code>subject</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the request is about, for this reader: the <code>title</code> template of the form, else the title of the form and the first text answer. An answer that the reader may not see is left out.</dd></div>
+<div><dt><code>flowSlug</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The slug of the flow that the instance runs.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The key of the step that the task sits on.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;draft&quot; | &quot;unopened&quot; | &quot;opened&quot; | &quot;completed&quot; | &quot;skipped&quot; | &quot;sent-back&quot;</span> <span class="must">required</span></dt><dd>The state of the step for this instance: a draft the starter has not submitted, not opened yet, opened and in progress, completed, skipped by a condition, or sent back for revision.</dd></div>
+<div><dt><code>holder</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>dueAt</code> <span class="type">number</span></dt><dd>Milliseconds since the epoch, from the injected clock: the due time of the step, which the reminders and the escalation count from. It is absent when the step sets no deadline.</dd></div>
+<div><dt><code>lastActivityAt</code> <span class="type">number</span></dt><dd>Milliseconds since the epoch, from the injected clock: the time of the newest event on this instance, so a task that is opened shows how long it sits with its holder.</dd></div>
+<div><dt><code>required</code> <span class="type">integer</span></dt><dd>How many approvals a group step needs; absent on any other step.</dd></div>
+<div><dt><code>approvals</code> <span class="type">integer</span></dt><dd>How many approvals a group step has; absent on any other step.</dd></div>
+<div><dt><code>comments</code> <span class="type">integer</span></dt><dd>How many comments the reader may read, the ones that the request itself shows them. Absent when there are none.</dd></div>
+<div><dt><code>newComments</code> <span class="type">integer</span></dt><dd>How many comments of others the reader has not seen, when the reader takes part in the submission. Absent when there are none.</dd></div>
+<div><dt><code>names</code> <span class="type">object</span></dt><dd>The display names of the principals the item names, keyed by principal id.</dd></div></dl></details></li></ul>
+</section>
+<section class="operation" aria-labelledby="listNotifications">
+<h2 id="listNotifications">Read what the caller was told</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>notifications</code></p>
+<p>The notifications of the caller, newest first. They are a read of the log: the messages that the events carry for this person, and the answers to their own requests. A notification about a request that the caller may no longer read is absent, and so is a kind that they turned off in the product.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>unread</code> <span class="type">string</span> <span class="where">query</span></dt><dd><code>1</code> keeps the unread ones.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="where">query</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before this one.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The notifications of one page, 1 to 100. The ones of a single event stay together, so a page can hold a few more.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/notifications"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> One page, with the unread count over every page.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">Notification[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>Stable; the id of the message when the event sent one.</dd></div>
+<div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of the event on the log.</dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<div><dt><code>read</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>request</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A request, as something else names it.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The key of the step that it is about.</dd></div>
+<div><dt><code>actor</code> <span class="type">object</span></dt><dd>Who caused it; absent for a timer.</dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
+<div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>result</code> <span class="type">string</span></dt><dd>The result, when the outcome ended the request.</dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd>The words of the person who caused it, such as a comment or a reason.</dd></div></dl></details></dd></div>
+<div><dt><code>unread</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The unread notifications over every page and every kind.</dd></div>
+<div><dt><code>nextBefore</code> <span class="type">integer</span></dt><dd>The <code>before</code> of the next page; absent on the last.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The kind, the position or the limit is not one the list knows.</li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="countNotifications">
+<h2 id="countNotifications">Count the unread notifications of the caller</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>notifications/<wbr>count</code></p>
+<p></p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/notifications/count"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The unread count.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>unread</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="markNotificationsRead">
+<h2 id="markNotificationsRead">Mark notifications as read</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>notifications/<wbr>read</code></p>
+<p>Mark some notifications by <code>ids</code>, or everything up to a position of the log with <code>through</code>. A mark never moves back and never runs ahead of the log. It is a personal mark, not an event: it changes nothing for anybody else. The open pages of the caller hear of it.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>ids</code> <span class="type">string[]</span></dt><dd></dd></div>
+<div><dt><code>through</code> <span class="type">integer</span></dt><dd></dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The unread count that is left.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>unread</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The body names neither ids nor a position.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readPreferences">
+<h2 id="readPreferences">Read how the caller wants to hear of each kind</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>preferences</code></p>
+<p></p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/me/preferences"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The choices of the caller, over the default of both ways.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreference[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<div><dt><code>inApp</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>email</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>emailAvailable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the product sends an email of this kind at all.</dd></div>
+<div><dt><code>required</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether this kind always shows in the product.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="writePreferences">
+<h2 id="writePreferences">Change how the caller wants to hear of some kinds</h2>
+<p class="call"><span class="method m-put">PUT</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>preferences</code></p>
+<p>The kinds that the body leaves out stay as they are. The change is an attributed <code>config.setting.changed@1</code> on the log, and the worker sends no email that the person turned off: the message gets the status <code>suppressed</code>.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreferenceChange[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<div><dt><code>inApp</code> <span class="type">boolean</span></dt><dd></dd></div>
+<div><dt><code>email</code> <span class="type">boolean</span></dt><dd></dd></div></dl></details></dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The choices after the change.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreference[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<div><dt><code>inApp</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>email</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>emailAvailable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the product sends an email of this kind at all.</dd></div>
+<div><dt><code>required</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether this kind always shows in the product.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">400</code> A kind is unknown, has no email, or always shows in the product.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listInboxRequests">
+<h2 id="listInboxRequests">The inbox as rows of the request list</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>inbox/<wbr>requests</code></p>
+<p>One page of one tab, each row a <code>Submission</code> with what the caller may do with it, and the count of every tab. The filters, the order and the pages are those of <code>listInstances</code>; the nearest due time comes first. The counts are of the rows that match the filters.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>tab</code> <span class="type">&quot;assigned&quot; | &quot;available&quot; | &quot;returned&quot; | &quot;started&quot;</span> <span class="where">query</span></dt><dd><code>assigned</code>: everything that waits for the caller, as <code>listInstances</code> answers for <code>assignee=me</code>: a task they hold or may claim, a group step that waits for their decision, or a request of theirs that came back. <code>available</code>: the part that nobody has claimed. <code>returned</code>: the part that came back. <code>started</code>: their own open requests and drafts.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions of this flow, by slug.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that wait at this step, by its key.</dd></div>
+<div><dt><code>state</code> <span class="type">string</span> <span class="where">query</span></dt><dd>One kind, or several with commas between them: <code>waiting</code> (a step is open, claimed or not), <code>unclaimed</code> (a step is open and nobody holds it), <code>overdue</code> (the open step is past its due time), <code>unroutable</code> (the open step resolved to nobody), <code>done</code>, <code>withdrawn</code>, <code>cancelled</code>, or <code>draft</code> (the caller's own drafts). Absent means every submission that is not a draft.</dd></div>
+<div><dt><code>holder</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions whose open step this principal holds; <code>me</code> is the caller.</dd></div>
+<div><dt><code>starter</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that this principal started; <code>me</code> is the caller.</dd></div>
+<div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text to find in the subject, the starter's name, the number or the id.</dd></div>
+<div><dt><code>sort</code> <span class="type">string</span> <span class="where">query</span></dt><dd><code>age</code> puts the submission that waited longest at its open step first, then the finished ones, newest first. <code>submitted</code> puts the newest submission first. <code>due</code> puts the nearest due time first. The other columns are <code>number</code>, <code>subject</code>, <code>form</code>, <code>requester</code>, <code>state</code>, <code>step</code>, <code>assignee</code> and <code>updated</code>, and <code>field:&lt;key&gt;</code> sorts by an answer and needs <code>flow</code>. A row without a value comes last.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The rows of one page, 1 to 200.</dd></div>
+<div><dt><code>cursor</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The <code>nextCursor</code> of the page before this one, with the same sort and order.</dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span> <span class="where">query</span></dt><dd><code>asc</code> or <code>desc</code>. Absent means the longest wait first for <code>age</code>, the newest first for <code>number</code>, <code>submitted</code> and <code>updated</code>, and <code>asc</code> for the rest.</dd></div>
+<div><dt><code>assignee</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions whose open step waits for this principal, because they hold it or may take it; <code>me</code> is the caller, and <code>unassigned</code> keeps the ones that nobody holds.</dd></div>
+<div><dt><code>dueFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first due time, as a day in UTC (YYYY-MM-DD) or in milliseconds.</dd></div>
+<div><dt><code>dueTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last due time; a day counts to its end.</dd></div>
+<div><dt><code>updatedFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first time of the newest event of a submission.</dd></div>
+<div><dt><code>updatedTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last time of the newest event of a submission.</dd></div>
+<div><dt><code>fields</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The keys of at most 20 form fields, with commas between them, that each row shows in <code>fields</code>; they need <code>flow</code>.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/inbox/requests"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> One page of the tab<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">InboxRequest[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>number</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The number that people say, such as <code>REQ-1042</code>: one sequence for the installation, given when the request is started and never given again.</dd></div>
+<div><dt><code>subject</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the request is about, for this reader: the <code>title</code> template of the form, else the title of the form and the first text answer. An answer that the reader may not see is left out.</dd></div>
+<div><dt><code>flowSlug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flowTitle</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>version</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The published version that the submission runs on.</dd></div>
+<div><dt><code>starter</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;draft&quot; | &quot;waiting&quot; | &quot;in-progress&quot; | &quot;done&quot; | &quot;withdrawn&quot; | &quot;cancelled&quot;</span> <span class="must">required</span></dt><dd>The state of the status line; <code>waiting</code> means nobody has opened the step.</dd></div>
+<div><dt><code>result</code> <span class="type">string</span></dt><dd>The result of the outcome that ended it, for example <code>rejected</code>; absent otherwise.</dd></div>
+<div><dt><code>currentStep</code> <span class="type">string</span></dt><dd>The key of the open step, or of the step that a close ended. Absent when done.</dd></div>
+<div><dt><code>stepIndex</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of that step among the <code>stepCount</code> steps, from 1. When done, the step whose outcome ended it, or the last one.</dd></div>
+<div><dt><code>stepCount</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many steps it takes, as it stands (<code>totalSteps</code> of <code>Status</code>).</dd></div>
+<div><dt><code>steps</code> <span class="type">SubmissionStep[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>holder</code> <span class="type">object</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>assignees</code> <span class="type">PersonRef[]</span> <span class="must">required</span></dt><dd>The people who may act on the open step, at most eight.</dd></div>
+<div><dt><code>assigneeCount</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many people may act on the open step.</dd></div>
+<div><dt><code>unroutable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the open step resolved to nobody.</dd></div>
+<div><dt><code>submittedAt</code> <span class="type">integer</span></dt><dd>When the starter first submitted it.</dd></div>
+<div><dt><code>stepSince</code> <span class="type">integer</span></dt><dd>When it entered the open step.</dd></div>
+<div><dt><code>dueAt</code> <span class="type">integer</span></dt><dd>The due time of the open step; absent when the step sets no deadline.</dd></div>
+<div><dt><code>overdue</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>doneAt</code> <span class="type">integer</span></dt><dd>When it finished, or was withdrawn or cancelled.</dd></div>
+<div><dt><code>updatedAt</code> <span class="type">integer</span></dt><dd>The time of its newest event.</dd></div>
+<div><dt><code>fields</code> <span class="type">object</span></dt><dd>The answers that the <code>fields</code> parameter names, by key. An answer that the reader may not see is absent. A person is a <code>PersonRef</code>.</dd></div>
+<div><dt><code>revisions</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many times a step sent it back.</dd></div>
+<div><dt><code>comments</code> <span class="type">integer</span></dt><dd>How many comments the reader may read, the ones that the request itself shows them. Absent when there are none.</dd></div>
+<div><dt><code>newComments</code> <span class="type">integer</span></dt><dd>How many comments of others the reader has not seen, when the reader takes part in the submission. Absent when there are none.</dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What a person reads for the open step.</dd></div>
+<div><dt><code>outcomeLabels</code> <span class="type">object</span></dt><dd>What a person reads for its outcomes, by outcome.</dd></div>
+<div><dt><code>allowedOutcomes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The outcomes of the open step that the caller may choose.</dd></div>
+<div><dt><code>canClaim</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether a claim comes first, and the caller may make it.</dd></div>
+<div><dt><code>needsAnswers</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the step requires an answer or a signature that is not there yet, so that the decision needs the form.</dd></div></dl></details></dd></div>
+<div><dt><code>total</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The rows of this tab, over all pages.</dd></div>
+<div><dt><code>counts</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The rows of each tab of the inbox.<details><summary>It has</summary><dl class="fields"><div><dt><code>assigned</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>available</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>returned</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>started</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position on the log that the read reflects; <code>applyBulk</code> takes it.</dd></div>
+<div><dt><code>nextCursor</code> <span class="type">string</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The tab or a filter is not one that the inbox knows.</li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section></article>
+<footer class="foot">
+<p><a href="../../../docs/reference/inbox.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+<li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
+<li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
+<li class="deep"><a href="../../../docs/reference/inbox/" aria-current="page">Inbox and notifications</a></li>
+<li class="deep"><a href="../../../docs/reference/forms/">Forms</a></li>
+<li class="deep"><a href="../../../docs/reference/reports/">Reports and exports</a></li>
+<li class="deep"><a href="../../../docs/reference/administration/">People, access and audit</a></li>
+<li class="deep"><a href="../../../docs/reference/connections/">Connections</a></li>
+<li class="deep"><a href="../../../docs/reference/sign-in/">Sign-in and session</a></li>
+<li class="deep"><a href="../../../docs/reference/realtime/">Realtime</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#readInbox">Read the inbox</a></li><li><a href="#listNotifications">Read what the caller was told</a></li><li><a href="#countNotifications">Count the unread notifications of the caller</a></li><li><a href="#markNotificationsRead">Mark notifications as read</a></li><li><a href="#readPreferences">Read how the caller wants to hear of each kind</a></li><li><a href="#writePreferences">Change how the caller wants to hear of some kinds</a></li><li><a href="#listInboxRequests">The inbox as rows of the request list</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

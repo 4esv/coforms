@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment · CoForms</title>
+<meta name="description" content="Deploy CoForms with Docker Compose or on bare metal with systemd: the one container image, the configuration file with environment overrides, the COFORMS_*…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/deployment/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Deployment">
+<meta property="og:description" content="Deploy CoForms with Docker Compose or on bare metal with systemd: the one container image, the configuration file with environment overrides, the COFORMS_*…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/deployment/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/deployment.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Deployment","description":"Deploy CoForms with Docker Compose or on bare metal with systemd: the one container image, the configuration file with environment overrides, the COFORMS_*…","url":"https://coforms.aesv.io/docs/deployment/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Deployment","item":"https://coforms.aesv.io/docs/deployment/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="deployment">Deployment</h1>
+<p>CoForms is one executable in one container image, with a Compose file and two systemd units. It needs PostgreSQL for the store and the job queue, Keycloak for sign-in and an SMTP server for email.</p>
+<p>This page describes <code>main</code>. The last release, <a href="https://github.com/4esv/coforms/releases/tag/v0.1.0" rel="noopener">0.1.0</a>, is older: read <a href="https://github.com/4esv/coforms/blob/v0.1.0/docs/deployment.md" rel="noopener">its own copy of this page</a> if you deploy it.</p>
+<h2 id="the-pieces"><a class="anchor" href="#the-pieces">The pieces</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms serve</code></td>
+<td>The engine and the interface on one port. The interface at the root, the API under <code>/api/v1</code>, <code>/healthz</code> for liveness and <code>/readyz</code> for readiness.</td>
+</tr>
+<tr>
+<td><code>coforms worker</code></td>
+<td>Delivers the outbox through SMTP with retries and backoff, makes the connector calls of completed steps, fires the due timers, and runs the scheduled directory sync. Reads the same store as the server and decides nothing on its own.</td>
+</tr>
+<tr>
+<td>PostgreSQL 16 or 17</td>
+<td>The one store: the append-only log, the projections, the outbox, the timers, the sessions.</td>
+</tr>
+<tr>
+<td>Keycloak 26</td>
+<td>The identity broker. The built-in user store is the default; federation with Active Directory or Entra ID is configured in Keycloak per installation.</td>
+</tr>
+<tr>
+<td>SMTP</td>
+<td>Any server. Without one the worker logs each queued side effect once and sends nothing.</td>
+</tr>
+</tbody></table></div>
+<p>The service runs as an unprivileged user, logs to stderr, drains on SIGTERM and refuses to start on an invalid configuration.</p>
+<h2 id="docker-compose"><a class="anchor" href="#docker-compose">Docker Compose</a></h2>
+<p><code>deploy/compose.yaml</code> runs the stack: <code>postgres</code>, <code>keycloak</code>, <code>mailpit</code> (a real SMTP sink for development), <code>server</code> and <code>worker</code>. The service names and the variables below are a public surface and do not change without a changelog entry.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">docker</span> build -f deploy/Dockerfile -t coforms:local .
+<span class="c-word">docker</span> compose -f deploy/compose.yaml up -d --wait
+<span class="c-word">docker</span> compose -f deploy/compose.yaml exec server \
+  node dist/cli/main.js admin create --admin-email admin@example.com --admin-password <span class="c-string">'a long password'</span></code></pre></div>
+<p><code>make stack</code> starts the stack for development. No image is published, so build <code>coforms:local</code> with the first command above. To run another image, set <code>COFORMS_SERVER_IMAGE</code> and <code>COFORMS_WORKER_IMAGE</code>.</p>
+<p>Open <code>http://localhost:8080</code> and sign in with that account. The browser reaches Keycloak at <code>http://localhost:8081</code> and the containers reach it at <code>http://keycloak:8080</code>, so the stack names both: <code>COFORMS_KEYCLOAK_PUBLIC_URL</code> is the issuer and the sign-in page, and <code>COFORMS_OIDC_ISSUER_URL</code> is the address the server and the worker call. For a deployment, set <code>COFORMS_PUBLIC_URL</code> and <code>COFORMS_KEYCLOAK_PUBLIC_URL</code> to the HTTPS addresses people open, and change the passwords, the client secret and the session key.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Variable"><code>COFORMS_ORGANIZATION</code></td>
+<td data-name="Default">empty</td>
+<td data-name="Purpose">The name of your organization, as the interface, emails and printed requests show it.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_TIME_ZONE</code></td>
+<td data-name="Default"><code>UTC</code></td>
+<td data-name="Purpose">The time zone of your organization, by its IANA name, such as <code>America/New_York</code>. Emails and printed requests show their times in it.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_PUBLIC_URL</code></td>
+<td data-name="Default"><code>http://localhost:8080</code></td>
+<td data-name="Purpose">The URL people open. Sign-in returns to it.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_HTTP_PORT</code></td>
+<td data-name="Default"><code>8080</code></td>
+<td data-name="Purpose">The published port of the server.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_DATABASE_URL</code></td>
+<td data-name="Default"><code>postgres://coforms:coforms@postgres:5432/coforms</code></td>
+<td data-name="Purpose">The store.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_KEYCLOAK_URL</code>, <code>COFORMS_KEYCLOAK_REALM</code></td>
+<td data-name="Default"><code>http://localhost:8081</code>, <code>coforms-local</code></td>
+<td data-name="Purpose">The identity provider.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_KEYCLOAK_PUBLIC_URL</code></td>
+<td data-name="Default"><code>COFORMS_KEYCLOAK_URL</code>; <code>http://localhost:8081</code> in Compose</td>
+<td data-name="Purpose">The Keycloak address a browser opens, when the server calls another one.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_KEYCLOAK_CLIENT_ID</code>, <code>COFORMS_KEYCLOAK_CLIENT_SECRET</code></td>
+<td data-name="Default"><code>coforms</code>, <code>coforms-dev-secret</code></td>
+<td data-name="Purpose">The confidential client of the server.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_KEYCLOAK_ADMIN_USER</code>, <code>COFORMS_KEYCLOAK_ADMIN_PASSWORD</code></td>
+<td data-name="Default"><code>admin</code>, <code>admin</code></td>
+<td data-name="Purpose">The Keycloak administrator the directory pages use.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_SMTP_URL</code>, <code>COFORMS_MAIL_FROM</code></td>
+<td data-name="Default"><code>smtp://mailpit:1025</code>, <code>coforms@localhost</code></td>
+<td data-name="Purpose">The mail transport and sender.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_SESSION_IDLE_MINUTES</code>, <code>COFORMS_SESSION_ABSOLUTE_HOURS</code></td>
+<td data-name="Default"><code>30</code>, <code>12</code></td>
+<td data-name="Purpose">The browser session limits.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_SESSION_ENCRYPTION_KEY</code></td>
+<td data-name="Default">written by <code>coforms init</code>; a local test key in Compose</td>
+<td data-name="Purpose">A 32-byte key in base64 that seals stored refresh tokens.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_FILES_MAX_MEGABYTES</code></td>
+<td data-name="Default"><code>20</code></td>
+<td data-name="Purpose">The largest file that a person may attach. A reverse proxy needs the same limit.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_FILES_DAILY_MEGABYTES</code></td>
+<td data-name="Default"><code>1000</code></td>
+<td data-name="Purpose">The most that one person may upload in 24 hours.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_DIRECTORY_SYNC_SECONDS</code></td>
+<td data-name="Default"><code>300</code></td>
+<td data-name="Purpose">How often the worker synchronizes the accounts with the directory; <code>0</code> disables the schedule.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_CONNECTOR_SECRETS</code></td>
+<td data-name="Default">empty</td>
+<td data-name="Purpose">The connector secrets as JSON. See <a href="../../docs/connectors/">Connectors</a>.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_CONNECTOR_PRIVATE_HOSTS</code></td>
+<td data-name="Default">empty</td>
+<td data-name="Purpose">The private hosts, addresses and ranges that a connector may call, with commas.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_LOG_LEVEL</code></td>
+<td data-name="Default"><code>info</code></td>
+<td data-name="Purpose">The log level.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_DB</code>, <code>POSTGRES_PORT</code></td>
+<td data-name="Default"><code>coforms</code>, <code>coforms</code>, <code>coforms</code>, <code>5432</code></td>
+<td data-name="Purpose">The PostgreSQL service.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>KEYCLOAK_ADMIN</code>, <code>KEYCLOAK_ADMIN_PASSWORD</code>, <code>KEYCLOAK_DB</code></td>
+<td data-name="Default"><code>admin</code>, <code>admin</code>, <code>keycloak</code></td>
+<td data-name="Purpose">The Keycloak service.</td>
+</tr>
+</tbody></table></div>
+<p>Change every default password before the stack faces a network. <a href="https://github.com/4esv/coforms/blob/main/deploy/README.md" rel="noopener"><code>deploy/README.md</code></a> lists the realm files Keycloak imports and the full variable table.</p>
+<h2 id="the-demo"><a class="anchor" href="#the-demo">The demo</a></h2>
+<p>A demo without Keycloak and without passwords has its own Compose file. See <a href="../../docs/demo/">The demo server</a>.</p>
+<h2 id="bare-metal"><a class="anchor" href="#bare-metal">Bare metal</a></h2>
+<p>Install Node 26, PostgreSQL and Keycloak, then:</p>
+<div class="block"><pre tabindex="0"><code>install -d -m 0750 /etc/coforms
+<span class="c-word">coforms</span> init --config /etc/coforms/coforms.toml \
+  --database-url postgres://coforms:…@db.example.com:5432/coforms \
+  --public-url https://forms.example.com \
+  --keycloak-url https://sso.example.com --keycloak-realm coforms \
+  --keycloak-client-secret <span class="c-string">'…'</span> \
+  --smtp-url smtp://mail.example.com:587 --mail-from coforms@example.com \
+  --admin-email admin@example.com --admin-password <span class="c-string">'a long password'</span> \
+  --no-serve
+systemctl enable --now coforms.service coforms-worker.service</code></pre></div>
+<p><code>coforms init</code> writes the configuration file with mode <code>0600</code>. The units in <code>deploy/systemd/</code> run the same binary as the <code>coforms</code> user and read secrets from <code>/etc/coforms/coforms.env</code> as <code>COFORMS_*</code> variables.</p>
+<h2 id="configuration-precedence"><a class="anchor" href="#configuration-precedence">Configuration precedence</a></h2>
+<p>A command-line flag wins over the environment, which wins over the configuration file, which wins over the default. Secrets are never in the repository: <code>coforms init</code> writes them to the file or you pass them through the environment.</p>
+<h2 id="behind-a-reverse-proxy"><a class="anchor" href="#behind-a-reverse-proxy">Behind a reverse proxy</a></h2>
+<p>Terminate TLS at the proxy and set <code>COFORMS_PUBLIC_URL</code> to the public HTTPS URL; sign-in redirects use it. Forward WebSocket upgrades to <code>/api/v1/realtime</code> and do not buffer <code>/api/v1/realtime/events</code>, or the interface falls back to polling. Allow bodies as large as <code>COFORMS_FILES_MAX_MEGABYTES</code> (nginx: <code>client_max_body_size 20m</code>), or people cannot attach files.</p>
+<h2 id="identity"><a class="anchor" href="#identity">Identity</a></h2>
+<p>Sign-in is OIDC through Keycloak. The realm files in <code>deploy/keycloak/realms/</code> set up the <code>coforms</code> confidential client for the server and the <code>coforms-cli</code> public client with the device grant for the CLI. To federate with Active Directory or Entra ID, configure user federation or an identity provider in that realm; CoForms sees only immutable subject IDs and group names, and synchronizes group membership at sign-in and on the worker&#39;s schedule.</p>
+<h2 id="health-and-readiness"><a class="anchor" href="#health-and-readiness">Health and readiness</a></h2>
+<p><code>GET /healthz</code> answers as soon as the process serves. <code>GET /readyz</code> answers once the database is reachable and migrated, and is the probe Compose and the units use. <code>coforms doctor</code> is the deeper check for an operator; see <a href="../../docs/operations/">Operations</a>.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/demo/"><span>Before</span> A demo server</a><a rel="next" href="../../docs/operations/"><span>Next</span> Operations</a></nav>
+<footer class="foot">
+<p><a href="../../docs/deployment.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/deployment.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/" aria-current="page">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-pieces">The pieces</a></li><li><a href="#docker-compose">Docker Compose</a></li><li><a href="#the-demo">The demo</a></li><li><a href="#bare-metal">Bare metal</a></li><li><a href="#configuration-precedence">Configuration precedence</a></li><li><a href="#behind-a-reverse-proxy">Behind a reverse proxy</a></li><li><a href="#identity">Identity</a></li><li><a href="#health-and-readiness">Health and readiness</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

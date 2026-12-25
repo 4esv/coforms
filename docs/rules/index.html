@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rules in TypeScript · CoForms</title>
+<meta name="description" content="Write a condition of a CoForms form in TypeScript when comparisons are not enough: what a rule can read, the sandbox it runs in and its limits, how errors are…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/rules/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Rules in TypeScript">
+<meta property="og:description" content="Write a condition of a CoForms form in TypeScript when comparisons are not enough: what a rule can read, the sandbox it runs in and its limits, how errors are…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/rules/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/rules.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Rules in TypeScript","description":"Write a condition of a CoForms form in TypeScript when comparisons are not enough: what a rule can read, the sandbox it runs in and its limits, how errors are…","url":"https://coforms.aesv.io/docs/rules/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Rules in TypeScript","item":"https://coforms.aesv.io/docs/rules/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="rules-in-typescript">Rules in TypeScript</h1>
+<p>When a condition does not fit in comparisons, write it in TypeScript. A <code>ts</code> node stands wherever a condition does, in <code>skipWhen</code> or in a rule&#39;s <code>when</code>, and as an operand of <code>and</code>, <code>or</code>, <code>not</code> and the others:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;when&quot;</span>: {
+    <span class="c-string">&quot;and&quot;</span>: [
+      { <span class="c-string">&quot;==&quot;</span>: [{ <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;context.step&quot;</span> }, <span class="c-string">&quot;request&quot;</span>] },
+      {
+        <span class="c-string">&quot;ts&quot;</span>: <span class="c-string">&quot;const rows = data.courses as { credits: number }[]\nreturn rows.reduce((sum, row) =&gt; sum + row.credits, 0) &gt; 18&quot;</span>,
+        <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;More than 18 credits&quot;</span>
+      }
+    ]
+  },
+  <span class="c-string">&quot;effect&quot;</span>: <span class="c-string">&quot;require&quot;</span>,
+  <span class="c-string">&quot;targets&quot;</span>: [<span class="c-string">&quot;justification&quot;</span>]
+}</code></pre></div>
+<ul>
+<li><code>ts</code> is one expression, such as <code>data.credits &gt; 2</code>, or a function body with a <code>return</code>.</li>
+<li><code>data</code> holds the instance&#39;s values by field key. A field without a value is <code>undefined</code>.</li>
+<li><code>context</code> holds <code>step</code> and <code>user</code> in a rule. It is <code>null</code> in a skip condition, which belongs to no person.</li>
+<li>The answer must be <code>true</code> or <code>false</code>. A number, a text or nothing is an error.</li>
+<li><code>label</code> is what the builder, the dry run and the PDF show for the rule. Without one they show the first line of the source.</li>
+<li>Types are for your editor. Only types that can be erased are allowed: no <code>enum</code>, no <code>namespace</code>, and <code>value as T</code> instead of <code>&lt;T&gt;value</code>.</li>
+</ul>
+<h2 id="in-a-flow-written-in-typescript"><a class="anchor" href="#in-a-flow-written-in-typescript">In a flow written in TypeScript</a></h2>
+<p>With <code>defineFlow</code> a rule is a function, and its label stands beside it. The types know the fields:</p>
+<div class="block"><pre tabindex="0"><code>{
+  when: {
+    label: <span class="c-string">'the trip is abroad'</span>,
+    test: (data) =&gt; !/, Norway$/.test(data.destination),
+  },
+  effect: <span class="c-string">'require'</span>,
+  targets: [<span class="c-string">'insurance'</span>],
+}</code></pre></div>
+<p>The push stores the text of the function. The function runs on the server on its own, so it cannot use a constant or an import from outside it. Put the value inside it, or write the condition as a tree, where a constant is a plain value. A <a href="../../docs/test-a-flow/">test case</a> shows the mistake before a push does.</p>
+<h2 id="errors"><a class="anchor" href="#errors">Errors</a></h2>
+<p>The push checks every rule. A syntax error is refused with the rule, the line and the column, for example <code>the skip condition of step chair: line 2, column 11: Expression expected</code>. <code>coforms flow validate &lt;file&gt;</code> says the same without a server. When a source holds types, the server stores the text without them beside it as <code>js</code>, and that text is what runs, so a published version gives the same answer on every host. You never write <code>js</code>: a push makes it from <code>ts</code> again.</p>
+<h2 id="the-sandbox"><a class="anchor" href="#the-sandbox">The sandbox</a></h2>
+<p>A rule runs in a sandbox (ADR 0008, <a href="../../docs/security/#rules">Security</a>). It has the plain language: objects, arrays, texts, <code>Math</code>, <code>JSON</code>, <code>RegExp</code>, <code>Map</code> and <code>Set</code>. It has no clock, no random numbers, no network and no modules. Each evaluation starts from the same empty state and has these limits:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Source</td>
+<td>16,384 characters</td>
+</tr>
+<tr>
+<td>Rules</td>
+<td>40 TypeScript rules in one definition</td>
+</tr>
+<tr>
+<td>Work</td>
+<td>20 million steps of the sandbox, about 600,000 turns of a simple loop</td>
+</tr>
+<tr>
+<td>Work of all rules together</td>
+<td>40 million steps for the rules of one step, and the same for the skip conditions of one route</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>4 MiB</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>128 KiB</td>
+</tr>
+</tbody></table></div>
+<p>The work is counted and not timed, so a rule that is over the limit is over it on every machine. A rule that throws, gives anything but <code>true</code> or <code>false</code>, or goes over a limit refuses the request and names itself; the engine never guesses an answer. The interface does not run rules: the server evaluates them and the page shows the result.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/test-a-flow/"><span>Before</span> Test a form</a><a rel="next" href="../../docs/cli/"><span>Next</span> Command line</a></nav>
+<footer class="foot">
+<p><a href="../../docs/rules.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/rules.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/" aria-current="page">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#in-a-flow-written-in-typescript">In a flow written in TypeScript</a></li><li><a href="#errors">Errors</a></li><li><a href="#the-sandbox">The sandbox</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

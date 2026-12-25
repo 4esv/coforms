@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0019: The conversation on a submission is on the log · CoForms</title>
+<meta name="description" content="People asked each other questions about a submission by mail and in chat, so the timeline missed the reason for a decision. A comment existed only on a send…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0019-comments/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0019: The conversation on a submission is on the log">
+<meta property="og:description" content="People asked each other questions about a submission by mail and in chat, so the timeline missed the reason for a decision. A comment existed only on a send…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0019-comments/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0019-comments.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0019: The conversation on a submission is on the log","description":"People asked each other questions about a submission by mail and in chat, so the timeline missed the reason for a decision. A comment existed only on a send…","url":"https://coforms.aesv.io/docs/adr/0019-comments/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0019: The conversation on a submission is on the log","item":"https://coforms.aesv.io/docs/adr/0019-comments/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0019-the-conversation-on-a-submission-is-on-the-log">0019: The conversation on a submission is on the log</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>VT-8, VT-3, VT-5, WF-3, SE-1, A2, A4, A8, I1, I2, I3, I4, I5, I8, ADR 0004, ADR 0010</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>People asked each other questions about a submission by mail and in chat, so the timeline missed the reason for a decision. A comment existed only on a send back and on a decision (VT-3). VT-8 adds a conversation for everybody who may read the submission.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>An event.</strong> A comment is a <code>comment.added@1</code>, attributed and in the one order of the log. Its operation id is the id of the comment. The conversation is a read of the log. There is no table of comments.</p>
+<p><strong>Never deleted.</strong> An author may correct their own comment for 15 minutes, on the server clock. The correction is a <code>comment.corrected@1</code>. The conversation shows the newest text and says that it was corrected, and the first text stays readable (I4). Redaction (D5) stays the only removal.</p>
+<p><strong>No action on a step.</strong> A comment changes no version and names none, so it never makes the view of a person who is deciding stale (I5). It is allowed after the end.</p>
+<p><strong>Who reads.</strong> Whoever may read the submission reads its conversation. An author can choose <em>the people who decide</em> instead: the assignees and the holders of an outcome scope of any step after the request form, the flow owner, and an administrator. The starter never belongs to them, whatever they hold. Only a person who decides can write to the others. An answer in such a thread stays in it.</p>
+<p><strong>One rule for every read (I8).</strong> <code>engine/comments.ts</code> filters the conversation, the timeline, the change feed, the log, the state and the message list. The realtime channel asks it before it tells a listener that a restricted comment exists, because a notification without content still says that something was written. The PDF holds no restricted comment for any reader, because a file travels.</p>
+<p><strong>What it is about.</strong> A comment can point at one field or one step, and can answer another comment. Threads have one level: an answer to an answer joins the first comment.</p>
+<p><strong>Mentions.</strong> A mention holds the id of a person (ID-4). The engine checks that the person may read the comment, with the grants of that person. If not, it refuses the comment and says who and why. It does not drop the name in silence. Each person gets one email through the outbox (I2, I3), which quotes the comment.</p>
+<p><strong>What is new.</strong> <code>comment_reads</code> holds, for each person and submission, the position of the last comment they saw. It is a personal mark, not an event: it affects nobody else. The page moves it only when an unread comment is on the screen, so a view of a submission writes nothing. The inbox and the list count the unread comments for a person who takes part: the starter, an assignee, an author, or a person whom a comment names.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Comments in a table of their own.</strong> Rejected. A second store would have a second order, and the timeline could not show a question next to the decision that it changed.</li>
+<li><strong>Edit in place.</strong> Rejected. It breaks I4, and a reader who decided on the first text could not prove it.</li>
+<li><strong>Restricted by step, as the notes of VT-3.</strong> Rejected. Two approvers at different steps could not talk to each other.</li>
+<li><strong>Mark as read with an event.</strong> Rejected. It would fill the log with reads that change nothing.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>A submission that is back with its starter is a private draft (ADR 0014, D1). Its reviewers cannot read it, so they cannot comment, and the starter cannot name them, until it is submitted again. The starter can comment, and the reviewers see that when it returns.</li>
+<li>An administrator reads every restricted comment, except on a submission of their own.</li>
+<li>A mention needs a profile, so a person who has never signed in and whom no synchronization has read cannot be named.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0019-comments.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0019-comments.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

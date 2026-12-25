@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security and privacy · CoForms</title>
+<meta name="description" content="How CoForms authenticates, authorizes and protects data: OIDC sign-in, server-side sessions, scopes evaluated only in the engine, private drafts, sealed…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/security/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Security and privacy">
+<meta property="og:description" content="How CoForms authenticates, authorizes and protects data: OIDC sign-in, server-side sessions, scopes evaluated only in the engine, private drafts, sealed…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/security/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/security.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Security and privacy","description":"How CoForms authenticates, authorizes and protects data: OIDC sign-in, server-side sessions, scopes evaluated only in the engine, private drafts, sealed…","url":"https://coforms.aesv.io/docs/security/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Security and privacy","item":"https://coforms.aesv.io/docs/security/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="security-and-privacy">Security and privacy</h1>
+<h2 id="sign-in"><a class="anchor" href="#sign-in">Sign-in</a></h2>
+<p>Every flow URL requires sign-in by default. A visitor who is not signed in goes to the identity provider and returns to the same location. Sign-in is OIDC through Keycloak; the built-in user store is the default and there is no self-signup. Anonymous access is an explicit per-flow setting with a visible label in the builder and on the form.</p>
+<p>People and groups are identified by immutable directory IDs, never by names or email addresses, so a renamed person keeps their history and a reused address grants nothing.</p>
+<h2 id="sessions"><a class="anchor" href="#sessions">Sessions</a></h2>
+<p>Browser sessions are server-side, with an idle limit (30 minutes by default) and an absolute limit (12 hours), a CSRF token on every write, and a cookie that scripts cannot read. Stored refresh tokens are sealed with a per-installation key that <code>coforms init</code> writes. The CLI holds a bearer token per server and refreshes it before each command. Sign-out revokes the session and destroys the device&#39;s sealed drafts and their key, and the reads that the device kept for a time without a connection. When a session ends and another person signs in in the same tab, the copies of the first go before the page opens. An open realtime connection proves its session and its rights again every 30 seconds, and the pages of a person whom an administrator deactivates read again at once.</p>
+<h2 id="the-demo-directory"><a class="anchor" href="#the-demo-directory">The demo directory</a></h2>
+<p>A server with <code>identity.provider = &quot;demo&quot;</code> has no real sign-in (<a href="../../docs/demo/">The demo server</a>). Every visitor can act as every demo person, the administrator included. Use it for evaluation only and keep real data out of it.</p>
+<ul>
+<li>The server refuses the demo directory on a database that Keycloak people have used, and refuses Keycloak on a demo database. Nobody can open a real installation this way.</li>
+<li>A demo takes people with addresses of example domains only, such as <code>name@example.org</code>, so nobody can make it write to a stranger. Its log and its files stop at 64 MiB, and the server then refuses writes until the owner starts it again from nothing.</li>
+<li><code>identity.demoKey</code> keeps strangers out of a public demo. The server compares it in constant time and never logs it, and the cookie holds a proof, not the key. The server takes the key out of the address before the page loads. A key in a link still shows in the access log of a reverse proxy that keeps addresses (<a href="https://github.com/4esv/coforms/blob/main/deploy/caddy.example" rel="noopener"><code>deploy/caddy.example</code></a> hides it), so treat it as a door code and not as a password.</li>
+<li>A choice of person is a write: the server refuses it from another origin, and a switch needs the CSRF token of the session it ends. Everything after the choice is authorized as in any installation.</li>
+</ul>
+<h2 id="authorization"><a class="anchor" href="#authorization">Authorization</a></h2>
+<p>Authorization is a pure function of grants, scope and resource, and only the engine evaluates it. The interface and the CLI never decide; they show the server&#39;s answer, and a refusal names the scope that would allow the action. Presets in the interface expand to scopes when a grant is made; the engine stores and lists only scopes.</p>
+<p>A target of a step may claim its tasks; the <code>step.outcome:</code> scopes decide which outcomes the holder may choose. A requester can always read their own requests. An administrator holds <code>org.grants</code> on the organization.</p>
+<h2 id="drafts-are-private"><a class="anchor" href="#drafts-are-private">Drafts are private</a></h2>
+<p>A draft is private to its author until it is submitted. Others see activity status (&quot;In progress by Sam, last active 2 minutes ago&quot;), never the contents. On the author&#39;s device each edit is sealed with a session key (AES-256-GCM through Web Crypto) before it is stored, and thirty idle minutes or a sign-out destroy the key and every ciphertext.</p>
+<h2 id="who-sees-which-field"><a class="anchor" href="#who-sees-which-field">Who sees which field</a></h2>
+<p>A person sees the fields of their own steps. The requester has the request form, and a person has each step that they were an assignee, a holder or a decider of. A field is visible to them when one of those steps shows it. A holder of <code>instance.read</code> on the form has every step (<a href="../../docs/adr/0021-what-a-person-sees/">ADR 0021</a>).</p>
+<p>The engine has one function for this, and every read asks it: the request, open or finished, the PDF, the signatures, the CSV file, the log, the timeline, the change feed, the state and the comments about a field. The PDF of a step that was never yours is refused. The comment of a return or a decision belongs to the decision, so everybody who may read the request reads it: &quot;approved with conditions&quot; says nothing without the conditions. It is no answer of a hidden step. A step with <code>commentReaders: &quot;deciders&quot;</code> keeps its comments with the people who decide on it, their author, and the requester when the request comes back to them. The comment that ended a request reaches everyone who reads it. An email holds the subject of the request as its reader sees it, and the answers that the form names in <code>emailFields</code> when the reader sees them. No other answer leaves in an email (<a href="../../docs/adr/0034-what-an-email-holds/">ADR 0034</a>).</p>
+<p>Three things stay visible to everyone who may read the request: who has or had a task, the outcomes, and the reason of a takeover, a reassignment or a close. A rule that shows a field because of a hidden one says something about the hidden one.</p>
+<h2 id="who-reads-a-comment"><a class="anchor" href="#who-reads-a-comment">Who reads a comment</a></h2>
+<p>Whoever may read a request reads its comments, except a comment about a field that they do not see. A comment for the people who decide is absent for everybody else in the conversation, the timeline, the change feed, the log, the message list and the realtime channel, which does not even say that one was written. The person who started the request never reads it, also when they are an administrator. No PDF holds one. A comment can name only a person who may read it; the server refuses any other name (VT-8, I8, ADR 0019).</p>
+<h2 id="the-server-does-not-trust-the-client"><a class="anchor" href="#the-server-does-not-trust-the-client">The server does not trust the client</a></h2>
+<p>Every rule and every validation runs again on the server each time somebody submits. A step completion records only the values of the fields the step made editable.</p>
+<p>The interface page has a content security policy: it runs the scripts of its own server, talks to no other host and is shown in no frame. A return path after a sign-in never leaves the server, and a body holds at most 1 MiB, except the upload of a file.</p>
+<h2 id="files"><a class="anchor" href="#files">Files</a></h2>
+<p>What a person attaches is untrusted. The server reads the type from the first bytes, takes only a short list of types, and refuses a file whose name says something else. No HTML, SVG, script, program or document with macros is taken. A file is served as a download, with <code>nosniff</code>, no cache and a policy that runs no script; only a PDF or an image can be shown in the browser. CoForms does not scan for malware, and it stores a content in the database as it came (ADR 0031).</p>
+<p>Whoever reads the field reads the file, and nobody else does: a field that a person may not see answers as if it held none. A client can only put a file into a field that was uploaded for that field of that request.</p>
+<h2 id="the-log"><a class="anchor" href="#the-log">The log</a></h2>
+<p>Every change is attributed, versioned and appended to one log in one global order. Nothing is edited in place and nothing is deleted: an undo adds a compensating event. A device without a connection gives a change its own time, so the log also keeps when the server received it (<code>receivedAt</code>). The timeline says &quot;made offline&quot; with that time when the two are more than five minutes apart, so nobody can date a decision back unseen. The log is the audit record, and the timeline and the change feed are views of it. Reads of the log are authorized per event: a person reads the events of the instances they may read, the configuration changes of the flows they may follow, and every event with <code>org.grants</code>. What an event says is what the person may see of the request: <code>org.grants</code> without <code>instance.read</code> shows that a step was completed, and not the values. What somebody typed into a draft and did not send is in the log for them alone.</p>
+<p>The one exception the design reserves is <strong>redaction</strong>: a legal deletion is a redaction event that requires <code>org.redact</code>, is attributed, and is not reversible. One kind exists: <code>file.redacted@1</code> removes the content of an attached file and keeps its name and digest (<code>coforms instance redact-file</code>).</p>
+<h2 id="signatures"><a class="anchor" href="#signatures">Signatures</a></h2>
+<p>A signature field (<a href="../../docs/forms/#signatures">Forms</a>) records the acting principal of the session, the server&#39;s time and a SHA-256 hash over the form version and the values the signer saw. Nobody can sign for another person through the API: a client cannot name a signer or a time, and a takeover, a reassignment or a dry run never makes one. Each read recomputes the hash over the values that the server holds. An edit made directly in the database shows as changed once the server reads the log again, which is after a restart: a running server keeps what it has read. A person who can write to the database can also rewrite the hash; to detect that, keep copies of the log elsewhere. A drawing is stored as numbers and never as markup. A reader who may not see every signed field gets no hash, because a short answer could be guessed from it.</p>
+<h2 id="dry-runs"><a class="anchor" href="#dry-runs">Dry runs</a></h2>
+<p>A dry run stores nothing of its run and never shows in live views. Running as another person requires <code>org.impersonate</code>, and the log records each use, so impersonation is always visible.</p>
+<h2 id="rules"><a class="anchor" href="#rules">Rules</a></h2>
+<p>Conditions are JSON expression trees evaluated by a pure function of the engine: no I/O, no clock, no network.</p>
+<p>A TypeScript rule comes from a person with <code>flow.build</code>, and the server still treats it as hostile. It runs in QuickJS compiled to WebAssembly (ADR 0008), inside a memory of its own:</p>
+<ul>
+<li><strong>No way out.</strong> The rule&#39;s global scope holds the plain language and nothing of the server: no <code>process</code>, no <code>require</code>, no <code>fetch</code>, no timers, no <code>Date</code>. While it runs, any call from the WebAssembly to its host ends the rule.</li>
+<li><strong>A limit on work, also in native code.</strong> The server adds a counter to the WebAssembly at every function and every loop when it starts, so a slow regular expression or a search over a huge array stops like an endless loop does. The memory is fixed when the process starts and cannot grow.</li>
+<li><strong>Nothing stays.</strong> The memory is put back to the same bytes before each evaluation, so a rule cannot leave anything for the next one, of its own flow or of another.</li>
+<li><strong>No guess.</strong> A rule that gives no answer refuses the request and is named.</li>
+</ul>
+<p>A rule sees every value of the instance and the acting person&#39;s id, also values that the step does not show to that person. Its only output is <code>true</code> or <code>false</code>, but the author chooses what follows from it. A rule at its limit occupies the server for about a tenth of a second, and the rules of a step together for twice that, so give <code>flow.build</code> to people you trust with the availability of the service.</p>
+<h2 id="flow-files"><a class="anchor" href="#flow-files">Flow files</a></h2>
+<p>A <code>.flow.ts</code> or <code>.cases.ts</code> file is a program. <code>coforms</code> runs it on your machine, or in your CI, with your rights, before it sends the definition that comes out. The server never runs it. Read a file from somebody else before you push, validate or test it, as you would any script.</p>
+<h2 id="connectors"><a class="anchor" href="#connectors">Connectors</a></h2>
+<p>A connector definition on the log names a secret and never holds it. The value and the one origin that may receive it live in the installation configuration (<a href="../../docs/adr/0015-connector-secrets/">ADR 0015</a>), and a call records its outcome, never a body or a driver message. SQL values are always bound parameters, and a flow definition holds no SQL. A holder of <code>org.connectors</code> chooses URLs that the server calls. Private and metadata addresses are refused after the name is resolved, unless the installation names them in <code>connectors.privateHosts</code> (<a href="../../docs/adr/0024-connector-destinations/">ADR 0024</a>).</p>
+<h2 id="deployment"><a class="anchor" href="#deployment">Deployment</a></h2>
+<p>The service runs as an unprivileged user, refuses to start on an invalid configuration, and keeps secrets in the configuration file (mode <code>0600</code>) or the environment, never in the repository. Change every default password of the Compose stack before it faces a network, terminate TLS at a reverse proxy, and back up Keycloak with the store. See <a href="../../docs/deployment/">Deployment</a>.</p>
+<h2 id="reporting-a-vulnerability"><a class="anchor" href="#reporting-a-vulnerability">Reporting a vulnerability</a></h2>
+<p>Open a private security advisory on the <a href="https://github.com/4esv/coforms/security/advisories/new" rel="noopener">GitHub repository</a>. Do not open a public issue for a vulnerability.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/operations/"><span>Before</span> Operations</a><a rel="next" href="../../docs/flow-files/"><span>Next</span> A form as a file</a></nav>
+<footer class="foot">
+<p><a href="../../docs/security.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/security.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/" aria-current="page">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#sign-in">Sign-in</a></li><li><a href="#sessions">Sessions</a></li><li><a href="#the-demo-directory">The demo directory</a></li><li><a href="#authorization">Authorization</a></li><li><a href="#drafts-are-private">Drafts are private</a></li><li><a href="#who-sees-which-field">Who sees which field</a></li><li><a href="#who-reads-a-comment">Who reads a comment</a></li><li><a href="#the-server-does-not-trust-the-client">The server does not trust the client</a></li><li><a href="#files">Files</a></li><li><a href="#the-log">The log</a></li><li><a href="#signatures">Signatures</a></li><li><a href="#dry-runs">Dry runs</a></li><li><a href="#rules">Rules</a></li><li><a href="#flow-files">Flow files</a></li><li><a href="#connectors">Connectors</a></li><li><a href="#deployment">Deployment</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

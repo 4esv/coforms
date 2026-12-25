@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoForms: forms and approvals on your own server</title>
+<meta name="description" content="Free, open source forms with approval workflows, on your own server. Build a form in the browser or as a file, and see who has a request and why.">
+<link rel="canonical" href="https://coforms.aesv.io/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="CoForms: forms and approvals on your own server">
+<meta property="og:description" content="Free, open source forms with approval workflows, on your own server. Build a form in the browser or as a file, and see who has a request and why.">
+<meta property="og:url" content="https://coforms.aesv.io/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="assets/landing.css">
+<link rel="sitemap" type="application/xml" href="sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"CoForms","url":"https://coforms.aesv.io/","description":"Free, open source forms with approval workflows, on your own server. Build a form in the browser or as a file, and see who has a request and why."},{"@type":"SoftwareApplication","name":"CoForms","applicationCategory":"BusinessApplication","operatingSystem":"Linux, Docker","license":"https://opensource.org/licenses/MIT","url":"https://coforms.aesv.io/","codeRepository":"https://github.com/4esv/coforms","description":"Free, open source forms with approval workflows, on your own server. Build a form in the browser or as a file, and see who has a request and why.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}]}</script>
+<script type="module" src="assets/landing.js"></script>
+</head>
+<body data-root="./">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="brand" href="./"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<nav aria-label="Primary"><a href="https://coforms.aesv.io/demo/">Demo</a><a href="docs/">Docs</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<main id="content">
+<section class="hero" id="route"><div class="wide">
+<h1>Open source forms that go to the people who have to approve them</h1>
+<form class="say" id="trip" autocomplete="off"><p><span class="word"><span id="starter-text" aria-hidden="true">Monica Alvarez</span><select id="starter" name="starter" aria-label="Who travels" disabled><option value="monica" selected>Monica Alvarez</option><option value="christopher">Christopher Dunn</option><option value="margaret">Margaret Ellison</option></select></span> <br class="narrow">travels <br class="wide-only"><span class="word"><span id="region-text" aria-hidden="true">abroad</span><select id="region" name="region" aria-label="Where the trip goes" disabled><option value="In state">in state</option><option value="Domestic">out of state</option><option value="International" selected>abroad</option></select></span> <br class="narrow">for <span class="word"><span id="total-text" aria-hidden="true">$1,450</span><select id="total" name="total" aria-label="What it costs" disabled><option value="400">$400</option><option value="1450" selected>$1,450</option><option value="2000">$2,000</option><option value="2050">$2,050</option><option value="3200">$3,200</option><option value="5800">$5,800</option></select></span>.</p></form>
+<div class="line" id="line">
+<svg id="way" aria-hidden="true"><path id="after"/><path id="rail"/><g id="token"><rect x="-13" y="-16" width="26" height="32" rx="4"/><path d="M-6 -7h12M-6 0h12M-6 7h7"/></g></svg>
+<ol class="stops">
+<li class="goes" id="stop-request">
+<span class="dots" aria-hidden="true"><i>MA</i></span>
+<div><p class="step">Request</p><p class="who">Monica Alvarez</p><p class="why">Department Administrator, Civil Engineering</p></div></li>
+<li class="goes" id="stop-manager_approval">
+<span class="dots" aria-hidden="true"><i>DK</i></span>
+<div><p class="step">Manager approval</p><p class="who">Diane Kaplan</p><p class="why">The manager of Monica Alvarez</p></div></li>
+<li class="goes" id="stop-export_control_review">
+<span class="dots" aria-hidden="true"><i>JH</i><i>HM</i></span>
+<div><p class="step">Export control review</p><p class="who">Julia Hartmann, Helen Marchetti</p><p class="why">Research compliance, because the trip leaves the country</p></div></li>
+<li class="skipped" id="stop-cost_review">
+<span class="dots" aria-hidden="true"></span>
+<div><p class="step">Cost review</p><p class="who"></p><p class="why">Not needed: $1,450 is within $2,000</p></div></li>
+<li class="end" id="stop-end"><span class="dots" aria-hidden="true"><i><svg viewBox="0 0 24 24" width="24" height="24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></span>
+<div><p class="step">Approved</p></div></li>
+</ol>
+</div>
+<p class="heard" role="status" id="heard">This trip takes 3 of 4 steps: Request, Manager approval, Export control review.</p>
+<div class="under">
+<p class="acts"><a class="button first" href="https://coforms.aesv.io/demo/">Open the demo</a><a class="button" href="docs/first-form/">Build your first form</a></p>
+<p class="small">On your own server.<br>People and AI agents work under the same rules.</p>
+<button type="button" class="pause" id="pause" hidden>Pause</button>
+</div>
+</div></section>
+
+<section class="band agent" aria-labelledby="program"><div class="wide">
+<div class="head"><h2 id="program">An agent prepares the request.<br>A person decides.</h2>
+<p>An AI agent has its own account and the rights you give it. It decides only what is assigned to it, and only if you allow it. The log keeps each step under its name.</p></div>
+<div class="desk-two" id="desk">
+<div class="shell">
+<p class="who-is"><b>Travel assistant</b> <span>an AI agent with an account of its own</span></p>
+<p class="asked"><b>Sarah Lindholm</b> Request my trip to the conference in Rochester. Feb 1 to 2, $980.</p>
+<ul class="rights" aria-label="What the agent may do">
+<li>read the form</li>
+<li>ask for the route</li>
+<li>read requests</li>
+<li>send requests</li>
+<li class="no"><span class="heard">Not allowed: </span>approve</li>
+</ul>
+<ol class="turns" id="turns">
+<li><h3>It asks where the request would go</h3><pre tabindex="0" aria-label="It asks where the request would go">$ coforms flow dry-run travel-authorization --version 2 --data trip.json
+travel-authorization version 2, as Travel assistant
+  request                starter                Travel assistant
+  manager_approval       manager-of:starter     Diane Kaplan
+  export_control_review  skipped when region != &quot;International&quot;
+  cost_review            skipped when total &lt;= 2000</pre><dl class="answers"><div><dt>Manager approval</dt><dd>Diane Kaplan</dd></div><div><dt>Export control review</dt><dd>skipped</dd></div><div><dt>Cost review</dt><dd>skipped</dd></div></dl></li>
+<li><h3>It fills in the form and sends it</h3><pre tabindex="0" aria-label="It fills in the form and sends it">$ coforms instance start travel-authorization --data trip.json
+started REQ-1390 (draft)
+$ coforms instance submit REQ-1390
+submitted REQ-1390: step manager_approval</pre></li>
+<li class="refused"><h3>It tries to take the approval</h3><pre tabindex="0" aria-label="It tries to take the approval">$ coforms task claim REQ-1390
+coforms: request refused: 403 step manager_approval: travel-assistant is not an assignee</pre><p>Refused. Only Diane Kaplan can decide this step.</p></li>
+</ol>
+</div>
+<div class="person">
+<p class="who-is"><b>Diane Kaplan</b> <span>Chair, Department of Civil Engineering</span></p>
+<div class="ask" id="ask">
+<p class="number">REQ-1390 <span>from Travel assistant</span></p>
+<h3>Regional teaching conference</h3>
+<dl><div><dt>Destination</dt><dd>Rochester</dd></div><div><dt>Total</dt><dd>$980</dd></div><div><dt>Dates</dt><dd>Feb 1 to 2</dd></div><div class="whole"><dt>Purpose</dt><dd>Sarah Lindholm presents the new laboratory course</dd></div></dl>
+<p class="press"><button type="button" class="yes" id="approve" hidden>Approve</button></p>
+<p class="done" id="done" role="status" tabindex="-1"></p>
+</div>
+<ol class="path" id="path" aria-label="The way of the request"><li>Request</li><li>Manager approval</li><li>Approved</li></ol>
+<div class="record"><h3>The log of REQ-1390</h3><ol id="record"><li><b>Travel assistant</b> <span>started the request</span> <code>instance.started@1</code></li><li><b>Travel assistant</b> <span>sent it</span> <code>instance.submitted@1</code></li></ol></div>
+</div>
+</div>
+<p class="fine">This panel and the route above run the code of the server. Names and numbers stand in place of long ids, and the lines on email and timers are left out.</p>
+<p class="after"><a href="docs/agents/">Use CoForms from an agent</a> <a href="docs/reference/">73 API operations</a> <a href="llms.txt">llms.txt</a></p>
+</div></section>
+
+<section class="band months" id="months" aria-labelledby="where"><div class="wide">
+<div class="head"><h2 id="where">See where every request waits</h2>
+<p>Each dot is one request, at the step that has it. An orange square is late. The number at the end counts the closed ones. This is the made-up university of the demo, with 376 requests on 10 forms.</p></div>
+<p class="tell" id="tell">120 requests wait and 13 are late. 5 of the late ones are at Procurement review.</p>
+<div class="play"><button type="button" id="play" hidden>Play</button><input type="range" id="day" min="141" max="183" value="183" aria-label="Day" aria-valuetext="December 25" disabled><p class="date" id="date">December 25</p></div>
+<canvas id="map" aria-hidden="true" hidden></canvas>
+<p class="heard" role="status" id="told"></p>
+<table id="numbers" class="numbers"><caption>Requests on the last day</caption><thead><tr><th scope="col">Form</th><th scope="col">Open</th><th scope="col">Late</th><th scope="col">Closed</th></tr></thead><tbody><tr><th scope="row">Purchase requisition</th><td>29</td><td>7</td><td>60</td></tr><tr><th scope="row">Vendor onboarding</th><td>9</td><td>0</td><td>17</td></tr><tr><th scope="row">Travel request</th><td>15</td><td>3</td><td>49</td></tr><tr><th scope="row">Position request</th><td>7</td><td>0</td><td>9</td></tr><tr><th scope="row">System access</th><td>20</td><td>2</td><td>25</td></tr><tr><th scope="row">Research proposal</th><td>7</td><td>0</td><td>13</td></tr><tr><th scope="row">Conflict disclosure</th><td>5</td><td>0</td><td>32</td></tr><tr><th scope="row">Contract review</th><td>8</td><td>0</td><td>12</td></tr><tr><th scope="row">Work order</th><td>17</td><td>1</td><td>31</td></tr><tr><th scope="row">Policy exception</th><td>3</td><td>0</td><td>8</td></tr></tbody></table>
+<p class="after"><a href="https://coforms.aesv.io/demo/#late">Open a report in the demo</a></p>
+</div></section>
+
+<section class="band people" aria-labelledby="gets"><div class="wide">
+<h2 id="gets">What your people see</h2>
+<div class="roles">
+<div class="role approve">
+<div class="tab"><input type="radio" name="role" id="role-approve" checked><h3><label for="role-approve">You decide</label></h3><p>Your inbox starts with what is due first. If the step asks for nothing more, one press approves it and the next one opens. It works the same on a phone.</p><p><a href="https://coforms.aesv.io/demo/#approve">Approve a request</a></p></div>
+<div class="shot"><div class="big"><picture><source srcset="assets/inbox-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/inbox-light.webp" alt="The inbox of a department chair: requests by due date on the left, the chosen purchase with its line items on the right, and the buttons to decide at the bottom." width="1440" height="900" loading="lazy"></picture></div><div class="hand"><picture><source srcset="assets/decide-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/decide-light.webp" alt="A purchase on a phone, with its answers and the buttons More, Return for changes and Approve at the bottom of the screen." width="390" height="780" loading="lazy"></picture></div></div>
+</div>
+<div class="role submit">
+<div class="tab"><input type="radio" name="role" id="role-submit"><h3><label for="role-submit">You asked</label></h3><p>Your request shows who has it, who had it and when it is due. If somebody returns it, you read why.</p><p><a href="https://coforms.aesv.io/demo/#submit">Submit a purchase</a></p></div>
+<div class="shot"><div class="big only"><picture><source srcset="assets/request-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/request-light.webp" alt="A purchase with its line items, and beside it each step: who approved it and when, and that it waits for Catherine Brandt and is a day overdue." width="1440" height="900" loading="lazy"></picture></div></div>
+</div>
+<div class="role routing">
+<div class="tab"><input type="radio" name="role" id="role-routing"><h3><label for="role-routing">You build the form</label></h3><p>Draw the steps, say who decides at each and when a step is skipped. Test the form, then publish it.</p><p><a href="https://coforms.aesv.io/demo/#routing">Edit a workflow</a></p></div>
+<div class="shot"><div class="big only"><picture><source srcset="assets/workflow-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/workflow-light.webp" alt="The workflow of a travel form as a diagram: each step with who decides, when it is due, and where a rejected or returned request goes." width="1440" height="900" loading="lazy"></picture></div></div>
+</div>
+<div class="role late">
+<div class="tab"><input type="radio" name="role" id="role-late"><h3><label for="role-late">You run the process</label></h3><p>The report starts with the step that takes longest. The audit log shows who changed what.</p><p><a href="https://coforms.aesv.io/demo/#late">Find the slow step</a></p></div>
+<div class="shot"><div class="big"><picture><source srcset="assets/report-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/report-light.webp" alt="The report of a travel form: cost review takes longest, with the numbers of the last 90 days and the median time of each step." width="1440" height="900" loading="lazy"></picture></div><div class="hand"><picture><source srcset="assets/slow-step-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/slow-step-light.webp" alt="The report of a travel form on a phone, with a bar for the median time of each step." width="390" height="780" loading="lazy"></picture></div></div>
+</div>
+</div>
+</div></section>
+
+<section class="band ink" aria-labelledby="file" data-limit="5"><div class="wide">
+<div class="head"><h2 id="file">Change a form in a pull request</h2>
+<p>A form is also a file. One person edits it in the browser, another in a repository, and both change the same draft. A test that names the approvers fails when a change skips one.</p></div>
+<fieldset class="limit" id="limit" disabled><legend>Time off needs a manager above</legend><label><input type="radio" name="limit" value="2"><span>2 days</span></label><label><input type="radio" name="limit" value="5" checked><span>5 days</span></label></fieldset>
+<div class="pair">
+<figure><figcaption>time-off.flow.ts</figcaption><pre tabindex="0" aria-label="The manager step in TypeScript"><code><span class="row">  {</span><span class="row">    key: <span class="c-string">'manager'</span>,</span><span class="row">    targets: [{ <span class="c-string">'manager-of'</span>: <span class="c-string">'starter'</span> }],</span><span class="row">    fields: [<span class="c-string">'from'</span>, <span class="c-string">'days'</span>, <span class="c-string">'note'</span>],</span><span class="row">    outcomes: [<span class="c-string">'approve'</span>, <span class="c-string">'send_back'</span>],</span><span class="row when-2">    skipWhen: { <span class="c-string">'&lt;='</span>: [{ var: <span class="c-string">'days'</span> }, <span class="c-number">2</span>] },</span><span class="row when-5 minus">-   skipWhen: { <span class="c-string">'&lt;='</span>: [{ var: <span class="c-string">'days'</span> }, <span class="c-number">2</span>] },</span><span class="row when-5 plus">+   skipWhen: { <span class="c-string">'&lt;='</span>: [{ var: <span class="c-string">'days'</span> }, <span class="c-number">5</span>] },</span><span class="row">  },</span></code></pre></figure>
+<figure><figcaption>The test in the pull request</figcaption><div class="when-2"><pre tabindex="0" aria-label="The output of a test that holds"><code>$ coforms flow test
+time-off.flow.ts
+  ok    two days need no approval
+  ok    a week goes to the manager first
+
+2 cases hold</code></pre></div><div class="when-5"><pre tabindex="0" aria-label="The output of a failed test"><code>$ coforms flow test
+time-off.flow.ts
+  ok    two days need no approval
+  <b>FAIL</b>  a week goes to the manager first
+        action 1, ben: approve
+          expected  accepted
+          got       refused: step office: ben is not an assignee
+        route
+          expected  request, manager, office
+          got       request, office
+                    manager is skipped when days &lt;= 5; days is 5
+
+1 of 2 cases failed</code></pre></div>
+<p><a href="docs/test-a-flow/">Test a form</a></p></figure>
+</div>
+</div></section>
+
+<section class="band run" aria-labelledby="run"><div class="wide split">
+<div class="words">
+<h2 id="run">Run it yourself</h2>
+<p>With Docker, this starts the made-up university on your machine and prints a link.</p>
+<pre tabindex="0" aria-label="Three commands that start the demo server"><code><span class="c-word">git</span> clone https://github.com/4esv/coforms.git
+<span class="c-word">cd</span> coforms
+<span class="c-word">deploy/demo.sh</span> up</code></pre>
+<p><a href="docs/try/">What to do first</a></p>
+</div>
+<dl class="facts">
+<div><dt>The code is MIT</dt><dd>There is no paid tier. Group decisions, the audit log and undo are in the same code as everything else.</dd></div>
+<div><dt>One database</dt><dd>PostgreSQL holds the requests, the files and the job queue.</dd></div>
+<div><dt>For real work</dt><dd>You add Keycloak for sign-in and a mail server. <a href="docs/deployment/">Deployment</a> has the Compose file, the systemd units and the settings.</dd></div>
+<div><dt>Early version</dt><dd>The last release is 0.1.0, and nobody runs CoForms in production yet. <a href="docs/limits/">What CoForms does not do</a></dd></div>
+</dl>
+</div></section>
+</main>
+<footer class="end"><div class="wide">
+<p class="call">Try it with a <span class="keep">made-up</span> university</p>
+<p class="acts"><a class="button first" href="https://coforms.aesv.io/demo/#approve">Open the demo</a><a class="button" href="docs/">Read the docs</a></p>
+<nav aria-label="Footer"><a href="docs/concepts/">Concepts</a><a href="docs/reference/">API reference</a><a href="docs/security/">Security</a><a href="docs/changelog/">Changelog</a><a href="https://github.com/4esv/coforms" rel="noopener">Source on GitHub</a><a href="https://github.com/4esv/coforms/blob/main/LICENSE" rel="noopener">MIT license</a></nav>
+</div></footer>
+</body>
+</html>

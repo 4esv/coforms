@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0020: A signature is a record that the engine makes and checks again…</title>
+<meta name="description" content="Many approvals need more than a button. The person who approves signs, and a reader later asks three things: who signed, what they signed, and whether it is…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0020-signature-control/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0020: A signature is a record that the engine makes and checks again">
+<meta property="og:description" content="Many approvals need more than a button. The person who approves signs, and a reader later asks three things: who signed, what they signed, and whether it is…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0020-signature-control/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0020-signature-control.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0020: A signature is a record that the engine makes and checks again","description":"Many approvals need more than a button. The person who approves signs, and a reader later asks three things: who signed, what they signed, and whether it is…","url":"https://coforms.aesv.io/docs/adr/0020-signature-control/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0020: A signature is a record that the engine makes and checks again","item":"https://coforms.aesv.io/docs/adr/0020-signature-control/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0020-a-signature-is-a-record-that-the-engine-makes-and-checks-again">0020: A signature is a record that the engine makes and checks again</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>FM-8, FM-3, FM-4, FM-7, WF-3, WF-5, AS-3, OU-1, ID-2, A4, A8, A9, I4, I6, I8, I9, I13, ADR 0010, ADR 0014</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>Many approvals need more than a button. The person who approves signs, and a reader later asks three things: who signed, what they signed, and whether it is still what they signed. A picture of a name in a field answers none of them.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>Control.</strong> <code>signature</code> is a control of flow schema v2. Its field may have a <code>statement</code>, the sentence that the person signs, for example &quot;I approve this purchase&quot;. Without one the meaning is the field&#39;s label, then the step&#39;s key. The addition is compatible, so <code>schemaVersion</code> does not change. Flow schema v1 stays as it is and refuses the control.</p>
+<p><strong>What a client sends.</strong> Only the mark: <code>{ &quot;typed&quot;: &quot;Ingrid Soto&quot; }</code> or <code>{ &quot;drawn&quot;: [[x, y, x, y, ...], ...] }</code>. The strokes are whole numbers in a box of 600 by 200, at most 64 strokes and 1,200 points in all. The reader accepts no other key and no other type, so no client can name a signer or a time, and no markup is stored or shown. The page draws the strokes as path data that it builds from the numbers, and the PDF draws them with pdfkit.</p>
+<p><strong>What the engine records.</strong> The mark travels in the values of a submit or a completion. The engine takes it out, and the event that closes the step holds a record under <code>signatures</code>: the signer (the acting principal), the time (the server&#39;s clock, not the time the client sent), the method, the mark, the statement, the step, the outcome that the person chose with it, the definition version, one digest for each covered field, and the hash. The projection keeps the records apart from the values. A text that somebody wrote into a value is therefore never a signature, and a condition cannot read one.</p>
+<p><strong>What is covered.</strong> Every field that the signer could see on the step at that moment, after the rules, with the values of the same completion. An empty field is covered as empty, so an answer added later shows. A signature that was visible is covered by its hash. Static text is covered through the definition version. Fields the signer could not see are not covered.</p>
+<p><strong>The hash.</strong> SHA-256, in lowercase hex, over the UTF-8 text of canonical JSON: object keys sorted by code unit, no white space, numbers and strings as <code>JSON.stringify</code> writes them. The digest of a field is the hash of <code>{&quot;field&quot;: key, &quot;value&quot;: value}</code>, without <code>value</code> for an empty one (absent, null, an empty text or an empty list). The hash of the signature is the hash of an object with every part of the record except the hash itself, plus the instance, the field and <code>&quot;format&quot;: 1</code>. It reads engine inputs only (I6), so any reader of the log can compute it again.</p>
+<p><strong>The check.</strong> Each read computes the digests again. A signature is <code>valid</code>, or <code>changed</code>: the values, the form version or the record itself is not what was signed. The answer names the changed fields that the reader may see. If a field that the reader may not see changed, it says so without the name. The hash is left out for a reader who may not see every covered field, because a short hidden answer can be guessed from it (I8).</p>
+<p><strong>Asking again.</strong> A step that requires the signature accepts an earlier one only if it is valid and the person who completes the step made it. A send back followed by a change, a takeover, a reassignment and another member of the team therefore all need a new signature. The newest signature of a field replaces the earlier one in the read; the log keeps both (I4). An undo of the completion takes its signature away with it.</p>
+<p><strong>Who cannot sign.</strong> A person who is not signed in (ID-2). A decider of a group step, which captures no values (ADR 0017). A draft: a signature belongs to the act that sends the form, so a start or an edit of a draft that carries one is refused. Nobody can sign for another person: the actor is the session&#39;s principal, and a dry run as another person writes nothing.</p>
+<h2 id="what-this-is-not"><a class="anchor" href="#what-this-is-not">What this is not</a></h2>
+<p>It is evidence with an audit trail: this account sent this mark over these values at this time. It is not a certificate, it uses no key that belongs to the signer, and a person with write access to the database could rewrite a record and its hash. CoForms makes no claim that it meets a law or a regulation, such as 21 CFR Part 11, eIDAS or the ESIGN Act, and the interface makes none either. In a demo, where a visitor acts as anyone (ADR 0016), a signature proves nothing.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Store the drawing as SVG or as a picture.</strong> Rejected. A client&#39;s markup would have to be cleaned at every place that shows it. Numbers need no cleaning and scale on paper.</li>
+<li><strong>Store one hash only.</strong> Rejected. It can say that something changed and not what.</li>
+<li><strong>Store a copy of the values.</strong> Rejected. The log holds them already (I4), and a copy would have to follow every visibility rule again.</li>
+<li><strong>Sign with a key of the person (WebAuthn, X.509).</strong> Not now. It needs enrolment and recovery. The record has a <code>format</code> number, so a stronger form can follow.</li>
+<li><strong>Carry a signature over a takeover.</strong> Rejected. It would show a name under a decision that the person did not make.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>A field that a later step fills in, and that the signer saw empty, shows as changed. Show such a field only on the later step.</li>
+<li>A condition cannot depend on a signature. Use <code>required</code> to demand one.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0020-signature-control.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0020-signature-control.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#what-this-is-not">What this is not</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

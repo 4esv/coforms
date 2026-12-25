@@ -1,0 +1,1701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoForms: MVP Specification · CoForms</title>
+<meta name="description" content="This document is the scope. If a capability is not in In scope, it is out of scope. To resolve an ambiguity, amend this document. Do not resolve it in code.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/mvp/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="CoForms: MVP Specification">
+<meta property="og:description" content="This document is the scope. If a capability is not in In scope, it is out of scope. To resolve an ambiguity, amend this document. Do not resolve it in code.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/mvp/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/mvp.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"CoForms: MVP Specification","description":"This document is the scope. If a capability is not in In scope, it is out of scope. To resolve an ambiguity, amend this document. Do not resolve it in code.","url":"https://coforms.aesv.io/docs/mvp/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"CoForms: MVP Specification","item":"https://coforms.aesv.io/docs/mvp/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="coforms-mvp-specification">CoForms: MVP Specification</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Document</td>
+<td><code>MVP.md</code></td>
+</tr>
+<tr>
+<td>Governs</td>
+<td>Releases <code>0.0.0</code> to <code>1.0.0</code></td>
+</tr>
+<tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Change process</td>
+<td>Pull request with a <a href="#13-scope-ledger">Scope Ledger</a> entry</td>
+</tr>
+</tbody></table></div>
+<p>This document is the scope. If a capability is not in <a href="#5-in-scope">In scope</a>, it is out of scope. To resolve an ambiguity, amend this document. Do not resolve it in code.</p>
+<h2 id="contents"><a class="anchor" href="#contents">Contents</a></h2>
+<ol>
+<li><a href="#1-purpose">Purpose</a></li>
+<li><a href="#2-axioms">Axioms</a></li>
+<li><a href="#3-glossary">Glossary</a></li>
+<li><a href="#4-invariants">Invariants</a></li>
+<li><a href="#5-in-scope">In scope</a></li>
+<li><a href="#6-out-of-scope">Out of scope</a></li>
+<li><a href="#7-exit-criteria-for-100">Exit criteria for 1.0.0</a></li>
+<li><a href="#8-release-plan">Release plan</a></li>
+<li><a href="#9-versioning">Versioning</a></li>
+<li><a href="#10-scope-rules">Scope rules</a></li>
+<li><a href="#11-engineering-practice">Engineering practice</a></li>
+<li><a href="#12-decisions">Decisions</a></li>
+<li><a href="#13-scope-ledger">Scope Ledger</a></li>
+</ol>
+<h2 id="1-purpose"><a class="anchor" href="#1-purpose">1. Purpose</a></h2>
+<p>CoForms is an engine with a public API and a file format. The web interface is the first client of that API. The interface has no capability that the API does not have.</p>
+<p>People use CoForms to build flows. A flow is a form with steps, approvals and routing. People fill in flows, act on them, and always know their status.</p>
+<p>CoForms has these properties:</p>
+<ul>
+<li>Nobody blocks anybody.</li>
+<li>All manual actions are reversible.</li>
+<li>All changes are visible, attributed and in order.</li>
+<li>No work is lost, also on a bad network.</li>
+</ul>
+<p>The MVP is complete when one real multi-step flow operates in production and meets the <a href="#7-exit-criteria-for-100">exit criteria</a>.</p>
+<h2 id="2-axioms"><a class="anchor" href="#2-axioms">2. Axioms</a></h2>
+<p>Axioms state the reasons. Invariants (section 4) enforce the axioms and make them testable. Requirements (section 5) state what to build. Each requirement traces to one or more axioms or invariants.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Axiom</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">A1</td>
+<td data-name="Axiom">Nobody blocks anybody.</td>
+<td data-name="Meaning">Users do not block users. Users and developers do not block each other. There are no locks.</td>
+</tr>
+<tr>
+<td data-name="ID">A2</td>
+<td data-name="Axiom">Manual actions are reversible. Everything is logged.</td>
+<td data-name="Meaning">A compensating event can undo an edit, claim, reassignment or step outcome. The system records side effects of configured automation, such as a sent email. It does not reverse them.</td>
+</tr>
+<tr>
+<td data-name="ID">A3</td>
+<td data-name="Axiom">The engine is the product.</td>
+<td data-name="Meaning">The API, the definition format and the realtime protocol are first class. The interface uses only the public API.</td>
+</tr>
+<tr>
+<td data-name="ID">A4</td>
+<td data-name="Axiom">State is honest.</td>
+<td data-name="Meaning">A screen shows the true state. Otherwise, it marks the state as pending, stale, offline or conflicted. It never shows an unconfirmed state as confirmed.</td>
+</tr>
+<tr>
+<td data-name="ID">A5</td>
+<td data-name="Axiom">Multiplayer where it adds value.</td>
+<td data-name="Meaning">Building, review and read-only views are live and shared. One author fills in a form.</td>
+</tr>
+<tr>
+<td data-name="ID">A6</td>
+<td data-name="Axiom">Dry runs have parity.</td>
+<td data-name="Meaning">A dry run uses the same engine, rules, routing and timers as live. It does not create permanent records.</td>
+</tr>
+<tr>
+<td data-name="ID">A7</td>
+<td data-name="Axiom">Work is never lost.</td>
+<td data-name="Meaning">Edits survive refreshes, crashes and lost connections.</td>
+</tr>
+<tr>
+<td data-name="ID">A8</td>
+<td data-name="Axiom">No mysteries.</td>
+<td data-name="Meaning">All changes are visible, attributed and on one timeline. The reader finds the cause. The system makes this easy.</td>
+</tr>
+<tr>
+<td data-name="ID">A9</td>
+<td data-name="Axiom">The engine decides. Interfaces present.</td>
+<td data-name="Meaning">Correctness, authorization and state transitions are only in the engine. The CLI and the GUI are replaceable clients of the public API. If a GUI feature is not a sequence of API calls, it is a defect. The engine changes slowly and with care. Interfaces can change at any time.</td>
+</tr>
+</tbody></table></div>
+<h2 id="3-glossary"><a class="anchor" href="#3-glossary">3. Glossary</a></h2>
+<p>These terms are normative. Code, documentation, API and interface use them with these meanings only.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Flow</td>
+<td>A definition. It has one form schema, one or more steps, rules, grants and notifications. It is the only top-level object type.</td>
+</tr>
+<tr>
+<td>Version</td>
+<td>An immutable snapshot of a flow. Publishing creates it. A content hash identifies it.</td>
+</tr>
+<tr>
+<td>Draft definition</td>
+<td>The editable copy of a flow before publication. More than one person can edit it at the same time.</td>
+</tr>
+<tr>
+<td>Step</td>
+<td>A stage in a flow. It sets who acts, what they see, what they can edit, which outcomes they can choose, and its timers.</td>
+</tr>
+<tr>
+<td>Instance</td>
+<td>One run of a flow. It stays on the version that it started on.</td>
+</tr>
+<tr>
+<td>Draft</td>
+<td>An instance before submission. Only its author can see its contents.</td>
+</tr>
+<tr>
+<td>Task</td>
+<td>The unit of work that a step creates on an instance.</td>
+</tr>
+<tr>
+<td>Target</td>
+<td>The recipient of a task: a user, a directory group, a team, or a dynamic rule.</td>
+</tr>
+<tr>
+<td>Team</td>
+<td>A named set of users and groups. CoForms stores and maintains it.</td>
+</tr>
+<tr>
+<td>Flow owner</td>
+<td>A principal with <code>task.reassign</code> on the flow. Owners get the alerts of I10 and can send email again (SE-1).</td>
+</tr>
+<tr>
+<td>Claim</td>
+<td>To take ownership of a task. To view a task does not claim it.</td>
+</tr>
+<tr>
+<td>Grant</td>
+<td>A record of <code>(principal, scope, resource)</code>. Grants are the only source of permission.</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>One permission that a grant gives, for example <code>instance.start</code>.</td>
+</tr>
+<tr>
+<td>Operation (op)</td>
+<td>One change. It has an ID that the client creates. All changes are operations.</td>
+</tr>
+<tr>
+<td>Event</td>
+<td>An immutable, ordered record of an occurrence.</td>
+</tr>
+<tr>
+<td>Log</td>
+<td>The single sequence of all events, in one global order.</td>
+</tr>
+<tr>
+<td>Side effect</td>
+<td>An action outside CoForms, such as an email or an outbound request. The worker executes it from the outbox.</td>
+</tr>
+<tr>
+<td>Connector</td>
+<td>A named external endpoint that an administrator configures. Each connector operation is declared <code>read</code> or <code>write</code>.</td>
+</tr>
+<tr>
+<td>Dry run</td>
+<td>An execution that captures writes and emails and does not send them. It can simulate time. Its records expire.</td>
+</tr>
+</tbody></table></div>
+<h2 id="4-invariants"><a class="anchor" href="#4-invariants">4. Invariants</a></h2>
+<p>An invariant is a property that is always true. Each invariant has a test suite, named in the table. CI fails if an invariant has no suite, or if a suite is skipped.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Invariant</th>
+<th>Axioms</th>
+<th>Suite</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">I1</td>
+<td data-name="Invariant">Idempotent operations. Each change is an operation with an ID that the client creates. If the engine applies an operation two times, the result is the same as one time.</td>
+<td data-name="Axioms">A2, A7</td>
+<td data-name="Suite"><code>invariants/I1-idempotent-ops</code></td>
+</tr>
+<tr>
+<td data-name="ID">I2</td>
+<td data-name="Invariant">Transactional outbox. A state change and the side effects that it causes commit in one database transaction. Both commit, or neither commits.</td>
+<td data-name="Axioms">A2, A4</td>
+<td data-name="Suite"><code>invariants/I2-transactional-outbox</code></td>
+</tr>
+<tr>
+<td data-name="ID">I3</td>
+<td data-name="Invariant">Idempotent side effects. Each side effect has a deterministic key: instance, step, rule and occurrence. It executes a maximum of one time, also after a retry, crash or redelivery.</td>
+<td data-name="Axioms">A2</td>
+<td data-name="Suite"><code>invariants/I3-idempotent-side-effects</code></td>
+</tr>
+<tr>
+<td data-name="ID">I4</td>
+<td data-name="Invariant">Append-only log. The engine does not update or delete events. The only exception is a redaction event (D5). The engine can rebuild all derived state from the log.</td>
+<td data-name="Axioms">A2, A8</td>
+<td data-name="Suite"><code>invariants/I4-append-only-log</code></td>
+</tr>
+<tr>
+<td data-name="ID">I5</td>
+<td data-name="Invariant">No blocking locks. A read or an edit never waits for another user. Only step completion is serialized, with an optimistic version check.</td>
+<td data-name="Axioms">A1</td>
+<td data-name="Suite"><code>invariants/I5-no-blocking-locks</code></td>
+</tr>
+<tr>
+<td data-name="ID">I6</td>
+<td data-name="Invariant">Determinism. The same definition, events, clock and ID source give the same result. The clock and the ID generator are injected. No code reads the system clock directly.</td>
+<td data-name="Axioms">A6</td>
+<td data-name="Suite"><code>invariants/I6-determinism</code></td>
+</tr>
+<tr>
+<td data-name="ID">I7</td>
+<td data-name="Invariant">Dry-run parity. Dry runs and live runs use the same code path. Only the side-effect sink and the clock are different. The same scenarios run in both modes and must give the same side-effect intents.</td>
+<td data-name="Axioms">A6</td>
+<td data-name="Suite"><code>invariants/I7-dry-run-parity</code></td>
+</tr>
+<tr>
+<td data-name="ID">I8</td>
+<td data-name="Invariant">Authorization everywhere. The server authorizes every read and write. This includes realtime broadcasts, exports and PDFs. A subscriber never receives an event that it cannot see.</td>
+<td data-name="Axioms">A3</td>
+<td data-name="Suite"><code>invariants/I8-authorization-everywhere</code></td>
+</tr>
+<tr>
+<td data-name="ID">I9</td>
+<td data-name="Invariant">Canonical round trip. Conversion of a definition from file to operations and back to file gives an identical file, byte for byte.</td>
+<td data-name="Axioms">A3</td>
+<td data-name="Suite"><code>invariants/I9-canonical-round-trip</code></td>
+</tr>
+<tr>
+<td data-name="ID">I10</td>
+<td data-name="Invariant">No silent routing loss. If the targets of a task resolve to nobody, the task goes to the Unroutable queue. The flow owner gets an alert.</td>
+<td data-name="Axioms">A4, A8</td>
+<td data-name="Suite"><code>invariants/I10-no-silent-routing-loss</code></td>
+</tr>
+<tr>
+<td data-name="ID">I11</td>
+<td data-name="Invariant">Encrypted local drafts. Drafts in the browser are encrypted with a key that the session controls. Sign-out or idle timeout deletes them.</td>
+<td data-name="Axioms">A7</td>
+<td data-name="Suite"><code>invariants/I11-encrypted-local-drafts</code></td>
+</tr>
+<tr>
+<td data-name="ID">I12</td>
+<td data-name="Invariant">Public API only. The interface uses only the generated public API client. A lint rule enforces this.</td>
+<td data-name="Axioms">A3, A9</td>
+<td data-name="Suite"><code>invariants/I12-public-api-only</code></td>
+</tr>
+<tr>
+<td data-name="ID">I13</td>
+<td data-name="Invariant">Stamped instances. Each instance records its definition version and the resolved assignees with a membership snapshot. It also records a log of connector calls: operation, time and outcome. It does not record response bodies.</td>
+<td data-name="Axioms">A8</td>
+<td data-name="Suite"><code>invariants/I13-stamped-instances</code></td>
+</tr>
+<tr>
+<td data-name="ID">I14</td>
+<td data-name="Invariant">Attributed configuration. Each change that affects behavior is an attributed, versioned operation on the log. This includes definitions, connectors, grants, teams, templates and settings.</td>
+<td data-name="Axioms">A8</td>
+<td data-name="Suite"><code>invariants/I14-attributed-configuration</code></td>
+</tr>
+<tr>
+<td data-name="ID">I15</td>
+<td data-name="Invariant">No acknowledged edit is lost. If the interface shows &quot;Saved on this device&quot;, the edit gets to the server, or it stays recoverable on the device until a deliberate deletion. The interface always shows the difference between &quot;Saved on this device&quot; and &quot;Synced&quot;.</td>
+<td data-name="Axioms">A4, A7</td>
+<td data-name="Suite"><code>invariants/I15-no-acknowledged-edit-lost</code></td>
+</tr>
+<tr>
+<td data-name="ID">I16</td>
+<td data-name="Invariant">No false confirmation. The interface never shows an unconfirmed state as confirmed. An optimistic update shows as pending until the server acknowledges it.</td>
+<td data-name="Axioms">A4</td>
+<td data-name="Suite"><code>invariants/I16-no-false-confirmation</code></td>
+</tr>
+</tbody></table></div>
+<h2 id="5-in-scope"><a class="anchor" href="#5-in-scope">5. In scope</a></h2>
+<p>Requirement IDs are permanent. Do not reuse or renumber them. A withdrawn requirement stays in the table with the label <strong>Withdrawn</strong>.</p>
+<h3 id="51-identity-id"><a class="anchor" href="#51-identity-id">5.1 Identity (ID)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">ID-1</td>
+<td data-name="Requirement">Sign-in uses OIDC through Keycloak. Keycloak connects to on-premises Active Directory and to Microsoft Entra ID when the installation configures that federation; the built-in user store is the default (ID-6).</td>
+<td data-name="Traces to">A3</td>
+</tr>
+<tr>
+<td data-name="ID">ID-2</td>
+<td data-name="Requirement">Each flow URL requires sign-in by default. A visitor who is not signed in goes to SSO, then returns to the same location.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">ID-3</td>
+<td data-name="Requirement">Anonymous access is an explicit setting for each flow. The builder and the form show a visible label for it.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">ID-4</td>
+<td data-name="Requirement">Immutable directory IDs identify people and groups. Names and email addresses do not.</td>
+<td data-name="Traces to">A8</td>
+</tr>
+<tr>
+<td data-name="ID">ID-5</td>
+<td data-name="Requirement">Group membership synchronizes at sign-in and on a schedule. When a user is deprovisioned, their claimed tasks go back to the pool. The log records this.</td>
+<td data-name="Traces to">A1, A8</td>
+</tr>
+<tr>
+<td data-name="ID">ID-6</td>
+<td data-name="Requirement">The built-in directory is the default. Administrators create users, groups and teams in CoForms; users sign in against the local Keycloak user store. Federation with Active Directory and Microsoft Entra ID is optional and configured per installation. There is no self-signup.</td>
+<td data-name="Traces to">A3, A4</td>
+</tr>
+<tr>
+<td data-name="ID">ID-7</td>
+<td data-name="Requirement">An installation can run on a demo directory in place of Keycloak, for evaluation only. A visitor chooses the demo person to act as. Every page says that it is a demo. The server refuses the demo directory on a store that another provider has used.</td>
+<td data-name="Traces to">A3, A4</td>
+</tr>
+</tbody></table></div>
+<h3 id="52-definitions-df"><a class="anchor" href="#52-definitions-df">5.2 Definitions (DF)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">DF-1</td>
+<td data-name="Requirement">A flow is one JSON document. A published JSON Schema validates it. The document has an integer <code>schemaVersion</code>.</td>
+<td data-name="Traces to">A3</td>
+</tr>
+<tr>
+<td data-name="ID">DF-2</td>
+<td data-name="Requirement">Publication creates an immutable version with a content hash. An instance stays on the version that it started on.</td>
+<td data-name="Traces to">A8</td>
+</tr>
+<tr>
+<td data-name="ID">DF-3</td>
+<td data-name="Requirement">More than one person can edit a draft definition at the same time, with presence. All edits are operations.</td>
+<td data-name="Traces to">A1, A5, I1</td>
+</tr>
+<tr>
+<td data-name="ID">DF-4</td>
+<td data-name="Requirement">A definition has a canonical file form. The CLI <code>pull</code> command writes it. The CLI <code>push</code> command converts file differences into operations.</td>
+<td data-name="Traces to">A3, I9</td>
+</tr>
+<tr>
+<td data-name="ID">DF-5</td>
+<td data-name="Requirement">The scope <code>flow.edit</code> allows edit-class changes. The scope <code>flow.build</code> allows all changes (D2).</td>
+<td data-name="Traces to">A1</td>
+</tr>
+<tr>
+<td data-name="ID">DF-6</td>
+<td data-name="Requirement">Each version shows a field-level difference from its parent.</td>
+<td data-name="Traces to">A8</td>
+</tr>
+</tbody></table></div>
+<h3 id="53-forms-and-rules-fm"><a class="anchor" href="#53-forms-and-rules-fm">5.3 Forms and rules (FM)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">FM-1</td>
+<td data-name="Requirement">Controls: text, long text, number, money, date, select, multi-select, checkbox, radio, yes/no, email, phone, file upload, user picker, static text, repeating section.</td>
+<td data-name="Traces to">A3</td>
+</tr>
+<tr>
+<td data-name="ID">FM-2</td>
+<td data-name="Requirement">Conditions on data, step and user can show, hide, collapse, require or lock sections and fields.</td>
+<td data-name="Traces to">A9</td>
+</tr>
+<tr>
+<td data-name="ID">FM-3</td>
+<td data-name="Requirement">Each step sets which fields are visible and which fields are editable.</td>
+<td data-name="Traces to">I8</td>
+</tr>
+<tr>
+<td data-name="ID">FM-4</td>
+<td data-name="Requirement">The server runs all rules and validation again at each submission. The server does not trust client state.</td>
+<td data-name="Traces to">I8</td>
+</tr>
+<tr>
+<td data-name="ID">FM-5</td>
+<td data-name="Requirement">All rules use one expression format: a JSON expression tree (ADR 0008). The visual condition builder writes it. A TypeScript rule is one node type of the tree. It runs in a sandbox with CPU, memory and time limits and no network access.</td>
+<td data-name="Traces to">A3, I6</td>
+</tr>
+<tr>
+<td data-name="ID">FM-6</td>
+<td data-name="Requirement">Connector <code>read</code> operations can supply option lists and default values.</td>
+<td data-name="Traces to">A3</td>
+</tr>
+<tr>
+<td data-name="ID">FM-7</td>
+<td data-name="Requirement">The engine records the values that a form holds. A start records the values of the step that it routes to, a step completion records the values that the step captured, and the values are read back through the public API only.</td>
+<td data-name="Traces to">A3, A7</td>
+</tr>
+<tr>
+<td data-name="ID">FM-8</td>
+<td data-name="Requirement">Control: signature. A signed-in person signs a field by name or by hand. The engine records who signed, when, and the hash of the values they signed, and shows when a value changed after the signature.</td>
+<td data-name="Traces to">A4, A8, I13</td>
+</tr>
+</tbody></table></div>
+<h3 id="54-workflow-wf"><a class="anchor" href="#54-workflow-wf">5.4 Workflow (WF)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">WF-1</td>
+<td data-name="Requirement">Steps are linear, with conditional branches and skip conditions. An instance has one active step at a time.</td>
+<td data-name="Traces to">A9</td>
+</tr>
+<tr>
+<td data-name="ID">WF-2</td>
+<td data-name="Requirement">Step outcomes are configurable: approve, reject, send back, or custom. Each outcome maps to a transition.</td>
+<td data-name="Traces to">A9</td>
+</tr>
+<tr>
+<td data-name="ID">WF-3</td>
+<td data-name="Requirement">Send back moves the instance to an earlier step. It requires a comment. The log records it as a revision.</td>
+<td data-name="Traces to">A2</td>
+</tr>
+<tr>
+<td data-name="ID">WF-4</td>
+<td data-name="Requirement">The starter can withdraw an instance, unless the flow prevents it.</td>
+<td data-name="Traces to">A2</td>
+</tr>
+<tr>
+<td data-name="ID">WF-5</td>
+<td data-name="Requirement">A compensating event can undo each manual action: edit, claim, release, takeover, reassign, outcome, withdraw, cancel. Each flow sets the limits for undo.</td>
+<td data-name="Traces to">A2, I4</td>
+</tr>
+</tbody></table></div>
+<h3 id="55-assignment-as"><a class="anchor" href="#55-assignment-as">5.5 Assignment (AS)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">AS-1</td>
+<td data-name="Requirement">Target types: user, directory group, team, or dynamic. Dynamic targets are <code>starter</code>, <code>field:&lt;key&gt;</code> and <code>manager-of:starter</code>.</td>
+<td data-name="Traces to">A1</td>
+</tr>
+<tr>
+<td data-name="ID">AS-2</td>
+<td data-name="Requirement">Completion policy: the first person to claim the task owns it.</td>
+<td data-name="Traces to">A1</td>
+</tr>
+<tr>
+<td data-name="ID">AS-3</td>
+<td data-name="Requirement">Any eligible target can take over a claimed task. Each step sets when: always, after an idle period, or never. The person who takes over must give a reason.</td>
+<td data-name="Traces to">A1, A8</td>
+</tr>
+<tr>
+<td data-name="ID">AS-4</td>
+<td data-name="Requirement">Groups and teams resolve live, when a person views or claims the task. Dynamic targets resolve one time, when the engine creates the task. The instance records both.</td>
+<td data-name="Traces to">I13</td>
+</tr>
+<tr>
+<td data-name="ID">AS-5</td>
+<td data-name="Requirement">The Unroutable queue operates as I10 states.</td>
+<td data-name="Traces to">I10</td>
+</tr>
+<tr>
+<td data-name="ID">AS-6</td>
+<td data-name="Requirement">Users with the scope <code>org.teams</code> create and maintain teams.</td>
+<td data-name="Traces to">A1</td>
+</tr>
+<tr>
+<td data-name="ID">AS-7</td>
+<td data-name="Requirement">A step sets its completion policy: the first person (AS-2, the default), every assignee, or a stated number of assignees. Each assignee records one decision. A reject or a send back moves the instance at once.</td>
+<td data-name="Traces to">A2, A8, I5</td>
+</tr>
+</tbody></table></div>
+<h3 id="56-access-control-ac"><a class="anchor" href="#56-access-control-ac">5.6 Access control (AC)</a></h3>
+<p>The engine has no roles. Permission comes only from grants. A grant is <code>(principal, scope, resource)</code>.</p>
+<ul>
+<li>The principal is a user, a group or a team.</li>
+<li>The scope is one row of the table below.</li>
+<li>The resource is <code>org</code>, <code>flow:&lt;slug&gt;</code>, or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code>. A grant on a flow applies to all of its steps.</li>
+</ul>
+<p>A combination such as &quot;reviewer&quot;, &quot;approver&quot; or &quot;administrator approver&quot; is a set of scopes. It is not a type.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">AC-1</td>
+<td data-name="Requirement">Authorization is a pure function of grants, scope and resource. Only the engine evaluates it.</td>
+<td data-name="Traces to">A9, I8</td>
+</tr>
+<tr>
+<td data-name="ID">AC-2</td>
+<td data-name="Requirement">Grant changes are attributed, versioned operations.</td>
+<td data-name="Traces to">I14</td>
+</tr>
+<tr>
+<td data-name="ID">AC-3</td>
+<td data-name="Requirement">The GUI can show named presets, such as &quot;Approver&quot;. A preset expands to scopes when the grant is made. The engine stores only scopes. Presets have no meaning in the engine.</td>
+<td data-name="Traces to">A9</td>
+</tr>
+<tr>
+<td data-name="ID">AC-4</td>
+<td data-name="Requirement">A target of a step can claim the tasks of that step. Scopes of the form <code>step.outcome:&lt;name&gt;</code> control which outcomes that person can choose. Thus reviewers and approvers can share one step.</td>
+<td data-name="Traces to">A9</td>
+</tr>
+<tr>
+<td data-name="ID">AC-5</td>
+<td data-name="Requirement">A starter can always read their own instances. A starter can withdraw an instance if the flow allows it.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">AC-6</td>
+<td data-name="Requirement">An administrator reads who holds which access and where, and an audit log of who changed what, with the state before and after.</td>
+<td data-name="Traces to">A8, I14</td>
+</tr>
+</tbody></table></div>
+<p><strong>Scopes</strong></p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Resource</th>
+<th>Allows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Scope"><code>flow.read</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Read the published definition.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>flow.edit</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Change labels, help text, option lists and email copy in a draft definition, and publish those changes.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>flow.build</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Change all parts of a draft definition, and publish.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>flow.dryrun</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Do dry runs.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>flow.grant</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Add and remove grants on the flow.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>instance.start</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Start an instance.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>instance.read</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Read all instances of the flow.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>instance.edit</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Edit instance data outside the step sequence. Requires a reason.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>instance.cancel</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Cancel any instance. Requires a reason.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>instance.timeline</code></td>
+<td data-name="Resource">flow</td>
+<td data-name="Allows">Read complete timelines, with configuration changes included.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>task.reassign</code></td>
+<td data-name="Resource">flow, step</td>
+<td data-name="Allows">Reassign or release any task, also if the actor is not a target. On a flow, makes the principal a flow owner (section 3).</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>step.outcome:&lt;name&gt;</code></td>
+<td data-name="Resource">flow, step</td>
+<td data-name="Allows">Choose the named outcome on a task that the actor holds.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>org.connectors</code></td>
+<td data-name="Resource">org</td>
+<td data-name="Allows">Manage connectors.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>org.teams</code></td>
+<td data-name="Resource">org</td>
+<td data-name="Allows">Manage teams.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>org.grants</code></td>
+<td data-name="Resource">org</td>
+<td data-name="Allows">Grant any scope on any resource.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>org.impersonate</code></td>
+<td data-name="Resource">org</td>
+<td data-name="Allows">Use test identities in dry runs.</td>
+</tr>
+<tr>
+<td data-name="Scope"><code>org.redact</code></td>
+<td data-name="Resource">org</td>
+<td data-name="Allows">Issue redaction events.</td>
+</tr>
+</tbody></table></div>
+<h3 id="57-side-effects-se"><a class="anchor" href="#57-side-effects-se">5.7 Side effects (SE)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">SE-1</td>
+<td data-name="Requirement">Email goes through an outbox. A worker sends it, with retries and backoff. Each message shows one status: queued, sent, failed or bounced. A flow owner can send it again.</td>
+<td data-name="Traces to">I2, I3, A4</td>
+</tr>
+<tr>
+<td data-name="ID">SE-2</td>
+<td data-name="Requirement">Each event type has an email template with variables and a preview. Event types: task assigned, sent back, completed, reminder, escalation, unroutable (I10), taken over, withdrawn or cancelled, undone.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">SE-3</td>
+<td data-name="Requirement">Reminders occur at configured intervals before and after the due time.</td>
+<td data-name="Traces to">A1</td>
+</tr>
+<tr>
+<td data-name="ID">SE-4</td>
+<td data-name="Requirement">At the deadline, an escalation notifies a person or adds targets. It does not remove the current owner.</td>
+<td data-name="Traces to">A1</td>
+</tr>
+<tr>
+<td data-name="ID">SE-5</td>
+<td data-name="Requirement">Timers are durable jobs. The engine creates and cancels them in the same transaction as their task.</td>
+<td data-name="Traces to">I2, I3</td>
+</tr>
+<tr>
+<td data-name="ID">SE-6</td>
+<td data-name="Requirement">Administrators configure connectors. Each connector operation is declared <code>read</code> or <code>write</code>. The default is <code>write</code> (D4). Calls have timeouts and idempotency keys. Writes have retries.</td>
+<td data-name="Traces to">I3, I7</td>
+</tr>
+<tr>
+<td data-name="ID">SE-7</td>
+<td data-name="Requirement">A SQL connector gives named, parameterized queries for SQL Server and PostgreSQL. Flows do not contain raw SQL.</td>
+<td data-name="Traces to">A3</td>
+</tr>
+</tbody></table></div>
+<h3 id="58-realtime-and-resilience-rt"><a class="anchor" href="#58-realtime-and-resilience-rt">5.8 Realtime and resilience (RT)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">RT-1</td>
+<td data-name="Requirement">The primary transport is WebSocket. The fallback order is Server-Sent Events, then polling, then offline. The interface always shows the current mode.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">RT-2</td>
+<td data-name="Requirement">Draft definitions and read-only views show presence: who is there, and where.</td>
+<td data-name="Traces to">A5</td>
+</tr>
+<tr>
+<td data-name="ID">RT-3</td>
+<td data-name="Requirement">Drafts are local first. The browser saves each edit to encrypted storage, then sends it to the server as an idempotent operation.</td>
+<td data-name="Traces to">I1, I11, I15</td>
+</tr>
+<tr>
+<td data-name="ID">RT-4</td>
+<td data-name="Requirement">After a refresh, the interface shows the local state immediately, then reconciles it with the server.</td>
+<td data-name="Traces to">A7</td>
+</tr>
+<tr>
+<td data-name="ID">RT-5</td>
+<td data-name="Requirement">A submission made offline goes into a queue, with the label &quot;Will submit when you are back online&quot;. If the server rejects it, the draft stays, and the author sees the reason.</td>
+<td data-name="Traces to">A4, I15</td>
+</tr>
+<tr>
+<td data-name="ID">RT-6</td>
+<td data-name="Requirement">If a definition changes while a draft is open, the draft moves to the new version. If a value does not fit the new version, the author sees it. The engine does not delete it.</td>
+<td data-name="Traces to">A4, A7</td>
+</tr>
+</tbody></table></div>
+<h3 id="59-dry-run-dr"><a class="anchor" href="#59-dry-run-dr">5.9 Dry run (DR)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">DR-1</td>
+<td data-name="Requirement">Any version or draft definition can run as a dry run.</td>
+<td data-name="Traces to">A6, I7</td>
+</tr>
+<tr>
+<td data-name="ID">DR-2</td>
+<td data-name="Requirement">Connector reads execute. Writes are captured and show as &quot;Would have sent&quot;.</td>
+<td data-name="Traces to">I7</td>
+</tr>
+<tr>
+<td data-name="ID">DR-3</td>
+<td data-name="Requirement">Emails go to a preview inbox. They are not sent.</td>
+<td data-name="Traces to">I7</td>
+</tr>
+<tr>
+<td data-name="ID">DR-4</td>
+<td data-name="Requirement">The clock is simulated. The author can move time forward so that timers fire.</td>
+<td data-name="Traces to">I6</td>
+</tr>
+<tr>
+<td data-name="ID">DR-5</td>
+<td data-name="Requirement">The author can run a step as a test identity. This requires <code>org.impersonate</code>. The log records each use.</td>
+<td data-name="Traces to">I8, I14</td>
+</tr>
+<tr>
+<td data-name="ID">DR-6</td>
+<td data-name="Requirement">Dry-run records expire automatically. They do not show in live views.</td>
+<td data-name="Traces to">A6</td>
+</tr>
+</tbody></table></div>
+<h3 id="510-visibility-and-timeline-vt"><a class="anchor" href="#510-visibility-and-timeline-vt">5.10 Visibility and timeline (VT)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">VT-1</td>
+<td data-name="Requirement">The inbox shows what waits for the reader by due time, what nobody has claimed, what came back to them, and what they submitted that waits for others, each with its count.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">VT-2</td>
+<td data-name="Requirement">Each instance has a step tracker. Each step shows one state: not reached, unopened, opened (with last activity), completed, skipped or sent back. Each step shows the holder, the start time and the due time.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">VT-3</td>
+<td data-name="Requirement">Each instance has a status line in plain language.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">VT-4</td>
+<td data-name="Requirement">Draft contents are private until submission. Activity status is visible, for example &quot;In progress by Sam, last active 2 minutes ago&quot;.</td>
+<td data-name="Traces to">A4, A5</td>
+</tr>
+<tr>
+<td data-name="ID">VT-5</td>
+<td data-name="Requirement">The log supplies the instance timeline. A toggle adds the changes to the flow definition and configuration, in the same order.</td>
+<td data-name="Traces to">A8, I14</td>
+</tr>
+<tr>
+<td data-name="ID">VT-6</td>
+<td data-name="Requirement">A global change feed shows attributed changes. It can filter by flow and by type.</td>
+<td data-name="Traces to">A8</td>
+</tr>
+<tr>
+<td data-name="ID">VT-7</td>
+<td data-name="Requirement">A list shows every submission that the reader may see, with its step, holder, age and due time. Each submission has a number and a subject. The list filters by flow, step, state, holder and time, and sorts by each column. A board shows one flow by step, with the count and the median time of each.</td>
+<td data-name="Traces to">A4, A8, I8</td>
+</tr>
+<tr>
+<td data-name="ID">VT-8</td>
+<td data-name="Requirement">People who may read a submission can comment on it and mention each other. A comment is an event: attributed, in order, and never deleted. A mention sends an email.</td>
+<td data-name="Traces to">A5, A8, I8</td>
+</tr>
+<tr>
+<td data-name="ID">VT-9</td>
+<td data-name="Requirement">A flow shows how it performs over time: how many submissions start and finish, how long each step takes, and which outcomes people choose. The rows behind it export as CSV.</td>
+<td data-name="Traces to">A8, I8</td>
+</tr>
+<tr>
+<td data-name="ID">VT-10</td>
+<td data-name="Requirement">A search finds requests by number, subject and requester, forms by title, and people for a reader of the directory. It never says that something exists which the reader may not read.</td>
+<td data-name="Traces to">A8, I8</td>
+</tr>
+<tr>
+<td data-name="ID">VT-11</td>
+<td data-name="Requirement">The product tells a person what concerns them: a task, a return, a mention, an answer to their request. The person chooses the product, the email or both for each kind.</td>
+<td data-name="Traces to">A4, A8, I8</td>
+</tr>
+<tr>
+<td data-name="ID">VT-12</td>
+<td data-name="Requirement">A person saves a view of the board: filters, columns and an order. They keep it private or share it with a team.</td>
+<td data-name="Traces to">A5, I14</td>
+</tr>
+<tr>
+<td data-name="ID">VT-13</td>
+<td data-name="Requirement">One action applies to many requests. Each request is authorized, decided and answered on its own. A person can remind the ones that a request waits for.</td>
+<td data-name="Traces to">A1, I1, I8</td>
+</tr>
+</tbody></table></div>
+<h3 id="511-developer-surface-dx"><a class="anchor" href="#511-developer-surface-dx">5.11 Developer surface (DX)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">DX-1</td>
+<td data-name="Requirement">An OpenAPI document describes the HTTP API. The API path prefix is <code>/api/v1</code>.</td>
+<td data-name="Traces to">A3</td>
+</tr>
+<tr>
+<td data-name="ID">DX-2</td>
+<td data-name="Requirement">A published message schema describes the realtime protocol. Client and server agree on the protocol version in the handshake.</td>
+<td data-name="Traces to">A3</td>
+</tr>
+<tr>
+<td data-name="ID">DX-3</td>
+<td data-name="Requirement">The CLI covers each engine operation that <code>STORIES.md</code> uses. Command groups: <code>login</code>, <code>flow</code>, <code>grant</code>, <code>instance</code>, <code>task</code>, <code>undo</code>, <code>log</code>. Each command accepts <code>--json</code>.</td>
+<td data-name="Traces to">A3, A6, A9</td>
+</tr>
+<tr>
+<td data-name="ID">DX-4</td>
+<td data-name="Requirement">The API client that the interface uses is generated from the OpenAPI document.</td>
+<td data-name="Traces to">I12</td>
+</tr>
+<tr>
+<td data-name="ID">DX-5</td>
+<td data-name="Requirement">A flow, and its test cases, can be written in TypeScript. The types know the field keys, the options and the step keys. The result is the canonical definition, so nothing else changes. The CLI writes the TypeScript types of the values of a flow.</td>
+<td data-name="Traces to">A6, I9</td>
+</tr>
+<tr>
+<td data-name="ID">DX-6</td>
+<td data-name="Requirement">A flow can have test cases in a file: the data one person submits, the actions that follow, and the route, the people, the outcomes, the fields and the emails that must follow. The CLI runs them with the engine, without a server, and exits non-zero when one does not hold.</td>
+<td data-name="Traces to">A6, I6, I7</td>
+</tr>
+</tbody></table></div>
+<h3 id="512-output-ou"><a class="anchor" href="#512-output-ou">5.12 Output (OU)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">OU-1</td>
+<td data-name="Requirement">The engine renders an instance as a PDF on request. The PDF shows the form as a given step sees it, and the step history.</td>
+<td data-name="Traces to">I8</td>
+</tr>
+</tbody></table></div>
+<h3 id="513-deployment-and-template-de"><a class="anchor" href="#513-deployment-and-template-de">5.13 Deployment and template (DE)</a></h3>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">DE-1</td>
+<td data-name="Requirement">A new installation starts from a copy of the repository with one documented command. It writes the configuration, creates the database, runs the migrations, creates the first administrator, and serves the application at the configured public URL. It needs no manual SQL and no source edit.</td>
+<td data-name="Traces to">A3, A4</td>
+</tr>
+<tr>
+<td data-name="ID">DE-2</td>
+<td data-name="Requirement">The product ships one executable, <code>coforms</code>, with subcommands <code>serve</code>, <code>worker</code>, <code>migrate</code>, <code>admin</code>, <code>seed</code>, <code>doctor</code> and <code>version</code>. Configuration is a file with environment overrides and command-line flags; precedence is flag, environment, file, default. Secrets are never stored in the repository.</td>
+<td data-name="Traces to">A3</td>
+</tr>
+<tr>
+<td data-name="ID">DE-3</td>
+<td data-name="Requirement">The repository ships a systemd unit and a container image. The service runs as an unprivileged user, logs to stderr (journald or the container runtime), handles SIGTERM with a graceful drain, refuses to start on invalid configuration, and exposes liveness and readiness endpoints.</td>
+<td data-name="Traces to">A3, A4</td>
+</tr>
+<tr>
+<td data-name="ID">DE-4</td>
+<td data-name="Requirement">A fresh installation shows an empty get-started page. <code>coforms seed demo</code> loads an idempotent demo organization: users, groups, teams, grants, a published flow, and instances at different steps. Seeded records are marked; <code>coforms seed clear</code> removes only seeded records.</td>
+<td data-name="Traces to">A4</td>
+</tr>
+<tr>
+<td data-name="ID">DE-5</td>
+<td data-name="Requirement">The installation has documented and tested procedures for backup, restore, schema migration and upgrade. <code>coforms doctor</code> checks the configuration, the database, the identity provider and the mail transport, and reports the version.</td>
+<td data-name="Traces to">A3, A8</td>
+</tr>
+</tbody></table></div>
+<h2 id="6-out-of-scope"><a class="anchor" href="#6-out-of-scope">6. Out of scope</a></h2>
+<p>Each item is excluded on purpose. To add an item, amend this document (section 10).</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Excluded</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Parallel steps</td>
+<td>Linear steps with branches (WF-1) are sufficient for the pilot. Concurrency needs a separate design.</td>
+</tr>
+<tr>
+<td>Co-editing a form during fill-in</td>
+<td>One author fills in a form (A5).</td>
+</tr>
+<tr>
+<td>Custom PDF templates. Fill-in of existing PDFs.</td>
+<td>The default PDF (OU-1) is sufficient for 1.0.</td>
+</tr>
+<tr>
+<td>Reporting views beyond VT-7 and VT-9, and BI integration</td>
+<td>After 1.0. The API and the log are the integration points.</td>
+</tr>
+<tr>
+<td>Delegation and out-of-office</td>
+<td>Takeover (AS-3) covers this need for now.</td>
+</tr>
+<tr>
+<td>Notification digests</td>
+<td>Preferences for each kind are in scope (VT-11).</td>
+</tr>
+<tr>
+<td>SCIM provisioning</td>
+<td>Synchronization (ID-5) covers deprovisioning.</td>
+</tr>
+<tr>
+<td>Slack and Teams notifications</td>
+<td></td>
+</tr>
+<tr>
+<td>Inbound webhooks</td>
+<td></td>
+</tr>
+<tr>
+<td>Multi-tenancy</td>
+<td>One installation serves one organization.</td>
+</tr>
+<tr>
+<td>Native mobile applications</td>
+<td>The web interface is responsive.</td>
+</tr>
+<tr>
+<td>Replay or bisect against other versions</td>
+<td>A8 gives transparency. It does not give built-in causality.</td>
+</tr>
+<tr>
+<td>Storage of connector response bodies</td>
+<td>Privacy cost. I13 records calls. It does not record payloads.</td>
+</tr>
+<tr>
+<td>Migration from other products</td>
+<td>Separate tools outside this repository.</td>
+</tr>
+</tbody></table></div>
+<h2 id="7-exit-criteria-for-100"><a class="anchor" href="#7-exit-criteria-for-100">7. Exit criteria for 1.0.0</a></h2>
+<p>All criteria must be true for 14 consecutive days, in production, on the pilot flow.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Submissions made without sign-in on a flow that does not allow anonymous access</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Instances or edits lost</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Tasks that needed administrator repair</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Emails without a recorded delivery outcome</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Unroutable tasks not shown to the owner within 5 minutes</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Invariant suites I1 to I16</td>
+<td>All pass on <code>main</code></td>
+</tr>
+<tr>
+<td>Open regressions against these criteria</td>
+<td>0</td>
+</tr>
+</tbody></table></div>
+<h2 id="8-release-plan"><a class="anchor" href="#8-release-plan">8. Release plan</a></h2>
+<p><code>main</code> is always releasable. Each milestone is a minor release <code>0.y.0</code>. Each milestone ends with a demonstration.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Milestone</th>
+<th>Contents</th>
+<th>Demonstration</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Version"><code>0.0.0</code></td>
+<td data-name="Milestone">Charter</td>
+<td data-name="Contents">This document, <code>STORIES.md</code>, <code>AGENTS.md</code>, <code>CONTRIBUTING.md</code>, <code>CHANGELOG.md</code>, ADRs 0001 and 0002. No product code.</td>
+<td data-name="Demonstration">The scope is ready for review.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.1.0</code></td>
+<td data-name="Milestone">Foundation</td>
+<td data-name="Contents">Repository layout, CI, Compose stack, PostgreSQL, Keycloak with AD and Entra ID (ID-1, ID-4), the built-in directory and the template bootstrap (ID-6, DE-1, DE-2, DE-3), the OpenAPI document (DX-1), the log and the operation model (I1, I4, I6, I14), the invariant and story harness.</td>
+<td data-name="Demonstration">A user signs in. Operations are idempotent. State rebuilds from the log. The installation starts from a copy of the repository with <code>make init</code> and serves at the configured public URL.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.2.0</code></td>
+<td data-name="Milestone">Engine</td>
+<td data-name="Contents">ID-2, ID-3, ID-5, DF-1, DF-2, WF-1 to WF-3, WF-5, AS-1 to AS-6, AC-1 to AC-4, DX-3, the side-effect sink with live and dry-run modes (I2, I5, I7 to I10, I13).</td>
+<td data-name="Demonstration">A flow runs from start to end through the API and the CLI, live and dry.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.3.0</code></td>
+<td data-name="Milestone">Side effects</td>
+<td data-name="Contents">WF-4, AC-5, SE-1 to SE-7, DR-1 to DR-6, I3.</td>
+<td data-name="Demonstration">Reminders and escalations fire on a simulated clock. Email status is visible.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.4.0</code></td>
+<td data-name="Milestone">Forms</td>
+<td data-name="Contents">FM-1 to FM-7, OU-1. The web interface starts: the generated API client (DX-4, I12) and the form.</td>
+<td data-name="Demonstration">A dynamic form shows, validates on the server and prints.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.5.0</code></td>
+<td data-name="Milestone">Realtime and resilience</td>
+<td data-name="Contents">RT-1 to RT-5, DX-2, I11, I15, I16.</td>
+<td data-name="Demonstration">The network fails during an edit. After a refresh, no work is lost and the state is correct.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.6.0</code></td>
+<td data-name="Milestone">Builder</td>
+<td data-name="Contents">DF-3 to DF-6, RT-6 and the multiplayer builder.</td>
+<td data-name="Demonstration">Two builders and one CLI push edit one flow at the same time.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.7.0</code></td>
+<td data-name="Milestone">Visibility</td>
+<td data-name="Contents">VT-1 to VT-6.</td>
+<td data-name="Demonstration">A requester finds the status of a submission without help.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>0.8.0</code></td>
+<td data-name="Milestone">Pilot</td>
+<td data-name="Contents">Hardening. The pilot flow goes into production.</td>
+<td data-name="Demonstration">The measurement period of section 7 starts.</td>
+</tr>
+<tr>
+<td data-name="Version"><code>1.0.0</code></td>
+<td data-name="Milestone">MVP</td>
+<td data-name="Contents">The exit criteria of section 7 are met.</td>
+<td data-name="Demonstration"></td>
+</tr>
+</tbody></table></div>
+<h3 id="81-after-010"><a class="anchor" href="#81-after-010">8.1 After <code>0.1.0</code></a></h3>
+<p>These requirements are on <code>main</code> or on the branch that goes there, and in no release yet. Their unit, story and integration suites pass on 2026-12-24. The last column says what is not there or not tested. The evidence table of <code>STORIES.md</code> names the tests, except where this table does.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>What is there</th>
+<th>What is not</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">The interface (ADR 0025)</td>
+<td data-name="What is there">Every screen is new. S09 to S16 pass in it in a browser (<code>stories/**/web.test.ts</code>, <code>integration/web-*.test.ts</code>), with checks of names, contrast, focus and the keyboard.</td>
+<td data-name="What is not">S01 to S08 and S18 have no suite that drives the new interface. The <code>gui</code> suites of S06 and S07 drive the one before it, which stays under <code>/classic/</code> until then.</td>
+</tr>
+<tr>
+<td data-name="ID">ID-7</td>
+<td data-name="What is there">The demo directory, its sign-in page and its key, and <code>deploy/demo.sh</code>.</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">DF-1, DF-5</td>
+<td data-name="What is there">A name, a description and a category for a form, and labels for its steps, outcomes and sections (ADR 0032).</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">FM-1</td>
+<td data-name="What is there">A file field with content (ADR 0031) and an amount with a currency (ADR 0033).</td>
+<td data-name="What is not">A malware scan. Files outside the database.</td>
+</tr>
+<tr>
+<td data-name="ID">FM-5</td>
+<td data-name="What is there">The TypeScript rule in its sandbox (tools/sandbox.test.ts, tools/ts-rules.test.ts). Work, memory and stack have a counted limit in place of a time limit.</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">FM-6, SE-6, SE-7, DR-2</td>
+<td data-name="What is there">HTTP and SQL connectors, options and defaults from a read, calls when a step completes, both in a dry run, and a page for connections (integration/connections.test.ts).</td>
+<td data-name="What is not">A SQL connector on that page. A test against a real SQL Server.</td>
+</tr>
+<tr>
+<td data-name="ID">FM-8</td>
+<td data-name="What is there">The signature control.</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">WF-2</td>
+<td data-name="What is there">An outcome leads to the next step, a named step or an end (S18).</td>
+<td data-name="What is not">A suite in the interface.</td>
+</tr>
+<tr>
+<td data-name="ID">AS-7</td>
+<td data-name="What is there">Every assignee or a stated number of them decides (S17, integration/web-requests.test.ts).</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">SE-1, SE-2</td>
+<td data-name="What is there">A page for the delivery of every email. A form names the answers that its emails hold (ADR 0034).</td>
+<td data-name="What is not">The status <code>bounced</code>: the worker reads no bounces.</td>
+</tr>
+<tr>
+<td data-name="ID">OU-1</td>
+<td data-name="What is there">A printed request with its answers, approvals, signatures and comments, in a type face that has the letters of every name.</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">VT-1, VT-7, VT-8</td>
+<td data-name="What is there">The inbox, the list and the board of requests, comments and mentions.</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">VT-9</td>
+<td data-name="What is there">A report over all forms or for one, and its CSV file.</td>
+<td data-name="What is not"></td>
+</tr>
+<tr>
+<td data-name="ID">VT-10 to VT-13, AC-6</td>
+<td data-name="What is there">Search, notifications, saved views, bulk actions, the read of access and the audit log (integration/platform.test.ts), each with its page.</td>
+<td data-name="What is not">A suite in the interface for VT-10, VT-11 and AC-6.</td>
+</tr>
+<tr>
+<td data-name="ID">DX-5, DX-6</td>
+<td data-name="What is there">A flow in TypeScript, the types of its values, and its test cases.</td>
+<td data-name="What is not">A published package.</td>
+</tr>
+<tr>
+<td data-name="ID">DE-5</td>
+<td data-name="What is there">Backup and restore with attached files, and the migration of a store that 0.1.0 filled.</td>
+<td data-name="What is not">A test in CI that upgrades from the released image.</td>
+</tr>
+</tbody></table></div>
+<h2 id="9-versioning"><a class="anchor" href="#9-versioning">9. Versioning</a></h2>
+<h3 id="91-public-surfaces"><a class="anchor" href="#91-public-surfaces">9.1 Public surfaces</a></h3>
+<p>A change is breaking if it is not compatible with one of these surfaces. Nothing else is public.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Versioned by</th>
+<th>Location</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Surface">Flow definition format</td>
+<td data-name="Versioned by">Integer <code>schemaVersion</code></td>
+<td data-name="Location"><code>schemas/flow/v&lt;N&gt;.json</code></td>
+</tr>
+<tr>
+<td data-name="Surface">HTTP API</td>
+<td data-name="Versioned by">Path prefix <code>/api/v&lt;N&gt;</code> and the OpenAPI document</td>
+<td data-name="Location"><code>api/openapi.yaml</code></td>
+</tr>
+<tr>
+<td data-name="Surface">Realtime protocol</td>
+<td data-name="Versioned by">Integer protocol version, agreed in the handshake</td>
+<td data-name="Location"><code>schemas/realtime/v&lt;N&gt;.json</code></td>
+</tr>
+<tr>
+<td data-name="Surface">Event types</td>
+<td data-name="Versioned by">Version suffix for each type, for example <code>task.claimed@1</code></td>
+<td data-name="Location"><code>schemas/events/</code></td>
+</tr>
+<tr>
+<td data-name="Surface">CLI</td>
+<td data-name="Versioned by">Command names, flags, exit codes and <code>--json</code> output</td>
+<td data-name="Location"><code>cli/</code></td>
+</tr>
+<tr>
+<td data-name="Surface">Deployment configuration</td>
+<td data-name="Versioned by">Environment variables and Compose service names</td>
+<td data-name="Location"><code>deploy/</code></td>
+</tr>
+</tbody></table></div>
+<p>Database tables, internal modules and interface markup are not public. They can change in any release.</p>
+<h3 id="92-product-version"><a class="anchor" href="#92-product-version">9.2 Product version</a></h3>
+<p>The repository uses <a href="https://semver.org/" rel="noopener">Semantic Versioning 2.0.0</a>.</p>
+<p>Before 1.0.0:</p>
+<ul>
+<li>SemVer permits any change. CoForms is more strict.</li>
+<li>A breaking change increments the minor version. It never increments the patch version.</li>
+<li>The changelog lists each breaking change under <strong>Breaking</strong>, with migration steps.</li>
+</ul>
+<p>From 1.0.0:</p>
+<ul>
+<li><strong>Major:</strong> a breaking change to a public surface.</li>
+<li><strong>Minor:</strong> a compatible addition.</li>
+<li><strong>Patch:</strong> a compatible fix.</li>
+</ul>
+<p>Release tags are signed. They come only from <code>main</code>. Their format is <code>v&lt;MAJOR&gt;.&lt;MINOR&gt;.&lt;PATCH&gt;</code>.</p>
+<h3 id="93-schema-and-event-evolution"><a class="anchor" href="#93-schema-and-event-evolution">9.3 Schema and event evolution</a></h3>
+<ul>
+<li><strong>Definition schema.</strong> The engine reads all earlier values of <code>schemaVersion</code>. It writes only the latest value. Each increment includes a forward migrator, with fixture tests for each earlier version.</li>
+<li><strong>Events.</strong> The engine never rewrites an event. A changed event shape gets a new type version. An upcaster converts old events when the engine reads them. Before the first tagged release there are no old events to convert, so a shape change extends the current type version in place, and the bump rule applies from the first release.</li>
+<li><strong>Realtime protocol.</strong> The server supports the current version and the previous version. It tells older clients to reload.</li>
+</ul>
+<h3 id="94-deprecation-from-100"><a class="anchor" href="#94-deprecation-from-100">9.4 Deprecation (from 1.0.0)</a></h3>
+<ol>
+<li>Deprecate a surface in a minor release. Add a runtime warning and a changelog entry.</li>
+<li>Remove it in a major release, not earlier.</li>
+</ol>
+<h3 id="95-changelog"><a class="anchor" href="#95-changelog">9.5 Changelog</a></h3>
+<p><code>CHANGELOG.md</code> uses the <a href="https://keepachangelog.com/" rel="noopener">Keep a Changelog</a> format. A pull request that contains <code>feat</code>, <code>fix</code>, <code>perf</code> or a breaking change adds an entry under <code>Unreleased</code>. CI enforces this.</p>
+<h3 id="96-commits"><a class="anchor" href="#96-commits">9.6 Commits</a></h3>
+<p>Commit messages use <a href="https://www.conventionalcommits.org/" rel="noopener">Conventional Commits 1.0.0</a>.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Type</td>
+<td><code>feat</code>, <code>fix</code>, <code>perf</code>, <code>refactor</code>, <code>test</code>, <code>docs</code>, <code>build</code>, <code>ci</code>, <code>chore</code></td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>The area: <code>engine</code>, <code>api</code>, <code>realtime</code>, <code>ui</code>, <code>cli</code>, <code>identity</code>, <code>worker</code>, <code>schema</code>, <code>docs</code></td>
+</tr>
+<tr>
+<td>Breaking change</td>
+<td><code>!</code> after the type or scope, and a <code>BREAKING CHANGE:</code> footer</td>
+</tr>
+<tr>
+<td>References</td>
+<td>A footer that cites the issue and the IDs, for example <code>Refs: #42, AS-3, I5</code></td>
+</tr>
+</tbody></table></div>
+<p>Before 1.0.0, a breaking change increments the minor version. <code>feat</code> and <code>fix</code> increment the patch version. From 1.0.0, the standard SemVer mapping applies.</p>
+<h2 id="10-scope-rules"><a class="anchor" href="#10-scope-rules">10. Scope rules</a></h2>
+<ol>
+<li>This document is the only source of scope. An issue, a discussion or a prompt does not change scope.</li>
+<li>To change scope, open a pull request that edits this document. Add a <a href="#13-scope-ledger">Scope Ledger</a> entry that states the change and the reason. Merge it before any code that implements the change.</li>
+<li>Each issue and each pull request cites the requirement or invariant IDs that it serves. Work that cites no ID is out of scope.</li>
+<li>IDs are permanent. To remove a requirement, mark it <strong>Withdrawn</strong> and add a ledger entry. Do not reuse the ID.</li>
+<li>Do not include unrelated changes. Put each unrelated change in its own pull request, with its own ID.</li>
+<li><code>STORIES.md</code> defines the acceptance tests. A requirement is complete only when each story that cites it passes. The engine path (CLI and API) passes first. The interface path passes second. A requirement that no story cites is complete when its requirement test passes.</li>
+<li>A story does not add scope. If a story needs something that section 5 does not contain, amend this document first.</li>
+</ol>
+<h2 id="11-engineering-practice"><a class="anchor" href="#11-engineering-practice">11. Engineering practice</a></h2>
+<h3 id="111-work-sequence"><a class="anchor" href="#111-work-sequence">11.1 Work sequence</a></h3>
+<p>All work follows this sequence. <code>CONTRIBUTING.md</code> gives the procedure.</p>
+<ol>
+<li><strong>Issue.</strong> Open an issue. It cites the story and the requirement or invariant IDs.</li>
+<li><strong>Failing test.</strong> Commit a test that fails. Mark it as expected to fail, with the issue number. The suite stays green. If an expected failure passes, the suite fails.</li>
+<li><strong>Implementation.</strong> Commit the implementation. Remove the expected-failure mark. The test passes.</li>
+<li><strong>Evidence.</strong> Record the issue, the tests and the commits in the evidence table of <code>STORIES.md</code>.</li>
+<li><strong>Push.</strong> Push only when the complete local check passes. Nothing goes to the remote until it is green.</li>
+</ol>
+<h3 id="112-contracts-first"><a class="anchor" href="#112-contracts-first">11.2 Contracts first</a></h3>
+<p>Merge the JSON Schemas, the OpenAPI document and the realtime message schemas before the code that serves them, or with that code. Generate types from the schemas. Do not derive schemas from code.</p>
+<h3 id="113-architecture-decision-records"><a class="anchor" href="#113-architecture-decision-records">11.3 Architecture Decision Records</a></h3>
+<ul>
+<li>Each decision that is costly to reverse gets an ADR in <code>docs/adr/NNNN-title.md</code>. The ADR states the context, the decision, the rejected alternatives and the consequences.</li>
+<li>An accepted ADR does not change. To change a decision, write a new ADR that supersedes the old one.</li>
+<li>Accepted at <code>0.0.0</code>: 0001 Record decisions as ADRs. 0002 License.</li>
+<li>Required for <code>0.1.0</code>: 0003 PostgreSQL as the only datastore and job queue. 0004 Operation and event model. 0005 Keycloak as identity broker. 0006 Realtime transport and fallback. 0007 Encrypted local drafts. 0008 Rules sandbox.</li>
+</ul>
+<h3 id="114-tests"><a class="anchor" href="#114-tests">11.4 Tests</a></h3>
+<p>Stories are the center of the test suite. <code>STORIES.md</code> gives the method. All other test layers supply the stories or check them.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Story scenarios (<code>stories/</code>)</td>
+<td>One deterministic golden path for each story. It runs in <code>api</code>, <code>cli</code>, <code>dry</code> and <code>gui</code> modes.</td>
+</tr>
+<tr>
+<td>Generated fuzzy paths</td>
+<td>Variation operators applied to each golden path: actor, duplicate, race, fault, offline, clock, data, version.</td>
+</tr>
+<tr>
+<td>Invariant oracles (<code>invariants/</code>)</td>
+<td>I1 to I16. They run after each story run, golden or generated.</td>
+</tr>
+<tr>
+<td>Promoted variants</td>
+<td>Each minimized fuzzy failure. It stays as a named variant of the story that it broke.</td>
+</tr>
+<tr>
+<td>Unit and property tests</td>
+<td>Engine internals: operation application, canonical round trip, schema migrators, rule evaluation. They support stories. They do not replace them.</td>
+</tr>
+</tbody></table></div>
+<h3 id="115-commits-and-history"><a class="anchor" href="#115-commits-and-history">11.5 Commits and history</a></h3>
+<ul>
+<li>Each commit builds and passes all tests.</li>
+<li>Each commit contains one logical change.</li>
+<li>The commit message body states the reason. The diff shows the change.</li>
+<li>History is real. Clean up local commits before a push. Never rewrite <code>main</code>.</li>
+<li><code>main</code> is protected. It accepts pull requests only, with green CI and linear history.</li>
+</ul>
+<h3 id="116-definition-of-done"><a class="anchor" href="#116-definition-of-done">11.6 Definition of done</a></h3>
+<p>A requirement is done when all items are true:</p>
+<ul>
+<li><input disabled="" type="checkbox"> The contract (schema, OpenAPI or protocol) is merged, or has no change.</li>
+<li><input disabled="" type="checkbox"> The issue exists, and each commit cites it and the IDs.</li>
+<li><input disabled="" type="checkbox"> A failing test came before the implementation.</li>
+<li><input disabled="" type="checkbox"> Each story that cites the requirement passes its golden path in all applicable modes.</li>
+<li><input disabled="" type="checkbox"> The generated fuzzy paths of those stories pass all invariant oracles.</li>
+<li><input disabled="" type="checkbox"> The evidence table of <code>STORIES.md</code> is updated.</li>
+<li><input disabled="" type="checkbox"> User documentation and API reference are updated.</li>
+<li><input disabled="" type="checkbox"> The changelog has an entry, if the change is a <code>feat</code>, <code>fix</code>, <code>perf</code> or a breaking change (9.5).</li>
+<li><input disabled="" type="checkbox"> An ADR exists, if the change made a decision that is costly to reverse.</li>
+</ul>
+<h2 id="12-decisions"><a class="anchor" href="#12-decisions">12. Decisions</a></h2>
+<p>Each decision applies until an amendment under section 10 changes it.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Decision</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">D1</td>
+<td data-name="Decision">One author fills in a form. Draft contents are private until submission. Activity status is public.</td>
+<td data-name="Reason">A5, with privacy. See VT-4.</td>
+</tr>
+<tr>
+<td data-name="ID">D2</td>
+<td data-name="Decision"><code>flow.edit</code> allows changes to labels, help text, option lists and email copy only. Structural changes require <code>flow.build</code>.</td>
+<td data-name="Reason">Users can edit forms. They do not get control of the engine.</td>
+</tr>
+<tr>
+<td data-name="ID">D3</td>
+<td data-name="Decision">The operation log on the server is canonical. Files are a projection of it.</td>
+<td data-name="Reason">Two sources of truth would block a person (A1).</td>
+</tr>
+<tr>
+<td data-name="ID">D4</td>
+<td data-name="Decision">The default declaration of a connector operation is <code>write</code>.</td>
+<td data-name="Reason">An incorrect <code>read</code> label on a write is more dangerous than the opposite (I7).</td>
+</tr>
+<tr>
+<td data-name="ID">D5</td>
+<td data-name="Decision">Legal deletion is a redaction event. It requires <code>org.redact</code>. It is attributed. It is not reversible, by design.</td>
+<td data-name="Reason">Privacy law has priority over A2. I4 allows only this exception.</td>
+</tr>
+<tr>
+<td data-name="ID">D6</td>
+<td data-name="Decision">To undo a completed step, the engine adds a compensating event. It does not delete.</td>
+<td data-name="Reason">I4.</td>
+</tr>
+<tr>
+<td data-name="ID">D7</td>
+<td data-name="Decision">Pilot flow: <code>information-request</code>. Step <code>request</code>: the submitter answers typed questions, uploads a document and ticks an attestation. Step <code>review</code>: one of several reviewers, by group or team and by condition, approves, rejects, or sends back with a comment. On approval: a confirmation email from a template, and the PDF of the form. Sections and fields are conditional on the step and on other answers. The tracker shows each revision as a repeated step, in order.</td>
+<td data-name="Reason">A real flow sets the limits of the MVP. The simplest version first; it grows from use.</td>
+</tr>
+<tr>
+<td data-name="ID">D8</td>
+<td data-name="Decision">License: MIT. See ADR 0002.</td>
+<td data-name="Reason"></td>
+</tr>
+</tbody></table></div>
+<h2 id="13-scope-ledger"><a class="anchor" href="#13-scope-ledger">13. Scope Ledger</a></h2>
+<p>This ledger is append-only. The newest entry is last.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Change</th>
+<th>IDs</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">Initial scope accepted.</td>
+<td data-name="IDs">All</td>
+<td data-name="Reason">Charter for <code>0.0.0</code>.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">Section 8: ID-2 and ID-3 move to <code>0.2.0</code>; WF-4 and AC-5 to <code>0.3.0</code>; RT-6 to <code>0.6.0</code>. ID-5, DX-1 to DX-4, I2, I3, I5, I8 to I10, I12 and I13 get a milestone. The web interface starts at <code>0.4.0</code>.</td>
+<td data-name="IDs">ID-2, ID-3, ID-5, WF-4, AC-5, RT-6, DX-1 to DX-4, I2, I3, I5, I8, I9, I10, I12, I13</td>
+<td data-name="Reason">Each milestone must demonstrate its row with its own issues (#98).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">A requirement that no story cites is complete when its requirement test passes; CI accepts that. Requirements trace to axioms or invariants; empty cells filled. Suite and story slugs fixed. Refs added to S01, S02, S03, S09, S15. S07 skips <code>cli</code> with a reason. S11 shows revisions in the timeline. 11.6 uses the changelog trigger of 9.5.</td>
+<td data-name="IDs">All</td>
+<td data-name="Reason">Sixteen requirements had no story and no completion rule (#99).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">Glossary: a flow owner is a principal with <code>task.reassign</code> on the flow.</td>
+<td data-name="IDs">I10, SE-1</td>
+<td data-name="Reason">I10, SE-1, S06 and S08 used a term that nothing defined (#100).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">SE-2 adds the event types unroutable, taken over, withdrawn or cancelled, undone.</td>
+<td data-name="IDs">SE-2, I10</td>
+<td data-name="Reason">S08, S10, S13 and S16 notify people; SE-2 had no template for it (#101).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change"><code>STORIES.md</code> cast: Dr. Lin, chair, member of <code>CS-Chairs</code>.</td>
+<td data-name="IDs">AS-1, WF-1</td>
+<td data-name="Reason">The Actor operator needs a person for each step (#102).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">FM-5: the one format is a JSON expression tree. A TypeScript rule is a node of it, run in the sandbox.</td>
+<td data-name="IDs">FM-5</td>
+<td data-name="Reason">FM-5 and S05 pointed at different formats (#103). ADR 0008 records the decision.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">D7 names the pilot flow: <code>information-request</code>.</td>
+<td data-name="IDs">D7</td>
+<td data-name="Reason">The real flow sets the limits of the MVP (#104).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-08</td>
+<td data-name="Change">Reviewer-only work is a named variant of S09 and S11. No S17.</td>
+<td data-name="IDs">AC-4, WF-2</td>
+<td data-name="Reason">S02 and S11 already test the reviewer&#39;s limits (#105).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-11</td>
+<td data-name="Change">5.3 gains FM-7: the engine records the values that a form holds, a start and a step completion carry them, and the public API reads them back. Section 8 places FM-7 at <code>0.4.0</code>. S06 cites it.</td>
+<td data-name="IDs">FM-7</td>
+<td data-name="Reason">FM-1 validates a value and FM-4 re-validates a submission, but no value reached the server: <code>Instance</code> had no field for values, the <code>instance.started@1</code> and <code>instance.submitted@1</code> payloads recorded only the route, and no event type carried one, so the form, its PDF (OU-1) and its re-validation had no data (#175).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-12</td>
+<td data-name="Change">9.3: before the first tagged release, a shape change extends the current event type version in place. The bump rule applies from the first release.</td>
+<td data-name="IDs">I4</td>
+<td data-name="Reason">No release tag exists, so no event with the old shape was ever written: an upcaster would have to mint an instance id for events that do not exist, and the only deterministic input an old event carries is its operation id (#188).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-20</td>
+<td data-name="Change">5.1 gains ID-6. A new section 5.13 gives DE-1 to DE-5: the template bootstrap, one executable and its configuration, the service surface, the demo seed, and the upgrade and doctor procedures. Section 8 placement lands with the first failing test for each requirement (11.1): ID-6 and DE-1 to DE-3 in <code>0.1.0</code>, DE-4 in <code>0.4.0</code>, DE-5 in <code>0.8.0</code>.</td>
+<td data-name="IDs">ID-6, DE-1 to DE-5</td>
+<td data-name="Reason">The <code>0.1.0</code> demonstration could not run: there was no server image, no init, no config and no local directory. The template goal had no requirements (#206).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-10-20</td>
+<td data-name="Change">5.1 ID-1 states that Active Directory and Microsoft Entra ID federation is configured per installation and that the built-in user store is the default (ID-6).</td>
+<td data-name="IDs">ID-1, ID-6</td>
+<td data-name="Reason">ID-1 read as requiring federation while ID-6 makes it optional (#206).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">5.4 gains AS-7 and section 6 loses the &quot;all&quot; and &quot;quorum&quot; row: a step sets who must decide, inside the one active step. Parallel steps stay out.</td>
+<td data-name="IDs">AS-7, AS-2, WF-1</td>
+<td data-name="Reason">A committee sign-off needs each member&#39;s decision, and one active step still holds (#293).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">5.10 gains VT-7, the board of submissions. Section 6 keeps other reporting views out.</td>
+<td data-name="IDs">VT-7, I8</td>
+<td data-name="Reason">A person who runs a flow could open one submission at a time and could not see which ones wait, or with whom (#292).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">5.1 gains ID-7, the demo directory.</td>
+<td data-name="IDs">ID-7, ID-6</td>
+<td data-name="Reason">An evaluation needed Keycloak and one password for each person (#291).</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">5.10 gains VT-8, comments and mentions, and section 6 loses that row. 5.10 gains VT-9, the flow&#39;s performance over time. 5.3 gains FM-8, the signature control.</td>
+<td data-name="IDs">VT-8, VT-9, FM-8</td>
+<td data-name="Reason">People asked each other questions outside the submission, so the timeline missed the reason for a decision. A flow owner needs to see where time goes. Many approvals need a signature that names what was signed.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">5.11 gains DX-5, a flow in TypeScript, and DX-6, the test cases of a flow.</td>
+<td data-name="IDs">DX-5, DX-6, DF-4, DR-1</td>
+<td data-name="Reason">A developer who keeps a flow in a repository had no check on a misspelled field key, and no way to show in a pull request that a change keeps the route.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">Section 8 gains 8.1: what exists after <code>0.1.0</code>, with what is missing. FM-8, ID-7, AS-7, VT-7 to VT-9, DX-5 and DX-6 have no milestone of their own; they go out with the next release.</td>
+<td data-name="IDs">ID-7, FM-5, FM-6, FM-8, WF-2, AS-7, SE-6, SE-7, DR-2, VT-7 to VT-9, DX-5, DX-6</td>
+<td data-name="Reason">The requirements that this ledger gained after <code>0.1.0</code> stood in no release plan, so a reader could not see which of them exist.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">5.10 gains VT-10 to VT-13: search, notifications, saved views and bulk actions. VT-7 gains the number, the subject and the order by each column. 5.6 gains AC-6, the read of access and the audit log.</td>
+<td data-name="IDs">VT-7, VT-10, VT-11, VT-12, VT-13, AC-6</td>
+<td data-name="Reason">People who work in the product all day had to open requests one at a time, learned of work by email only, and said six characters of an id to each other. An administrator could not see who may do what.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-24</td>
+<td data-name="Change">VT-1 names what the inbox shows in place of three fixed tabs. VT-7 separates the list from the board. Section 6 keeps notification digests out and no longer preferences, which VT-11 has. 8.1 says what the new interface has and has not.</td>
+<td data-name="IDs">VT-1, VT-7, VT-11</td>
+<td data-name="Reason">The interface was rebuilt (ADR 0025), and the text described the screens before it.</td>
+</tr>
+</tbody></table></div>
+</article>
+<footer class="foot">
+<p><a href="../../docs/mvp.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/MVP.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/" aria-current="page">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#contents">Contents</a></li><li><a href="#1-purpose">1. Purpose</a></li><li><a href="#2-axioms">2. Axioms</a></li><li><a href="#3-glossary">3. Glossary</a></li><li><a href="#4-invariants">4. Invariants</a></li><li><a href="#5-in-scope">5. In scope</a></li><li class="inner"><a href="#51-identity-id">5.1 Identity (ID)</a></li><li class="inner"><a href="#52-definitions-df">5.2 Definitions (DF)</a></li><li class="inner"><a href="#53-forms-and-rules-fm">5.3 Forms and rules (FM)</a></li><li class="inner"><a href="#54-workflow-wf">5.4 Workflow (WF)</a></li><li class="inner"><a href="#55-assignment-as">5.5 Assignment (AS)</a></li><li class="inner"><a href="#56-access-control-ac">5.6 Access control (AC)</a></li><li class="inner"><a href="#57-side-effects-se">5.7 Side effects (SE)</a></li><li class="inner"><a href="#58-realtime-and-resilience-rt">5.8 Realtime and resilience (RT)</a></li><li class="inner"><a href="#59-dry-run-dr">5.9 Dry run (DR)</a></li><li class="inner"><a href="#510-visibility-and-timeline-vt">5.10 Visibility and timeline (VT)</a></li><li class="inner"><a href="#511-developer-surface-dx">5.11 Developer surface (DX)</a></li><li class="inner"><a href="#512-output-ou">5.12 Output (OU)</a></li><li class="inner"><a href="#513-deployment-and-template-de">5.13 Deployment and template (DE)</a></li><li><a href="#6-out-of-scope">6. Out of scope</a></li><li><a href="#7-exit-criteria-for-100">7. Exit criteria for 1.0.0</a></li><li><a href="#8-release-plan">8. Release plan</a></li><li class="inner"><a href="#81-after-010">8.1 After 0.1.0</a></li><li><a href="#9-versioning">9. Versioning</a></li><li class="inner"><a href="#91-public-surfaces">9.1 Public surfaces</a></li><li class="inner"><a href="#92-product-version">9.2 Product version</a></li><li class="inner"><a href="#93-schema-and-event-evolution">9.3 Schema and event evolution</a></li><li class="inner"><a href="#94-deprecation-from-100">9.4 Deprecation (from 1.0.0)</a></li><li class="inner"><a href="#95-changelog">9.5 Changelog</a></li><li class="inner"><a href="#96-commits">9.6 Commits</a></li><li><a href="#10-scope-rules">10. Scope rules</a></li><li><a href="#11-engineering-practice">11. Engineering practice</a></li><li class="inner"><a href="#111-work-sequence">11.1 Work sequence</a></li><li class="inner"><a href="#112-contracts-first">11.2 Contracts first</a></li><li class="inner"><a href="#113-architecture-decision-records">11.3 Architecture Decision Records</a></li><li class="inner"><a href="#114-tests">11.4 Tests</a></li><li class="inner"><a href="#115-commits-and-history">11.5 Commits and history</a></li><li class="inner"><a href="#116-definition-of-done">11.6 Definition of done</a></li><li><a href="#12-decisions">12. Decisions</a></li><li><a href="#13-scope-ledger">13. Scope Ledger</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

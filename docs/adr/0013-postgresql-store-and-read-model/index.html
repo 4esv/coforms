@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0013: Store operations in PostgreSQL and read state from a…</title>
+<meta name="description" content="ADR 0003 makes PostgreSQL the only datastore and job queue. I2 commits a state change and the side effects that it causes in one transaction. I4 keeps the log…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0013-postgresql-store-and-read-model/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0013: Store operations in PostgreSQL and read state from a projection">
+<meta property="og:description" content="ADR 0003 makes PostgreSQL the only datastore and job queue. I2 commits a state change and the side effects that it causes in one transaction. I4 keeps the log…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0013-postgresql-store-and-read-model/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0013-postgresql-store-and-read-model.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0013: Store operations in PostgreSQL and read state from a projection","description":"ADR 0003 makes PostgreSQL the only datastore and job queue. I2 commits a state change and the side effects that it causes in one transaction. I4 keeps the log…","url":"https://coforms.aesv.io/docs/adr/0013-postgresql-store-and-read-model/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0013: Store operations in PostgreSQL and read state from a projection","item":"https://coforms.aesv.io/docs/adr/0013-postgresql-store-and-read-model/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0013-store-operations-in-postgresql-and-read-state-from-a-projection">0013: Store operations in PostgreSQL and read state from a projection</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-10-20</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>I1, I2, I4, I5, SE-5, DE-2, DE-3, DE-5, ADR 0003, ADR 0004</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>ADR 0003 makes PostgreSQL the only datastore and job queue. I2 commits a state change and the side effects that it causes in one transaction. I4 keeps the log append-only and lets the engine rebuild all derived state from it. I5 forbids blocking locks and serializes only step completion, with an optimistic version check. SE-5 makes timers durable jobs that the engine creates and cancels in the same transaction as their task. ADR 0004 fixes the record: an operation with a client-created UUIDv7 ID, appended to one log in one global order, and derived state rebuilt from that log for 0.1.0.</p>
+<p>Today the engine is pure and the only server is the test harness in <code>tools/harness/server.ts</code>, which keeps <code>State</code> in memory behind <code>apply</code>. Nothing is durable, so nothing survives a restart, no transaction spans a state change and its side effects, and no rebuild can be demonstrated against a real database. DE-2, DE-3 and DE-5 also need a migration path, a backup and a restore that operate on actual tables.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p>One PostgreSQL database. An append-only <code>events</code> table holds the log: <code>seq</code> as an identity primary key, a unique <code>operation_id</code>, the <code>type</code>, the <code>at</code> time as a bigint from the injected clock, the <code>actor</code>, and the <code>payload</code> as JSONB. An operation is applied with <code>INSERT ... ON CONFLICT (operation_id) DO NOTHING</code>, so a retry writes nothing and is a no-op (I1).</p>
+<p>Read-model tables hold current state: flows and versions, instances and tasks, grants, teams and members, principals (the profile cache), outbox, timers, sessions, and seed markers. Each row carries the <code>seq</code> that it was built from. A write appends the event, updates the projections and inserts the outbox and the timer rows in one transaction (I2, SE-5). Reads answer from the projections, and the engine authorizes every read (I8).</p>
+<p><code>coforms admin rebuild</code> truncates the projections and folds the event log in order, and a rebuild must reproduce the same projections (I4). <code>instances.version</code> is the last applied <code>seq</code>, and a completion updates with <code>WHERE version = $expected</code> (I5).</p>
+<p>Migrations are embedded, versioned SQL files with a <code>schema_migrations</code> table, each applied in one transaction by <code>coforms migrate</code> (ADR 0011). There is no ORM: a thin SQL layer over the <code>pg</code> driver, with typed row mappers. The driver choice is recorded here.</p>
+<p>Engine timestamps come from the injected clock. The database <code>now()</code> serves operational metadata only, never a decision (I6).</p>
+<p>A seeded operation carries a <code>seed</code> marker. <code>coforms seed clear</code> appends a <code>seed.cleared@1</code> event, and the projections exclude the cleared seed records; the event log keeps them (I4). Sessions are operational state, not event-sourced.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Rebuild on every read, with no projections.</strong> Rejected. The inbox and the timeline read current state on each request, so a fold over the whole log would make the read cost grow with the log (I5, A1).</li>
+<li><strong>A separate event store or a message broker, such as EventStoreDB, Kafka or Redis.</strong> Rejected by ADR 0003. I2 requires the state change and its side effects to commit in one transaction, and SE-5 requires a timer row to commit with its task.</li>
+<li><strong>An ORM.</strong> Rejected. The schema is small, the SQL is the contract that the rebuild, the backup and the migration depend on, and typed row mappers already give the types at the boundary.</li>
+<li><strong>Deleting the events of a cleared seed.</strong> Rejected by I4. Clearing a seed is a new event, and the log keeps the record of what was seeded.</li>
+<li><strong>Storing session data or tokens in the event log.</strong> Rejected. A session is operational state that expires and is revoked, not an attributed change to the organization, and the log must stay a record of facts (I4, I14).</li>
+<li><strong>Deriving <code>seq</code> from a timestamp.</strong> Rejected by ADR 0004. The sequence is the single global order that the rebuild and the version check depend on.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>Easier: the state change, the side effects, the outbox rows and the timer rows commit together, a retry is harmless, and a rebuild proves that the log is the source of truth.</li>
+<li>Harder: migrations, a rebuild path, and integration tests that need a real PostgreSQL. Backup and restore procedures become part of the release (DE-5), and <code>doctor</code> must check the database and the migration state.</li>
+<li>Constraint: a new dependency, the <code>pg</code> driver, and every projection must be derivable from the log alone. A table that cannot be rebuilt from the log is a second source of truth, which I4 and D3 forbid.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0013-postgresql-store-and-read-model.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0013-postgresql-store-and-read-model.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

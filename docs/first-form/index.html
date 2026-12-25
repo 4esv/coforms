@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your first form · CoForms</title>
+<meta name="description" content="Make a form with an approval in the CoForms demo, publish it, send a request and approve it as the manager. It runs in your browser with nothing to install.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/first-form/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Your first form">
+<meta property="og:description" content="Make a form with an approval in the CoForms demo, publish it, send a request and approve it as the manager. It runs in your browser with nothing to install.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/first-form/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/first-form.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Your first form","description":"Make a form with an approval in the CoForms demo, publish it, send a request and approve it as the manager. It runs in your browser with nothing to install.","url":"https://coforms.aesv.io/docs/first-form/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Your first form","item":"https://coforms.aesv.io/docs/first-form/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="your-first-form">Your first form</h1>
+<p>You make a form for a key request, say who may send it and take one request to the manager who approves it. Everything happens in the demo, which runs in your browser. You install nothing, and nobody else sees it.</p>
+<p>Open <a href="https://coforms.aesv.io/demo/" rel="noopener">the demo</a>. It is a made-up university, and <strong>View as</strong> at the top makes you one of its people.</p>
+<h2 id="1-make-the-form"><a class="anchor" href="#1-make-the-form">1. Make the form</a></h2>
+<ol>
+<li>Under <strong>View as</strong>, choose <strong>Eric Halvorsen</strong>. He administers the platform.</li>
+<li>Open <strong>Forms</strong> and press <strong>New form</strong>.</li>
+<li>Give it the title <code>Key request</code>. Keep <strong>Request with one approval</strong>, where the manager of the person who asks decides. Press <strong>Create form</strong>.</li>
+<li>You are in the builder, on the tab <strong>Fields</strong>. Select <strong>Subject</strong> and change its <strong>Label</strong> to <code>Which door?</code>. This answer names the request in every list.</li>
+</ol>
+<h2 id="2-say-who-may-send-it"><a class="anchor" href="#2-say-who-may-send-it">2. Say who may send it</a></h2>
+<p>The tab <strong>Workflow</strong> draws the two steps. At the top it says <strong>Submitted by nobody</strong>, because nobody has the right yet.</p>
+<ol>
+<li>Open <strong>Permissions</strong> and press <strong>Add access</strong>.</li>
+<li>Type <code>Faculty</code> and choose the group <strong>Faculty and Staff</strong>. Keep the role <strong>Requester</strong> and press <strong>Add access</strong>.</li>
+</ol>
+<h2 id="3-test-it"><a class="anchor" href="#3-test-it">3. Test it</a></h2>
+<p>Press <strong>Preview and test</strong>. Under <strong>Submitted by</strong>, choose <strong>Monica Alvarez</strong>. Press <strong>Run test</strong>. Empty fields get examples.</p>
+<p>The result says that the request goes to Diane Kaplan, and why: she is the manager of Monica Alvarez. A test sends no email and makes no request.</p>
+<h2 id="4-publish-it"><a class="anchor" href="#4-publish-it">4. Publish it</a></h2>
+<p>Press <strong>Publish</strong>. The dialog says what the first version holds and who can submit it. Keep <strong>Give these people permission to decide</strong> ticked, because the managers need that right to approve. Then press <strong>Publish version 1</strong>.</p>
+<h2 id="5-send-a-request"><a class="anchor" href="#5-send-a-request">5. Send a request</a></h2>
+<ol>
+<li>Under <strong>View as</strong>, choose <strong>Monica Alvarez</strong>.</li>
+<li>Press <strong>New request</strong> and choose <strong>Key request</strong>, under <strong>Other forms</strong>. The side of the page says who gets it next.</li>
+<li>Write <code>Whitlock 140</code> for the door and any reason, and choose a day. Press <strong>Submit request</strong>.</li>
+</ol>
+<p>The page says that the request is now with Diane Kaplan, and when it is due.</p>
+<h2 id="6-decide"><a class="anchor" href="#6-decide">6. Decide</a></h2>
+<ol>
+<li>Under <strong>View as</strong>, choose <strong>Diane Kaplan</strong>.</li>
+<li>Open <strong>Inbox</strong>, find <code>Whitlock 140</code> and press <strong>Approve</strong>. <strong>Undo</strong> stands there for some seconds, and after that under <strong>Activity</strong> of the request.</li>
+</ol>
+<p>As Monica again, open the request under <strong>Requests</strong>. It is completed, and <strong>Activity</strong> says who did what and when.</p>
+<p>That is all of it: a form, the right to send it, a version, a request and a decision. The demo keeps your form until you choose <strong>Reset workspace</strong> in its menu.</p>
+<h2 id="a-form-as-a-file"><a class="anchor" href="#a-form-as-a-file">A form as a file</a></h2>
+<p>A form is also a file that you can keep in Git. Here is a smaller key request, written in TypeScript. This needs a server that a terminal can reach, so <a href="../../docs/try/#on-your-machine">start the demo with Docker</a> and set up the <code>coforms</code> command <a href="../../docs/try/#from-a-terminal">as described there</a>. Then make a file to start from:</p>
+<div class="block"><pre tabindex="0"><code>$ coforms flow init key-request --ts
+wrote key-request.flow.ts</code></pre></div>
+<p>Put this in it:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">import</span> { defineFlow } <span class="c-word">from</span> <span class="c-string">'coforms'</span>
+
+<span class="c-word">export</span> <span class="c-word">default</span> defineFlow({
+  fields: {
+    reason: { control: <span class="c-string">'long-text'</span>, label: <span class="c-string">'What do you ask for?'</span>, required: <span class="c-word">true</span> },
+    note: { control: <span class="c-string">'text'</span>, label: <span class="c-string">'Note to the person who asked'</span> },
+  },
+  steps: [
+    { key: <span class="c-string">'request'</span>, targets: [{ starter: <span class="c-string">'starter'</span> }], fields: [<span class="c-string">'reason'</span>] },
+    {
+      key: <span class="c-string">'approval'</span>,
+      targets: [{ <span class="c-string">'manager-of'</span>: <span class="c-string">'starter'</span> }],
+      fields: [<span class="c-string">'reason'</span>, <span class="c-string">'note'</span>],
+      editable: [<span class="c-string">'note'</span>],
+      outcomes: [<span class="c-string">'approve'</span>, <span class="c-string">'reject'</span>, <span class="c-string">'send_back'</span>],
+    },
+  ],
+})</code></pre></div>
+<p>Push it, and ask who a request of Christopher Dunn would go to:</p>
+<div class="block"><pre tabindex="0"><code>$ echo '{&quot;reason&quot;:&quot;Whitlock 214, for the evening lab&quot;}' &gt; data.json
+$ coforms flow push key-request.flow.ts
+pushed key-request.flow.ts (draft version 1, 3 changes)
+$ coforms flow dry-run key-request --data data.json --as &quot;Christopher Dunn&quot;
+key-request draft, as Christopher Dunn
+  request   starter             Christopher Dunn
+  approval  manager-of:starter  Rajesh Iyer
+email: assignment to Rajesh Iyer (approval)
+$ coforms flow publish key-request
+published key-request v1 31ad6f5f…</code></pre></div>
+<p>The form is now in the browser as well, where you give people access as above. From here, <a href="../../docs/flow-files/">A form as a file</a> shows how the browser and the repository work on one draft, and <a href="../../docs/test-a-flow/">Test a form</a> how a pull request proves that the route still holds.</p>
+<h2 id="next"><a class="anchor" href="#next">Next</a></h2>
+<ul>
+<li><a href="../../docs/forms/">Fields and conditions</a>: show the attachment only when it is needed.</li>
+<li><a href="../../docs/routing/">Who a step goes to</a>: a team, a person named in the form, several steps.</li>
+<li><a href="../../docs/quick-setup/">Set it up locally</a>: CoForms with a real sign-in on your machine.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/"><span>Before</span> Overview</a><a rel="next" href="../../docs/try/"><span>Next</span> Try the demo</a></nav>
+<footer class="foot">
+<p><a href="../../docs/first-form.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/first-form.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/" aria-current="page">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#1-make-the-form">1. Make the form</a></li><li><a href="#2-say-who-may-send-it">2. Say who may send it</a></li><li><a href="#3-test-it">3. Test it</a></li><li><a href="#4-publish-it">4. Publish it</a></li><li><a href="#5-send-a-request">5. Send a request</a></li><li><a href="#6-decide">6. Decide</a></li><li><a href="#a-form-as-a-file">A form as a file</a></li><li><a href="#next">Next</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

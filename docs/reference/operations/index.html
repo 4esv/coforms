@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations and the log · CoForms</title>
+<meta name="description" content="The CoForms API for operations and the log. Every change is one operation: append it, and read the log that it stands in.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/reference/operations/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Operations and the log">
+<meta property="og:description" content="The CoForms API for operations and the log. Every change is one operation: append it, and read the log that it stands in.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/reference/operations/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/reference/operations.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Operations and the log","description":"The CoForms API for operations and the log. Every change is one operation: append it, and read the log that it stands in.","url":"https://coforms.aesv.io/docs/reference/operations/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Operations and the log","item":"https://coforms.aesv.io/docs/reference/operations/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1>Operations and the log</h1>
+<p class="lede">Every change is one operation: append it, and read the log that it stands in.</p>
+<section class="operation" aria-labelledby="appendOperation">
+<h2 id="appendOperation">Append one operation to the log</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>operations</code></p>
+<p>The engine applies the operation idempotently by its client-created ID and appends the event it records. A client may post an intent instead of a resolved operation. A start intent (<code>StartIntent</code>) names the flow and the values it collected and creates a private draft on the request form; a draft edit (<code>DraftEditIntent</code>, <code>draft.edited@1</code>) names the draft and the values the starter changed; a submit intent (<code>SubmitIntent</code>, <code>instance.submitted@1</code>) names the draft, the version the starter read and the values the request form captured, and the server validates the request form, routes the instance and records the task-assigned emails through the engine; a completion intent (<code>CompletionIntent</code>) names the instance, the version it read, the outcome it chose and the values it captured. A decision intent (<code>DecisionIntent</code>, <code>step.decided@1</code>) records the decision of one decider of a group step; the server appends a <code>step.decided@1</code>, or the <code>step.completed@1</code> that closes the step. A claim (<code>step.claimed@1</code>) names the instance and the version it read as <code>expectedVersion</code>; the server applies it through the engine and records no <code>expectedVersion</code> on the log. A send-back intent (<code>SendBackIntent</code>, <code>step.sent-back@1</code>) names the instance, the earlier step it returns the task to, the required comment and the version it read; the server resolves it through the engine and records the revision on the log. A withdraw intent (<code>WithdrawIntent</code>, <code>instance.withdrawn@1</code>) names the instance, the reason and the version the starter read; a cancel intent (<code>CancelIntent</code>, <code>instance.cancelled@1</code>) does the same for a principal with <code>instance.cancel</code>, and its reason is required; an undo intent (<code>UndoIntent</code>, <code>instance.undone@1</code>) names the instance and the version the closer read; a takeover intent (<code>TakeoverIntent</code>, <code>step.taken-over@1</code>) names the instance, the required reason and the version the assignee read, and the server measures the step's idle period from the claim on the log on its own clock; an undo of an action (<code>UndoActionIntent</code>, <code>event.undone@1</code>) names the instance, the seq of the event it undoes, the reason and the version it read, and the engine undoes the latest action only, within the flow's undo period, by its actor or a flow owner, and never past the flow's final step; a release (<code>ReleaseIntent</code>, <code>task.released@1</code>) returns the task the holder holds, or any task for a flow owner with <code>task.reassign</code>, to the pool, and a reassign (<code>ReassignIntent</code>, <code>task.reassigned@1</code>) gives any task to a principal with a reason, for a flow owner only. The server resolves the route, the transition, the assignees, the version stamp and the authorization through the engine before it appends. The intents are told apart by <code>type</code> and by their payload shape. The server refuses a stale close view before it calls the engine, because a withdraw or a cancel closes a task that is open now. A <code>config.grant.changed@1</code> operation is the one configuration event this path serves: its payload names <code>principal</code>, <code>scopes</code> and <code>resource</code>, and the server authorizes <code>org.grants</code> on <code>org</code> or <code>flow.grant</code> on the resource before it appends the grant with the client's ID and time, so a retry with the same ID appends nothing; with <code>change: revoked</code> the same operation removes the named scopes of the principal on the resource and nothing else. A <code>config.team.changed@1</code> intent (<code>TeamIntent</code>) creates a team, adds a member or removes one, for a principal with <code>org.teams</code> on <code>org</code>. A <code>config.connector.changed@1</code> intent (<code>ConnectorIntent</code>) configures or removes a connector, for a principal with <code>org.connectors</code> on <code>org</code>. A comment (<code>CommentIntent</code>, <code>comment.added@1</code>) and its correction (<code>CommentCorrectionIntent</code>, <code>comment.corrected@1</code>) carry no version, because a comment is no action on a step. A raw start, a raw completion, a raw send back, a raw close or undo, any other configuration event or any other operation is refused. The appended event keeps the client's ID and time.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The client-created ID of one operation (UUIDv7).</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type that this operation records. A configuration change uses <code>config.&lt;kind&gt;.changed@1</code>.</dd></div>
+<div><dt><code>at</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>payload</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The change payload.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">201</code> The operation was appended<details><summary>What it holds</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The 1-based position in the append-only log.</dd></div>
+<div><dt><code>operationId</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The client-created ID of one operation (UUIDv7).</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type that this event records.</dd></div>
+<div><dt><code>at</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock.</dd></div>
+<div><dt><code>receivedAt</code> <span class="type">number</span></dt><dd>When the server took the operation from a client. <code>at</code> is the time that the client gave, so the two differ for a change made offline. Absent for an event that the server made itself.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>payload</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The change payload.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The operation is invalid, a raw <code>instance.started@1</code>, <code>instance.submitted@1</code>, <code>step.completed@1</code>, <code>step.sent-back@1</code>, <code>instance.withdrawn@1</code>, <code>instance.cancelled@1</code>, <code>instance.undone@1</code> or <code>step.taken-over@1</code> was posted instead of its intent, an intent cannot be resolved (an intent that lacks the instance id, the version, the reason, the target step or the comment, or that names an unknown instance), the engine refused a send back for an empty comment, a cancel for a missing reason or a takeover for a missing reason, or a <code>config.grant.changed@1</code> lacks its id, time, principal, scopes or resource. Nothing is appended. A configuration event other than a grant is not served in this slice.</li>
+<li><code class="status s4">403</code> The principal may not make this change, or a state-changing cookie request carries no valid CSRF token. A grant requires <code>org.grants</code> on <code>org</code> or <code>flow.grant</code> on the resource. A withdraw requires the starter, a cancel requires <code>instance.cancel</code> on the flow, and a takeover requires an assignee of the current step. Nothing is appended.</li>
+<li><code class="status s4">409</code> The engine refused the submit, the draft edit, the completion, the claim, the send back, the withdraw, the cancel, the undo or the takeover and appended nothing, because the instance is not a draft or is a draft that nobody but its starter may act on, the version the client read is stale, the actor does not hold the step, does not hold the outcome's scope, is not an assignee of the step, the holder is not yet idle for the step's idle period (the reason names the remaining time), the step does not allow a takeover, is not the holder a send back needs, is not the starter or the closer a close or an undo needs, the undo period has passed, captured a field the current step does not make editable, or captured a value that fails its control or leaves a required field empty. The <code>error</code> names the reason, and <code>errors</code> lists every validation error by field path; it is empty when the reason alone names the refusal.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readLog">
+<h2 id="readLog">Read the append-only log</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>log</code></p>
+<p>The single sequence of all events, in one global order, as the signed-in principal may read it: the events of the instances it may read (its own, the ones it is assigned to, the flows it holds <code>instance.read</code> on; a draft stays private to its starter), the configuration changes of the flows it holds <code>instance.timeline</code> on, and every event with <code>org.grants</code> on <code>org</code>. An event leaves out the values, the signatures, the comments and the side effects that the read of the instance hides from the principal. <code>instance</code> keeps one instance's events and <code>limit</code> the newest ones.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instance</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the events of this instance.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>Only the newest events, this many.</dd></div>
+<div><dt><code>after</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>Only the events after this log position: the polling fallback of the realtime channel reads what it missed.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the events of this flow: its configuration changes and the events of its instances, as the person may read them.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/log"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The ordered events of the log<details><summary>What it holds</summary><p>A list of <code>Event</code>.</p><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The 1-based position in the append-only log.</dd></div>
+<div><dt><code>operationId</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The client-created ID of one operation (UUIDv7).</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type that this event records.</dd></div>
+<div><dt><code>at</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock.</dd></div>
+<div><dt><code>receivedAt</code> <span class="type">number</span></dt><dd>When the server took the operation from a client. <code>at</code> is the time that the client gave, so the two differ for a change made offline. Absent for an event that the server made itself.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>payload</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The change payload.</dd></div></dl></details></li></ul>
+</section>
+<section class="operation" aria-labelledby="readState">
+<h2 id="readState">Read the state rebuilt from the log</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>state</code></p>
+<p>The derived state is rebuilt from the log, so it is reproducible from the same sequence of events. It is the organization's: the read needs <code>org.grants</code> on <code>org</code>.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/state"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The state rebuilt from the log<details><summary>What it holds</summary><dl class="fields"><div><dt><code>applied</code> <span class="type">OperationId[]</span> <span class="must">required</span></dt><dd>The IDs of the operations that have been applied.</dd></div>
+<div><dt><code>log</code> <span class="type">Event[]</span> <span class="must">required</span></dt><dd>The single sequence of all events, in one global order.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The 1-based position in the append-only log.</dd></div>
+<div><dt><code>operationId</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The client-created ID of one operation (UUIDv7).</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type that this event records.</dd></div>
+<div><dt><code>at</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock.</dd></div>
+<div><dt><code>receivedAt</code> <span class="type">number</span></dt><dd>When the server took the operation from a client. <code>at</code> is the time that the client gave, so the two differ for a change made offline. Absent for an event that the server made itself.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>payload</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The change payload.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">403</code> The principal holds no <code>org.grants</code> on <code>org</code>.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readTimeline">
+<h2 id="readTimeline">Read the global change feed</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>timeline</code></p>
+<p>The change feed of VT-6: the log in one global order, filterable by flow slug and by event type. It requires <code>instance.timeline</code> on the named flow or <code>org.grants</code> on the organization, so an administrator or a flow owner reads it and a requester without the scope answers 403. An entry carries its actor, the flow when the event names one, the step and the comment when the payload carries them, and the operation, time and outcome of a connector call. The entries of a submission that was never sent show to its starter alone. Without <code>limit</code> it answers every entry; a page reads the newest ones with <code>order=desc</code> and <code>limit</code>, and goes on with <code>before</code>.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Keep the entries of this flow slug: its configuration and its submissions.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Keep the entries of this versioned event type.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;submissions&quot; | &quot;forms&quot; | &quot;people&quot;</span> <span class="where">query</span></dt><dd>Keep the entries of one kind: what happened to <code>submissions</code>, to <code>forms</code>, or to <code>people</code> with their teams and their access.</dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span> <span class="where">query</span></dt><dd>The log order, <code>asc</code>, or the newest entry first, <code>desc</code>.</dd></div>
+<div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>Keep the entries before this <code>seq</code>. The next page of a <code>desc</code> read starts before the last <code>seq</code> of this one.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The most entries to answer.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/timeline"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The change feed, in log order unless <code>order</code> says otherwise<details><summary>What it holds</summary><p>A list of <code>TimelineEntry</code>.</p><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of the event in the log.</dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The time of the event, from the injected clock.</dd></div>
+<div><dt><code>receivedAt</code> <span class="type">number</span></dt><dd>When the server took it from a client, present only when that was more than five minutes after <code>at</code>: a change made offline.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span></dt><dd>The slug of the flow that the entry belongs to, when the event names one.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The step key that the payload carries, when it carries one. A send back names the step it reopens.</dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
+<div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span></dt><dd>The outcome of a completion or of a decision on a group step.</dd></div>
+<div><dt><code>result</code> <span class="type">string</span></dt><dd>The result, when the outcome ended the instance, for example <code>rejected</code>.</dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd>The comment that the payload carries, for a note, a send back or a comment on the submission.</dd></div>
+<div><dt><code>audience</code> <span class="type">&quot;everyone&quot; | &quot;deciders&quot;</span></dt><dd>Who reads a comment: <code>everyone</code> who may read the instance, or only the <code>deciders</code>: the assignees and the holders of an outcome scope of its steps, the flow owner and an administrator, never the starter.</dd></div>
+<div><dt><code>about</code> <span class="type">object</span></dt><dd>What a comment points at, one field or one step, never both.<details><summary>It has</summary><dl class="fields"><div><dt><code>field</code> <span class="type">string</span></dt><dd>The key of the field.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The key of the step.</dd></div></dl></details></dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd>The reason that the payload carries, when the event records one: why a task was released, reassigned or taken over, why an instance was withdrawn or cancelled, or why an action was undone. A release made by a deprovision says that the holder was deprovisioned.</dd></div>
+<div><dt><code>call</code> <span class="type">object</span></dt><dd>One connector call as the timeline shows it: the operation that ran, the time and the outcome. It never carries a response body.<details><summary>It has</summary><dl class="fields"><div><dt><code>operation</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The connector operation that ran.</dd></div>
+<div><dt><code>time</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The time of the call, from the injected clock.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the call resulted in, an outcome and never a response body.</dd></div></dl></details></dd></div>
+<div><dt><code>undone</code> <span class="type">boolean</span></dt><dd>Whether a compensating event undid this event. The event itself stays in the log; the timeline shows it as undone.</dd></div>
+<div><dt><code>instance</code> <span class="type">string</span></dt><dd>On the change feed, the id of the submission that the entry belongs to.</dd></div>
+<div><dt><code>number</code> <span class="type">string</span></dt><dd>On the change feed, the number of that submission.</dd></div>
+<div><dt><code>person</code> <span class="type">string</span></dt><dd>On the change feed, the principal that the entry is about when it is not the actor: the member of a team change, the holder of a grant, the one who receives a reassigned task.</dd></div>
+<div><dt><code>team</code> <span class="type">string</span></dt><dd>On the change feed, the team that changed.</dd></div>
+<div><dt><code>change</code> <span class="type">string</span></dt><dd>On the change feed, what a team change or a timer did: <code>created</code>, <code>member-added</code>, <code>member-removed</code>, <code>reminder</code> or <code>escalation</code>.</dd></div>
+<div><dt><code>names</code> <span class="type">object</span></dt><dd>On the change feed, the display names of the principals that the entry names, by id. For display only.</dd></div>
+<div><dt><code>undoes</code> <span class="type">integer</span></dt><dd>On a compensating <code>event.undone@1</code> entry, the <code>seq</code> of the event it undoes.</dd></div>
+<div><dt><code>alreadySent</code> <span class="type">AlreadySentEffect[]</span></dt><dd>On a compensating entry, the side effects of the undone event that already occurred and the undo did not reverse. Absent when nothing had gone out.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>operation</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The connector operation that already ran.</dd></div>
+<div><dt><code>target</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The connector or resource that ran it.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>status</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The status the undo gives it; always &quot;Already sent&quot;.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The kind, the order, <code>before</code> or the limit is not one of the above.</li>
+<li><code class="status s4">403</code> The principal does not hold <code>instance.timeline</code> on the flow or <code>org.grants</code> on the organization</li></ul>
+</section>
+<section class="operation" aria-labelledby="applyBulk">
+<h2 id="applyBulk">Apply one action to many requests</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>bulk</code></p>
+<p>One intent on up to 100 requests. Each request goes through the path of <code>POST /api/v1/operations</code> on its own, one after the other: the engine authorizes it, decides it and answers for it alone, so a refusal undoes nothing of the others. The answer is <code>200</code> also when every request was refused; read <code>ok</code> of each. A request that the caller may not read answers <code>404</code>, as one that does not exist. The same <code>id</code> sent again finds what it did and does nothing twice.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An id that the client makes for this action.</dd></div>
+<div><dt><code>requests</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The ids or the numbers of the requests. A repeated one counts once.</dd></div>
+<div><dt><code>intent</code> <span class="type">object</span> <span class="must">required</span></dt><dd><details><summary>It has</summary><dl class="fields"><div><dt><code>type</code> <span class="type">&quot;claim&quot; | &quot;release&quot; | &quot;approve&quot; | &quot;reassign&quot; | &quot;remind&quot;</span> <span class="must">required</span></dt><dd><code>approve</code> gives the outcome <code>approve</code> to the open step. A task that nobody holds is claimed in the same write. <code>remind</code> emails and notifies the people that the step waits for; the requester and a holder of <code>task.reassign</code> may, once in four hours for each step.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span></dt><dd>Who gets the task; <code>reassign</code> needs it.</dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd>Why; <code>reassign</code> needs it, and <code>release</code> of the task of somebody else.</dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd>The words that go with an approval or a reminder.</dd></div></dl></details></dd></div>
+<div><dt><code>seq</code> <span class="type">integer</span></dt><dd>The <code>seq</code> of the list that the person chose from. A request that somebody acted on after it answers <code>409</code>, so nobody approves what they have not seen. Comments do not count.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The result of each request, in the order they were sent.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>results</code> <span class="type">BulkOutcome[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>request</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id or the number, as it was sent.</dd></div>
+<div><dt><code>instanceId</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>number</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>ok</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>status</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The status that a request of its own would have answered.</dd></div>
+<div><dt><code>error</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>errors</code> <span class="type">FieldError[]</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>applied</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>refused</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The body is not an action, or it names no request or more than 100.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid.</li></ul>
+</section></article>
+<footer class="foot">
+<p><a href="../../../docs/reference/operations.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+<li class="deep"><a href="../../../docs/reference/operations/" aria-current="page">Operations and the log</a></li>
+<li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
+<li class="deep"><a href="../../../docs/reference/inbox/">Inbox and notifications</a></li>
+<li class="deep"><a href="../../../docs/reference/forms/">Forms</a></li>
+<li class="deep"><a href="../../../docs/reference/reports/">Reports and exports</a></li>
+<li class="deep"><a href="../../../docs/reference/administration/">People, access and audit</a></li>
+<li class="deep"><a href="../../../docs/reference/connections/">Connections</a></li>
+<li class="deep"><a href="../../../docs/reference/sign-in/">Sign-in and session</a></li>
+<li class="deep"><a href="../../../docs/reference/realtime/">Realtime</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#appendOperation">Append one operation to the log</a></li><li><a href="#readLog">Read the append-only log</a></li><li><a href="#readState">Read the state rebuilt from the log</a></li><li><a href="#readTimeline">Read the global change feed</a></li><li><a href="#applyBulk">Apply one action to many requests</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a form · CoForms</title>
+<meta name="description" content="Build a CoForms form in the browser: fields and conditions, a workflow with assignees, outcomes, due times and reminders, who has access, a test with a…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/builder/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Build a form">
+<meta property="og:description" content="Build a CoForms form in the browser: fields and conditions, a workflow with assignees, outcomes, due times and reminders, who has access, a test with a…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/builder/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/builder.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Build a form","description":"Build a CoForms form in the browser: fields and conditions, a workflow with assignees, outcomes, due times and reminders, who has access, a test with a…","url":"https://coforms.aesv.io/docs/builder/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Build a form","item":"https://coforms.aesv.io/docs/builder/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="build-a-form">Build a form</h1>
+<p>The builder is where a form is made in the browser. It edits the draft of one form, and nothing reaches the people who fill it in until you publish. Open <strong>Forms</strong>, then a form. The API, the CLI and the files call a form a flow.</p>
+<h2 id="make-a-new-form"><a class="anchor" href="#make-a-new-form">Make a new form</a></h2>
+<p>Press <strong>New form</strong> on the Forms page. Give it a title, and choose what to start from: a blank form, a request with one approval, a multi-level approval by amount, a committee decision, an intake with triage, or a file that was exported. The address of the form follows the title and cannot change later. You hold the right to change a form that you make.</p>
+<p>The builder has five tabs. Everyone who works on the form sees the same draft.</p>
+<h2 id="fields"><a class="anchor" href="#fields">Fields</a></h2>
+<picture>
+  <source srcset="../../assets/fields-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/fields-light.webp" alt="The Fields tab of the builder: the steps and the fields on the left, the form of the chosen step in the middle, and the settings of the step on the right." width="1440" height="900">
+</picture><p>The steps and their fields stand on the left, the form of the chosen step in the middle, as people see it, and the settings of what you select on the right. Add one of the seventeen kinds of field from the list, or press <code>a</code>. Move a field by dragging it, or with Alt and the arrow keys. A field has a label, a line of help, and settings for its kind, such as options, a currency or a default value.</p>
+<p><strong>Conditions</strong> show, hide, require or lock a field or a section. You read and write them as a sentence, for example &quot;Hidden when Travel region is not International&quot;. <a href="../../docs/forms/">Fields and conditions</a> has every control and rule.</p>
+<h2 id="workflow"><a class="anchor" href="#workflow">Workflow</a></h2>
+<picture>
+  <source srcset="../../assets/workflow-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/workflow-light.webp" alt="The Workflow tab: a diagram with a box for each step, who decides there, when it is due, and lines to where each outcome leads." width="1440" height="900">
+</picture><p>The diagram shows each step with who acts, when it is due and where each outcome leads. <strong>Table</strong> shows the same as rows. For each step you set:</p>
+<ul>
+<li><strong>Assignees</strong>: people, groups, teams, the requester, the manager of the requester, or the person named in a field. See <a href="../../docs/routing/">Who a step goes to</a>.</li>
+<li><strong>Decision rule</strong>: one person decides, everyone does, or <a href="../../docs/group-decisions/">a number of them</a>.</li>
+<li><strong>Outcomes</strong>: the buttons, such as approve, reject and return for changes. Each one leads to the next step, a named step or the end, and can require a comment.</li>
+<li><strong>Skipped when</strong>: a condition that skips the step.</li>
+<li><strong>Reminders and due time</strong>: how long the step may take, how often it reminds, and who is also assigned when it is late.</li>
+<li><strong>Take over</strong>: when another assignee may <a href="../../docs/acting/#hand-on-or-take-over">take over</a> a claimed step.</li>
+<li><strong>When completed</strong>: what the step sends to <a href="../../docs/connectors/">another system</a>.</li>
+</ul>
+<p>A step can go to somebody who may not decide there yet. The builder says so and offers to give the permission.</p>
+<h2 id="permissions"><a class="anchor" href="#permissions">Permissions</a></h2>
+<p><strong>People</strong> has a row for each person, group and team, and a column for each thing they may do: decide at a step, submit, see all requests, reassign, cancel, edit text, edit all, and give access. <strong>Add access</strong> starts from a role:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>May</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Requester</td>
+<td>submit requests and follow their own</td>
+</tr>
+<tr>
+<td>Approver</td>
+<td>decide at the steps that you choose, when they are assigned</td>
+</tr>
+<tr>
+<td>Viewer</td>
+<td>see every request and its history</td>
+</tr>
+<tr>
+<td>Editor</td>
+<td>that, and change text and options, and publish them</td>
+</tr>
+<tr>
+<td>Owner</td>
+<td>that, and change every part, reassign, cancel and give access</td>
+</tr>
+</tbody></table></div>
+<p><strong>Fields by step</strong> says which fields each step shows and which ones can be changed there. <strong>Check access</strong> answers what one person may do, and through which role, group or team. Access counts at once, also on the published form. The engine stores <a href="../../docs/concepts/#scopes-say-who-may-do-what">scopes</a> and knows no roles.</p>
+<h2 id="settings"><a class="anchor" href="#settings">Settings</a></h2>
+<p>The title, the description and the category say what the form is for. <strong>Subject</strong> says what one request is called in lists, search and emails, for example &quot;Travel to {Destination city}&quot;. You can choose the answers that emails include, for how many hours a withdrawal or a cancellation can be undone, and the step after which nothing can be undone.</p>
+<p>Edits save by themselves after a short pause, and the header says whether everything is saved. <strong>Undo</strong> (Ctrl or Cmd and Z) and <strong>Redo</strong> take back your own edits and leave what others did since.</p>
+<h2 id="editing-together"><a class="anchor" href="#editing-together">Editing together</a></h2>
+<p>More than one person can edit a draft at the same time, and nobody waits. The header shows who else is here; choose a person to go to where they are. The field or the step a person is in carries their name and colour, and on a wide screen you see their pointer. What another person saves appears at once, without moving your cursor or touching what you are typing, and is marked for a moment with their name.</p>
+<p>The audit log gets one change for each stretch of work, not one for each save: when a person pauses for a minute, when somebody else changes the form, and before a test or a publication (<a href="../../docs/adr/0022-draft-saves/">ADR 0022</a>).</p>
+<p>The server merges edits to different places. When two people change the same place differently, the second one sees both values there, with a choice between them; everything else goes on saving meanwhile. Without a connection your edits stay on the device, also when the page closes, and are merged in when the connection is back.</p>
+<h2 id="preview-and-test"><a class="anchor" href="#preview-and-test">Preview and test</a></h2>
+<p><strong>Preview and test</strong> shows the form on a desktop and on a phone, and runs the draft or any published version against sample answers. <strong>Fill with examples</strong> saves the typing. The result says:</p>
+<ul>
+<li>the <strong>route</strong>: each step, who gets it and why, or the condition that skipped it, and where each decision leads;</li>
+<li>the <strong>emails</strong> that would go out;</li>
+<li>the <strong>connection calls</strong>: the reads it made, and each write as &quot;Would have sent&quot; (<a href="../../docs/connectors/#in-a-dry-run">Connections</a>);</li>
+<li>the <strong>time</strong>: move the clock on and see the reminders and the escalation.</li>
+</ul>
+<p>It is the same as <code>coforms flow dry-run</code>: it runs the code that a real request runs, stores no request and sends nothing. Running it as another person needs the scope <code>org.impersonate</code>, and the log records each use.</p>
+<h2 id="versions"><a class="anchor" href="#versions">Versions</a></h2>
+<p><strong>Versions</strong> lists what was published, by whom and when, and how many requests run on each version. Select two to compare them, field by field, or one with the draft.</p>
+<h2 id="publish"><a class="anchor" href="#publish">Publish</a></h2>
+<p><strong>Publish</strong> first says what changes for the people who fill in the form and who changed it, and what is still missing, such as a step whose assignees cannot decide yet. It then freezes the draft as the next version. Requests in progress stay on the version they started on. A draft request on the old version moves to the new one when its author opens it again: it keeps every value that fits, highlights a new required field, and shows a value that no longer fits without deleting it.</p>
+<h2 id="the-same-form-as-a-file"><a class="anchor" href="#the-same-form-as-a-file">The same form as a file</a></h2>
+<p>Everything the builder does to a draft, the CLI does from a file: <code>coforms flow pull</code>, <code>push</code>, <code>diff</code>, <code>dry-run</code> and <code>publish</code>. See <a href="../../docs/flow-files/">A form as a file</a>.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/realtime-offline/"><span>Before</span> Realtime and offline</a><a rel="next" href="../../docs/forms/"><span>Next</span> Fields and conditions</a></nav>
+<footer class="foot">
+<p><a href="../../docs/builder.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/builder.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/" aria-current="page">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#make-a-new-form">Make a new form</a></li><li><a href="#fields">Fields</a></li><li><a href="#workflow">Workflow</a></li><li><a href="#permissions">Permissions</a></li><li><a href="#settings">Settings</a></li><li><a href="#editing-together">Editing together</a></li><li><a href="#preview-and-test">Preview and test</a></li><li><a href="#versions">Versions</a></li><li><a href="#publish">Publish</a></li><li><a href="#the-same-form-as-a-file">The same form as a file</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

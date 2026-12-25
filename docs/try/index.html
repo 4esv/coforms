@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try the demo · CoForms</title>
+<meta name="description" content="Try CoForms as the people of a made-up university: in your browser with nothing to install, or on your machine with Docker. Six things to do first, from a…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/try/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Try the demo">
+<meta property="og:description" content="Try CoForms as the people of a made-up university: in your browser with nothing to install, or on your machine with Docker. Six things to do first, from a…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/try/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/try.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Try the demo","description":"Try CoForms as the people of a made-up university: in your browser with nothing to install, or on your machine with Docker. Six things to do first, from a…","url":"https://coforms.aesv.io/docs/try/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Try the demo","item":"https://coforms.aesv.io/docs/try/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="try-the-demo">Try the demo</h1>
+<p>The demo is a made-up university: 48 people with managers and teams, ten forms, and about 380 requests of the last six months. It has no passwords. You choose a person and act as them.</p>
+<h2 id="in-your-browser"><a class="anchor" href="#in-your-browser">In your browser</a></h2>
+<p>Open <a href="https://coforms.aesv.io/demo/" rel="noopener">coforms.aesv.io/demo</a>. The server and its database run inside the page, so there is nothing to install, and what you do stays in your browser. <strong>View as</strong> at the top makes you another person. Two people on two computers do not see each other&#39;s work there. For that, <a href="#on-your-machine">start a server of your own</a>.</p>
+<h2 id="what-to-do-first"><a class="anchor" href="#what-to-do-first">What to do first</a></h2>
+<ol>
+<li><strong>As Diane Kaplan, decide.</strong> Your inbox holds what your department asks for. Open a purchase, read it and press <strong>Approve</strong>. The next request opens by itself, and <strong>Undo</strong> stands beside the message for some seconds.</li>
+<li><strong>As James Caldwell, work in procurement.</strong> Claim a purchase requisition, choose a commodity code and approve it. Or return it for changes with a comment, then switch to the person who sent it.</li>
+<li><strong>As Michael Tanaka, decide with others.</strong> A contract waits for the review committee, and some of its members have approved it. Find it in your inbox and add your decision.</li>
+<li><strong>As Robert Lindqvist, find what is stuck.</strong> Open <strong>Requests</strong> and the view <strong>No assignee</strong>. One travel request reached nobody, because the president has no manager. Give it to somebody. Then open <strong>Reports</strong> to see which step is late most often.</li>
+<li><strong>As Eric Halvorsen, change a form.</strong> Open <strong>Forms</strong>, then the travel request. Move the limit of the cost review and test it. Nothing reaches the people who fill it in until you publish.</li>
+<li><strong>As Monica Alvarez, send a request.</strong> Press <strong>New request</strong> and choose the travel request. Send one under $2,000, then one above. The second one goes to Accounts Payable as well.</li>
+</ol>
+<p>On a server of your own, <strong>View as</strong> is in the menu under your name. The history of a request says who did what, and you can undo your latest action for a while. Press <code>?</code> for the keys, and Ctrl or Cmd and K to find anything.</p>
+<h2 id="on-your-machine"><a class="anchor" href="#on-your-machine">On your machine</a></h2>
+<p>This starts a real server that several people can share. You need Docker and a copy of the repository. No image is published yet, so the command builds one first.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">git</span> clone https://github.com/4esv/coforms.git
+<span class="c-word">cd</span> coforms
+<span class="c-word">deploy/demo.sh</span> up</code></pre></div>
+<p>It prints a link with a key. Open the link, once, and choose a person. <code>--port 9000</code> takes another port than 8080.</p>
+<p>Two people can now build one form together: open the travel request in <strong>Forms</strong> as Eric Halvorsen, and the same page in a second browser as Naomi Ferris.</p>
+<picture>
+  <source srcset="../../assets/sign-in-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/sign-in-light.webp" alt="The first page of the demo on a phone: Choose a person, with six people to start as, each with their job and what they do." width="390" height="780">
+</picture><h2 id="from-a-terminal"><a class="anchor" href="#from-a-terminal">From a terminal</a></h2>
+<p>The same server answers the <code>coforms</code> command. In the repository, with Node 26 and pnpm 10:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">pnpm</span> install --frozen-lockfile
+<span class="c-word">alias</span> coforms=<span class="c-string">&quot;node $PWD/cli/main.ts&quot;</span>
+<span class="c-word">export</span> COFORMS_DEMO_KEY=<span class="c-string">&quot;$(sed -n 's/^COFORMS_DEMO_KEY=&quot;</span>\(.*\)<span class="c-string">&quot;$/\1/p' deploy/demo.env)&quot;</span>
+<span class="c-word">coforms</span> login --server http://localhost:8080 --as <span class="c-string">&quot;Eric Halvorsen&quot;</span>
+<span class="c-word">coforms</span> instance list --state overdue
+<span class="c-word">coforms</span> flow pull travel-authorization</code></pre></div>
+<p>The last command writes <code>travel-authorization.flow.json</code>. <a href="../../docs/flow-files/">A form as a file</a> goes on from there.</p>
+<h2 id="stop-it"><a class="anchor" href="#stop-it">Stop it</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">deploy/demo.sh</span> down --volumes --yes</code></pre></div>
+<p>This deletes the demo with everything you did in it. Without <code>--volumes --yes</code> it stops and keeps the data. <a href="../../docs/demo/">The demo server</a> says how to show it to other people.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/first-form/"><span>Before</span> Your first form</a><a rel="next" href="../../docs/concepts/"><span>Next</span> Concepts</a></nav>
+<footer class="foot">
+<p><a href="../../docs/try.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/try.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/" aria-current="page">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#in-your-browser">In your browser</a></li><li><a href="#what-to-do-first">What to do first</a></li><li><a href="#on-your-machine">On your machine</a></li><li><a href="#from-a-terminal">From a terminal</a></li><li><a href="#stop-it">Stop it</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

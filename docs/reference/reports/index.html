@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports and exports · CoForms</title>
+<meta name="description" content="The CoForms API for reports and exports. How long requests take and where they wait, as JSON and as CSV.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/reference/reports/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Reports and exports">
+<meta property="og:description" content="The CoForms API for reports and exports. How long requests take and where they wait, as JSON and as CSV.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/reference/reports/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/reference/reports.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Reports and exports","description":"The CoForms API for reports and exports. How long requests take and where they wait, as JSON and as CSV.","url":"https://coforms.aesv.io/docs/reference/reports/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Reports and exports","item":"https://coforms.aesv.io/docs/reference/reports/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1>Reports and exports</h1>
+<p class="lede">How long requests take and where they wait, as JSON and as CSV.</p>
+<section class="operation" aria-labelledby="readFlowBoard">
+<h2 id="readFlowBoard">Read where the submissions of one flow stand</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>flows/<wbr>{slug}/<wbr>board</code></p>
+<p>Every step of the published flow with the submissions that wait there, the oldest, the median time in the step and the number overdue. Every number covers only the submissions that the principal may read. The steps are in definition order; a step that only an older version has comes last, marked <code>retired</code>, while a submission still waits there.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/flows/{slug}/board"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The steps and the totals of the flow.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>version</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The newest published version.</dd></div>
+<div><dt><code>steps</code> <span class="type">BoardStep[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>index</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position in the definition, from 1.</dd></div>
+<div><dt><code>form</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether this is the request form, which the starter fills in. Drafts are private, so it counts none.</dd></div>
+<div><dt><code>retired</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the newest version no longer has the step.</dd></div>
+<div><dt><code>waiting</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>oldestSince</code> <span class="type">integer</span></dt><dd>When the submission that waited longest entered the step.</dd></div>
+<div><dt><code>medianMs</code> <span class="type">integer</span></dt><dd>The median time from entering the step to leaving it, over the finished passes.</dd></div>
+<div><dt><code>passes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many finished passes the median covers.</dd></div></dl></details></dd></div>
+<div><dt><code>totals</code> <span class="type">object</span> <span class="must">required</span></dt><dd><details><summary>It has</summary><dl class="fields"><div><dt><code>waiting</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>doneThisWeek</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many finished in the last seven days.</dd></div>
+<div><dt><code>done</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many finished and were not rejected.</dd></div>
+<div><dt><code>rejected</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many an outcome ended as rejected.</dd></div>
+<div><dt><code>medianMs</code> <span class="type">integer</span></dt><dd>The median time from the first submit to the end.</dd></div></dl></details></dd></div>
+<div><dt><code>bottleneck</code> <span class="type">object</span></dt><dd>The step that holds the flow up: the one with the most overdue, else the one with the longest median time when at least two steps have one.<details><summary>It has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>reason</code> <span class="type">&quot;overdue&quot; | &quot;slowest&quot;</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The principal may read neither the flow nor any submission of it.</li>
+<li><code class="status s4">404</code> There is no published flow with this slug.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readFlowPerformance">
+<h2 id="readFlowPerformance">Read how one flow performs over a period</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>flows/<wbr>{slug}/<wbr>performance</code></p>
+<p>How many submissions of the flow start, finish and end otherwise in each week, how long each step takes, split into the time nobody had the task and the time somebody worked on it, and which outcomes people choose. The numbers come from the log and cover only the submissions that the principal may read, as on the board. A pass through a step counts in the period that it finished in. With fewer than five passes the answer holds their times and no typical one. The answer measures the form: a person shows only with the tasks open with them now, never with a speed.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day of the period, as YYYY-MM-DD in UTC. Absent means twelve weeks back. The answer starts at the first submission when that is later.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day of the period, as YYYY-MM-DD in UTC. Absent means today.</dd></div>
+<div><dt><code>version</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>Only the submissions that run on this version of the form.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/flows/{slug}/performance"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The numbers of the period.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>version</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The newest published version.</dd></div>
+<div><dt><code>versions</code> <span class="type">PerformanceVersion[]</span> <span class="must">required</span></dt><dd>The versions that submissions run on, the newest first.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>version</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>submissions</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The submissions of the whole flow that run on it, in any period.</dd></div></dl></details></dd></div>
+<div><dt><code>partial</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the principal does not hold <code>instance.read</code> on the flow, so the numbers cover only the submissions they started or act on.</dd></div>
+<div><dt><code>from</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The start of the period.</dd></div>
+<div><dt><code>to</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The end of the period; the period does not hold it.</dd></div>
+<div><dt><code>totals</code> <span class="type">object</span> <span class="must">required</span></dt><dd><details><summary>It has</summary><dl class="fields"><div><dt><code>started</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>finished</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>withdrawn</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>cancelled</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The submissions that wait at a step now.</dd></div>
+<div><dt><code>endToEnd</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div></dl></details></dd></div>
+<div><dt><code>weeks</code> <span class="type">PerformanceWeek[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>from</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Monday 00:00 UTC. The first and the last week hold only their days inside the period.</dd></div>
+<div><dt><code>started</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The submissions that were sent for the first time.</dd></div>
+<div><dt><code>finished</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>ended</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The submissions that were withdrawn or cancelled.</dd></div></dl></details></dd></div>
+<div><dt><code>steps</code> <span class="type">PerformanceStep[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>index</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position in the definition, from 1.</dd></div>
+<div><dt><code>form</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>retired</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the newest version no longer has the step.</dd></div>
+<div><dt><code>passes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many stays at the step finished in the period.</dd></div>
+<div><dt><code>submissions</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many submissions made those passes.</dd></div>
+<div><dt><code>time</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div>
+<div><dt><code>waiting</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div>
+<div><dt><code>working</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div>
+<div><dt><code>sentBack</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The passes that sent the submission back to an earlier step.</dd></div>
+<div><dt><code>takeovers</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>late</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The passes that finished after their due time.</dd></div>
+<div><dt><code>outcomes</code> <span class="type">PerformanceOutcome[]</span> <span class="must">required</span></dt><dd>How often each outcome was chosen, the most frequent first. Each decision of a step that several people decide counts.</dd></div>
+<div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The submissions at the step now.</dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Those of them that are past their due time now.</dd></div></dl></details></dd></div>
+<div><dt><code>people</code> <span class="type">PerformancePerson[]</span> <span class="must">required</span></dt><dd>Everyone with an open task, in the order of their names.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>holds</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The tasks that the person has claimed.</dd></div>
+<div><dt><code>mayTake</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The tasks that nobody has claimed and that the person may act on.</dd></div></dl></details></dd></div>
+<div><dt><code>finding</code> <span class="type">object</span></dt><dd>The step with the longest wait or work in the middle of its passes. Absent when no step has a typical time to compare with.<details><summary>It has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>part</code> <span class="type">&quot;waiting&quot; | &quot;working&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>passes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>ms</code> <span class="type">integer</span></dt><dd>The typical time. Absent when the step has too few passes for one, so the finding is only a hint.</dd></div>
+<div><dt><code>ofMs</code> <span class="type">integer</span></dt><dd>The typical time from sent to done, when most finished submissions passed the step.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">400</code> A day is not a date, the period ends before it starts, or the version is not a number.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The principal may read neither the flow nor any submission of it.</li>
+<li><code class="status s4">404</code> There is no published flow with this slug.</li></ul>
+</section>
+<section class="operation" aria-labelledby="exportFlow">
+<h2 id="exportFlow">Export the submissions of one flow as CSV</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>flows/<wbr>{slug}/<wbr>export.csv</code></p>
+<p>One row for each submission that the principal may read, newest first, with its number, starter, state and dates, the times and the outcome of each step, and the form values that the principal may read: the values of the steps that the submission reached, less the fields that those steps hide. A repeating field is one cell with a line for each of its rows. Text that a spreadsheet would run as a formula starts with an apostrophe. The file starts with a byte order mark, so that a spreadsheet reads it as UTF-8.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that were under way on or after this day, as YYYY-MM-DD in UTC.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that were sent on or before this day, as YYYY-MM-DD in UTC.</dd></div>
+<div><dt><code>version</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>Only the submissions that run on this version of the form.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that wait at this step, by its key.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;waiting&quot; | &quot;unclaimed&quot; | &quot;overdue&quot; | &quot;unroutable&quot; | &quot;done&quot; | &quot;rejected&quot; | &quot;withdrawn&quot; | &quot;cancelled&quot; | &quot;draft&quot;</span> <span class="where">query</span></dt><dd>Only one kind, as <code>listInstances</code> names them. Absent means every submission that is not a draft.</dd></div>
+<div><dt><code>holder</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions whose open step this principal holds; <code>me</code> is the caller.</dd></div>
+<div><dt><code>starter</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that this principal started; <code>me</code> is the caller.</dd></div>
+<div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text to find in the subject, the starter's name, the number or the id.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/flows/{slug}/export.csv"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> A CSV file in UTF-8 with a header row.<details><summary>What it holds</summary><p>As <code>text/csv</code>.</p></details></li>
+<li><code class="status s4">400</code> A day is not a date, or the version or the state is not one the export knows.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The principal may read neither the flow nor any submission of it.</li>
+<li><code class="status s4">404</code> There is no published flow with this slug.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readReport">
+<h2 id="readReport">How the work of all forms goes</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>reports/<wbr>overview</code></p>
+<p>The numbers of a period and of the period of the same length before it, over the requests that the caller may read. A typical time comes from every request or pass itself, never from the typical times of the forms, and there is none under five values.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day in UTC, as YYYY-MM-DD; absent means 90 days.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day in UTC; absent means today.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only these forms, by slug, with commas between them.</dd></div>
+<div><dt><code>previousFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day of the period to compare with; it goes with <code>previousTo</code>. Absent means the period of the same length just before.</dd></div>
+<div><dt><code>previousTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day of the period to compare with.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/reports/overview"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The report<details><summary>What it holds</summary><dl class="fields"><div><dt><code>from</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>to</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The end of the period, which it does not hold.</dd></div>
+<div><dt><code>previous</code> <span class="type">object</span> <span class="must">required</span></dt><dd><details><summary>It has</summary><dl class="fields"><div><dt><code>from</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>to</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>totals</code> <span class="type">object</span> <span class="must">required</span></dt><dd>What happened in the period, and what is open now.<details><summary>It has</summary><dl class="fields"><div><dt><code>submitted</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>First sent in the period.</dd></div>
+<div><dt><code>completed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Finished in the period and not rejected.</dd></div>
+<div><dt><code>rejected</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>closed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Withdrawn or cancelled in the period.</dd></div>
+<div><dt><code>returned</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The requests that a step sent back in the period.</dd></div>
+<div><dt><code>time</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div>
+<div><dt><code>deadlines</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The passes through a step with a deadline that finished in the period.</dd></div>
+<div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Open now, whatever the period.</dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Past the due time of the open step now.</dd></div></dl></details></dd></div>
+<div><dt><code>before</code> <span class="type">object</span> <span class="must">required</span></dt><dd>What happened in a period. <code>time</code> runs from the first submit to the end.<details><summary>It has</summary><dl class="fields"><div><dt><code>submitted</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>First sent in the period.</dd></div>
+<div><dt><code>completed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Finished in the period and not rejected.</dd></div>
+<div><dt><code>rejected</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>closed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Withdrawn or cancelled in the period.</dd></div>
+<div><dt><code>returned</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The requests that a step sent back in the period.</dd></div>
+<div><dt><code>time</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div>
+<div><dt><code>deadlines</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The passes through a step with a deadline that finished in the period.</dd></div></dl></details></dd></div>
+<div><dt><code>forms</code> <span class="type">ReportForm[]</span> <span class="must">required</span></dt><dd>The forms with a request that the caller reads, by title.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>partial</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>The caller reads only a part of the requests of the form, and the numbers are of that part.</dd></div>
+<div><dt><code>submitted</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>First sent in the period.</dd></div>
+<div><dt><code>completed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Finished in the period and not rejected.</dd></div>
+<div><dt><code>rejected</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>closed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Withdrawn or cancelled in the period.</dd></div>
+<div><dt><code>returned</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The requests that a step sent back in the period.</dd></div>
+<div><dt><code>time</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div>
+<div><dt><code>deadlines</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The passes through a step with a deadline that finished in the period.</dd></div>
+<div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Open now, whatever the period.</dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Past the due time of the open step now.</dd></div></dl></details></dd></div>
+<div><dt><code>weeks</code> <span class="type">ReportWeek[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>from</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Monday 00:00 UTC. The first and the last week hold only their days inside the period.</dd></div>
+<div><dt><code>submitted</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>completed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>rejected</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>steps</code> <span class="type">ReportStep[]</span> <span class="must">required</span></dt><dd>The steps that finished a pass in the period or that something waits at, the longest typical time first.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>flowSlug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flowTitle</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>label</code> <span class="type">string</span></dt><dd>What a person reads for the step.</dd></div>
+<div><dt><code>passes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>time</code> <span class="type">object</span> <span class="must">required</span></dt><dd>How long something took. From five values on it holds the median and the time that the slowest tenth took at least; below five it holds the values themselves, because a typical time would claim too much.</dd></div>
+<div><dt><code>waiting</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The part of <code>time</code> before somebody took the task.</dd></div>
+<div><dt><code>before</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The same as <code>time</code> in the period before.</dd></div>
+<div><dt><code>late</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The passes that finished after the deadline of the step.</dd></div>
+<div><dt><code>timed</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the step has a deadline.</dd></div>
+<div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Open now, whatever the period.</dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Past the due time of the open step now.</dd></div></dl></details></dd></div>
+<div><dt><code>people</code> <span class="type">ReportPerson[]</span> <span class="must">required</span></dt><dd>Who has work now or decided in the period, by name. It says no speed of anybody.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Open now, whatever the period.</dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Past the due time of the open step now.</dd></div>
+<div><dt><code>mayTake</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The tasks that the person, or somebody else, may claim now.</dd></div>
+<div><dt><code>decided</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The decisions and returns of the person in the period.</dd></div></dl></details></dd></div>
+<div><dt><code>first</code> <span class="type">integer</span></dt><dd>When the first of the submissions was sent; a comparison with a time before it says little.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The period is not one.</li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="exportReport">
+<h2 id="exportReport">The report as CSV</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>reports/<wbr>overview.csv</code></p>
+<p>One line for each form of <code>readReport</code>, and one for all of them.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day in UTC, as YYYY-MM-DD; absent means 90 days.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day in UTC; absent means today.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only these forms, by slug, with commas between them.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/reports/overview.csv"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The forms, one line each<details><summary>What it holds</summary><p>As <code>text/csv</code>.</p></details></li>
+<li><code class="status s4">400</code> The period is not one.</li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section></article>
+<footer class="foot">
+<p><a href="../../../docs/reference/reports.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+<li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
+<li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
+<li class="deep"><a href="../../../docs/reference/inbox/">Inbox and notifications</a></li>
+<li class="deep"><a href="../../../docs/reference/forms/">Forms</a></li>
+<li class="deep"><a href="../../../docs/reference/reports/" aria-current="page">Reports and exports</a></li>
+<li class="deep"><a href="../../../docs/reference/administration/">People, access and audit</a></li>
+<li class="deep"><a href="../../../docs/reference/connections/">Connections</a></li>
+<li class="deep"><a href="../../../docs/reference/sign-in/">Sign-in and session</a></li>
+<li class="deep"><a href="../../../docs/reference/realtime/">Realtime</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#readFlowBoard">Read where the submissions of one flow stand</a></li><li><a href="#readFlowPerformance">Read how one flow performs over a period</a></li><li><a href="#exportFlow">Export the submissions of one flow as CSV</a></li><li><a href="#readReport">How the work of all forms goes</a></li><li><a href="#exportReport">The report as CSV</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

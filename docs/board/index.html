@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lists and reports · CoForms</title>
+<meta name="description" content="Find any CoForms request: the list with views, filters and actions on many rows, the same requests by step, reports that say where requests wait, CSV files…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/board/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Lists and reports">
+<meta property="og:description" content="Find any CoForms request: the list with views, filters and actions on many rows, the same requests by step, reports that say where requests wait, CSV files…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/board/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/board.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Lists and reports","description":"Find any CoForms request: the list with views, filters and actions on many rows, the same requests by step, reports that say where requests wait, CSV files…","url":"https://coforms.aesv.io/docs/board/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Lists and reports","item":"https://coforms.aesv.io/docs/board/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="lists-and-reports">Lists and reports</h1>
+<picture>
+  <source srcset="../../assets/requests-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/requests-light.webp" alt="The list of requests on a desktop: number, subject, form, status, who each one is assigned to and when it is due, with views and filters above." width="1440" height="900">
+</picture><p><strong>Requests</strong> (<code>/requests</code>) lists every request you may read: the ones you submitted, the ones that wait or waited for you, and every request of a form on which you may see all.</p>
+<h2 id="find-a-request"><a class="anchor" href="#find-a-request">Find a request</a></h2>
+<ul>
+<li><strong>Views</strong> stand above the list: All, Assigned to me, My requests, Overdue, No assignee and Completed, each with its count. <strong>Save view</strong> keeps your filters, columns and order under a name, for you alone or for a team.</li>
+<li><strong>Filters</strong> narrow it by status, form, assignee, requester, due time and more. The address holds them, so you can send somebody the list you see.</li>
+<li><strong>Search</strong> in the page looks through this list. The search at the top, or Ctrl or Cmd and K, finds any request, form or person.</li>
+<li><strong>Columns</strong> chooses what a row shows. With one form chosen, its answers can be columns too.</li>
+</ul>
+<p>Press a row to open the request, or the space bar to read it beside the list. <code>j</code> and <code>k</code> move, <code>x</code> selects and <code>/</code> searches. <code>?</code> lists every key.</p>
+<h2 id="act-on-several-requests"><a class="anchor" href="#act-on-several-requests">Act on several requests</a></h2>
+<p>Select rows, and a bar takes the place of the filters: claim, approve, reassign, remind or export them. Each request is decided on its own. The ones that the engine refuses stay selected, each with the reason.</p>
+<h2 id="by-step"><a class="anchor" href="#by-step">By step</a></h2>
+<p>Choose one form and the layout <strong>Board</strong> to see its requests by step: a column for each step, with how many wait there and for how long, and one for what ended in the last seven days. A request moves by a decision and never by dragging it.</p>
+<h2 id="reports"><a class="anchor" href="#reports">Reports</a></h2>
+<picture>
+  <source srcset="../../assets/report-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/report-light.webp" alt="The report of a travel form: the step where requests wait longest in one sentence, the numbers of the period and of the one before, and the median time of each step." width="1440" height="900">
+</picture><p><strong>Reports</strong> (<code>/reports</code>) covers all forms that you may read, and <code>/reports/&lt;slug&gt;</code> one of them. It opens with the finding, for example &quot;Requests wait longest at Cost review: a median of 4 d.&quot; Then it shows what is overdue now, what was submitted and finished in the period and in the one before it, how long it took, and the time of each step split into waiting and working.</p>
+<ul>
+<li>A step counts in the period that it finished in. A request that a step returned passes the earlier steps again, and each pass counts.</li>
+<li>The usual time is the median, and the slowest tenth took at least the time beside it. With fewer than five passes the page shows their times and calls nothing typical.</li>
+<li>The times are the time on the clock, so they hold nights and weekends. Weeks begin on Monday, and days are in UTC.</li>
+<li>The numbers cover the requests that you may open. The page says so when that is only a part of them.</li>
+</ul>
+<p>A report measures the form, not the staff. It shows a person only with the work that is open with them now, so that you can see who carries how much. It has no speed for a person, and it ranks nobody. A step can be slow because it asks for too much, or because one person is its only assignee, and both are for the form to fix.</p>
+<h2 id="export-as-csv"><a class="anchor" href="#export-as-csv">Export as CSV</a></h2>
+<p><strong>Export</strong> on the list saves the requests that it shows, and <strong>Export CSV</strong> on a report the requests behind its numbers, a row each and the newest first.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Columns</th>
+<th>Hold</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>number</code> to <code>send_backs</code></td>
+<td>The number, the ID, the form and its version, who submitted it, the state, when it was submitted and when it ended (ISO 8601, UTC), the hours between them, the open step, its holder and its due time, and how often it was returned.</td>
+</tr>
+<tr>
+<td><code>&lt;step&gt;.passes</code>, <code>.entered_at</code>, <code>.left_at</code>, <code>.waiting_hours</code>, <code>.working_hours</code>, <code>.outcome</code></td>
+<td>One group for each step after the form. The hours are the sum of the passes. The outcome is that of the last pass; a step that several people decide lists each decision.</td>
+</tr>
+<tr>
+<td><code>values.&lt;field&gt;</code></td>
+<td>The form values that you may see: what the steps that the request reached show, by field key. A list of choices is joined with <code>; </code>. A repeating field is one cell with a line for each of its rows, as <code>item: Paint; quantity: 2</code>. A person shows with their name.</td>
+</tr>
+</tbody></table></div>
+<p>A list over several forms holds only the first group, because the forms share no steps and no fields. Choose one form to get the rest. The file is UTF-8 with a byte order mark, so a spreadsheet reads it at once; in Python open it as <code>utf-8-sig</code>. Text that starts like a formula (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>) gets an apostrophe in front, so a spreadsheet does not run it. The same holds for a formula with a call in it after a semicolon or a line break inside a text. A phone number that starts with <code>+</code> gets one too.</p>
+<h2 id="what-you-can-see"><a class="anchor" href="#what-you-can-see">What you can see</a></h2>
+<p>Every count covers only what you may read, so two people can see different numbers. A draft belongs to its author alone: nobody else sees it here, and that includes a request that a step returned to the request form.</p>
+<h2 id="in-the-terminal-and-the-api"><a class="anchor" href="#in-the-terminal-and-the-api">In the terminal and the API</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> instance list --flow travel-authorization --state overdue</code></pre></div>
+<p><code>GET /api/v1/instances</code> gives the same rows in pages, with the count of each state, <code>GET /api/v1/flows/&lt;slug&gt;/board</code> the numbers of each step, and <code>GET /api/v1/reports/overview</code> a report over all forms. See <a href="../../docs/api/">API</a>.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/acting/"><span>Before</span> Act on work</a><a rel="next" href="../../docs/realtime-offline/"><span>Next</span> Realtime and offline</a></nav>
+<footer class="foot">
+<p><a href="../../docs/board.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/board.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/" aria-current="page">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-a-request">Find a request</a></li><li><a href="#act-on-several-requests">Act on several requests</a></li><li><a href="#by-step">By step</a></li><li><a href="#reports">Reports</a></li><li><a href="#export-as-csv">Export as CSV</a></li><li><a href="#what-you-can-see">What you can see</a></li><li><a href="#in-the-terminal-and-the-api">In the terminal and the API</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

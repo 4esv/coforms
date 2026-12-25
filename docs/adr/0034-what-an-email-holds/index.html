@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0034: An email holds the subject, and the answers that the form…</title>
+<meta name="description" content="An email named the form, a part of an id and a time in UTC, and no answer of the form. A person with many requests could not tell two of them apart in an…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0034-what-an-email-holds/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0034: An email holds the subject, and the answers that the form names">
+<meta property="og:description" content="An email named the form, a part of an id and a time in UTC, and no answer of the form. A person with many requests could not tell two of them apart in an…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0034-what-an-email-holds/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0034-what-an-email-holds.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0034: An email holds the subject, and the answers that the form names","description":"An email named the form, a part of an id and a time in UTC, and no answer of the form. A person with many requests could not tell two of them apart in an…","url":"https://coforms.aesv.io/docs/adr/0034-what-an-email-holds/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0034: An email holds the subject, and the answers that the form names","item":"https://coforms.aesv.io/docs/adr/0034-what-an-email-holds/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0034-an-email-holds-the-subject-and-the-answers-that-the-form-names">0034: An email holds the subject, and the answers that the form names</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>SE-2, OU-1, A4, I6, I8, DF-1, DF-5, ADR 0021, ADR 0026</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>An email named the form, a part of an id and a time in UTC, and no answer of the form. A person with many requests could not tell two of them apart in an inbox, and nobody could decide what to open first. But an email leaves the product: it stays in a mailbox, is forwarded, and no change of access reaches it.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>The subject goes out.</strong> An email says the number and the subject of the request (ADR 0026), as the reader of that email sees the subject. The worker asks the engine at the time of the send. A person who may not read the request any more gets the number and the title of the form alone.</p>
+<p><strong>Another answer goes out only when the form says so.</strong> A definition can have <code>emailFields</code>, one to six field keys, for example the total and the department. An email to a person who has to act holds the ones that the steps of this person show (ADR 0021). A file, a table and a signature cannot be named. The setting changes who can read an answer, so a change needs <code>flow.build</code>, as a structural change does (DF-5).</p>
+<p><strong>One set of words.</strong> <code>engine/wording.ts</code> gives the names of outcomes, states, dates and amounts to emails and to the printed request. The interface keeps its own table, because it reads the public API only (I12), and a test compares the two.</p>
+<p><strong>The time of the organization.</strong> The server does not know the zone of a reader. <code>timeZone</code> in the configuration is the zone of the organization, and each time in an email and on paper names it.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>No answer at all, as before.</strong> Rejected. The subject is what people know a request by, and without it every message must be opened.</li>
+<li><strong>Every answer that the reader may see.</strong> Rejected. Salaries and medical reasons would stand in mailboxes because nobody thought of it.</li>
+<li><strong>A mark on each field.</strong> Rejected. The order of the facts matters in an email, and a list says it.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>An owner whose subject template names a sensitive answer sends it by email to the people who see that answer in the product. The template can leave it out.</li>
+<li>The address in an email holds the number and no id, for example <code>/requests/REQ-1323</code>.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0034-what-an-email-holds.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0034-what-an-email-holds.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

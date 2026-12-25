@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0008: Rules sandbox · CoForms</title>
+<meta name="description" content="FM-5 fixes one expression format for all rules: a JSON expression tree. The visual condition builder writes it, and a TypeScript rule is one node type of the…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0008-rules-sandbox/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0008: Rules sandbox">
+<meta property="og:description" content="FM-5 fixes one expression format for all rules: a JSON expression tree. The visual condition builder writes it, and a TypeScript rule is one node type of the…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0008-rules-sandbox/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0008-rules-sandbox.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0008: Rules sandbox","description":"FM-5 fixes one expression format for all rules: a JSON expression tree. The visual condition builder writes it, and a TypeScript rule is one node type of the…","url":"https://coforms.aesv.io/docs/adr/0008-rules-sandbox/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0008: Rules sandbox","item":"https://coforms.aesv.io/docs/adr/0008-rules-sandbox/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0008-rules-sandbox">0008: Rules sandbox</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-10-08</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>FM-5, I6, A3</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>FM-5 fixes one expression format for all rules: a JSON expression tree. The visual condition builder writes it, and a TypeScript rule is one node type of the tree, run in a sandbox with CPU, memory and time limits and no network access. I6 requires determinism: the same definition, events, clock and ID source give the same result. A3 makes the engine the product, with the API, the definition format and the realtime protocol as first class surfaces. Story S05 uses JSON Logic as its rule syntax example, and MVP.md line 476 records that FM-5 and S05 pointed at different formats in issue #103.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p>All rules use one format, a JSON expression tree in JSON Logic syntax. A TypeScript rule is one node type of the tree, and it runs in a sandbox of QuickJS compiled to WebAssembly, with memory and interrupt limits and no I/O by construction.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Multiple rule formats or an ad-hoc JavaScript subset.</strong> Rejected. FM-5 fixes one format, and I6 needs a deterministic evaluator, which a free JavaScript engine cannot guarantee.</li>
+<li><strong>A custom domain-specific language.</strong> Rejected. JSON Logic already matches S05, and reinventing a language adds cost with no benefit.</li>
+<li><strong>Running rules in the server&#39;s Node process directly.</strong> Rejected. It has no sandbox and no CPU, memory or time limits, and it would read the system clock, breaking FM-5 and I6.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>Easier: one deterministic format, portable and auditable rules, and a sandbox with no I/O by construction.</li>
+<li>Harder: building and maintaining the QuickJS-to-WASM sandbox and its limits.</li>
+<li>Constraint: rules run only in the sandbox, with no network or filesystem access.</li>
+</ul>
+<h2 id="note-2026-12-24-296"><a class="anchor" href="#note-2026-12-24-296">Note, 2026-12-24 (#296)</a></h2>
+<p>QuickJS can ask its host whether to stop, but only between its own instructions. A call such as a search over a sparse array of 2^53 entries never asks, and would hold the server for good. The interrupt limit is therefore a counter added to the WebAssembly itself when the process starts (<code>engine/meter.ts</code>), at every function and every loop. The build of QuickJS is pinned, and its count is a part of what a rule means: a new build can move the point at which a long rule stops, so an update is reviewed against <code>invariants/I6-determinism</code>.</p>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0008-rules-sandbox.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0008-rules-sandbox.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li><li><a href="#note-2026-12-24-296">Note, 2026-12-24 (#296)</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

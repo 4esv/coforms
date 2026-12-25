@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requests · CoForms</title>
+<meta name="description" content="The CoForms API for requests. Find requests, and read one with its answers, history, comments, files, email and PDF.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/reference/requests/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Requests">
+<meta property="og:description" content="The CoForms API for requests. Find requests, and read one with its answers, history, comments, files, email and PDF.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/reference/requests/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/reference/requests.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Requests","description":"The CoForms API for requests. Find requests, and read one with its answers, history, comments, files, email and PDF.","url":"https://coforms.aesv.io/docs/reference/requests/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Requests","item":"https://coforms.aesv.io/docs/reference/requests/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1>Requests</h1>
+<p class="lede">Find requests, and read one with its answers, history, comments, files, email and PDF.</p>
+<section class="operation" aria-labelledby="listInstances">
+<h2 id="listInstances">List the submissions the caller may read</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances</code></p>
+<p>One row for each submission that the principal may read: its starter, an assignee, or a holder of <code>instance.read</code> on the flow. The engine authorizes every row before it counts, filters or pages, so a count never tells of a submission that the principal may not read. A draft is private to its starter: it is absent unless <code>state</code> is <code>draft</code>, and then the caller reads only their own. A row holds the form values that <code>fields</code> names, and only the ones that the caller may read.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions of this flow, by slug.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that wait at this step, by its key.</dd></div>
+<div><dt><code>state</code> <span class="type">string</span> <span class="where">query</span></dt><dd>One kind, or several with commas between them: <code>waiting</code> (a step is open, claimed or not), <code>unclaimed</code> (a step is open and nobody holds it), <code>overdue</code> (the open step is past its due time), <code>unroutable</code> (the open step resolved to nobody), <code>done</code>, <code>withdrawn</code>, <code>cancelled</code>, or <code>draft</code> (the caller's own drafts). Absent means every submission that is not a draft.</dd></div>
+<div><dt><code>holder</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions whose open step this principal holds; <code>me</code> is the caller.</dd></div>
+<div><dt><code>starter</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that this principal started; <code>me</code> is the caller.</dd></div>
+<div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text to find in the subject, the starter's name, the number or the id.</dd></div>
+<div><dt><code>sort</code> <span class="type">string</span> <span class="where">query</span></dt><dd><code>age</code> puts the submission that waited longest at its open step first, then the finished ones, newest first. <code>submitted</code> puts the newest submission first. <code>due</code> puts the nearest due time first. The other columns are <code>number</code>, <code>subject</code>, <code>form</code>, <code>requester</code>, <code>state</code>, <code>step</code>, <code>assignee</code> and <code>updated</code>, and <code>field:&lt;key&gt;</code> sorts by an answer and needs <code>flow</code>. A row without a value comes last.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The rows of one page, 1 to 200.</dd></div>
+<div><dt><code>cursor</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The <code>nextCursor</code> of the page before this one, with the same sort and order.</dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span> <span class="where">query</span></dt><dd><code>asc</code> or <code>desc</code>. Absent means the longest wait first for <code>age</code>, the newest first for <code>number</code>, <code>submitted</code> and <code>updated</code>, and <code>asc</code> for the rest.</dd></div>
+<div><dt><code>assignee</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions whose open step waits for this principal, because they hold it or may take it; <code>me</code> is the caller, and <code>unassigned</code> keeps the ones that nobody holds.</dd></div>
+<div><dt><code>dueFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first due time, as a day (YYYY-MM-DD, <code>today</code>, <code>today+7</code> or <code>today-30</code>) or in milliseconds.</dd></div>
+<div><dt><code>dueTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last due time; a day counts to its end.</dd></div>
+<div><dt><code>updatedFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first time of the newest event of a submission.</dd></div>
+<div><dt><code>updatedTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last time of the newest event of a submission.</dd></div>
+<div><dt><code>fields</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The keys of at most 20 form fields, with commas between them, that each row shows in <code>fields</code>; they need <code>flow</code>.</dd></div>
+<div><dt><code>submittedFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day that a submission was sent on, as <code>dueFrom</code> takes it.</dd></div>
+<div><dt><code>submittedTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day that a submission was sent on.</dd></div>
+<div><dt><code>returned</code> <span class="type">&quot;1&quot;</span> <span class="where">query</span></dt><dd><code>1</code> keeps the submissions that a step sent back at least once.</dd></div>
+<div><dt><code>zone</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The time zone of the reader, as Europe/Paris. The days of the ranges start at its midnight, UTC without it, and the orders <code>submitted</code>, <code>due</code> and <code>updated</code> put the submissions of one day by their number.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> One page of submissions, with the counts of the whole list.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">Submission[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>number</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The number that people say, such as <code>REQ-1042</code>: one sequence for the installation, given when the request is started and never given again.</dd></div>
+<div><dt><code>subject</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the request is about, for this reader: the <code>title</code> template of the form, else the title of the form and the first text answer. An answer that the reader may not see is left out.</dd></div>
+<div><dt><code>flowSlug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flowTitle</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>version</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The published version that the submission runs on.</dd></div>
+<div><dt><code>starter</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;draft&quot; | &quot;waiting&quot; | &quot;in-progress&quot; | &quot;done&quot; | &quot;withdrawn&quot; | &quot;cancelled&quot;</span> <span class="must">required</span></dt><dd>The state of the status line; <code>waiting</code> means nobody has opened the step.</dd></div>
+<div><dt><code>result</code> <span class="type">string</span></dt><dd>The result of the outcome that ended it, for example <code>rejected</code>; absent otherwise.</dd></div>
+<div><dt><code>currentStep</code> <span class="type">string</span></dt><dd>The key of the open step, or of the step that a close ended. Absent when done.</dd></div>
+<div><dt><code>stepIndex</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of that step among the <code>stepCount</code> steps, from 1. When done, the step whose outcome ended it, or the last one.</dd></div>
+<div><dt><code>stepCount</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many steps it takes, as it stands (<code>totalSteps</code> of <code>Status</code>).</dd></div>
+<div><dt><code>steps</code> <span class="type">SubmissionStep[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>holder</code> <span class="type">object</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>assignees</code> <span class="type">PersonRef[]</span> <span class="must">required</span></dt><dd>The people who may act on the open step, at most eight.</dd></div>
+<div><dt><code>assigneeCount</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many people may act on the open step.</dd></div>
+<div><dt><code>unroutable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the open step resolved to nobody.</dd></div>
+<div><dt><code>submittedAt</code> <span class="type">integer</span></dt><dd>When the starter first submitted it.</dd></div>
+<div><dt><code>stepSince</code> <span class="type">integer</span></dt><dd>When it entered the open step.</dd></div>
+<div><dt><code>dueAt</code> <span class="type">integer</span></dt><dd>The due time of the open step; absent when the step sets no deadline.</dd></div>
+<div><dt><code>overdue</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>doneAt</code> <span class="type">integer</span></dt><dd>When it finished, or was withdrawn or cancelled.</dd></div>
+<div><dt><code>updatedAt</code> <span class="type">integer</span></dt><dd>The time of its newest event.</dd></div>
+<div><dt><code>fields</code> <span class="type">object</span></dt><dd>The answers that the <code>fields</code> parameter names, by key. An answer that the reader may not see is absent. A person is a <code>PersonRef</code>.</dd></div>
+<div><dt><code>revisions</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many times a step sent it back.</dd></div>
+<div><dt><code>comments</code> <span class="type">integer</span></dt><dd>How many comments the reader may read, the ones that the request itself shows them. Absent when there are none.</dd></div>
+<div><dt><code>newComments</code> <span class="type">integer</span></dt><dd>How many comments of others the reader has not seen, when the reader takes part in the submission. Absent when there are none.</dd></div></dl></details></dd></div>
+<div><dt><code>total</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many submissions match, over every page.</dd></div>
+<div><dt><code>counts</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The submissions of each kind under every filter but <code>state</code>. <code>all</code> is every one that is not a draft; <code>overdue</code>, <code>unclaimed</code> and <code>unroutable</code> are parts of <code>waiting</code>.<details><summary>It has</summary><dl class="fields"><div><dt><code>all</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>waiting</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>unclaimed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>unroutable</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>done</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>rejected</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>withdrawn</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>cancelled</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>draft</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of the log that the list stands for; send it with a bulk action.</dd></div>
+<div><dt><code>nextCursor</code> <span class="type">string</span></dt><dd>The cursor of the next page; absent on the last.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The state, the sort, the limit or the cursor is not one the list knows.</li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="exportInstances">
+<h2 id="exportInstances">Export the submission list as CSV</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>export.csv</code></p>
+<p>One row for each submission that the principal may read, newest first, with its number, starter, state and dates, the times and the outcome of each step, and the form values that the principal may read: the values of the steps that the submission reached, less the fields that those steps hide. A repeating field is one cell with a line for each of its rows. Text that a spreadsheet would run as a formula starts with an apostrophe. The filters are those of <code>listInstances</code>. Without <code>flow</code> the rows are of several forms, which share no steps and no fields, so the file holds only the columns that every form has.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions of this flow, by slug.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that wait at this step, by its key.</dd></div>
+<div><dt><code>state</code> <span class="type">string</span> <span class="where">query</span></dt><dd>One kind or several with commas between them, as <code>listInstances</code> names them. Absent means every submission that is not a draft.</dd></div>
+<div><dt><code>holder</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions whose open step this principal holds; <code>me</code> is the caller.</dd></div>
+<div><dt><code>starter</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions that this principal started; <code>me</code> is the caller.</dd></div>
+<div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text to find in the subject, the starter's name, the number or the id.</dd></div>
+<div><dt><code>assignee</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the submissions whose open step waits for this principal, as <code>listInstances</code> takes it.</dd></div>
+<div><dt><code>dueFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first due day.</dd></div>
+<div><dt><code>dueTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last due day.</dd></div>
+<div><dt><code>updatedFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day of the newest event.</dd></div>
+<div><dt><code>updatedTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day of the newest event.</dd></div>
+<div><dt><code>submittedFrom</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day that a submission was sent on.</dd></div>
+<div><dt><code>submittedTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day that a submission was sent on.</dd></div>
+<div><dt><code>returned</code> <span class="type">&quot;1&quot;</span> <span class="where">query</span></dt><dd><code>1</code> keeps the submissions that a step sent back at least once.</dd></div>
+<div><dt><code>zone</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The time zone that the days are counted in; UTC without it.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/export.csv"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> A CSV file in UTF-8 with a header row.<details><summary>What it holds</summary><p>As <code>text/csv</code>.</p></details></li>
+<li><code class="status s4">400</code> The state is not one the list knows.</li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readInstance">
+<h2 id="readInstance">Read an instance as a step sees it</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}</code></p>
+<p>The instance as one actor and the current step see it. The engine projects the instance from the append-only log and authorizes the read with the same rule as a write: the starter, an assignee, or a principal that holds <code>instance.read</code> on the flow. The response holds the status line, the field keys the current step makes visible and editable, the values the instance holds restricted to the visible keys, so a field the step does not make visible is absent from the response, and a principal who never had the current step reads the last step that was theirs instead, such as the request form, and the instance <code>version</code> that a client sends with a completion or a claim. The session identifies the actor.The view also carries <code>previousSteps</code>, the earlier definition keys that a send back may name, and <code>notes</code>, the notes on this instance that the actor may read. A closed instance carries <code>withdrawal</code>, <code>closeReason</code>, <code>closedAt</code>, <code>closedBy</code> and <code>undoUntil</code>, the end of the flow's undo period; <code>canWithdraw</code> and <code>canCancel</code> tell the page whether to offer the close controls, and the engine still authorizes the write.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The instance as the actor and the current step see it<details><summary>What it holds</summary><dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the instance the view describes</dd></div>
+<div><dt><code>number</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The number that people say for the request, such as <code>REQ-1042</code>.</dd></div>
+<div><dt><code>subject</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the request is about, for this reader: the <code>title</code> template of the form, else the title of the form and the first text answer. An answer that the reader may not see is left out.</dd></div>
+<div><dt><code>version</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The version of the instance that this read reflects. A client sends it back with a completion or a claim, so a stale view is refused at once.</dd></div>
+<div><dt><code>status</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The status line of an instance: the position of the active step and the total, the current step and its holder, the state in plain language, and the steps a condition skipped.<details><summary>It has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The 1-based position of the active step among <code>totalSteps</code>, or of the step whose outcome ended the instance.</dd></div>
+<div><dt><code>totalSteps</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many steps the instance takes, as it stands: the steps of the definition without the skipped ones and without the coming ones that are <code>notNeeded</code>. A later answer can change it.</dd></div>
+<div><dt><code>currentStep</code> <span class="type">string</span></dt><dd>The key of the active step; absent when no step is open, because the instance is done or closed.</dd></div>
+<div><dt><code>holder</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;draft&quot; | &quot;waiting&quot; | &quot;in-progress&quot; | &quot;done&quot; | &quot;withdrawn&quot; | &quot;cancelled&quot;</span> <span class="must">required</span></dt><dd>The state in plain language. A draft is an instance its starter has not submitted.</dd></div>
+<div><dt><code>result</code> <span class="type">string</span></dt><dd>The result of the outcome that ended the instance. <code>rejected</code> is a refusal; any other word is the flow's own. Absent when the instance runs or completed its last step.</dd></div>
+<div><dt><code>queue</code> <span class="type">string</span></dt><dd>The Unroutable queue the current task waits in, when its targets resolved to nobody; absent otherwise.</dd></div>
+<div><dt><code>skipped</code> <span class="type">object[]</span> <span class="must">required</span></dt><dd>The steps that a condition skipped or that an outcome passed over.</dd></div></dl></details></dd></div>
+<div><dt><code>ended</code> <span class="type">object</span></dt><dd>How an outcome ended an instance. Everyone who may read the instance reads the comment.<details><summary>It has</summary><dl class="fields"><div><dt><code>result</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The step that the outcome was chosen on.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>by</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>tracker</code> <span class="type">TrackerStep[]</span> <span class="must">required</span></dt><dd>The per-step tracker, one entry per definition step in definition order. Each step shows one state, and the read adds the holder of the open step, the condition that skipped a step and the comment that sent one back. The engine reads it from the instance, its pinned definition and the log, so the tracker never shows another instance's history.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The definition key of the step.</dd></div>
+<div><dt><code>label</code> <span class="type">string</span></dt><dd>What a person reads for the step; absent when the form gives none.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;not-reached&quot; | &quot;unopened&quot; | &quot;opened&quot; | &quot;completed&quot; | &quot;skipped&quot; | &quot;sent-back&quot;</span> <span class="must">required</span></dt><dd>The one state the step shows.</dd></div>
+<div><dt><code>holder</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>condition</code> <span class="type">any</span></dt><dd>The JSON Logic condition that skipped the step, or that leaves a coming step out; the reason. It is absent for any other step.</dd></div>
+<div><dt><code>notNeeded</code> <span class="type">true</span></dt><dd>The answers of now leave this coming step out: its state is <code>not-reached</code>, and a later answer can bring it back. It is there only for a caller who may read every answer that the condition reads, so its absence says nothing.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span></dt><dd>The outcome that passed over the step on the way to a later one; a skipped step has this or <code>condition</code>.</dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd>The comment that sent the step back. It is absent for a step that no send back reopened.</dd></div>
+<div><dt><code>startAt</code> <span class="type">integer</span></dt><dd>When the instance entered the step: the start for the first active step, the completion that advanced to it, or the send back that reopened it. It is absent for a step that the instance never entered.</dd></div>
+<div><dt><code>lastActivityAt</code> <span class="type">integer</span></dt><dd>The newest event for the step: a claim (including a takeover), a completion or a send back. It is absent until the log records one, so a step that waits unopened carries only its start time.</dd></div>
+<div><dt><code>dueAt</code> <span class="type">integer</span></dt><dd>Milliseconds since the epoch from the injected clock: the due time of the step, the time the instance entered the step plus the step's deadline. It is absent when the step sets no deadline or the instance never entered it.</dd></div>
+<div><dt><code>reminderSentAt</code> <span class="type">integer</span></dt><dd>Milliseconds since the epoch: when the newest reminder for the step fired since the instance entered it, from the worker's <code>timer.fired@1</code> event. Absent until one fired.</dd></div>
+<div><dt><code>escalatedAt</code> <span class="type">integer</span></dt><dd>Milliseconds since the epoch: when the escalation of the step fired. Absent until it did.</dd></div>
+<div><dt><code>queue</code> <span class="type">string</span></dt><dd>The Unroutable queue of the current unopened step: its targets resolved to nobody, or to fewer people than its policy needs. Absent when the task resolved to a person.</dd></div>
+<div><dt><code>completion</code> <span class="type">&quot;all&quot; | object</span></dt><dd>The completion policy of a group step: <code>all</code> deciders, or a stated number of them. A step that its first claimant completes has none.</dd></div>
+<div><dt><code>required</code> <span class="type">integer</span></dt><dd>How many approvals the group step needs. Absent on any other step and before the instance enters the step.</dd></div>
+<div><dt><code>approves</code> <span class="type">string</span></dt><dd>The outcome that counts toward <code>required</code>.</dd></div>
+<div><dt><code>decisions</code> <span class="type">Decision[]</span></dt><dd>The decisions of the newest round, in log order.</dd></div>
+<div><dt><code>pending</code> <span class="type">ActorId[]</span></dt><dd>The deciders who have not decided. Empty once the step is closed.</dd></div></dl></details></dd></div>
+<div><dt><code>visible</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The field keys the current step makes visible, in definition order, after its rules.</dd></div>
+<div><dt><code>editable</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The field keys the actor may edit on the current step, after its lock rules; empty when the actor is not an assignee of the step.</dd></div>
+<div><dt><code>required</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The field keys the current step requires, after its rules; a hidden or skipped field is not required.</dd></div>
+<div><dt><code>collapsed</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The section keys the current step shows collapsed, after its rules and the section presentation default.</dd></div>
+<div><dt><code>values</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The values the instance holds, restricted to the visible field keys.</dd></div>
+<div><dt><code>signatures</code> <span class="type">Signature[]</span></dt><dd>The newest signature of each signature field of the flow, checked again at this read, in definition order. The values never hold a signature. A signature whose field the actor may not see on its step is absent, and so is the list when nobody signed.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>field</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The key of the signature field.</dd></div>
+<div><dt><code>label</code> <span class="type">string</span></dt><dd>The label of the field, when it has one.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The step on which the person signed.</dd></div>
+<div><dt><code>signer</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When, in milliseconds since the epoch, from the clock of the server.</dd></div>
+<div><dt><code>method</code> <span class="type">&quot;typed&quot; | &quot;drawn&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span></dt><dd>The name as typed; absent for a drawing.</dd></div>
+<div><dt><code>strokes</code> <span class="type">integer[][]</span></dt><dd>A signature drawn by hand: one list for each stroke, with the x and the y of each point in turn, as whole numbers in a box of 600 by 200. A drawing has at most 1,200 points in all. It is never markup.</dd></div>
+<div><dt><code>statement</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the person signed, for example &quot;I approve this purchase&quot;.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span></dt><dd>The outcome that the person chose with it; absent for a submit.</dd></div>
+<div><dt><code>definitionVersion</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The content hash of the form version that was signed.</dd></div>
+<div><dt><code>hash</code> <span class="type">string</span></dt><dd>The SHA-256 of the record, in lowercase hex. Absent for a reader who may not see every covered field.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;valid&quot; | &quot;changed&quot;</span> <span class="must">required</span></dt><dd><code>valid</code> when the values, the form version and the record are what was signed; <code>changed</code> otherwise.</dd></div>
+<div><dt><code>changed</code> <span class="type">ChangedField[]</span> <span class="must">required</span></dt><dd>The covered fields whose value changed after the signature, in form order.</dd></div>
+<div><dt><code>otherChange</code> <span class="type">boolean</span></dt><dd>True when something changed that <code>changed</code> does not name: a field that the reader may not see, the form version or the record.</dd></div></dl></details></dd></div>
+<div><dt><code>fields</code> <span class="type">InstanceField[]</span> <span class="must">required</span></dt><dd>The definitions of the visible fields, in definition order. A field the step hides is absent, exactly as its value is, so the read decides the form without the whole definition.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The field key.</dd></div>
+<div><dt><code>control</code> <span class="type">&quot;text&quot; | &quot;long-text&quot; | &quot;number&quot; | &quot;money&quot; | &quot;date&quot; | &quot;select&quot; | &quot;multi-select&quot; | &quot;checkbox&quot; | &quot;radio&quot; | &quot;yes-no&quot; | &quot;email&quot; | &quot;phone&quot; | &quot;file&quot; | &quot;user&quot; | &quot;static&quot; | &quot;repeating&quot; | &quot;signature&quot;</span> <span class="must">required</span></dt><dd>The control that renders the field.</dd></div>
+<div><dt><code>label</code> <span class="type">string</span></dt><dd>The human label the form shows; absent means the form shows the key.</dd></div>
+<div><dt><code>help</code> <span class="type">string</span></dt><dd>One line that helps to fill the field in.</dd></div>
+<div><dt><code>currency</code> <span class="type">string</span></dt><dd>What the number of a <code>money</code> field counts, as a code of ISO 4217.</dd></div>
+<div><dt><code>statement</code> <span class="type">string</span></dt><dd>What a person signs in a <code>signature</code> field; absent means the label, then the step's key.</dd></div>
+<div><dt><code>options</code> <span class="type">string[]</span></dt><dd>The options of a choice control, in definition order; absent when the control has none.</dd></div></dl></details></dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What a person reads for the step of the form; absent when it has no label.</dd></div>
+<div><dt><code>outcomeLabels</code> <span class="type">object</span></dt><dd>What a person reads for an outcome of the step, by outcome.</dd></div>
+<div><dt><code>sections</code> <span class="type">InstanceSection[]</span></dt><dd>The sections of the form that show a field, in order; absent for a form of flat fields.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>label</code> <span class="type">string</span></dt><dd>What a person reads above the fields.</dd></div>
+<div><dt><code>fields</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>outcomes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The outcomes the current step offers, in definition order; empty when the step declares none or no step is open.</dd></div>
+<div><dt><code>allowedOutcomes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The outcomes of the current step the acting principal may choose: a <code>step.outcome:&lt;name&gt;</code> scope on the step or on the flow allows that outcome and no other. The page offers these alone, so a reviewer with <code>send_back</code> only sees Send back.</dd></div>
+<div><dt><code>transitions</code> <span class="type">object</span></dt><dd>Where the outcomes of a step lead, by outcome. An outcome with no entry goes to the next step.</dd></div>
+<div><dt><code>commentReaders</code> <span class="type">&quot;deciders&quot;</span></dt><dd>Who reads the comment of a decision on the current step: only the people who decide on it. Absent when everybody who may read the instance reads it.</dd></div>
+<div><dt><code>previousSteps</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The definition keys before the current step, in definition order. They are the steps a send back may return the instance to; empty when the current step is the first or no step is open.</dd></div>
+<div><dt><code>notes</code> <span class="type">Note[]</span> <span class="must">required</span></dt><dd>The notes on this instance that the actor may read: the author always reads a note, and so does a holder of the noted step's outcome scope. A note of another instance, or of a step whose outcome scope the actor does not hold, is absent.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The step the note sits on.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span></dt><dd>The step that was decided, on the note of a send back.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>comment</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The comment itself.</dd></div></dl></details></dd></div>
+<div><dt><code>withdrawal</code> <span class="type">&quot;withdrawn&quot; | &quot;cancelled&quot;</span></dt><dd>How the instance was closed; absent while it is live. A withdrawal is the starter's own and a cancellation needs <code>instance.cancel</code> on the flow.</dd></div>
+<div><dt><code>closeReason</code> <span class="type">string</span></dt><dd>The reason that the closer gave; absent while the instance is live and after an undo.</dd></div>
+<div><dt><code>closedAt</code> <span class="type">integer</span></dt><dd>When the instance was closed, in milliseconds since the epoch; absent while it is live.</dd></div>
+<div><dt><code>closedBy</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>undoUntil</code> <span class="type">integer</span></dt><dd>The end of the flow's undo period: <code>closedAt</code> plus the flow's <code>undoHours</code>, or the server default of 24 hours when the flow does not set one. The closer sees the Undo control before this time; absent while the instance is live.</dd></div>
+<div><dt><code>canWithdraw</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may withdraw the open instance: only its starter, and only while a task is open. The page uses it to show the control; the engine still authorizes the write.</dd></div>
+<div><dt><code>canCancel</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may cancel the open instance: it holds <code>instance.cancel</code> on the flow, and a task is open. The page uses it to show the control; the engine still authorizes the write.</dd></div>
+<div><dt><code>canTakeOver</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may take over the current task: it is an assignee of the current step, the step allows a takeover, and another principal holds the task. The page uses it to show the control; the engine still authorizes the write and measures the idle period.</dd></div>
+<div><dt><code>names</code> <span class="type">object</span></dt><dd>The display names of the principals the view names, keyed by principal id, so the page says &quot;held by Ana&quot; and not an id. The server fills it from its directory cache; a name never identifies anyone, the id does.</dd></div>
+<div><dt><code>canRelease</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may release the current task to the pool: the holder, or a flow owner with <code>task.reassign</code> on the flow, while someone holds the task. The page uses it to show the control; the engine still authorizes the write.</dd></div>
+<div><dt><code>canDecide</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may record a decision now: the current step is a group step and they are one of the people it waits for. The page offers <code>allowedOutcomes</code> to them with no claim first; the engine still authorizes the write.</dd></div>
+<div><dt><code>canReassign</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may reassign the current task to a principal: a flow owner with <code>task.reassign</code> on the flow, while a task is open. The engine still authorizes the write.</dd></div>
+<div><dt><code>undoable</code> <span class="type">object</span></dt><dd>The one action the actor may undo now: the newest standing manual action on the instance, when the actor made it, was the holder a takeover took it from, or owns the flow, and the instance did not complete the flow's final step. <code>until</code> is the end of the flow's undo period for it, so the page offers Undo before that time.<details><summary>It has</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of the undoable event in the log.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type of the action.</dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the action happened, from the injected clock.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>until</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The end of the undo period: the action's time plus the flow's <code>undoHours</code>, or 24 hours when the flow sets none.</dd></div></dl></details></dd></div>
+<div><dt><code>takeoverAvailableAt</code> <span class="type">integer</span></dt><dd>When a takeover becomes available for an <code>after-idle</code> step: the claim time from the log plus the step's idle period. It is absent for <code>always</code> and <code>never</code>, and while no holder has a claim.</dd></div>
+<div><dt><code>rebound</code> <span class="type">object</span></dt><dd>The rebind of an open draft to a newer published version: present on a draft the log moved, absent otherwise. The starter's read of a draft moves it to the newest version first. The draft keeps every value; <code>misfits</code> names the values that no longer fit the request form and <code>newRequired</code> the required fields of the new form the draft leaves empty.<details><summary>It has</summary><dl class="fields"><div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The content hash of the version the draft left.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The content hash of the version the draft is on.</dd></div>
+<div><dt><code>misfits</code> <span class="type">object[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>newRequired</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The actor query parameter is missing</li>
+<li><code class="status s4">403</code> The actor may not read the instance</li>
+<li><code class="status s4">404</code> The log holds no such instance</li>
+<li><code class="status s4">422</code> A rule of the current step gives no answer, so there is no form to show. <code>error</code> names the rule and <code>code</code> is <code>rule-failed</code>.</li></ul>
+</section>
+<section class="operation" aria-labelledby="instancePdf">
+<h2 id="instancePdf">Render an instance as a PDF for a step</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>pdf</code></p>
+<p>The instance as a given step sees it, with the step history, as a PDF. The read is the instance read through the engine's rules: the same <code>mayRead</code> authorization answers 403 to a principal that may not read the instance, and the form holds only the fields the step makes visible and only the values the actor may read. The page holds the number, the subject and the status, who decided what and when, the signatures and the comments that everybody in the request can read, and no id, key or call. The current step is the default; <code>step</code> renders the form of another step of the pinned definition with the same rules, while the history stays the instance's. A person prints the steps they have: the request form for the starter, each step they were an assignee, a holder or a decider of, and every step with <code>instance.read</code> on the flow. The response is a PDF with a filename of the number, such as <code>REQ-1323.pdf</code>, and of the step that <code>step</code> names. A cleared or unknown instance answers 404 and an unknown step answers 404.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The definition key of the step whose form the PDF shows. An absent value renders the current step, or the closed state when no step is open.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/pdf"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The instance as the step sees it, with its step history<details><summary>What it holds</summary><p>As <code>application/pdf</code>.</p></details></li>
+<li><code class="status s4">403</code> The principal may not read the instance, or never had the step that <code>step</code> names</li>
+<li><code class="status s4">404</code> The log holds no such instance, or the definition holds no such step</li>
+<li><code class="status s4">422</code> A rule of the step gives no answer, so there is no form to print. <code>error</code> names the rule and <code>code</code> is <code>rule-failed</code>.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readInstanceTimeline">
+<h2 id="readInstanceTimeline">Read an instance's timeline</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>timeline</code></p>
+<p>The instance's own events in log order: the instance started, the submit, the claims, the completions, the send backs and the closes, each with its actor and time. The read authorizes the instance events with <code>mayRead</code>, the same rule as the instance read. With <code>includeChanges</code> it adds the configuration changes of the instance's flow, in the same order, and only when the actor holds <code>instance.timeline</code> on that flow; without the scope the request is refused with 403, so a subscriber never sees an event it may not see. The response is <code>TimelineEntry[]</code> in the one global order of I4.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div>
+<div><dt><code>includeChanges</code> <span class="type">string</span> <span class="where">query</span></dt><dd><code>1</code> adds the configuration changes of the instance's flow beside the instance's own events. It requires <code>instance.timeline</code> on the flow.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/timeline"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The instance's timeline, in log order<details><summary>What it holds</summary><p>A list of <code>TimelineEntry</code>.</p><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of the event in the log.</dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The time of the event, from the injected clock.</dd></div>
+<div><dt><code>receivedAt</code> <span class="type">number</span></dt><dd>When the server took it from a client, present only when that was more than five minutes after <code>at</code>: a change made offline.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span></dt><dd>The slug of the flow that the entry belongs to, when the event names one.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The step key that the payload carries, when it carries one. A send back names the step it reopens.</dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
+<div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span></dt><dd>The outcome of a completion or of a decision on a group step.</dd></div>
+<div><dt><code>result</code> <span class="type">string</span></dt><dd>The result, when the outcome ended the instance, for example <code>rejected</code>.</dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd>The comment that the payload carries, for a note, a send back or a comment on the submission.</dd></div>
+<div><dt><code>audience</code> <span class="type">&quot;everyone&quot; | &quot;deciders&quot;</span></dt><dd>Who reads a comment: <code>everyone</code> who may read the instance, or only the <code>deciders</code>: the assignees and the holders of an outcome scope of its steps, the flow owner and an administrator, never the starter.</dd></div>
+<div><dt><code>about</code> <span class="type">object</span></dt><dd>What a comment points at, one field or one step, never both.<details><summary>It has</summary><dl class="fields"><div><dt><code>field</code> <span class="type">string</span></dt><dd>The key of the field.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The key of the step.</dd></div></dl></details></dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd>The reason that the payload carries, when the event records one: why a task was released, reassigned or taken over, why an instance was withdrawn or cancelled, or why an action was undone. A release made by a deprovision says that the holder was deprovisioned.</dd></div>
+<div><dt><code>call</code> <span class="type">object</span></dt><dd>One connector call as the timeline shows it: the operation that ran, the time and the outcome. It never carries a response body.<details><summary>It has</summary><dl class="fields"><div><dt><code>operation</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The connector operation that ran.</dd></div>
+<div><dt><code>time</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The time of the call, from the injected clock.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the call resulted in, an outcome and never a response body.</dd></div></dl></details></dd></div>
+<div><dt><code>undone</code> <span class="type">boolean</span></dt><dd>Whether a compensating event undid this event. The event itself stays in the log; the timeline shows it as undone.</dd></div>
+<div><dt><code>instance</code> <span class="type">string</span></dt><dd>On the change feed, the id of the submission that the entry belongs to.</dd></div>
+<div><dt><code>number</code> <span class="type">string</span></dt><dd>On the change feed, the number of that submission.</dd></div>
+<div><dt><code>person</code> <span class="type">string</span></dt><dd>On the change feed, the principal that the entry is about when it is not the actor: the member of a team change, the holder of a grant, the one who receives a reassigned task.</dd></div>
+<div><dt><code>team</code> <span class="type">string</span></dt><dd>On the change feed, the team that changed.</dd></div>
+<div><dt><code>change</code> <span class="type">string</span></dt><dd>On the change feed, what a team change or a timer did: <code>created</code>, <code>member-added</code>, <code>member-removed</code>, <code>reminder</code> or <code>escalation</code>.</dd></div>
+<div><dt><code>names</code> <span class="type">object</span></dt><dd>On the change feed, the display names of the principals that the entry names, by id. For display only.</dd></div>
+<div><dt><code>undoes</code> <span class="type">integer</span></dt><dd>On a compensating <code>event.undone@1</code> entry, the <code>seq</code> of the event it undoes.</dd></div>
+<div><dt><code>alreadySent</code> <span class="type">AlreadySentEffect[]</span></dt><dd>On a compensating entry, the side effects of the undone event that already occurred and the undo did not reverse. Absent when nothing had gone out.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>operation</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The connector operation that already ran.</dd></div>
+<div><dt><code>target</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The connector or resource that ran it.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>status</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The status the undo gives it; always &quot;Already sent&quot;.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">403</code> The actor may not read the instance, or asked for the flow's configuration changes without <code>instance.timeline</code> on the flow</li>
+<li><code class="status s4">404</code> The log holds no such instance</li></ul>
+</section>
+<section class="operation" aria-labelledby="readComments">
+<h2 id="readComments">Read the conversation on an instance</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>comments</code></p>
+<p>The comments of the instance that the reader may read, in the order of the log. Whoever may read the instance reads the conversation (<code>mayRead</code>). A comment for the people who decide is absent for everybody else, and always for the starter. A comment is written with <code>appendOperation</code>.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/comments"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The conversation<details><summary>What it holds</summary><dl class="fields"><div><dt><code>comments</code> <span class="type">InstanceComment[]</span> <span class="must">required</span></dt><dd>The comments, oldest first.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the operation that added it.</dd></div>
+<div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Its position in the log.</dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it was written, in milliseconds since the epoch.</dd></div>
+<div><dt><code>actor</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>text</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The text, with its newest correction.</dd></div>
+<div><dt><code>audience</code> <span class="type">&quot;everyone&quot; | &quot;deciders&quot;</span> <span class="must">required</span></dt><dd>Who reads a comment: <code>everyone</code> who may read the instance, or only the <code>deciders</code>: the assignees and the holders of an outcome scope of its steps, the flow owner and an administrator, never the starter.</dd></div>
+<div><dt><code>about</code> <span class="type">object</span></dt><dd>What a comment points at, one field or one step, never both.</dd></div>
+<div><dt><code>replyTo</code> <span class="type">string</span></dt><dd>The id of the first comment of its thread, on an answer.</dd></div>
+<div><dt><code>mentions</code> <span class="type">ActorId[]</span> <span class="must">required</span></dt><dd>The people it names.</dd></div>
+<div><dt><code>correctedAt</code> <span class="type">integer</span></dt><dd>When its author last corrected it.</dd></div>
+<div><dt><code>original</code> <span class="type">string</span></dt><dd>What it said before the first correction.</dd></div>
+<div><dt><code>correctUntil</code> <span class="type">integer</span></dt><dd>Until when the reader may correct it; only on their own comments.</dd></div></dl></details></dd></div>
+<div><dt><code>names</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The display names of the starter, the authors and the people they name, by id.</dd></div>
+<div><dt><code>starter</code> <span class="type">string</span> <span class="must">required</span></dt><dd>Who started the instance, and never reads a comment for the people who decide.</dd></div>
+<div><dt><code>restrict</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the reader is one of the people who decide, so they may write to them alone.</dd></div>
+<div><dt><code>unseen</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many comments of others are new to the reader.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The actor may not read the instance</li>
+<li><code class="status s4">404</code> The log holds no such instance</li></ul>
+</section>
+<section class="operation" aria-labelledby="markCommentsSeen">
+<h2 id="markCommentsSeen">Record how far the reader has read the conversation</h2>
+<p class="call"><span class="method m-put">PUT</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>comments/<wbr>seen</code></p>
+<p>Moves the reader's own mark to the comment at <code>seq</code>. The mark is personal: it changes nothing for anybody else, it never moves back, and it is not an event. A client sends it when <code>unseen</code> is not zero and the reader has the comments on the screen.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div></dl>
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position in the log of the last comment they saw.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The mark as recorded<details><summary>What it holds</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position in the log of the last comment they saw.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The body names no position in the log</li>
+<li><code class="status s4">403</code> The actor may not read the instance, or the CSRF token is missing</li>
+<li><code class="status s4">404</code> The log holds no such instance</li></ul>
+</section>
+<section class="operation" aria-labelledby="listInstanceReaders">
+<h2 id="listInstanceReaders">Read who may read an instance</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>readers</code></p>
+<p>The people who may read the instance, without the reader: the ones a comment may name. The people on the submission come first. A person without a profile, or whom the directory no longer holds, is absent.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/readers"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The people<details><summary>What it holds</summary><p>A list of <code>InstanceReader</code>.</p><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The immutable directory ID.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>decides</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether they read a comment for the people who decide.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The actor may not read the instance</li>
+<li><code class="status s4">404</code> The log holds no such instance</li></ul>
+</section>
+<section class="operation" aria-labelledby="readInstanceMail">
+<h2 id="readInstanceMail">Read the messages of an instance with their delivery status</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>mail</code></p>
+<p>The outbox rows of the instance: each message the engine recorded for it, with its effect, the status the worker recorded (queued, sending, sent, failed or suppressed), the attempts, the last error and when it was sent. The read authorizes the instance with <code>mayRead</code>, the same rule as the instance read.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/mail"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The messages of the instance, oldest first<details><summary>What it holds</summary><p>A list of <code>MailRow</code>.</p><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the outbox row, the side-effect key.</dd></div>
+<div><dt><code>effect</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The effect, such as send-assignment or send-reminder.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span></dt><dd>The target the message goes to, when the payload names one.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The step the message is about, when the payload names one.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;queued&quot; | &quot;sending&quot; | &quot;sent&quot; | &quot;failed&quot; | &quot;suppressed&quot;</span> <span class="must">required</span></dt><dd>The delivery status the worker recorded. The worker never sends a <code>suppressed</code> message: its action was undone before it went out, or it belongs to a demo history.</dd></div>
+<div><dt><code>attempts</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many deliveries the worker attempted.</dd></div>
+<div><dt><code>lastError</code> <span class="type">string</span></dt><dd>The error of the last failed attempt, when there was one.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the engine recorded the message, in milliseconds since the epoch.</dd></div>
+<div><dt><code>sentAt</code> <span class="type">integer</span></dt><dd>When the worker sent it, in milliseconds since the epoch.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The actor may not read the instance</li>
+<li><code class="status s4">404</code> The log holds no such instance</li></ul>
+</section>
+<section class="operation" aria-labelledby="resendInstanceMail">
+<h2 id="resendInstanceMail">Send one message of an instance again</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>mail/<wbr>{mailId}/<wbr>resend</code></p>
+<p>A flow owner (<code>task.reassign</code> on the flow, or <code>org.grants</code>) sends a message again: the row is queued once more with its attempts reset, the worker delivers it, and the log records one attributed <code>mail.resent@1</code> event. The answer is the row as queued.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div>
+<div><dt><code>mailId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the message, as the mail read lists it.</dd></div></dl>
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The message, queued again<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the outbox row, the side-effect key.</dd></div>
+<div><dt><code>effect</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The effect, such as send-assignment or send-reminder.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span></dt><dd>The target the message goes to, when the payload names one.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The step the message is about, when the payload names one.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;queued&quot; | &quot;sending&quot; | &quot;sent&quot; | &quot;failed&quot; | &quot;suppressed&quot;</span> <span class="must">required</span></dt><dd>The delivery status the worker recorded. The worker never sends a <code>suppressed</code> message: its action was undone before it went out, or it belongs to a demo history.</dd></div>
+<div><dt><code>attempts</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many deliveries the worker attempted.</dd></div>
+<div><dt><code>lastError</code> <span class="type">string</span></dt><dd>The error of the last failed attempt, when there was one.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the engine recorded the message, in milliseconds since the epoch.</dd></div>
+<div><dt><code>sentAt</code> <span class="type">integer</span></dt><dd>When the worker sent it, in milliseconds since the epoch.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The actor is not a flow owner</li>
+<li><code class="status s4">404</code> The instance or the message does not exist</li></ul>
+</section>
+<section class="operation" aria-labelledby="readInstanceCalls">
+<h2 id="readInstanceCalls">Read what an instance sent to other systems</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>calls</code></p>
+<p>The connector calls that the completed steps of the instance caused, with the status the worker recorded, the attempts and the last error. A call of an undone action that never ran is left out. The read authorizes the instance with <code>mayRead</code>.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/calls"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The calls of the instance, oldest first<details><summary>What it holds</summary><p>A list of <code>InstanceCall</code>.</p><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the outbox row, which is the idempotency key.</dd></div>
+<div><dt><code>operation</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The operation, as <code>connector.operation</code>.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The step whose completion caused the call.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;queued&quot; | &quot;sending&quot; | &quot;sent&quot; | &quot;failed&quot; | &quot;suppressed&quot;</span> <span class="must">required</span></dt><dd>What the worker recorded. A failed call is tried again until five attempts.</dd></div>
+<div><dt><code>attempts</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>lastError</code> <span class="type">string</span></dt><dd>Why the last attempt failed, never a body or a secret.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the step completed, in milliseconds since the epoch.</dd></div>
+<div><dt><code>sentAt</code> <span class="type">integer</span></dt><dd>When the call arrived, in milliseconds since the epoch.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The actor may not read the instance</li>
+<li><code class="status s4">404</code> The log holds no such instance</li></ul>
+</section>
+<section class="operation" aria-labelledby="retryInstanceCall">
+<h2 id="retryInstanceCall">Send a failed call again</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>calls/<wbr>{callId}/<wbr>retry</code></p>
+<p>Queue a call that failed once more, with the same idempotency key and its attempts counted from zero. It requires <code>task.reassign</code> on the flow, <code>org.connectors</code> or <code>org.grants</code>, and the log records <code>connector.retried@1</code> with the actor. A call that arrived cannot be sent again.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the instance</dd></div>
+<div><dt><code>callId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of the call, as the calls read lists it.</dd></div></dl>
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The call, queued again<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the outbox row, which is the idempotency key.</dd></div>
+<div><dt><code>operation</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The operation, as <code>connector.operation</code>.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The step whose completion caused the call.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;queued&quot; | &quot;sending&quot; | &quot;sent&quot; | &quot;failed&quot; | &quot;suppressed&quot;</span> <span class="must">required</span></dt><dd>What the worker recorded. A failed call is tried again until five attempts.</dd></div>
+<div><dt><code>attempts</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>lastError</code> <span class="type">string</span></dt><dd>Why the last attempt failed, never a body or a secret.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the step completed, in milliseconds since the epoch.</dd></div>
+<div><dt><code>sentAt</code> <span class="type">integer</span></dt><dd>When the call arrived, in milliseconds since the epoch.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The actor may not send it again</li>
+<li><code class="status s4">404</code> The instance has no such failed call</li></ul>
+</section>
+<section class="operation" aria-labelledby="listUnroutable">
+<h2 id="listUnroutable">Read the Unroutable queue</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>unroutable</code></p>
+<p>The open tasks whose targets resolved to nobody. The flow owner reads the queue and receives the <code>send-unroutable</code> alert that the start or the completion recorded in the same operation. The server authorizes every row against <code>task.reassign</code> on the flow or <code>org.grants</code> on the organization, so no other principal reads it.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/unroutable"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The open unroutable tasks, newest activity first.<details><summary>What it holds</summary><p>A list of <code>UnroutableItem</code>.</p><dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the instance that the task belongs to.</dd></div>
+<div><dt><code>number</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The number that people say for the request, such as <code>REQ-1042</code>.</dd></div>
+<div><dt><code>flowSlug</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The slug of the flow that the instance runs.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The key of the step whose targets resolved to nobody.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>The queue state of the task.</dd></div>
+<div><dt><code>lastActivityAt</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock: the time of the newest event on this instance.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The principal holds neither <code>task.reassign</code> on the flow nor <code>org.grants</code> on the organization.</li></ul>
+</section>
+<section class="operation" aria-labelledby="search">
+<h2 id="search">Find requests, forms and people</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>search</code></p>
+<p>At most eight results of each kind that hold every word of <code>q</code>. A request is found by its number, its subject and the name of its requester, a form by its title and slug, a person by name and email. It searches only what the caller may read: the requests that the list would show them, the forms that they may open, and people for a holder of <code>org.grants</code> on the organization. The answer never says that something else exists.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span> <span class="must">required</span></dt><dd>The words to find, at most 200 characters.</dd></div>
+<div><dt><code>kinds</code> <span class="type">string</span> <span class="where">query</span></dt><dd>A comma list of <code>requests</code>, <code>forms</code> and <code>people</code>; absent means all three.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The results of each kind, 1 to 8.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/search"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> What was found, the best fit first. A kind that was not asked for is empty.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>q</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>requests</code> <span class="type">FoundRequest[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>number</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>subject</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the request is about, for this reader.</dd></div>
+<div><dt><code>flowSlug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flowTitle</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>requester</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;draft&quot; | &quot;waiting&quot; | &quot;in-progress&quot; | &quot;done&quot; | &quot;withdrawn&quot; | &quot;cancelled&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>result</code> <span class="type">string</span></dt><dd>The result of the outcome that ended it, for example <code>rejected</code>.</dd></div>
+<div><dt><code>currentStep</code> <span class="type">string</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>forms</code> <span class="type">FoundForm[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>mayStart</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the caller may start a request on it now.</dd></div></dl></details></dd></div>
+<div><dt><code>people</code> <span class="type">FoundPerson[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>email</code> <span class="type">string</span></dt><dd></dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The text is too long, or a kind or the limit is not one the search knows.</li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listViews">
+<h2 id="listViews">Read the saved views of the request list</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>views</code></p>
+<p>The views of the caller and the ones shared with a team of theirs, by name. A view gives no right: the list it opens shows each person what they may read.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/views"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The views that the caller sees.<details><summary>What it holds</summary><p>A list of <code>SavedView</code>.</p><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>query</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>columns</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>sort</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span></dt><dd></dd></div>
+<div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
+<div><dt><code>team</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>owner</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>mine</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the caller made it.</dd></div>
+<div><dt><code>updatedAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="createView">
+<h2 id="createView">Save a view</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>views</code></p>
+<p>An attributed <code>config.view.changed@1</code> on the log. To share it, the caller belongs to the team or holds <code>org.grants</code> on the organization.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>query</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The filters, as texts by the names of the parameters of <code>GET /api/v1/instances</code>, without the sort, the order and the page.</dd></div>
+<div><dt><code>columns</code> <span class="type">string[]</span></dt><dd>The columns to show, in order. The interface gives them their meaning.</dd></div>
+<div><dt><code>sort</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span></dt><dd></dd></div>
+<div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
+<div><dt><code>team</code> <span class="type">string</span></dt><dd>The team that sees the view; absent keeps it private.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">201</code> The view.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>query</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>columns</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>sort</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span></dt><dd></dd></div>
+<div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
+<div><dt><code>team</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>owner</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>mine</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the caller made it.</dd></div>
+<div><dt><code>updatedAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The list does not understand what the view says.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing, or the caller may not do this.</li></ul>
+</section>
+<section class="operation" aria-labelledby="updateView">
+<h2 id="updateView">Replace a saved view</h2>
+<p class="call"><span class="method m-put">PUT</span> <code>/<wbr>api/<wbr>v1/<wbr>views/<wbr>{viewId}</code></p>
+<p>The whole view: leave <code>team</code> out to make it private. Its owner changes it, and a holder of <code>org.grants</code> one that is shared.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>viewId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>query</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The filters, as texts by the names of the parameters of <code>GET /api/v1/instances</code>, without the sort, the order and the page.</dd></div>
+<div><dt><code>columns</code> <span class="type">string[]</span></dt><dd>The columns to show, in order. The interface gives them their meaning.</dd></div>
+<div><dt><code>sort</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span></dt><dd></dd></div>
+<div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
+<div><dt><code>team</code> <span class="type">string</span></dt><dd>The team that sees the view; absent keeps it private.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The view after the change.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>query</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>columns</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>sort</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>order</code> <span class="type">&quot;asc&quot; | &quot;desc&quot;</span></dt><dd></dd></div>
+<div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
+<div><dt><code>team</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>owner</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>mine</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the caller made it.</dd></div>
+<div><dt><code>updatedAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The list does not understand what the view says.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing, or the caller may not do this.</li>
+<li><code class="status s4">404</code> The caller sees no such view.</li></ul>
+</section>
+<section class="operation" aria-labelledby="deleteView">
+<h2 id="deleteView">Delete a saved view</h2>
+<p class="call"><span class="method m-delete">DELETE</span> <code>/<wbr>api/<wbr>v1/<wbr>views/<wbr>{viewId}</code></p>
+<p></p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>viewId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">204</code> The view is gone. The log keeps what it was.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing, or the caller may not do this.</li>
+<li><code class="status s4">404</code> The caller sees no such view.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listFiles">
+<h2 id="listFiles">List the files of a request</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>files</code></p>
+<p>The files in the fields that the reader sees, over every step of the request. A field with an older bare name is absent.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/files"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The files, in the order of the answers<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">RequestFile[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>field</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>label</code> <span class="type">string</span></dt><dd>The label of the field.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The step whose form asks for it.</dd></div>
+<div><dt><code>file</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The value of a <code>file</code> field. A client uploads the content first and sends back exactly what the server answered. An older request may hold a bare name instead, which has no content.</dd></div>
+<div><dt><code>content</code> <span class="type">&quot;available&quot; | &quot;removed&quot;</span> <span class="must">required</span></dt><dd>Whether the bytes are still there, or a redaction took them away.</dd></div>
+<div><dt><code>uploadedAt</code> <span class="type">integer</span></dt><dd></dd></div>
+<div><dt><code>uploadedBy</code> <span class="type">object</span></dt><dd>A person, as a list shows one.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller may not read the request.</li>
+<li><code class="status s4">404</code> There is no such request.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readFile">
+<h2 id="readFile">Read the file of a field</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>files/<wbr>{field}</code></p>
+<p>The content, as a download. Who reads the field reads its file. With <code>inline</code> a browser shows a PDF or an image; any other type stays a download. No script runs in the answer.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>field</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>inline</code> <span class="type">boolean</span> <span class="where">query</span></dt><dd>Show a PDF or an image instead of saving it.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/instances/{instanceId}/files/{field}"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The bytes, with the type that the content has<details><summary>What it holds</summary><p>As <code>application/octet-stream</code>.</p></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller may not read the request.</li>
+<li><code class="status s4">404</code> The field holds no file, or none that the caller sees.</li>
+<li><code class="status s4">410</code> The content was removed by a redaction; <code>code</code> is <code>file-removed</code>.</li></ul>
+</section>
+<section class="operation" aria-labelledby="uploadFile">
+<h2 id="uploadFile">Upload a file for a field</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>instances/<wbr>{instanceId}/<wbr>files/<wbr>{field}</code></p>
+<p>Store the content of a file for one <code>file</code> field. The body is the bytes themselves. The caller may change the field now: they started the draft, or they have the open step. The answer is the value to put into the field with a draft edit, a submit or a completion; until then nothing changed, and a file that nothing holds is removed after a day. The server reads the type from the content.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>field</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="where">query</span> <span class="must">required</span></dt><dd>The name of the file, with its ending.</dd></div></dl>
+<h3>Body</h3>
+<p>As <code>application/octet-stream</code>.</p>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">201</code> The file is stored<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>size</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The size in bytes.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The media type, read from the content.</dd></div>
+<div><dt><code>sha256</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The digest of the content, in hex. A signature covers it.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> There is no name.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller may not change this field now, or the CSRF token is missing.</li>
+<li><code class="status s4">404</code> There is no such request.</li>
+<li><code class="status s4">409</code> The request is closed, or it holds too many files.</li>
+<li><code class="status s4">413</code> The file is larger than <code>files.maxMegabytes</code>.</li>
+<li><code class="status s4">415</code> The type is not taken, or the content is not what the name says.</li>
+<li><code class="status s4">429</code> The caller uploaded <code>files.dailyMegabytes</code> in the last 24 hours.</li></ul>
+</section></article>
+<footer class="foot">
+<p><a href="../../../docs/reference/requests.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+<li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
+<li class="deep"><a href="../../../docs/reference/requests/" aria-current="page">Requests</a></li>
+<li class="deep"><a href="../../../docs/reference/inbox/">Inbox and notifications</a></li>
+<li class="deep"><a href="../../../docs/reference/forms/">Forms</a></li>
+<li class="deep"><a href="../../../docs/reference/reports/">Reports and exports</a></li>
+<li class="deep"><a href="../../../docs/reference/administration/">People, access and audit</a></li>
+<li class="deep"><a href="../../../docs/reference/connections/">Connections</a></li>
+<li class="deep"><a href="../../../docs/reference/sign-in/">Sign-in and session</a></li>
+<li class="deep"><a href="../../../docs/reference/realtime/">Realtime</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#listInstances">List the submissions the caller may read</a></li><li><a href="#exportInstances">Export the submission list as CSV</a></li><li><a href="#readInstance">Read an instance as a step sees it</a></li><li><a href="#instancePdf">Render an instance as a PDF for a step</a></li><li><a href="#readInstanceTimeline">Read an instance's timeline</a></li><li><a href="#readComments">Read the conversation on an instance</a></li><li><a href="#markCommentsSeen">Record how far the reader has read the conversation</a></li><li><a href="#listInstanceReaders">Read who may read an instance</a></li><li><a href="#readInstanceMail">Read the messages of an instance with their delivery status</a></li><li><a href="#resendInstanceMail">Send one message of an instance again</a></li><li><a href="#readInstanceCalls">Read what an instance sent to other systems</a></li><li><a href="#retryInstanceCall">Send a failed call again</a></li><li><a href="#listUnroutable">Read the Unroutable queue</a></li><li><a href="#search">Find requests, forms and people</a></li><li><a href="#listViews">Read the saved views of the request list</a></li><li><a href="#createView">Save a view</a></li><li><a href="#updateView">Replace a saved view</a></li><li><a href="#deleteView">Delete a saved view</a></li><li><a href="#listFiles">List the files of a request</a></li><li><a href="#readFile">Read the file of a field</a></li><li><a href="#uploadFile">Upload a file for a field</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set it up locally · CoForms</title>
+<meta name="description" content="Install CoForms from a copy of the repository with one command, load the demo organization and open your first flow in under ten minutes. Docker, Node 26 and…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/quick-setup/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Set it up locally">
+<meta property="og:description" content="Install CoForms from a copy of the repository with one command, load the demo organization and open your first flow in under ten minutes. Docker, Node 26 and…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/quick-setup/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/quick-setup.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Set it up locally","description":"Install CoForms from a copy of the repository with one command, load the demo organization and open your first flow in under ten minutes. Docker, Node 26 and…","url":"https://coforms.aesv.io/docs/quick-setup/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Set it up locally","item":"https://coforms.aesv.io/docs/quick-setup/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="set-it-up-locally">Set it up locally</h1>
+<p>This page takes a fresh machine to a running CoForms with a demo organization. It needs Docker with Compose, Node 26 and pnpm 10, and a copy of the repository.</p>
+<p>To look around first, <a href="../../docs/try/">try the demo</a> in your browser. These steps give you <code>main</code>, which this guide describes. The last release, <a href="https://github.com/4esv/coforms/releases/tag/v0.1.0" rel="noopener">0.1.0</a>, is older and has another interface.</p>
+<h2 id="1-get-the-code"><a class="anchor" href="#1-get-the-code">1. Get the code</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">git</span> clone https://github.com/4esv/coforms.git
+<span class="c-word">cd</span> coforms
+<span class="c-word">make</span> setup</code></pre></div>
+<p><code>make setup</code> installs the pinned dependencies. It also installs the Chromium build that the browser test suite uses; that download is the slow part.</p>
+<h2 id="2-start-it"><a class="anchor" href="#2-start-it">2. Start it</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">make</span> init</code></pre></div>
+<p>This is the one documented bootstrap command. It starts PostgreSQL, Keycloak and Mailpit from <code>deploy/compose.yaml</code> when they are not reachable, then runs <code>coforms init</code>, which writes the configuration file, creates the database, applies the schema migrations, creates the first administrator and serves <code>http://localhost:8080</code> until you stop it.</p>
+<p>The defaults are development values. Each one is a <code>COFORMS_*</code> variable you can set before the command; the table is in <a href="../../docs/deployment/">Deployment</a>.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Public URL</td>
+<td><code>http://localhost:8080</code></td>
+</tr>
+<tr>
+<td>Administrator</td>
+<td><code>admin@example.com</code> / <code>admin-dev-password</code></td>
+</tr>
+<tr>
+<td>Keycloak</td>
+<td><code>http://localhost:8081</code>, realm <code>coforms-local</code>, admin <code>admin</code> / <code>admin</code></td>
+</tr>
+<tr>
+<td>Email</td>
+<td><code>smtp://127.0.0.1:1025</code>, the Mailpit of the stack, read at <code>http://localhost:8025</code></td>
+</tr>
+<tr>
+<td>Configuration file</td>
+<td><code>~/.config/coforms/coforms.toml</code></td>
+</tr>
+</tbody></table></div>
+<h2 id="3-load-the-demo-organization"><a class="anchor" href="#3-load-the-demo-organization">3. Load the demo organization</a></h2>
+<p>From a second terminal:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">make</span> seed</code></pre></div>
+<p>This runs <code>coforms seed demo --profile organization</code>. It loads Harrowfield State University, which is made up: 48 people with managers, ten teams, four directory groups, ten published flows and about 380 requests from the last six months. It prints each address with its generated password, and the URL of each flow, once. CoForms stores no password; if you lose them, run <code>make seed-clear</code> and <code>make seed</code> again.</p>
+<p>Sign in as one of these people, each in a private window, to see the same work from different sides:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Person</th>
+<th>What waits for them</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Monica Alvarez, department administrator</td>
+<td>Requests of every kind, two of them returned for changes, and a draft</td>
+</tr>
+<tr>
+<td>Diane Kaplan, department chair</td>
+<td>Purchases, trips and access requests that wait for her approval</td>
+</tr>
+<tr>
+<td>James Caldwell, procurement officer</td>
+<td>The procurement queue, with requests that he has taken</td>
+</tr>
+<tr>
+<td>Robert Lindqvist, director of finance</td>
+<td>Purchases and contracts to sign, and two committees</td>
+</tr>
+<tr>
+<td>Priya Natarajan, security analyst</td>
+<td>Reviews of access requests, vendors and contracts</td>
+</tr>
+<tr>
+<td>Eric Halvorsen, platform administrator</td>
+<td>Every form and its builder, the teams and the grants</td>
+</tr>
+</tbody></table></div>
+<p>The history went through the same engine as your own work, so the timelines, the returns, the takeovers and the late tasks are real records. Its emails are marked <code>suppressed</code> and are never sent. Times fall in working hours of the time zone of the command; set <code>TZ</code>, for example <code>TZ=Europe/Oslo make seed</code>, for another one.</p>
+<p>Some tasks still have a reminder or a deadline ahead of them. Those are live: a running worker sends them when they are due, to addresses at <code>example.org</code>.</p>
+<h2 id="4-send-email-optional"><a class="anchor" href="#4-send-email-optional">4. Send email (optional)</a></h2>
+<p>The Compose stack runs Mailpit as a real SMTP sink, and <code>make init</code> configured its SMTP URL. To see the assignment, reminder and escalation emails, run the worker from a third terminal and open <code>http://localhost:8025</code>:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">make</span> worker</code></pre></div>
+<p>Without an SMTP URL the worker logs each queued side effect once and sends nothing, so an installation without a mail server still runs.</p>
+<h2 id="5-check-the-installation"><a class="anchor" href="#5-check-the-installation">5. Check the installation</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">make</span> doctor</code></pre></div>
+<p><code>coforms doctor</code> reports the version and checks the configuration, the session key, the database and its migrations, the identity provider and the mail transport. Every line says <code>ok</code> or <code>fail</code> with the reason.</p>
+<h2 id="6-remove-the-demo"><a class="anchor" href="#6-remove-the-demo">6. Remove the demo</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">make</span> seed-clear</code></pre></div>
+<p>Only the seeded records go. The append-only log keeps their events as the audit record, and a rebuild of the projections never brings the demo back.</p>
+<h2 id="next"><a class="anchor" href="#next">Next</a></h2>
+<ul>
+<li>Follow <a href="../../docs/try/#what-to-do-first">what to do first</a> as these people.</li>
+<li>Build your own form in the browser: <a href="../../docs/builder/">Build a form</a>.</li>
+<li>Or write it as a file: <a href="../../docs/flow-files/">A form as a file</a>.</li>
+<li>Put it on a server: <a href="../../docs/deployment/">Deployment</a>.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/connectors/"><span>Before</span> Connections</a><a rel="next" href="../../docs/demo/"><span>Next</span> A demo server</a></nav>
+<footer class="foot">
+<p><a href="../../docs/quick-setup.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/quick-setup.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/" aria-current="page">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#1-get-the-code">1. Get the code</a></li><li><a href="#2-start-it">2. Start it</a></li><li><a href="#3-load-the-demo-organization">3. Load the demo organization</a></li><li><a href="#4-send-email-optional">4. Send email (optional)</a></li><li><a href="#5-check-the-installation">5. Check the installation</a></li><li><a href="#6-remove-the-demo">6. Remove the demo</a></li><li><a href="#next">Next</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

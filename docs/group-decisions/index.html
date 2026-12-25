@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group decisions · CoForms</title>
+<meta name="description" content="Let several people decide on one step of a CoForms flow: everyone, or a number of them. Who is asked, what closes the step, how to undo a decision, and what…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/group-decisions/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Group decisions">
+<meta property="og:description" content="Let several people decide on one step of a CoForms flow: everyone, or a number of them. Who is asked, what closes the step, how to undo a decision, and what…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/group-decisions/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/group-decisions.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Group decisions","description":"Let several people decide on one step of a CoForms flow: everyone, or a number of them. Who is asked, what closes the step, how to undo a decision, and what…","url":"https://coforms.aesv.io/docs/group-decisions/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Group decisions","item":"https://coforms.aesv.io/docs/group-decisions/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="group-decisions">Group decisions</h1>
+<p>Some steps need more than one approval: a committee, two signatures, every head of department.</p>
+<picture>
+  <source srcset="../../assets/committee-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="../../assets/committee-light.webp" alt="A contract on the phone of a committee member: the steps before are approved, one of four members has approved, and the buttons are Return for changes and Approve." width="390" height="780">
+</picture><h2 id="decide"><a class="anchor" href="#decide">Decide</a></h2>
+<p>The request is in the inbox of each person until that person decides. There is no <strong>Claim</strong>, because nobody holds the step. The approvals show who decided, what they chose and what they said, and who is still to decide.</p>
+<p>While the step is open you can undo your own decision and decide again. The decisions of the others stay.</p>
+<h2 id="set-it-up"><a class="anchor" href="#set-it-up">Set it up</a></h2>
+<p>In the builder, open <strong>Workflow</strong>, select the step and set its <strong>Decision rule</strong>. In a file, set <code>completion</code>:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>The step completes when</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>absent or <code>&quot;first&quot;</code></td>
+<td>the person who claims the task completes it</td>
+</tr>
+<tr>
+<td><code>&quot;all&quot;</code></td>
+<td>every assignee approves</td>
+</tr>
+<tr>
+<td><code>{ &quot;count&quot;: 2 }</code></td>
+<td>two assignees approve</td>
+</tr>
+</tbody></table></div>
+<p>These steps capture no values, so they list no <code>editable</code> fields. The request form cannot be one.</p>
+<h2 id="what-closes-the-step"><a class="anchor" href="#what-closes-the-step">What closes the step</a></h2>
+<p><code>approve</code> counts toward the number, or the first outcome in the list when the step has no <code>approve</code>. Any other outcome closes the step at once: a return goes to the step it names, and the rest lead <a href="../../docs/routing/#where-an-outcome-leads">where the step says</a>, which is the next step by default.</p>
+<h2 id="who-is-asked"><a class="anchor" href="#who-is-asked">Who is asked</a></h2>
+<p>The people are fixed when the request enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for.</p>
+<p>A flow owner can add a person with a reassign, or replace one who has not decided. An escalation adds its targets to the people who decide. If too few people are found to reach the number, the task has <a href="../../docs/routing/#no-assignee">no assignee</a>.</p>
+<h2 id="test-it"><a class="anchor" href="#test-it">Test it</a></h2>
+<p>A <a href="../../docs/test-a-flow/">test case</a> decides as each person in turn. This one says that two of three are enough:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;two of the committee are enough&quot;</span>,
+  <span class="c-string">&quot;actions&quot;</span>: [
+    { <span class="c-string">&quot;by&quot;</span>: <span class="c-string">&quot;lea&quot;</span>, <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span> },
+    { <span class="c-string">&quot;by&quot;</span>: <span class="c-string">&quot;ines&quot;</span>, <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span> },
+    { <span class="c-string">&quot;by&quot;</span>: <span class="c-string">&quot;kai&quot;</span>, <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span> }
+  ],
+  <span class="c-string">&quot;expect&quot;</span>: { <span class="c-string">&quot;done&quot;</span>: <span class="c-word">true</span> }
+}</code></pre></div>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/routing/"><span>Before</span> Who a step goes to</a><a rel="next" href="../../docs/connectors/"><span>Next</span> Connections</a></nav>
+<footer class="foot">
+<p><a href="../../docs/group-decisions.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/group-decisions.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/" aria-current="page">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#decide">Decide</a></li><li><a href="#set-it-up">Set it up</a></li><li><a href="#what-closes-the-step">What closes the step</a></li><li><a href="#who-is-asked">Who is asked</a></li><li><a href="#test-it">Test it</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

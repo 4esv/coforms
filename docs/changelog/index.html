@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog · CoForms</title>
+<meta name="description" content="All notable changes to this project are recorded in this file.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/changelog/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Changelog">
+<meta property="og:description" content="All notable changes to this project are recorded in this file.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/changelog/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/changelog.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Changelog","description":"All notable changes to this project are recorded in this file.","url":"https://coforms.aesv.io/docs/changelog/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Changelog","item":"https://coforms.aesv.io/docs/changelog/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="changelog">Changelog</h1>
+<p>All notable changes to this project are recorded in this file.</p>
+<p>The format follows <a href="https://keepachangelog.com/en/1.1.0/" rel="noopener">Keep a Changelog</a>. The project follows <a href="https://semver.org/spec/v2.0.0.html" rel="noopener">Semantic Versioning</a>, with the stricter rules of <code>MVP.md</code> section 9.</p>
+<h2 id="unreleased"><a href="https://github.com/4esv/coforms/compare/v0.1.0...HEAD" rel="noopener">Unreleased</a></h2>
+<p>Somebody who used 0.1.0 meets a new product on the same engine. The interface is rebuilt: an inbox, a list of requests with views and actions on many rows, a request with its approvals, comments and files beside it, a builder with a diagram of the workflow, reports, and pages for an administrator. A step can ask several people, an outcome can end a request, and a person can sign, comment and attach files. A form reads from other systems and tells them what was decided. A developer writes a form in TypeScript and tests it. An evaluation runs without Keycloak on a made-up university.</p>
+<h3 id="when-you-upgrade-from-010"><a class="anchor" href="#when-you-upgrade-from-010">When you upgrade from 0.1.0</a></h3>
+<ul>
+<li>A page that a person may not open says whom to ask, in words of the interface. The browser edition opens the inbox of the next person without the request that the one before had open there (I8, DE-4).</li>
+<li>After a decision the request leaves the list, the tab and the number in the navigation in the same moment (VT-1, A4).</li>
+<li>An undo from the history of a request says so in the line at its top, as the Undo button does, and covers nothing (S16).</li>
+<li>The total of the rows of a table stands there once: when an amount of the same part of the form says it, the page, the form and the PDF show that one. An amount has its cents everywhere (FM-1, OU-1).</li>
+<li>A request has one number of comments in the inbox, in the list and on its page: <code>comments</code> counts the ones that the reader may read, and <code>newComments</code> how many of them are new (VT-8).</li>
+<li>The path of an open request tells the truth from its answers as they stand: a coming step that they leave out is &quot;Not needed&quot;, with the reason, and does not count in &quot;Step 2 of 5&quot;, on the page, in the list, in the PDF and in the CLI. <code>TrackerStep.notNeeded</code> and <code>SubmissionStep.notNeeded</code> say it, and <code>totalSteps</code>, <code>step</code>, <code>stepCount</code> and <code>stepIndex</code> count the steps that the request takes. A reader who may not see an answer that the condition reads learns nothing from the path (VT-1, VT-2, WF-1, I8).</li>
+<li>After a request was submitted, and after a decision was undone, the line at the top of the request says so and where the request is now. Nothing covers the page (S06, S16, VT-2).</li>
+<li>The PDF of a request names the people who can take the open step, as the page does (OU-1, AS-1).</li>
+<li>The demo organization speaks as staff do: short comments that never repeat the title of their request, and half of the approvals without one. Most of what is late waits at one step, so the reports have an answer (DE-4, VT-9).</li>
+<li>An open page of a person who is deactivated says at once that the session ended (ID-5).</li>
+<li>A field that another answer makes required says so under its label (FM-2).</li>
+<li>A step is called by what is done there, so the history, the bell and the emails say &quot;Diane Kaplan approved this (Manager approval)&quot; and never name a step as the thing approved or a place (VT-11).</li>
+<li>A <code>repeating</code> field takes a <code>currency</code> for the prices and values in its rows, so a table without an amount beside it shows them with one (FM-1, ADR 0033).</li>
+<li>The audit log names a decision by its outcome: &quot;Approved&quot;, &quot;Rejected&quot;, &quot;Signed and approved&quot;, as the page, the search and the CSV file. A claim that the page made together with a decision is no row of its own in the page. A directory that lists the groups of a person in another order writes no change of their profile (AC-6, A8, ID-5, ADR 0030).</li>
+<li>A group or a team lists every form that it submits, decides on or changes, and not only where work is assigned to it (AC-1, AS-1).</li>
+<li>When two people decide at the same moment, the page reads the request again: it sends a vote that still counts once more, or says who decided and that yours does not count, and offers no button that would be refused. The result of a decision stands at the top of the request and of the inbox, with Undo and the next request by its subject. The amount and the requester stand on the first screen of a phone. A request that nobody is assigned to has an Assign button, also for an administrator who first needs the right (AS-7, S09, S16, I10, I14, A4, RT-4).</li>
+<li>The comment of a decision is for everybody who may read the request: the requester and the next people read the conditions of an approval in the page, the timeline, the PDF and the email. A step keeps its comments with the people who decide with <code>commentReaders: &quot;deciders&quot;</code>, and the dialog of a decision says who will read the words. Comments of old decisions show too (VT-3, VT-8, SE-2, I8, ADR 0021).</li>
+<li><code>files.dailyMegabytes</code> (<code>COFORMS_FILES_DAILY_MEGABYTES</code>): the most that one person may upload in 24 hours, 1,000 MB unless it is set. A download checks the digest of the file, and an Office document that hides macros behind another ending is refused (FM-1, FM-8, ADR 0031).</li>
+<li><code>GET /api/v1/admin/access?person=&amp;flow=</code> says what one person may do on one form, each right and each outcome with the grant that gives it, and whether each step goes to them. <code>GET /api/v1/admin/users/{id}/deactivation</code> shows what happens to the work of a person who leaves before it happens: the tasks, the ones that nobody else could take, their drafts, forms, teams and reports (AC-1, AC-4, ID-5, I8, I10).</li>
+<li><code>GET /api/v1/admin/mail</code> lists what became of every email across the requests, with filters for the status, the template, the form, the request, the days and a text, and the count of each status. An administrator reads all of it and the owner of a form the email of that form. <code>POST /api/v1/admin/mail/{mailId}/resend</code> sends one again (SE-1, SE-2, I8, I14).</li>
+<li><code>GET /api/v1/reports/overview</code> answers the work of all forms in one read: the numbers of a period and of the one before it, each form, each week, the steps that take longest and the open work of each person, over the requests that the caller may read. A typical time comes from every request itself. <code>overview.csv</code> has a line for each form (VT-9, VT-4, I8).</li>
+<li>The session says the name of the organization (<code>organization</code>, <code>COFORMS_ORGANIZATION</code>), a word for the role of the person, how many requests and notifications wait for them, which parts of the product are in use, what a file field takes, and the version of the server (VT-1, VT-11, DE-2).</li>
+<li><code>GET /api/v1/inbox/requests</code> answers the inbox as rows of the request list with <code>allowedOutcomes</code>, <code>canClaim</code> and <code>needsAnswers</code>, and the count of <code>assigned</code>, <code>available</code>, <code>returned</code> and <code>started</code> in one read, with the filters, the order and the pages of the list (VT-1, AS-2, AC-4, I8).</li>
+<li>A <code>money</code> field can say its <code>currency</code>, a code of ISO 4217. The value stays a number, the read answers the code with the field, and the PDF writes <code>USD 12,500.00</code> (FM-1, DF-1, DF-5, ADR 0033).</li>
+<li>Labels: a flow definition can name its steps (<code>label</code>), its outcomes (<code>outcomeLabels</code>) and its sections (<code>label</code>), give a field one line of <code>help</code>, and say what the form is for with <code>description</code> and <code>category</code>. The reads, the email and the PDF use them, and a key in words stands in where there is none. Changing one needs only <code>flow.edit</code> (DF-1, DF-5, FM-1, WF-2, SE-2, ADR 0032).</li>
+<li>Files with content: a <code>file</code> field takes a PDF, an image, text or an office document of up to 20 MB (<code>files.maxMegabytes</code>), and whoever reads the field opens the file. <code>POST /api/v1/instances/{id}/files/{field}</code> stores the bytes and answers the value <code>{ id, name, size, type, sha256 }</code>, which a signature covers. The type comes from the content, what nobody sent is removed after a day, <code>file.redacted@1</code> with <code>org.redact</code> removes a content for good, and a backup and a restore carry the files. <code>coforms task complete --set quotation=@file.pdf</code> uploads one and <code>coforms instance file</code> saves it. The demo organization has a readable PDF behind every file (FM-1, FM-3, FM-4, FM-8, D5, I8, ADR 0031).</li>
+<li>Filling in a request in the new interface: a search for the form, a form in sections with what is left and what happens next, files that upload, rows with amounts and a total, a review that says who gets it next, and a list of drafts with what a returned request must change. A draft is saved on the device first, opens and submits again after a lost connection, and says when another tab changed it (S06, S07, RT-3, RT-5, FM-1, FM-2, ADR 0025).</li>
+<li>The list of requests filters by assignee, requester, due, submitted and updated days and returns, shows the requests of one form by step or with its answers as columns, keeps dragged widths, exports what it shows, shares views with a team, and says before and after an action on several requests which ones it leaves out and why (VT-7, VT-12, VT-13, ADR 0025).</li>
+<li>The request list filters by the days that a request was sent on and by the requests that were returned, takes days such as <code>today+7</code>, and counts them in the time zone that <code>zone</code> names. With a zone, the requests of one day stand by their number (VT-7, VT-12).</li>
+<li>A change of access takes an optional <code>reason</code>, which stays on the event and in the audit log. A revoke or a deactivation that would leave nobody with <code>org.grants</code> on the organization answers 409 (AC-2, I8, I14).</li>
+<li>An inbox for people who decide all day: what waits on you by due time, with the whole request beside it, decided from the keyboard with the next one selected and Undo in reach (VT-1, S09, S16).</li>
+<li>A sign-in page for an installation with an identity provider and for a demo, which lists its people with what they do. <code>GET /api/v1/auth/options</code> says how to sign in, and <code>POST /api/v1/auth/demo/key</code> takes the key of a protected demo (ID-2, ID-7).</li>
+<li>Deciding takes one press: a person who may act on a step sees its outcomes at once, in a bar that stays in reach on a phone, and the page claims the task and records the decision. What came of it, Undo and the next task that waits for them stand in the same place afterwards (#290, AS-2, S09, S16, VT-1).</li>
+<li>A Home page: what needs you now, what you started with one small sheet per step, and your drafts. A form names its steps and who they are for before you fill it in, and the button that sends it names the next step (#290, VT-1, VT-2, S06, A4).</li>
+<li>The submissions page <code>/?submissions=1</code> shows where every submission stands: a list across the forms with the route, who each one waits on, how long and the due time, filtered by state, form, person and text, and a live board for one form with the count, the median time, the oldest and the overdue of each step and a sentence that names the step that holds it up. A person saves a view of the submissions list under a name, and moves through the list with <code>j</code>, <code>k</code>, Enter and <code>/</code> (#292, VT-7, A4).</li>
+<li>An outcome says where the submission goes: a step&#39;s <code>transitions</code> lead it to the next step, to a named later or earlier step, or to an end with a result, such as <code>{ &quot;reject&quot;: { &quot;end&quot;: &quot;rejected&quot;, &quot;comment&quot;: &quot;required&quot; } }</code>. A rejected submission is done at once: the status line, the board with its own filter and count, the timeline, the PDF and <code>coforms</code> show the result, who gave it and why, and the starter gets an email. A push refuses a transition that cannot work, <code>coforms flow validate</code> warns about a <code>reject</code> that walks on, and a dry run shows where each outcome leads. Flows that say nothing keep their meaning. A completion takes a comment, as a decision does: <code>comment</code> on the <code>step.completed@1</code> intent, and <code>coforms task complete --comment</code> (S18, WF-2, WF-3, SE-2, VT-7, DR-1, ADR 0018).</li>
+<li>A step can need several decisions: <code>completion</code> is <code>&quot;first&quot;</code> (the default), <code>&quot;all&quot;</code> or <code>{ &quot;count&quot;: n }</code>. Each assignee records one decision through a <code>step.decided@1</code> intent or <code>coforms task decide</code>, with no claim first; an outcome that does not approve closes the step at once. The tracker, the PDF and the dry run show the policy, who decided and who is still to decide, the inbox shows the task under My tasks until the person decides, and reminders reach only those who have not. A person undoes their own decision while the step is open, a flow owner adds or replaces a person with a reassign (<code>from</code>, <code>--from</code>), and a deprovisioned person is no longer waited for. A step&#39;s settings say who must decide: the first person, everyone, or a number of people. A timeline entry names the outcome of a completion or a decision (#293, AS-7, S17, WF-5, SE-3, ID-5, ADR 0017, #294, VT-5).</li>
+<li>A submission has a conversation. Whoever may read it can comment, answer, point at one answer of the form and name a person with <code>@</code>, who gets one email. The people who decide can write to each other without the starter reading it in the page, the timeline, the log, the messages, the realtime channel or the PDF. An author corrects a comment for 15 minutes and the first text stays readable. A comment changes no version, so it never makes a decision stale. Home and the list show what is new to you. <code>GET /api/v1/instances/{id}/comments</code> and <code>/readers</code>, <code>coforms instance comment</code> and <code>coforms instance comments</code> serve it (VT-8, I4, I5, I8, ADR 0019).</li>
+<li>A form can ask for a signature (FM-8): the <code>signature</code> control, signed by typing a name or drawing with a finger. The server records who signed, when, the statement they signed and a SHA-256 hash over the form version and the values they saw. Every read checks it again and says valid, or changed after signing with the fields that changed; a changed one must be signed again, and nobody signs for somebody else. The instance read, the submission page, the PDF and <code>coforms task show</code> show it, <code>coforms task complete --set approval=&quot;signed:Name&quot;</code> makes one, the builder offers the field, and the demo organization signs purchases, equipment returns and safety checks. It is evidence with an audit trail and claims no compliance with a law (ADR 0020).</li>
+<li>Two people shape one form together: the builder shows the flow as a row of step sheets over the form of the chosen step, edits save by themselves, and another person&#39;s edits appear at once with their name. A place that both changed differently shows both values and a choice. Avatars lead to the people, who can be followed, the field or step they are in carries their name, and wide screens show their pointer, with the ephemeral <code>pointer</code> message in version 1 of the realtime protocol (#294, DF-3, S03, A1, A4, RT-2, I8, DX-2).</li>
+<li>Undo and redo of one&#39;s own edits in the builder, and edits made without a connection that stay on the device and merge in later (#294, DF-3, I15).</li>
+<li>A new form starts blank or from a shape: request and approve, request, review and approve, or a report (#294, DF-1, S01).</li>
+<li>A form shows how it performs over time in a third tab of its submissions: the finding in a sentence, a typical way through the steps as a bar split into waiting and working, the outcomes of each step, the weeks, and the open tasks of each person. With fewer than five passes it shows their times and calls nothing typical. <code>GET /api/v1/flows/{slug}/performance</code> and <code>coforms flow performance</code> give the numbers (VT-9, A4, I8).</li>
+<li>The submissions export as CSV, a row each with the times and outcomes of every step and the values that the reader may see: <code>GET /api/v1/flows/{slug}/export.csv</code>, <code>GET /api/v1/instances/export.csv</code> with the filters of the list, <code>coforms flow export</code>, and a link on both pages. Text that a spreadsheet would run as a formula is made safe (VT-9, FM-3, I8, DX-3).</li>
+<li>A submission that has ended keeps its answers on its page and in its PDF (#290, FM-7, FM-3, OU-1).</li>
+<li>CoForms runs without Keycloak for an evaluation: <code>docker compose -f deploy/compose.demo.yaml up</code> starts PostgreSQL and CoForms with the demo organization, the sign-in page lists the demo people and one tap acts as one of them, <code>coforms login --as &lt;person&gt;</code> does the same from the terminal, and <code>COFORMS_DEMO_KEY</code> keeps a public demo closed. A database belongs to the first identity provider that used it. A demo server marks the header with &quot;Demo&quot;, and your name there is the switch that makes you another person on the page you are on (#291, ID-7, A3, A4, #290).</li>
+<li><code>coforms seed demo --profile organization</code>, which <code>make seed</code> runs, loads a demo organization to explore: a made-up university with 48 people and their managers, ten teams, four directory groups, ten forms that use every control, and about 385 submissions with six months of history through the engine: finished, waiting, late, sent back, taken over, undone, withdrawn, cancelled, refused and unroutable. <code>coforms seed demo</code> alone still loads the small demo of the golden paths. A rejection there ends the submission, and procurement can ask finance about a small purchase. Its emails have the new delivery status <code>suppressed</code>, and the worker never sends them (#295, DE-4, ID-6, S18, SE-1, I3).</li>
+<li>For an administrator: <code>GET /api/v1/admin/roles</code> names the roles that the grants amount to, who holds each one and where, and <code>GET /api/v1/admin/audit</code> reads who did what, on what and when, with the state before and after a change of configuration, in pages, with filters and as CSV (AC-3, AC-6, I8, I14, ADR 0030).</li>
+<li>The request list sorts by every column in both directions, and by an answer of one form. It takes several states at once, an assignee (<code>me</code>, a person or <code>unassigned</code>), and ranges of the due time and of the last change. <code>fields</code> adds answers of one form to each row, less the ones that the reader may not see (VT-7, FM-3, I8).</li>
+<li>A person can remind the people that a request waits for: a <code>task.reminded@1</code> intent sends each of them the reminder email with an optional comment. The requester and the owner of the form may, once in four hours for each step (VT-13, SE-2, ADR 0029).</li>
+<li><code>POST /api/v1/bulk</code> applies one action, <code>claim</code>, <code>release</code>, <code>approve</code>, <code>reassign</code> or <code>remind</code>, to up to 100 requests. Each is authorized, decided and answered on its own, and an approval of a free task claims and answers it in one write or does neither (VT-13, I1, I2, I5, I8, ADR 0029).</li>
+<li>Saved views of the request list on the server: <code>GET</code>, <code>POST</code>, <code>PUT</code> and <code>DELETE /api/v1/views</code> keep a name, filters, columns and an order, private or shared with a team. Each change is attributed on the log, and a view shows each person only what they may read (VT-12, I8, I14, ADR 0028).</li>
+<li>Notifications in the product: <code>GET /api/v1/notifications</code> lists what a person was told, with the unread count, and the realtime channel says when it changed, to that person only. They are read from the events and the outbox, so the list and the email name the same people. <code>PUT /api/v1/me/preferences</code> turns the product or the email off for a kind, as an attributed change, and the worker sends no email that its reader turned off. An upgrade marks the history as read (VT-11, SE-1, RT-1, I8, I10, I14, ADR 0027).</li>
+<li><code>GET /api/v1/search</code> finds requests by number, subject and requester, forms by title, and people for a reader of the directory, at most eight of each. It searches only what the caller may read and never says that something else exists (VT-10, I8, ID-6).</li>
+<li>A request has a number that people can say, <code>REQ-1042</code>, in one sequence for the installation, and a subject. The API and the CLI accept the number wherever they take an instance id. A flow definition can name its subject with <code>title</code>, for example <code>Travel to {destination}</code>; without it the title of the form and the first text answer make it. A reader sees only the answers that they may read. A number leads to its request only for a person who may read it, and looks like one that nobody has to anybody else. <code>context.number</code> of a connector call is the same number. An upgrade numbers the requests that exist in the order of the log (VT-7, DF-1, I4, I8, ADR 0026).</li>
+<li>A new interface: a workspace with side navigation, a command menu, light and dark, and an address for each screen. The list of requests is a dense table with views, filters, columns, a preview and actions on several rows; a request shows its form, approvals, comments, activity and files side by side, with the decision in reach. The interface before it stays under <code>/classic/</code> until every screen is replaced, and old links lead to the new addresses (VT-1, VT-2, VT-5, VT-7, A9, ADR 0025).</li>
+<li>The site has a first page that says what CoForms is, with a travel form that answers who a request goes to, and the documentation moves to <code>/docs/</code> beside it. The old addresses lead there. New pages: a first form from nothing to an approval, how an agent uses CoForms, and an API reference with every operation. Each page of the guide is there as Markdown too, <code>llms.txt</code> lists them, and the search reads them (#266, DE-1, DX-1).</li>
+<li>The browser edition (<code>tools/preview</code>): the whole server, the demo university and the interface run inside a page that any static host serves, also under a path such as <code>/demo/</code>. A visitor views the product as any person of the university, sets a second person beside the first to see their work meet, reads the email that would have been sent, and starts with four tasks. PDFs and exports open in the page. What a visitor does stays in their browser across a reload and a newer build, or the page says that it does not (#291, DE-4, ID-7, ADR 0025).</li>
+<li>A person joins a team by name from a picker, and a removal offers Undo (#290, AS-6).</li>
+<li>Connectors: a holder of <code>org.connectors</code> configures an HTTP connector through one <code>config.connector.changed@1</code> operation, and each operation is <code>read</code> or <code>write</code>, <code>write</code> when it declares neither. The worker delivers a connector side effect with a timeout and an idempotency key, retries it with the same key, and records <code>connector.called@1</code> for each attempt. A secret lives in the installation configuration (<code>connectorSecrets</code>, <code>COFORMS_CONNECTOR_SECRETS</code>) with the one origin that may receive it, never on the log. The first administrator of a new installation holds <code>org.connectors</code> (#84, SE-6, I3, I7, I13, D4, ADR 0015).</li>
+<li>SQL connectors for PostgreSQL and SQL Server: an operation is a named query with <code>:name</code> placeholders that are always bound, a read changes nothing, and the database URL is a secret of the installation configuration. A flow step calls an operation with <code>calls</code> when it completes; a flow definition that holds SQL fails validation and names the path, and an undo cancels the calls that have not run (#85, SE-7, I2, I3, D4).</li>
+<li>A field takes its option list and its default from a connector <code>read</code> operation with <code>optionsFrom</code> and <code>valueFrom</code>. The server checks a value against what the read answers, and records each call. An operation that writes never runs for a form (#79, FM-6, I7, I13).</li>
+<li>A dry run makes the connector reads and uses their answers, and shows each write as &quot;Would have sent&quot; with the operation and the values. It makes no write (#88, DR-2, I7).</li>
+<li>Emails and printed requests look and read like the product. The subject line of an email says what is needed, the number, the subject and the due day; the message says who asks or acted, quotes the comment, has one button with its address, and says why it came and where to change that. It works in light and dark, on a phone and as plain text. A PDF has the sections and columns of the request page, rows as tables with totals, the approvals, the signatures, the comments and page numbers, in a type face that prints names of many scripts. <code>organization</code> and <code>timeZone</code> in the configuration (<code>COFORMS_ORGANIZATION</code>, <code>COFORMS_TIME_ZONE</code>) name the organization and the zone of every time. An email now holds the subject of the request as its reader sees it, and <code>emailFields</code> in a definition names other answers that it may hold; &quot;Include in emails&quot; in the settings of a form chooses them (SE-2, OU-1, DE-2, DF-1, I8, ADR 0034).</li>
+</ul>
+<h3 id="fixed"><a class="anchor" href="#fixed">Fixed</a></h3>
+<ul>
+<li>The report of one form counts a request that came back to its requester as submitted, as the report over all forms does (VT-9, WF-3).</li>
+<li>A demo that starts again keeps the address of its administrator (ID-7, DE-4).</li>
+<li>The interface shows a definition, an answer of a connection and a stored change without a style that the page policy refuses (ADR 0025).</li>
+<li>Emails and printed requests look and read like the product. The subject line of an email says what is needed, the number, the subject and the due day; the message says who asks or acted, quotes the comment, has one button with its address, and says why it came and where to change that. It works in light and dark, on a phone and as plain text. A PDF has the sections and columns of the request page, rows as tables with totals, the approvals, the signatures, the comments and page numbers, in a type face that prints names of many scripts. <code>organization</code> and <code>timeZone</code> in the configuration (<code>COFORMS_ORGANIZATION</code>, <code>COFORMS_TIME_ZONE</code>) name the organization and the zone of every time. An email now holds the subject of the request as its reader sees it, and <code>emailFields</code> in a definition names other answers that it may hold (SE-2, OU-1, DE-2, DF-1, I8, ADR 0034).</li>
+<li>A requester copies a rejected or ended request to a new one with its answers, from its page or its menu; files and signatures stay behind (S06, WF-2).</li>
+</ul>
+<h3 id="fixed-again"><a class="anchor" href="#fixed-again">Fixed</a></h3>
+<ul>
+<li>A decision that was on its way when the connection dropped goes out again with the same id, so it stands once and the page says so; before, it said that the server cannot be reached although the decision stood (RT-4, I2).</li>
+<li>The builder adds no outcome to a step that names none, so a form that nobody changed has nothing to publish (DF-6).</li>
+<li>A form that was published a moment ago opens in its new version, and a change of one&#39;s own access shows in the open page (FM-5, AC-3).</li>
+<li>A comment with a decision says who reads it, a vote that comes too late is told that the step is decided, and a returned request asks for its changes in place of calling itself a draft (ADR 0021, AS-7, S11).</li>
+<li><code>GET /api/v1/log</code> and the audit log as CSV take seconds and not minutes on a log of 50,000 events, and the server answers others meanwhile (AC-6, I4).</li>
+<li>A bulk action answers for each request also when one of them cannot be read or fails in the server (VT-13).</li>
+<li>A request that a server of the version before starts during an upgrade gets its number, in the order of the log (VT-7, DE-5).</li>
+<li>An email to a person who may not read the request any more quotes no comment and no reason (SE-2, I8).</li>
+<li>The resend of an email needs the CSRF token like every other change, and a message on its way is not queued a second time (SE-1).</li>
+<li><code>GET /api/v1/admin/access</code> answers <code>404</code> for a form that the person who asks about themselves has no right on (AC-1, I8).</li>
+<li>A file is not kept in the browser cache of the device, and a sign-out clears what the tab holds (I11, D5).</li>
+<li>An outcome may have a name such as <code>constructor</code>; its email and its PDF failed (WF-2).</li>
+<li>A draft opens when a question that a rule of the form reads has no answer yet; a decision still needs that answer (FM-2, FM-6).</li>
+<li>An optional answer that a person took back no longer stops a submit: a null is no answer, so its form is not checked, and a required field still says that it is required (FM-4).</li>
+<li>A person who has decided a step for several people is no longer one of those that the request waits for: the list and the inbox count the same work (AS-2, AS-7, VT-7).</li>
+<li>The tracker no longer shows the requester what an approver wrote when they returned a step to another approver. The comment follows the rule of the notes, as the comment of a decision does; the requester still reads that the step went back, and the reason when it comes back to them (S14, VT-3, I8).</li>
+<li>The history of a request says why a task was taken over. The event names its reason <code>why</code>, and the timeline did not read it (VT-5, AS-3, S10).</li>
+<li>The documentation site: a pull request no longer cancels the deployment of <code>main</code>.</li>
+<li>A read-only field of the request form keeps the value the server set on it through a submit, and a start or a draft edit cannot write it (FM-3, FM-6).</li>
+<li>A <code>field:</code> target reads the values the submit or the completion records: a person named at a completion receives the next step, and a draft value of a later step picks nobody (AS-1, FM-3, FM-7).</li>
+<li>The task page keeps what an action did, such as Claimed with its Undo, when the change also reaches the page over the channel (RT-1, WF-5).</li>
+<li>A submit records and checks only what the request form may write: a field of a later step that a start or a draft edit carried is dropped, and a value the draft holds is validated like a submitted one (FM-3, FM-4, I8).</li>
+<li>A dry run opened right after a publish offers the version just published (DR-1, DF-2).</li>
+<li>A team cannot take a name that reads as a user or group id, and a team already so named grants its members nothing (AS-6, AC-1, ID-4).</li>
+<li>A deprovision signs the person out: their open browser sessions are revoked (ID-5).</li>
+<li>The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).</li>
+<li>A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).</li>
+<li>Sign-in works from a browser in the default Compose stack: Keycloak names <code>http://localhost:8081</code> as its issuer and sign-in page while the server and the worker call it at <code>keycloak:8080</code>. The new <code>COFORMS_KEYCLOAK_PUBLIC_URL</code> names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).</li>
+<li>The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).</li>
+</ul>
+<h3 id="added"><a class="anchor" href="#added">Added</a></h3>
+<ul>
+<li>A public demo at <a href="https://coforms.aesv.io/demo/" rel="noopener">coforms.aesv.io/demo</a>: the whole of CoForms in the browser of the visitor, with the made-up university and nothing to install. The README and the documentation start with it (DE-4).</li>
+<li>A Home page: what needs you now, what you started with one small sheet per step, and your drafts. A form names its steps and who they are for before you fill it in, and the button that sends it names the next step (#290, VT-1, VT-2, S06, A4).</li>
+<li>A demo server marks the header with &quot;Demo&quot;, and your name there is the switch that makes you another person on the page you are on (#290, ID-7).</li>
+<li>Two people shape one form together: the builder shows the flow as a row of step sheets over the form of the chosen step, edits save by themselves, another person&#39;s edits appear at once with their name, and a place both changed differently shows both values and a choice (#294, DF-3, S03, A1, A4).</li>
+<li>The builder shows where each person is: their avatar leads to them, the field or step they are in carries their name, and wide screens show their pointer. The realtime protocol gains the ephemeral <code>pointer</code> message in version 1 (#294, RT-2, I8, DX-2).</li>
+<li>Undo and redo of one&#39;s own edits in the builder, and edits made without a connection that stay on the device and merge in later (#294, DF-3, I15).</li>
+<li>A new form starts blank or from a shape: request and approve, request, review and approve, or a report (#294, DF-1, S01).</li>
+<li>A step&#39;s settings say who must decide: the first person, everyone, or a number of people (#294, AS-7).</li>
+<li>The submissions page <code>/?submissions=1</code> shows where every submission stands: a list across the forms with the route, who each one waits on, how long and the due time, filtered by state, form, person and text, and a live board for one form with the count, the median time, the oldest and the overdue of each step and a sentence that names the step that holds it up (#292, VT-7, A4).</li>
+<li><code>GET /api/v1/instances</code> lists the submissions the caller may read, in pages and with the count of each state, and <code>GET /api/v1/flows/{slug}/board</code> answers the numbers of each step. Every row is authorized before it is counted, and a draft shows to its starter alone. <code>coforms instance list</code> prints the list (#292, VT-7, VT-4, I8, DX-3).</li>
+<li>A form shows how it performs over time in a third tab of its submissions: the finding in a sentence, a typical way through the steps as a bar split into waiting and working, the outcomes of each step, the weeks, and the open tasks of each person. With fewer than five passes it shows their times and calls nothing typical. <code>GET /api/v1/flows/{slug}/performance</code> and <code>coforms flow performance</code> give the numbers (VT-9, A4, I8).</li>
+<li>The submissions export as CSV, a row each with the times and outcomes of every step and the values that the reader may see: <code>GET /api/v1/flows/{slug}/export.csv</code>, <code>GET /api/v1/instances/export.csv</code> with the filters of the list, <code>coforms flow export</code>, and a link on both pages. Text that a spreadsheet would run as a formula is made safe (VT-9, FM-3, I8, DX-3).</li>
+<li>CoForms runs without Keycloak for an evaluation: <code>docker compose -f deploy/compose.demo.yaml up</code> starts PostgreSQL and CoForms with the demo organization, the sign-in page lists the demo people and one tap acts as one of them, <code>coforms login --as &lt;person&gt;</code> does the same from the terminal, and <code>COFORMS_DEMO_KEY</code> keeps a public demo closed. A database belongs to the first identity provider that used it (#291, ID-7, A3, A4).</li>
+<li><code>coforms seed demo --profile organization</code>, which <code>make seed</code> runs, loads a demo organization to explore: a made-up university with 48 people and their managers, ten teams, four directory groups, ten forms that use every control, and about 385 submissions with six months of history through the engine: finished, waiting, late, sent back, taken over, undone, withdrawn, cancelled, refused and unroutable. <code>coforms seed demo</code> alone still loads the small demo of the golden paths (#295, DE-4, ID-6).</li>
+<li>A message can have the delivery status <code>suppressed</code>: a seeded history records its emails that way, and the worker never sends them (#295, DE-4, SE-1, I3).</li>
+<li>A step can need several decisions: <code>completion</code> is <code>&quot;first&quot;</code> (the default), <code>&quot;all&quot;</code> or <code>{ &quot;count&quot;: n }</code>. Each assignee records one decision through a <code>step.decided@1</code> intent or <code>coforms task decide</code>, with no claim first; an outcome that does not approve closes the step at once. The tracker, the PDF and the dry run show the policy, who decided and who is still to decide, the inbox shows the task under My tasks until the person decides, and reminders reach only those who have not. A person undoes their own decision while the step is open, a flow owner adds or replaces a person with a reassign (<code>from</code>, <code>--from</code>), and a deprovisioned person is no longer waited for (#293, AS-7, S17, WF-5, SE-3, ID-5, ADR 0017).</li>
+<li>An outcome says where the submission goes: a step&#39;s <code>transitions</code> lead it to the next step, to a named later or earlier step, or to an end with a result, such as <code>{ &quot;reject&quot;: { &quot;end&quot;: &quot;rejected&quot;, &quot;comment&quot;: &quot;required&quot; } }</code>. A rejected submission is done at once: the status line, the board with its own filter and count, the timeline, the PDF and <code>coforms</code> show the result, who gave it and why, and the starter gets an email. A push refuses a transition that cannot work, <code>coforms flow validate</code> warns about a <code>reject</code> that walks on, and a dry run shows where each outcome leads. Flows that say nothing keep their meaning (S18, WF-2, WF-3, SE-2, VT-7, DR-1, ADR 0018).</li>
+<li>A completion takes a comment, as a decision does: <code>comment</code> on the <code>step.completed@1</code> intent, and <code>coforms task complete --comment</code> (S18, WF-2).</li>
+<li>In the demo organization a rejection ends the submission where it is made, and finance can ask the director about a small purchase (S18, DE-4).</li>
+<li>A timeline entry names the outcome of a completion or a decision (#293, VT-5).</li>
+<li><code>coforms flow test</code> runs the test cases of a flow file, or of every flow in a folder, without a server. A case names the data of one request and the actions that follow, and what must be true: the route, the people, the buttons, the state of fields, the emails, where the submission stands, or the refusal. A case that does not hold says what differs and which condition did it, and the exit code is 1. The format is <code>schemas/cases/v1.json</code>. <code>examples/</code> holds three flows with their test cases, and a test runs them (DX-6, DR-1).</li>
+<li>A flow can be written in TypeScript: <code>defineFlow</code> from <code>coforms</code> declares each field once and knows the field keys, options and steps in conditions, visibility lists and targets, and a rule can be a function. <code>coforms flow push</code>, <code>validate</code>, <code>test</code> and <code>types</code> take a <code>&lt;slug&gt;.flow.ts</code>, <code>flow init --ts</code> starts one, and <code>flow json</code> prints the canonical form. <code>coforms flow types &lt;slug&gt;</code> writes the TypeScript types of the values, the steps and the outcomes of a flow (DX-5, DF-4).</li>
+<li>A condition can be written in TypeScript (#296, FM-5): a <code>{ &quot;ts&quot;: &quot;data.credits &gt; 2&quot; }</code> node stands wherever a condition does, in a step&#39;s skip condition or a rule and inside <code>and</code>, <code>or</code> and <code>not</code>, with an optional <code>label</code> for people. It runs in a sandbox without a clock, a network or any part of the server, with counted limits on work, memory and stack. A push refuses a syntax error with the rule, line and column, and so does <code>coforms flow validate</code>; a rule that gives no answer refuses the submission and is named.</li>
+<li><code>coforms task complete --set &lt;field&gt;=&lt;value&gt;</code> fills in one field of the form without a file (DX-3).</li>
+<li><code>GET /api/v1/instances</code> lists the submissions the caller may read, in pages and with the count of each state, and <code>GET /api/v1/flows/{slug}/board</code> answers the numbers of each step. Every row is authorized before it is counted, and a draft shows to its starter alone. <code>coforms instance list</code> prints the list (#292, VT-7, VT-4, I8, DX-3).</li>
+<li><code>GET /api/v1/timeline</code> reads in pages from the newest entry (<code>order</code>, <code>before</code>, <code>limit</code>), keeps one <code>kind</code> (<code>submissions</code>, <code>forms</code> or <code>people</code>), filters the submissions of a form with it, and names the submission, the team and the people of an entry. <code>GET /api/v1/admin/users</code> says how many open tasks each person holds and may take (#290, VT-6, ID-6, AS-2).</li>
+<li>The guide has pages for trying the demo, a flow as a file, testing a flow, TypeScript rules, connectors, group decisions, the board and the demo server, with pictures in light and dark, and links from each page to the next (#266, DE-1).</li>
+<li>The person who started a submission gets an email when its last step is done, with who finished it, the answer and the comment. A case file may expect it as <code>completed</code> (SE-2, DX-6).</li>
+<li>A holder of <code>flow.edit</code> renames a form: the pencil beside the title in the builder, <code>coforms flow rename &lt;slug&gt; &quot;&lt;title&gt;&quot;</code>, or <code>PUT /api/v1/flows/{slug}/title</code>. The log names who did it (#220, I14).</li>
+<li>A task shows on Home when it arrives, with a count in the navigation and in the title of the tab. A person may follow their own inbox over the realtime channel (VT-1, RT-1, I8).</li>
+<li>An event keeps when the server received it beside the time the client gave it (<code>receivedAt</code>), and the timeline says &quot;made offline&quot; when the two are more than five minutes apart, so a decision cannot be dated back unseen (#246, I14, VT-5).</li>
+<li>A Connections page for a holder of <code>org.connectors</code>: what each connection is for, its operations, a try of one that reads, and its last calls. A webhook, a chat message and any HTTP API can be added there (SE-6, SE-7, ADR 0023).</li>
+<li>In the builder a step sends to a connection when it is done, with fields, facts of the submission or a text as the values, and a choice field takes its options from a connection (SE-7, FM-6).</li>
+<li>The page of a submission says what was sent to other systems and whether it arrived, and a call that failed can be sent again (SE-6, I3).</li>
+<li>A connector secret can be a <code>signingKey</code>, which signs each request, or a <code>path</code>, the secret part of an address. A call can send a text (<code>cat</code>), the number and a link of the submission (SE-6, SE-7).</li>
+<li><code>deploy/demo.sh</code> runs a demo on a server of your own: <code>up</code>, <code>update</code>, <code>status</code>, <code>reset</code>, <code>backup</code>, <code>restore</code> and <code>down</code>, behind a proxy with TLS (<code>deploy/caddy.example</code>). It makes the key and prints the link once. The containers run read-only and without privileges, with limits on memory, processes and logs (#291, ID-7, DE-2).</li>
+<li><code>coforms demo reset --yes</code> starts a demo again from nothing while people read it, and <code>COFORMS_DEMO_RESET=&quot;daily 04:00 UTC&quot;</code> lets the worker do it. <code>coforms demo prepare</code> makes a new demo ready, with <code>--empty</code> without example data (#291, ID-7, DE-4).</li>
+<li><code>coforms admin backup</code> takes a demo with its people and groups, and <code>coforms demo restore &lt;file&gt; --yes</code> puts it back while the demo runs (#291, ID-7, DE-5).</li>
+<li>An installation can limit the changes and the wrong demo keys in a minute, for each client address and for all (<code>limits</code>, <code>COFORMS_LIMIT_*</code>). One too many answers 429 with <code>rate-limited</code> and <code>Retry-After</code>. <code>COFORMS_TRUSTED_PROXIES</code> names the proxies whose <code>X-Forwarded-For</code> counts. No limit is set by default (#291, ID-7).</li>
+</ul>
+<h3 id="changed"><a class="anchor" href="#changed">Changed</a></h3>
+<ul>
+<li>One truth on every page: a request says first whose turn it is and until when, a step that was left out says for whom it is, and what changed after a return stands above the form. A report says one figure for a step in its sentence, its chart and its table, and each number opens exactly the requests that it counts. The bell counts requests with news and leaves work to the Inbox, and there is one place to choose a form (VT-1, VT-9, VT-11, WF-1, WF-3, ADR 0025).</li>
+<li>The interface is designed for a phone first: Home, Forms, Submissions, People and Activity in a bar at the bottom, or at the side on a wide screen, and a move between pages does not load the document again. Users, groups and teams are tabs of People; the change feed, the Unroutable queue and the email templates are tabs of Activity, shown to those whose grants open them (#290, RT-1, I8, A9).</li>
+<li>A submission shows its number and its route as a set of sheets, one colour for each step: who acted, when, what they chose, who the open step waits for, and the form of the open step on its sheet (#290, VT-2, VT-3, VT-5, S14).</li>
+<li>The status of a submission reads as a sentence, &quot;Waiting for Owen Trask or you.&quot;, dates are short and in the reader&#39;s own language and time zone with the exact time on hover or tap, and a skipped step says why with the labels of its fields (#290, VT-2, VT-3, FM-5).</li>
+<li>A finished step is one line that opens, and says of its due time only that it was late. Each comment stands once, on the sheet of its step. Release, reassign, withdraw, cancel and send back are dialogs behind a menu or a button (#290, VT-2, VT-3, WF-3, WF-4, WF-5).</li>
+<li>A refusal names a field by its label and takes the person to it (#290, FM-4).</li>
+<li>The page of a form starts a new submission after the last one went out, instead of showing the one already sent (#290, RT-4, S06).</li>
+<li>An email names the form, who started the submission and what is asked, with the due time, the answers the step takes and one link, and no form value (#290, SE-2).</li>
+<li>The submissions list gives each title its own line on a phone, and the first card of a board stands high. A step that reaches nobody says what to do about it (#292, VT-7, A4).</li>
+<li>The activity page tells what happened in sentences, newest first and by day, filtered by form and by kind; profile reads, reminders and a form&#39;s access set in one go fold into one line, and the event types show on request (#290, S15, VT-6).</li>
+<li>People show their title, their teams and what they have open; teams and groups are cards, and an id is behind a copy menu (#290, ID-4, ID-6).</li>
+<li>Publishing first says what changes for the people who fill in the form, and offers the permissions that the people named in the steps still need (#294, DF-2, DF-6, AC-4).</li>
+<li>The question before a form is published also asks who can start it, when nobody can yet (#294, DF-2, AC-2).</li>
+<li>The builder previews a form as any person: what each step shows them, which steps they get and how the rules follow the answers (#294, DR-1, FM-2, FM-3).</li>
+<li>The answers of a step are a list in the builder, each with where it leads and whether it needs a comment (#294, WF-2).</li>
+<li>The builder warns when a skip condition reads an answer that a person may leave empty, and requires it in one press; such a form refused to be sent (#294, WF-1, FM-4).</li>
+<li>A field or a step can be duplicated, a field can be copied and pasted into another step or form, every command of the builder has a key, and <code>?</code> lists them (#294, DF-1).</li>
+<li>The dry run opens beside the form, starts from examples for the answers it needs, and names people and steps (#294, DR-1, DR-3, DR-4).</li>
+<li>On a phone the builder keeps undo and publish in one row with a menu for the rest, and the first screen shows the steps and the start of the form (#294).</li>
+<li>The interface says &quot;form&quot; where it said &quot;flow&quot;; the API, the CLI and the files keep <code>flow</code>. The link of a new form follows its title and stays behind <strong>Change</strong> (#294, DF-1).</li>
+<li>A page whose live connection dropped returns to live when the server answers again, without a reload (#294, RT-1).</li>
+<li><code>coforms instance start</code> gives a submission a random id instead of a time-ordered one, so its short number differs from the others of the same hour (#292, DX-3).</li>
+<li><code>coforms worker</code> waits for the migrations of the store before it starts (#291, DE-3).</li>
+<li>The demo has a request that moves on after the office manager approves it, and more finished exhibit proposals and purchases (DE-4).</li>
+<li>The saves of the builder wait beside the log, and the log and the activity page get one change for each stretch of work: when a person pauses for a minute, when somebody else changes the form, and before a dry run, a publication or a backup. Co-editors still see each save at once, and a write of the CLI or the API is one change as before (#294, DF-3, I14, ADR 0022).</li>
+<li>The TypeScript rules of a step share one limit of 40 million steps, and so do the skip conditions of a route. Before, 40 rules at their own limit held the server for seconds at each read (#296, FM-5).</li>
+<li>A value has a longest size: 2,000 characters on one line, 50,000 for a long text and 200,000 for the rows of a repeating section (#74, FM-4).</li>
+<li>A connector reaches a private, loopback, link-local or metadata address only when the installation names it in <code>connectors.privateHosts</code> (<code>COFORMS_CONNECTOR_PRIVATE_HOSTS</code>). The origin of the connector&#39;s secret needs no entry. An installation with a connector to an internal host and no secret must add that host (#84, SE-6, ADR 0024).</li>
+</ul>
+<h3 id="fixed-again-again"><a class="anchor" href="#fixed-again-again">Fixed</a></h3>
+<ul>
+<li>A start on the id of an existing submission is refused. It used to take the other person&#39;s place in every list, with their values gone (#293, I4, I8).</li>
+<li>A claim of a task that somebody already holds is refused. It changes hands only by a takeover, a release or a reassignment, each with its own rules (AS-2, AS-3, I8).</li>
+<li>Two actions on one instance at the same moment no longer both land on the same state: the server appends an operation only if the instance has no newer event than the one the engine decided on, and otherwise decides again. Two people who claimed a task at once could both be told that they hold it (#293, I5, AS-2).</li>
+<li>Two writes of one draft at the same moment no longer lose one of them, and an operation is refused when a grant it needed is revoked before it lands (#264, #293, S03, I5, I8).</li>
+<li>The values a step completion captured are read back: the instance, its PDF and the routing of later steps see them (FM-7, I4).</li>
+<li>A <code>field:</code> target reads the values the submit or the completion records: a person named at a completion receives the next step, and a draft value of a later step picks nobody (AS-1, FM-3, FM-7).</li>
+<li>A submit records and checks only what the request form may write: a field of a later step that a start or a draft edit carried is dropped, and a value the draft holds is validated like a submitted one (FM-3, FM-4, I8).</li>
+<li>A read-only field of the request form keeps the value the server set on it through a submit, and a start or a draft edit cannot write it (FM-3, FM-6).</li>
+<li>The next person in the same tab, or offline on the same device, no longer sees the drafts and the reads of the one before, and does not send their waiting operations (#262, #291, I8, I11, I15).</li>
+<li>A realtime connection ends with its session and its grants, and no longer misses a change that was committed late; a restart of PostgreSQL no longer ends the server (#260, RT-1, ID-5, I8).</li>
+<li>The flow list, the session and the administrator reads count the grants of a person&#39;s directory groups and teams, as the writes already did, so a flow that a group may start stands in the list of each member (#295, AC-1, I8).</li>
+<li>A deprovision signs the person out: their open browser sessions are revoked (ID-5).</li>
+<li>A return path after a sign-in cannot lead to another host, a body and a definition have a limit, and the page has a content security policy (#224, #291, ID-2, I8).</li>
+<li>A team cannot take a name that reads as a user or group id, and a team already so named grants its members nothing (AS-6, AC-1, ID-4).</li>
+<li>A send back to a step that resolves to nobody goes to the Unroutable queue and alerts the flow owner (#293, I10, AS-5).</li>
+<li>A step that reached nobody leaves the Unroutable queue when its escalation adds somebody, instead of saying that nobody can act beside the person who can (#292, I10, AS-5, SE-4).</li>
+<li>A submit no longer fails when a group is deleted at the same moment (#252, I10).</li>
+<li>A restore of a backup never makes old messages due again (#295, DE-5, I3).</li>
+<li>The server reads only the new events of the log for a request, in place of the whole log: at 5,000 submissions a page of one submission takes about a quarter of the time (#226, I4).</li>
+<li>What a person typed in the open step stays when a change made elsewhere repaints the page (#290, RT-1, RT-3, A4).</li>
+<li>A select no longer sends its first option as an answer that nobody chose, a row of a repeating section can be typed as plain words, and a draft with such rows opens again with them (#290, FM-1, FM-7, RT-4).</li>
+<li>The task page keeps what an action did, such as Claimed with its Undo, when the change also reaches the page over the channel (RT-1, WF-5).</li>
+<li>A field added to a step that lists its editable fields can be filled in, and an option that holds a comma stays one option (#294, FM-1, FM-3, DF-4).</li>
+<li>Sign-in works from a browser in the default Compose stack: Keycloak names <code>http://localhost:8081</code> as its issuer and sign-in page while the server and the worker call it at <code>keycloak:8080</code>. The new <code>COFORMS_KEYCLOAK_PUBLIC_URL</code> names the browser address, the server still checks the issuer against it, Compose gives the worker its Keycloak settings and a local session key so that sign-out ends the Keycloak session, and CI builds the image and signs in through the stack (ID-1, ID-5, DE-1).</li>
+<li>A condition that the builder writes with &quot;One of&quot; or &quot;not&quot; now runs: the engine knows the operators <code>in</code> and <code>!</code> (#296, FM-5).</li>
+<li>A rule or skip condition that fails names itself in the refusal, and the read of its form answers 422 with the reason instead of a bare 500 (#296, FM-4).</li>
+<li>A dry run sends &quot;yes&quot; or &quot;no&quot; for a yes-or-no field; it sent true or false, which the engine refused (#294, DR-1, FM-1).</li>
+<li>A dry run opened right after a publish offers the version just published (DR-1, DF-2).</li>
+<li><code>coforms flow dry-run</code> names the people instead of their ids and says in words when a step is skipped, and <code>--as</code> takes a full name or an address (DX-3, DR-1).</li>
+<li><code>coforms flow push</code> of a new flow names the scope that is missing, and no longer says that the draft cannot be read (DF-4, AC-1).</li>
+<li>The container image starts from any working directory, so <code>docker run -v &quot;$PWD:/flows&quot; -w /flows coforms:local flow test</code> works (DE-3).</li>
+<li>An instance read carries <code>names</code>, as the API document says (#293, VT-3).</li>
+<li>The documentation site: the links on the Architecture decisions page no longer answer 404, no page scrolls sideways on a phone, the text comes before the sidebar there, code blocks and tables that scroll take the keyboard focus, and the site names the product CoForms (#300).</li>
+<li>A form whose options or defaults a connector reads can be started again: the recorded read no longer counts as a second start of the submission (#79, FM-6, I13).</li>
+<li><code>coforms flow dry-run</code> works for a person who may not read the directory; people show by their id then (#264, DX-3, DR-1).</li>
+<li>A signed value that was edited in the database reads as changed at once, on the page and in the PDF, without a restart (FM-8, I4).</li>
+<li>A submission that comes back to its starter keeps what the later steps wrote when it is sent again. The submit also reads the form&#39;s read-only fields, so a required one is no longer reported missing and an unchanged signature stays valid (FM-3, FM-6, FM-7, FM-8, WF-3).</li>
+<li>An undo tells the people whose email about the undone action went out, the starter of a rejected request among them, and an email that has not gone out yet is not sent (S16, A2, SE-1, SE-2).</li>
+<li>The numbers over time and the CSV file count an outcome that leads back by its own name, not as <code>send_back</code> (VT-9, WF-2).</li>
+<li>A formula inside a text of the CSV file, after a semicolon, a tab or a line break, gets an apostrophe too (VT-9, I8).</li>
+<li><code>coforms flow test</code> reads the fields of a step as the person at that step, so a rule on <code>context.user</code> answers as on a server (DX-6, FM-2).</li>
+<li>A completion with an outcome that the step does not list is refused, also when the person holds <code>step.outcome:*</code> (WF-2).</li>
+<li>Whoever may read a submission no longer reads the fields of steps that were never theirs: not in the log, the timeline, the change feed, the state, the PDF of another step, a signature, the CSV file or a comment about such a field. The starter keeps reading their request while a later step is open. An administrator without <code>instance.read</code> sees that things happened, and not the answers (ADR 0021, VT-3, VT-4, I8).</li>
+<li>The timeline and the log show the comment of a send back or a decision only to the people who read it on the submission (VT-3, I8).</li>
+<li>An action or a page read asks Keycloak only for the groups that the form names, not for every group of the realm. When the directory does not answer, a claim says so instead of reading an empty group (#267, AS-4, I10).</li>
+<li>The server could be made to call its own network through a connector or a name that points inside. The address is now checked on the connection itself, and a demo server refuses every connector call and change with the code <code>demo-connectors</code> (#84, #291, SE-6, ID-7, ADR 0024).</li>
+<li><code>coforms serve</code> stops on SIGTERM again and says that it serves. It missed its own start, so a container waited ten seconds and was killed (DE-3).</li>
+<li>An optional answer that is left blank no longer holds up a form: a blank phone, email or choice was refused. A blank also clears an earlier answer, and a blank required answer says only that it is required (#290, FM-1, FM-4).</li>
+<li><code>coforms admin rebuild</code>, and an undo itself, no longer read the whole log for each undo, so a rebuild takes time in proportion to the log (#226, I4, S16).</li>
+<li>Back up first. <code>coforms migrate</code>, or a start with <code>--auto-migrate</code> as Compose does it, applies eleven migrations. The log keeps its events as they are, and each request gets a number.</li>
+<li>A connector that calls a private, loopback, link-local or metadata address needs that host in <code>connectors.privateHosts</code> (<code>COFORMS_CONNECTOR_PRIVATE_HOSTS</code>), unless a secret names it as its origin (ADR 0024).</li>
+<li>A reverse proxy has to let bodies of 20 MB through, or people cannot attach files (<code>files.maxMegabytes</code>).</li>
+<li>The addresses of the pages changed. Old links, also the ones in emails that went out, open the new page. The interface before stays under <code>/classic/</code> for now.</li>
+<li><code>COFORMS_ORGANIZATION</code> and <code>COFORMS_TIME_ZONE</code> name your organization and its time zone on the pages, in emails and in prints.</li>
+</ul>
+<h3 id="the-interface"><a class="anchor" href="#the-interface">The interface</a></h3>
+<ul>
+<li>A new interface on React and Astryx, with side navigation, light and dark, a layout of its own on a phone, an address for each screen, a command menu (Ctrl or Cmd and K) and a key for each frequent action (ADR 0025).</li>
+<li>The inbox shows what waits for you by due time with the whole request beside it. One press claims the task and records the decision. Undo and the next request stand where the buttons were (VT-1, S09, S16).</li>
+<li>The list of requests filters by status, form, assignee, requester, dates and more, sorts by every column, takes answers of one form as columns, and has a board by step. Views are saved for yourself or for a team, and one action applies to up to 100 requests, each decided on its own (VT-7, VT-12, VT-13, ADR 0028, ADR 0029).</li>
+<li>A request has a number that people can say, such as <code>REQ-1042</code>, and a subject. Both work in the search, the API and the CLI (VT-7, VT-10, ADR 0026).</li>
+<li>A new request is a form in sections, with what is still missing and who gets it next, and a review before it goes out. Drafts are saved on the device first and go on after a lost connection (S06, S07, RT-3, RT-5).</li>
+<li>Notifications in the product, by email or both, for each kind, and reminders that a requester can send (VT-11, VT-13, ADR 0027).</li>
+<li>Reports over all forms and for one: the numbers of a period and of the one before it, the time of each step split into waiting and working, and what is overdue where (VT-9).</li>
+<li>Pages for an administrator: people with their work and access, groups and teams, roles, a check of what one person may do and why, connections, the delivery of every email, and an audit log with the state before and after (AC-6, SE-1, ADR 0030).</li>
+</ul>
+<h3 id="forms-and-workflow"><a class="anchor" href="#forms-and-workflow">Forms and workflow</a></h3>
+<ul>
+<li>The builder has tabs for the fields, the workflow as a diagram or a table, the permissions, the settings and the versions. Two people edit one form at once and see each other. Undo, redo, copy, paste, and edits without a connection that merge in later (DF-3, ADR 0022).</li>
+<li>A new form starts blank, from one of four shapes, or from an exported file. A form can be renamed and duplicated.</li>
+<li>An outcome says where the request goes: the next step, a named step, or an end with a result, with a required comment if you like. A rejection can so end a request at once (WF-2, S18, ADR 0018).</li>
+<li>A step can need the decision of everybody or of a number of people (AS-7, S17, ADR 0017).</li>
+<li>A signature field, typed or drawn, with a hash over what the person saw. Every read checks it again and names what changed (FM-8, ADR 0020).</li>
+<li>A file field holds the file: a PDF, an image, text or an office document of up to 20 MB, checked by its content (FM-1, ADR 0031).</li>
+<li>Steps, outcomes, sections and fields have labels, help and a description, and an amount has a currency (DF-1, ADR 0032, ADR 0033).</li>
+<li>Comments on a request, with replies, mentions, and a part that only the people who handle it can read (VT-8, ADR 0019).</li>
+<li>A condition can be a TypeScript function that runs in a sandbox with counted limits (FM-5).</li>
+</ul>
+<h3 id="email-and-print"><a class="anchor" href="#email-and-print">Email and print</a></h3>
+<ul>
+<li>An email says in its subject what is needed, on which request and by when, and holds one link, the subject and only the answers that the form names in <code>emailFields</code> (SE-2, ADR 0034).</li>
+<li>The PDF of a request shows the answers in their sections, the approvals, the signatures and the comments, in a type face that has the letters of every name (OU-1).</li>
+</ul>
+<h3 id="other-systems"><a class="anchor" href="#other-systems">Other systems</a></h3>
+<ul>
+<li>HTTP and SQL connectors for PostgreSQL and SQL Server. A field takes its options or its default from one, and a step sends its result to one, signed and with retries. A webhook and a chat message are ready-made (FM-6, SE-6, SE-7, ADR 0015, ADR 0023).</li>
+<li>The page of a connection shows its last calls and tests a read. A failed call can be sent again.</li>
+<li>A dry run makes the reads and shows each write as &quot;Would have sent&quot; (DR-2).</li>
+</ul>
+<h3 id="for-developers"><a class="anchor" href="#for-developers">For developers</a></h3>
+<ul>
+<li>A form can be written in TypeScript with <code>defineFlow</code>. The types know the fields, the options and the steps, and <code>coforms flow types</code> writes the types of its values (DX-5).</li>
+<li><code>coforms flow test</code> runs test cases of a form without a server, so a pull request can show that a change keeps the route (DX-6).</li>
+<li>The API gains reads for the request list, the inbox, search, notifications, views, reports, roles, access, the audit log and email delivery, files, and <code>POST /api/v1/bulk</code>. CSV files for requests, reports and the audit log.</li>
+<li><code>coforms instance list</code>, <code>comment</code>, <code>file</code> and <code>files</code>, <code>coforms flow performance</code>, <code>export</code> and <code>rename</code>, <code>coforms task decide</code>, and <code>--set &lt;field&gt;=&lt;value&gt;</code> where an answer goes in.</li>
+<li>An event keeps when the server received it beside the time that the client gave it (<code>receivedAt</code>).</li>
+</ul>
+<h3 id="demo-and-deployment"><a class="anchor" href="#demo-and-deployment">Demo and deployment</a></h3>
+<ul>
+<li>A demo without Keycloak and passwords: Harrowfield State University, which is made up, with 48 people, ten forms and about 380 requests of six months. <code>deploy/demo.sh up</code> starts it (ID-7, DE-4, ADR 0016).</li>
+<li><code>deploy/demo.sh</code> runs one on a server of your own behind a proxy: a key for a first visit, a reset every night, <code>--empty</code> for a private installation, backup, restore and update. The containers have a read-only disk, no privileges and limits (<code>deploy/caddy.example</code>).</li>
+<li>The browser edition runs the server and the university inside a page that any static host serves (<code>tools/preview</code>).</li>
+<li>An installation can limit writes and wrong keys in a minute, for each address and for all (<code>limits</code>).</li>
+<li><code>coforms admin backup</code> holds the attached files, and <code>coforms worker</code> waits for the migrations.</li>
+</ul>
+<h3 id="fixed-again-again-again"><a class="anchor" href="#fixed-again-again-again">Fixed</a></h3>
+<ul>
+<li><strong>Two people at once.</strong> Two actions at the same moment no longer land on the same state, two writes of one draft no longer lose one, and a claimed task cannot be claimed again (I5, AS-2, AS-3).</li>
+<li><strong>What a person may read.</strong> The fields of a step that was never yours stay out of the log, the timeline, the PDF, a signature, the CSV file and comments. The next person on the same device sees nothing of the one before. A deprovision ends the open sessions of a person (I8, I11, ID-5, ADR 0021).</li>
+<li><strong>What a person may write.</strong> A submit records only what its form may write, a completion only an outcome that its step lists, and nobody can start a request on the id of another one (FM-3, FM-4, WF-2, I4).</li>
+<li><strong>Answers.</strong> An optional answer left blank or taken back holds up nothing. What a later step wrote survives a return for changes. A draft opens when a rule reads an answer that nobody gave yet (FM-2, FM-4, FM-6, FM-7).</li>
+<li><strong>Routing.</strong> A step that reaches nobody always tells the owners of the form, and leaves the queue when somebody is added (I10, AS-5).</li>
+<li><strong>Conditions.</strong> The operators <code>in</code> and <code>!</code> run, a rule that fails names itself, and 40 rules at their limit no longer hold the server for seconds (FM-5).</li>
+<li><strong>Speed.</strong> The server reads the new events of the log for a request and not the whole log, and a rebuild takes time in proportion to it (I4).</li>
+<li><strong>Sign-in.</strong> It works in a browser on the default Compose stack (<code>COFORMS_KEYCLOAK_PUBLIC_URL</code>), a return address cannot lead to another host, and the link with the key opens a demo without leaving the key in the address or in <code>Referer</code>.</li>
+<li><strong>Undo.</strong> It tells the people whose email about the undone action went out, and holds back one that did not go out yet (S16, SE-2).</li>
+<li><strong>CSV.</strong> Text that a spreadsheet would run as a formula is made safe, also inside a cell (VT-9).</li>
+<li><strong>Operations.</strong> <code>coforms serve</code> stops on SIGTERM, a restore makes no old message due again, the image starts in any folder, and a demo that is full can still be backed up (DE-3, DE-5).</li>
+</ul>
+<h2 id="010---2026-12-23"><a href="https://github.com/4esv/coforms/compare/v0.0.0...v0.1.0" rel="noopener">0.1.0</a> - 2026-12-23</h2>
+<h3 id="added-again"><a class="anchor" href="#added-again">Added</a></h3>
+<ul>
+<li><p>The interface has a stylesheet: system fonts, one column, forms with the error beside the control, the tracker and the timeline as rows, the notification, and a dark scheme that follows the device; the form of a flow that allows anonymous access says so in words; and a send the server refused keeps the first refusal on the status line, so a person who may not start a flow reads the scope it needs (#269, ID-3, AC-1, S06, A4, ADR 0009).</p>
+</li>
+<li><p>The teams page <code>/?teams=1</code>: a holder of <code>org.teams</code> creates a team, adds a member by its directory id and removes one, each as one attributed <code>config.team.changed@1</code> operation the engine authorizes; everyone reads the teams (#269, AS-6, AS-4, ID-4, I14).</p>
+</li>
+<li><p>Each message of an instance shows its delivery status on the task page, read through <code>GET /api/v1/instances/{id}/mail</code>, and a flow owner sends one again with &quot;Send again&quot; (<code>POST /api/v1/instances/{id}/mail/{mailId}/resend</code>): the row is queued again with its attempts reset, the worker delivers it, and the log records one attributed <code>mail.resent@1</code> event (#269, SE-1, I3, I8, I14).</p>
+</li>
+<li><p>The email templates page <code>/?templates=1</code> and <code>GET /api/v1/admin/templates</code>: one template per event type that SE-2 names, each with the variables it reads and a preview rendered from a sample, for an administrator (#269, SE-2, I6, I8).</p>
+</li>
+<li><p>The S12 and S15 interface paths run in Chromium: the live tracker shows the due date, the reminders the worker sent and the escalation; the instance timeline carries the team changes beside the flow&#39;s own changes in the one order of the log and links a definition change to its difference. The harness gains an ordered DOM expectation (#269, S12, S15, VT-2, VT-5, DF-6, I4).</p>
+</li>
+<li><p>The documentation site: a guide under <code>docs/</code> (quick setup, concepts, the builder, forms and conditions, routing, acting on work, realtime and offline, the CLI and API references, deployment, operations, security) rendered with the charter documents and the ADRs by <code>tools/site.mjs</code> into static pages with a title, a description, a canonical URL, Open Graph tags, JSON-LD, a sitemap and robots.txt, published to GitHub Pages by <code>.github/workflows/pages.yml</code> and built locally by <code>make site</code>; the API page lists every operation of the OpenAPI document (#266, DE-1, DE-5, DX-1, MVP.md 11.6).</p>
+</li>
+<li><p>The operating procedures of DE-5: <code>coforms admin backup --out &lt;file&gt;</code> writes the log and the operational state beside it (the seed records and the delivery state of the outbox) to one file, <code>coforms admin restore &lt;file&gt; [--database-url &lt;url&gt;]</code> creates and migrates the store when needed, loads the file into its empty log, rebuilds the projections and refuses a store that already holds events, <code>coforms migrate</code> reports only the migrations it applied, and <code>coforms doctor</code> reports the version with its checks. The backup, restore and upgrade procedures are documented in <code>docs/operations.md</code> and the integration suite runs them against the real stack (#266, DE-5, DE-2, I4, D3).</p>
+</li>
+<li><p>The task page names the people it talks about: the status line and the tracker say who holds a step and since when, the tracker shows the reminder and the escalation the worker fired and a step in the Unroutable queue, a notification after each action says what happened and offers Undo while the engine allows it, the timeline offers Undo with a reason and marks undone events and an email that already went out as &quot;Already sent&quot;, the holder releases a task and a flow owner reassigns it with a reason, and the page offers only the outcomes and the actions the read says the engine would accept. The interface paths of S09, S10, S11, S13, S14 and S16 run in Chromium through the harness (#269, VT-2, VT-3, VT-4, WF-5, AS-5, D6, A9).</p>
+</li>
+<li><p>The instance read says whether the actor may release or reassign the task and names the one action the actor may undo now and until when, the tracker carries the reminder and the escalation that fired for a step, the timeline marks an undone event and the side effects an undo could not reverse, and a private draft answers its activity without its contents (#269, VT-2, VT-4, WF-5, S12, S14, S16, A4, D1).</p>
+</li>
+<li><p><code>POST /api/v1/admin/users/{id}/deprovision</code> and <code>coforms admin deprovision &lt;user-id&gt;</code> deprovision a directory user with <code>org.grants</code>: the account is disabled in the identity provider and every task the person holds returns to the pool on the log. The worker synchronizes every known account with the directory every <code>directory.syncSeconds</code> (<code>COFORMS_DIRECTORY_SYNC_SECONDS</code>, 300 by default): changed group membership, a disabled or deleted user deprovisioned, a re-enabled user provisioned again; <code>coforms admin sync</code> runs one pass. A directory user carries <code>managerId</code> from its <code>manager</code> attribute, the create accepts it, and <code>manager-of:starter</code> resolves to it once at routing (#267, ID-5, ID-4, ID-6, AS-1, AS-4, DE-2, I8, I14, S08).</p>
+</li>
+<li><p>A deprovision releases every task the user holds through <code>task.released@1</code> with the reason &quot;<user> was deprovisioned&quot;, so the task returns to the pool, the timeline says why and a flow owner may undo the release like any manual one, and records one <code>user.deprovisioned@1</code>; a later <code>user.provisioned@1</code> brings the person back. The log names the deprovisioned, and the shared resolver routes a <code>user</code>, <code>field</code>, <code>starter</code> or <code>manager-of</code> target that names one of them to Unroutable with the owner alert. A timeline entry carries the reason an event records (#267, ID-5, ID-4, AS-1, AS-5, I10, I14, WF-5, S08).</p>
+</li>
+<li><p>The builder edits the whole flow definition and keeps what it does not edit: the flow&#39;s anonymous access with its visible label, undo period and final step; each step&#39;s takeover, idle period, reminder, deadline, escalation targets, sections, visible and editable lists; and a visual condition builder that writes the JSON Logic tree of the skip condition (&quot;Skip this step when Overload credits ≤ 2&quot;) and of each rule, keeping a tree it cannot draw as JSON. A field, group, team, field or manager-of target round-trips. The session answers the grants that apply to the principal, so an editor who holds <code>flow.edit</code> and not <code>flow.build</code> sees the structural controls disabled and edits labels and option lists; a change made elsewhere refreshes the builder when it holds no unsaved edit and is announced when it does; and each input names its place, so the other person sees where the cursor is (#264, DF-1, DF-3, DF-4, DF-5, FM-1, FM-2, FM-3, FM-5, ID-3, WF-5, SE-3, SE-4, AS-3, RT-2, S01, S03, S05). The S01, S03, S05, S08 and S12 interface paths run in Chromium.</p>
+</li>
+<li><p>The builder runs a dry run from its toolbar: the request form&#39;s data, the saved draft or a published version, the person to run as and the simulated clock, with the route (each skipped step in grey with its condition in words), who gets each step and through which target, the preview inbox and the timers the clock fired (#264, DR-1, DR-3, DR-4, DR-5, DR-6, S01, S05, S08, S12).</p>
+</li>
+<li><p>The builder has a Sharing panel (S02, AC-3): it lists a flow&#39;s grants as the scopes the engine stores, answers &quot;Who can approve at the registrar step?&quot; from those scopes, and adds or revokes a grant through one attributed <code>config.grant.changed@1</code> operation; a preset such as Approver, Reviewer, Starter, Editor, Builder or Viewer expands to scopes in the panel, so only scopes reach the server. The instance read names the outcomes the actor may choose beside the ones the step declares, and the task page offers those alone, so a reviewer with <code>send_back</code> only sees Send back (#264, AC-4).</p>
+</li>
+<li><p>Two people edit one draft at the same time and nobody is blocked (S03, DF-3): the draft read answers <code>draftHash</code>, a write names it as <code>baseHash</code>, and a write whose base moved on merges with the current draft three ways through the engine; a place both changed differently answers 409 with <code>conflicts</code> and appends nothing. The write records only its own change, so an editor&#39;s label fix beside a builder&#39;s new field stays edit-class (#264, DF-5, I1, I4).</p>
+</li>
+<li><p><code>GET /api/v1/flows/{slug}/diff?from=&amp;to=</code> answers the field-level difference between two published versions, or a version and the draft, each change with its path, its class, the value before and after, and the author and time of the push that made it; <code>from</code> defaults to the parent of <code>to</code>. The builder shows it in a diff view with the draft and every version to choose from (#264, S03, S04, DF-6, I14).</p>
+</li>
+<li><p>A draft that the read moved to a newer published version tells its author &quot;This form changed. One new field needs your answer.&quot;, highlights each new required field and lists each value that no longer fits with the value kept (#264, S04, RT-6, A7).</p>
+</li>
+<li><p>A dry run of any published version or of the draft through <code>POST /api/v1/flows/{slug}/dry-run</code>: the route with the skipped steps and their conditions, who each active step resolves to and through which target, the assignment emails of the next step as the preview inbox, and the reminders and the escalation a simulated clock moved forward fires; running as another person needs <code>org.impersonate</code> and the log records each use as <code>dryrun.ran@1</code>; nothing else of a run is stored, and when the identity provider cannot be reached the run resolves groups from the membership the profile cache recorded at the last sign-in (#264, DR-1, DR-3, DR-4, DR-5, DR-6, S05, S08, S12).</p>
+</li>
+<li><p><code>coforms flow dry-run &lt;slug&gt; --data &lt;file&gt; [--version &lt;n&gt;|--draft] [--as &lt;principal&gt;] [--advance &lt;duration&gt;]</code> runs the server&#39;s dry run from the terminal and prints the route, the assignees, the preview inbox and the timers in the same words the builder uses, so a flow owner can rehearse a version before publishing it (#264, DR-5, S05, S08, S12).</p>
+</li>
+<li><p>The request form is local first: each edit is sealed under a session key and stored on the device before it is sent as one idempotent operation, each field shows &quot;Saved on this device&quot; until the server acknowledged it and &quot;Synced&quot; after, a refresh shows the device&#39;s copy at once through a service worker that keeps the shell and the reads a page needs, a submit made offline waits in a queue with the label &quot;Will submit when you are back online&quot; and follows when the connection returns, and sign-out or thirty idle minutes destroy the key and every ciphertext (#262, RT-3, RT-4, RT-5, I11, I15, I16, ADR 0007). The S06 and S07 interface paths run in Chromium.</p>
+</li>
+<li><p>The interface follows an instance or a flow over the realtime channel with the fallback order WebSocket, Server-Sent Events, polling, offline, always shows the transport mode in the header, re-reads a change made elsewhere once no control has the focus, and shows who else is on an instance or in the builder and where (#260, RT-1, RT-2, A4). The generated client gives the URLs of the channel and the stream, and the log read takes a flow filter.</p>
+</li>
+<li><p>The realtime channel: a WebSocket at <code>/api/v1/realtime</code> with the published protocol <code>schemas/realtime/v1.json</code> (the handshake with the version check, subscriptions authorized when they open, change notifications without a payload, presence), the Server-Sent Events fallback at <code>/api/v1/realtime/events</code>, and <code>GET /api/v1/log?after=&lt;seq&gt;</code> for polling; every append notifies the log channel so a write by any process reaches the subscribers of every process (#260, RT-1, RT-2, DX-2, I8).</p>
+</li>
+<li><p>The <code>coforms</code> CLI covers every story operation through the public HTTP API: <code>grant add|list|revoke</code>, <code>instance start|edit|submit|show|timeline|withdraw|cancel|undo</code>, <code>task list|show|claim|complete|takeover|release|reassign</code>, <code>undo</code> and <code>log</code>, with <code>--json</code> on each; <code>flow push|pull|publish|diff</code> go to the server once signed in. <code>GET /api/v1/flows/{slug}</code> reads a published version by number (#258, DX-3, DX-4, I12).</p>
+</li>
+<li><p><code>coforms login</code> signs in through the identity provider&#39;s device authorization flow, or with a username and a password of the local directory, and stores the credential per server with its refresh token (#258, DX-3, S01, ID-6).</p>
+</li>
+<li><p>Every story from S02 to S16 runs as a golden path of client intents on one shared example flow, in api, cli and dry mode, under all eight variation operators; the harness predicts each run through the shared resolver and holds a fuzzy path to the deviation the engine predicts (#256, STORIES.md Test method, I6, I8).</p>
+</li>
+<li><p>The repository layout of <code>MVP.md</code> section 9.1 and the five commands: <code>make setup</code>, <code>make check</code>, <code>make invariants</code>, <code>make stories</code> and <code>make stack</code> (#95).</p>
+</li>
+<li><p>The engine operation model: idempotent operations with client-created UUIDv7 IDs (I1) (#7).</p>
+</li>
+<li><p>The engine rebuilds derived state from the append-only log (I4) (#10).</p>
+</li>
+<li><p>The engine runs a sequence deterministically from injected clock and ID sources (I6) (#12).</p>
+</li>
+<li><p>The engine records configuration changes as attributed, versioned operations (I14) (#20).</p>
+</li>
+<li><p>An OpenAPI document describes the HTTP API under <code>/api/v1</code> (DX-1) (#91).</p>
+</li>
+<li><p>The engine serves the HTTP API in-process for the story harness (DX-1) (#24).</p>
+</li>
+<li><p>The story harness checks every run against the invariants, the golden end state and the timeline (I1, I4, I6, I14) (#28).</p>
+</li>
+<li><p>The story harness applies the Duplicate operator, sending each operation twice without changing the end state (I1, I3) (#31).</p>
+</li>
+<li><p>The build writes <code>stories/MATRIX.md</code>, the matrix of story, operator and mode, and CI checks the coverage rules of <code>STORIES.md</code> (#29).</p>
+</li>
+<li><p>The engine parses and serializes a flow definition canonically, round-tripping byte for byte (I9, DF-1) (#15).</p>
+</li>
+<li><p>The engine stamps each instance with its definition version, resolved assignees and a connector-call log (I13, DF-2) (#19).</p>
+</li>
+<li><p>The engine authorizes every read and write as a pure function of grants, scope and resource (I8, AC-1) (#14).</p>
+</li>
+<li><p>The engine records a state change and its side effects as one event, an append-only outbox (I2) (#8).</p>
+</li>
+<li><p>The engine routes a task whose targets resolve to nobody to the Unroutable queue and alerts the flow owner (I10, AS-5) (#16).</p>
+</li>
+<li><p>The engine applies an optimistic version check on step completion, so a read or edit never waits (I5) (#11).</p>
+</li>
+<li><p>The engine runs dry and live on one code path, differing only in the side-effect sink and the clock, with the same side-effect intents (I7) (#13).</p>
+</li>
+<li><p>The story harness runs a scenario in dry mode, and the dry side-effect intents equal api mode (I7) (#26).</p>
+</li>
+<li><p>The story harness runs a scenario in cli mode, with the same result as api mode (I6) (#25).</p>
+</li>
+<li><p>The engine models a flow lifecycle: a draft definition, publish to an immutable version with a content hash, and instances pinned to their version (DF-1, DF-2, DF-4) (#38).</p>
+</li>
+<li><p>The engine models grants as attributed configuration operations derived from the log, so authorize answers who can do what (AC-1, AC-4) (#39).</p>
+</li>
+<li><p>The engine guards a flow push by change class: an edit-class change needs flow.edit, a structural change needs flow.build, and the rejection names the change and the scope (DF-3) (#40).</p>
+</li>
+<li><p>The engine versions a flow: publishing a structural change creates an immutable v2, submitted instances stay on v1, and an unsubmitted draft rebinds to v2 (DF-2, DF-6) (#41).</p>
+</li>
+<li><p>The engine evaluates a step&#39;s skipWhen condition (a JSON Logic expression) and skips the step when true, recording the skip on the timeline (WF-1, FM-5) (#42).</p>
+</li>
+<li><p>The engine starts and submits a submission: a start requires a signed-in principal with instance.start, and a submit records the assignment email in the same transaction (ID-2, SE-1, I2) (#43).</p>
+</li>
+<li><p>The engine resolves the six target kinds to assignees: groups and teams resolve live, dynamic targets resolve once with a snapshot, and an empty resolution routes to Unroutable with an owner alert (AS-1, AS-4, AS-5) (#45).</p>
+</li>
+<li><p>The engine claims and completes a task: exactly one concurrent claim succeeds, a completion requires the step.outcome scope, and a stale version is rejected (AS-2, AC-4, I5) (#46).</p>
+</li>
+<li><p>The engine takes over a claimed task after an idle timeout: it reassigns the holder, records who/from whom/when/why, and notifies the previous holder (AS-3, WF-5, I14) (#47).</p>
+</li>
+<li><p>The engine sends a task back for revision: a holder returns it to a named step with a required comment, the step records the next revision, and the note commits in the same event (WF-3, AC-4, SE-2) (#48).</p>
+</li>
+<li><p>The engine withdraws or cancels a submission: a starter withdraws their own, cancel needs instance.cancel, holders are notified, and an undo within the period restores the step and holder as a compensating event (WF-4, AC-5, I4) (#50).</p>
+</li>
+<li><p>The engine reports a submission&#39;s status (step N of M, holder, state) and filters notes and restricted values by authorization, so a starter sees the status but not others&#39; notes (VT-1, VT-2, VT-3, I8) (#51).</p>
+</li>
+<li><p>The engine projects the log into an attributed change feed, filterable by flow and type, and connector calls show operation, time and outcome only (VT-5, VT-6, I13, I14) (#52).</p>
+</li>
+<li><p>The engine undoes a mistake with a compensating event: the original stays in the log, already-sent side effects are marked &#39;Already sent&#39; and not reversed, and the affected people are notified (WF-5, I4, D6) (#53).</p>
+</li>
+<li><p>The flow definition gains an explicit anonymous-access setting: a flow with anonymous on lets a visitor open the form without signing in, while a start still requires sign-in (ID-3) (#71).</p>
+</li>
+<li><p>The engine synchronizes group membership to the directory and releases a deprovisioned user&#39;s claimed tasks back to the pool, recording it on the log (ID-5) (#73).</p>
+</li>
+<li><p>The engine models teams as attributed configuration operations: a user with org.teams creates and maintains them, and a team task resolves to current members (AS-6, AS-4, I14) (#81).</p>
+</li>
+<li><p>The CoForms CLI ships flow init, validate and pull with --json output and exit codes (DX-3) (#38).</p>
+</li>
+<li><p>The CoForms CLI ships flow push, publish, diff and dry-run with a local .CoForms store, and the flow run reports its side-effect intents (DX-3, DF-2, I7) (#38).</p>
+</li>
+<li><p>The engine gives each side effect a deterministic key and delivers it at most once, so a retry, crash or redelivery is a no-op (I3) (#9).</p>
+</li>
+<li><p>The engine fires a reminder after each idle interval and an escalation near the deadline, each exactly once, and cancels pending timers when a task completes first (SE-3, SE-4, SE-5, I3) (#49).</p>
+</li>
+<li><p>The story harness runs the Actor fuzzy-path operator: it generates one variant per step and cast person and checks each against the oracles with the engine&#39;s authorize prediction (I8, AC-1) (#30).</p>
+</li>
+<li><p>The story harness runs the Race fuzzy-path operator: competing actions at each step race and exactly one wins via the optimistic version check (I5) (#32).</p>
+</li>
+<li><p>The story harness runs the Fault fuzzy-path operator: at each step boundary it rebuilds, re-applies and re-delivers, and the state is unchanged (I1, I3, I4) (#33).</p>
+</li>
+<li><p>The story harness runs the Clock fuzzy-path operator: a moved or skewed clock shifts the timeline&#39;s at values but never the state (I6) (#35).</p>
+</li>
+<li><p>The story harness runs the Version fuzzy-path operator: publishing a new version between two steps leaves an in-progress instance on its version (DF-2) (#37).</p>
+</li>
+<li><p>The engine models a local draft with a saved/synced state, so an acknowledged edit is never lost (I15) (#21).</p>
+</li>
+<li><p>The engine models an optimistic update as pending until acknowledged, so an unconfirmed state is never shown as confirmed (I16) (#22).</p>
+</li>
+<li><p>The engine models local drafts encrypted under a session-scoped key, destroyed on sign-out or idle (I11) (#17).</p>
+</li>
+<li><p>The interface uses only the public API: a lint rule fails when interface code imports an engine internal (I12) (#18).</p>
+</li>
+<li><p>The flow definition gains the sixteen form controls as step fields, with per-control value validation (FM-1) (#74).</p>
+</li>
+<li><p>The story harness runs the Data fuzzy-path operator: it generates one valid and one invalid value per field and checks each against the oracles (FM-1) (#36).</p>
+</li>
+<li><p>The interface API client is generated from the OpenAPI document, and a hand-written /api/v1 call in the interface fails the public-API rule (DX-4, I12) (#93).</p>
+</li>
+<li><p>The flow definition format is version 2. The engine still reads version 1 and writes version 2 (#170).</p>
+</li>
+<li><p>The HTTP API reads a flow by slug: GET /api/v1/flows/{slug} (#172).</p>
+</li>
+<li><p>The engine records the values that a form holds: a start and a submit carry them (FM-7) (#177).</p>
+</li>
+<li><p>The web interface ships the first browser form: a pure form model narrows a v2 definition into the fields a step shows, and the app shell loads the published flow, renders the form and submits it as an instance.started@1 operation (FM-1, FM-3, FM-7, DX-4, I12) (#181).</p>
+</li>
+<li><p>The HTTP API resolves a start intent through the engine before it appends, so a browser posts only the flow and its values and the client&#39;s ID and time survive (ADR 0010) (#184).</p>
+</li>
+<li><p>The story harness runs a scenario in gui mode: Playwright drives the interface, the browser&#39;s intent carries the injected step clock and ID source, and each covered GUI step maps to the engine step at the same index (I6, ADR 0009, ADR 0010) (#27).</p>
+</li>
+<li><p>The log carries the identity of the instance a change acts on: the client mints the instance id beside the operation id, a start intent carries it and the server refuses one that lacks it, and the instance and the <code>instance.started@1</code> payload carry it (DX-1, I1, I13, S06) (#187). The event type stays <code>instance.started@1</code>: no release tag exists, so no event of the old shape was written, and the shape extends in place (<code>MVP.md</code> 9.3, #188).</p>
+</li>
+<li><p>The engine reads an instance back through the public API: every instance and step operation names the instance it acts on, a pure projection folds those events into the instance, and <code>GET /api/v1/instances/{instanceId}</code> returns the instance as one actor and the current step see it, with the fields the step does not make visible absent from the response (FM-3, FM-7, VT-4, I4, I8) (#76).</p>
+</li>
+<li><p>The engine records the resolved assignees of every step it enters, not only the first: a completion and a send back stamp the step they move to, the projection accumulates them with the latest resolution of a re-entered step, and the step read refreshes live groups and teams while a dynamic target keeps its one-time members (AS-4, I13, FM-3) (#194).</p>
+</li>
+<li><p>The engine records the values a step completion captures and refuses a captured key the step does not make editable, naming the field, so the read and the write share one rule (FM-3, FM-7, FM-4) (#191).</p>
+</li>
+<li><p>The HTTP API resolves a completion intent through the engine before it appends: a client posts the instance, the outcome and the values it captured, the server decides the current step, the transition and the outcome&#39;s authorization, refuses a non-editable field with 409 and the field named, and the client&#39;s ID and time survive (FM-3, FM-4, FM-7, AC-4, AS-2, ADR 0010) (#191).</p>
+</li>
+<li><p>The engine evaluates a step&#39;s rules: a condition on the data, the step and the user (through the reserved <code>context</code> root) shows, hides, collapses, requires, locks or skips a field or section, later rules win per target, and the step read returns the required field keys and the collapsed section keys, so the server&#39;s view of the form reflects FM-2 (#75).</p>
+</li>
+<li><p>The engine re-runs every rule and every validation at a submission: a completion evaluates the step&#39;s rules over the state the submission creates, validates every captured value against its control, and refuses with every error named by field path; a skipped field drops out of the capture, a hidden field is never required or validated, and the 409 body carries the <code>errors</code> array (FM-4, FM-2, FM-7, I1, A9) (#77).</p>
+</li>
+<li><p>The browser renders all sixteen controls of FM-1 and submits the values that the engine&#39;s validator accepts: yes and no are radios, date, email and phone are typed inputs, money steps by 0.01, an empty number, date or file is omitted, a file submits its name, static text submits nothing and a repeating section submits its JSON rows (FM-1, FM-7, A9) (#106).</p>
+</li>
+<li><p>The browser shows a holder&#39;s task: it renders the current step&#39;s form from the engine&#39;s read, marks the fields the step requires, offers one control per outcome, posts a completion, and shows a server refusal at the control it names, with the reason in the status line (FM-3, FM-4, FM-7, A9, I12, ADR 0010) (#106).</p>
+</li>
+<li><p>The HTTP API describes the foundation of the walking skeleton as version 0.2.0: the sign-in redirects, the session with its principal and CSRF token, the local directory of users, the flows and the draft, which the server diffs, classifies and appends, the publication, and the three inbox tabs. The generated client covers every operation and accepts the redirect and the no-content successes that the contract declares (DX-1, DX-4, ID-6, DE-1, DE-2, ADR 0012, ADR 0013) (#211).</p>
+</li>
+<li><p>The foundation bootstrap: one <code>coforms</code> binary with <code>init</code>, <code>serve</code>, <code>migrate</code>, <code>worker</code>, <code>admin</code>, <code>seed</code>, <code>doctor</code>, <code>version</code> and <code>help</code>; a TOML configuration with flag, environment, file and default precedence; a PostgreSQL event store with versioned migrations and rebuildable projections; server-side sessions with OIDC authorization code and PKCE through Keycloak&#39;s built-in local directory; the systemd units and the container image; and <code>make init</code> (ID-6, DE-1, DE-2, DE-3, ADR 0011, ADR 0012, ADR 0013) (#216).</p>
+</li>
+<li><p>The generated client accepts a CSRF token through <code>setClient</code> and sends <code>x-csrf-token</code> with every request, so a cookie session can make a state-changing call while the bearer path remains unaffected (DX-4, ADR 0012, I12) (#218).</p>
+</li>
+<li><p>A <code>group</code> target resolves to the members of the Keycloak group through the Admin API, the escalation&#39;s group target adds its members at firing, the administrator lists groups and their members, and the builder accepts <code>group:&lt;id&gt;</code> and <code>team:&lt;name&gt;</code>. A step whose targets resolve to nobody enters the Unroutable queue, the flow owner receives the <code>send-unroutable</code> alert and reads the queue, and a rebuild reproduces both (S08, AS-1, AS-5, I10, I8, I12, ID-6) (#252).</p>
+</li>
+<li><p>The HTTP API runs an instance on the PostgreSQL event store: <code>POST /api/v1/operations</code> resolves a start intent and a completion intent through the engine and applies a claim with the session principal as the actor, <code>GET /api/v1/instances/{instanceId}</code> reads the instance through the engine, and <code>GET /api/v1/log</code> and <code>GET /api/v1/state</code> read the store in sequence order. <code>instance.started@1</code> names its flow, <code>InstanceView.version</code> and the completion intent&#39;s <code>version</code> carry the instance version, and migration 0003 projects the instance, task and submission state that <code>coforms admin rebuild</code> reproduces (ID-6, DE-1, DX-1, WF-1, AS-2, AC-4, I1, I4, I5, I8, ADR 0012, ADR 0013) (#222, #218).</p>
+</li>
+<li><p>The HTTP API creates, lists, reads, edits and publishes a flow through the engine on the PostgreSQL store: <code>GET</code> and <code>POST /api/v1/flows</code>, <code>GET</code> and <code>PUT /api/v1/flows/{slug}/draft</code>, <code>POST /api/v1/flows/{slug}/publish</code> and <code>GET /api/v1/flows/{slug}</code>. A definition change names its flow, a title is an attributed <code>config.flow.title@1</code> event, migration 0002 and the projections rebuild the list, the draft and the published versions from the log, and a stale write appends nothing (ID-6, DE-1, DX-1, DF-1, DF-2, DF-4, DF-5, I4, I8, I14, ADR 0013) (#220, #218).</p>
+</li>
+<li><p>The production server serves the interface at the site root: a <code>.ts</code> module is stripped and served as the <code>.js</code> a browser runs, <code>/app/*</code> and <code>/client/*</code> serve the app and the generated client, and <code>/healthz</code>, <code>/readyz</code>, <code>/version</code> and <code>/api/v1</code> keep their routes. The app signs in through Keycloak, reads the session principal, shows the empty get-started page or the flows list, creates a flow, opens the form and starts an instance (ID-6, DE-1, DE-3, DX-1, DX-4, DF-1, FM-1, I12, ADR 0009, ADR 0012) (#224, #218).</p>
+</li>
+<li><p>The interface builder edits a v2 definition as a form: steps, targets, outcomes and the text, long-text, select and checkbox fields, saved through the draft write and published as an immutable version. It grants step outcomes through <code>config.grant.changed@1</code> on the write path, authorized by <code>org.grants</code> or <code>flow.grant</code>, with an idempotent client ID (ID-6, DX-4, DF-1, DF-4, DF-5, FM-1, FM-3, I12, ADR 0009, ADR 0012) (#224, #218).</p>
+</li>
+<li><p>The HTTP API reads the inbox: <code>GET /api/v1/inbox?tab=my|available|started</code> folds the instance and task projections into the tasks the principal holds, the unclaimed tasks it may claim and the open instances it started, with the step, the state, the holder and the last activity, an absent item when the engine says the principal may not read it, and no due time when the step sets no deadline (VT-1, VT-2, S14, WF-1, AS-2, AC-5, I5, I8, ADR 0012) (#226, #218).</p>
+</li>
+<li><p>The production interface shows the inbox and closes the task page: the header links to three tabs that read through the generated client, each item links to its task, the claim control appears for a non-holder, the outcome controls only for the holder, a refused claim or completion re-reads and shows the engine&#39;s reason, and a done instance shows Done with no form (ID-6, DE-1, DE-3, DX-1, DX-4, VT-1, VT-2, WF-1, AS-2, AC-4, I5, I8, I12, ADR 0009, ADR 0012) (#226, #218).</p>
+</li>
+<li><p>Chromium walks the whole owner journey against the real stack: one person signs in, builds and publishes a two-step flow, grants both starter outcomes, fills and starts the form, claims and submits the request, claims and approves the second step, sees Done, follows the three inbox tabs through every state, proves a stale completion answers 409, and proves a second principal reads none of the items (ID-6, DE-1, DE-3, DX-1, DX-4, VT-1, VT-2, WF-1, AS-2, AC-4, I5, I8, I12, ADR 0012) (#226, #218).</p>
+</li>
+<li><p>The HTTP API creates a local directory user: <code>POST /api/v1/admin/users</code> requires <code>org.grants</code> on <code>org</code>, creates the user in Keycloak with a generated strong temporary password and no required action, and answers a new <code>CreatedUser</code> once with the immutable id and the password. A duplicate email answers 409, a malformed body answers 400, and an invite answers 409 <code>mail-not-configured</code> because the mail transport arrives with SE-1 and SE-2. CoForms stores and logs no credential (ID-6, DE-1, DX-1, I8, ADR 0012) (#228, #218).</p>
+</li>
+<li><p>The production interface lists and creates directory users and targets one in a flow: the header links to <code>?users=1</code>, which reads the directory and creates a user through the generated client and shows the id and the one-time password with a copy control and a shown-once warning; the builder accepts <code>user:&lt;id&gt;</code> and <code>&lt;id&gt;</code>, normalizes both to the immutable id, and grants the step outcome to that id (ID-6, DE-1, DX-1, DX-4, AS-1, AC-4, I8, I12, ADR 0009, ADR 0012) (#228, #218).</p>
+</li>
+<li><p>The instance read carries the current step&#39;s visible field definitions and its outcomes, so a step assignee who holds only a <code>step.outcome</code> grant renders the form, claims the task and completes it without reading the whole published flow. A hidden field is absent from <code>fields</code> exactly as it is absent from <code>values</code> (ID-6, DX-1, VT-1, AS-2, AC-4, I8, ADR 0012) (#228, #218).</p>
+</li>
+<li><p>Chromium walks a two-person approval against the real stack: the administrator creates an approver on the Users page, builds and publishes a two-step flow that targets <code>user:&lt;id&gt;</code>, grants the outcomes through the builder, fills and submits the request; a second browser context signs in as the approver with the one-time password, finds the task in Available, claims and approves it; the administrator sees Done, a stale approval answers 409, and the approver&#39;s inbox no longer shows the task (ID-6, DE-1, DE-3, DX-1, DX-4, VT-1, AS-1, AS-2, AC-4, I8, I12, ADR 0012) (#228, #218).</p>
+</li>
+<li><p>A field label is part of the v2 definition contract: the schema allows an optional non-empty label, the parser reads it, the canonical form writes it after the control and preserves it byte for byte, and the instance read returns it with each visible field so the form and the task page show the label instead of the key. The builder offers all sixteen FM-1 controls in the schema&#39;s order, and the choice controls keep the options input (DF-1, FM-1, FM-3, I9, I12, ADR 0009) (#230, #218).</p>
+</li>
+<li><p>The flow&#39;s grants are readable and the builder configures starters: <code>GET /api/v1/flows/{slug}/grants</code> requires <code>flow.grant</code> on the flow or <code>org.grants</code> on the organization and answers the flow-level and step-level grants in log order; the builder&#39;s Starters section shows them, adds a chosen starter by appending <code>instance.start</code> on the flow and the first step&#39;s first <code>step.outcome</code> through <code>config.grant.changed@1</code>, and names each configured starter in the <code>starter</code> outcome grid instead of the builder actor. A requester with those two grants starts and submits without any flow read, edit or build scope or <code>instance.read</code>, proved by a three-person API and browser journey; removing a starter is not offered because the engine has no grant-revoke operation (ID-6, DE-1, DX-1, DX-4, AC-1, AC-2, AC-4, AS-1, I8, I12, ADR 0012) (#232, #218).</p>
+</li>
+<li><p><code>coforms seed demo</code> loads a marked demo organization for a fresh installation: six users with generated passwords printed once, two teams, their grants, a published course-overload flow and four in-flight instances at the request, advisor, registrar and done steps. Every created record is marked in the operational <code>seed_records</code> table under the profile <code>demo</code>. <code>coforms seed clear --yes</code> deletes only those Keycloak users and seeded projections, appends one attributed <code>seed.cleared@1</code> event and marks the records cleared, so the append-only log keeps the audit trail while the flow list, draft, instance read and inbox exclude the cleared demo. <code>coforms admin rebuild</code> re-applies every cleared record and never resurrects the demo, and the integration suite proves seed, use and clear against the real Compose stack (DE-4, ID-6, DF-1, DF-2, WF-1, AS-1, AS-6, AC-1, AC-2, AC-4, I4, I14) (#234).</p>
+</li>
+<li><p>A holder sends a step back with a comment: <code>POST /api/v1/operations</code> accepts a <code>step.sent-back@1</code> intent, the engine decides the holder, the earlier step, the required comment, the version and the authorization, and the projection moves the instance, records the revision, reopens the target task and marks the source task sent back, so <code>coforms admin rebuild</code> reproduces it. The instance read carries <code>previousSteps</code> and the <code>notes</code> the actor may read, and the task page offers Send back to a holder, requires the comment and shows the note to the target step&#39;s people. The integration suite walks the demo seed in Chromium: Okafor sends the advisor task back to <code>request</code>, Sam resubmits, and Okafor approves to the registrar (S11, WF-3, AC-4, I4, I5, I8, I12, I14, ADR 0012) (#236).</p>
+</li>
+<li><p>The worker delivers the outbox by email: <code>projectEvent</code> projects each event&#39;s <code>outbox</code> entries into one row with a deterministic id, the delivery columns (<code>status</code>, <code>attempts</code>, <code>next_attempt_at</code>, <code>last_error</code>, <code>sent_at</code>) are operational state that survives a rebuild, <code>coforms worker</code> claims due rows with <code>select ... for update skip locked</code> and sends them through the configured SMTP transport with exponential backoff and a maximum attempt count, and the eight SE-2 templates render the recipient, the step, the reason or comment and the absolute flow/instance link without a form value. Compose runs Mailpit as a real SMTP sink, <code>COFORMS_SMTP_URL</code> and <code>COFORMS_MAIL_FROM</code> configure the transport, a missing URL leaves the outbox queued, and the integration suite proves delivery, no duplicate on a second pass, a send back, a withdrawal, the missing-SMTP path and the backoff (SE-1, SE-2, I2, I3, I13, ADR 0003, ADR 0011) (#240, #218).</p>
+</li>
+<li><p>A starter withdraws their own instance, a principal with <code>instance.cancel</code> cancels any instance with a reason, and the actor who closed it undoes the close within the flow&#39;s undo period: the v2 definition gains the optional <code>undoHours</code> (the server default is 24), <code>POST /api/v1/operations</code> accepts the <code>instance.withdrawn@1</code>, <code>instance.cancelled@1</code> and <code>instance.undone@1</code> intents and resolves them through the engine, the projection folds the close and undo events with migration 0006, and the instance read and task page show the closer, the reason and the undo window. The undo is a compensating event and never rewrites the close. The integration suite walks the demo seed in Chromium: Sam withdraws and undoes, Priya cancels and undoes, a principal without <code>instance.cancel</code> is refused, a stale undo is refused, the log keeps both attributed closes and undos, and a rebuild restores the open state (S13, S16, WF-4, WF-5, AC-5, I4, I5, I8, I14, ADR 0012) (#238, #218).</p>
+</li>
+<li><p>An assignee takes a claimed task over after the step&#39;s idle period: the v2 step contract gains <code>takeover</code> (<code>always</code>, <code>after-idle</code>, <code>never</code>) and <code>idleMinutes</code>, the server resolves a <code>step.taken-over@1</code> intent through the engine with the session principal and the server clock, the idle period is measured from the <code>step.claimed@1</code> event on the log, and a raw resolved takeover is refused. The instance read carries <code>canTakeOver</code> and <code>takeoverAvailableAt</code>, the task page shows Take over with a required reason and the remaining wait, the projection moves the holder so a rebuild reproduces it, and the worker sends the <code>send-takeover</code> email to the previous holder. The integration suite walks the demo seed in Chromium: Ana claims, Lee is refused before the idle period and takes over on a second instance, both inboxes follow, Mailpit shows the reason and the link, a non-assignee is refused, and a rebuild keeps the holder and the attributed event (S10, AS-3, WF-5, AC-4, I2, I5, I8, I14, SE-2, ADR 0011) (#242, #218).</p>
+</li>
+<li><p>The instance read carries a per-step tracker: the engine folds the instance&#39;s own log into one <code>tracker</code> entry per definition step, in definition order, with one VT-2 state (not reached, unopened, opened, completed, skipped or sent back), the holder of the open step, the condition that skipped a step and the comment that sent it back. A send back marks the target step and the sending step keeps the state the log records for it, a done instance shows every step completed or skipped, and a withdrawn or cancelled instance shows the history up to the close. The task page renders the tracker as an ordered list before the controls, and the integration suite proves the demo request, advisor and done instances, a send back, a rebuild and the Chromium page (S14, VT-2, WF-1, WF-3, I4, I6, I8, I12, #244, #218).</p>
+</li>
+<li><p>The instance timeline and the global change feed serve the log&#39;s one global order: <code>GET /api/v1/instances/{instanceId}/timeline</code> returns the instance&#39;s own events, and with <code>includeChanges=1</code> and <code>instance.timeline</code> on the flow it adds that flow&#39;s configuration changes in the same order; <code>GET /api/v1/timeline?flow=&amp;type=</code> is the VT-6 change feed for an administrator or flow owner, and a requester without the scope answers 403. Each <code>TimelineEntry</code> keeps <code>seq</code>, <code>at</code>, <code>actor</code>, <code>type</code>, <code>flow</code> and the connector call, and adds the payload&#39;s <code>step</code> and <code>comment</code>. The instance page renders the timeline and a toggle for the configuration changes, <code>?changes=1</code> renders the feed with flow and type filters, and the generated client covers both operations. The per-step tracker also carries <code>startAt</code> (the start, the completion that advanced to the step, the send back that reopened it) and <code>lastActivityAt</code> (the newest claim, takeover, completion or send back), so the page shows when a step was entered and when it last moved; the due time stays with the reminders lane (SE-3). The integration suite reads the demo timeline and the tracker times, proves the authorization and the log order, sends a step back, rebuilds, and walks the page in Chromium (S14, S15, VT-2, VT-5, VT-6, I4, I8, I12, #246, #218).</p>
+</li>
+<li><p>The inbox carries the due time of a task: <code>GET /api/v1/inbox</code> returns <code>dueAt</code> from the escalation timer of the instance and step, scoped so another instance&#39;s timer never leaks, and omits it when the step sets no deadline. The tracker and the inbox show a relative <code>due in ...</code> or <code>overdue by ...</code> label from the server read and the page clock, with the absolute time kept in the tooltip and the <code>datetime</code> attribute, and Chromium asserts both pages (VT-1, VT-2, S12, I4) (#250, #218).</p>
+</li>
+<li><p>A task that waits in silence reminds people and then escalates: the v2 step gains <code>reminderMinutes</code>, <code>deadlineMinutes</code> and <code>escalationTargets</code>, the projection schedules the step&#39;s timers when the task enters the step and cancels them in the same event that completes, sends back, withdraws or cancels the task, and the timers are durable rows whose id is the engine&#39;s I3 side-effect key. The worker claims due timers with <code>for update skip locked</code>, appends one <code>timer.fired@1</code> operation with the reminder or escalation outbox entry, and marks the timer fired in the same transaction, so a restart near a deadline delivers each timer at most once; the email worker sends the <code>send-reminder</code> and <code>send-escalation</code> templates. A completion before the deadline cancels the pending timers and sends neither, the tracker carries <code>dueAt</code> (the step&#39;s start plus its deadline) and the task page shows it, and the builder sets the interval and the deadline. <code>coforms admin rebuild</code> reproduces the scheduled, fired and cancelled rows and the outbox. The integration suite proves the reminder, the escalation, the at-most-once rule, the cancellation with Mailpit and the rebuild (S12, SE-3, SE-4, SE-5, VT-2, I2, I3, I6, ADR 0003) (#248, #218).</p>
+</li>
+<li><p>An instance renders as a PDF for a step: <code>GET /api/v1/instances/{instanceId}/pdf?step=&lt;key&gt;</code> serves the form as that step sees it and the step history, only for a principal who may read the instance (OU-1, FM-3, VT-2, VT-5, I4, I8, I12, I13, ADR 0009). The header names the flow, the instance, the step, the actor and the date from the injected clock; the form holds only the visible labels, controls and the values the actor may read, so a hidden field and a hidden value are absent; the history reads the tracker and the instance timeline from the log, and a connector call shows operation, outcome and time only. The generated client exposes <code>instancePdfUrl(instanceId, step?)</code> and the instance page offers Print / PDF without naming an API path by hand. The integration suite proves the PDF text, the named step, the hidden field, the 403/404 paths, the cleared seed, the rebuild and the browser link (#254, #218).</p>
+</li>
+<li><p>One pure module resolves every client intent for the release server and the story harness (<code>server/intents.ts</code>), so api mode proves the release write path: the harness authorizes an intent against the grants that apply to the acting principal, a scenario declares the grants the installation holds before the story (<code>bootstrap</code>), and the harness server takes a <code>membership</code> seam for a principal&#39;s directory groups (ADR 0010, A9, I1, I5, I6, I8) (#256).</p>
+</li>
+<li><p>A start is a private draft and a submit routes the request form (ADR 0014): the request form is the first step of the definition, a start creates a draft on it that only its starter reads and edits (<code>draft.edited@1</code>, one idempotent operation per edit), nobody claims or completes a draft, and <code>instance.submitted@1</code> validates the form&#39;s fields and rules with every error by path (FM-4, #202), completes the form, skips the later steps the data skips, routes to the next active step or to the Unroutable queue, records the assignees and the merged values, and carries one task-assigned email per assignee in the same operation (SE-2, I2). A completion records the next step&#39;s task-assigned emails the same way, and a send back to the request form makes the instance a draft again. The inbox shows a draft only to its starter, the status reports <code>draft</code>, the tracker shows the request form as completed at the submit, the start form offers Save draft and Submit, the draft page offers Save and Submit, and the published event schemas, the OpenAPI document and the generated client carry the new shapes (S06, S11, FM-3, FM-4, FM-7, WF-1, WF-3, VT-4, SE-2, D1, I2, I5, I8) (#256).</p>
+</li>
+<li><p>The generic undo is served: <code>POST /api/v1/operations</code> accepts an <code>event.undone@1</code> intent that names the instance, the seq of the latest manual action (a claim, a release, a takeover, a reassign, an outcome or a send back), the reason and the version read; the engine refuses a stale view, an action under a later one, an actor who neither made it nor owns the flow (<code>task.reassign</code>), an undo after the flow&#39;s <code>undoHours</code>, and any undo once the instance completed the flow&#39;s new optional <code>finalStep</code>. The compensating event names the instance, the undone event stays on the log, the projection folds the instance without the undone action while the version stays monotonic, the store reprojects the instance, its task rows and its timers from the log so a rebuild reproduces it, and the published schema and the OpenAPI document carry the intent (S16, S10, WF-5, D6, A2, I4, I5, I8, I14) (#256).</p>
+</li>
+<li><p>A holder releases a task and a flow owner releases or reassigns any task: <code>POST /api/v1/operations</code> accepts a <code>task.released@1</code> intent (the holder, or a principal with <code>task.reassign</code> on the flow with a reason) and a <code>task.reassigned@1</code> intent (a flow owner names the principal and the reason); the new holder becomes an assignee of the step and gets the task-assigned email in the same operation, a stale view is refused, both are attributed operations a compensating event can undo, and the published schemas and the OpenAPI document carry them (WF-5, AS-2, MVP.md 5.6, I2, I5, I8, I14) (#256).</p>
+</li>
+<li><p>A grant revoke and the team operations go through the write path: a <code>config.grant.changed@1</code> intent with <code>change: revoked</code> removes the named scopes of a principal on a resource and nothing else, a <code>config.team.changed@1</code> intent creates a team, adds or removes a member for a principal with <code>org.teams</code> on <code>org</code>, <code>GET /api/v1/teams</code> lists the teams and their members, the store projects both so a rebuild agrees, and the first administrator that <code>coforms init</code> creates holds <code>org.teams</code> and <code>org.impersonate</code> beside <code>org.grants</code> (AC-2, AS-6, ID-6, DE-1, I4, I8, I14) (#256).</p>
+</li>
+<li><p>The change class and the diff are field-level (DF-5, DF-6, D2): a label, help text or an option list is edit-class and needs <code>flow.edit</code>; a field, a control, a requirement, a section, a rule, a timer, a takeover, a target, a condition and a flow setting are structural and need <code>flow.build</code>; every <code>DefinitionChange</code> carries the <code>path</code> it sits at and the value before and after, so a diff and a refusal point at the exact place. An open draft moves to the newest published version when its starter opens it (RT-6, S04): <code>draft.rebound@1</code> keeps every value, the read&#39;s <code>rebound</code> names the values that no longer fit and the required fields the new form leaves empty, a submitted instance stays on its version, and the published schema and the OpenAPI document carry both (#256).</p>
+</li>
+<li><p>The log read is authorized (I8): <code>GET /api/v1/log</code> answers the events of the instances the principal may read (a draft stays private to its starter), the configuration changes of the flows it holds <code>instance.timeline</code> on, and everything with <code>org.grants</code> on <code>org</code>; <code>?instance=</code> keeps one instance&#39;s events and <code>?limit=</code> the newest ones for <code>coforms log</code> (S16, DX-3); <code>GET /api/v1/state</code> needs <code>org.grants</code> on <code>org</code> (#256).</p>
+</li>
+</ul>
+<h3 id="changed-again"><a class="anchor" href="#changed-again">Changed</a></h3>
+<ul>
+<li>The project is renamed from enform to CoForms: the <code>coforms</code> command, the <code>coforms.toml</code> configuration file, the <code>COFORMS_*</code> environment variables, the <code>coforms</code> and <code>coforms-worker</code> service units, the <code>coforms-*</code> identity provider realms and clients, the session cookie and the browser storage keys. The repository is now <code>4esv/coforms</code>, and the old address redirects to it. The schema <code>$id</code> domain keeps its name (#280).</li>
+<li><code>deploy/compose.yaml</code> runs <code>coforms:local</code> by default, the image you build from <code>deploy/Dockerfile</code>. No image is published.</li>
+</ul>
+<h3 id="fixed-again-again-again-again"><a class="anchor" href="#fixed-again-again-again-again">Fixed</a></h3>
+<ul>
+<li><p><code>docker build -f deploy/Dockerfile</code> works again. The build stage lacked the generated API client that the CLI imports.</p>
+</li>
+<li><p>A built server serves the interface at the site root. It answered 404, because it looked in the build output, which holds only the API client.</p>
+</li>
+<li><p>Every sign-in records the groups of a person by their directory id, read from the directory. A <code>groups</code> claim is no longer read, because Keycloak writes group names there: a group whose name was the id of another group received that group&#39;s grants, and a browser sign-in recorded no group when the token carried no claim (#72, S08, ID-4, I8).</p>
+</li>
+<li><p>The directory listing pages through the realm, so an installation with more users than one page holds lists every one of them, and CoForms declares the <code>manager</code> attribute in the realm&#39;s user profile before it sets one, because Keycloak keeps only declared attributes (#267, ID-6, AS-1).</p>
+</li>
+<li><p>A claim resolves a team or a group live through the directory, like a read does, so a member who joined the team while the task was open can claim it with no new publication; the claim reads only the groups the task names, and the instance keeps the snapshot it recorded at routing (#267, AS-4, I13, S08).</p>
+</li>
+<li><p>The task page paints once when an action and the realtime change it caused both re-render it: the newest render wins over a read still in flight, so the done control and the outcome buttons no longer appear twice (#260, RT-1, A4).</p>
+</li>
+<li><p>The instance projection folds the worker&#39;s connector call records, so an undo through the API marks the side effects that already occurred as &quot;Already sent&quot; (#53, S16, A2, I13).</p>
+</li>
+<li><p>A takeover by the holder of the task is refused, and the person a takeover took the task from may undo it, like its actor and a flow owner (#47, S10, AS-3, WF-5).</p>
+</li>
+<li><p>An intent the engine refuses for what the principal may do (a missing start scope, a claim by a non-assignee, a completion by someone who does not hold the step, an outcome the holder&#39;s grants do not cover) answers 403, not 400 or 409 (#256, I8, AC-1, AC-4).</p>
+</li>
+<li><p>A retry of a client intent with the id of an applied operation answers the applied event and resolves nothing again, on the release server and in the harness (#256, I1).</p>
+</li>
+<li><p>The escalation adds its targets and an undo reschedules the closed task&#39;s timers: the <code>timer.fired@1</code> escalation event folds its <code>adds</code> labels into the instance&#39;s assignees and the task members without removing the current owner, with <code>user:&lt;id&gt;</code> and <code>team:&lt;name&gt;</code> resolved through the team membership and the group directory named as the remaining gap, and <code>instance.undone@1</code> schedules the restored step&#39;s timers again from its settings and the undo time, re-arming a cancelled reminder and inserting the next escalation occurrence without duplicating a row. A read and a rebuild reproduce both (S12, S13, SE-4, SE-5, WF-5, I2, I3, I4) (#250, #218).</p>
+</li>
+<li><p>The builder grants a dynamic <code>starter</code> target to the signed-in principal instead of the literal target text, so the person who builds and starts the flow holds the <code>step.outcome</code> grant that the engine authorizes and can complete both steps (AS-2, AC-4, I8, ADR 0012) (#226).</p>
+</li>
+<li><p>The Entra test realm imports into Keycloak 26.0: the <code>entra</code> identity provider sets <code>pkceMethod</code> to <code>S256</code> beside <code>pkceEnabled</code>, so a fresh Compose stack starts and the integration suite can run (ID-1, ADR 0005) (#214).</p>
+</li>
+<li><p>A start records the steps its route skipped, with the conditions, on the instance&#39;s <code>instance.started@1</code> event, and <code>status.skipped</code> reads only that instance&#39;s skips, so another instance&#39;s skip or a draft run&#39;s <code>step.skipped@1</code> no longer appears (WF-1, VT-2, S05, S14, I4) (#192).</p>
+</li>
+<li><p>The OIDC callback carries every authorization response parameter into the code grant, so the <code>iss</code> parameter that Keycloak sends is no longer lost and the sign-in completes (ADR 0012) (#224).</p>
+</li>
+<li><p>The index page loads the app module as <code>/app/app.js</code>, so the site root serves the same module as <code>/app/</code> (ADR 0009) (#224).</p>
+</li>
+</ul>
+<h3 id="security"><a class="anchor" href="#security">Security</a></h3>
+<ul>
+<li><code>ws</code> is 8.23.0, which bounds the automatic pong responses that could exhaust memory, and the test toolchain pins <code>vite</code> 8.3.7, which closes the remote code execution in its network-exposed development server.</li>
+<li>The browser session encrypts the Keycloak refresh token at rest with AES-256-GCM. <code>session.encryptionKey</code> (<code>COFORMS_SESSION_ENCRYPTION_KEY</code>) holds a 32-byte key, <code>coforms init</code> writes one when the configuration has none, <code>coforms doctor</code> checks it, and a missing key or a failed decryption ends only the local session (ID-1, ID-5, ADR 0012, I8) (#218).</li>
+<li>The bearer session keeps only the token hash, never the access token (ID-4, ID-5, ADR 0012) (#218).</li>
+</ul>
+<h2 id="000---2026-10-08"><a href="https://github.com/4esv/coforms/releases/tag/v0.0.0" rel="noopener">0.0.0</a> - 2026-10-08</h2>
+<h3 id="added-again-again"><a class="anchor" href="#added-again-again">Added</a></h3>
+<ul>
+<li><code>MVP.md</code>: scope, axioms, invariants, release plan, versioning and scope rules.</li>
+<li><code>STORIES.md</code>: sixteen golden-path stories, the test method and the evidence table.</li>
+<li><code>CONTRIBUTING.md</code> and <code>AGENTS.md</code>: the work procedure.</li>
+<li>ADR 0001 (record decisions as ADRs) and ADR 0002 (license).</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../docs/changelog.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/CHANGELOG.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/" aria-current="page">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#unreleased">Unreleased</a></li><li class="inner"><a href="#when-you-upgrade-from-010">When you upgrade from 0.1.0</a></li><li class="inner"><a href="#fixed">Fixed</a></li><li class="inner"><a href="#fixed-again">Fixed</a></li><li class="inner"><a href="#added">Added</a></li><li class="inner"><a href="#changed">Changed</a></li><li class="inner"><a href="#fixed-again-again">Fixed</a></li><li class="inner"><a href="#the-interface">The interface</a></li><li class="inner"><a href="#forms-and-workflow">Forms and workflow</a></li><li class="inner"><a href="#email-and-print">Email and print</a></li><li class="inner"><a href="#other-systems">Other systems</a></li><li class="inner"><a href="#for-developers">For developers</a></li><li class="inner"><a href="#demo-and-deployment">Demo and deployment</a></li><li class="inner"><a href="#fixed-again-again-again">Fixed</a></li><li><a href="#010---2026-12-23">0.1.0 - 2026-12-23</a></li><li class="inner"><a href="#added-again">Added</a></li><li class="inner"><a href="#changed-again">Changed</a></li><li class="inner"><a href="#fixed-again-again-again-again">Fixed</a></li><li class="inner"><a href="#security">Security</a></li><li><a href="#000---2026-10-08">0.0.0 - 2026-10-08</a></li><li class="inner"><a href="#added-again-again">Added</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

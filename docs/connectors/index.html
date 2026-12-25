@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connections · CoForms</title>
+<meta name="description" content="Tell another system that a step is done, or take the choices of a field from one: webhooks, chat messages, HTTP and SQL connectors, their secrets, signatures…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/connectors/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Connections">
+<meta property="og:description" content="Tell another system that a step is done, or take the choices of a field from one: webhooks, chat messages, HTTP and SQL connectors, their secrets, signatures…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/connectors/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/connectors.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Connections","description":"Tell another system that a step is done, or take the choices of a field from one: webhooks, chat messages, HTTP and SQL connectors, their secrets, signatures…","url":"https://coforms.aesv.io/docs/connectors/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Connections","item":"https://coforms.aesv.io/docs/connectors/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="connections">Connections</h1>
+<p>CoForms can tell another system that a step is done, and take the choices of a field from one. Each such system is a <strong>connection</strong>. An administrator adds it once, and everybody who builds forms picks it by name.</p>
+<h2 id="add-one"><a class="anchor" href="#add-one">Add one</a></h2>
+<p>Open <strong>Connections</strong>. You see it when you may configure connections (the scope <code>org.connectors</code>). Press <strong>New connection</strong> and choose what it is:</p>
+<ul>
+<li><strong>Webhook</strong>: posts the facts of the request and the fields you choose to an address, signed.</li>
+<li><strong>Chat message</strong>: posts a message to a channel through an incoming webhook, as Slack and Mattermost make them.</li>
+<li><strong>HTTP API</strong>: any other system. You name what it can do: each operation reads or sends, with its method and path.</li>
+</ul>
+<p>A connection can need a secret: a key, a token, or the address of a chat webhook. A secret never goes through this page. The page shows the lines that whoever runs the server adds to its configuration, and says <strong>Secret missing</strong> until they are there.</p>
+<p><strong>Test</strong> asks an operation that reads for its answer now. <strong>Calls</strong> holds the last ten calls and what became of them, and the list says which connections work and which ones fail.</p>
+<p>A SQL connection shows here with its queries. You add or change one with the API, below.</p>
+<h2 id="send-something-when-a-step-is-done"><a class="anchor" href="#send-something-when-a-step-is-done">Send something when a step is done</a></h2>
+<p>In the builder, open <strong>Workflow</strong>, select the step and open <strong>When completed</strong>.</p>
+<ol>
+<li>Pick where to send it.</li>
+<li>Pick the outcomes that send it. Without a choice, every outcome does.</li>
+<li>Pick what each value is: a fact of the request (its number, form, step, outcome or link), a field of the form, or a text.</li>
+</ol>
+<p>In a text, <code>{{destination}}</code> stands for the answer to the field <code>destination</code>, and <code>{{number}}</code>, <code>{{form}}</code>, <code>{{step}}</code>, <code>{{outcome}}</code> and <code>{{link}}</code> for the facts. An answer that nobody gave leaves its place empty.</p>
+<h2 id="take-the-options-of-a-field-from-another-system"><a class="anchor" href="#take-the-options-of-a-field-from-another-system">Take the options of a field from another system</a></h2>
+<p>Select a field with options and choose the connection as their <strong>Source</strong>. The list in the form stays as the fallback for when the other system does not answer.</p>
+<h2 id="see-whether-it-arrived"><a class="anchor" href="#see-whether-it-arrived">See whether it arrived</a></h2>
+<p>A call that fails is tried five times, with a growing delay. After that, a person who may reassign the request or configure connections presses <strong>Send again</strong>. A call that arrived cannot be sent twice.</p>
+<p>A demo calls no other system. It shows what would go out and says that it was not sent.</p>
+<h2 id="for-developers"><a class="anchor" href="#for-developers">For developers</a></h2>
+<p>The page <strong>Connections</strong> writes what this part describes, and a SQL connector is configured here only. In the API, the CLI and the <a href="../../docs/flow-files/">flow file</a> a connection is a <strong>connector</strong>: an HTTP API, or a PostgreSQL or SQL Server database. A form can use it in two ways:</p>
+<ul>
+<li>A field <a href="#fill-a-field">fills its options or its default</a> from a read, such as the budget codes from the finance system.</li>
+<li>A step <a href="#call-an-operation-from-a-step">calls an operation when it completes</a>, such as an order in the finance system after the approval.</li>
+</ul>
+<p>A form names an operation, never an address, a query or a secret.</p>
+<h2 id="configure-an-http-connector"><a class="anchor" href="#configure-an-http-connector">Configure an HTTP connector</a></h2>
+<p>A holder of <code>org.connectors</code> on <code>org</code> posts one operation to <code>POST /api/v1/operations</code>. The <a href="../../docs/api/#start-and-send-a-request">API</a> page has the program around it.</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;id&quot;</span>: <span class="c-string">&quot;01937a4e-5f10-7000-8000-000000000001&quot;</span>,
+  <span class="c-string">&quot;type&quot;</span>: <span class="c-string">&quot;config.connector.changed@1&quot;</span>,
+  <span class="c-string">&quot;at&quot;</span>: <span class="c-number">1767225600000</span>,
+  <span class="c-string">&quot;actor&quot;</span>: <span class="c-string">&quot;&lt;your user id&gt;&quot;</span>,
+  <span class="c-string">&quot;payload&quot;</span>: {
+    <span class="c-string">&quot;connector&quot;</span>: <span class="c-string">&quot;budget&quot;</span>,
+    <span class="c-string">&quot;change&quot;</span>: <span class="c-string">&quot;configured&quot;</span>,
+    <span class="c-string">&quot;definition&quot;</span>: {
+      <span class="c-string">&quot;kind&quot;</span>: <span class="c-string">&quot;http&quot;</span>,
+      <span class="c-string">&quot;url&quot;</span>: <span class="c-string">&quot;https://finance.example.org/api&quot;</span>,
+      <span class="c-string">&quot;secret&quot;</span>: <span class="c-string">&quot;finance&quot;</span>,
+      <span class="c-string">&quot;operations&quot;</span>: [
+        { <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;codes&quot;</span>, <span class="c-string">&quot;access&quot;</span>: <span class="c-string">&quot;read&quot;</span>, <span class="c-string">&quot;method&quot;</span>: <span class="c-string">&quot;GET&quot;</span>, <span class="c-string">&quot;path&quot;</span>: <span class="c-string">&quot;/codes&quot;</span> },
+        { <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;reserve&quot;</span>, <span class="c-string">&quot;method&quot;</span>: <span class="c-string">&quot;POST&quot;</span>, <span class="c-string">&quot;path&quot;</span>: <span class="c-string">&quot;/reserve&quot;</span>, <span class="c-string">&quot;timeoutMs&quot;</span>: <span class="c-number">5000</span> }
+      ]
+    }
+  }
+}</code></pre></div>
+<ul>
+<li><code>id</code> is a UUID that you choose, and <code>actor</code> is the <code>principal.id</code> that <code>GET /api/v1/session</code> answers.</li>
+<li>Each operation is <code>read</code> or <code>write</code>. One that declares neither is <code>write</code>, so a dry run never executes it.</li>
+<li><code>purpose</code>, beside <code>kind</code>, says in up to 200 characters what the connector is for. The <code>params</code> of an operation names the parameters it takes, so the builder can ask for them.</li>
+<li>A URL holds no user, password or query, and a definition holds no other keys, so no secret reaches the log. A connector without <code>secret</code> sends no <code>Authorization</code> header.</li>
+<li>A <code>GET</code> or <code>DELETE</code> operation sends its parameters in the query. The other methods send them as a JSON body.</li>
+<li><code>&quot;change&quot;: &quot;removed&quot;</code> with the name of the connector removes it.</li>
+</ul>
+<p>The first administrator of a new installation holds <code>org.connectors</code>. In an installation from before connectors, an administrator with <code>org.grants</code> grants it: <code>coforms grant add user:&lt;id&gt; org.connectors org</code>.</p>
+<h2 id="configure-a-sql-connector"><a class="anchor" href="#configure-a-sql-connector">Configure a SQL connector</a></h2>
+<p>A SQL connector runs named queries on PostgreSQL or SQL Server. Its definition goes into the same operation:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;kind&quot;</span>: <span class="c-string">&quot;sql&quot;</span>,
+  <span class="c-string">&quot;dialect&quot;</span>: <span class="c-string">&quot;postgres&quot;</span>,
+  <span class="c-string">&quot;secret&quot;</span>: <span class="c-string">&quot;records&quot;</span>,
+  <span class="c-string">&quot;operations&quot;</span>: [
+    { <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;advisor&quot;</span>, <span class="c-string">&quot;access&quot;</span>: <span class="c-string">&quot;read&quot;</span>, <span class="c-string">&quot;query&quot;</span>: <span class="c-string">&quot;select advisor from students where id = :user&quot;</span> },
+    { <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;enroll&quot;</span>, <span class="c-string">&quot;query&quot;</span>: <span class="c-string">&quot;insert into enrollments (student, request) values (:student, :idempotency_key) on conflict (request) do nothing&quot;</span> }
+  ]
+}</code></pre></div>
+<p>Each <code>:name</code> is a bound parameter: no value becomes part of the SQL text. <code>:user</code> is the signed-in person in the read of a form. <code>:idempotency_key</code> is the key of a write, the same in every attempt. A write can run again after its answer was lost, so use the key to make a repeat do nothing.</p>
+<p>The query of a <code>read</code> operation changes nothing. On PostgreSQL it is one statement in a read-only transaction. SQL Server has no read-only transaction, so there a read is one <code>SELECT</code> without a word that changes data, in a transaction that is rolled back. A function can still reach outside the transaction, so give a connector that only reads a login that can only read (<code>db_datareader</code> on SQL Server).</p>
+<p>The tests run the PostgreSQL connector against a real database. SQL Server is tested against a stand-in for its driver only, so try it against your server first.</p>
+<h2 id="secrets"><a class="anchor" href="#secrets">Secrets</a></h2>
+<p>A definition names a secret. The configuration of the installation holds its value, in the file:</p>
+<div class="block"><pre tabindex="0"><code>[connectorSecrets.finance]
+authorization = &quot;Bearer …&quot;
+origin = &quot;https://finance.example.org&quot;
+
+[connectorSecrets.records]
+url = &quot;postgres://coforms_reader:…@db.example.org:5432/records?sslmode=verify-full&quot;</code></pre></div>
+<p>or in the environment of the server and the worker:</p>
+<div class="block"><pre tabindex="0"><code>COFORMS_CONNECTOR_SECRETS=<span class="c-string">'{&quot;finance&quot;:{&quot;authorization&quot;:&quot;Bearer …&quot;,&quot;origin&quot;:&quot;https://finance.example.org&quot;}}'</span></code></pre></div>
+<p>An HTTP secret has an <code>origin</code> and at least one of these:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What the server does with it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>authorization</code></td>
+<td>sends it as the <code>Authorization</code> header</td>
+</tr>
+<tr>
+<td><code>signingKey</code></td>
+<td>signs each request (see below) and never sends the key</td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td>adds it to the address, for a chat webhook whose address is itself the secret</td>
+</tr>
+</tbody></table></div>
+<p><code>authorization</code> is the whole <code>Authorization</code> header. It is sent only to <code>origin</code>: a connector whose URL has another scheme, host or port gets no secret, and its calls fail.</p>
+<p>For SQL, the secret is the database URL. A SQL Server URL is <code>sqlserver://user:password@host:1433/database</code>. The connection is encrypted and the certificate is checked, unless the URL says <code>encrypt=false</code> or <code>trustServerCertificate=true</code>.</p>
+<p>No API answer, event or log line holds a secret.</p>
+<h2 id="addresses-in-your-network"><a class="anchor" href="#addresses-in-your-network">Addresses in your network</a></h2>
+<p>A call to a loopback, private, link-local or cloud metadata address is refused, also when a name points to one (<a href="../../docs/adr/0024-connector-destinations/">ADR 0024</a>). A person who may write a connector could otherwise make the server read what only the server can reach. Name the hosts that connectors may call:</p>
+<div class="block"><pre tabindex="0"><code>[connectors]
+privateHosts = [&quot;erp.internal.example.org&quot;, &quot;10.20.0.0/16&quot;]</code></pre></div>
+<p>or <code>COFORMS_CONNECTOR_PRIVATE_HOSTS=erp.internal.example.org,10.20.0.0/16</code>. The <code>origin</code> of a secret is allowed without this. A demo server calls no other system and takes no connector: the change is refused with the code <code>demo-connectors</code>.</p>
+<h2 id="fill-a-field"><a class="anchor" href="#fill-a-field">Fill a field</a></h2>
+<p>A field takes its options or its default from a <code>read</code> operation, named as <code>&lt;connector&gt;.&lt;operation&gt;</code>:</p>
+<div class="block"><pre tabindex="0"><code>{ <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;code&quot;</span>, <span class="c-string">&quot;control&quot;</span>: <span class="c-string">&quot;select&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Budget code&quot;</span>, <span class="c-string">&quot;optionsFrom&quot;</span>: <span class="c-string">&quot;budget.codes&quot;</span> },
+{ <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;term&quot;</span>, <span class="c-string">&quot;control&quot;</span>: <span class="c-string">&quot;text&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Term&quot;</span>, <span class="c-string">&quot;valueFrom&quot;</span>: <span class="c-string">&quot;records.term&quot;</span> }</code></pre></div>
+<p>The server runs the read when a person opens the form, and again when they start, send or complete it, so a value is checked against what the connector answers then. Its one parameter is <code>user</code>, the ID of the signed-in person.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>The read answers</th>
+<th>Options</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="The read answers">SQL rows</td>
+<td data-name="Options">the first column of each row, at most 1000 rows</td>
+<td data-name="Default">the first column of the first row</td>
+</tr>
+<tr>
+<td data-name="The read answers">A JSON array</td>
+<td data-name="Options">each string or number, or the <code>value</code> of each object</td>
+<td data-name="Default">the first item</td>
+</tr>
+<tr>
+<td data-name="The read answers">One JSON string or number</td>
+<td data-name="Options">none</td>
+<td data-name="Default">that value</td>
+</tr>
+</tbody></table></div>
+<p>A default applies when the request starts, to a field of the request form that the start does not set. An HTTP read answers JSON of at most 1 MB.</p>
+<p>A read that fails supplies nothing, so the field keeps what the flow file holds. A <code>write</code> operation never runs for a field.</p>
+<h2 id="call-an-operation-from-a-step"><a class="anchor" href="#call-an-operation-from-a-step">Call an operation from a step</a></h2>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;finance&quot;</span>,
+  <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;team&quot;</span>: <span class="c-string">&quot;finance&quot;</span> }],
+  <span class="c-string">&quot;outcomes&quot;</span>: [<span class="c-string">&quot;approve&quot;</span>, <span class="c-string">&quot;reject&quot;</span>],
+  <span class="c-string">&quot;calls&quot;</span>: [
+    { <span class="c-string">&quot;operation&quot;</span>: <span class="c-string">&quot;budget.reserve&quot;</span>, <span class="c-string">&quot;outcomes&quot;</span>: [<span class="c-string">&quot;approve&quot;</span>], <span class="c-string">&quot;params&quot;</span>: { <span class="c-string">&quot;code&quot;</span>: { <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;code&quot;</span> } } }
+  ]
+}</code></pre></div>
+<p>Each parameter is a <a href="../../docs/forms/#one-expression-format">JSON Logic</a> expression over the values of the form and <code>context</code>: <code>step</code>, <code>outcome</code>, <code>user</code>, <code>form</code> (the slug), <code>submission</code> (the id), <code>number</code> and <code>link</code>. The outcome of the request form is <code>submit</code>. <code>cat</code> joins its operands to one text, and leaves an answer that nobody gave empty:</p>
+<div class="block"><pre tabindex="0"><code>{ <span class="c-string">&quot;text&quot;</span>: { <span class="c-string">&quot;cat&quot;</span>: [<span class="c-string">&quot;Trip to &quot;</span>, { <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;destination&quot;</span> }, <span class="c-string">&quot; is approved. &quot;</span>, { <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;context.link&quot;</span> }] } }</code></pre></div>
+<p>The log holds a link as <code>coforms:/?flow=…</code>, and the worker puts the public URL in its place when it sends. That address opens the page of the request. A dry run has no request yet, so its values have no number and no link.</p>
+<p><code>outcomes</code> limits the call to those outcomes. Without it, every completion calls. A flow holds no SQL: a push refuses a <code>sql</code> or <code>query</code> key and names its path.</p>
+<p>The <a href="../../docs/operations/#the-worker">worker</a> makes the call after the step completes, so a slow system holds nobody up. A parameter that reads a value the form does not have makes the call fail with <code>a parameter is missing</code>, and the step still completes. An undo cancels the calls that have not run.</p>
+<h2 id="timeouts-retries-and-the-log"><a class="anchor" href="#timeouts-retries-and-the-log">Timeouts, retries and the log</a></h2>
+<p>A call has 10 seconds, or <code>timeoutMs</code>, at most 60 seconds. A write carries an <code>Idempotency-Key</code> header that is the same in every attempt, so the other system can drop a repeat. A write that fails is tried again with a growing delay, five times in all. A redirect is not followed.</p>
+<p>Each attempt and each read of a form appends <code>connector.called@1</code> with the operation, the time and the outcome, never a request or an answer.</p>
+<h2 id="check-a-signed-request"><a class="anchor" href="#check-a-signed-request">Check a signed request</a></h2>
+<p>With a <code>signingKey</code>, each request has this header:</p>
+<div class="block"><pre tabindex="0"><code>X-CoForms-Signature: t=1767225600,v1=5f1c…</code></pre></div>
+<p><code>t</code> is the time in seconds. <code>v1</code> is the HMAC-SHA-256 of <code>&lt;t&gt;.&lt;body&gt;</code> with the key, in lowercase hex. Use the raw body, before any parsing. A request without a body signs <code>&lt;t&gt;.&lt;path and query&gt;</code>. Compare in constant time and refuse an old time:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">import</span> { createHmac, timingSafeEqual } <span class="c-word">from</span> <span class="c-string">'node:crypto'</span>
+
+<span class="c-word">export</span> <span class="c-word">function</span> isFromCoForms(header, rawBody, key) {
+  <span class="c-word">const</span> [, t, v1] = /^t=(\d+),v1=([<span class="c-number">0</span>-9a-f]{<span class="c-number">64</span>})$/.exec(header ?? <span class="c-string">''</span>) ?? []
+  <span class="c-word">if</span> (t === <span class="c-word">undefined</span> || Math.abs(Date.now() / <span class="c-number">1000</span> - Number(t)) &gt; <span class="c-number">300</span>) <span class="c-word">return</span> <span class="c-word">false</span>
+  <span class="c-word">const</span> mac = createHmac(<span class="c-string">'sha256'</span>, key).update(<span class="c-string">`${t}.${rawBody}`</span>).digest()
+  <span class="c-word">return</span> timingSafeEqual(mac, Buffer.<span class="c-word">from</span>(v1, <span class="c-string">'hex'</span>))
+}</code></pre></div>
+<p>The <code>Idempotency-Key</code> header stays the same when a call is tried or sent again, so keep the keys you have handled. The body of the ready-made webhook is one flat object:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;number&quot;</span>: <span class="c-string">&quot;REQ-1042&quot;</span>,
+  <span class="c-string">&quot;form&quot;</span>: <span class="c-string">&quot;travel-request&quot;</span>,
+  <span class="c-string">&quot;step&quot;</span>: <span class="c-string">&quot;manager&quot;</span>,
+  <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span>,
+  <span class="c-string">&quot;link&quot;</span>: <span class="c-string">&quot;https://forms.example.edu/?flow=travel-request&amp;instance=6f1c0d52…&quot;</span>,
+  <span class="c-string">&quot;destination&quot;</span>: <span class="c-string">&quot;Lyon&quot;</span>
+}</code></pre></div>
+<p>A chat webhook is a connector with <code>path</code> in its secret and the operation <code>{ &quot;name&quot;: &quot;message&quot;, &quot;method&quot;: &quot;POST&quot;, &quot;path&quot;: &quot;/&quot;, &quot;params&quot;: [&quot;text&quot;] }</code>.</p>
+<h2 id="in-a-dry-run"><a class="anchor" href="#in-a-dry-run">In a dry run</a></h2>
+<p>A <a href="../../docs/builder/#preview-and-test">dry run</a> makes the reads and none of the writes. <strong>Preview and test</strong> in the builder lists them under <strong>Connection calls</strong>, and a write shows there as &quot;Would have sent&quot; with its values and the outcomes that make it. From a terminal, <code>coforms flow dry-run --json</code> holds the same.</p>
+<p>The reads of the request form run as the person the dry run acts as, and their defaults take part in the route. A later step has no submitted data in a dry run, so a value that only that step supplies is left out.</p>
+<h2 id="the-api"><a class="anchor" href="#the-api">The API</a></h2>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>What it does</th>
+<th>Who</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Operation"><code>GET /api/v1/connectors</code></td>
+<td data-name="What it does">The names, operations and parameters; for <code>org.connectors</code> also the definition, whether the secret is set, and the last ten calls</td>
+<td data-name="Who"><code>flow.build</code> on any flow, or <code>org.connectors</code></td>
+</tr>
+<tr>
+<td data-name="Operation"><code>POST /api/v1/connectors/{connector}/operations/{operation}/try</code></td>
+<td data-name="What it does">Runs one <code>read</code> now and answers it. A write is refused</td>
+<td data-name="Who"><code>org.connectors</code></td>
+</tr>
+<tr>
+<td data-name="Operation"><code>GET /api/v1/instances/{id}/calls</code></td>
+<td data-name="What it does">What a request sent, with status, attempts and last error</td>
+<td data-name="Who">who may read the request</td>
+</tr>
+<tr>
+<td data-name="Operation"><code>POST /api/v1/instances/{id}/calls/{call}/retry</code></td>
+<td data-name="What it does">Queues a failed call again, with the same key, and records <code>connector.retried@1</code></td>
+<td data-name="Who"><code>task.reassign</code> on the flow, <code>org.connectors</code> or <code>org.grants</code></td>
+</tr>
+</tbody></table></div>
+<p><a href="../../docs/adr/0023-connections/">ADR 0023</a> has the reasons.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/group-decisions/"><span>Before</span> Group decisions</a><a rel="next" href="../../docs/quick-setup/"><span>Next</span> Set it up locally</a></nav>
+<footer class="foot">
+<p><a href="../../docs/connectors.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/connectors.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/" aria-current="page">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#add-one">Add one</a></li><li><a href="#send-something-when-a-step-is-done">Send something when a step is done</a></li><li><a href="#take-the-options-of-a-field-from-another-system">Take the options of a field from another system</a></li><li><a href="#see-whether-it-arrived">See whether it arrived</a></li><li><a href="#for-developers">For developers</a></li><li><a href="#configure-an-http-connector">Configure an HTTP connector</a></li><li><a href="#configure-a-sql-connector">Configure a SQL connector</a></li><li><a href="#secrets">Secrets</a></li><li><a href="#addresses-in-your-network">Addresses in your network</a></li><li><a href="#fill-a-field">Fill a field</a></li><li><a href="#call-an-operation-from-a-step">Call an operation from a step</a></li><li><a href="#timeouts-retries-and-the-log">Timeouts, retries and the log</a></li><li><a href="#check-a-signed-request">Check a signed request</a></li><li><a href="#in-a-dry-run">In a dry run</a></li><li><a href="#the-api">The API</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

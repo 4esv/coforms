@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoForms: Stories · CoForms</title>
+<meta name="description" content="This document describes the golden paths of CoForms from the point of view of each person. Each story is an acceptance test. A requirement in MVP.md is done…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/stories/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="CoForms: Stories">
+<meta property="og:description" content="This document describes the golden paths of CoForms from the point of view of each person. Each story is an acceptance test. A requirement in MVP.md is done…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/stories/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/stories.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"CoForms: Stories","description":"This document describes the golden paths of CoForms from the point of view of each person. Each story is an acceptance test. A requirement in MVP.md is done…","url":"https://coforms.aesv.io/docs/stories/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"CoForms: Stories","item":"https://coforms.aesv.io/docs/stories/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="coforms-stories">CoForms: Stories</h1>
+<p>This document describes the golden paths of CoForms from the point of view of each person. Each story is an acceptance test. A requirement in <code>MVP.md</code> is done only when each story that cites it passes.</p>
+<p>Each story has two layers:</p>
+<ol>
+<li><strong>Engine path.</strong> The story through the CLI and the HTTP API. This is the proof.</li>
+<li><strong>Interface path.</strong> The same story through the GUI. Each GUI step must map to engine steps. If a GUI step does not map, the GUI is incorrect.</li>
+</ol>
+<p>The engine path passes before work on the interface path starts.</p>
+<h2 id="contents"><a class="anchor" href="#contents">Contents</a></h2>
+<ol>
+<li><a href="#rules">Rules</a></li>
+<li><a href="#test-method">Test method</a></li>
+<li><a href="#evidence">Evidence</a></li>
+<li><a href="#cast">Cast</a></li>
+<li><a href="#example-flow">Example flow</a></li>
+<li><a href="#part-1-build">Part 1: Build</a></li>
+<li><a href="#part-2-submit-and-route">Part 2: Submit and route</a></li>
+<li><a href="#part-3-act-on-work">Part 3: Act on work</a></li>
+<li><a href="#part-4-know-what-happened">Part 4: Know what happened</a></li>
+<li><a href="#traceability">Traceability</a></li>
+</ol>
+<h2 id="rules"><a class="anchor" href="#rules">Rules</a></h2>
+<ul>
+<li>Story IDs (<code>S01</code> and up) are permanent. Do not reuse them. A withdrawn story stays in this document with the label <strong>Withdrawn</strong>.</li>
+<li>Each acceptance criterion uses the form Given, When, Then. Each criterion becomes one or more automated tests in <code>stories/S&lt;nn&gt;-&lt;slug&gt;/</code>. The slug is in the story heading.</li>
+<li><strong>Measures</strong> make a golden path measurable. CI checks the measures that it can check. The pilot checks the others.</li>
+<li><strong>Refs</strong> cite the requirements and invariants of <code>MVP.md</code> that the story uses.</li>
+<li>Tests use <code>--json</code> output. The human-readable output in this document is an example.</li>
+<li>A story does not add scope. If a story needs something that <code>MVP.md</code> does not contain, amend <code>MVP.md</code> first.</li>
+</ul>
+<h2 id="test-method"><a class="anchor" href="#test-method">Test method</a></h2>
+<p>Stories are the center of the test suite. The golden path of each story is fixed. All other tests are controlled variations of it.</p>
+<h3 id="golden-path"><a class="anchor" href="#golden-path">Golden path</a></h3>
+<p>Each story has one executable scenario: <code>stories/S&lt;nn&gt;-&lt;slug&gt;/scenario.ts</code>. The scenario uses the public API. Its steps match the story: a person acts, then a condition must be true.</p>
+<p>Golden paths are deterministic (I6). If a golden path is flaky, the engine or the scenario has a defect. Do not retry it until it passes.</p>
+<p>The scenario runs in four modes. Where the modes overlap, the results must be equal.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Execution</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>api</code></td>
+<td>The scenario against the HTTP API.</td>
+</tr>
+<tr>
+<td><code>cli</code></td>
+<td>The same steps through the CLI with <code>--json</code>.</td>
+</tr>
+<tr>
+<td><code>dry</code></td>
+<td>The same steps as a dry run. The side-effect intents must equal those of <code>api</code> (I7).</td>
+</tr>
+<tr>
+<td><code>gui</code></td>
+<td>The same steps in a browser. This mode starts when the interface path exists.</td>
+</tr>
+</tbody></table></div>
+<h3 id="fuzzy-paths"><a class="anchor" href="#fuzzy-paths">Fuzzy paths</a></h3>
+<p>Variation operators generate fuzzy paths from each golden path. Do not write fuzzy tests by hand.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Variation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Actor</td>
+<td>Do each step as each person in the cast. The expected result comes from the scopes of that person: success, or an authorization failure.</td>
+</tr>
+<tr>
+<td>Duplicate</td>
+<td>Send each operation two times. Deliver each job two times. The end state does not change (I1, I3).</td>
+</tr>
+<tr>
+<td>Race</td>
+<td>Add a competing action by another person at each step: two claims, claim and takeover, edit and publish.</td>
+</tr>
+<tr>
+<td>Fault</td>
+<td>At each step boundary, stop the realtime connection, stop the worker, or restart the server.</td>
+</tr>
+<tr>
+<td>Offline</td>
+<td>Do the steps of a person without a connection. Refresh during the steps. Then reconnect.</td>
+</tr>
+<tr>
+<td>Clock</td>
+<td>Move the clock forward, move it back, or skew it, near deadlines and idle limits.</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>Generate valid and invalid form data from the flow schema, with property-based generation.</td>
+</tr>
+<tr>
+<td>Version</td>
+<td>Publish a new definition version between two steps.</td>
+</tr>
+</tbody></table></div>
+<h3 id="oracles"><a class="anchor" href="#oracles">Oracles</a></h3>
+<p>The suite checks each run, golden or generated, in this order:</p>
+<ol>
+<li>All invariants (I1 to I16) are true. This check does not depend on the variation.</li>
+<li>The end state is equal to the golden end state, or to the deviation that the operator predicts. Examples: an authorization failure, or a refused takeover with the remaining time.</li>
+<li>The timeline is consistent. Each state change has an attributed event. All events are in one global order.</li>
+</ol>
+<h3 id="failures"><a class="anchor" href="#failures">Failures</a></h3>
+<p>When a fuzzy run fails:</p>
+<ol>
+<li>Minimize it to the smallest variation that fails.</li>
+<li>Add it to the story as a named variant, for example <code>S10.v3: takeover races release</code>, with its own fixture.</li>
+<li>The variant runs at each change, as the golden path does.</li>
+</ol>
+<p>The suite grows from real failures. Each failure stays with the story that it broke.</p>
+<h3 id="coverage"><a class="anchor" href="#coverage">Coverage</a></h3>
+<p>Coverage is the matrix of story, operator and mode. The build writes it to <code>stories/MATRIX.md</code>. CI fails if:</p>
+<ul>
+<li>an in-scope requirement has no story and no requirement test,</li>
+<li>a story does not run under an operator that applies to it, or</li>
+<li>a matrix cell is skipped without a written reason in the story.</li>
+</ul>
+<h2 id="evidence"><a class="anchor" href="#evidence">Evidence</a></h2>
+<p>This table records where each story was done. Update it in the same pull request as the work. Use issue numbers (<code>#12</code>), test paths and commit hashes. A story is <strong>Done</strong> when both paths pass.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Story</th>
+<th>Engine issue</th>
+<th>Engine tests</th>
+<th>Engine commits</th>
+<th>Interface issue</th>
+<th>Interface commits</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Story">S01</td>
+<td data-name="Engine issue">#38, #258, #264</td>
+<td data-name="Engine tests">stories/S01-publish-flow/scenario.test.ts, stories/S01-publish-flow/operators.test.ts, integration/cli.test.ts, integration/builder.test.ts</td>
+<td data-name="Engine commits">ad5ddca eac5f63 58750b7</td>
+<td data-name="Interface issue">#224, #264</td>
+<td data-name="Interface commits">fa4992c d086700 b7a73b7 28f960b</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S02</td>
+<td data-name="Engine issue">#39</td>
+<td data-name="Engine tests">stories/S02-grant-scopes/scenario.test.ts, stories/S02-grant-scopes/operators.test.ts, tools/allowed-outcomes.test.ts, interface/app/sharing.test.ts, integration/sharing-diff.test.ts, integration/teams.test.ts</td>
+<td data-name="Engine commits">5383f8c e9b044d 565016a 1e92d7c</td>
+<td data-name="Interface issue">#264</td>
+<td data-name="Interface commits">55fe4ce 5b75e94</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S03</td>
+<td data-name="Engine issue">#40</td>
+<td data-name="Engine tests">stories/S03-edit-text/scenario.test.ts, stories/S03-edit-text/operators.test.ts, tools/merge.test.ts, tools/diff.test.ts, server/draft-merge.test.ts, server/diff.test.ts, interface/app/diff.test.ts, integration/sharing-diff.test.ts</td>
+<td data-name="Engine commits">e436106 5808cdc 889e4a6 93615cd f668370 068d078</td>
+<td data-name="Interface issue">#264</td>
+<td data-name="Interface commits">55fe4ce a7e4c4b e85bd21 b352063 28f960b</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S04</td>
+<td data-name="Engine issue">#41</td>
+<td data-name="Engine tests">stories/S04-add-field-live/scenario.test.ts, stories/S04-add-field-live/operators.test.ts, tools/diff.test.ts, server/diff.test.ts, integration/sharing-diff.test.ts</td>
+<td data-name="Engine commits">c38bb5e bc6b63a f668370 068d078</td>
+<td data-name="Interface issue">#264</td>
+<td data-name="Interface commits">55fe4ce 6caf363</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S05</td>
+<td data-name="Engine issue">#42, #264</td>
+<td data-name="Engine tests">stories/S05-skip-step/scenario.test.ts, stories/S05-skip-step/operators.test.ts, tools/dryrun.test.ts</td>
+<td data-name="Engine commits">501e5e3 0f1dcbf</td>
+<td data-name="Interface issue">#264</td>
+<td data-name="Interface commits">d086700 b7a73b7 28f960b</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S06</td>
+<td data-name="Engine issue">#43</td>
+<td data-name="Engine tests">stories/S06-start-submission/scenario.test.ts, stories/S06-start-submission/operators.test.ts, stories/S06-start-submission/gui.test.ts, stories/interface-shell/gui.test.ts</td>
+<td data-name="Engine commits">7d0b973 f0acdb8 752a696</td>
+<td data-name="Interface issue">#181, #262, #269</td>
+<td data-name="Interface commits">640d062 f9e809d f9e5224 a44312b 831f48e</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S07</td>
+<td data-name="Engine issue">#44</td>
+<td data-name="Engine tests">stories/S07-lose-connection/scenario.test.ts, stories/S07-lose-connection/operators.test.ts, stories/S07-lose-connection/gui.test.ts, interface/app/local.test.ts</td>
+<td data-name="Engine commits">8d6bb33</td>
+<td data-name="Interface issue">#262</td>
+<td data-name="Interface commits"></td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S08</td>
+<td data-name="Engine issue">#45, #72, #264, #267</td>
+<td data-name="Engine tests">stories/S08-route/scenario.test.ts, stories/S08-route/operators.test.ts, tools/dryrun.test.ts, stories/S08-route/deprovisioned.test.ts, tools/claim-live.test.ts, tools/deprovision.test.ts, server/deprovision.test.ts, integration/deprovision.test.ts, integration/identity.test.ts</td>
+<td data-name="Engine commits">c3d8025 27e0712 0d3e6c4 2c6f69a 4f9251d 5eefdd1 f562869</td>
+<td data-name="Interface issue">#264</td>
+<td data-name="Interface commits">b7a73b7 28f960b</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S09</td>
+<td data-name="Engine issue">#46</td>
+<td data-name="Engine tests">stories/S09-claim-approve/scenario.test.ts, stories/S09-claim-approve/operators.test.ts, stories/S09-claim-approve/gui.test.ts</td>
+<td data-name="Engine commits">8888d67 98e561c 7ebabdc 0abfea9</td>
+<td data-name="Interface issue">#269</td>
+<td data-name="Interface commits">db9c85b 7fb6eb8</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S10</td>
+<td data-name="Engine issue">#47</td>
+<td data-name="Engine tests">stories/S10-takeover/scenario.test.ts, stories/S10-takeover/operators.test.ts, tools/takeover-undo.test.ts, stories/S10-takeover/gui.test.ts</td>
+<td data-name="Engine commits">d165932 0f1c912 23a561a 7ebabdc 0abfea9</td>
+<td data-name="Interface issue">#269</td>
+<td data-name="Interface commits">db9c85b 7fb6eb8</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S11</td>
+<td data-name="Engine issue">#48</td>
+<td data-name="Engine tests">stories/S11-send-back/scenario.test.ts, stories/S11-send-back/operators.test.ts, stories/S11-send-back/gui.test.ts</td>
+<td data-name="Engine commits">981b365 07da674 7ebabdc 0abfea9</td>
+<td data-name="Interface issue">#269</td>
+<td data-name="Interface commits">db9c85b 7fb6eb8</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S12</td>
+<td data-name="Engine issue">#49, #264</td>
+<td data-name="Engine tests">stories/S12-reminders-escalation/scenario.test.ts, stories/S12-reminders-escalation/operators.test.ts, tools/dryrun.test.ts, stories/S12-reminders-escalation/gui.test.ts</td>
+<td data-name="Engine commits">e85a55b 94a10c9</td>
+<td data-name="Interface issue">#264, #269</td>
+<td data-name="Interface commits">b7a73b7 28f960b ee9127c</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S13</td>
+<td data-name="Engine issue">#50</td>
+<td data-name="Engine tests">stories/S13-withdraw-cancel/scenario.test.ts, stories/S13-withdraw-cancel/operators.test.ts, stories/S13-withdraw-cancel/gui.test.ts</td>
+<td data-name="Engine commits">0194b88 243cf21 7ebabdc 0abfea9</td>
+<td data-name="Interface issue">#269</td>
+<td data-name="Interface commits">db9c85b 7fb6eb8</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S14</td>
+<td data-name="Engine issue">#51</td>
+<td data-name="Engine tests">stories/S14-find-status/scenario.test.ts, stories/S14-find-status/operators.test.ts, tools/step-skipped.test.ts, stories/S14-find-status/gui.test.ts</td>
+<td data-name="Engine commits">4cb4d49 f7ca96e faaadba 17cebe9 7ebabdc 0abfea9</td>
+<td data-name="Interface issue">#269</td>
+<td data-name="Interface commits">db9c85b 7fb6eb8</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S15</td>
+<td data-name="Engine issue">#52</td>
+<td data-name="Engine tests">stories/S15-investigate/scenario.test.ts, stories/S15-investigate/operators.test.ts, stories/S15-investigate/gui.test.ts</td>
+<td data-name="Engine commits">2768a41 0c36f20</td>
+<td data-name="Interface issue">#269</td>
+<td data-name="Interface commits">ee9127c 4c0967d</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S16</td>
+<td data-name="Engine issue">#53</td>
+<td data-name="Engine tests">stories/S16-undo/scenario.test.ts, stories/S16-undo/operators.test.ts, stories/S16-undo/gui.test.ts</td>
+<td data-name="Engine commits">5bf4a30 ec6ab98 9b79685 7ebabdc 0abfea9</td>
+<td data-name="Interface issue">#269</td>
+<td data-name="Interface commits">db9c85b 7fb6eb8</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Story">S17</td>
+<td data-name="Engine issue">#293</td>
+<td data-name="Engine tests">stories/S17-committee-sign-off/scenario.test.ts, stories/S17-committee-sign-off/operators.test.ts, tools/group-completion.test.ts, integration/group-completion.test.ts</td>
+<td data-name="Engine commits">4c005dc 2c27ac1</td>
+<td data-name="Interface issue">#290, #294</td>
+<td data-name="Interface commits">22d6166 7ca9029</td>
+<td data-name="Status">Interface in progress</td>
+</tr>
+<tr>
+<td data-name="Story">S18</td>
+<td data-name="Engine issue">none</td>
+<td data-name="Engine tests">stories/S18-reject-request/scenario.test.ts, stories/S18-reject-request/operators.test.ts, tools/outcome-transitions.test.ts, integration/outcomes.test.ts</td>
+<td data-name="Engine commits">2bc0e0a c0a53b5</td>
+<td data-name="Interface issue">#290</td>
+<td data-name="Interface commits">5135563 089b169 c2b7eb0</td>
+<td data-name="Status">Interface in progress</td>
+</tr>
+</tbody></table></div>
+<p>Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17 and S18 have their interface, but no <code>gui</code> suite drives it yet, so they are not Done.</p>
+<p>Some requirements of MVP.md that no story cites have their evidence here.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Issue</th>
+<th>Tests</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Requirement">SE-6</td>
+<td data-name="Issue">#84</td>
+<td data-name="Tests">tools/connectors.test.ts, server/connectors.test.ts, integration/connectors.test.ts</td>
+<td data-name="Status">Engine passes</td>
+</tr>
+<tr>
+<td data-name="Requirement">SE-7</td>
+<td data-name="Issue">#85</td>
+<td data-name="Tests">tools/connector-calls.test.ts, server/sql.test.ts, integration/sql-connector.test.ts, integration/connectors.test.ts</td>
+<td data-name="Status">Engine passes (SQL Server against a stand-in driver)</td>
+</tr>
+<tr>
+<td data-name="Requirement">FM-6</td>
+<td data-name="Issue">#79</td>
+<td data-name="Tests">tools/connector-reads.test.ts, integration/connector-reads.test.ts</td>
+<td data-name="Status">Engine passes</td>
+</tr>
+<tr>
+<td data-name="Requirement">DR-2</td>
+<td data-name="Issue">#88</td>
+<td data-name="Tests">tools/dryrun.test.ts, integration/connector-reads.test.ts</td>
+<td data-name="Status">Engine passes</td>
+</tr>
+<tr>
+<td data-name="Requirement">FM-8</td>
+<td data-name="Issue">none</td>
+<td data-name="Tests">tools/signature.test.ts, tools/signature-pad.test.ts, tools/pdf.test.ts, integration/signature.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Requirement">ID-7</td>
+<td data-name="Issue">#291</td>
+<td data-name="Tests">server/directory.test.ts, server/demoSignIn.test.ts, server/guard.test.ts, integration/demo-directory.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Requirement">VT-7</td>
+<td data-name="Issue">#292</td>
+<td data-name="Tests">tools/board.test.ts, interface/app/submissions.test.ts, integration/board.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Requirement">VT-8</td>
+<td data-name="Issue">none</td>
+<td data-name="Tests">tools/comments.test.ts, interface/app/comments.test.ts, integration/comments.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Requirement">VT-9</td>
+<td data-name="Issue">none</td>
+<td data-name="Tests">tools/performance.test.ts, tools/export.test.ts, interface/app/performance.test.ts, integration/performance.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Requirement">DX-5</td>
+<td data-name="Issue">none</td>
+<td data-name="Tests">tools/authoring.test.ts, cli/flowtest.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Requirement">DX-6</td>
+<td data-name="Issue">none</td>
+<td data-name="Tests">tools/flow-cases.test.ts, cli/flowtest.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+</tbody></table></div>
+<h2 id="cast"><a class="anchor" href="#cast">Cast</a></h2>
+<p>The cast are people, not roles. Their grants give their capabilities.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Person</th>
+<th>Situation</th>
+<th>Grants (example)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Person">Dana</td>
+<td data-name="Situation">Developer. Maintains CoForms at the institution.</td>
+<td data-name="Grants (example)"><code>org.grants</code>, <code>org.connectors</code>, <code>org.teams</code>, <code>org.impersonate</code>, and <code>flow.build</code> on all flows</td>
+</tr>
+<tr>
+<td data-name="Person">Priya</td>
+<td data-name="Situation">Department coordinator. Owns the overload flow.</td>
+<td data-name="Grants (example)">On <code>course-overload</code>: <code>flow.edit</code>, <code>flow.dryrun</code>, <code>instance.read</code>, <code>instance.timeline</code>, <code>task.reassign</code></td>
+</tr>
+<tr>
+<td data-name="Person">Sam</td>
+<td data-name="Situation">Student.</td>
+<td data-name="Grants (example)"><code>instance.start</code> on <code>course-overload</code>, through the group <code>All-Students</code></td>
+</tr>
+<tr>
+<td data-name="Person">Dr. Okafor</td>
+<td data-name="Situation">Advisor of Sam.</td>
+<td data-name="Grants (example)">Target of step <code>advisor</code> by field. <code>step.outcome:approve</code> and <code>step.outcome:send_back</code> on that step.</td>
+</tr>
+<tr>
+<td data-name="Person">Dr. Lin</td>
+<td data-name="Situation">Chair of Computer Science.</td>
+<td data-name="Grants (example)">Member of <code>CS-Chairs</code>. <code>step.outcome:approve</code> and <code>step.outcome:send_back</code> on step <code>chair</code>.</td>
+</tr>
+<tr>
+<td data-name="Person">Lee, Ana</td>
+<td data-name="Situation">Registrar staff. Peers.</td>
+<td data-name="Grants (example)">Members of team <code>registrar-office</code>. <code>step.outcome:approve</code> and <code>step.outcome:reject</code> on step <code>registrar</code>.</td>
+</tr>
+<tr>
+<td data-name="Person">Jordan</td>
+<td data-name="Situation">Registrar reviewer.</td>
+<td data-name="Grants (example)">Member of <code>registrar-office</code>. <code>step.outcome:send_back</code> only. Jordan is a reviewer, not an approver.</td>
+</tr>
+</tbody></table></div>
+<h2 id="example-flow"><a class="anchor" href="#example-flow">Example flow</a></h2>
+<p>All stories use one flow, so that they share fixtures.</p>
+<p><strong><code>course-overload</code></strong>: a student asks for permission to take more credits than the standard limit.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Targets</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Step"><code>request</code></td>
+<td data-name="Targets"><code>starter</code></td>
+<td data-name="Notes">Sam fills in the form.</td>
+</tr>
+<tr>
+<td data-name="Step"><code>advisor</code></td>
+<td data-name="Targets"><code>field:advisor</code></td>
+<td data-name="Notes">Approve or send back.</td>
+</tr>
+<tr>
+<td data-name="Step"><code>chair</code></td>
+<td data-name="Targets">group <code>CS-Chairs</code></td>
+<td data-name="Notes">Skipped when <code>overload_credits &lt;= 2</code>.</td>
+</tr>
+<tr>
+<td data-name="Step"><code>registrar</code></td>
+<td data-name="Targets">team <code>registrar-office</code></td>
+<td data-name="Notes">Approve or reject. Takeover is allowed after 4 hours of idle time.</td>
+</tr>
+</tbody></table></div>
+<h2 id="part-1-build"><a class="anchor" href="#part-1-build">Part 1: Build</a></h2>
+<h3 id="s01-create-and-publish-a-flow-publish-flow"><a class="anchor" href="#s01-create-and-publish-a-flow-publish-flow">S01: Create and publish a flow (<code>publish-flow</code>)</a></h3>
+<blockquote>
+<p>As Dana, I want to define a flow as a file, test it and publish it, so that a new process starts without the GUI.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> login                                   <span class="c-comment"># SSO device flow</span>
+<span class="c-word">coforms</span> flow init course-overload               <span class="c-comment"># writes course-overload.flow.json in canonical form</span>
+<span class="c-comment"># edit the file</span>
+<span class="c-word">coforms</span> flow validate course-overload.flow.json <span class="c-comment"># schema, rule compilation, target resolution</span>
+<span class="c-word">coforms</span> flow push course-overload.flow.json     <span class="c-comment"># file differences become operations on the draft</span>
+<span class="c-word">coforms</span> flow dry-run course-overload --data fixtures/sam.json --as sam --as okafor --as lee
+<span class="c-word">coforms</span> flow publish course-overload            <span class="c-comment"># version 1, hash a1b2c3</span></code></pre></div>
+<p><strong>Interface path.</strong> Dana creates the flow in the builder. She adds sections, fields and steps. She does a dry run from the builder toolbar. She publishes.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given a valid file, when Dana pushes it, then the draft definition is equal to the file. A pull gives an identical file, byte for byte.</li>
+<li>Given an invalid file, when Dana validates it, then the command exits with a non-zero code, names each error by path, and changes nothing on the server.</li>
+<li>Given a draft, when Dana publishes, then an immutable version with a content hash exists. The change feed shows &quot;Dana published v1&quot;.</li>
+<li>Given a published version, when Dana pushes more changes, then instances in progress stay on v1.</li>
+</ul>
+<p><strong>Measures.</strong> A developer who reads the documentation for the first time goes from <code>init</code> to a published two-step flow in less than 10 minutes. <code>push</code> and <code>validate</code> each take less than 2 seconds.</p>
+<p><strong>Refs.</strong> ID-1, DF-1, DF-2, DF-4, DR-1, DR-5, DX-3, VT-6, I9, I14</p>
+<h3 id="s02-grant-access-by-scope-grant-scopes"><a class="anchor" href="#s02-grant-access-by-scope-grant-scopes">S02: Grant access by scope (<code>grant-scopes</code>)</a></h3>
+<blockquote>
+<p>As Dana, I want to give each person the correct abilities, so that reviewers cannot approve and coordinators cannot rebuild flows.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> grant add group:All-Students   instance.start         flow:course-overload
+<span class="c-word">coforms</span> grant add user:lee             step.outcome:approve,step.outcome:reject flow:course-overload/step:registrar
+<span class="c-word">coforms</span> grant add user:ana             step.outcome:approve,step.outcome:reject flow:course-overload/step:registrar
+<span class="c-word">coforms</span> grant add group:CS-Chairs      step.outcome:approve,step.outcome:send_back flow:course-overload/step:chair
+<span class="c-word">coforms</span> grant add user:jordan          step.outcome:send_back flow:course-overload/step:registrar
+<span class="c-word">coforms</span> grant add user:priya           flow.edit,flow.dryrun,instance.read,instance.timeline,task.reassign flow:course-overload
+<span class="c-word">coforms</span> grant list flow:course-overload</code></pre></div>
+<p><strong>Interface path.</strong> The flow has a Sharing panel. Presets such as &quot;Approver&quot; fill in scopes. The panel shows the stored result as a list of scopes.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given Jordan has only <code>step.outcome:send_back</code> on the registrar step, when Jordan claims a registrar task, then the only available outcome is Send back. An API request to approve returns 403.</li>
+<li>Given a grant made through a GUI preset, when the API lists grants, then only scopes show.</li>
+<li>Each grant change shows in the change feed, with an author and a time.</li>
+</ul>
+<p><strong>Measures.</strong> One CLI command or one panel answers &quot;Who can approve at the registrar step?&quot;. Nobody reads code.</p>
+<p><strong>Refs.</strong> AC-1 to AC-4, VT-6, I8, I14</p>
+<h3 id="s03-edit-the-text-of-a-form-edit-text"><a class="anchor" href="#s03-edit-the-text-of-a-form-edit-text">S03: Edit the text of a form (<code>edit-text</code>)</a></h3>
+<blockquote>
+<p>As Priya, I want to correct a typing error and add a dropdown option, so that I do not need a ticket for Dana.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> flow pull course-overload
+<span class="c-comment"># edit a label and add an option</span>
+<span class="c-word">coforms</span> flow push course-overload.flow.json
+<span class="c-word">coforms</span> flow publish course-overload   <span class="c-comment"># allowed: edit-class changes only</span></code></pre></div>
+<p><strong>Interface path.</strong> Priya opens the builder. Structural controls are disabled for her. She edits the label in place and adds the option. If Dana is in the flow, Priya sees the cursor of Dana. Priya publishes.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given Priya has <code>flow.edit</code> and not <code>flow.build</code>, when she changes a label or an option, then the push succeeds.</li>
+<li>Given the same grants, when her push adds a field, then the engine rejects it. The message names the structural change and the necessary scope.</li>
+<li>Given Priya and Dana edit the same draft at the same time, then nobody is blocked. Each sees the changes of the other live. The version difference shows the author of each change.</li>
+</ul>
+<p><strong>Measures.</strong> A label change takes less than 2 minutes, from builder open to publication. No edit by Priya or Dana is lost.</p>
+<p><strong>Refs.</strong> DF-3, DF-5, DF-6, RT-2, D2, A1, I1, I14</p>
+<h3 id="s04-add-a-field-while-submissions-are-in-progress-add-field-live"><a class="anchor" href="#s04-add-a-field-while-submissions-are-in-progress-add-field-live">S04: Add a field while submissions are in progress (<code>add-field-live</code>)</a></h3>
+<blockquote>
+<p>As Dana, I want to add a required field to a live flow, so that the process can change and drafts do not break.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-comment"># add the required field reason_category to the request step</span>
+<span class="c-word">coforms</span> flow push course-overload.flow.json
+<span class="c-word">coforms</span> flow diff course-overload --from v1 --to draft
+<span class="c-word">coforms</span> flow publish course-overload   <span class="c-comment"># version 2</span></code></pre></div>
+<p><strong>Interface path.</strong> Dana adds the field and publishes. Sam has an open draft on v1. He sees a notice: &quot;This form changed. One new field needs your answer.&quot;</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given instances that were submitted on v1, when v2 is published, then they continue on v1 with no change.</li>
+<li>Given a draft on v1 that is not submitted, when Sam opens it again, then it moves to v2. It keeps each value that fits. It highlights the new required field. It shows each value that does not fit, and does not delete it.</li>
+<li>The difference from v1 to v2 shows the new field.</li>
+</ul>
+<p><strong>Refs.</strong> DF-2, DF-6, RT-6, A7</p>
+<h3 id="s05-skip-a-step-when-a-condition-is-true-skip-step"><a class="anchor" href="#s05-skip-a-step-when-a-condition-is-true-skip-step">S05: Skip a step when a condition is true (<code>skip-step</code>)</a></h3>
+<blockquote>
+<p>As Dana, I want the chair to skip small overloads, so that chairs see only the requests that need them.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code>{ <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;chair&quot;</span>, <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;group&quot;</span>: <span class="c-string">&quot;CS-Chairs&quot;</span> }],
+  <span class="c-string">&quot;skipWhen&quot;</span>: { <span class="c-string">&quot;&lt;=&quot;</span>: [{ <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;overload_credits&quot;</span> }, <span class="c-number">2</span>] } }</code></pre></div>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> flow dry-run course-overload --data fixtures/overload-2.json   <span class="c-comment"># chair: skipped</span>
+<span class="c-word">coforms</span> flow dry-run course-overload --data fixtures/overload-4.json   <span class="c-comment"># chair: active</span></code></pre></div>
+<p><strong>Interface path.</strong> The step settings have a condition builder: &quot;Skip this step when [Overload credits] [≤] [2]&quot;. The dry-run panel shows the skipped step in grey, with the reason.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given <code>overload_credits = 2</code>, when the advisor approves, then the instance goes directly to <code>registrar</code>. The timeline records &quot;chair skipped: overload_credits ≤ 2&quot;.</li>
+<li>Given <code>overload_credits = 4</code>, then <code>chair</code> becomes active.</li>
+<li>Dry run and live give the same routing for both fixtures.</li>
+</ul>
+<p><strong>Refs.</strong> WF-1, FM-5, DR-1, I6, I7, I13</p>
+<h2 id="part-2-submit-and-route"><a class="anchor" href="#part-2-submit-and-route">Part 2: Submit and route</a></h2>
+<h3 id="s06-start-a-submission-start-submission"><a class="anchor" href="#s06-start-a-submission-start-submission">S06: Start a submission (<code>start-submission</code>)</a></h3>
+<blockquote>
+<p>As Sam, I want to open the form link, fill it in and submit it, so that my request starts and I know that it arrived.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> instance start course-overload --data fixtures/sam.json   <span class="c-comment"># creates a draft</span>
+<span class="c-word">coforms</span> instance submit &lt;id&gt;
+<span class="c-word">coforms</span> instance show &lt;id&gt;   <span class="c-comment"># state: in progress; step: advisor; holder: Dr. Okafor (unopened)</span></code></pre></div>
+<p><strong>Interface path.</strong> Sam opens a link while he is not signed in. SSO signs him in and returns him to the form. As he types, each field shows &quot;Saved on this device&quot;, then &quot;Synced&quot;. He submits. The step tracker shows &quot;Waiting for Dr. Okafor. Not opened.&quot;</p>
+<p>The <code>gui</code> path of the scenario covers the whole story: the start page is local first (RT-3), so the first change starts the draft, each later change is one draft edit and Save draft sends the values once more, with each field showing &quot;Saved on this device&quot;, then &quot;Synced&quot; (I15); the draft page submits, and the tracker shows the advisor step waiting, not opened. The engine path posts the same start, edits and submit as client intents (ADR 0010, ADR 0014, #256, #262).</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given Sam is not signed in, when he opens the link, then SSO signs him in and he returns to the same form. The engine never creates an anonymous draft.</li>
+<li>Given Sam does not have <code>instance.start</code>, then he sees &quot;You cannot start this form&quot; and the name of the flow owner. He does not see an empty form.</li>
+<li>After submission, the outbox contains an assignment email to Dr. Okafor, in the same transaction. Its status is visible.</li>
+</ul>
+<p><strong>Measures.</strong> From link to submission, there are no screens other than SSO and the form. Submissions without sign-in: 0.</p>
+<p><strong>Refs.</strong> ID-2, ID-3, RT-3, SE-1, VT-2, FM-7, I2, I15</p>
+<h3 id="s07-lose-the-connection-during-fill-in-lose-connection"><a class="anchor" href="#s07-lose-the-connection-during-fill-in-lose-connection">S07: Lose the connection during fill-in (<code>lose-connection</code>)</a></h3>
+<blockquote>
+<p>As Sam, on a bad day with no signal, I want my typing to survive network loss and accidental refreshes, so that I never fill in a form two times.</p>
+</blockquote>
+<p><strong>Engine path (simulation test).</strong> Apply operations. Stop the transport. Apply more operations locally. Reconnect. Send all operations again. The server state must equal the local state, with each operation applied one time.</p>
+<p><strong>Interface path.</strong> The connection indicator changes from live, to degraded, to offline. Sam continues to type. Fields show &quot;Saved on this device&quot;. He refreshes and all data is there. He submits while offline. He sees &quot;Will submit when you are back online&quot;. The connection returns and the submission completes.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given 50 edits made offline, when the connection returns, then all 50 edits arrive at the server, each one time.</li>
+<li>Given a refresh while offline, then the form loads from local encrypted storage in less than 1 second.</li>
+<li>Given Sam signs out on a shared computer, then the local draft is deleted. The server copy stays, if it was synchronized.</li>
+<li>Given the server rejects an offline submission when it arrives, then Sam sees the reason and the draft is complete.</li>
+</ul>
+<p><strong>Refs.</strong> RT-1, RT-3, RT-4, RT-5, I1, I11, I15, I16</p>
+<p><strong>Modes.</strong> The <code>cli</code> cell is skipped. The engine path is a transport simulation, and the CLI has no transport to interrupt.</p>
+<h3 id="s08-route-to-the-correct-people-route"><a class="anchor" href="#s08-route-to-the-correct-people-route">S08: Route to the correct people (<code>route</code>)</a></h3>
+<blockquote>
+<p>As Dana, I want each task to go to real, current people, so that no task waits for a person who left or does not exist.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> flow dry-run course-overload --data fixtures/sam.json --explain-routing
+<span class="c-comment"># advisor   → field:advisor          → user:okafor (resolved at creation)</span>
+<span class="c-comment"># registrar → team:registrar-office  → lee, ana, jordan (resolved live)</span></code></pre></div>
+<p><strong>Interface path.</strong> For each step, the dry-run panel shows who gets the task and why.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given <code>field:advisor</code> names a deprovisioned user, when the step starts, then the task goes to the Unroutable queue. Priya gets an alert in less than 5 minutes. The timeline gives the reason.</li>
+<li>Given Ana joins <code>registrar-office</code> while a registrar task is open, then the task shows in her Available tab. No publication is necessary.</li>
+<li>Each instance records the resolved assignees and the membership snapshot at the time of resolution.</li>
+</ul>
+<p><strong>Refs.</strong> AS-1, AS-4, AS-5, ID-4, ID-5, I10, I13</p>
+<h2 id="part-3-act-on-work"><a class="anchor" href="#part-3-act-on-work">Part 3: Act on work</a></h2>
+<h3 id="s09-claim-and-approve-claim-approve"><a class="anchor" href="#s09-claim-and-approve-claim-approve">S09: Claim and approve (<code>claim-approve</code>)</a></h3>
+<blockquote>
+<p>As Lee, I want to see the work available to my team, claim one task and approve it, so that work moves and nobody is locked out.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> task list --available
+<span class="c-word">coforms</span> task claim &lt;task&gt;
+<span class="c-word">coforms</span> task complete &lt;task&gt; --outcome approve --comment <span class="c-string">&quot;Within policy&quot;</span></code></pre></div>
+<p><strong>Interface path.</strong> The Available tab of Lee shows the task as unopened. To open the task does not claim it. Ana can open it at the same time. She sees &quot;Lee is viewing&quot;. Lee selects Claim, then Approve.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given Lee and Ana both open the task, then nobody is blocked from viewing.</li>
+<li>Given both select Claim at the same time, then exactly one claim succeeds. The other person sees &quot;Claimed by Lee just now&quot; and, if the step allows it, a Take over action.</li>
+<li>Given Lee has a stale view, when he completes the task, then the version check rejects it and asks him to refresh. There is no second approval.</li>
+</ul>
+<p><strong>Measures.</strong> An approval takes 3 interactions or fewer from the inbox.</p>
+<p><strong>Refs.</strong> AS-2, AC-4, RT-2, VT-1, I5, I8</p>
+<h3 id="s10-take-over-from-a-peer-on-vacation-takeover"><a class="anchor" href="#s10-take-over-from-a-peer-on-vacation-takeover">S10: Take over from a peer on vacation (<code>takeover</code>)</a></h3>
+<blockquote>
+<p>As Ana, I want to take a task that Lee claimed before his vacation, so that the student does not wait a week and no administrator must help.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> task show &lt;task&gt;          <span class="c-comment"># claimed by lee, idle 2 days; takeover: allowed after PT4H</span>
+<span class="c-word">coforms</span> task takeover &lt;task&gt; --reason <span class="c-string">&quot;Lee is out until 10/19&quot;</span></code></pre></div>
+<p><strong>Interface path.</strong> The task shows &quot;Claimed by Lee. Idle 2 days.&quot; Ana selects Take over and types a reason. The task is now hers. Lee gets a notification.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given the step allows takeover after 4 hours of idle time, and Lee is idle for longer, then the takeover by Ana succeeds. No administrator is necessary.</li>
+<li>Given Lee was active 10 minutes ago, then the engine refuses the takeover and shows the remaining time.</li>
+<li>The timeline records who took the task, from whom, when and why. Lee gets a notification.</li>
+<li>Lee, or Priya with <code>task.reassign</code>, can undo the takeover.</li>
+</ul>
+<p><strong>Measures.</strong> Administrator actions necessary to move work between peers: 0.</p>
+<p><strong>Refs.</strong> AS-3, WF-5, A1, A2, I14</p>
+<h3 id="s11-send-back-for-revision-send-back"><a class="anchor" href="#s11-send-back-for-revision-send-back">S11: Send back for revision (<code>send-back</code>)</a></h3>
+<blockquote>
+<p>As Dr. Okafor, I want to send the request of Sam back with a note, so that he can correct it and does not start again.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> task complete &lt;task&gt; --outcome send_back --to request --comment <span class="c-string">&quot;Attach your degree audit&quot;</span>
+<span class="c-word">coforms</span> instance show &lt;id&gt;   <span class="c-comment"># step: request (revision 2); holder: sam</span></code></pre></div>
+<p><strong>Interface path.</strong> Dr. Okafor selects Send back, selects the step and writes a note. Sam gets an email. The request shows in his inbox, with the note above the form. When he submits again, Dr. Okafor sees revision 1 and revision 2 in the timeline.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given a send back without a comment, then the engine rejects it.</li>
+<li>Given Sam submits again, then the instance goes to <code>advisor</code> again. The timeline shows both revisions.</li>
+<li>Jordan can send back at the registrar step. Jordan cannot approve (see S02).</li>
+</ul>
+<p><strong>Refs.</strong> WF-2, WF-3, AC-4, SE-2</p>
+<h3 id="s12-reminders-and-escalation-reminders-escalation"><a class="anchor" href="#s12-reminders-and-escalation-reminders-escalation">S12: Reminders and escalation (<code>reminders-escalation</code>)</a></h3>
+<blockquote>
+<p>As Priya, I want stuck tasks to remind people and then escalate, so that no task waits in silence.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> flow dry-run course-overload --data fixtures/sam.json --advance P1D   <span class="c-comment"># reminder captured</span>
+<span class="c-word">coforms</span> flow dry-run course-overload --data fixtures/sam.json --advance P3D   <span class="c-comment"># escalation adds CS-Chairs</span></code></pre></div>
+<p><strong>Interface path.</strong> The dry-run panel shows a simulated clock. The reminder and the escalation email show in the preview inbox. In live, the step tracker shows &quot;Due Friday. Reminder sent Wednesday.&quot;</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given a reminder interval of 1 day, when 1 simulated day passes, then exactly one reminder is captured.</li>
+<li>Given the worker stops and restarts near the deadline, then the escalation fires exactly one time.</li>
+<li>Given the task completes before the deadline, then its pending timers are cancelled in the same transaction.</li>
+</ul>
+<p><strong>Refs.</strong> SE-3, SE-4, SE-5, DR-3, DR-4, I2, I3, I7</p>
+<h3 id="s13-withdraw-or-cancel-a-submission-withdraw-cancel"><a class="anchor" href="#s13-withdraw-or-cancel-a-submission-withdraw-cancel">S13: Withdraw or cancel a submission (<code>withdraw-cancel</code>)</a></h3>
+<blockquote>
+<p>As Sam, I want to withdraw a request that I do not need. As Priya, I want to cancel a request that is not valid. In both cases, all involved people must know.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> instance withdraw &lt;id&gt; --reason <span class="c-string">&quot;Dropped a class&quot;</span>     <span class="c-comment"># Sam, own instance</span>
+<span class="c-word">coforms</span> instance cancel &lt;id&gt; --reason <span class="c-string">&quot;Duplicate of #4411&quot;</span>    <span class="c-comment"># Priya, instance.cancel</span></code></pre></div>
+<p><strong>Interface path.</strong> Sam has a Withdraw button on his own instance. Priya has a Cancel action. Both ask for a reason.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given a withdrawal, then open tasks close, pending timers are cancelled, and current holders get a notification.</li>
+<li>Given Sam tries to cancel the instance of another person, then the request returns 403.</li>
+<li>A person can undo a withdrawal or a cancellation within the undo period of the flow. The undo restores the previous step and holder, as a compensating event.</li>
+</ul>
+<p><strong>Refs.</strong> WF-4, WF-5, AC-1, AC-5, SE-5, I4</p>
+<h3 id="s17-a-committee-signs-off-committee-sign-off"><a class="anchor" href="#s17-a-committee-signs-off-committee-sign-off">S17: A committee signs off (<code>committee-sign-off</code>)</a></h3>
+<blockquote>
+<p>As Dr. Lin, I want each member of the committee to record a decision on the same request, so that a request passes only when all of us approve it and nobody waits for a turn.</p>
+</blockquote>
+<p>The step <code>committee</code> names Dr. Lin, Lee and Ana, and its completion policy is <code>&quot;all&quot;</code>. In this story it follows the request form.</p>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> task list
+<span class="c-word">coforms</span> task decide &lt;task&gt; --outcome approve --comment <span class="c-string">&quot;The advisor supports it&quot;</span>
+<span class="c-word">coforms</span> undo &lt;event-id&gt; --instance &lt;id&gt; --reason <span class="c-string">&quot;I have not read the transcript yet&quot;</span>
+<span class="c-word">coforms</span> task decide &lt;task&gt; --outcome approve</code></pre></div>
+<p><strong>Interface path.</strong> The My tasks tab of each member shows the request until that member decides. The page has no Claim. It shows who decided, what they chose, and who still has to decide.</p>
+<p><strong>Modes.</strong> The <code>gui</code> cell is skipped. The page offers the decision (#290), but the browser suite does not drive it yet. The engine path and the integration test are the proof.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given three members, when two of them approve, then the step stays open and names the third. When the third approves, then the step is complete.</li>
+<li>Given a member rejects the request, then the instance moves at once, whoever has not decided.</li>
+<li>Given two members decide at the same time, then both decisions are on the log and exactly one of them completes the step.</li>
+<li>Given a member sends the same decision again, then nothing changes.</li>
+<li>Given the step is open, when a member undoes their own decision, then they can decide again and the other decisions stay.</li>
+<li>Given the policy needs a number of approvals and fewer people resolve, then the task is in the Unroutable queue and the flow owner gets an alert.</li>
+<li>Given a member is deprovisioned, then the step does not wait for them.</li>
+<li>A dry run shows the policy and who must decide.</li>
+</ul>
+<p><strong>Refs.</strong> AS-7, WF-2, WF-5, SE-3, ID-5, I1, I5, I7, I10, I13</p>
+<h3 id="s18-a-request-is-rejected-reject-request"><a class="anchor" href="#s18-a-request-is-rejected-reject-request">S18: A request is rejected (<code>reject-request</code>)</a></h3>
+<blockquote>
+<p>As Dr. Okafor, I want a rejection to end the request, so that nobody after me works on it and the student knows at once that the answer is no, and why.</p>
+</blockquote>
+<p>The step <code>advisor</code> lists <code>reject</code> with <code>&quot;transitions&quot;: { &quot;reject&quot;: { &quot;end&quot;: &quot;rejected&quot;, &quot;comment&quot;: &quot;required&quot; } }</code>.</p>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> flow validate course-overload.flow.json
+<span class="c-word">coforms</span> task complete &lt;task&gt; --outcome reject --comment <span class="c-string">&quot;Not enough credits left&quot;</span>
+<span class="c-word">coforms</span> undo &lt;event-id&gt; --instance &lt;id&gt; --reason <span class="c-string">&quot;I meant another request&quot;</span>
+<span class="c-word">coforms</span> task complete &lt;task&gt; --outcome reject --comment <span class="c-string">&quot;Five credits over is more than your plan allows&quot;</span>
+<span class="c-word">coforms</span> instance show &lt;id&gt;</code></pre></div>
+<p><strong>Interface path.</strong> Dr. Okafor chooses Reject, and the page asks for a comment. The page of the request then says Rejected, by whom, on which step and why. The list and the board count it as rejected and not as done.</p>
+<p><strong>Modes.</strong> The <code>gui</code> cell is skipped. The engine path and the unit tests of the page are the proof until the browser suite drives a rejection.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given the request is on the step <code>advisor</code>, when Dr. Okafor rejects it, then the request is done with the result <code>rejected</code>, the steps after stay not reached, and nobody gets a task.</li>
+<li>Given the outcome requires a comment, when the actor gives none, then the engine refuses it and nothing changes.</li>
+<li>Given the request was rejected, then Sam reads who rejected it and why, and gets an email with the comment.</li>
+<li>Given the undo period runs, when Dr. Okafor undoes the rejection, then the step is open again with the same holder and the log keeps both events.</li>
+<li>Given the same operation arrives twice, then the request ends once.</li>
+<li>Given a step lists <code>reject</code> and says nothing about it, then a rejection goes to the next step as before, and <code>coforms flow validate</code> warns.</li>
+<li>A dry run shows where each outcome leads.</li>
+</ul>
+<p><strong>Refs.</strong> WF-2, WF-3, WF-5, SE-2, VT-2, VT-3, DR-1, I1, I4, I6, I7</p>
+<h2 id="part-4-know-what-happened"><a class="anchor" href="#part-4-know-what-happened">Part 4: Know what happened</a></h2>
+<h3 id="s14-find-the-status-of-a-submission-find-status"><a class="anchor" href="#s14-find-the-status-of-a-submission-find-status">S14: Find the status of a submission (<code>find-status</code>)</a></h3>
+<blockquote>
+<p>As Sam, I want to see where my request is and what it waits for, so that I do not need to send emails.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> instance show &lt;id&gt;
+<span class="c-comment"># step 3 of 4: registrar. Claimed by Ana 2 hours ago. Due Thursday.</span></code></pre></div>
+<p><strong>Interface path.</strong> Each row of Started by me has a status line. The instance page has a step tracker. It shows each step as not reached, unopened, opened, completed, skipped or sent back.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>The status line shows the difference between &quot;Waiting to be opened&quot; and &quot;Opened, in progress&quot;.</li>
+<li>Skipped steps show the reason.</li>
+<li>Sam sees the status. He does not see restricted fields, nor the notes of a step that keeps them with the people who decide.</li>
+</ul>
+<p><strong>Measures.</strong> In the pilot, &quot;Where is it?&quot; support requests decrease by 80% from the baseline.</p>
+<p><strong>Refs.</strong> VT-1, VT-2, VT-3, VT-4, I8</p>
+<h3 id="s15-investigate-a-problem-investigate"><a class="anchor" href="#s15-investigate-a-problem-investigate">S15: Investigate a problem (<code>investigate</code>)</a></h3>
+<blockquote>
+<p>As Dana, when a user reports a problem, I want to see what changed and when, next to what occurred, so that I can find the cause myself.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> instance timeline &lt;id&gt; --with-changes
+<span class="c-comment"># 15:12  dana    flow course-overload: edited routing for step registrar (v4 to v5)</span>
+<span class="c-comment"># 15:20  system  instance 4412: task registrar to Unroutable (team empty)</span>
+<span class="c-word">coforms</span> flow diff course-overload --from v4 --to v5</code></pre></div>
+<p><strong>Interface path.</strong> The instance timeline has the toggle &quot;Show changes to this flow&quot;. It puts configuration changes between the instance events, in strict order. Each change links to its difference.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Instance events and configuration changes share one global order. No two entries have an ambiguous order.</li>
+<li>Each change that affects behavior shows with its author: definition, grant, team, connector, template.</li>
+<li>Connector calls show with operation, time and outcome. They never show response bodies.</li>
+</ul>
+<p><strong>Refs.</strong> DF-6, VT-5, VT-6, I4, I13, I14</p>
+<h3 id="s16-undo-a-mistake-undo"><a class="anchor" href="#s16-undo-a-mistake-undo">S16: Undo a mistake (<code>undo</code>)</a></h3>
+<blockquote>
+<p>As Lee, I want to undo an approval that I made on the wrong request, so that one wrong click does not damage the semester of a student.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> log --instance &lt;id&gt; --limit 5
+<span class="c-word">coforms</span> undo &lt;event-id&gt; --reason <span class="c-string">&quot;Approved the wrong request&quot;</span></code></pre></div>
+<p><strong>Interface path.</strong> A notification shows &quot;Approved. Undo.&quot; After the notification closes, Undo stays available in the timeline, for the period that the flow allows.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Undo adds a compensating event. The original event stays in the log.</li>
+<li>Side effects that already occurred, such as a sent email, are not reversed. The timeline marks them &quot;Already sent&quot;. The undo notifies the affected people.</li>
+<li>If the instance passed a point that the flow marks as final, the engine refuses the undo and gives the reason.</li>
+</ul>
+<p><strong>Refs.</strong> WF-5, A2, I4, D6</p>
+<h2 id="traceability"><a class="anchor" href="#traceability">Traceability</a></h2>
+<p>The build generates <code>stories/MATRIX.md</code> from the Refs lines in this document. CI fails if an in-scope requirement in <code>MVP.md</code> has no story and no requirement test, or if a story cites an unknown ID.</p>
+</article>
+<footer class="foot">
+<p><a href="../../docs/stories.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/STORIES.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/" aria-current="page">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#contents">Contents</a></li><li><a href="#rules">Rules</a></li><li><a href="#test-method">Test method</a></li><li class="inner"><a href="#golden-path">Golden path</a></li><li class="inner"><a href="#fuzzy-paths">Fuzzy paths</a></li><li class="inner"><a href="#oracles">Oracles</a></li><li class="inner"><a href="#failures">Failures</a></li><li class="inner"><a href="#coverage">Coverage</a></li><li><a href="#evidence">Evidence</a></li><li><a href="#cast">Cast</a></li><li><a href="#example-flow">Example flow</a></li><li><a href="#part-1-build">Part 1: Build</a></li><li class="inner"><a href="#s01-create-and-publish-a-flow-publish-flow">S01: Create and publish a flow (publish-flow)</a></li><li class="inner"><a href="#s02-grant-access-by-scope-grant-scopes">S02: Grant access by scope (grant-scopes)</a></li><li class="inner"><a href="#s03-edit-the-text-of-a-form-edit-text">S03: Edit the text of a form (edit-text)</a></li><li class="inner"><a href="#s04-add-a-field-while-submissions-are-in-progress-add-field-live">S04: Add a field while submissions are in progress (add-field-live)</a></li><li class="inner"><a href="#s05-skip-a-step-when-a-condition-is-true-skip-step">S05: Skip a step when a condition is true (skip-step)</a></li><li><a href="#part-2-submit-and-route">Part 2: Submit and route</a></li><li class="inner"><a href="#s06-start-a-submission-start-submission">S06: Start a submission (start-submission)</a></li><li class="inner"><a href="#s07-lose-the-connection-during-fill-in-lose-connection">S07: Lose the connection during fill-in (lose-connection)</a></li><li class="inner"><a href="#s08-route-to-the-correct-people-route">S08: Route to the correct people (route)</a></li><li><a href="#part-3-act-on-work">Part 3: Act on work</a></li><li class="inner"><a href="#s09-claim-and-approve-claim-approve">S09: Claim and approve (claim-approve)</a></li><li class="inner"><a href="#s10-take-over-from-a-peer-on-vacation-takeover">S10: Take over from a peer on vacation (takeover)</a></li><li class="inner"><a href="#s11-send-back-for-revision-send-back">S11: Send back for revision (send-back)</a></li><li class="inner"><a href="#s12-reminders-and-escalation-reminders-escalation">S12: Reminders and escalation (reminders-escalation)</a></li><li class="inner"><a href="#s13-withdraw-or-cancel-a-submission-withdraw-cancel">S13: Withdraw or cancel a submission (withdraw-cancel)</a></li><li class="inner"><a href="#s17-a-committee-signs-off-committee-sign-off">S17: A committee signs off (committee-sign-off)</a></li><li class="inner"><a href="#s18-a-request-is-rejected-reject-request">S18: A request is rejected (reject-request)</a></li><li><a href="#part-4-know-what-happened">Part 4: Know what happened</a></li><li class="inner"><a href="#s14-find-the-status-of-a-submission-find-status">S14: Find the status of a submission (find-status)</a></li><li class="inner"><a href="#s15-investigate-a-problem-investigate">S15: Investigate a problem (investigate)</a></li><li class="inner"><a href="#s16-undo-a-mistake-undo">S16: Undo a mistake (undo)</a></li><li><a href="#traceability">Traceability</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

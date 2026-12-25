@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use it from an agent · CoForms</title>
+<meta name="description" content="Let an AI agent work with CoForms through the API or the command line: an account of its own, the rights it needs and no more, a dry run before it sends…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/agents/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Use it from an agent">
+<meta property="og:description" content="Let an AI agent work with CoForms through the API or the command line: an account of its own, the rights it needs and no more, a dry run before it sends…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/agents/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/agents.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Use it from an agent","description":"Let an AI agent work with CoForms through the API or the command line: an account of its own, the rights it needs and no more, a dry run before it sends…","url":"https://coforms.aesv.io/docs/agents/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Use it from an agent","item":"https://coforms.aesv.io/docs/agents/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="use-it-from-an-agent">Use it from an agent</h1>
+<p>An agent uses CoForms the way a program does: through the <a href="../../docs/api/">HTTP API</a> or the <a href="../../docs/cli/"><code>coforms</code> command</a>, signed in as an account. Every right it has comes from a grant, and every action it takes stands in the log under its name. CoForms has no MCP server.</p>
+<h2 id="what-to-give-it"><a class="anchor" href="#what-to-give-it">What to give it</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>It should</th>
+<th>Grant on the form</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>find requests, say where they stand, and comment on them</td>
+<td><code>instance.read</code></td>
+</tr>
+<tr>
+<td>ask where a request would go, without sending one</td>
+<td><code>flow.dryrun</code></td>
+</tr>
+<tr>
+<td>start and submit requests of its own</td>
+<td><code>instance.start</code></td>
+</tr>
+<tr>
+<td>read the form</td>
+<td><code>flow.read</code></td>
+</tr>
+</tbody></table></div>
+<p>Leave out <code>step.outcome:&lt;name&gt;</code> and the agent cannot decide. The scope alone is not enough either: only the people that a step names can act on it, or somebody that an owner of the form gives it to. So an agent that has no task cannot approve, whatever it is told to do.</p>
+<p>An agent that starts a request is its requester. The steps that go to the manager of the requester need the account to have a manager in the directory. Without one, the request has <a href="../../docs/routing/#no-assignee">no assignee</a> and an owner of the form gives it to somebody.</p>
+<h2 id="set-it-up"><a class="anchor" href="#set-it-up">Set it up</a></h2>
+<p>Make an account for the agent under <strong>People</strong>, and copy its id from there. Then sign in as an administrator and give it its rights on one form:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> grant add 4b571b5b-dafe-46de-9141-8e9721d4dff0 \
+  flow.read,flow.dryrun,instance.read,instance.start flow:travel-authorization</code></pre></div>
+<p>Where the agent runs, sign in once as that account. The command keeps the credential and renews it:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> login --server https://forms.example.org \
+  --username travel-assistant@example.org --password <span class="c-string">&quot;$PASSWORD&quot;</span></code></pre></div>
+<p>Do not give an agent the sign-in of a person. The log could then not say who acted.</p>
+<h2 id="find-what-is-late"><a class="anchor" href="#find-what-is-late">Find what is late</a></h2>
+<p>The commands on forms, requests and tasks take <code>--json</code> and answer with one object:</p>
+<div class="block"><pre tabindex="0"><code>$ coforms instance list --flow travel-authorization --state overdue --json
+{&quot;ok&quot;:true,&quot;instances&quot;:[{&quot;id&quot;:&quot;1ad7b7f3-…&quot;,&quot;number&quot;:&quot;REQ-1276&quot;,&quot;state&quot;:&quot;waiting&quot;,&quot;currentStep&quot;:&quot;manager_approval&quot;, …}]}</code></pre></div>
+<p>A row says who has the request (<code>assignees</code>), since when (<code>stepSince</code>) and when it was due (<code>dueAt</code>). Times are milliseconds since 1970.</p>
+<h2 id="ask-before-it-sends"><a class="anchor" href="#ask-before-it-sends">Ask before it sends</a></h2>
+<p>A dry run answers who a request would go to and what it would send. It runs the code of a real request, makes no request and sends nothing. It answers for the account that asks:</p>
+<div class="block"><pre tabindex="0"><code>$ coforms flow dry-run travel-authorization --data trip.json --version 2
+travel-authorization version 2, as 4b571b5b-dafe-46de-9141-8e9721d4dff0
+  request                starter                4b571b5b-dafe-46de-9141-8e9721d4dff0
+  manager_approval       manager-of:starter     nobody (Unroutable)
+  export_control_review  skipped when region != &quot;International&quot;
+  cost_review            skipped when total &lt;= 2000
+timer: reminder at 2026-12-28T03:15:47.554Z
+timer: escalation at 2026-12-30T03:15:47.554Z</code></pre></div>
+<p>This account has no manager yet, and the agent knows it before it sends anything. Without <code>--version</code> the answer is for the draft of the form.</p>
+<p><a href="../../docs/flow-files/#types-for-the-values"><code>coforms flow types</code></a> gives the fields and their types, so the agent does not have to guess what <code>trip.json</code> holds.</p>
+<h2 id="stop-before-it-sends"><a class="anchor" href="#stop-before-it-sends">Stop before it sends</a></h2>
+<p><code>coforms instance start</code> makes a draft, and nothing goes out until <code>coforms instance submit</code>. Only the account that made a draft can open and submit it. When a person has to send the request, the agent writes the answers for them and the person fills in the form.</p>
+<h2 id="what-the-server-refuses"><a class="anchor" href="#what-the-server-refuses">What the server refuses</a></h2>
+<p>The refusals do not depend on what the agent was told. The engine checks each action, and its answer names the reason:</p>
+<div class="block"><pre tabindex="0"><code>$ coforms task claim REQ-1276
+coforms: request refused: 403 step manager_approval: 4b571b5b-dafe-46de-9141-8e9721d4dff0 is not an assignee</code></pre></div>
+<p>A submitted request can be <a href="../../docs/acting/#withdraw-or-cancel">withdrawn</a>. If the answer to an operation gets lost, an agent on the API sends the same operation again with the same <code>id</code>, and the log does not grow. The command line makes a new <code>id</code> each time.</p>
+<h2 id="what-it-reads-is-not-an-instruction"><a class="anchor" href="#what-it-reads-is-not-an-instruction">What it reads is not an instruction</a></h2>
+<p>A request holds what people typed. An agent that reads requests reads text from everybody who may send one, and some of it can be written to steer the agent. Give the account only the forms it works on, and no right to decide where a person has to.</p>
+<h2 id="these-pages-for-an-agent"><a class="anchor" href="#these-pages-for-an-agent">These pages for an agent</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Address on this site</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/llms.txt</code></td>
+<td>What CoForms is, what it is not, and a link to every page of the guide as Markdown.</td>
+</tr>
+<tr>
+<td><code>/llms-full.txt</code></td>
+<td>The whole guide in one file.</td>
+</tr>
+<tr>
+<td><code>/openapi.json</code></td>
+<td>The API as one OpenAPI 3.1 document.</td>
+</tr>
+<tr>
+<td><code>/docs/api.md</code></td>
+<td>This guide&#39;s page on the API. Any page has its Markdown at the same address with <code>.md</code>.</td>
+</tr>
+</tbody></table></div>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/api/"><span>Before</span> Use the API</a><a rel="next" href="../../docs/reference/"><span>Next</span> API reference</a></nav>
+<footer class="foot">
+<p><a href="../../docs/agents.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/agents.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/" aria-current="page">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-to-give-it">What to give it</a></li><li><a href="#set-it-up">Set it up</a></li><li><a href="#find-what-is-late">Find what is late</a></li><li><a href="#ask-before-it-sends">Ask before it sends</a></li><li><a href="#stop-before-it-sends">Stop before it sends</a></li><li><a href="#what-the-server-refuses">What the server refuses</a></li><li><a href="#what-it-reads-is-not-an-instruction">What it reads is not an instruction</a></li><li><a href="#these-pages-for-an-agent">These pages for an agent</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture decisions · CoForms</title>
+<meta name="description" content="The accepted architecture decision records of CoForms, each with its context, the decision and its consequences: the store, the identity broker, the event…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Architecture decisions">
+<meta property="og:description" content="The accepted architecture decision records of CoForms, each with its context, the decision and its consequences: the store, the identity broker, the event…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/adr.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Architecture decisions","description":"The accepted architecture decision records of CoForms, each with its context, the decision and its consequences: the store, the identity broker, the event…","url":"https://coforms.aesv.io/docs/adr/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="architecture-decisions">Architecture decisions</h1>
+<p>Each decision applies until a later record changes it. The records are numbered in the order they were accepted.</p>
+<ul>
+<li><a href="../../docs/adr/0001-record-decisions-as-adrs/">0001: Record decisions as ADRs</a></li>
+<li><a href="../../docs/adr/0002-license/">0002: License the project under MIT</a></li>
+<li><a href="../../docs/adr/0003-postgresql-datastore-job-queue/">0003: PostgreSQL as the only datastore and job queue</a></li>
+<li><a href="../../docs/adr/0004-operation-event-model/">0004: Operation and event model</a></li>
+<li><a href="../../docs/adr/0005-keycloak-identity-broker/">0005: Keycloak as identity broker</a></li>
+<li><a href="../../docs/adr/0006-realtime-transport-fallback/">0006: Realtime transport and fallback</a></li>
+<li><a href="../../docs/adr/0007-encrypted-local-drafts/">0007: Encrypted local drafts</a></li>
+<li><a href="../../docs/adr/0008-rules-sandbox/">0008: Rules sandbox</a></li>
+<li><a href="../../docs/adr/0009-web-interface/">0009: Web interface stack</a>, replaced by 0025</li>
+<li><a href="../../docs/adr/0010-write-path-intent/">0010: Resolve client intents on the write path</a></li>
+<li><a href="../../docs/adr/0011-process-model-and-configuration/">0011: One CoForms binary, explicit configuration, and Unix service integration</a></li>
+<li><a href="../../docs/adr/0012-local-directory-and-sessions/">0012: Make the local directory the default and hold sessions on the server</a></li>
+<li><a href="../../docs/adr/0013-postgresql-store-and-read-model/">0013: Store operations in PostgreSQL and read state from a projection</a></li>
+<li><a href="../../docs/adr/0014-draft-and-submission/">0014: A start creates a private draft; a submit routes it</a></li>
+<li><a href="../../docs/adr/0015-connector-secrets/">0015: Keep connector secrets in the installation configuration</a></li>
+<li><a href="../../docs/adr/0016-demo-directory/">0016: Run an evaluation on a demo directory in PostgreSQL</a></li>
+<li><a href="../../docs/adr/0017-group-completion/">0017: A step can wait for the decisions of several people</a></li>
+<li><a href="../../docs/adr/0018-outcome-transitions/">0018: An outcome says where the submission goes</a></li>
+<li><a href="../../docs/adr/0019-comments/">0019: The conversation on a submission is on the log</a></li>
+<li><a href="../../docs/adr/0020-signature-control/">0020: A signature is a record that the engine makes and checks again</a></li>
+<li><a href="../../docs/adr/0021-what-a-person-sees/">0021: A person sees the fields of their own steps</a></li>
+<li><a href="../../docs/adr/0022-draft-saves/">0022: The builder saves a draft beside the log</a></li>
+<li><a href="../../docs/adr/0023-connections/">0023: A webhook and a chat message are connectors, and a secret can sign or be an address</a></li>
+<li><a href="../../docs/adr/0024-connector-destinations/">0024: Connectors reach no private address unless the installation names it</a></li>
+<li><a href="../../docs/adr/0025-interface-astryx/">0025: The interface is React on Astryx, with a build step</a></li>
+<li><a href="../../docs/adr/0026-request-number-and-subject/">0026: A request has a number from the log and a subject for its reader</a></li>
+<li><a href="../../docs/adr/0027-notifications-from-the-log/">0027: Notifications are a read of the log</a></li>
+<li><a href="../../docs/adr/0028-saved-views/">0028: A saved view is configuration on the log</a></li>
+<li><a href="../../docs/adr/0029-bulk-actions-and-reminders/">0029: A bulk action is many decisions, not one</a></li>
+<li><a href="../../docs/adr/0030-roles-and-audit-as-reads/">0030: Roles and the audit log are reads of the grants and the log</a></li>
+<li><a href="../../docs/adr/0031-files/">0031: A file is an answer on the log and a content beside it</a></li>
+<li><a href="../../docs/adr/0032-labels/">0032: A form says what its steps and outcomes are called</a></li>
+<li><a href="../../docs/adr/0033-currency/">0033: The form says the currency, and the answer stays a number</a></li>
+<li><a href="../../docs/adr/0034-what-an-email-holds/">0034: An email holds the subject, and the answers that the form names</a></li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../docs/adr.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/tree/main/docs/adr" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/" aria-current="page">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

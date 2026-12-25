@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0017: A step can wait for the decisions of several people · CoForms</title>
+<meta name="description" content="A step had one completion policy: the first person to claim the task owns it, and the holder's outcome completes the step (AS-2). A committee sign-off needs…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0017-group-completion/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0017: A step can wait for the decisions of several people">
+<meta property="og:description" content="A step had one completion policy: the first person to claim the task owns it, and the holder's outcome completes the step (AS-2). A committee sign-off needs…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0017-group-completion/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0017-group-completion.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0017: A step can wait for the decisions of several people","description":"A step had one completion policy: the first person to claim the task owns it, and the holder's outcome completes the step (AS-2). A committee sign-off needs…","url":"https://coforms.aesv.io/docs/adr/0017-group-completion/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0017: A step can wait for the decisions of several people","item":"https://coforms.aesv.io/docs/adr/0017-group-completion/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0017-a-step-can-wait-for-the-decisions-of-several-people">0017: A step can wait for the decisions of several people</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>S17, AS-7, AS-2, AS-4, WF-1, WF-2, WF-3, WF-5, SE-3, SE-4, ID-5, I1, I4, I5, I10, I13, ADR 0010</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>A step had one completion policy: the first person to claim the task owns it, and the holder&#39;s outcome completes the step (AS-2). A committee sign-off needs the decision of each member, or of a stated number of them. AS-7 adds it inside the one active step (WF-1). Parallel steps stay out of scope.</p>
+<p>In the engine an outcome has one of two transitions. <code>send_back</code> moves the instance to an earlier step. Every other outcome, <code>reject</code> included, completes the step and routes to the next one.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>Setting.</strong> A step has an optional <code>completion</code>: absent or <code>&quot;first&quot;</code> is today&#39;s behavior, <code>&quot;all&quot;</code> needs every decider, <code>{ &quot;count&quot;: n }</code> needs n of them. A step with <code>&quot;all&quot;</code> or a count is a <em>group step</em>. The setting is a compatible addition to flow schema v2, as <code>takeover</code> was, so <code>schemaVersion</code> does not change.</p>
+<p><strong>Deciders.</strong> The targets resolve when the instance enters the step. The entering event records the members (I13), and those people, each once, are the deciders. The set does not follow the group afterwards, so &quot;all&quot; keeps one meaning. This is the exception to the live resolution of AS-4. A send back that enters the step again starts a new round with a new set and no decisions.</p>
+<p><strong>Decisions.</strong> There is no claim, release or takeover. Each decider records one decision: an outcome, and a comment if they want. One listed outcome approves: <code>approve</code> when the step lists it, otherwise the first one listed. An approval counts toward the policy. Any other outcome closes the step at once and takes its normal transition: <code>send_back</code> returns to the named step with its comment, and the rest complete the step with that outcome. <code>step.outcome:&lt;name&gt;</code> still authorizes each choice (AC-4).</p>
+<p><strong>Events.</strong> An approval that does not meet the policy is a <code>step.decided@1</code>. The decision that closes the step is the event that always closes a step, <code>step.completed@1</code> or <code>step.sent-back@1</code>, written by the decider, so one operation is one event and each round has exactly one closing event. A completion that closes a group step says in <code>decision</code> whether its actor decided.</p>
+<p><strong>Version check.</strong> A decision is accepted from any view of the current round. A view from before the round is stale. Another member&#39;s decision does not make a view stale, because decisions do not overwrite each other (I5, A1). The server appends an operation only if the instance has no newer event than the log the engine decided on. Otherwise it reads the log and decides again. Two decisions at the same moment therefore both land, and the second one sees the first and closes the step.</p>
+<p><strong>Form.</strong> A group step captures no values. Two people who edit one field would overwrite each other in silence. The reader refuses a group step that lists <code>editable</code> fields, and refuses a group policy on the first step, which has one author (ADR 0014).</p>
+<p><strong>When the set changes.</strong></p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Nobody resolves, or fewer than n</td>
+<td>The task is in the Unroutable queue and the owner gets the alert (I10). The people who did resolve can still decide.</td>
+</tr>
+<tr>
+<td>A decider is deprovisioned</td>
+<td>They leave the set (<code>step.decider-removed@1</code>). A decision they already made stands. If the policy is now met, the directory completes the step with the approving outcome. If too few people remain, the task is Unroutable.</td>
+</tr>
+<tr>
+<td>A flow owner reassigns</td>
+<td>The named person joins the set. With <code>from</code>, they replace a decider who has not decided.</td>
+</tr>
+<tr>
+<td>The escalation adds targets</td>
+<td>They join the set. &quot;All&quot; then includes them; a count does not change.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Undo.</strong> A decider can undo their own decision while the round is open, also when others decided later, because each decision stands alone. The decision that closed the step is undone as any completion is, and the other decisions stay. The undo of a completion that the directory made leaves the step open with its policy met; it closes with the next decision.</p>
+<p><strong>Messages.</strong> Each decider gets the assignment email. Reminders and the escalation go to the people who have not decided at that moment, one email each. The inbox shows the task under My tasks to those people only.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>One task and one claim for each member.</strong> Rejected. A claim protects work that only one person can do. Nobody can take another member&#39;s decision, so the claim would be a step with no meaning.</li>
+<li><strong>A separate completed event after the last decision.</strong> Rejected. It needs two events for one operation, and a crash or a retry between them would leave a step that is decided and open.</li>
+<li><strong>Follow the group live.</strong> Rejected. A new member would undo the majority that others reached, and &quot;all&quot; could never be checked against the log.</li>
+<li><strong>Merge the field edits of the members.</strong> Rejected for now. It needs a rule for conflicting values and a way to show it. A flow can collect values in a normal step before the group step.</li>
+<li><strong>Count rejections, and close when approval is impossible.</strong> Rejected. AS-7 states that a reject moves the instance at once.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>The interface shows decision buttons to a decider with no claim first.</li>
+<li>A person who must sign and holds no outcome scope on the step blocks &quot;all&quot; until an owner replaces them.</li>
+<li>The append check closes a race on the server for every action on an instance: two claims at the same moment could both land before.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0017-group-completion.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0017-group-completion.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

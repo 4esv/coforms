@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test a form · CoForms</title>
+<meta name="description" content="Write test cases for a CoForms form and run them without a server: the route, the people, the buttons, the fields, the emails and the refusals that must…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/test-a-flow/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Test a form">
+<meta property="og:description" content="Write test cases for a CoForms form and run them without a server: the route, the people, the buttons, the fields, the emails and the refusals that must…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/test-a-flow/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/test-a-flow.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Test a form","description":"Write test cases for a CoForms form and run them without a server: the route, the people, the buttons, the fields, the emails and the refusals that must…","url":"https://coforms.aesv.io/docs/test-a-flow/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Test a form","item":"https://coforms.aesv.io/docs/test-a-flow/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="test-a-form">Test a form</h1>
+<p>A form decides who sees a request and who can stop it. A small change to a condition can skip an approval, and nobody notices until a request went past the wrong person. A test case holds such a rule in place.</p>
+<h2 id="a-first-case"><a class="anchor" href="#a-first-case">A first case</a></h2>
+<p>Put <code>time-off.cases.json</code> beside <code>time-off.flow.ts</code> or <code>time-off.flow.json</code>:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;people&quot;</span>: { <span class="c-string">&quot;ana&quot;</span>: { <span class="c-string">&quot;manager&quot;</span>: <span class="c-string">&quot;ben&quot;</span> } },
+  <span class="c-string">&quot;teams&quot;</span>: { <span class="c-string">&quot;facilities&quot;</span>: [<span class="c-string">&quot;kofi&quot;</span>] },
+  <span class="c-string">&quot;starter&quot;</span>: <span class="c-string">&quot;ana&quot;</span>,
+  <span class="c-string">&quot;data&quot;</span>: { <span class="c-string">&quot;from&quot;</span>: <span class="c-string">&quot;2027-03-01&quot;</span>, <span class="c-string">&quot;days&quot;</span>: <span class="c-number">2</span> },
+  <span class="c-string">&quot;cases&quot;</span>: [
+    {
+      <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;two days need no approval&quot;</span>,
+      <span class="c-string">&quot;expect&quot;</span>: { <span class="c-string">&quot;route&quot;</span>: [<span class="c-string">&quot;request&quot;</span>, <span class="c-string">&quot;office&quot;</span>], <span class="c-string">&quot;emails&quot;</span>: [{ <span class="c-string">&quot;to&quot;</span>: <span class="c-string">&quot;kofi&quot;</span> }] }
+    },
+    {
+      <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;a week goes to the manager first&quot;</span>,
+      <span class="c-string">&quot;data&quot;</span>: { <span class="c-string">&quot;days&quot;</span>: <span class="c-number">5</span> },
+      <span class="c-string">&quot;actions&quot;</span>: [{ <span class="c-string">&quot;by&quot;</span>: <span class="c-string">&quot;ben&quot;</span>, <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span> }],
+      <span class="c-string">&quot;expect&quot;</span>: { <span class="c-string">&quot;route&quot;</span>: [<span class="c-string">&quot;request&quot;</span>, <span class="c-string">&quot;manager&quot;</span>, <span class="c-string">&quot;office&quot;</span>], <span class="c-string">&quot;at&quot;</span>: <span class="c-string">&quot;office&quot;</span> }
+    }
+  ]
+}</code></pre></div>
+<div class="block"><pre tabindex="0"><code>$ coforms flow test
+time-off.flow.ts
+  ok    two days need no approval
+  ok    a week goes to the manager first
+
+2 cases hold</code></pre></div>
+<p>If somebody changes the limit from 2 days to 5, the case says what differs, and which condition did it with which value:</p>
+<div class="block"><pre tabindex="0"><code>$ coforms flow test
+time-off.flow.ts
+  ok    two days need no approval
+  FAIL  a week goes to the manager first
+        action 1, ben: approve
+          expected  accepted
+          got       refused: step office: ben is not an assignee
+        route
+          expected  request, manager, office
+          got       request, office
+                    manager is skipped when days &lt;= 5; days is 5
+
+1 of 2 cases failed</code></pre></div>
+<h2 id="what-a-case-does"><a class="anchor" href="#what-a-case-does">What a case does</a></h2>
+<p>The engine runs each case in memory. First it does a dry run, which gives the whole route. Then it submits the data as the requester and takes the actions in order, with the code that a live server runs. So a case is refused where the server would refuse it: a missing field, a wrong control type, a person who is not an assignee, an outcome the step does not have.</p>
+<p>It uses no server, no database and no network. The clock starts at zero and moves only by <code>after</code>, so a case gives the same answer on every machine.</p>
+<p>A case does not check grants, because they are not in the flow file. A person who may not approve on your server can approve in a case.</p>
+<h2 id="the-file"><a class="anchor" href="#the-file">The file</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>people</code></td>
+<td>The people by id, each with a <code>manager</code> if they have one. Somebody named in a team, in a group, as a manager or as a requester needs no entry.</td>
+</tr>
+<tr>
+<td><code>teams</code>, <code>groups</code></td>
+<td>The members of each team and group that the flow names.</td>
+</tr>
+<tr>
+<td><code>starter</code></td>
+<td>Who submits, when a case does not say.</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>The values that every case starts from. Give a complete request here, so that a case names only what it is about.</td>
+</tr>
+<tr>
+<td><code>cases</code></td>
+<td>The cases.</td>
+</tr>
+</tbody></table></div>
+<p>A case has a <code>name</code>, an <code>expect</code>, and any of these:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>starter</code></td>
+<td>Another requester.</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>Values on top of the shared ones. <code>null</code> takes one away.</td>
+</tr>
+<tr>
+<td><code>actions</code></td>
+<td>Who does what after the submit: <code>by</code>, <code>outcome</code>, and <code>data</code>, <code>comment</code> and <code>to</code> where the action needs them. The person claims the task first where one person completes it.</td>
+</tr>
+<tr>
+<td><code>after</code></td>
+<td>How long the request then waits, such as <code>P2D</code> or <code>PT4H</code>. Reminders and the escalation go out.</td>
+</tr>
+</tbody></table></div>
+<p>After a return to the request form, an action without an <code>outcome</code> submits it again.</p>
+<h2 id="what-a-case-can-expect"><a class="anchor" href="#what-a-case-can-expect">What a case can expect</a></h2>
+<p>Only what you name is checked.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Holds when</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>route</code></td>
+<td>these are all the steps that the data leads through, in this order; an outcome that ends the request or sends it elsewhere does not change it, so check that with <code>at</code> and <code>done</code></td>
+</tr>
+<tr>
+<td><code>skipped</code></td>
+<td>these are all the steps that a condition skips</td>
+</tr>
+<tr>
+<td><code>who</code></td>
+<td>each step you name goes to these people; <code>[]</code> says that nobody can take it</td>
+</tr>
+<tr>
+<td><code>outcomes</code></td>
+<td>each step you name has these buttons</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td>each field you name is in this state on this step: <code>shown</code>, <code>hidden</code>, <code>required</code>, <code>optional</code>, <code>locked</code>, <code>skipped</code>; a section is <code>section:&lt;key&gt;</code> and can be <code>collapsed</code></td>
+</tr>
+<tr>
+<td><code>emails</code></td>
+<td>these are all the emails of the case, in any order; <code>to</code>, <code>step</code> and <code>kind</code> can each be left out</td>
+</tr>
+<tr>
+<td><code>at</code></td>
+<td>the request stands at this step after the actions</td>
+</tr>
+<tr>
+<td><code>done</code></td>
+<td>the request is done, or with <code>false</code> it is not</td>
+</tr>
+<tr>
+<td><code>refused</code></td>
+<td>the last action is refused, or the submit when there is none: <code>true</code>, some words of the reason, or <code>{ &quot;field&quot;: &quot;message&quot; }</code></td>
+</tr>
+</tbody></table></div>
+<p>The kinds of email are <code>assigned</code>, <code>reminder</code>, <code>escalation</code>, <code>sent back</code>, <code>unroutable</code>, <code>ended</code> (an outcome ended the request) and <code>completed</code> (the last step is done).</p>
+<p>A word that the file format does not have is an error with its place, so a misspelled expectation cannot pass.</p>
+<h2 id="in-typescript"><a class="anchor" href="#in-typescript">In TypeScript</a></h2>
+<p><code>defineCases</code> takes the flow and knows its fields, options and steps:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">import</span> { defineCases } <span class="c-word">from</span> <span class="c-string">'coforms'</span>
+<span class="c-word">import</span> flow <span class="c-word">from</span> <span class="c-string">'./travel-request.flow.js'</span>
+
+<span class="c-word">export</span> <span class="c-word">default</span> defineCases(flow, {
+  people: { ana: { manager: <span class="c-string">'ben'</span> }, ben: {} },
+  teams: { finance: [<span class="c-string">'bea'</span>, <span class="c-string">'ravi'</span>], office: [<span class="c-string">'dora'</span>] },
+  starter: <span class="c-string">'ana'</span>,
+  data: {
+    destination: <span class="c-string">'Bergen, Norway'</span>,
+    leaves: <span class="c-string">'2027-03-01'</span>,
+    returns: <span class="c-string">'2027-03-03'</span>,
+    total: <span class="c-number">380</span>,
+  },
+  cases: [
+    {
+      name: <span class="c-string">'a trip above the limit needs a quote'</span>,
+      data: { total: <span class="c-number">900</span> },
+      expect: { refused: { quote: <span class="c-string">'is required'</span> }, at: <span class="c-string">'request'</span> },
+    },
+  ],
+})</code></pre></div>
+<p>The whole file is <a href="https://github.com/4esv/coforms/blob/main/examples/travel-request.cases.ts" rel="noopener"><code>examples/travel-request.cases.ts</code></a>. <a href="https://github.com/4esv/coforms/blob/main/examples/event-proposal.cases.json" rel="noopener"><code>examples/event-proposal.cases.json</code></a> tests a committee.</p>
+<h2 id="in-a-pull-request"><a class="anchor" href="#in-a-pull-request">In a pull request</a></h2>
+<p><code>coforms flow test &lt;folder&gt;</code> runs every flow in the folder that has cases beside it. It exits with 0 when every case holds and with 1 when one does not or a file cannot be read. <code>--json</code> gives the result for another tool.</p>
+<p>This is a GitHub Actions job for a repository that keeps its forms in <code>flows/</code>:</p>
+<div class="block"><pre tabindex="0"><code>jobs:
+  forms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: 4esv/coforms, path: coforms }
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.7.1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 26 }
+      - run: pnpm install --prod --frozen-lockfile --ignore-scripts
+        working-directory: coforms
+      - run: node coforms/cli/main.ts flow test flows</code></pre></div>
+<p>With the container image it needs no Node: <code>docker run --rm -v &quot;$PWD/flows:/flows&quot; -w /flows coforms:local flow test</code>.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/flow-files/"><span>Before</span> A form as a file</a><a rel="next" href="../../docs/rules/"><span>Next</span> Rules in TypeScript</a></nav>
+<footer class="foot">
+<p><a href="../../docs/test-a-flow.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/test-a-flow.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/" aria-current="page">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#a-first-case">A first case</a></li><li><a href="#what-a-case-does">What a case does</a></li><li><a href="#the-file">The file</a></li><li><a href="#what-a-case-can-expect">What a case can expect</a></li><li><a href="#in-typescript">In TypeScript</a></li><li><a href="#in-a-pull-request">In a pull request</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations · CoForms</title>
+<meta name="description" content="Keep a CoForms installation: the doctor check, backup with coforms admin backup or pg_dump, restore into an empty store, schema migration, the upgrade…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/operations/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Operations">
+<meta property="og:description" content="Keep a CoForms installation: the doctor check, backup with coforms admin backup or pg_dump, restore into an empty store, schema migration, the upgrade…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/operations/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/operations.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Operations","description":"Keep a CoForms installation: the doctor check, backup with coforms admin backup or pg_dump, restore into an empty store, schema migration, the upgrade…","url":"https://coforms.aesv.io/docs/operations/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Operations","item":"https://coforms.aesv.io/docs/operations/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="operations">Operations</h1>
+<p>The log is canonical. Every projection folds out of it, and <code>coforms admin rebuild</code> folds it again. That makes operations simple: back up the log, restore it into an empty store, rebuild, and the store answers exactly like before. The integration suite runs each procedure on this page against the real stack on every change.</p>
+<h2 id="check"><a class="anchor" href="#check">Check</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> doctor --config /etc/coforms/coforms.toml</code></pre></div>
+<div class="block"><pre tabindex="0"><code>ok version: coforms 0.1.0
+ok config: /etc/coforms/coforms.toml -&gt; https://forms.example.com
+ok session encryption key: 32-byte key in base64
+ok database: 20 migration(s) applied
+ok identity provider: https://sso.example.com/realms/coforms
+ok email: smtp://mail.example.com:587</code></pre></div>
+<p>Every line says <code>ok</code> or <code>fail</code> with the reason, and <code>--json</code> gives the same as one object with <code>ok</code>, <code>version</code> and <code>checks</code>. Run it after an install, after an upgrade and when something looks wrong.</p>
+<h2 id="backup"><a class="anchor" href="#backup">Backup</a></h2>
+<p>Two procedures. Use the first for a portable archive of what CoForms owns, the second for a full copy of the database.</p>
+<p><strong>CoForms backup.</strong> Writes the log, the seed records, the attached files and the delivery state of the outbox to one JSON file with mode <code>0600</code>:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> admin backup --out /var/backups/coforms/$(date +%F).json --config /etc/coforms/coforms.toml</code></pre></div>
+<p>The file names the CoForms version that wrote it. It holds at most 256 MB of attached files; with more, the command says so and you use <code>pg_dump</code>. Sessions and sign-in attempts expire and are not included; a restored installation asks people to sign in again.</p>
+<p><strong>pg_dump.</strong> A full copy of the database, including sessions:</p>
+<div class="block"><pre tabindex="0"><code>pg_dump --format=custom --file=/var/backups/coforms/$(date +%F).dump <span class="c-string">&quot;$COFORMS_DATABASE_URL&quot;</span></code></pre></div>
+<p>Use a <code>pg_dump</code> of the same major version as the server. Keycloak keeps the users and their passwords; back it up with its own database or <code>kc.sh export</code>.</p>
+<h2 id="restore"><a class="anchor" href="#restore">Restore</a></h2>
+<p><strong>From a CoForms backup</strong>, into an empty store. The command creates the database when it is missing, migrates it, loads the log, and rebuilds the projections. A store that already holds events is refused, because the log is append-only and two logs do not merge:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> admin restore /var/backups/coforms/2026-11-05.json \
+  --config /etc/coforms/coforms.toml \
+  --database-url postgres://coforms:…@db.example.com:5432/coforms_restored</code></pre></div>
+<p>Point the configuration at the restored database, run <code>coforms doctor</code>, and start the services.</p>
+<p><strong>From a pg_dump</strong>:</p>
+<div class="block"><pre tabindex="0"><code>createdb coforms_restored
+pg_restore --dbname=postgres://coforms:…@db.example.com:5432/coforms_restored /var/backups/coforms/2026-11-05.dump
+<span class="c-word">coforms</span> migrate --database-url postgres://coforms:…@db.example.com:5432/coforms_restored</code></pre></div>
+<h2 id="schema-migration"><a class="anchor" href="#schema-migration">Schema migration</a></h2>
+<p>Migrations are versioned SQL files that <code>coforms migrate</code> applies in one transaction each. <code>coforms migrate --status</code> lists the applied and the pending versions, and <code>coforms migrate</code> on a migrated store applies nothing and says so. The server refuses to serve a store with pending migrations unless it runs with <code>--auto-migrate</code>, which the Compose service does.</p>
+<h2 id="upgrade"><a class="anchor" href="#upgrade">Upgrade</a></h2>
+<ol>
+<li>Read the changelog of the new version. A breaking change lists its migration steps under Breaking.</li>
+<li>Stop the worker, then the server: <code>systemctl stop coforms-worker coforms</code>, or scale the Compose services to zero.</li>
+<li>Back up: <code>coforms admin backup --out …</code> or <code>pg_dump</code>.</li>
+<li>Install the new version: pull the new image, or check out the tag and run <code>make setup</code> and <code>pnpm build</code>.</li>
+<li>Migrate: <code>coforms migrate --config /etc/coforms/coforms.toml</code>.</li>
+<li>Check: <code>coforms doctor</code>. The version line names the new version.</li>
+<li>Start the server, then the worker. Open the public URL and sign in.</li>
+</ol>
+<p>To roll back, stop the services, restore the backup into an empty store with the old version, and start the old version against it.</p>
+<h2 id="rebuild"><a class="anchor" href="#rebuild">Rebuild</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> admin rebuild --config /etc/coforms/coforms.toml</code></pre></div>
+<p>Truncates every projection and folds the log again, in one transaction. It keeps the delivery state of the outbox, so a sent email is never sent twice, and it re-applies every clear of a demo seed, so a cleared demo never comes back. Run it after a restore (the restore command does), or when a projection is suspected to be wrong.</p>
+<h2 id="the-worker"><a class="anchor" href="#the-worker">The worker</a></h2>
+<p><code>coforms worker</code> runs beside the server and does four things on a schedule: makes the <a href="../../docs/connectors/">connector calls</a> of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording <code>queued</code>, <code>sent</code> or <code>failed</code> with the attempt count and the last error on each message; fires the timers that are due, exactly once each; and synchronizes group membership from the identity provider. A flow owner sends a message again from the request (&quot;Send again&quot;), or through <code>POST /api/v1/instances/{id}/mail/{mailId}/resend</code>: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.</p>
+<h2 id="directory-sync-and-deprovisioning"><a class="anchor" href="#directory-sync-and-deprovisioning">Directory sync and deprovisioning</a></h2>
+<p>The worker synchronizes every known account with the identity provider every <code>COFORMS_DIRECTORY_SYNC_SECONDS</code> (300 by default; <code>0</code> disables the schedule). A sign-in synchronizes the person who signs in, and <code>coforms admin sync</code> runs one pass by hand. A user disabled or deleted in the directory is deprovisioned: every task they hold returns to the pool with the reason on the timeline, and the log records <code>user.deprovisioned@1</code>. An administrator deprovisions a user directly with <code>coforms admin deprovision &lt;user-id&gt;</code> (after <code>coforms login</code>) or <code>POST /api/v1/admin/users/{id}/deprovision</code>, and a re-enabled user is provisioned again on the next sync.</p>
+<h2 id="demo-seed"><a class="anchor" href="#demo-seed">Demo seed</a></h2>
+<p><code>coforms seed demo --profile organization</code> loads an idempotent demo organization with a history, and <code>coforms seed clear --yes</code> removes only its records. The messages of the history have the delivery status <code>suppressed</code>: the worker never sends them, and a rebuild and a backup keep the status. See <a href="../../docs/quick-setup/">Set it up locally</a>.</p>
+<h2 id="logs"><a class="anchor" href="#logs">Logs</a></h2>
+<p>The server and the worker log to stderr, one line per event. Under systemd the journal keeps them; under Compose the container runtime does.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/deployment/"><span>Before</span> Deployment</a><a rel="next" href="../../docs/security/"><span>Next</span> Security and privacy</a></nav>
+<footer class="foot">
+<p><a href="../../docs/operations.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/operations.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/" aria-current="page">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#check">Check</a></li><li><a href="#backup">Backup</a></li><li><a href="#restore">Restore</a></li><li><a href="#schema-migration">Schema migration</a></li><li><a href="#upgrade">Upgrade</a></li><li><a href="#rebuild">Rebuild</a></li><li><a href="#the-worker">The worker</a></li><li><a href="#directory-sync-and-deprovisioning">Directory sync and deprovisioning</a></li><li><a href="#demo-seed">Demo seed</a></li><li><a href="#logs">Logs</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

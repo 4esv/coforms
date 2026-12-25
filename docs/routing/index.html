@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who a step goes to · CoForms</title>
+<meta name="description" content="How CoForms routes a task to real, current people: target types, live resolution of groups and teams, dynamic targets, takeover policies, reminders and…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/routing/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Who a step goes to">
+<meta property="og:description" content="How CoForms routes a task to real, current people: target types, live resolution of groups and teams, dynamic targets, takeover policies, reminders and…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/routing/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/routing.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Who a step goes to","description":"How CoForms routes a task to real, current people: target types, live resolution of groups and teams, dynamic targets, takeover policies, reminders and…","url":"https://coforms.aesv.io/docs/routing/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Who a step goes to","item":"https://coforms.aesv.io/docs/routing/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="who-a-step-goes-to">Who a step goes to</h1>
+<p>A step targets people, not names. The engine resolves the targets to immutable directory IDs, records who received the task and why, and never leaves a task waiting for a person who does not exist.</p>
+<h2 id="target-types"><a class="anchor" href="#target-types">Target types</a></h2>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Resolves to</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Target"><code>user:&lt;id&gt;</code></td>
+<td data-name="Resolves to">That person.</td>
+<td data-name="When">At task creation.</td>
+</tr>
+<tr>
+<td data-name="Target"><code>group:&lt;name&gt;</code></td>
+<td data-name="Resolves to">The members of the directory group.</td>
+<td data-name="When">Live: when a person views or claims the task.</td>
+</tr>
+<tr>
+<td data-name="Target"><code>team:&lt;name&gt;</code></td>
+<td data-name="Resolves to">The members of the team.</td>
+<td data-name="When">Live.</td>
+</tr>
+<tr>
+<td data-name="Target"><code>starter</code></td>
+<td data-name="Resolves to">The requester.</td>
+<td data-name="When">At task creation.</td>
+</tr>
+<tr>
+<td data-name="Target"><code>field:&lt;key&gt;</code></td>
+<td data-name="Resolves to">The person chosen in the user field <code>&lt;key&gt;</code> of the form.</td>
+<td data-name="When">At task creation.</td>
+</tr>
+<tr>
+<td data-name="Target"><code>manager-of:starter</code></td>
+<td data-name="Resolves to">The manager of the requester, from the directory.</td>
+<td data-name="When">At task creation.</td>
+</tr>
+</tbody></table></div>
+<p>Live resolution means that a person who joins a team while a task is open sees it in their inbox at once, and no publication is needed. The instance records both the resolved assignees and the membership at the time of resolution, so the timeline can always answer &quot;who could have claimed this, and why&quot;.</p>
+<h2 id="teams-groups-and-users"><a class="anchor" href="#teams-groups-and-users">Teams, groups and users</a></h2>
+<p>The built-in directory is the default: administrators create users, groups and teams in CoForms, and users sign in against the local Keycloak user store. There is no self-signup. Users with the <code>org.teams</code> scope create and maintain teams under <strong>Groups and teams</strong>; a team change is an attributed operation like any other.</p>
+<p>Group membership synchronizes from the identity provider at sign-in and on a schedule. When a user is deprovisioned, every task they hold goes back to the pool and the log records it.</p>
+<h2 id="claiming-and-takeover"><a class="anchor" href="#claiming-and-takeover">Claiming and takeover</a></h2>
+<p>The first eligible person to claim a task holds it. Each step sets when another eligible person may take it over: always, after an idle period (the default is one hour), or never. A flow owner, who holds <code>task.reassign</code>, can give a task to somebody else at any time. <a href="../../docs/acting/#hand-on-or-take-over">Act on work</a> says what each person sees.</p>
+<h2 id="where-an-outcome-leads"><a class="anchor" href="#where-an-outcome-leads">Where an outcome leads</a></h2>
+<p>An outcome completes the step and the request goes to the next one. That is also true for an outcome named <code>reject</code>, unless the step says otherwise. Set <code>transitions</code> on the step to say where an outcome leads:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;finance&quot;</span>,
+  <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;team&quot;</span>: <span class="c-string">&quot;finance&quot;</span> }],
+  <span class="c-string">&quot;outcomes&quot;</span>: [<span class="c-string">&quot;approve&quot;</span>, <span class="c-string">&quot;reject&quot;</span>, <span class="c-string">&quot;ask_director&quot;</span>, <span class="c-string">&quot;revise&quot;</span>, <span class="c-string">&quot;send_back&quot;</span>],
+  <span class="c-string">&quot;transitions&quot;</span>: {
+    <span class="c-string">&quot;reject&quot;</span>: { <span class="c-string">&quot;end&quot;</span>: <span class="c-string">&quot;rejected&quot;</span>, <span class="c-string">&quot;comment&quot;</span>: <span class="c-string">&quot;required&quot;</span> },
+    <span class="c-string">&quot;ask_director&quot;</span>: { <span class="c-string">&quot;to&quot;</span>: <span class="c-string">&quot;director&quot;</span> },
+    <span class="c-string">&quot;revise&quot;</span>: { <span class="c-string">&quot;to&quot;</span>: <span class="c-string">&quot;request&quot;</span> }
+  }
+}</code></pre></div>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>none, or <code>{ &quot;next&quot;: true }</code></td>
+<td>The next step whose skip condition is false.</td>
+</tr>
+<tr>
+<td><code>{ &quot;end&quot;: &quot;rejected&quot; }</code></td>
+<td>The request is done at once with that result. The requester gets an email with the comment. The result is one lower-case word; <code>rejected</code> shows as a refusal, and any other word as you write it.</td>
+</tr>
+<tr>
+<td><code>{ &quot;to&quot;: &quot;&lt;later step&gt;&quot; }</code></td>
+<td>That step, also when its skip condition holds. The steps between are passed over.</td>
+</tr>
+<tr>
+<td><code>{ &quot;to&quot;: &quot;&lt;earlier step&gt;&quot; }</code></td>
+<td>A return for changes: it needs a comment, and the step opens again as a new revision.</td>
+</tr>
+</tbody></table></div>
+<p><code>&quot;comment&quot;: &quot;required&quot;</code> in an entry makes the person say why. A rejection does not need the required fields of its step. <code>send_back</code> takes no entry, because the person chooses the step each time. The request form takes no <code>transitions</code>.</p>
+<p>A push is refused when an entry names a step or an outcome that is not there, and when a request could never reach an end. <code>coforms flow validate</code> warns about a <code>reject</code> with no entry. A dry run shows where each outcome leads. See <a href="../../docs/adr/0018-outcome-transitions/">ADR 0018</a>.</p>
+<h2 id="several-people-decide"><a class="anchor" href="#several-people-decide">Several people decide</a></h2>
+<p>A step can need the approval of every assignee, or of a number of them. See <a href="../../docs/group-decisions/">Group decisions</a>.</p>
+<h2 id="reminders-and-escalation"><a class="anchor" href="#reminders-and-escalation">Reminders and escalation</a></h2>
+<p>Each step can set a reminder interval and a deadline from the task&#39;s start. Reminders go to the holder, or to the assignees while nobody holds the task, at the interval, and stop at the deadline. On a step that several people decide, each person who has not decided gets one. At the deadline the escalation notifies a person or adds targets; it never removes the current owner.</p>
+<p>Timers are durable jobs in PostgreSQL. The engine creates and cancels them in the same transaction as the task they belong to, so a task completed before the deadline cancels its timers atomically, and a worker that stops and restarts near the deadline fires the escalation exactly once.</p>
+<p>In a dry run the clock is simulated: &quot;advance one day&quot; fires the reminder and &quot;advance three days&quot; fires the escalation, and both show in the preview inbox. See <a href="../../docs/builder/#preview-and-test">Build a form</a>.</p>
+<h2 id="no-assignee"><a class="anchor" href="#no-assignee">No assignee</a></h2>
+<p>A task can reach nobody, because a field names a person who left, a team is empty, or the requester has no manager. It then has <strong>no assignee</strong> instead of waiting in silence. The owners of the form get an email and a notification, the timeline gives the reason, and the request stands in the view <strong>No assignee</strong> of the list, where an owner reassigns it. An escalation that adds somebody to the step gives it an assignee too. The API, the log and the CLI call this the Unroutable queue.</p>
+<h2 id="explaining-a-route"><a class="anchor" href="#explaining-a-route">Explaining a route</a></h2>
+<p>A dry run prints each step with its target and the people it gives, or why it is skipped:</p>
+<div class="block"><pre tabindex="0"><code>$ coforms flow dry-run travel-authorization --data small.json
+travel-authorization draft, as Eric Halvorsen
+  request                starter             Eric Halvorsen
+  manager_approval       manager-of:starter  Laura Jennings
+  export_control_review  skipped when region != &quot;International&quot;
+  cost_review            skipped when total &lt;= 2500
+email: assignment to Laura Jennings (manager_approval)
+timer: reminder at 2026-12-27T14:04:55.089Z
+timer: escalation at 2026-12-29T14:04:55.089Z</code></pre></div>
+<p>The builder has the same under <strong>Preview and test</strong>.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/forms/"><span>Before</span> Fields and conditions</a><a rel="next" href="../../docs/group-decisions/"><span>Next</span> Group decisions</a></nav>
+<footer class="foot">
+<p><a href="../../docs/routing.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/routing.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/" aria-current="page">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#target-types">Target types</a></li><li><a href="#teams-groups-and-users">Teams, groups and users</a></li><li><a href="#claiming-and-takeover">Claiming and takeover</a></li><li><a href="#where-an-outcome-leads">Where an outcome leads</a></li><li><a href="#several-people-decide">Several people decide</a></li><li><a href="#reminders-and-escalation">Reminders and escalation</a></li><li><a href="#no-assignee">No assignee</a></li><li><a href="#explaining-a-route">Explaining a route</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

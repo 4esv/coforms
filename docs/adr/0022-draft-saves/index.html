@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0022: The builder saves a draft beside the log · CoForms</title>
+<meta name="description" content="The builder saves 0.6 s after the last key. Each save appended a config.definition.changed@1 with the whole draft, 4 to 6 KB. An hour of steady editing by one…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0022-draft-saves/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0022: The builder saves a draft beside the log">
+<meta property="og:description" content="The builder saves 0.6 s after the last key. Each save appended a config.definition.changed@1 with the whole draft, 4 to 6 KB. An hour of steady editing by one…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0022-draft-saves/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0022-draft-saves.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0022: The builder saves a draft beside the log","description":"The builder saves 0.6 s after the last key. Each save appended a config.definition.changed@1 with the whole draft, 4 to 6 KB. An hour of steady editing by one…","url":"https://coforms.aesv.io/docs/adr/0022-draft-saves/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0022: The builder saves a draft beside the log","item":"https://coforms.aesv.io/docs/adr/0022-draft-saves/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0022-the-builder-saves-a-draft-beside-the-log">0022: The builder saves a draft beside the log</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>DF-3, DF-4, DR-5, S03, RT-1, A1, D3, I1, I4, I5, I9, I14, I15, ADR 0004, ADR 0010, ADR 0013</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>The builder saves 0.6 s after the last key. Each save appended a <code>config.definition.changed@1</code> with the whole draft, 4 to 6 KB. An hour of steady editing by one person added 5 to 10 MB to a log that is never cut and that the server reads whole. The activity page showed each pause of a typist as a change of the form.</p>
+<p>The log must still say who made which draft, before anybody runs or publishes it (I14). Two people edit at the same time, and a save must reach the other in a moment (S03).</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p>A save of the builder names itself (<code>autosave: true</code> on <code>PUT /flows/{slug}/draft</code>). The server keeps it in <code>flow_saves</code> as the operation that the log will get: its id, its author, its time and the canonical definition. The next save of the same person replaces it. In the same transaction the draft that everybody reads becomes the saved one. A crash loses nothing that was saved.</p>
+<p>The waiting save goes on the log, once and under its author:</p>
+<ul>
+<li>when another person writes, before their save;</li>
+<li>after a minute without a save (the worker);</li>
+<li>before a dry run of the draft, before a publication, and before a backup.</li>
+</ul>
+<p><code>appendOperationIn</code> puts it there before any other change or publication of the same flow, so no path can pass it by.</p>
+<p><strong>Any other write is one change on the log at once</strong>, as before: the CLI, the API and a new form. <code>autosave</code> is absent in them.</p>
+<p><strong>Two people.</strong> A write names the hash of the draft it is based on. The transaction checks that the draft still has the hash the server decided on, because a save moves no log position. The table keeps the newest 20 copies of each draft as bases for the three-way merge. For an older base the server answers 409, and the builder merges with the copy it holds, as it does after a day without a connection.</p>
+<p><strong>The others hear at once.</strong> A save notifies its own channel, <code>coforms_draft</code>. Every process passes it on as the change notification that an append sends. A page on the polling fallback reads the draft with each poll. <code>savedBy</code> on the draft names the author until the log does.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Save less often.</strong> Rejected. It makes the co-editor wait, and the log still grows with the time a form is open.</li>
+<li><strong>Store differences on the log.</strong> Rejected. A rebuild, a merge and a reader of the log would need every one before it, and I9 asks for one canonical text.</li>
+<li><strong>Compact the log later.</strong> Rejected. It breaks I4.</li>
+<li><strong>Keep the working draft in memory.</strong> Rejected. A restart would lose it, and two processes could not share it.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>The log holds what a person did in one sitting, not each pause. The states between are gone. Undo in the builder never used them.</li>
+<li>Two people who type in turns still leave one change for each turn, because each belongs to its author (I14).</li>
+<li>The time of the change is the time of the last save. Its place in the log is where it settled, up to a minute later, or later when no worker runs.</li>
+<li><code>flow_saves</code> is not derived from the log. A rebuild keeps it and lays the waiting save over the draft. <code>pg_dump</code> carries it, and a CoForms backup settles it first.</li>
+<li>A client that saves often and does not send <code>autosave</code> still fills the log.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0022-draft-saves.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0022-draft-saves.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

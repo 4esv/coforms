@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realtime and offline · CoForms</title>
+<meta name="description" content="What the CoForms interface does on a good, a bad and no connection: the WebSocket, Server-Sent Events, polling and offline modes, presence, local-first drafts…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/realtime-offline/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Realtime and offline">
+<meta property="og:description" content="What the CoForms interface does on a good, a bad and no connection: the WebSocket, Server-Sent Events, polling and offline modes, presence, local-first drafts…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/realtime-offline/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/realtime-offline.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Realtime and offline","description":"What the CoForms interface does on a good, a bad and no connection: the WebSocket, Server-Sent Events, polling and offline modes, presence, local-first drafts…","url":"https://coforms.aesv.io/docs/realtime-offline/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Realtime and offline","item":"https://coforms.aesv.io/docs/realtime-offline/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="realtime-and-offline">Realtime and offline</h1>
+<p>The interface keeps working when the connection gets worse, and keeps what you type on the device until the server has it. The menu under your name says how it is connected, and a bar across the page says when you are offline.</p>
+<h2 id="connection-modes"><a class="anchor" href="#connection-modes">Connection modes</a></h2>
+<p>The interface follows the inbox of the person who is signed in: a request that arrives shows in the inbox and in the counts of the navigation. The message says only that something of theirs changed, a task or a notification, and nobody can follow another person.</p>
+<p>The interface follows the instance or the flow it shows over a realtime channel, and falls back in this order:</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Transport</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Mode">Updates at once</td>
+<td data-name="Transport">WebSocket at <code>/api/v1/realtime</code></td>
+<td data-name="What it means">Changes made elsewhere appear at once. Presence shows who else is here, and in the builder where they point.</td>
+</tr>
+<tr>
+<td data-name="Mode">Updates at once</td>
+<td data-name="Transport">Server-Sent Events at <code>/api/v1/realtime/events</code></td>
+<td data-name="What it means">Changes still arrive; presence does not.</td>
+</tr>
+<tr>
+<td data-name="Mode">Updates every few seconds</td>
+<td data-name="Transport"><code>GET /api/v1/log?after=&lt;seq&gt;</code></td>
+<td data-name="What it means">Changes arrive within seconds.</td>
+</tr>
+<tr>
+<td data-name="Mode">Offline</td>
+<td data-name="Transport">None</td>
+<td data-name="What it means">The page shows the last state it saw, marked as such, and keeps your edits on the device.</td>
+</tr>
+</tbody></table></div>
+<p>A page that follows nothing says &quot;Up to date&quot;. A change made elsewhere is applied once no control of the page has the focus, so typing is never clobbered, and the page announces it when you are in the middle of an edit.</p>
+<p>The realtime protocol has a published schema and a version the client and the server agree on in the handshake. When the server tells a client to reload, the page loads the newer interface.</p>
+<h2 id="presence"><a class="anchor" href="#presence">Presence</a></h2>
+<p>A request and the builder show who else is there and, in the builder, at which field. Presence rides on the same channel and needs nothing to be configured.</p>
+<h2 id="local-first-drafts"><a class="anchor" href="#local-first-drafts">Local-first drafts</a></h2>
+<p>Every edit to a request form is saved on the device before it is sent, and the page says whether it is saved on this device only or on the server too. <strong>Preferences</strong>, <strong>This device</strong> says what the device holds and can delete it. The device copy is sealed with a session key (AES-256-GCM through the browser&#39;s Web Crypto), kept in the browser&#39;s IndexedDB, and destroyed when you sign out or after thirty idle minutes, together with the key.</p>
+<p>A refresh shows the device&#39;s copy at once: a service worker keeps the application shell and the reads a page needs, so the page opens without a connection and restores the draft from the sealed copy.</p>
+<h2 id="offline-submit"><a class="anchor" href="#offline-submit">Offline submit</a></h2>
+<p>A submit made offline waits in a queue with the label &quot;Will submit when you are back online&quot; and follows when the connection returns. The queue sends each operation with the ID the client chose, so a retry after a timeout or a lost answer appends nothing the second time: the server answers the event it already applied.</p>
+<h2 id="what-happens-when"><a class="anchor" href="#what-happens-when">What happens when</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The connection drops while typing</td>
+<td>Edits keep saving on the device. The page says that you are offline.</td>
+</tr>
+<tr>
+<td>The page is refreshed while offline</td>
+<td>The shell and the draft come from the device.</td>
+</tr>
+<tr>
+<td>The connection returns</td>
+<td>The queue flushes in order. The page re-reads the server&#39;s state.</td>
+</tr>
+<tr>
+<td>The form&#39;s definition changed while a draft was open</td>
+<td>The draft moves to the new version, keeps each value that fits, highlights a new required field, and shows a value that no longer fits without deleting it.</td>
+</tr>
+<tr>
+<td>The same operation is sent twice</td>
+<td>The second send is answered with the first result. The log does not grow.</td>
+</tr>
+</tbody></table></div>
+<h2 id="for-developers"><a class="anchor" href="#for-developers">For developers</a></h2>
+<p>The transport lives in the interface&#39;s <code>realtime</code> module and the local store in its <code>local</code> module; both are thin over the generated API client. The server&#39;s channel and stream are documented in the <a href="../../docs/api/">API reference</a>, and the message schema is <code>schemas/realtime/v1.json</code>.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/board/"><span>Before</span> Lists and reports</a><a rel="next" href="../../docs/builder/"><span>Next</span> Build a form</a></nav>
+<footer class="foot">
+<p><a href="../../docs/realtime-offline.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/realtime-offline.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/" aria-current="page">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#connection-modes">Connection modes</a></li><li><a href="#presence">Presence</a></li><li><a href="#local-first-drafts">Local-first drafts</a></li><li><a href="#offline-submit">Offline submit</a></li><li><a href="#what-happens-when">What happens when</a></li><li><a href="#for-developers">For developers</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

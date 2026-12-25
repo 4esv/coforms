@@ -1,0 +1,71 @@
+# CoForms
+
+> CoForms is free, open source software (MIT) for forms that several people decide on. It runs on your own server with PostgreSQL. A form is built in the browser or kept as a file with tests, each step goes to the people who have to decide, and everything the interface does is in one HTTP API.
+
+- Version 0.1.0 is released, the main branch is ahead of it, and nobody runs it in production yet.
+- A request stands at one step at a time. There are no parallel steps.
+- There is no MCP server. Use the HTTP API or the `coforms` command, which answers in JSON with `--json`.
+- The API, the command and the files say flow and instance for what people call a form and a request.
+- The API as one OpenAPI 3.1 document: https://coforms.aesv.io/openapi.json
+- Every page below in one file: https://coforms.aesv.io/llms-full.txt
+- A demo in the browser, with invented data: https://coforms.aesv.io/demo/
+
+## Start
+
+- [CoForms documentation](https://coforms.aesv.io/docs/index.md): The CoForms documentation: make a first form in the browser, build forms with approvals, keep a form as a file with tests, use the API or an agent and run CoForms on your own server.
+- [Your first form](https://coforms.aesv.io/docs/first-form.md): Make a form with an approval in the CoForms demo, publish it, send a request and approve it as the manager. It runs in your browser with nothing to install.
+- [Try the demo](https://coforms.aesv.io/docs/try.md): Try CoForms as the people of a made-up university: in your browser with nothing to install, or on your machine with Docker. Six things to do first, from a decision to a change of a form.
+- [Concepts](https://coforms.aesv.io/docs/concepts.md): The words of CoForms in one travel request: a form and its steps, targets, requests and tasks, roles and scopes, versions, tests and the log. Read it once and every page makes sense.
+- [What CoForms does not do](https://coforms.aesv.io/docs/limits.md): What to know before you choose CoForms: the state of the release, what an approval route cannot do, what you have to bring for a real installation, and the reports and certificates that do not exist.
+
+## Use it
+
+- [Act on work](https://coforms.aesv.io/docs/acting.md): What a person does with a CoForms request: submit a form, decide, comment, return it, take over, hand on, withdraw, cancel and undo. Every action is attributed and stands in the history.
+- [Lists and reports](https://coforms.aesv.io/docs/board.md): Find any CoForms request: the list with views, filters and actions on many rows, the same requests by step, reports that say where requests wait, CSV files, and the same in the terminal and the API.
+- [Realtime and offline](https://coforms.aesv.io/docs/realtime-offline.md): What the CoForms interface does on a good, a bad and no connection: the WebSocket, Server-Sent Events, polling and offline modes, presence, local-first drafts sealed on the device, the offline submit queue and idempotent retries.
+
+## Make forms
+
+- [Build a form](https://coforms.aesv.io/docs/builder.md): Build a CoForms form in the browser: fields and conditions, a workflow with assignees, outcomes, due times and reminders, who has access, a test with a simulated clock, versions, and publishing.
+- [Fields and conditions](https://coforms.aesv.io/docs/forms.md): The seventeen form controls of CoForms, signatures, sections, per-step visibility and editability, and the rules that show, hide, collapse, require, lock or skip fields from one JSON expression tree the visual condition builder writes.
+- [Who a step goes to](https://coforms.aesv.io/docs/routing.md): How CoForms routes a task to real, current people: target types, live resolution of groups and teams, dynamic targets, takeover policies, reminders and escalation on durable timers, and what happens when nobody can receive it.
+- [Group decisions](https://coforms.aesv.io/docs/group-decisions.md): Let several people decide on one step of a CoForms flow: everyone, or a number of them. Who is asked, what closes the step, how to undo a decision, and what happens when somebody leaves.
+- [Connections](https://coforms.aesv.io/docs/connectors.md): Tell another system that a step is done, or take the choices of a field from one: webhooks, chat messages, HTTP and SQL connectors, their secrets, signatures and retries, and what a dry run does with them.
+
+## Run it
+
+- [Set it up locally](https://coforms.aesv.io/docs/quick-setup.md): Install CoForms from a copy of the repository with one command, load the demo organization and open your first flow in under ten minutes. Docker, Node 26 and pnpm 10 are all you need.
+- [The demo server](https://coforms.aesv.io/docs/demo.md): Run the CoForms demo server for an evaluation: a server without Keycloak and passwords, how to reset it, how to run it on a server of your own behind a proxy with a key, how to back it up, and how to run it without Docker.
+- [Deployment](https://coforms.aesv.io/docs/deployment.md): Deploy CoForms with Docker Compose or on bare metal with systemd: the one container image, the configuration file with environment overrides, the COFORMS_* variables, PostgreSQL, Keycloak and SMTP, health endpoints and the first administrator.
+- [Operations](https://coforms.aesv.io/docs/operations.md): Keep a CoForms installation: the doctor check, backup with coforms admin backup or pg_dump, restore into an empty store, schema migration, the upgrade procedure, rebuilding the projections, and what the worker does. Each procedure is tested in CI.
+- [Security and privacy](https://coforms.aesv.io/docs/security.md): How CoForms authenticates, authorizes and protects data: OIDC sign-in, server-side sessions, scopes evaluated only in the engine, private drafts, sealed device copies, an append-only attributed log, redaction as the one deletion, and the rules sandbox.
+
+## Forms as code
+
+- [A form as a file](https://coforms.aesv.io/docs/flow-files.md): Keep a CoForms form in a repository: pull it as canonical JSON or write it in TypeScript with checked field keys, push it to the draft, dry-run it in the terminal, publish it, and generate types for its values.
+- [Test a form](https://coforms.aesv.io/docs/test-a-flow.md): Write test cases for a CoForms form and run them without a server: the route, the people, the buttons, the fields, the emails and the refusals that must follow from the data of one request.
+- [Rules in TypeScript](https://coforms.aesv.io/docs/rules.md): Write a condition of a CoForms form in TypeScript when comparisons are not enough: what a rule can read, the sandbox it runs in and its limits, how errors are reported, and how to test a rule.
+- [CLI](https://coforms.aesv.io/docs/cli.md): The coforms command line: service commands, flow commands such as test, types, push and dry-run, and commands for grants, submissions, tasks, undo and the log.
+
+## API and agents
+
+- [API](https://coforms.aesv.io/docs/api.md): The CoForms HTTP API under /api/v1, described by one OpenAPI document: the operation append, the log, flows and drafts, dry runs, instances, timelines, the inbox, the Unroutable queue, teams, the directory, sessions, and the realtime channel.
+- [Use it from an agent](https://coforms.aesv.io/docs/agents.md): Let an AI agent work with CoForms through the API or the command line: an account of its own, the rights it needs and no more, a dry run before it sends anything, and what the server refuses.
+- [API reference](https://coforms.aesv.io/docs/reference.md): All 73 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.
+- [Operations and the log](https://coforms.aesv.io/docs/reference/operations.md): The CoForms API for operations and the log. Every change is one operation: append it, and read the log that it stands in.
+- [Requests](https://coforms.aesv.io/docs/reference/requests.md): The CoForms API for requests. Find requests, and read one with its answers, history, comments, files, email and PDF.
+- [Inbox and notifications](https://coforms.aesv.io/docs/reference/inbox.md): The CoForms API for inbox and notifications. What waits for the caller, what they were told, and how they want to hear of it.
+- [Forms](https://coforms.aesv.io/docs/reference/forms.md): The CoForms API for forms. Read, write, dry-run, publish and compare a form, which the API calls a flow.
+- [Reports and exports](https://coforms.aesv.io/docs/reference/reports.md): The CoForms API for reports and exports. How long requests take and where they wait, as JSON and as CSV.
+- [People, access and audit](https://coforms.aesv.io/docs/reference/administration.md): The CoForms API for people, access and audit. The directory, the teams, who may do what, the audit log and every email.
+- [Connections](https://coforms.aesv.io/docs/reference/connections.md): The CoForms API for connections. The other systems that forms read from and send to.
+- [Sign-in and session](https://coforms.aesv.io/docs/reference/sign-in.md): The CoForms API for sign-in and session. How a browser, a terminal and a demo visitor sign in, and who the caller is.
+- [Realtime](https://coforms.aesv.io/docs/reference/realtime.md): The CoForms API for realtime. The channel that says when something changed, as WebSocket and as Server-Sent Events.
+
+## Optional
+
+- [CoForms: MVP Specification](https://coforms.aesv.io/docs/mvp.md): This document is the scope. If a capability is not in In scope, it is out of scope. To resolve an ambiguity, amend this document. Do not resolve it in code.
+- [CoForms: Stories](https://coforms.aesv.io/docs/stories.md): This document describes the golden paths of CoForms from the point of view of each person. Each story is an acceptance test. A requirement in MVP.md is done only when each story that cites it passes.
+- [Changelog](https://coforms.aesv.io/docs/changelog.md): All notable changes to this project are recorded in this file.
+- [Contributing to CoForms](https://coforms.aesv.io/docs/contributing.md): This document gives the procedure for all changes. It applies to people and to coding agents.
+- [Architecture decisions](https://coforms.aesv.io/docs/adr.md): The accepted architecture decision records of CoForms, each with its context, the decision and its consequences: the store, the identity broker, the event model, realtime, local drafts, the rules sandbox and more.

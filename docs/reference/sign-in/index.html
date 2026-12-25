@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-in and session · CoForms</title>
+<meta name="description" content="The CoForms API for sign-in and session. How a browser, a terminal and a demo visitor sign in, and who the caller is.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/reference/sign-in/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Sign-in and session">
+<meta property="og:description" content="The CoForms API for sign-in and session. How a browser, a terminal and a demo visitor sign in, and who the caller is.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/reference/sign-in/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/reference/sign-in.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Sign-in and session","description":"The CoForms API for sign-in and session. How a browser, a terminal and a demo visitor sign in, and who the caller is.","url":"https://coforms.aesv.io/docs/reference/sign-in/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Sign-in and session","item":"https://coforms.aesv.io/docs/reference/sign-in/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1>Sign-in and session</h1>
+<p class="lede">How a browser, a terminal and a demo visitor sign in, and who the caller is.</p>
+<section class="operation" aria-labelledby="login">
+<h2 id="login">Start a sign-in</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>auth/<wbr>login</code></p>
+<p>Answers 302 to the identity provider's authorization endpoint, with the state and the PKCE challenge of this attempt. The request creates no session; the callback creates it. <code>returnTo</code> is the relative path that the visitor came from, so the sign-in puts the browser back on the same location. A server on the demo directory answers 303 to the page <code>/sign-in</code> of the interface instead, which lists the demo people. A visitor chooses one and becomes that person. A server with a demo key asks for it there, until the visit carries it once.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>returnTo</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The relative path to return to after the sign-in. The server keeps it with the state of this attempt, because the callback cannot trust a value that a caller could change.</dd></div>
+<div><dt><code>key</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The demo key. The server keeps a proof of it in a cookie and redirects to the same page without it. Ignored without the demo directory.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/auth/login"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s3">302</code> Redirect to the identity provider. The <code>Location</code> header names its authorization endpoint with the state and the PKCE challenge.</li>
+<li><code class="status s3">303</code> Redirect to the sign-in page of a demo server.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readSignInOptions">
+<h2 id="readSignInOptions">How a person signs in to this installation</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>auth/<wbr>options</code></p>
+<p>What the sign-in page shows before anybody has a session: the kind of sign-in, the name of the organization and, on a demo server, the people to choose from. A demo server with a key names nobody until the visit carries the key.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/auth/options"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> How to sign in.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>provider</code> <span class="type">&quot;sso&quot; | &quot;demo&quot;</span> <span class="must">required</span></dt><dd><code>sso</code> is the identity provider of the installation; <code>demo</code> lists people to choose from.</dd></div>
+<div><dt><code>organization</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name of the organization, or empty when there is none.</dd></div>
+<div><dt><code>needsKey</code> <span class="type">boolean</span></dt><dd>The demo asks for its key first, so <code>people</code> is absent.</dd></div>
+<div><dt><code>people</code> <span class="type">SignInPerson[]</span></dt><dd>The demo people: the ones that a visitor starts as first, each with <code>does</code>, then everybody by name.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span></dt><dd>The job title, when the directory holds one.</dd></div>
+<div><dt><code>does</code> <span class="type">string</span></dt><dd>What this person does here, on the people that a visitor starts as.</dd></div></dl></details></dd></div></dl></details></li></ul>
+</section>
+<section class="operation" aria-labelledby="authCallback">
+<h2 id="authCallback">Finish a sign-in</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>auth/<wbr>callback</code></p>
+<p>The identity provider redirects here with the code and the state of an attempt that <code>login</code> started. The server exchanges the code, validates the issuer, the audience, the nonce, the signature through the JWKS and the expiry, creates the session row in PostgreSQL, rotates the session id and sets the <code>coforms_session</code> cookie, then answers 302 to the <code>returnTo</code> that the attempt recorded. A failed exchange creates no session: it answers 401, or 303 to the page <code>/sign-in</code> with the problem when the request accepts HTML.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>code</code> <span class="type">string</span> <span class="where">query</span> <span class="must">required</span></dt><dd>The authorization code that the identity provider issued.</dd></div>
+<div><dt><code>state</code> <span class="type">string</span> <span class="where">query</span> <span class="must">required</span></dt><dd>The state of the attempt that <code>login</code> started; it names the stored PKCE verifier and the recorded <code>returnTo</code>.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/auth/callback"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s3">302</code> Redirect to the recorded <code>returnTo</code>, with the session cookie set.</li>
+<li><code class="status s4">401</code> The code exchange failed, so no session exists and no cookie is set.</li></ul>
+</section>
+<section class="operation" aria-labelledby="chooseDemoPerson">
+<h2 id="chooseDemoPerson">Become one of the demo people</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>auth/<wbr>demo</code></p>
+<p>Opens a cookie session as one person of the demo directory, and ends the session that the request carried. This is the first sign-in and also the switch between people. A request from another origin is refused. A request that carries a live session also needs its CSRF token. A request without one needs the demo key when the server has one: in the body, or as the cookie of an earlier visit. A form post answers 303 to <code>returnTo</code> instead of the session.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>principal</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the person. The address or the full name also names one, for the CLI.</dd></div>
+<div><dt><code>key</code> <span class="type">string</span></dt><dd>The demo key, when no cookie of an earlier visit proves it.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The new session, with its cookie set.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The signed-in person. <code>id</code> is the identity provider's subject, the immutable ID that a grant names, and <code>groups</code> holds the immutable group ids that the last sign-in synchronized, so a group grant reaches the person. A name or an email address identifies nobody.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The display name that the directory holds. It is for display only.</dd></div>
+<div><dt><code>email</code> <span class="type">string</span></dt><dd>The email address that the directory holds. It is for display only, and it is absent when the directory holds none.</dd></div>
+<div><dt><code>groups</code> <span class="type">ActorId[]</span> <span class="must">required</span></dt><dd>The immutable ids of the directory groups that the principal belongs to.</dd></div></dl></details></dd></div>
+<div><dt><code>grants</code> <span class="type">Grant[]</span> <span class="must">required</span></dt><dd>The grants that apply to the principal, as the server authorizes with them. The builder reads them to disable the structural controls for a person who holds <code>flow.edit</code> and not <code>flow.build</code>; the engine authorizes every write again.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>scopes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The scopes the principal holds, for example <code>instance.start</code> or <code>step.outcome:approve</code>.</dd></div>
+<div><dt><code>resource</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the grant applies to: <code>org</code>, <code>flow:&lt;slug&gt;</code> or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code>.</dd></div></dl></details></dd></div>
+<div><dt><code>expiresAt</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock: the absolute expiry of the session.</dd></div>
+<div><dt><code>csrfToken</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The token that a state-changing request carries, so a page from another origin cannot act as the principal.</dd></div>
+<div><dt><code>organization</code> <span class="type">string</span></dt><dd>The name of the organization, from the configuration; empty when it has none.</dd></div>
+<div><dt><code>role</code> <span class="type">&quot;Administrator&quot; | &quot;Form owner&quot; | &quot;Approver&quot; | &quot;Auditor&quot; | &quot;Member&quot;</span></dt><dd>One word for what the person does here, from the widest right that they hold. It is for the eye and is no permission.</dd></div>
+<div><dt><code>inbox</code> <span class="type">integer</span></dt><dd>How many requests wait for the person, as a task of theirs or one that they may claim.</dd></div>
+<div><dt><code>unread</code> <span class="type">integer</span></dt><dd>How many notifications the person has not read.</dd></div>
+<div><dt><code>features</code> <span class="type">object</span></dt><dd>The parts of the product that this installation uses.<details><summary>It has</summary><dl class="fields"><div><dt><code>mail</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether email goes out.</dd></div>
+<div><dt><code>connectors</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether a connector is configured.</dd></div>
+<div><dt><code>demo</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>limits</code> <span class="type">object</span></dt><dd>What a file field takes here.<details><summary>It has</summary><dl class="fields"><div><dt><code>fileBytes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The size of the largest file.</dd></div>
+<div><dt><code>fileTypes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>fileExtensions</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The endings that a name may have, for the <code>accept</code> of an input.</dd></div></dl></details></dd></div>
+<div><dt><code>version</code> <span class="type">string</span></dt><dd>The version of the server.</dd></div>
+<div><dt><code>demo</code> <span class="type">boolean</span></dt><dd>True on a server that uses the demo directory, absent otherwise. Every page then says that it is a demo.</dd></div>
+<div><dt><code>people</code> <span class="type">DemoPerson[]</span></dt><dd>The demo people that the visitor may switch to with <code>chooseDemoPerson</code>, on a demo server only.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span></dt><dd>The job title, when the directory holds one.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The body names no person.</li>
+<li><code class="status s4">403</code> The request comes from another origin, carries no valid CSRF token, or carries no valid demo key.</li>
+<li><code class="status s4">404</code> The server does not use the demo directory, or the directory holds no such active person.</li></ul>
+</section>
+<section class="operation" aria-labelledby="giveDemoKey">
+<h2 id="giveDemoKey">Give the key of a demo server</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>auth/<wbr>demo/<wbr>key</code></p>
+<p>Checks the demo key before a person is chosen and keeps a proof of it in a cookie, never the key. A request from another origin is refused.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">204</code> The key is right, and the cookie is set.</li>
+<li><code class="status s4">403</code> The key is missing or wrong, or the request comes from another origin.</li>
+<li><code class="status s4">404</code> The server does not use the demo directory.</li></ul>
+</section>
+<section class="operation" aria-labelledby="logout">
+<h2 id="logout">End the session</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>auth/<wbr>logout</code></p>
+<p>Revokes the session row and ends the identity provider session, so the cookie stops authenticating at once and a deprovisioned user cannot continue. The request carries the session cookie and the CSRF token that <code>readSession</code> returned, and the response is 204 with no body.</p>
+
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">204</code> The session and the identity provider session are revoked; no body.</li>
+<li><code class="status s4">401</code> There is no session to end.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readCliAuth">
+<h2 id="readCliAuth">Describe the device sign-in of the CLI</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>auth/<wbr>cli</code></p>
+<p>Which identity provider and which client the <code>coforms</code> CLI signs in with. The CLI requests a device code at the device authorization endpoint, shows the person the verification URL and the user code, and polls the token endpoint until the person approved (RFC 8628). The answer is public, because a sign-in has no credential yet, and it names no secret: the CLI client is a public client.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/auth/cli"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The client id and the two endpoints of the device flow.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>clientId</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>deviceAuthorizationEndpoint</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>tokenEndpoint</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">404</code> The server uses the demo directory and has no device sign-in. The CLI chooses a person with <code>coforms login --as</code>.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readSession">
+<h2 id="readSession">Read the signed-in principal</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>session</code></p>
+<p>The principal of the current session, the absolute expiry and the CSRF token that a state-changing request carries. The principal id is the identity provider's subject: it is the immutable ID that a grant names, never a name or an email address. The browser and the CLI read the same session through this path, because the cookie and the bearer token map to one principal and one session row.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/session"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The principal, the expiry and the CSRF token of the session.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The signed-in person. <code>id</code> is the identity provider's subject, the immutable ID that a grant names, and <code>groups</code> holds the immutable group ids that the last sign-in synchronized, so a group grant reaches the person. A name or an email address identifies nobody.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The display name that the directory holds. It is for display only.</dd></div>
+<div><dt><code>email</code> <span class="type">string</span></dt><dd>The email address that the directory holds. It is for display only, and it is absent when the directory holds none.</dd></div>
+<div><dt><code>groups</code> <span class="type">ActorId[]</span> <span class="must">required</span></dt><dd>The immutable ids of the directory groups that the principal belongs to.</dd></div></dl></details></dd></div>
+<div><dt><code>grants</code> <span class="type">Grant[]</span> <span class="must">required</span></dt><dd>The grants that apply to the principal, as the server authorizes with them. The builder reads them to disable the structural controls for a person who holds <code>flow.edit</code> and not <code>flow.build</code>; the engine authorizes every write again.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>scopes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The scopes the principal holds, for example <code>instance.start</code> or <code>step.outcome:approve</code>.</dd></div>
+<div><dt><code>resource</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the grant applies to: <code>org</code>, <code>flow:&lt;slug&gt;</code> or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code>.</dd></div></dl></details></dd></div>
+<div><dt><code>expiresAt</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock: the absolute expiry of the session.</dd></div>
+<div><dt><code>csrfToken</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The token that a state-changing request carries, so a page from another origin cannot act as the principal.</dd></div>
+<div><dt><code>organization</code> <span class="type">string</span></dt><dd>The name of the organization, from the configuration; empty when it has none.</dd></div>
+<div><dt><code>role</code> <span class="type">&quot;Administrator&quot; | &quot;Form owner&quot; | &quot;Approver&quot; | &quot;Auditor&quot; | &quot;Member&quot;</span></dt><dd>One word for what the person does here, from the widest right that they hold. It is for the eye and is no permission.</dd></div>
+<div><dt><code>inbox</code> <span class="type">integer</span></dt><dd>How many requests wait for the person, as a task of theirs or one that they may claim.</dd></div>
+<div><dt><code>unread</code> <span class="type">integer</span></dt><dd>How many notifications the person has not read.</dd></div>
+<div><dt><code>features</code> <span class="type">object</span></dt><dd>The parts of the product that this installation uses.<details><summary>It has</summary><dl class="fields"><div><dt><code>mail</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether email goes out.</dd></div>
+<div><dt><code>connectors</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether a connector is configured.</dd></div>
+<div><dt><code>demo</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>limits</code> <span class="type">object</span></dt><dd>What a file field takes here.<details><summary>It has</summary><dl class="fields"><div><dt><code>fileBytes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The size of the largest file.</dd></div>
+<div><dt><code>fileTypes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>fileExtensions</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The endings that a name may have, for the <code>accept</code> of an input.</dd></div></dl></details></dd></div>
+<div><dt><code>version</code> <span class="type">string</span></dt><dd>The version of the server.</dd></div>
+<div><dt><code>demo</code> <span class="type">boolean</span></dt><dd>True on a server that uses the demo directory, absent otherwise. Every page then says that it is a demo.</dd></div>
+<div><dt><code>people</code> <span class="type">DemoPerson[]</span></dt><dd>The demo people that the visitor may switch to with <code>chooseDemoPerson</code>, on a demo server only.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span></dt><dd>The job title, when the directory holds one.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session; the caller signs in first.</li></ul>
+</section></article>
+<footer class="foot">
+<p><a href="../../../docs/reference/sign-in.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+<li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
+<li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
+<li class="deep"><a href="../../../docs/reference/inbox/">Inbox and notifications</a></li>
+<li class="deep"><a href="../../../docs/reference/forms/">Forms</a></li>
+<li class="deep"><a href="../../../docs/reference/reports/">Reports and exports</a></li>
+<li class="deep"><a href="../../../docs/reference/administration/">People, access and audit</a></li>
+<li class="deep"><a href="../../../docs/reference/connections/">Connections</a></li>
+<li class="deep"><a href="../../../docs/reference/sign-in/" aria-current="page">Sign-in and session</a></li>
+<li class="deep"><a href="../../../docs/reference/realtime/">Realtime</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#login">Start a sign-in</a></li><li><a href="#readSignInOptions">How a person signs in to this installation</a></li><li><a href="#authCallback">Finish a sign-in</a></li><li><a href="#chooseDemoPerson">Become one of the demo people</a></li><li><a href="#giveDemoKey">Give the key of a demo server</a></li><li><a href="#logout">End the session</a></li><li><a href="#readCliAuth">Describe the device sign-in of the CLI</a></li><li><a href="#readSession">Read the signed-in principal</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

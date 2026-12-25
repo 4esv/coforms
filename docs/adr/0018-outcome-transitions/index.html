@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0018: An outcome says where the submission goes · CoForms</title>
+<meta name="description" content="WF-2 says that each outcome maps to a transition. In the engine only send_back did. Every other outcome, reject included, routed to the next step, so a…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0018-outcome-transitions/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0018: An outcome says where the submission goes">
+<meta property="og:description" content="WF-2 says that each outcome maps to a transition. In the engine only send_back did. Every other outcome, reject included, routed to the next step, so a…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0018-outcome-transitions/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0018-outcome-transitions.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0018: An outcome says where the submission goes","description":"WF-2 says that each outcome maps to a transition. In the engine only send_back did. Every other outcome, reject included, routed to the next step, so a…","url":"https://coforms.aesv.io/docs/adr/0018-outcome-transitions/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0018: An outcome says where the submission goes","item":"https://coforms.aesv.io/docs/adr/0018-outcome-transitions/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0018-an-outcome-says-where-the-submission-goes">0018: An outcome says where the submission goes</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>S18, WF-1, WF-2, WF-3, WF-5, AS-7, SE-2, VT-2, VT-3, VT-7, DF-2, DF-5, I1, I4, I6, I7, ADR 0010, ADR 0017</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>WF-2 says that each outcome maps to a transition. In the engine only <code>send_back</code> did. Every other outcome, <code>reject</code> included, routed to the next step, so a request that Finance rejected ended as &quot;all steps completed&quot;, and a rejection in the middle asked the next approver.</p>
+<p>A published version never changes its meaning (DF-2, MVP.md 9.3). Flows with a <code>reject</code> are published, and instances run on them.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>Setting.</strong> A step has an optional <code>transitions</code>: a map from an outcome that it lists to one of three destinations.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-string">&quot;transitions&quot;</span>: {
+  <span class="c-string">&quot;reject&quot;</span>: { <span class="c-string">&quot;end&quot;</span>: <span class="c-string">&quot;rejected&quot;</span>, <span class="c-string">&quot;comment&quot;</span>: <span class="c-string">&quot;required&quot;</span> },
+  <span class="c-string">&quot;escalate&quot;</span>: { <span class="c-string">&quot;to&quot;</span>: <span class="c-string">&quot;director&quot;</span> },
+  <span class="c-string">&quot;note&quot;</span>: { <span class="c-string">&quot;next&quot;</span>: <span class="c-word">true</span> }
+}</code></pre></div>
+<p><code>comment: &quot;required&quot;</code> makes the engine refuse the outcome without one. The setting is a compatible addition to flow schema v2, as <code>completion</code> was.</p>
+<p><strong>Default.</strong> An outcome with no entry goes to the next step, also when its name is <code>reject</code>. The name of an outcome therefore never changes a flow in silence. What people mean by <code>reject</code> is written down instead: the builder, the starting shapes and the examples write <code>{ &quot;end&quot;: &quot;rejected&quot; }</code>, and <code>coforms flow validate</code> warns about a <code>reject</code> with no entry. <code>{ &quot;next&quot;: true }</code> says that walking on is meant.</p>
+<p><strong>End.</strong> The instance is done at once. The <code>step.completed@1</code> that ends it carries <code>done: true</code> and <code>result</code>, a lower-case word. The word <code>rejected</code> is the one that CoForms knows as a refusal; any other word is shown as it is written. An instance that completes its last step has no result, as before. The status, the tracker, the board, the timeline and the PDF read the result from the log. The steps after the end stay &quot;not reached&quot;. An outcome that ends as <code>rejected</code> does not need the required fields of its step, because they are what an approval needs; the values that it carries are validated as always (FM-4).</p>
+<p><strong>A later step.</strong> The instance goes to the named step and leaves out the steps between. No skip condition is read on the way, the one of the named step included: a condition says what happens when nobody decides, and here a person did. This is what &quot;ask the director&quot; means for a purchase so small that the director is normally skipped. A send back enters its step in the same way. The event records each step it left out in <code>skipped</code>, with <code>outcome</code> in place of <code>condition</code>.</p>
+<p><strong>An earlier step.</strong> This is a send back with its rules (WF-3): it needs a comment, it records a <code>step.sent-back@1</code> with the outcome, a new revision and the note, and a return to the request form makes the instance a draft again. Like a send back it captures no values. <code>send_back</code> itself has no entry, because the person names its step each time.</p>
+<p><strong>Group steps.</strong> A decision that closes the step takes the transition of its outcome: the one that does not approve at once, the approving one when the policy is met (ADR 0017).</p>
+<p><strong>Comment and mail.</strong> A completion now takes an optional comment. The one that ends the instance with a result is readable by everyone who may read the instance, as the reason of a cancellation is. The starter gets an email with the result and the comment.</p>
+<p><strong>Undo.</strong> The outcome is undone like any other (WF-5): the instance is back on its step, and the starter is told, because the email reached them.</p>
+<p><strong>Checks at push.</strong> The reader refuses an outcome that the step does not list, an unknown step, the step itself, an entry for <code>send_back</code>, <code>transitions</code> on the request form, and a step from which no chain of outcomes reaches an end. <code>send_back</code> does not count as a way to the end, and skip conditions are not assumed. A group step cannot send its approving outcome back.</p>
+<p>A change of <code>transitions</code> is structural (DF-5): it needs <code>flow.build</code>.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><p><strong>End every <code>reject</code> in a new release.</strong> Rejected. It changes published versions and running instances (DF-2).</p>
+</li>
+<li><p><strong>A flow <code>schemaVersion</code> 3 in which <code>reject</code> ends by default.</strong> Rejected. A name would carry behavior that the file does not show, and &quot;deny&quot; or &quot;refuse&quot; would still walk on.</p>
+</li>
+<li><p><strong>A new event type for the end.</strong> Rejected. One decision is one event (ADR 0017), and a reader of <code>step.completed@1</code> already knows <code>done</code>.</p>
+</li>
+<li><p><strong>A new state <code>rejected</code> beside <code>done</code>.</strong> Rejected. The result can be any word, so a client would meet states that it does not know. <code>done</code> with a <code>result</code> stays readable.</p>
+</li>
+<li><p><strong>Read the skip condition of the named step.</strong> Rejected. A person would choose &quot;ask the director&quot;, and the request would end as approved because the amount is small.</p>
+</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>A flow published before this keeps its meaning. Its owner sees the warning and publishes a new version.</li>
+<li>A comment that a step requires also applies to each approval of a group step when <code>approve</code> requires it. The directory, which closes a group step after a deprovision, writes none.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0018-outcome-transitions.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0018-outcome-transitions.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

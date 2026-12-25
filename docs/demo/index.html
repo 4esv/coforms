@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The demo server · CoForms</title>
+<meta name="description" content="Run the CoForms demo server for an evaluation: a server without Keycloak and passwords, how to reset it, how to run it on a server of your own behind a proxy…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/demo/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="The demo server">
+<meta property="og:description" content="Run the CoForms demo server for an evaluation: a server without Keycloak and passwords, how to reset it, how to run it on a server of your own behind a proxy…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/demo/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/demo.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"The demo server","description":"Run the CoForms demo server for an evaluation: a server without Keycloak and passwords, how to reset it, how to run it on a server of your own behind a proxy…","url":"https://coforms.aesv.io/docs/demo/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"The demo server","item":"https://coforms.aesv.io/docs/demo/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="the-demo-server">The demo server</h1>
+<p><code>deploy/compose.demo.yaml</code> runs CoForms for an evaluation: <code>postgres</code>, <code>server</code> and <code>worker</code>, without Keycloak. The first start creates an administrator and loads the demo organization.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">docker</span> build -f deploy/Dockerfile -t coforms:local .
+<span class="c-word">docker</span> compose -f deploy/compose.demo.yaml up -d --wait</code></pre></div>
+<p>The sign-in page lists the demo people. One press makes you that person, and <strong>View as</strong> in the menu under your name switches to another one. There is no password, so anyone who can reach the server can act as anyone. The server listens on <code>127.0.0.1</code> only.</p>
+<h2 id="start-again"><a class="anchor" href="#start-again">Start again</a></h2>
+<p>To start again from nothing while it runs:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">docker</span> compose -f deploy/compose.demo.yaml exec worker node dist/cli/main.js demo reset --yes</code></pre></div>
+<p>The new demo is built beside the running one and then takes its place, so nobody waits longer than a moment. Everyone chooses a person again. To delete the demo and its data, run <code>docker compose -f deploy/compose.demo.yaml down --volumes</code>.</p>
+<h2 id="on-a-server-of-your-own"><a class="anchor" href="#on-a-server-of-your-own">On a server of your own</a></h2>
+<p>You need a Linux server with Docker and Compose 2, a reverse proxy that ends TLS, such as Caddy, and a name that points to the server. The steps use <code>coforms.example.org</code>.</p>
+<ol>
+<li><p>Get the code and start the demo:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">git</span> clone https://github.com/4esv/coforms.git &amp;&amp; cd coforms
+<span class="c-word">deploy/demo.sh</span> up --url https://coforms.example.org</code></pre></div>
+<p> The script checks what it needs, builds the image, starts the containers and prints the link for a first visit with a new key, once. Without <code>--url</code> it serves <code>http://localhost:8080</code> on the machine itself. The key and the settings stay in <code>deploy/demo.env</code>, which only you can read. The demo listens on <code>127.0.0.1:8080</code>; <code>--port</code> takes another port.</p>
+</li>
+<li><p>Give the proxy the site. <a href="https://github.com/4esv/coforms/blob/main/deploy/caddy.example" rel="noopener"><code>deploy/caddy.example</code></a> is one for Caddy: put it in your Caddyfile with your name and reload Caddy. Caddy that runs in a container cannot reach <code>127.0.0.1</code> of the server. Name its network with <code>deploy/demo.sh up --network &lt;name&gt;</code>, and use <code>reverse_proxy coforms-demo:8080</code>.</p>
+</li>
+<li><p>Open the link. The server puts a proof of the key into a cookie and sends the browser on to an address without the key. Send the same link to the people you invite.</p>
+</li>
+</ol>
+<p>Another proxy works too when it passes WebSocket on, takes bodies of 20 MB for attached files, and sets <code>X-Forwarded-For</code> to the address that it sees. CoForms reads that header from private addresses only, because the port is open on the server itself only, and takes the last address that is not a proxy. It does not read <code>X-Forwarded-Proto</code>: an <code>https</code> public address makes the cookies secure.</p>
+<h3 id="everyones-demo-or-your-own"><a class="anchor" href="#everyones-demo-or-your-own">Everyone&#39;s demo, or your own</a></h3>
+<ul>
+<li>A demo that strangers use: <code>deploy/demo.sh up --reset &#39;daily 04:00 UTC&#39;</code> starts it again every night. <code>--reset off</code> stops that.</li>
+<li>A private one whose changes stay: leave <code>--reset</code> out, which is the default. <code>--empty</code>, at the first <code>up</code>, begins with an administrator and without the university. <code>--name &quot;Example Works&quot;</code> and <code>--time-zone Europe/Oslo</code> say whose it is, on the pages, in emails and on printed requests. The administrator then adds the people under <strong>People</strong>.</li>
+</ul>
+<p>Without a real identity provider, everyone who has the key can act as anyone. Keep real data out, and use an <a href="../../docs/deployment/">installation with Keycloak</a> for work.</p>
+<h3 id="look-after-it"><a class="anchor" href="#look-after-it">Look after it</a></h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>deploy/demo.sh status</code></td>
+<td>Shows the address, the state, the memory and the disk.</td>
+</tr>
+<tr>
+<td><code>git pull &amp;&amp; deploy/demo.sh update</code></td>
+<td>Backs up to <code>deploy/demo-backup.json</code>, builds the new image and starts it. The demo is away for some seconds.</td>
+</tr>
+<tr>
+<td><code>deploy/demo.sh reset --yes</code></td>
+<td>Starts the demo organization again from nothing, in less than half a minute, while the old one still answers.</td>
+</tr>
+<tr>
+<td><code>deploy/demo.sh backup &lt;file&gt;</code></td>
+<td>Writes the log, the attached files, the people and the groups to a file, which only you can read.</td>
+</tr>
+<tr>
+<td><code>deploy/demo.sh restore &lt;file&gt; --yes</code></td>
+<td>Puts a backup in the place of what the demo holds now.</td>
+</tr>
+<tr>
+<td><code>deploy/demo.sh down</code></td>
+<td>Stops it and keeps the data. <code>up</code> starts it again.</td>
+</tr>
+<tr>
+<td><code>deploy/demo.sh down --volumes --yes</code></td>
+<td>Removes it with its data, key and settings; <code>deploy/demo-backup.json</code> stays when an update wrote one. Then remove the image with <code>docker image rm coforms:demo</code> and the site from the proxy.</td>
+</tr>
+</tbody></table></div>
+<p>The script works on the Compose project <code>coforms-demo</code> and on nothing else.</p>
+<h3 id="what-it-costs"><a class="anchor" href="#what-it-costs">What it costs</a></h3>
+<p>Measured with the university loaded: about 200 MB of memory when nobody is busy and 290 MB while eight people work (the server 120, the worker 60, PostgreSQL 110). The limits of the three containers add up to 1 GB, and a start, a backup or a restore may take up to 1 GB more while it runs. The disk holds 100 MB of data at first and up to 250 MB, at most 15 MB of logs for each container, and the images: 430 MB for CoForms and 670 MB for PostgreSQL. The log and the files of a demo stop at 64 MB together. The server then refuses changes until you reset it.</p>
+<h3 id="what-protects-it"><a class="anchor" href="#what-protects-it">What protects it</a></h3>
+<p>Each container runs without privileges and with a read-only file system. The database has no port and no way out of its network. Each client address may write 120 times and guess the key 10 times in a minute, and all of them together ten and twenty times that; after that the answer is 429 with <code>Retry-After</code>. A demo calls no other system, so it takes no <a href="../../docs/connectors/">connector</a>.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Variable"><code>COFORMS_IDENTITY_PROVIDER</code></td>
+<td data-name="Default"><code>keycloak</code>; <code>demo</code> in this file</td>
+<td data-name="Purpose">Where people and groups come from. Also <code>identity.provider</code> and <code>--identity-provider</code>.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_DEMO_KEY</code></td>
+<td data-name="Default">none</td>
+<td data-name="Purpose">The key a first visit needs. Also <code>identity.demoKey</code> and <code>--demo-key</code>.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_DEMO_RESET</code></td>
+<td data-name="Default">none</td>
+<td data-name="Purpose">When the worker starts the demo again, as <code>daily 04:00 UTC</code>. Also <code>demo.reset</code>.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_LIMIT_WRITES</code>, <code>COFORMS_LIMIT_WRITES_TOTAL</code></td>
+<td data-name="Default"><code>0</code>; <code>120</code> and <code>1200</code> in this file</td>
+<td data-name="Purpose">Changes in a minute, for one client address and for all. <code>0</code> sets no limit. Also <code>limits.writes</code> and <code>limits.writesTotal</code>.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_LIMIT_KEY_TRIES</code>, <code>COFORMS_LIMIT_KEY_TRIES_TOTAL</code></td>
+<td data-name="Default"><code>0</code>; <code>10</code> and <code>200</code> in this file</td>
+<td data-name="Purpose">Wrong demo keys in a minute, for one client address and for all. Also <code>limits.keyTries</code> and <code>limits.keyTriesTotal</code>.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_TRUSTED_PROXIES</code></td>
+<td data-name="Default">none; <code>private</code> in this file</td>
+<td data-name="Purpose">The addresses and ranges whose <code>X-Forwarded-For</code> is read, with commas. <code>private</code> is every private address. Also <code>limits.trustedProxies</code>.</td>
+</tr>
+</tbody></table></div>
+<h2 id="without-compose"><a class="anchor" href="#without-compose">Without Compose</a></h2>
+<p>The demo directory works without Compose too. It needs an empty database:</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">export</span> COFORMS_IDENTITY_PROVIDER=demo
+<span class="c-word">coforms</span> demo prepare
+<span class="c-word">coforms</span> serve</code></pre></div>
+<p>A database belongs to the first identity provider that used it. The server refuses to start with the other one, so a demo cannot become an installation. <code>coforms admin backup</code> writes the demo people too, and <code>coforms demo restore &lt;file&gt; --yes</code> or <code>coforms admin restore &lt;file&gt;</code> into an empty database brings them back.</p>
+<h2 id="read-the-emails"><a class="anchor" href="#read-the-emails">Read the emails</a></h2>
+<p>The worker sends the emails of what you do in the demo. Add Mailpit to read them at <code>http://localhost:8025</code>:</p>
+<div class="block"><pre tabindex="0"><code>COFORMS_SMTP_URL=smtp://mailpit:1025 \
+  docker compose -f deploy/compose.demo.yaml --profile mail up -d --wait</code></pre></div>
+<p>The emails of the six months before are marked <code>suppressed</code> and are never sent.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/quick-setup/"><span>Before</span> Set it up locally</a><a rel="next" href="../../docs/deployment/"><span>Next</span> Deployment</a></nav>
+<footer class="foot">
+<p><a href="../../docs/demo.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/demo.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/" aria-current="page">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#start-again">Start again</a></li><li><a href="#on-a-server-of-your-own">On a server of your own</a></li><li class="inner"><a href="#everyones-demo-or-your-own">Everyone's demo, or your own</a></li><li class="inner"><a href="#look-after-it">Look after it</a></li><li class="inner"><a href="#what-it-costs">What it costs</a></li><li class="inner"><a href="#what-protects-it">What protects it</a></li><li><a href="#without-compose">Without Compose</a></li><li><a href="#read-the-emails">Read the emails</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

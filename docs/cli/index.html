@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI · CoForms</title>
+<meta name="description" content="The coforms command line: service commands, flow commands such as test, types, push and dry-run, and commands for grants, submissions, tasks, undo and the log.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/cli/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="CLI">
+<meta property="og:description" content="The coforms command line: service commands, flow commands such as test, types, push and dry-run, and commands for grants, submissions, tasks, undo and the log.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/cli/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/cli.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"CLI","description":"The coforms command line: service commands, flow commands such as test, types, push and dry-run, and commands for grants, submissions, tasks, undo and the log.","url":"https://coforms.aesv.io/docs/cli/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"CLI","item":"https://coforms.aesv.io/docs/cli/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="cli">CLI</h1>
+<p>One executable, <code>coforms</code>, runs the service and drives the engine. Every command accepts <code>--json</code> for one JSON object on standard output, so scripts never parse prose. Exit code 0 means success; a refusal or an error exits non-zero and names the reason.</p>
+<p>In a checkout with Node 26, <code>coforms</code> is <code>node cli/main.ts</code> after <code>pnpm install</code>. In the container image it is the entry point.</p>
+<h2 id="service-commands"><a class="anchor" href="#service-commands">Service commands</a></h2>
+<p>These read the configuration file, the <code>COFORMS_*</code> environment and the flags; a flag wins over the environment, which wins over the file, which wins over the default.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms init --admin-email &lt;email&gt; --admin-password &lt;password&gt; [--config &lt;path&gt;] [--smtp-url &lt;url&gt;] [--mail-from &lt;address&gt;] [--organization &lt;name&gt;] [--time-zone &lt;zone&gt;] [--no-serve] [--no-open]</code></td>
+<td>Writes the configuration, creates the database, migrates, creates the first administrator and serves.</td>
+</tr>
+<tr>
+<td><code>coforms serve [--auto-migrate]</code></td>
+<td>Serves the public URL: the interface at the root and the API under <code>/api/v1</code>.</td>
+</tr>
+<tr>
+<td><code>coforms migrate [--status]</code></td>
+<td>Applies the pending schema migrations and reports the ones it applied; <code>--status</code> lists applied and pending.</td>
+</tr>
+<tr>
+<td><code>coforms worker</code></td>
+<td>Delivers the outbox through SMTP with retries and backoff, makes the <a href="../../docs/connectors/">connector calls</a>, fires due timers, and runs the scheduled directory sync.</td>
+</tr>
+<tr>
+<td><code>coforms admin create --admin-email &lt;email&gt; --admin-password &lt;password&gt;</code></td>
+<td>Creates the first administrator.</td>
+</tr>
+<tr>
+<td><code>coforms admin rebuild</code></td>
+<td>Folds every projection out of the log again.</td>
+</tr>
+<tr>
+<td><code>coforms admin sync</code></td>
+<td>Synchronizes every known account with the directory once (ID-5).</td>
+</tr>
+<tr>
+<td><code>coforms admin deprovision &lt;user-id&gt;</code></td>
+<td>Deprovisions a directory user through the server: the account is disabled and the tasks the person holds return to the pool. Sign in first.</td>
+</tr>
+<tr>
+<td><code>coforms admin backup --out &lt;file&gt;</code></td>
+<td>Writes the log and the operational state beside it to one file.</td>
+</tr>
+<tr>
+<td><code>coforms admin restore &lt;file&gt; [--database-url &lt;url&gt;]</code></td>
+<td>Loads a backup into an empty store and rebuilds the projections.</td>
+</tr>
+<tr>
+<td><code>coforms demo prepare [--empty] [--admin-email &lt;email&gt;]</code></td>
+<td>Makes a demo server ready: migrates, creates the administrator and, the first time, loads the university. A second run changes nothing.</td>
+</tr>
+<tr>
+<td><code>coforms demo reset --yes</code></td>
+<td>Starts the demo again from nothing while it runs.</td>
+</tr>
+<tr>
+<td><code>coforms demo restore &lt;file&gt; --yes</code></td>
+<td>Puts the backup of a demo in the place of what it holds, while it runs.</td>
+</tr>
+<tr>
+<td><code>coforms seed demo [--profile story|organization]</code></td>
+<td>Loads a demo and prints its credentials once. <code>story</code> (the default) has the six people and the one flow of the golden paths, for scripts and tests. <code>organization</code> is a made-up university with 48 people, ten flows and six months of requests. A second run changes nothing.</td>
+</tr>
+<tr>
+<td><code>coforms seed clear --yes</code></td>
+<td>Removes only the records the seed created.</td>
+</tr>
+<tr>
+<td><code>coforms doctor</code></td>
+<td>Reports the version and checks the configuration, the session key, the database, the identity provider and email.</td>
+</tr>
+<tr>
+<td><code>coforms version</code></td>
+<td>Prints <code>coforms &lt;version&gt;</code>.</td>
+</tr>
+</tbody></table></div>
+<p>Backup, restore and upgrade are described step by step in <a href="../../docs/operations/">Operations</a>.</p>
+<h2 id="flow-commands"><a class="anchor" href="#flow-commands">Flow commands</a></h2>
+<p><a href="../../docs/flow-files/">A form as a file</a> and <a href="../../docs/test-a-flow/">Test a form</a> explain these with examples. A flow file is <code>&lt;slug&gt;.flow.json</code>, or <code>&lt;slug&gt;.flow.ts</code> where a command reads one.</p>
+<p>These need no server:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms flow init &lt;slug&gt; [--ts]</code></td>
+<td>Writes <code>&lt;slug&gt;.flow.json</code> with one request step, or with <code>--ts</code> a <code>&lt;slug&gt;.flow.ts</code> with a request and an approval.</td>
+</tr>
+<tr>
+<td><code>coforms flow validate &lt;file&gt;</code></td>
+<td>Checks the file and compiles its rules. Names the first error. Warns about a <code>reject</code> that goes on to the next step.</td>
+</tr>
+<tr>
+<td><code>coforms flow test [&lt;file&gt; | &lt;folder&gt;] [&lt;case file&gt;]</code></td>
+<td>Runs the test cases of a flow, or of every flow in a folder. The default is this folder, and the cases beside each flow. Exits with 1 when a case does not hold.</td>
+</tr>
+<tr>
+<td><code>coforms flow json &lt;file&gt; [--out &lt;file&gt;]</code></td>
+<td>The canonical JSON of a flow file.</td>
+</tr>
+<tr>
+<td><code>coforms flow types &lt;file&gt; [--out &lt;file&gt;]</code></td>
+<td>TypeScript types for the values, the steps and the outcomes.</td>
+</tr>
+</tbody></table></div>
+<p>These work on the server. Sign in first:</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms flow pull &lt;slug&gt;</code></td>
+<td>Writes the draft to <code>&lt;slug&gt;.flow.json</code> in canonical form. A pull after a push gives the same bytes.</td>
+</tr>
+<tr>
+<td><code>coforms flow push &lt;file&gt;</code></td>
+<td>Makes the draft equal to the file, and creates the flow when there is none. A structural change needs <code>flow.build</code>; a label change needs <code>flow.edit</code>.</td>
+</tr>
+<tr>
+<td><code>coforms flow publish &lt;slug&gt;</code></td>
+<td>Publishes the draft as the next version with its content hash.</td>
+</tr>
+<tr>
+<td><code>coforms flow rename &lt;slug&gt; &quot;&lt;title&gt;&quot;</code></td>
+<td>Gives the form another title. The slug, the draft and the versions stay. Needs <code>flow.edit</code>.</td>
+</tr>
+<tr>
+<td><code>coforms flow diff &lt;slug&gt; --from &lt;v|draft&gt; --to &lt;v|draft&gt;</code></td>
+<td>The field-level difference between two versions, or a version and the draft.</td>
+</tr>
+<tr>
+<td><code>coforms flow dry-run &lt;slug&gt; --data &lt;file&gt; [--version &lt;v|draft&gt;] [--as &lt;person&gt;] [--advance &lt;P1D|PT4H&gt;]</code></td>
+<td>Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, and the timers that the moved clock fires. <code>--as</code> takes an id, a full name or an address, needs <code>org.impersonate</code>, and is logged. The connector calls of the run stand in the <code>--json</code> output.</td>
+</tr>
+<tr>
+<td><code>coforms flow types &lt;slug&gt; [--version &lt;v|draft&gt;] [--out &lt;file&gt;]</code></td>
+<td>The types of the newest published version, or of the one you name.</td>
+</tr>
+<tr>
+<td><code>coforms flow performance &lt;slug&gt; [--from &lt;day&gt;] [--to &lt;day&gt;] [--version &lt;v&gt;]</code></td>
+<td>How the form performs over a period (the last twelve weeks): how many were sent and finished, and for each step the typical time and the slowest tenth, returned, taken over, late, and the outcomes. A day is <code>YYYY-MM-DD</code> in UTC. With fewer than five passes it prints their times.</td>
+</tr>
+<tr>
+<td><code>coforms flow export &lt;slug&gt; --out &lt;file.csv&gt; [--from &lt;day&gt;] [--to &lt;day&gt;] [--version &lt;v&gt;] [--state &lt;state&gt;]</code></td>
+<td>Writes the requests you may read to a CSV file, a row each.</td>
+</tr>
+</tbody></table></div>
+<p>Without a server, <code>push</code>, <code>pull</code>, <code>publish</code>, <code>diff</code> and <code>dry-run</code> work on a local store in <code>.coforms/</code>. Its dry run gives the route only, because it knows no people.</p>
+<h2 id="sign-in"><a class="anchor" href="#sign-in">Sign in</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms login [--server &lt;url&gt;]</code></td>
+<td>Signs in through the identity provider&#39;s device flow: the command shows a URL and a code, you approve in a browser, and the credential is stored per server and refreshed before each command.</td>
+</tr>
+<tr>
+<td><code>coforms login --server &lt;url&gt; --as &lt;demo person&gt; [--demo-key &lt;key&gt;]</code></td>
+<td>Signs in to a demo server as one of its people, by full name, address or id. <code>COFORMS_DEMO_KEY</code> also gives the key.</td>
+</tr>
+<tr>
+<td><code>coforms login --server &lt;url&gt; --username &lt;name&gt; --password &lt;secret&gt;</code></td>
+<td>A scripted sign-in against the local directory, for automation.</td>
+</tr>
+<tr>
+<td><code>coforms logout</code></td>
+<td>Forgets the credential of the server.</td>
+</tr>
+</tbody></table></div>
+<p>The server is <code>--server</code>, else <code>COFORMS_SERVER</code>, else the last sign-in. The credential file is <code>$COFORMS_CREDENTIALS</code> or <code>~/.config/coforms/credentials.json</code>.</p>
+<h2 id="grants"><a class="anchor" href="#grants">Grants</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms grant add &lt;principal&gt; &lt;scope[,scope]&gt; &lt;resource&gt;</code></td>
+<td>Grants the scopes on <code>org</code>, <code>flow:&lt;slug&gt;</code> or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>coforms grant list &lt;resource&gt;</code></td>
+<td>Lists the grants on <code>flow:&lt;slug&gt;</code> or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code> as scopes.</td>
+</tr>
+<tr>
+<td><code>coforms grant revoke &lt;principal&gt; &lt;scope[,scope]&gt; &lt;resource&gt;</code></td>
+<td>Revokes the scopes.</td>
+</tr>
+</tbody></table></div>
+<p>The principal is an id for a person and <code>group:</code> with an id for a group. A team goes by its name. <code>coforms login</code> prints your own id, <strong>Copy ID</strong> on the page of a person gives theirs, and <code>GET /api/v1/admin/users</code> and <code>GET /api/v1/admin/groups</code> list them. A grant to a name that is no id is kept and gives nobody anything, so check it with <code>coforms grant list</code> or <strong>Check access</strong>.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> grant add group:4ee8dff3-64a7-4955-a7ea-04bd44116e88 instance.start flow:course-overload
+<span class="c-word">coforms</span> grant add 4b571b5b-dafe-46de-9141-8e9721d4dff0 step.outcome:send_back flow:course-overload/step:registrar
+<span class="c-word">coforms</span> grant add team:registrar-office step.outcome:approve flow:course-overload/step:registrar
+<span class="c-word">coforms</span> grant list flow:course-overload</code></pre></div>
+<h2 id="instances"><a class="anchor" href="#instances">Instances</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms instance start &lt;slug&gt; --data &lt;file&gt;</code></td>
+<td>Starts a request with the values in the file. Prints the instance ID.</td>
+</tr>
+<tr>
+<td><code>coforms instance edit &lt;id&gt; [--data &lt;file&gt;] [--set &lt;field&gt;=&lt;value&gt;]...</code></td>
+<td>Edits the draft values. A file field takes a path after <code>@</code>: <code>--set quotation=@quote.pdf</code> uploads the file.</td>
+</tr>
+<tr>
+<td><code>coforms instance submit &lt;id&gt; [--data &lt;file&gt;] [--set &lt;field&gt;=&lt;value&gt;]...</code></td>
+<td>Submits the draft.</td>
+</tr>
+<tr>
+<td><code>coforms instance files &lt;id&gt;</code></td>
+<td>The files in the fields that you see, with their size and digest.</td>
+</tr>
+<tr>
+<td><code>coforms instance file &lt;id&gt; &lt;field&gt; [--output &lt;file&gt;]</code></td>
+<td>Saves the file of one field. It never writes over a file.</td>
+</tr>
+<tr>
+<td><code>coforms instance redact-file &lt;id&gt; &lt;field&gt; --reason &lt;text&gt;</code></td>
+<td>Removes the content of a file for good; it needs <code>org.redact</code>. The name and the digest stay on the log.</td>
+</tr>
+<tr>
+<td><code>coforms instance list [--flow &lt;slug&gt;] [--state &lt;state&gt;] [--step &lt;key&gt;] [--overdue]</code></td>
+<td>The requests you may read, the longest waiting first: the ID, the flow, the requester, the step, who it waits on and for how long. The states are <code>waiting</code>, <code>unclaimed</code>, <code>overdue</code>, <code>unroutable</code>, <code>done</code>, <code>withdrawn</code>, <code>cancelled</code> and <code>draft</code> (your own).</td>
+</tr>
+<tr>
+<td><code>coforms instance show &lt;id&gt;</code></td>
+<td>The instance as the current step sees it: values, status line, tracker.</td>
+</tr>
+<tr>
+<td><code>coforms instance timeline &lt;id&gt; [--with-changes]</code></td>
+<td>The timeline; <code>--with-changes</code> adds the configuration changes in order.</td>
+</tr>
+<tr>
+<td><code>coforms instance comments &lt;id&gt;</code></td>
+<td>The conversation on the request, as you may read it.</td>
+</tr>
+<tr>
+<td><code>coforms instance comment &lt;id&gt; &quot;&lt;text&gt;&quot; [--about field:&lt;key&gt;|step:&lt;key&gt;] [--reply-to &lt;comment&gt;] [--private]</code></td>
+<td>Comments on it. <code>@Priya Raman</code> in the text names a person who may read the request and sends them an email. <code>--private</code> keeps the comment to the people who decide: the requester does not see it.</td>
+</tr>
+<tr>
+<td><code>coforms instance withdraw &lt;id&gt; --reason &lt;text&gt;</code></td>
+<td>Withdraws your own request.</td>
+</tr>
+<tr>
+<td><code>coforms instance cancel &lt;id&gt; --reason &lt;text&gt;</code></td>
+<td>Cancels a request; it needs <code>instance.cancel</code>.</td>
+</tr>
+<tr>
+<td><code>coforms instance undo &lt;id&gt;</code></td>
+<td>Undoes the withdrawal or the cancellation of the instance, so it reopens at the step it was closed at.</td>
+</tr>
+</tbody></table></div>
+<h2 id="tasks"><a class="anchor" href="#tasks">Tasks</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms task list [--available | --mine | --started]</code></td>
+<td>The inbox tabs.</td>
+</tr>
+<tr>
+<td><code>coforms task show &lt;id&gt;</code></td>
+<td>One task.</td>
+</tr>
+<tr>
+<td><code>coforms task claim &lt;id&gt;</code></td>
+<td>Claims it.</td>
+</tr>
+<tr>
+<td><code>coforms task complete &lt;id&gt; --outcome &lt;outcome&gt; [--data &lt;file&gt;] [--set &lt;field&gt;=&lt;value&gt;]... [--comment &lt;text&gt;] [--to &lt;step&gt;]</code></td>
+<td>Completes it with an outcome, which may end the request or lead to another step; <code>--comment</code> says why. <code>--set</code> fills in one field of the form and wins over <code>--data</code>; <code>--set approval=&quot;signed:Ingrid Soto&quot;</code> signs a signature field as you, and <code>--set quotation=@quote.pdf</code> uploads a file. <code>--to</code> names the step a return returns to.</td>
+</tr>
+<tr>
+<td><code>coforms task decide &lt;id&gt; --outcome &lt;outcome&gt; [--comment &lt;text&gt;]</code></td>
+<td>Records your decision on a step that needs several people. Nobody claims it first.</td>
+</tr>
+<tr>
+<td><code>coforms task takeover &lt;id&gt; --reason &lt;text&gt;</code></td>
+<td>Takes over a claimed task when the step allows it.</td>
+</tr>
+<tr>
+<td><code>coforms task release &lt;id&gt; [--reason &lt;text&gt;]</code></td>
+<td>Releases it to the pool.</td>
+</tr>
+<tr>
+<td><code>coforms task reassign &lt;id&gt; --to &lt;principal&gt; --reason &lt;text&gt; [--from &lt;principal&gt;]</code></td>
+<td>Reassigns it as a flow owner. On a step that needs several people, the person joins them, or replaces <code>--from</code>.</td>
+</tr>
+</tbody></table></div>
+<h2 id="undo-and-the-log"><a class="anchor" href="#undo-and-the-log">Undo and the log</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms undo &lt;event-seq&gt; --instance &lt;id&gt; --reason &lt;text&gt;</code></td>
+<td>Undoes the latest action of an instance, named by its sequence number.</td>
+</tr>
+<tr>
+<td><code>coforms log [--instance &lt;id&gt;] [--limit &lt;n&gt;]</code></td>
+<td>The events you may read, in log order; filtered by instance, the newest <code>n</code>.</td>
+</tr>
+</tbody></table></div>
+<h2 id="exit-codes-and-errors"><a class="anchor" href="#exit-codes-and-errors">Exit codes and errors</a></h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>Done.</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Refused or failed. The message names the reason: a missing scope and the scope that would allow it, a stale version, an invalid definition with its path, a server that is not reachable.</td>
+</tr>
+</tbody></table></div>
+<p>With <code>--json</code> the error is <code>{&quot;ok&quot;: false, &quot;error&quot;: &quot;&lt;reason&gt;&quot;}</code> on standard output.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/rules/"><span>Before</span> Rules in TypeScript</a><a rel="next" href="../../docs/api/"><span>Next</span> Use the API</a></nav>
+<footer class="foot">
+<p><a href="../../docs/cli.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/cli.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/" aria-current="page">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#service-commands">Service commands</a></li><li><a href="#flow-commands">Flow commands</a></li><li><a href="#sign-in">Sign in</a></li><li><a href="#grants">Grants</a></li><li><a href="#instances">Instances</a></li><li><a href="#tasks">Tasks</a></li><li><a href="#undo-and-the-log">Undo and the log</a></li><li><a href="#exit-codes-and-errors">Exit codes and errors</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

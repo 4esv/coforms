@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contributing to CoForms · CoForms</title>
+<meta name="description" content="This document gives the procedure for all changes. It applies to people and to coding agents.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/contributing/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="Contributing to CoForms">
+<meta property="og:description" content="This document gives the procedure for all changes. It applies to people and to coding agents.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/contributing/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/contributing.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Contributing to CoForms","description":"This document gives the procedure for all changes. It applies to people and to coding agents.","url":"https://coforms.aesv.io/docs/contributing/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Contributing to CoForms","item":"https://coforms.aesv.io/docs/contributing/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="contributing-to-coforms">Contributing to CoForms</h1>
+<p>This document gives the procedure for all changes. It applies to people and to coding agents.</p>
+<h2 id="before-you-start"><a class="anchor" href="#before-you-start">Before you start</a></h2>
+<ol>
+<li>Read <code>MVP.md</code>. It defines the scope, the invariants and the versioning rules.</li>
+<li>Read <code>STORIES.md</code>. It defines the acceptance tests.</li>
+<li>Read the accepted decisions in <code>docs/adr/</code>.</li>
+</ol>
+<p>If these documents do not answer your question, ask in an issue. Do not guess the scope.</p>
+<h2 id="procedure"><a class="anchor" href="#procedure">Procedure</a></h2>
+<p>All work follows the sequence of <code>MVP.md</code> section 11.1: issue, failing test, implementation, evidence, push.</p>
+<h3 id="1-open-an-issue"><a class="anchor" href="#1-open-an-issue">1. Open an issue</a></h3>
+<ul>
+<li>Cite the story (for example <code>S10</code>) and the requirement and invariant IDs (for example <code>AS-3, I5</code>).</li>
+<li>State the acceptance criteria. Copy them from the story when the story has them.</li>
+<li>If the work needs scope that <code>MVP.md</code> does not contain, open a scope change issue first. Do not start implementation until the scope change is merged.</li>
+</ul>
+<h3 id="2-create-a-branch"><a class="anchor" href="#2-create-a-branch">2. Create a branch</a></h3>
+<div class="block"><pre tabindex="0"><code><span class="c-word">git</span> switch -c &lt;issue-number&gt;-&lt;short-slug&gt;</code></pre></div>
+<h3 id="3-commit-a-failing-test"><a class="anchor" href="#3-commit-a-failing-test">3. Commit a failing test</a></h3>
+<ul>
+<li>Write the test that the acceptance criteria require.</li>
+<li>Run it. Make sure that it fails, and that it fails for the expected reason.</li>
+<li>Mark it as expected to fail, with the issue number. Use the expected-failure mark of the test framework. The suite stays green. If an expected failure passes, the suite fails.</li>
+<li>Commit it:</li>
+</ul>
+<div class="block"><pre tabindex="0"><code>test(engine): takeover is refused before the idle limit
+
+The engine must refuse a takeover while the holder is active, and
+must report the remaining time.
+
+Refs: #42, S10, AS-3</code></pre></div>
+<h3 id="4-commit-the-implementation"><a class="anchor" href="#4-commit-the-implementation">4. Commit the implementation</a></h3>
+<ul>
+<li>Implement the smallest change that makes the test pass.</li>
+<li>Remove the expected-failure mark.</li>
+<li>Run the complete local check. All tests must pass.</li>
+<li>Commit it:</li>
+</ul>
+<div class="block"><pre tabindex="0"><code>feat(engine): enforce takeover idle limit per step
+
+Refs: #42, S10, AS-3, I5</code></pre></div>
+<p>Each commit builds and passes all tests. Each commit contains one logical change. The commit body states the reason. The diff shows the change.</p>
+<h3 id="5-record-the-evidence"><a class="anchor" href="#5-record-the-evidence">5. Record the evidence</a></h3>
+<p>In the same branch:</p>
+<ul>
+<li>Update the evidence table in <code>STORIES.md</code>: issue, tests, commits, status.</li>
+<li>Add a <code>CHANGELOG.md</code> entry under <code>Unreleased</code>, if users can see the change.</li>
+<li>Write an ADR, if the change made a decision that is costly to reverse.</li>
+</ul>
+<h3 id="6-push"><a class="anchor" href="#6-push">6. Push</a></h3>
+<ul>
+<li>Run the complete local check before each push. Nothing goes to the remote until it is green.</li>
+<li>Clean up your local commits before the first push. After a push, do not rewrite the branch history unless a reviewer asks for it.</li>
+<li>Open a pull request. It cites the issue and the IDs, and it closes the issue.</li>
+</ul>
+<h2 id="commit-messages"><a class="anchor" href="#commit-messages">Commit messages</a></h2>
+<p>Commit messages use <a href="https://www.conventionalcommits.org/" rel="noopener">Conventional Commits 1.0.0</a>. <code>MVP.md</code> section 9.6 gives the types, scopes and footers.</p>
+<h2 id="rules"><a class="anchor" href="#rules">Rules</a></h2>
+<ul>
+<li>Do not skip, disable or relax a test to make a change pass. If a test is incorrect, correct it in its own commit, with its own reason.</li>
+<li>Do not include unrelated changes. Open a new issue for each.</li>
+<li>Do not rewrite <code>main</code>.</li>
+<li>Do not add code to the GUI or the CLI that decides correctness or authorization. That code goes in the engine (<code>MVP.md</code> axiom A9).</li>
+</ul>
+<h2 id="see-your-change"><a class="anchor" href="#see-your-change">See your change</a></h2>
+<p><code>coforms init</code> and <code>coforms seed demo --profile organization</code> with <code>COFORMS_IDENTITY_PROVIDER=demo</code> give a server with the demo organization and without Keycloak: see <a href="../../docs/demo/"><code>docs/demo.md</code></a>. The pictures of the README and the guide come from such a server: <code>node tools/pictures.mjs &lt;url&gt;</code> takes them again.</p>
+<h2 id="local-check"><a class="anchor" href="#local-check">Local check</a></h2>
+<p><code>make check</code> is the local check. It runs lint and format checks (Biome), type checks (tsc), the unit tests, the invariant suites, the story suites and the browser suite (Vitest). Nothing goes to the remote until it is green.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>make setup</code></td>
+<td>Needs Node 26 and pnpm 10. It installs the pinned dependencies and the Chromium build that <code>gui</code> mode uses.</td>
+</tr>
+<tr>
+<td><code>make check</code></td>
+<td>The local check: lint and format checks, type checks, unit tests, invariant suites and story suites.</td>
+</tr>
+<tr>
+<td><code>make invariants</code></td>
+<td>The invariant suites in <code>invariants/</code> only.</td>
+</tr>
+<tr>
+<td><code>make stories</code></td>
+<td>The story suites in <code>stories/</code> only.</td>
+</tr>
+<tr>
+<td><code>make browser</code></td>
+<td>The browser suite in <code>stories/</code> only: <code>gui</code> mode drives Chromium (#27).</td>
+</tr>
+<tr>
+<td><code>make stack</code></td>
+<td>The local stack from <code>deploy/compose.yaml</code> (#97).</td>
+</tr>
+</tbody></table></div>
+<h3 id="ci"><a class="anchor" href="#ci">CI</a></h3>
+<p><code>.github/workflows/ci.yml</code> runs the same commands on every pull request and every push to <code>main</code>:</p>
+<ol>
+<li><code>make setup</code>, then <code>make check</code>.</li>
+<li><code>node tools/changelog-rule.mjs &lt;range&gt;</code> on a pull request. It fails when the pull request contains a <code>feat</code>, <code>fix</code>, <code>perf</code> or breaking commit and <code>CHANGELOG.md</code> has no entry under <code>Unreleased</code> (<code>MVP.md</code> 9.5).</li>
+<li><code>node tools/invariant-rule.mjs</code>. It fails when an invariant I1 to I16 has no suite under <code>invariants/</code>, or when a suite is skipped (<code>MVP.md</code> section 4).</li>
+<li>The integration suite in three parts, <code>make integration PART=1/3</code> and so on, each against a Compose stack of its own.</li>
+<li>The image and the whole Compose stack, with a sign-in through it.</li>
+</ol>
+<p>These run side by side. The job <code>Local check</code> waits for all of them, and it is green only when each of them is.</p>
+<p><code>main</code> is protected (<code>MVP.md</code> 11.5). It accepts pull requests only, with green CI and linear history.</p>
+<p><strong>Expected failures.</strong> Mark a test with <code>test.fails</code> and start its name with the issue number:</p>
+<div class="block"><pre tabindex="0"><code>test.fails(<span class="c-string">'#42 takeover is refused before the idle limit'</span>, () =&gt; {
+  <span class="c-comment">// ...</span>
+})</code></pre></div>
+<p>Vitest fails the run when an expected failure passes.</p>
+</article>
+<footer class="foot">
+<p><a href="../../docs/contributing.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/CONTRIBUTING.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/" aria-current="page">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#procedure">Procedure</a></li><li class="inner"><a href="#1-open-an-issue">1. Open an issue</a></li><li class="inner"><a href="#2-create-a-branch">2. Create a branch</a></li><li class="inner"><a href="#3-commit-a-failing-test">3. Commit a failing test</a></li><li class="inner"><a href="#4-commit-the-implementation">4. Commit the implementation</a></li><li class="inner"><a href="#5-record-the-evidence">5. Record the evidence</a></li><li class="inner"><a href="#6-push">6. Push</a></li><li><a href="#commit-messages">Commit messages</a></li><li><a href="#rules">Rules</a></li><li><a href="#see-your-change">See your change</a></li><li><a href="#local-check">Local check</a></li><li class="inner"><a href="#ci">CI</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

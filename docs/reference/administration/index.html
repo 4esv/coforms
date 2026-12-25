@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>People, access and audit · CoForms</title>
+<meta name="description" content="The CoForms API for people, access and audit. The directory, the teams, who may do what, the audit log and every email.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/reference/administration/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="People, access and audit">
+<meta property="og:description" content="The CoForms API for people, access and audit. The directory, the teams, who may do what, the audit log and every email.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/reference/administration/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/reference/administration.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"People, access and audit","description":"The CoForms API for people, access and audit. The directory, the teams, who may do what, the audit log and every email.","url":"https://coforms.aesv.io/docs/reference/administration/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"People, access and audit","item":"https://coforms.aesv.io/docs/reference/administration/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1>People, access and audit</h1>
+<p class="lede">The directory, the teams, who may do what, the audit log and every email.</p>
+<section class="operation" aria-labelledby="listTeams">
+<h2 id="listTeams">List the teams and their members</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>teams</code></p>
+<p>The teams that <code>org.teams</code> holders created and maintain, with the members they hold now. They are a projection of the <code>config.team.changed@1</code> events on the log. Any signed-in principal may read them, because a step target names a team by its name. A team is changed by posting a <code>TeamIntent</code> to <code>/operations</code>.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/teams"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The teams<details><summary>What it holds</summary><p>A list of <code>Team</code>.</p><dl class="fields"><div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The team name, the principal ID a <code>team</code> target names.</dd></div>
+<div><dt><code>members</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The user and group IDs the team holds now, in the order they joined.</dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listUsers">
+<h2 id="listUsers">List the directory users</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>users</code></p>
+<p>The users of the built-in directory with the status of each one, so an administrator sees whom an installation holds before it federates. The read requires <code>org.grants</code> on <code>org</code>, the organization-administration scope of <code>MVP.md</code> 5.6, because the directory is an administrator surface.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/users"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The users of the local directory.<details><summary>What it holds</summary><p>A list of <code>DirectoryUser</code>.</p><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The display name that the directory holds. It is for display only.</dd></div>
+<div><dt><code>email</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The email address that the directory holds; it is the address that an invite goes to.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;invited&quot; | &quot;active&quot; | &quot;disabled&quot;</span> <span class="must">required</span></dt><dd>Whether the user is invited and sets a password on the first sign-in, active, or disabled.</dd></div>
+<div><dt><code>groups</code> <span class="type">ActorId[]</span> <span class="must">required</span></dt><dd>The immutable ids of the groups that the user belongs to.</dd></div>
+<div><dt><code>title</code> <span class="type">string</span></dt><dd>The job title, on the demo directory only.</dd></div>
+<div><dt><code>holding</code> <span class="type">integer</span></dt><dd>On the list of users, how many open tasks the user holds.</dd></div>
+<div><dt><code>waiting</code> <span class="type">integer</span></dt><dd>On the list of users, how many open tasks the user may take or still has to decide, and that nobody else holds.</dd></div>
+<div><dt><code>managerId</code> <span class="type">string</span></dt><dd>The immutable id of the user's manager, from the directory's <code>manager</code> attribute; absent when the directory names none. A <code>manager-of:starter</code> target resolves to it.</dd></div></dl></details></li>
+<li><code class="status s4">403</code> The principal does not hold <code>org.grants</code> on the organization.</li></ul>
+</section>
+<section class="operation" aria-labelledby="createUser">
+<h2 id="createUser">Create a directory user</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>users</code></p>
+<p>Creates the user in the local directory through the identity provider's admin API with the dedicated service account, because coforms stores no credentials. With <code>sendInvite: false</code> the user is enabled and email-verified with a generated strong temporary password and no required action, so the password signs the user in immediately; the password appears once in the <code>CreatedUser</code> response, and the server logs it never. <code>sendInvite: true</code> answers 409 <code>mail-not-configured</code> because the mail transport is not configured in this slice, and then nothing is created. There is no self-signup. The request requires <code>org.grants</code> on <code>org</code>.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>email</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The email address that the user signs in with and that the invite goes to.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The display name that the directory holds.</dd></div>
+<div><dt><code>groups</code> <span class="type">ActorId[]</span></dt><dd>The immutable ids of the groups that the user joins. The create path of this slice creates the user without group membership; the ids are reserved for the group synchronization of ID-5.</dd></div>
+<div><dt><code>sendInvite</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the user receives a one-time invite. The mail transport is not configured in this slice, so <code>true</code> answers 409 <code>mail-not-configured</code>; <code>false</code> creates the user with a generated temporary password.</dd></div>
+<div><dt><code>managerId</code> <span class="type">string</span></dt><dd>The immutable id of the user's manager. The directory stores it as the user's <code>manager</code> attribute, and a <code>manager-of:starter</code> target resolves to it.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">201</code> The user exists in the directory. <code>temporaryPassword</code> is the generated credential, returned once.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The display name that the directory holds. It is for display only.</dd></div>
+<div><dt><code>email</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The email address that the user signs in with.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;invited&quot; | &quot;active&quot; | &quot;disabled&quot;</span> <span class="must">required</span></dt><dd>Whether the user is invited, active, or disabled. A user created with a temporary password is active at once.</dd></div>
+<div><dt><code>groups</code> <span class="type">ActorId[]</span> <span class="must">required</span></dt><dd>The immutable ids of the groups that the user belongs to.</dd></div>
+<div><dt><code>temporaryPassword</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The generated password that signs the user in. The server returns it once, in this response, and logs it never; the administrator copies it and hands it to the user. It is empty on the demo directory, which has no passwords.</dd></div>
+<div><dt><code>managerId</code> <span class="type">string</span></dt><dd>The immutable id of the user's manager, when the create named one</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The body is malformed: it needs an email address, a display name and <code>sendInvite</code>, and the groups must be strings. Nothing is created.</li>
+<li><code class="status s4">403</code> The principal does not hold <code>org.grants</code> on the organization.</li>
+<li><code class="status s4">409</code> The directory already holds this email address, and a second user is not created; or <code>sendInvite</code> asks for a mail that this installation cannot send, with the code <code>mail-not-configured</code>, and nothing is created.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listMailTemplates">
+<h2 id="listMailTemplates">List the email templates with their variables and a preview</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>templates</code></p>
+<p>One template per event type that names (task assigned, sent back, taken over, withdrawn or cancelled, undone, reminder, escalation, unroutable), each with the variables it reads and a preview rendered from a sample. <code>send-reassigned</code> is the assignment that somebody gave to the reader. The read requires <code>org.grants</code> on <code>org</code>. An email holds the subject of the request as its reader sees it, and the answers that the form names in <code>emailFields</code>.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/templates"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The templates<details><summary>What it holds</summary><p>A list of <code>MailTemplate</code>.</p><dl class="fields"><div><dt><code>effect</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The effect the template renders, such as send-assignment.</dd></div>
+<div><dt><code>label</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The template in words, such as &quot;Request assigned&quot;.</dd></div>
+<div><dt><code>variables</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>What the template fills in, such as step, comment, reason, actor, link.</dd></div>
+<div><dt><code>preview</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A rendered sample of a template.<details><summary>It has</summary><dl class="fields"><div><dt><code>subject</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>text</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>html</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">403</code> The principal does not hold <code>org.grants</code> on the organization</li></ul>
+</section>
+<section class="operation" aria-labelledby="listGroups">
+<h2 id="listGroups">List the directory groups</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>groups</code></p>
+<p>The groups of the built-in directory and the members each one holds. The group id is the principal that a <code>group</code> target and a grant to a group name, so the administrator reads who a group task reaches before it is published. The read requires <code>org.grants</code> on <code>org</code>, the organization-administration scope of <code>MVP.md</code> 5.6, because the directory is an administrator surface.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/groups"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The groups of the local directory and their members.<details><summary>What it holds</summary><p>A list of <code>DirectoryGroup</code>.</p><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The human name of the group.</dd></div>
+<div><dt><code>path</code> <span class="type">string</span></dt><dd>The group path in the realm, when the provider reports one.</dd></div>
+<div><dt><code>members</code> <span class="type">DirectoryGroupMember[]</span> <span class="must">required</span></dt><dd>The users that the group holds directly.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The display name that the directory holds.</dd></div>
+<div><dt><code>email</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The email address that the directory holds.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">403</code> The principal does not hold <code>org.grants</code> on the organization.</li></ul>
+</section>
+<section class="operation" aria-labelledby="deprovisionUser">
+<h2 id="deprovisionUser">Deprovision a directory user</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>users/<wbr>{id}/<wbr>deprovision</code></p>
+<p>Deprovisions one user. The server disables the account in the identity provider, so it signs in no more, and the engine releases every task the person holds through one <code>task.released@1</code> per task with the reason &quot;&lt;user&gt; was deprovisioned&quot;, so each task returns to the pool, the timeline says why and a flow owner may undo the release like any manual one; one <code>user.deprovisioned@1</code> records the account and the released tasks. From then on a <code>user</code>, <code>field</code>, <code>starter</code> or <code>manager-of</code> target that names the person resolves to nobody and its task goes to the Unroutable queue with the owner alert. The request requires <code>org.grants</code> on <code>org</code>. A second deprovision of the same account appends nothing and says so. The last administrator stays: one who holds <code>org.grants</code> on <code>org</code> must remain.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The immutable id of the user.</dd></div></dl>
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The account is deprovisioned and its tasks are back in the pool.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>released</code> <span class="type">DeprovisionedTask[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>instanceId</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the instance.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The step whose task was released.</dd></div></dl></details></dd></div>
+<div><dt><code>alreadyDeprovisioned</code> <span class="type">boolean</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">403</code> The principal does not hold <code>org.grants</code> on the organization. Nothing is changed.</li>
+<li><code class="status s4">404</code> Neither the directory nor the log knows the principal. Nothing is changed.</li>
+<li><code class="status s4">409</code> The person is the last administrator. Nothing is changed.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listMail">
+<h2 id="listMail">What became of every email</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>mail</code></p>
+<p>The messages across the requests, the newest first. It needs <code>org.grants</code> on <code>org</code>, or <code>task.reassign</code> on a form for the messages of that form. A row says nothing of what the message or the request holds.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>status</code> <span class="type">string</span> <span class="where">query</span></dt><dd><code>queued</code>, <code>sent</code>, <code>failed</code> or <code>suppressed</code>.</dd></div>
+<div><dt><code>template</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The <code>effect</code> of a mail template, for example <code>send-reminder</code>.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the messages of this form, by slug.</dd></div>
+<div><dt><code>request</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the messages of this request, by number or id.</dd></div>
+<div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text in the name or the address of the reader, in the number of the request or in the last error.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day in UTC, as YYYY-MM-DD.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day in UTC.</dd></div>
+<div><dt><code>before</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page in front.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The rows of one page, 1 to 200; 50 when absent.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/mail"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> One page of messages<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">MailDelivery[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>template</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The <code>effect</code> of its template.</dd></div>
+<div><dt><code>label</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the kind of message is called.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;queued&quot; | &quot;sent&quot; | &quot;failed&quot; | &quot;suppressed&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>to</code> <span class="type">object</span></dt><dd></dd></div>
+<div><dt><code>request</code> <span class="type">object</span></dt><dd></dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>sentAt</code> <span class="type">integer</span></dt><dd></dd></div>
+<div><dt><code>attempts</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>lastError</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>canResend</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>counts</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The messages of each status that the other filters leave.<details><summary>It has</summary><dl class="fields"><div><dt><code>queued</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>sent</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>failed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>suppressed</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Not sent on purpose, because its reader turned it off or it is a part of the demo history.</dd></div></dl></details></dd></div>
+<div><dt><code>nextBefore</code> <span class="type">string</span></dt><dd></dd></div></dl></details></li>
+<li><code class="status s4">400</code> A filter is not one that the list knows.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing, or the caller may not do this.</li></ul>
+</section>
+<section class="operation" aria-labelledby="resendMail">
+<h2 id="resendMail">Send one email again</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>mail/<wbr>{mailId}/<wbr>resend</code></p>
+<p>Queue a message that was sent, failed or suppressed once more, with an attributed <code>mail.resent@1</code> event.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>mailId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The message, queued again<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The id of the outbox row, the side-effect key.</dd></div>
+<div><dt><code>effect</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The effect, such as send-assignment or send-reminder.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span></dt><dd>The target the message goes to, when the payload names one.</dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd>The step the message is about, when the payload names one.</dd></div>
+<div><dt><code>status</code> <span class="type">&quot;queued&quot; | &quot;sending&quot; | &quot;sent&quot; | &quot;failed&quot; | &quot;suppressed&quot;</span> <span class="must">required</span></dt><dd>The delivery status the worker recorded. The worker never sends a <code>suppressed</code> message: its action was undone before it went out, or it belongs to a demo history.</dd></div>
+<div><dt><code>attempts</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many deliveries the worker attempted.</dd></div>
+<div><dt><code>lastError</code> <span class="type">string</span></dt><dd>The error of the last failed attempt, when there was one.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the engine recorded the message, in milliseconds since the epoch.</dd></div>
+<div><dt><code>sentAt</code> <span class="type">integer</span></dt><dd>When the worker sent it, in milliseconds since the epoch.</dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing, or the caller may not do this.</li>
+<li><code class="status s4">404</code> There is no such message, or none that the caller may know of.</li>
+<li><code class="status s4">409</code> The message is on its way already.</li></ul>
+</section>
+<section class="operation" aria-labelledby="checkAccess">
+<h2 id="checkAccess">What one person may do on one form, and why</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>access</code></p>
+<p>Each right on the form and each outcome of its newest published version, with the grants that give it and through whom the person holds them. It asks the rule that every write asks. Another person than the caller needs <code>org.grants</code> on <code>org</code>.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>person</code> <span class="type">string</span> <span class="where">query</span> <span class="must">required</span></dt><dd>The id of the person; <code>me</code> is the caller.</dd></div>
+<div><dt><code>flow</code> <span class="type">string</span> <span class="where">query</span> <span class="must">required</span></dt><dd>The slug of the form.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/access"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The rights of the person on the form<details><summary>What it holds</summary><dl class="fields"><div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>flow</code> <span class="type">object</span> <span class="must">required</span></dt><dd><details><summary>It has</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>abilities</code> <span class="type">AccessAbility[]</span> <span class="must">required</span></dt><dd>Every right that a form has, whether the person holds it or not.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>scope</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>label</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The right in words.</dd></div>
+<div><dt><code>allowed</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>sources</code> <span class="type">AccessSource[]</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>steps</code> <span class="type">AccessStep[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>label</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>assigned</code> <span class="type">&quot;yes&quot; | &quot;depends&quot; | &quot;no&quot;</span> <span class="must">required</span></dt><dd><code>depends</code> when the starter, their manager or an answer of the request decides who gets the step.</dd></div>
+<div><dt><code>outcomes</code> <span class="type">AccessOutcome[]</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">400</code> The person or the form is not named.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller may only ask about themselves.</li>
+<li><code class="status s4">404</code> There is no such person, or no such form that the caller has a right on.</li></ul>
+</section>
+<section class="operation" aria-labelledby="previewDeactivation">
+<h2 id="previewDeactivation">What happens to the work of a person who leaves</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>users/<wbr>{id}/<wbr>deactivation</code></p>
+<p>The answer of <code>deprovisionUser</code> before it happens, with nothing written: the tasks that go back, the ones that nobody else could take, and the forms, teams and people that depend on the person. It needs <code>org.grants</code> on <code>org</code>.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/users/{id}/deactivation"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> What would happen<details><summary>What it holds</summary><dl class="fields"><div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>refused</code> <span class="type">string</span></dt><dd>Why the deactivation would be refused; absent when it would not.</dd></div>
+<div><dt><code>tasks</code> <span class="type">DeactivationTask[]</span> <span class="must">required</span></dt><dd>The open tasks that the person holds or decides on, and those that only they could take. The ones with nobody else come first.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>request</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>role</code> <span class="type">&quot;holds&quot; | &quot;decides&quot; | &quot;may-take&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>others</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many other people could take the task. With none it waits in the Unroutable queue or for nobody.</dd></div></dl></details></dd></div>
+<div><dt><code>drafts</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The drafts of the person that nobody else can see or send.</dd></div>
+<div><dt><code>forms</code> <span class="type">DeactivationForm[]</span> <span class="must">required</span></dt><dd>The forms that the person takes care of by name.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>title</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>onlyOwner</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Nobody else may build the form or reassign its tasks.</dd></div></dl></details></dd></div>
+<div><dt><code>teams</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>reports</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many people have this person as their manager, so that steps for the manager reach nobody.</dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller does not hold <code>org.grants</code> on <code>org</code>.</li>
+<li><code class="status s4">404</code> There is no such person.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listRoles">
+<h2 id="listRoles">Read the roles, who holds them and where</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>roles</code></p>
+<p>A role is a name for a set of scopes, read back from the grants. It decides nothing: the scopes of each holder stand beside it. The last role, <code>custom</code>, gathers the grants that match no other.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/roles"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The roles, the ones that hold the most first.<details><summary>What it holds</summary><p>A list of <code>Role</code>.</p><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd>Stable, for example <code>builder</code>; the last one is <code>custom</code>.</dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>description</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>level</code> <span class="type">&quot;organization&quot; | &quot;form&quot; | &quot;step&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>scopes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The scopes that the role stands for.</dd></div>
+<div><dt><code>holders</code> <span class="type">RoleHolder[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>resource</code> <span class="type">string</span> <span class="must">required</span></dt><dd>Where they hold it, as <code>org</code>, <code>*</code>, <code>flow:&lt;slug&gt;</code> or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code>.</dd></div>
+<div><dt><code>scopes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>Everything that they hold there.</dd></div>
+<div><dt><code>flowSlug</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>flowTitle</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd></dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller does not hold org.grants on the organization.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readAudit">
+<h2 id="readAudit">Read the audit log</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>audit</code></p>
+<p>Who did what, on what and when, newest first. A change of configuration has the state before and after it, and a change of a form has each field that changed. It is a read of the log for a holder of <code>org.grants</code> on the organization. It leaves out the drafts that somebody else never sent and what only the people who decide on a request of the caller may read.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>actor</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the changes of this principal.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only this event type, for example <code>config.grant.changed@1</code>.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;requests&quot; | &quot;forms&quot; | &quot;people&quot; | &quot;configuration&quot;</span> <span class="where">query</span></dt><dd>Only the changes of one kind.</dd></div>
+<div><dt><code>target</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only what happened to this, by its id or its label, for example <code>REQ-1042</code>.</dd></div>
+<div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text to find in the action, the name of who did it and the label of the target.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day, as YYYY-MM-DD in UTC.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day, as YYYY-MM-DD in UTC.</dd></div>
+<div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before this one.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The entries of one page, 1 to 200.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/audit"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> One page of the audit log.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">AuditEntry[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>actor</code> <span class="type">object</span></dt><dd>Who did it; absent for a timer or the directory.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The event type.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;requests&quot; | &quot;forms&quot; | &quot;people&quot; | &quot;configuration&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>action</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What it did, in words, for example <code>Granted access</code>.</dd></div>
+<div><dt><code>target</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
+<div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>before</code> <span class="type">string | object | string[]</span></dt><dd>The state before a change of configuration; absent when there was none.</dd></div>
+<div><dt><code>after</code> <span class="type">string | object | string[]</span></dt><dd>The state after it; absent when it was removed.</dd></div>
+<div><dt><code>changes</code> <span class="type">AuditChange[]</span></dt><dd>Each part of a form that changed.</dd></div></dl></details></dd></div>
+<div><dt><code>nextBefore</code> <span class="type">integer</span></dt><dd>The <code>before</code> of the next page; absent on the last.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> A filter is not one that the audit log knows.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller does not hold org.grants on the organization.</li></ul>
+</section>
+<section class="operation" aria-labelledby="exportAudit">
+<h2 id="exportAudit">Export the audit log as CSV</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>audit.csv</code></p>
+<p>Every entry that the filters keep, one row each, newest first. Text that a spreadsheet would run as a formula starts with an apostrophe.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>actor</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only the changes of this principal.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only this event type, for example <code>config.grant.changed@1</code>.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;requests&quot; | &quot;forms&quot; | &quot;people&quot; | &quot;configuration&quot;</span> <span class="where">query</span></dt><dd>Only the changes of one kind.</dd></div>
+<div><dt><code>target</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only what happened to this, by its id or its label, for example <code>REQ-1042</code>.</dd></div>
+<div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text to find in the action, the name of who did it and the label of the target.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day, as YYYY-MM-DD in UTC.</dd></div>
+<div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day, as YYYY-MM-DD in UTC.</dd></div>
+<div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before this one.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/audit.csv"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The CSV file.<details><summary>What it holds</summary><p>As <code>text/csv</code>.</p></details></li>
+<li><code class="status s4">400</code> A filter is not one that the audit log knows.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller does not hold org.grants on the organization.</li></ul>
+</section></article>
+<footer class="foot">
+<p><a href="../../../docs/reference/administration.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+<li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
+<li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
+<li class="deep"><a href="../../../docs/reference/inbox/">Inbox and notifications</a></li>
+<li class="deep"><a href="../../../docs/reference/forms/">Forms</a></li>
+<li class="deep"><a href="../../../docs/reference/reports/">Reports and exports</a></li>
+<li class="deep"><a href="../../../docs/reference/administration/" aria-current="page">People, access and audit</a></li>
+<li class="deep"><a href="../../../docs/reference/connections/">Connections</a></li>
+<li class="deep"><a href="../../../docs/reference/sign-in/">Sign-in and session</a></li>
+<li class="deep"><a href="../../../docs/reference/realtime/">Realtime</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#listTeams">List the teams and their members</a></li><li><a href="#listUsers">List the directory users</a></li><li><a href="#createUser">Create a directory user</a></li><li><a href="#listMailTemplates">List the email templates with their variables and a preview</a></li><li><a href="#listGroups">List the directory groups</a></li><li><a href="#deprovisionUser">Deprovision a directory user</a></li><li><a href="#listMail">What became of every email</a></li><li><a href="#resendMail">Send one email again</a></li><li><a href="#checkAccess">What one person may do on one form, and why</a></li><li><a href="#previewDeactivation">What happens to the work of a person who leaves</a></li><li><a href="#listRoles">Read the roles, who holds them and where</a></li><li><a href="#readAudit">Read the audit log</a></li><li><a href="#exportAudit">Export the audit log as CSV</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

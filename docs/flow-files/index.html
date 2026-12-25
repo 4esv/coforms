@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A form as a file · CoForms</title>
+<meta name="description" content="Keep a CoForms form in a repository: pull it as canonical JSON or write it in TypeScript with checked field keys, push it to the draft, dry-run it in the…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/flow-files/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="A form as a file">
+<meta property="og:description" content="Keep a CoForms form in a repository: pull it as canonical JSON or write it in TypeScript with checked field keys, push it to the draft, dry-run it in the…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/flow-files/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/flow-files.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"A form as a file","description":"Keep a CoForms form in a repository: pull it as canonical JSON or write it in TypeScript with checked field keys, push it to the draft, dry-run it in the…","url":"https://coforms.aesv.io/docs/flow-files/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"A form as a file","item":"https://coforms.aesv.io/docs/flow-files/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="a-form-as-a-file">A form as a file</h1>
+<p>People see a form. The files and the commands call it a flow, and it is one document. The builder edits it in the browser, and the <code>coforms</code> command moves it between a file and the server. Both change the same draft.</p>
+<h2 id="pull-edit-push"><a class="anchor" href="#pull-edit-push">Pull, edit, push</a></h2>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> login --server http://localhost:8080 --as <span class="c-string">&quot;Eric Halvorsen&quot;</span>
+<span class="c-word">coforms</span> flow pull travel-authorization
+<span class="c-comment"># edit travel-authorization.flow.json</span>
+<span class="c-word">coforms</span> flow validate travel-authorization.flow.json
+<span class="c-word">coforms</span> flow push travel-authorization.flow.json
+<span class="c-word">coforms</span> flow diff travel-authorization --from 2 --to draft
+<span class="c-word">coforms</span> flow publish travel-authorization</code></pre></div>
+<p><code>--as</code> works on a <a href="../../docs/demo/">demo server</a>. Elsewhere <code>coforms login --server &lt;url&gt;</code> opens the sign-in of your organization.</p>
+<ul>
+<li>The name of the file is the slug of the flow: <code>travel-authorization.flow.json</code>.</li>
+<li>A pull writes the <strong>canonical form</strong>: a fixed order of the keys, two spaces, one newline at the end. The same draft always gives the same bytes, so a diff in Git shows only real changes.</li>
+<li>A push makes the draft equal to the file. If somebody changed the draft in the browser since your last pull, pull first and merge in Git. Otherwise your file replaces their change. The log keeps both.</li>
+<li>The first push of a new slug creates the flow. That needs <code>flow.build</code> on the organization or on that slug.</li>
+<li>Nothing reaches the people who fill it in until you publish.</li>
+</ul>
+<p><code>push</code> accepts what <code>schemas/flow/v2.json</code> describes. Give the schema to your editor, and it completes the keys and marks a mistake. In VS Code, put this in <code>.vscode/settings.json</code>:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;json.schemas&quot;</span>: [
+    {
+      <span class="c-string">&quot;fileMatch&quot;</span>: [<span class="c-string">&quot;*.flow.json&quot;</span>],
+      <span class="c-string">&quot;url&quot;</span>: <span class="c-string">&quot;https://raw.githubusercontent.com/4esv/coforms/main/schemas/flow/v2.json&quot;</span>
+    },
+    {
+      <span class="c-string">&quot;fileMatch&quot;</span>: [<span class="c-string">&quot;*.cases.json&quot;</span>],
+      <span class="c-string">&quot;url&quot;</span>: <span class="c-string">&quot;https://raw.githubusercontent.com/4esv/coforms/main/schemas/cases/v1.json&quot;</span>
+    }
+  ]
+}</code></pre></div>
+<p>A <code>$schema</code> key in the flow file itself would not last: it is no part of the flow, so the next pull writes the file without it.</p>
+<h2 id="the-subject-of-a-request"><a class="anchor" href="#the-subject-of-a-request">The subject of a request</a></h2>
+<p><code>title</code> says what one request is about. It is text with field keys in braces:</p>
+<div class="block"><pre tabindex="0"><code>{ <span class="c-string">&quot;schemaVersion&quot;</span>: <span class="c-number">2</span>, <span class="c-string">&quot;title&quot;</span>: <span class="c-string">&quot;Travel to {destination}&quot;</span>, <span class="c-string">&quot;steps&quot;</span>: [] }</code></pre></div>
+<p>Lists, the inbox, search and notifications show it. A reader sees only the answers that they may read. Without a <code>title</code>, the title of the form and the first text answer make the subject.</p>
+<h2 id="the-words-of-a-form"><a class="anchor" href="#the-words-of-a-form">The words of a form</a></h2>
+<p>A step, an outcome, a section and a field have a key, which never changes, and a label, which is what people read. Without a label they read the key in words: <code>dept-chair</code> is &quot;Dept chair&quot;.</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;schemaVersion&quot;</span>: <span class="c-number">2</span>,
+  <span class="c-string">&quot;description&quot;</span>: <span class="c-string">&quot;Buy equipment, supplies or a service.&quot;</span>,
+  <span class="c-string">&quot;category&quot;</span>: <span class="c-string">&quot;Finance&quot;</span>,
+  <span class="c-string">&quot;steps&quot;</span>: [
+    {
+      <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;finance_approval&quot;</span>,
+      <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Finance approval&quot;</span>,
+      <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;team&quot;</span>: <span class="c-string">&quot;finance&quot;</span> }],
+      <span class="c-string">&quot;sections&quot;</span>: [
+        { <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;budget&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Budget&quot;</span>, <span class="c-string">&quot;fields&quot;</span>: [{ <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;code&quot;</span>, <span class="c-string">&quot;control&quot;</span>: <span class="c-string">&quot;text&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Budget code&quot;</span>, <span class="c-string">&quot;help&quot;</span>: <span class="c-string">&quot;Ten digits, as on the ledger.&quot;</span> }] }
+      ],
+      <span class="c-string">&quot;outcomes&quot;</span>: [<span class="c-string">&quot;approve&quot;</span>, <span class="c-string">&quot;send_back&quot;</span>],
+      <span class="c-string">&quot;outcomeLabels&quot;</span>: { <span class="c-string">&quot;send_back&quot;</span>: <span class="c-string">&quot;Return for changes&quot;</span> }
+    }
+  ]
+}</code></pre></div>
+<p><code>description</code> and <code>category</code> stand in the list of forms. All of them are optional, and changing one needs only <code>flow.edit</code> (<a href="../../docs/adr/0032-labels/">ADR 0032</a>).</p>
+<h2 id="the-answers-in-an-email"><a class="anchor" href="#the-answers-in-an-email">The answers in an email</a></h2>
+<p><code>emailFields</code> names one to six fields whose answers an email may hold, in the order that it shows them:</p>
+<div class="block"><pre tabindex="0"><code>{ <span class="c-string">&quot;schemaVersion&quot;</span>: <span class="c-number">2</span>, <span class="c-string">&quot;emailFields&quot;</span>: [<span class="c-string">&quot;total&quot;</span>, <span class="c-string">&quot;department&quot;</span>], <span class="c-string">&quot;steps&quot;</span>: [] }</code></pre></div>
+<p>A person who has to act gets them in the email when their steps show these fields. Without <code>emailFields</code>, an email holds the subject and no other answer. In the builder, <strong>Include in emails</strong> under Settings chooses them. An email stays in a mailbox, so name only what decides (<a href="../../docs/adr/0034-what-an-email-holds/">ADR 0034</a>).</p>
+<h2 id="dry-run"><a class="anchor" href="#dry-run">Dry run</a></h2>
+<div class="block"><pre tabindex="0"><code>$ coforms flow push time-off.flow.ts
+pushed time-off.flow.ts (draft version 1, 4 changes)
+$ coforms flow dry-run time-off --data week.json --as &quot;Christopher Dunn&quot;
+time-off draft, as Christopher Dunn
+  request  starter             Christopher Dunn
+  manager  manager-of:starter  Rajesh Iyer
+  office   team:facilities     Kofi Mensah, Tomasz Zielinski
+email: assignment to Rajesh Iyer (manager)</code></pre></div>
+<p><code>--data</code> is a JSON object with the values of the request form. <code>--advance P2D</code> moves the clock two days on and shows the reminders that go out. <code>--as</code> runs it as another person and needs <code>org.impersonate</code>.</p>
+<h2 id="write-it-in-typescript"><a class="anchor" href="#write-it-in-typescript">Write it in TypeScript</a></h2>
+<p>A file that ends in <code>.flow.ts</code> exports a flow. <code>validate</code>, <code>push</code>, <code>test</code> and <code>types</code> take it like a JSON file. <code>coforms flow init time-off --ts</code> writes one to start from.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">import</span> { defineFlow } <span class="c-word">from</span> <span class="c-string">'coforms'</span>
+
+<span class="c-word">export</span> <span class="c-word">default</span> defineFlow({
+  fields: {
+    <span class="c-word">from</span>: { control: <span class="c-string">'date'</span>, label: <span class="c-string">'First day away'</span>, required: <span class="c-word">true</span> },
+    days: { control: <span class="c-string">'number'</span>, label: <span class="c-string">'Working days'</span>, required: <span class="c-word">true</span> },
+    note: { control: <span class="c-string">'text'</span>, label: <span class="c-string">'Anything they should know?'</span> },
+  },
+  steps: [
+    { key: <span class="c-string">'request'</span>, targets: [{ starter: <span class="c-string">'starter'</span> }], fields: [<span class="c-string">'from'</span>, <span class="c-string">'days'</span>, <span class="c-string">'note'</span>] },
+    {
+      key: <span class="c-string">'manager'</span>,
+      targets: [{ <span class="c-string">'manager-of'</span>: <span class="c-string">'starter'</span> }],
+      fields: [<span class="c-string">'from'</span>, <span class="c-string">'days'</span>, <span class="c-string">'note'</span>],
+      outcomes: [<span class="c-string">'approve'</span>, <span class="c-string">'send_back'</span>],
+      skipWhen: { <span class="c-string">'&lt;='</span>: [{ var: <span class="c-string">'days'</span> }, <span class="c-number">2</span>] },
+    },
+    {
+      key: <span class="c-string">'office'</span>,
+      targets: [{ team: <span class="c-string">'facilities'</span> }],
+      fields: [<span class="c-string">'from'</span>, <span class="c-string">'days'</span>],
+      outcomes: [<span class="c-string">'approve'</span>],
+    },
+  ],
+})</code></pre></div>
+<p>It is the same format with one difference: <code>fields</code> declares each field once, and a step lists the keys of the fields it shows. A step that only shows a field does not ask for it again, so <code>required</code> and <code>default</code> count where the field is in <code>editable</code>. On the request form every field is, unless you list them.</p>
+<ul>
+<li>A field key, a step key, an option or a target that the flow does not have is an error in the editor, and says which ones there are.</li>
+<li>A value that several flows share, such as a limit or a list of budget codes, is a constant that they import.</li>
+<li>A condition is a tree, <code>{ &#39;&lt;=&#39;: [{ var: &#39;days&#39; }, 2] }</code>, or a <a href="../../docs/rules/">function</a>. The builder draws a tree as a sentence, and shows a function by its label.</li>
+</ul>
+<p><code>coforms flow json time-off.flow.ts</code> prints the canonical JSON that the push would send. The file on the server is that JSON: a pull gives JSON, never your TypeScript. So decide for each flow where its source is. If a coordinator changes it in the browser, carry the change into the TypeScript file, or go on with the JSON.</p>
+<h3 id="types-in-your-editor"><a class="anchor" href="#types-in-your-editor">Types in your editor</a></h3>
+<p>The command itself needs no setup: it knows <code>coforms</code> as an import in any folder. For the types in your editor, install the checkout of the repository as a development dependency. No package is published yet.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">npm</span> install --save-dev ../coforms
+<span class="c-word">npx</span> coforms flow test
+<span class="c-word">npx</span> tsc --noEmit</code></pre></div>
+<p>Node runs a TypeScript file without checking its types, so run <code>tsc</code> in your CI beside the tests. The project needs <code>&quot;type&quot;: &quot;module&quot;</code>, and in <code>tsconfig.json</code> <code>&quot;module&quot;: &quot;nodenext&quot;</code> and <code>&quot;strict&quot;: true</code>.</p>
+<p>A <code>.flow.ts</code> file is a program that runs with your rights. Read one from somebody else before you push it.</p>
+<h2 id="types-for-the-values"><a class="anchor" href="#types-for-the-values">Types for the values</a></h2>
+<p>A program that reads requests through the <a href="../../docs/api/">API</a> can have their types:</p>
+<div class="block"><pre tabindex="0"><code>$ coforms flow types time-off --version draft
+// time-off, the draft. Written by `coforms flow types`; run it again when the flow changes.
+
+/** The values of a submitted request. A value that a later step or a rule decides on may be absent. */
+export type TimeOffValues = {
+  /** First day away */
+  from: string
+  /** Working days */
+  days: number
+  /** Anything they should know? */
+  note?: string
+}
+
+/** The steps, in order. */
+export type TimeOffStep = 'request' | 'manager' | 'office'
+
+/** The outcomes of each step that has any. */
+export type TimeOffOutcomes = {
+  manager: 'approve' | 'send_back'
+  office: 'approve'
+}</code></pre></div>
+<p>Without <code>--version</code> they are the types of the newest published version. <code>--out time-off.types.ts</code> writes a file. A flow file in place of the slug needs no server.</p>
+</article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/security/"><span>Before</span> Security and privacy</a><a rel="next" href="../../docs/test-a-flow/"><span>Next</span> Test a form</a></nav>
+<footer class="foot">
+<p><a href="../../docs/flow-files.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/flow-files.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/" aria-current="page">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#pull-edit-push">Pull, edit, push</a></li><li><a href="#the-subject-of-a-request">The subject of a request</a></li><li><a href="#the-words-of-a-form">The words of a form</a></li><li><a href="#the-answers-in-an-email">The answers in an email</a></li><li><a href="#dry-run">Dry run</a></li><li><a href="#write-it-in-typescript">Write it in TypeScript</a></li><li class="inner"><a href="#types-in-your-editor">Types in your editor</a></li><li><a href="#types-for-the-values">Types for the values</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

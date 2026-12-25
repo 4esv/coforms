@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0025: The interface is React on Astryx, with a build step · CoForms</title>
+<meta name="description" content="ADR 0009 chose plain TypeScript and DOM without a framework, because the first interface was one form: a sequence of API calls with little state. The product…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0025-interface-astryx/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0025: The interface is React on Astryx, with a build step">
+<meta property="og:description" content="ADR 0009 chose plain TypeScript and DOM without a framework, because the first interface was one form: a sequence of API calls with little state. The product…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0025-interface-astryx/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0025-interface-astryx.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0025: The interface is React on Astryx, with a build step","description":"ADR 0009 chose plain TypeScript and DOM without a framework, because the first interface was one form: a sequence of API calls with little state. The product…","url":"https://coforms.aesv.io/docs/adr/0025-interface-astryx/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0025: The interface is React on Astryx, with a build step","item":"https://coforms.aesv.io/docs/adr/0025-interface-astryx/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0025-the-interface-is-react-on-astryx-with-a-build-step">0025: The interface is React on Astryx, with a build step</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>A9, I8, I11, I12, DX-4, RT-3, RT-4, MVP.md 9.1; replaces ADR 0009</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>ADR 0009 chose plain TypeScript and DOM without a framework, because the first interface was one form: a sequence of API calls with little state. The product is now a workspace: dense tables with filters and bulk actions, a request beside its approvals and its history, a form builder, administration and reports. Hand-made controls did not reach the quality that these need. Menus, date fields, tables, focus handling, density and dark mode were each written once more and each had gaps, and the result did not look like a product that an organization trusts with its approvals.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p>The interface in <code>interface/web</code> is React 19 and TypeScript on Astryx, a component library under the MIT license. Vite, which the repository already pins, builds it into <code>interface/dist</code>, one file for each screen. The server serves the build. One theme (<code>interface/web/theme/coformsTheme.ts</code>) extends the neutral theme of Astryx.</p>
+<p>What does not move:</p>
+<ul>
+<li>The engine decides (A9). The interface is a client of the public API through the generated client (I12, <code>tools/public-api-rule.mjs</code>), and works out no permission.</li>
+<li>Drafts are local first and sealed (I11, RT-3, RT-4). The pure modules for that, for the form model and for the realtime ladder are reused as they are.</li>
+<li>The page policy allows no inline script and no other host (<code>server/guard.ts</code>). Astryx ships static style sheets. The theme is built ahead, and the few rules that Astryx would add at run time are a file of the build (<code>interface/web/theme/build.mjs</code>), so the policy has no exception. The fonts come from the package and are served by the product.</li>
+</ul>
+<p>Astryx is a beta. Its packages, StyleX and React are pinned to exact versions, and nothing else is added for the interface: icons that Astryx does not name are paths in <code>ui/icons.tsx</code>. Screens use the components through <code>interface/web/ui</code>, which holds the patterns of the product, so a change of the library is met in one place. An upgrade is a change of its own: raise the pins together, run <code>pnpm theme</code>, <code>make typecheck</code> and <code>make browser</code>, and compare the pictures of the example page <code>/dev/patterns</code>.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Stay with plain DOM.</strong> Rejected. Every control that people expect of such a product would be written and kept accessible here.</li>
+<li><strong>Another library, such as Radix with own styles.</strong> Rejected. It gives behaviour without the tables, the density and the themes, which are most of the work.</li>
+<li><strong>Render on the server.</strong> Rejected. Local drafts, the offline shell and the browser edition need the interface in the browser, and a second place that renders would have to be kept in step.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>Easier: a screen is composed from patterns that already have their loading, empty, error, keyboard, phone and dark forms.</li>
+<li>Harder: <code>pnpm build</code> is needed before the server has an interface. Without it the server says which command to run. <code>pnpm dev:web</code> serves the sources with fast reload against a running server.</li>
+<li>Harder: the library is a beta, so an upgrade may need work. The pins mean that this happens only when somebody chooses it.</li>
+<li>The page loads about 600 KB of compressed script and style once; the names of the files hold their hash and a browser keeps them.</li>
+<li>Until the rebuild is complete, the interface of ADR 0009 answers under <code>/classic/</code>. It goes with the last screen that replaces it.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0025-interface-astryx.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0025-interface-astryx.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

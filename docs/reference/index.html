@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API reference · CoForms</title>
+<meta name="description" content="All 73 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.">
+<link rel="canonical" href="https://coforms.aesv.io/docs/reference/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="API reference">
+<meta property="og:description" content="All 73 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.">
+<meta property="og:url" content="https://coforms.aesv.io/docs/reference/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../docs/reference.md">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"API reference","description":"All 73 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.","url":"https://coforms.aesv.io/docs/reference/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"API reference","item":"https://coforms.aesv.io/docs/reference/"}]}]}</script>
+<script type="module" src="../../assets/docs.js"></script>
+</head>
+<body data-root="../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="api-reference">API reference</h1>
+<p>Every operation of the HTTP API, written from its <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">OpenAPI document</a>. <a href="../../docs/api/">Use the API</a> shows how to sign in and send a request.</p>
+<h2 id="operations"><a href="../../docs/reference/operations/">Operations and the log</a></h2>
+<p>Every change is one operation: append it, and read the log that it stands in.</p>
+<ul class="calls"><li><a href="../../docs/reference/operations/#appendOperation"><span class="method m-post">POST</span> <code>/operations</code> <span>Append one operation to the log</span></a></li>
+<li><a href="../../docs/reference/operations/#readLog"><span class="method m-get">GET</span> <code>/log</code> <span>Read the append-only log</span></a></li>
+<li><a href="../../docs/reference/operations/#readState"><span class="method m-get">GET</span> <code>/state</code> <span>Read the state rebuilt from the log</span></a></li>
+<li><a href="../../docs/reference/operations/#readTimeline"><span class="method m-get">GET</span> <code>/timeline</code> <span>Read the global change feed</span></a></li>
+<li><a href="../../docs/reference/operations/#applyBulk"><span class="method m-post">POST</span> <code>/bulk</code> <span>Apply one action to many requests</span></a></li></ul>
+<h2 id="requests"><a href="../../docs/reference/requests/">Requests</a></h2>
+<p>Find requests, and read one with its answers, history, comments, files, email and PDF.</p>
+<ul class="calls"><li><a href="../../docs/reference/requests/#listInstances"><span class="method m-get">GET</span> <code>/instances</code> <span>List the submissions the caller may read</span></a></li>
+<li><a href="../../docs/reference/requests/#exportInstances"><span class="method m-get">GET</span> <code>/instances/export.csv</code> <span>Export the submission list as CSV</span></a></li>
+<li><a href="../../docs/reference/requests/#readInstance"><span class="method m-get">GET</span> <code>/instances/{instanceId}</code> <span>Read an instance as a step sees it</span></a></li>
+<li><a href="../../docs/reference/requests/#instancePdf"><span class="method m-get">GET</span> <code>/instances/{instanceId}/pdf</code> <span>Render an instance as a PDF for a step</span></a></li>
+<li><a href="../../docs/reference/requests/#readInstanceTimeline"><span class="method m-get">GET</span> <code>/instances/{instanceId}/timeline</code> <span>Read an instance's timeline</span></a></li>
+<li><a href="../../docs/reference/requests/#readComments"><span class="method m-get">GET</span> <code>/instances/{instanceId}/comments</code> <span>Read the conversation on an instance</span></a></li>
+<li><a href="../../docs/reference/requests/#markCommentsSeen"><span class="method m-put">PUT</span> <code>/instances/{instanceId}/comments/seen</code> <span>Record how far the reader has read the conversation</span></a></li>
+<li><a href="../../docs/reference/requests/#listInstanceReaders"><span class="method m-get">GET</span> <code>/instances/{instanceId}/readers</code> <span>Read who may read an instance</span></a></li>
+<li><a href="../../docs/reference/requests/#readInstanceMail"><span class="method m-get">GET</span> <code>/instances/{instanceId}/mail</code> <span>Read the messages of an instance with their delivery status</span></a></li>
+<li><a href="../../docs/reference/requests/#resendInstanceMail"><span class="method m-post">POST</span> <code>/instances/{instanceId}/mail/{mailId}/resend</code> <span>Send one message of an instance again</span></a></li>
+<li><a href="../../docs/reference/requests/#readInstanceCalls"><span class="method m-get">GET</span> <code>/instances/{instanceId}/calls</code> <span>Read what an instance sent to other systems</span></a></li>
+<li><a href="../../docs/reference/requests/#retryInstanceCall"><span class="method m-post">POST</span> <code>/instances/{instanceId}/calls/{callId}/retry</code> <span>Send a failed call again</span></a></li>
+<li><a href="../../docs/reference/requests/#listUnroutable"><span class="method m-get">GET</span> <code>/unroutable</code> <span>Read the Unroutable queue</span></a></li>
+<li><a href="../../docs/reference/requests/#search"><span class="method m-get">GET</span> <code>/search</code> <span>Find requests, forms and people</span></a></li>
+<li><a href="../../docs/reference/requests/#listViews"><span class="method m-get">GET</span> <code>/views</code> <span>Read the saved views of the request list</span></a></li>
+<li><a href="../../docs/reference/requests/#createView"><span class="method m-post">POST</span> <code>/views</code> <span>Save a view</span></a></li>
+<li><a href="../../docs/reference/requests/#updateView"><span class="method m-put">PUT</span> <code>/views/{viewId}</code> <span>Replace a saved view</span></a></li>
+<li><a href="../../docs/reference/requests/#deleteView"><span class="method m-delete">DELETE</span> <code>/views/{viewId}</code> <span>Delete a saved view</span></a></li>
+<li><a href="../../docs/reference/requests/#listFiles"><span class="method m-get">GET</span> <code>/instances/{instanceId}/files</code> <span>List the files of a request</span></a></li>
+<li><a href="../../docs/reference/requests/#readFile"><span class="method m-get">GET</span> <code>/instances/{instanceId}/files/{field}</code> <span>Read the file of a field</span></a></li>
+<li><a href="../../docs/reference/requests/#uploadFile"><span class="method m-post">POST</span> <code>/instances/{instanceId}/files/{field}</code> <span>Upload a file for a field</span></a></li></ul>
+<h2 id="inbox"><a href="../../docs/reference/inbox/">Inbox and notifications</a></h2>
+<p>What waits for the caller, what they were told, and how they want to hear of it.</p>
+<ul class="calls"><li><a href="../../docs/reference/inbox/#readInbox"><span class="method m-get">GET</span> <code>/inbox</code> <span>Read the inbox</span></a></li>
+<li><a href="../../docs/reference/inbox/#listNotifications"><span class="method m-get">GET</span> <code>/notifications</code> <span>Read what the caller was told</span></a></li>
+<li><a href="../../docs/reference/inbox/#countNotifications"><span class="method m-get">GET</span> <code>/notifications/count</code> <span>Count the unread notifications of the caller</span></a></li>
+<li><a href="../../docs/reference/inbox/#markNotificationsRead"><span class="method m-post">POST</span> <code>/notifications/read</code> <span>Mark notifications as read</span></a></li>
+<li><a href="../../docs/reference/inbox/#readPreferences"><span class="method m-get">GET</span> <code>/me/preferences</code> <span>Read how the caller wants to hear of each kind</span></a></li>
+<li><a href="../../docs/reference/inbox/#writePreferences"><span class="method m-put">PUT</span> <code>/me/preferences</code> <span>Change how the caller wants to hear of some kinds</span></a></li>
+<li><a href="../../docs/reference/inbox/#listInboxRequests"><span class="method m-get">GET</span> <code>/inbox/requests</code> <span>The inbox as rows of the request list</span></a></li></ul>
+<h2 id="forms"><a href="../../docs/reference/forms/">Forms</a></h2>
+<p>Read, write, dry-run, publish and compare a form, which the API calls a flow.</p>
+<ul class="calls"><li><a href="../../docs/reference/forms/#readFlow"><span class="method m-get">GET</span> <code>/flows/{slug}</code> <span>Read the published flow by slug</span></a></li>
+<li><a href="../../docs/reference/forms/#readFlowDiff"><span class="method m-get">GET</span> <code>/flows/{slug}/diff</code> <span>Read the difference between two points of a flow's history</span></a></li>
+<li><a href="../../docs/reference/forms/#readFlowGrants"><span class="method m-get">GET</span> <code>/flows/{slug}/grants</code> <span>Read a flow's grants</span></a></li>
+<li><a href="../../docs/reference/forms/#listFlows"><span class="method m-get">GET</span> <code>/flows</code> <span>List the flows</span></a></li>
+<li><a href="../../docs/reference/forms/#createFlow"><span class="method m-post">POST</span> <code>/flows</code> <span>Create a flow</span></a></li>
+<li><a href="../../docs/reference/forms/#renameFlow"><span class="method m-put">PUT</span> <code>/flows/{slug}/title</code> <span>Rename a flow</span></a></li>
+<li><a href="../../docs/reference/forms/#readDraft"><span class="method m-get">GET</span> <code>/flows/{slug}/draft</code> <span>Read the draft definition</span></a></li>
+<li><a href="../../docs/reference/forms/#writeDraft"><span class="method m-put">PUT</span> <code>/flows/{slug}/draft</code> <span>Write the draft definition</span></a></li>
+<li><a href="../../docs/reference/forms/#dryRunFlow"><span class="method m-post">POST</span> <code>/flows/{slug}/dry-run</code> <span>Run a version or the draft of a flow as a dry run</span></a></li>
+<li><a href="../../docs/reference/forms/#publishFlow"><span class="method m-post">POST</span> <code>/flows/{slug}/publish</code> <span>Publish the draft</span></a></li></ul>
+<h2 id="reports"><a href="../../docs/reference/reports/">Reports and exports</a></h2>
+<p>How long requests take and where they wait, as JSON and as CSV.</p>
+<ul class="calls"><li><a href="../../docs/reference/reports/#readFlowBoard"><span class="method m-get">GET</span> <code>/flows/{slug}/board</code> <span>Read where the submissions of one flow stand</span></a></li>
+<li><a href="../../docs/reference/reports/#readFlowPerformance"><span class="method m-get">GET</span> <code>/flows/{slug}/performance</code> <span>Read how one flow performs over a period</span></a></li>
+<li><a href="../../docs/reference/reports/#exportFlow"><span class="method m-get">GET</span> <code>/flows/{slug}/export.csv</code> <span>Export the submissions of one flow as CSV</span></a></li>
+<li><a href="../../docs/reference/reports/#readReport"><span class="method m-get">GET</span> <code>/reports/overview</code> <span>How the work of all forms goes</span></a></li>
+<li><a href="../../docs/reference/reports/#exportReport"><span class="method m-get">GET</span> <code>/reports/overview.csv</code> <span>The report as CSV</span></a></li></ul>
+<h2 id="administration"><a href="../../docs/reference/administration/">People, access and audit</a></h2>
+<p>The directory, the teams, who may do what, the audit log and every email.</p>
+<ul class="calls"><li><a href="../../docs/reference/administration/#listTeams"><span class="method m-get">GET</span> <code>/teams</code> <span>List the teams and their members</span></a></li>
+<li><a href="../../docs/reference/administration/#listUsers"><span class="method m-get">GET</span> <code>/admin/users</code> <span>List the directory users</span></a></li>
+<li><a href="../../docs/reference/administration/#createUser"><span class="method m-post">POST</span> <code>/admin/users</code> <span>Create a directory user</span></a></li>
+<li><a href="../../docs/reference/administration/#listMailTemplates"><span class="method m-get">GET</span> <code>/admin/templates</code> <span>List the email templates with their variables and a preview</span></a></li>
+<li><a href="../../docs/reference/administration/#listGroups"><span class="method m-get">GET</span> <code>/admin/groups</code> <span>List the directory groups</span></a></li>
+<li><a href="../../docs/reference/administration/#deprovisionUser"><span class="method m-post">POST</span> <code>/admin/users/{id}/deprovision</code> <span>Deprovision a directory user</span></a></li>
+<li><a href="../../docs/reference/administration/#listMail"><span class="method m-get">GET</span> <code>/admin/mail</code> <span>What became of every email</span></a></li>
+<li><a href="../../docs/reference/administration/#resendMail"><span class="method m-post">POST</span> <code>/admin/mail/{mailId}/resend</code> <span>Send one email again</span></a></li>
+<li><a href="../../docs/reference/administration/#checkAccess"><span class="method m-get">GET</span> <code>/admin/access</code> <span>What one person may do on one form, and why</span></a></li>
+<li><a href="../../docs/reference/administration/#previewDeactivation"><span class="method m-get">GET</span> <code>/admin/users/{id}/deactivation</code> <span>What happens to the work of a person who leaves</span></a></li>
+<li><a href="../../docs/reference/administration/#listRoles"><span class="method m-get">GET</span> <code>/admin/roles</code> <span>Read the roles, who holds them and where</span></a></li>
+<li><a href="../../docs/reference/administration/#readAudit"><span class="method m-get">GET</span> <code>/admin/audit</code> <span>Read the audit log</span></a></li>
+<li><a href="../../docs/reference/administration/#exportAudit"><span class="method m-get">GET</span> <code>/admin/audit.csv</code> <span>Export the audit log as CSV</span></a></li></ul>
+<h2 id="connections"><a href="../../docs/reference/connections/">Connections</a></h2>
+<p>The other systems that forms read from and send to.</p>
+<ul class="calls"><li><a href="../../docs/reference/connections/#listConnectors"><span class="method m-get">GET</span> <code>/connectors</code> <span>List the connectors</span></a></li>
+<li><a href="../../docs/reference/connections/#tryConnector"><span class="method m-post">POST</span> <code>/connectors/{connector}/operations/{operation}/try</code> <span>Run one read and show its answer</span></a></li></ul>
+<h2 id="sign-in"><a href="../../docs/reference/sign-in/">Sign-in and session</a></h2>
+<p>How a browser, a terminal and a demo visitor sign in, and who the caller is.</p>
+<ul class="calls"><li><a href="../../docs/reference/sign-in/#login"><span class="method m-get">GET</span> <code>/auth/login</code> <span>Start a sign-in</span></a></li>
+<li><a href="../../docs/reference/sign-in/#readSignInOptions"><span class="method m-get">GET</span> <code>/auth/options</code> <span>How a person signs in to this installation</span></a></li>
+<li><a href="../../docs/reference/sign-in/#authCallback"><span class="method m-get">GET</span> <code>/auth/callback</code> <span>Finish a sign-in</span></a></li>
+<li><a href="../../docs/reference/sign-in/#chooseDemoPerson"><span class="method m-post">POST</span> <code>/auth/demo</code> <span>Become one of the demo people</span></a></li>
+<li><a href="../../docs/reference/sign-in/#giveDemoKey"><span class="method m-post">POST</span> <code>/auth/demo/key</code> <span>Give the key of a demo server</span></a></li>
+<li><a href="../../docs/reference/sign-in/#logout"><span class="method m-post">POST</span> <code>/auth/logout</code> <span>End the session</span></a></li>
+<li><a href="../../docs/reference/sign-in/#readCliAuth"><span class="method m-get">GET</span> <code>/auth/cli</code> <span>Describe the device sign-in of the CLI</span></a></li>
+<li><a href="../../docs/reference/sign-in/#readSession"><span class="method m-get">GET</span> <code>/session</code> <span>Read the signed-in principal</span></a></li></ul>
+<h2 id="realtime"><a href="../../docs/reference/realtime/">Realtime</a></h2>
+<p>The channel that says when something changed, as WebSocket and as Server-Sent Events.</p>
+<ul class="calls"><li><a href="../../docs/reference/realtime/#realtime"><span class="method m-get">GET</span> <code>/realtime</code> <span>The realtime channel (WebSocket)</span></a></li>
+<li><a href="../../docs/reference/realtime/#streamEvents"><span class="method m-get">GET</span> <code>/realtime/events</code> <span>Stream the changes of one instance, one flow or yourself (Server-Sent Events)</span></a></li></ul></article>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/agents/"><span>Before</span> Use it from an agent</a></nav>
+<footer class="foot">
+<p><a href="../../docs/reference.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../docs/">Overview</a></li>
+<li><a href="../../docs/first-form/">Your first form</a></li>
+<li><a href="../../docs/try/">Try the demo</a></li>
+<li><a href="../../docs/concepts/">Concepts</a></li>
+<li><a href="../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../docs/acting/">Act on work</a></li>
+<li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../docs/builder/">Build a form</a></li>
+<li><a href="../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../docs/demo/">A demo server</a></li>
+<li><a href="../../docs/deployment/">Deployment</a></li>
+<li><a href="../../docs/operations/">Operations</a></li>
+<li><a href="../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../docs/api/">Use the API</a></li>
+<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/reference/" aria-current="page">API reference</a></li>
+<li class="deep"><a href="../../docs/reference/operations/">Operations and the log</a></li>
+<li class="deep"><a href="../../docs/reference/requests/">Requests</a></li>
+<li class="deep"><a href="../../docs/reference/inbox/">Inbox and notifications</a></li>
+<li class="deep"><a href="../../docs/reference/forms/">Forms</a></li>
+<li class="deep"><a href="../../docs/reference/reports/">Reports and exports</a></li>
+<li class="deep"><a href="../../docs/reference/administration/">People, access and audit</a></li>
+<li class="deep"><a href="../../docs/reference/connections/">Connections</a></li>
+<li class="deep"><a href="../../docs/reference/sign-in/">Sign-in and session</a></li>
+<li class="deep"><a href="../../docs/reference/realtime/">Realtime</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../docs/mvp/">Scope</a></li>
+<li><a href="../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../docs/changelog/">Changelog</a></li>
+<li><a href="../../docs/contributing/">Contributing</a></li>
+<li><a href="../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#operations">Operations and the log</a></li><li><a href="#requests">Requests</a></li><li><a href="#inbox">Inbox and notifications</a></li><li><a href="#forms">Forms</a></li><li><a href="#reports">Reports and exports</a></li><li><a href="#administration">People, access and audit</a></li><li><a href="#connections">Connections</a></li><li><a href="#sign-in">Sign-in and session</a></li><li><a href="#realtime">Realtime</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>
