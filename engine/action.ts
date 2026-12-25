@@ -22,7 +22,7 @@ import { RuleFailed } from './condition.js'
 import { callEntries } from './connector.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import { editableKeys } from './editable.js'
-import { type FieldError, validateField } from './fields.js'
+import { type FieldError, lacksAnswer, validateField } from './fields.js'
 import { closeRound, currentRound, type Decision, enterRound, groupCompletionOf } from './group.js'
 import { type Assignee, type Instance, recordAssignees } from './instance.js'
 import {
@@ -587,7 +587,8 @@ export function validateStep(
     { ...instance, values: merged },
     state,
     signer,
-    refuses
+    refuses,
+    new Set(editable)
   )
   if (errors.length > 0) {
     const named = errors.map((error) => `${error.path} ${error.message}`).join('; ')
@@ -643,8 +644,8 @@ export function stepResource(flow: string, key: string): string {
  * validated nor required; a hidden field is neither validated nor required
  * either, because nobody can fill a field they cannot see. Every other
  * captured value that is not blank is checked against its control through
- * `validateField`, and a required field whose value the step will hold is
- * absent, null or an empty string is an error. A required signature stands only while it is valid and
+ * `validateField`, and a required field that the step would leave without an
+ * answer is an error. A required signature stands only while it is valid and
  * the actor's own (FM-8). The fields are read in definition order, so the
  * errors come out in one deterministic order (I6).
  */
@@ -655,7 +656,8 @@ function checkStep(
   merged: Instance,
   state: StepRuleState,
   actor: ActorId,
-  refuses: boolean
+  refuses: boolean,
+  editable: ReadonlySet<string>
 ): readonly FieldError[] {
   const errors: FieldError[] = []
   const isCaptured = new Set(captured)
@@ -677,8 +679,11 @@ function checkStep(
       if (missing !== undefined) errors.push({ path: field.key, message: missing })
       continue
     }
-    if (!refuses && fieldState.required && isEmpty(merged.values?.[field.key])) {
-      errors.push({ path: field.key, message: 'is required' })
+    if (refuses || !fieldState.required || errors.some(({ path }) => path === field.key)) continue
+    const value = merged.values?.[field.key]
+    if (lacksAnswer(field.control, value, editable.has(field.key) && !fieldState.locked)) {
+      const message = value === false ? 'must be ticked' : 'is required'
+      errors.push({ path: field.key, message })
     }
   }
   return errors
@@ -687,11 +692,7 @@ function checkStep(
 /** The controls that a person does not answer with a value: a blank is refused like any other. */
 const UNANSWERED: ReadonlySet<string> = new Set(['signature', 'static'])
 
-/**
- * Whether a required field's value counts as empty (FM-4): absent, null or an
- * empty string. Every other value, including `false` and `0`, satisfies a
- * required field; no second emptiness rule exists for the other controls.
- */
+/** Whether a value is a blank (FM-4): absent, null or an empty string. A required question asks for more: `lacksAnswer`. */
 function isEmpty(value: unknown): boolean {
   return value === undefined || value === null || value === ''
 }

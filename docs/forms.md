@@ -28,7 +28,7 @@ Each step of a flow shows a form. The form is part of the flow definition, so it
 
 A value has a longest size: 2,000 characters on one line, 50,000 for `long-text`, and 200,000 for all the rows of a `repeating` section together. A longer one is refused when the person submits, with the field and the limit.
 
-Each field has a key, a label, optional help text, and whether it is required. Choice controls have an option list. A person with `flow.edit` can change labels, help text and options; adding or removing a field needs `flow.build`.
+Each field has a key, a label, optional help text, and whether it is required. A required checkbox has to be ticked, a required list has at least one choice and a required table at least one row with something in it. For a question that a person may answer with no, use the yes/no control. Choice controls have an option list. A person with `flow.edit` can change labels, help text and options; adding or removing a field needs `flow.build`.
 
 ## Files
 

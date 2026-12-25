@@ -14,7 +14,7 @@
 
 import { fieldsOf } from './definition.js'
 import { classifyChange, type DefinitionChange } from './edit.js'
-import { validateField } from './fields.js'
+import { isAnswered, validateField } from './fields.js'
 import type { FlowVersion } from './flow.js'
 import type { Instance } from './instance.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
@@ -90,9 +90,8 @@ export function rebindDraft(
     }
   }
   const newRequired = fields
-    .filter((field) => field.required === true)
+    .filter((field) => field.required === true && !isAnswered(field.control, values[field.key]))
     .map((field) => field.key)
-    .filter((key) => values[key] === undefined || values[key] === null || values[key] === '')
   const change = {
     instanceId: instance.instanceId,
     from: instance.definitionVersion,

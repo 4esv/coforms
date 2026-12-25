@@ -114,6 +114,38 @@ function check(
   }
 }
 
+/**
+ * Whether a value answers a required question (FM-4), as the page asks it: a box
+ * is ticked, a list has a choice and a table has a row with something in it.
+ * `false`, `[]`, a row of blanks and spaces are values that say nothing; 0 and
+ * "no" are answers. tools/required-answers.test.ts holds the page against it.
+ */
+export function isAnswered(control: ControlType, value: unknown): boolean {
+  if (isBlank(value)) return false
+  if (control === 'checkbox') return value === true
+  if (control !== 'repeating' || !Array.isArray(value)) {
+    return !Array.isArray(value) || value.length > 0
+  }
+  return value.some((row) =>
+    isRecord(row) ? Object.values(row).some((cell) => cell !== null && cell !== '') : !isBlank(row)
+  )
+}
+
+/**
+ * Whether a required question is still open on a step (FM-4). An open request can
+ * hold an unticked box or an empty table from before `isAnswered` was the rule.
+ * A person who cannot change it there could not repair it, so only a value that
+ * is not there at all stops them.
+ */
+export function lacksAnswer(control: ControlType, value: unknown, mayAnswer: boolean): boolean {
+  return mayAnswer
+    ? !isAnswered(control, value)
+    : value === undefined || value === null || value === ''
+}
+
+const isBlank = (value: unknown): boolean =>
+  value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+
 /** Whether the value is one of the field's options (FM-1). */
 function isOption(options: readonly string[] | undefined, value: unknown): boolean {
   return typeof value === 'string' && (options ?? []).includes(value)

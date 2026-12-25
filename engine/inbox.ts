@@ -5,7 +5,8 @@
 
 import { authorize, type Grant } from './authorize.js'
 import type { BoardInstance } from './board.js'
-import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
+import { lacksAnswer } from './fields.js'
 import { groupCompletionOf } from './group.js'
 import type { ActorId } from './operation.js'
 import { evaluateRules } from './rules.js'
@@ -132,16 +133,9 @@ function lacksAnswers(
     // A rule that gives no answer refuses the decision, so the person has to look.
     return true
   }
-  return Object.entries(fields).some(([key, field]) => {
-    if (!field.required || field.skipped || (editable !== undefined && !editable.includes(key))) {
-      return false
-    }
-    const value = values[key]
-    return (
-      value === undefined ||
-      value === null ||
-      value === '' ||
-      (Array.isArray(value) && value.length === 0)
-    )
+  return fieldsOf(step).some(({ key, control }) => {
+    const { required, skipped, locked } = fields[key]
+    if (!required || skipped || (editable !== undefined && !editable.includes(key))) return false
+    return lacksAnswer(control, values[key], !locked)
   })
 }

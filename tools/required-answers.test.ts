@@ -81,7 +81,7 @@ const VALUES: readonly (readonly [string, JsonValue, string | undefined])[] = [
   ['away', 'no', undefined],
 ]
 
-test.fails.each(VALUES.filter(([, , message]) => message !== undefined))(
+test.each(VALUES.filter(([, , message]) => message !== undefined))(
   '#316 FM-4 a required %s that holds %j is refused by name',
   (key, value, message) => {
     // A wrong value is one mistake, so it is named once.
@@ -89,7 +89,7 @@ test.fails.each(VALUES.filter(([, , message]) => message !== undefined))(
   }
 )
 
-test.fails('#316 A9 the page and the engine agree on what answers a required question', () => {
+test('#316 A9 the page and the engine agree on what answers a required question', () => {
   const plain = JSON.parse(JSON.stringify(definition)) as Parameters<typeof formState>[0]
   for (const [key, value, message] of VALUES) {
     const values = { ...COMPLETE, [key]: value }
@@ -117,7 +117,7 @@ test('#316 FM-4 an open request that was sent with such an answer still goes on:
   expect(act({}, 'reject').accepted).toBe(true)
 })
 
-test.fails('#316 FM-4 what the person of a step answers there is held to the same rule', () => {
+test('#316 FM-4 what the person of a step answers there is held to the same rule', () => {
   const act = (values: Readonly<Record<string, JsonValue>>) =>
     complete(
       at(1, COMPLETE),
@@ -131,7 +131,7 @@ test.fails('#316 FM-4 what the person of a step answers there is held to the sam
   expect(act({ checked: false }).errors).toEqual([{ path: 'checked', message: 'must be ticked' }])
 })
 
-test.fails('#316 VT-1 the inbox says that a decision needs the form exactly when the engine would refuse it', () => {
+test('#316 VT-1 the inbox says that a decision needs the form exactly when the engine would refuse it', () => {
   const offer = (values: Readonly<Record<string, JsonValue>>) =>
     inboxOffer(
       KIM,
