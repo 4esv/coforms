@@ -1931,6 +1931,7 @@ export interface PreparedDecision {
   readonly id: string
   readonly agent: AgentRef
   readonly forPerson: ActorId
+  readonly standsFor?: ActorId
   readonly part?: string
   readonly outcome: string
   readonly comment?: string

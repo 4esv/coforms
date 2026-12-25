@@ -9232,6 +9232,11 @@ components:
         forPerson:
           $ref: '#/components/schemas/ActorId'
           description: The person that the agent acts for. Only they can use it or set it aside.
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person who is away and in whose place `forPerson` would decide
+            (AS-8). Such a proposal is there while they stand in, and for them alone.
         part:
           type: string
         outcome:

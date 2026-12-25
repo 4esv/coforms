@@ -367,6 +367,7 @@ function withPrepared(
             values: isRecord(payload.values)
               ? (payload.values as Readonly<Record<string, JsonValue>>)
               : {},
+            standsFor: stringValue(result.operation.payload.standsFor),
           },
           { definition: published.definition, log }
         )
@@ -580,10 +581,9 @@ function preparationOperation(context: IntentContext, body: Record<string, unkno
   if (recorded === undefined || definition === undefined) {
     return { status: 400, error: `the log holds no instance ${payload.instanceId} (DX-1)` }
   }
-  const instance = refreshLive(
-    recorded,
-    context.resolver(recorded.starter, recorded.values ?? {}),
-    definition
+  const instance = actedOn(
+    context,
+    refreshLive(recorded, context.resolver(recorded.starter, recorded.values ?? {}), definition)
   )
   const at = context.now()
   const deps = { clock: () => at, ids: () => body.id as string }

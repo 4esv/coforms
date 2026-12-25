@@ -30,6 +30,8 @@ A step can go to one person: the manager of the requester, the person in a field
 - Pass it on. A stand-in who is away has a stand-in for their own tasks only.
 - Sign as the person. A signature is always of the person who signs (ADR 0020), so it is recorded as the stand-in's own.
 
+**An agent of the stand-in may prepare, and nothing more.** An agent has the rights of its person at that moment ([ADR 0035](0035-an-agent-acts-for-a-person.md)), so it can prepare for a task that its person has only as a stand-in. The event names all three: `actor` is the stand-in, `standsFor` the person, `via` the agent. The proposal is for a decision in that place, so it is gone when the right is, also when the stand-in gets the task in their own name later. The person who is away has it in the history and cannot use it, and their own agents get nothing new. No agent sets, changes or ends an absence.
+
 **Whoever decided keeps the read.** A stand-in who decided on a request can read it afterwards, as each person who decided can. The log says so, and not the period.
 
 **Days are days of the installation.** A person names days, and the server stores instants in the time zone of the installation. The last day belongs to the period. A period that begins today begins now, so that somebody can end one in the morning and name another person the same day. The first day of one that runs stays, because what was done on it was done under it. The longest period is a setting, 90 days by default, so that no absence becomes a silent transfer.

@@ -55,7 +55,11 @@ const BY_NAME = formOf({
   ],
   editable: ['verdict', 'mark'],
 })
-const GROUP = formOf({ targets: [{ user: OKAFOR }, { user: DANA }], completion: 'all' })
+const GROUP = formOf({
+  targets: [{ user: OKAFOR }, { user: DANA }],
+  completion: 'all',
+  fields: [{ key: 'summary', control: 'text' }],
+})
 
 const decides = (principal: ActorId): Grant => ({
   principal,
@@ -178,7 +182,7 @@ test('#318 AG-3 AS-8 no agent sets, changes or ends an absence, for whomever it 
   expect(at.log().filter((event) => event.type === type)).toHaveLength(1)
 })
 
-test.fails('#318 AG-4 AS-8 the agent of a stand-in prepares for the task of the person who is away, and the record names all three', () => {
+test('#318 AG-4 AS-8 the agent of a stand-in prepares for the task of the person who is away, and the record names all three', () => {
   const at = world(BY_NAME)
   expect(at.prepare(LIN, LINS, { values: { verdict: 'Fine' } })).toHaveProperty('operation')
   const prepared = at.last()
@@ -223,16 +227,16 @@ test('#318 AG-4 AS-8 the agent of a stand-in proposes only what the person who i
   expect(world(BY_NAME, { away: false }).prepare(LIN, LINS)).toMatchObject({ status: 403 })
 })
 
-test.fails('#318 AG-4 AS-8 I6 when the period ends, so does the use of what was prepared in it', () => {
+test('#318 AG-4 AS-8 I6 when the period ends, so does the use of what was prepared in it', () => {
   const at = world(BY_NAME)
   at.prepare(LIN, LINS)
   const { operationId } = at.last()
   expect(at.view(LIN)?.prepared).toHaveLength(1)
-  // The person who is away reads it too, because the task is theirs.
-  expect(at.view(OKAFOR)?.prepared).toHaveLength(1)
+  // It is for the stand-in. The person who is away has it in the history only.
+  expect(at.view(OKAFOR)?.prepared).toBeUndefined()
+  expect(at.reads(OKAFOR).map(({ type }) => type)).toContain('task.prepared@1')
   at.now = NOON + 20 * DAY
   expect(at.view(LIN)).toBeUndefined()
-  expect(at.view(OKAFOR)?.prepared).toBeUndefined()
   expect(at.prepare(LIN, LINS)).toMatchObject({ status: 403 })
   const dismissed = at.act(LIN, 'task.prepared-dismissed@1', { prepared: operationId })
   expect(dismissed).toMatchObject({ status: 409 })
@@ -245,7 +249,7 @@ test.fails('#318 AG-4 AS-8 I6 when the period ends, so does the use of what was 
   )
 })
 
-test.fails('#318 AG-4 AS-7 AS-8 in a group the proposal is for the decision of the person who is away', () => {
+test('#318 AG-4 AS-7 AS-8 in a group the proposal is for the decision of the person who is away', () => {
   const at = world(GROUP)
   expect(at.prepare(LIN, LINS)).toHaveProperty('operation')
   const { operationId } = at.last()
@@ -261,9 +265,11 @@ test.fails('#318 AG-4 AS-7 AS-8 in a group the proposal is for the decision of t
   const other = world(GROUP)
   other.prepare(LIN, LINS)
   other.prepare(OKAFOR, OKAFORS)
-  expect(other.view(DANA)?.prepared).toHaveLength(2)
+  expect(other.view(DANA)?.prepared).toMatchObject([{ forPerson: OKAFOR }])
+  expect(other.view(LIN)?.prepared).toHaveLength(2)
   expect(other.act(OKAFOR, 'step.decided@1', { outcome: 'approve' })).toHaveProperty('operation')
   expect(other.view(DANA)?.prepared).toBeUndefined()
+  expect(other.view(LIN)).toBeUndefined()
   // And what the agent of Okafor prepared is out of the way when Lin decides for them.
   const third = world(GROUP)
   third.prepare(OKAFOR, OKAFORS)
@@ -271,7 +277,7 @@ test.fails('#318 AG-4 AS-7 AS-8 in a group the proposal is for the decision of t
   expect(third.view(DANA)?.prepared).toBeUndefined()
 })
 
-test.fails('#318 AG-1 AS-8 an agent of the person who is away gets nothing new', () => {
+test('#318 AG-1 AS-8 an agent of the person who is away gets nothing new', () => {
   const [before, during] = [world(BY_NAME, { away: false }), world(BY_NAME)]
   for (const at of [before, during]) {
     // Something of Lin, which Okafor has nothing to do with.

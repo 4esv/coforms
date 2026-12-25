@@ -23,6 +23,10 @@
       "description": "The person that the agent acts for, and the only one who can use it (ID-4).",
       "type": "string"
     },
+    "standsFor": {
+      "description": "The person who was away and in whose place the person of the agent would decide (AS-8, ADR 0038). The proposal counts while they stand in.",
+      "type": "string"
+    },
     "outcome": {
       "description": "The outcome that the agent proposes (WF-2).",
       "type": "string"

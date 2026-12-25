@@ -15,6 +15,10 @@
       "description": "The step that it was prepared for (WF-1).",
       "type": "string"
     },
+    "standsFor": {
+      "description": "The person for whose decision it was, when the person stood in for them (AS-8).",
+      "type": "string"
+    },
     "prepared": {
       "description": "The id of the operation that prepared it (I1).",
       "type": "string"

@@ -158,6 +158,7 @@ function rightsOf(
     takes: (step) =>
       may &&
       ((instance.holder === actor && instance.currentStep === step) ||
+        (standsOn !== undefined && standsOn === step) ||
         instance.assignees.some((entry) => entry.step === step && entry.members.includes(actor))),
   }
 }
