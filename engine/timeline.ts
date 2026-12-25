@@ -19,7 +19,7 @@ import {
   readAbout,
 } from './comments.js'
 import type { ActorId, Event, Log } from './operation.js'
-import type { PreparedUse } from './prepare.js'
+import { isPreparation, type PreparedUse } from './prepare.js'
 import { STEP_SENT_BACK } from './sendBack.js'
 import { type AlreadySentEffect, EVENT_UNDONE, readAlreadySent, undoneSeqs } from './undo.js'
 
@@ -254,7 +254,10 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
     type: event.type,
     ...(flow === undefined ? {} : { flow }),
     ...(step === undefined ? {} : { step }),
-    ...(event.type === CONNECTOR_CALLED || outcome === undefined ? {} : { outcome }),
+    // What an agent proposes is no outcome, whoever words the entry (AG-4).
+    ...(event.type === CONNECTOR_CALLED || isPreparation(event.type) || outcome === undefined
+      ? {}
+      : { outcome }),
     ...(result === undefined ? {} : { result }),
     ...(comment === undefined ? {} : { comment }),
     ...(isRestricted(event) ? { audience: 'deciders' as const } : {}),

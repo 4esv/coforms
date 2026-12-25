@@ -173,6 +173,8 @@ const TIMELINE_TYPES: Readonly<Record<string, string>> = {
   'step.taken-over@1': 'took over',
   'task.released@1': 'gave it back',
   'task.reassigned@1': 'gave it to someone else',
+  'task.prepared@1': 'prepared a decision',
+  'task.prepared-dismissed@1': 'set aside a prepared decision',
   'timer.fired@1': 'sent a reminder',
   'instance.withdrawn@1': 'withdrew it',
   'instance.cancelled@1': 'cancelled it',

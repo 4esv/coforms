@@ -346,6 +346,12 @@ test('#315 AG-4 its words are no note of a decision', () => {
   expect(view(prepared)?.notes).toEqual(view(waiting)?.notes)
 })
 
+test('#315 AG-4 I16 its outcome is no outcome of a history entry, for whoever words it', () => {
+  const entry = timeline(prepared.log).at(-1)
+  expect(entry).toMatchObject({ type: 'task.prepared@1', actor: LEE, via: 'agent-1' })
+  expect(entry).not.toHaveProperty('outcome')
+})
+
 test('#315 AG-4 the person must be able to take the task and to choose the outcome', () => {
   const agent = {}
   const tries = (over: object, state = waiting, as = LEE) =>
