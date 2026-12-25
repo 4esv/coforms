@@ -30,12 +30,24 @@ const open = (): Campus => {
 
 /** Three of the four of the committee must agree, and one of them has. */
 const DISCLOSURE = /Conflict disclosure.*Committee/
+/** Who of them has voted depends on the day, because the history of the demo ends today. */
+const COMMITTEE = ['Helen Marchetti', 'William Achterberg', 'Vivian Osborne', 'Joel Abernathy']
+
+async function waitsFor(page: Page, origin: string): Promise<boolean> {
+  const answer = await page.request.get(`${origin}/api/v1/inbox`)
+  expect(answer.ok(), await answer.text()).toBe(true)
+  const tasks = (await answer.json()) as { flowSlug: string; step: string }[]
+  return tasks.some(
+    (one) => one.flowSlug === 'conflict-disclosure' && one.step === 'committee_decision'
+  )
+}
 
 test('S17 AS-7 A4 a committee decides at the same moment, and the late vote is told so', async () => {
   await open().journey('C', async ({ origin, enter, act }) => {
-    const members = await Promise.all(
-      ['Helen Marchetti', 'Vivian Osborne', 'Joel Abernathy'].map((name) => enter(name))
-    )
+    const committee = await Promise.all(COMMITTEE.map((name) => enter(name)))
+    const waiting = await Promise.all(committee.map(({ page }) => waitsFor(page, origin)))
+    const members = committee.filter((_, index) => waiting[index])
+    expect(members, 'one of the four has voted').toHaveLength(3)
     const seats = members.map((member) => ({
       member,
       inbox: inboxScreen(member.page, origin),
