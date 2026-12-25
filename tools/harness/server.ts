@@ -384,6 +384,8 @@ export function startApi(state: State = emptyState, options: ApiOptions = {}): A
               grants:
                 options.grants ??
                 grantsApplying(current.log, actor, options.bootstrap, options.membership),
+              grantsOf: (person) =>
+                grantsApplying(current.log, person, options.bootstrap, options.membership),
               resolver:
                 options.resolve === undefined ? directory : () => options.resolve as TargetResolver,
               now: () => at,

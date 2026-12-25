@@ -6,12 +6,14 @@
 // starter and the owner of the form may ask, once in a while for each step, so
 // that the button is no way to flood somebody's mail.
 
+import type { Absence } from './absence.js'
 import { authorize, type Grant } from './authorize.js'
 import { currentRound, pendingOf } from './group.js'
 import type { ProjectedInstance } from './instances.js'
 import type { ActorId, Log, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
 import { REMINDER_EMAIL } from './reminders.js'
+import { copiedToStandIns, waitsByName } from './standing.js'
 import { EMAIL_CONNECTOR } from './submission.js'
 
 /** The event type of a reminder that a person sent. */
@@ -29,7 +31,13 @@ export function remind(
   instance: ProjectedInstance,
   actor: ActorId,
   comment: string | undefined,
-  context: { readonly grants: readonly Grant[]; readonly log: Log; readonly now: number },
+  context: {
+    readonly grants: readonly Grant[]
+    readonly log: Log
+    readonly now: number
+    /** The absences that run now, so that a stand-in is reminded too (AS-8). */
+    readonly away?: readonly Absence[]
+  },
   deps: OperationDeps
 ): RemindResult {
   const flow = `flow:${instance.flow}`
@@ -68,11 +76,19 @@ export function remind(
     operation: createOutboxOperation(
       TASK_REMINDED,
       { instanceId: instance.instanceId, step, people, ...words },
-      people.map((to) => ({
-        operation: REMINDER_EMAIL,
-        target: EMAIL_CONNECTOR,
-        payload: { to, step, actor, ...words },
-      })),
+      copiedToStandIns(
+        people.map((to) => ({
+          operation: REMINDER_EMAIL,
+          target: EMAIL_CONNECTOR,
+          payload: { to, step, actor, ...words },
+        })),
+        (person) => waitsByName(instance, person),
+        {
+          away: context.away ?? [],
+          flow: instance.flow,
+          ...(instance.starter === undefined ? {} : { starter: instance.starter }),
+        }
+      ),
       deps,
       actor
     ),

@@ -30,6 +30,7 @@ import {
   type Operation,
   type OperationDeps,
 } from './operation.js'
+import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import type { Membership } from './resolve.js'
 import { TASK_RELEASED } from './undo.js'
 
@@ -56,6 +57,8 @@ export type DeprovisionOptions = {
   readonly contextOf?: (instance: Instance) => CompletionContext | undefined
   /** The agents of the principal that have not ended: they end with them (AG-5). */
   readonly agents?: readonly Agent[]
+  /** The messages to the people for whom the principal stands in (AS-8). */
+  readonly notify?: readonly OutboxEntry[]
 }
 
 /**
@@ -196,7 +199,12 @@ export function deprovision(
       )
     )
   }
-  const operation = createOperation(USER_DEPROVISIONED, { principal, released }, deps, actor)
+  const notify = options.notify ?? []
+  const change = { principal, released }
+  const operation =
+    notify.length === 0
+      ? createOperation(USER_DEPROVISIONED, change, deps, actor)
+      : createOutboxOperation(USER_DEPROVISIONED, change, notify, deps, actor)
   const endings = (options.agents ?? []).map((agent) =>
     endAgent(agent, actor, deps, deprovisionReason(principal))
   )

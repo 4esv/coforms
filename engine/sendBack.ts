@@ -16,6 +16,7 @@
 // deterministic (I6): it reads no clock, no random source and no I/O of its
 // own, and the injected operation sources come in as arguments.
 
+import type { Absence } from './absence.js'
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import type { FlowDefinition } from './definition.js'
@@ -26,11 +27,13 @@ import {
   enterRound,
   groupCompletionOf,
   hasDecided,
+  stoodInRound,
 } from './group.js'
 import { type Instance, recordAssignees } from './instance.js'
 import type { ActorId, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { route, type TargetResolver } from './routing.js'
+import { standingOf, stuckAlert, withStandIns, withStoodIn } from './standing.js'
 import { EMAIL_CONNECTOR } from './submission.js'
 import { SEND_BACK_OUTCOME } from './transitions.js'
 
@@ -70,6 +73,8 @@ export type SendBackContext = {
   readonly resolve?: TargetResolver
   /** The flow owner that an unroutable target step alerts (I10); absent is the actor. */
   readonly owner?: ActorId
+  /** The absences that run now (AS-8). */
+  readonly away?: readonly Absence[]
 }
 
 /**
@@ -153,8 +158,11 @@ export function sendBack(
       refusal: 'comment',
     }
   }
-  if (round !== undefined && (!round.deciders.includes(actor) || hasDecided(round, actor))) {
-    const why = hasDecided(round, actor) ? 'has already decided' : 'is not an assignee'
+  const own = round === undefined ? instance.holder === actor : round.deciders.includes(actor)
+  const standing = own ? undefined : standingOf(instance, actor)
+  const decided = round !== undefined && (hasDecided(round, actor) || stoodInRound(round, actor))
+  if (round !== undefined && (decided || (!own && standing === undefined))) {
+    const why = decided ? 'has already decided' : 'is not an assignee'
     return {
       accepted: false,
       instance,
@@ -162,7 +170,7 @@ export function sendBack(
       refusal: 'holder',
     }
   }
-  if (round === undefined && instance.holder !== actor) {
+  if (round === undefined && instance.holder !== (standing?.person ?? actor)) {
     return {
       accepted: false,
       instance,
@@ -171,18 +179,30 @@ export function sendBack(
     }
   }
   const resource = stepResource(context.flow, step)
-  if (
-    context.grants !== undefined &&
-    !authorize(context.grants, 'step.outcome:send_back', resource)
-  ) {
+  const mayChoose =
+    standing === undefined
+      ? context.grants === undefined ||
+        authorize(context.grants, 'step.outcome:send_back', resource)
+      : standing.outcomes.includes(SEND_BACK_OUTCOME)
+  if (!mayChoose) {
     return {
       accepted: false,
       instance,
-      reason: `step ${step}: ${actor} lacks step.outcome:send_back (AC-4)`,
+      reason: `step ${step}: ${standing?.person ?? actor} lacks step.outcome:send_back (AC-4)`,
       refusal: 'outcome',
     }
   }
-  const moved = moveBack(instance, step, actor, SEND_BACK_OUTCOME, toStep, comment, context, deps)
+  const moved = moveBack(
+    instance,
+    step,
+    actor,
+    SEND_BACK_OUTCOME,
+    toStep,
+    comment,
+    context,
+    deps,
+    standing?.person
+  )
   return { accepted: true, ...moved }
 }
 
@@ -200,7 +220,9 @@ export function moveBack(
   toStep: string,
   comment: string,
   context: SendBackContext,
-  deps: OperationDeps
+  deps: OperationDeps,
+  /** The person that the actor stood in for (AS-8). */
+  standsFor?: ActorId
 ): {
   readonly instance: Instance
   readonly operation: Operation
@@ -222,8 +244,15 @@ export function moveBack(
       : route(target, context.resolve, context.owner ?? actor)
   const entered = routed?.assignees
   const at = deps.clock()
+  const person = standsFor === undefined ? {} : { standsFor }
+  const { standing: _, ...left } = instance
   const moved: Instance = {
-    ...closeRound(instance, step, { actor, outcome, comment, at }),
+    ...withStoodIn(
+      closeRound(left, step, { actor, ...person, outcome, comment, at }),
+      actor,
+      step,
+      standsFor
+    ),
     currentStep: toStep,
     holder: undefined,
     queue: routed?.queue,
@@ -239,11 +268,12 @@ export function moveBack(
     to: toStep,
     ...(outcome === SEND_BACK_OUTCOME ? {} : { outcome }),
     comment,
+    ...person,
     revision,
     ...(entered === undefined ? {} : { assignees: entered }),
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
-  const outbox = note(instance, actor, step, toStep, comment)
+  const outbox = note(instance, actor, step, toStep, comment, standsFor)
   // Every decider of a group step reads the note (AS-7, SE-2).
   const notes =
     groupCompletionOf(target) === undefined
@@ -252,7 +282,23 @@ export function moveBack(
           ...outbox,
           payload: { ...outbox.payload, to },
         }))
-  const entries = routed?.alert === undefined ? notes : [...notes, routed.alert]
+  // A draft is the starter's alone, so nobody stands in for it (ADR 0014).
+  const on =
+    draftAgain || target === undefined || entered === undefined
+      ? undefined
+      : {
+          away: context.away ?? [],
+          flow: context.flow,
+          ...(instance.starter === undefined ? {} : { starter: instance.starter }),
+        }
+  const everyone = groupCompletionOf(target) !== undefined
+  const stuck =
+    target === undefined ? undefined : stuckAlert(target, entered ?? [], context.owner ?? actor, on)
+  const entries = [
+    ...withStandIns(notes, entered ?? [], everyone, on),
+    ...(routed?.alert === undefined ? [] : [routed.alert]),
+    ...(stuck === undefined ? [] : [stuck]),
+  ]
   const operation = createOutboxOperation(STEP_SENT_BACK, change, entries, deps, actor)
   return { instance: sentBack, operation, outbox }
 }
@@ -283,9 +329,11 @@ function note(
   actor: ActorId,
   from: string,
   toStep: string,
-  comment: string
+  comment: string,
+  standsFor: ActorId | undefined
 ): OutboxEntry {
   const to = instance.assignees.find((assignee) => assignee.step === toStep)?.members[0]
-  const payload = { to, step: toStep, from, actor, comment }
+  const person = standsFor === undefined ? {} : { actorFor: standsFor }
+  const payload = { to, step: toStep, from, actor, ...person, comment }
   return { operation: SENT_BACK_NOTIFICATION, target: EMAIL_CONNECTOR, payload }
 }

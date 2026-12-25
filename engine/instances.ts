@@ -60,6 +60,7 @@ import { type TargetResolver, UNROUTABLE_QUEUE } from './routing.js'
 import { evaluateRules } from './rules.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK } from './sendBack.js'
 import { type SignatureView, signatureKeys, signatureViews, withSignatures } from './signature.js'
+import { actsFor, standingOf, standsForOf, withStoodIn } from './standing.js'
 import {
   mayRead,
   type Note,
@@ -261,6 +262,12 @@ export type InstanceView = {
    */
   readonly canDecide: boolean
   /**
+   * The person that the actor may act for on the open task now, while they are
+   * away (AS-8). `allowedOutcomes` are then the outcomes of that person. Absent
+   * when the actor acts for themselves, or not at all.
+   */
+  readonly standsFor?: ActorId
+  /**
    * The one action the actor may undo now, with the end of its undo period
    * (S16, WF-5, #269); absent when there is none. The page offers Undo on it
    * until that time; the engine still decides the write (A9).
@@ -301,6 +308,8 @@ export type Ending = {
   readonly step: string
   readonly outcome: string
   readonly by?: ActorId
+  /** The person that they stood in for (AS-8). */
+  readonly standsFor?: ActorId
   readonly at: number
   readonly comment?: string
 }
@@ -463,6 +472,7 @@ function viewForStep(
   const formStep =
     own.find((step) => step === asked) ?? (orOwn && asked !== undefined ? own.at(-1) : undefined)
   const currentStep = stepOf(context.definition, current.currentStep)
+  const standing = actsFor(current, actor)
   let visible: readonly string[] = []
   let editable: readonly string[] = []
   let required: readonly string[] = []
@@ -474,13 +484,15 @@ function viewForStep(
     // To read is not to decide: a question of the step that nobody answered yet
     // is null here, so a draft without answers opens. A decision stays strict.
     const open = Object.fromEntries(fieldKeys(formStep).map((key) => [key, null]))
-    const state = evaluateRules(formStep, { ...open, ...current.values }, actor)
+    // A stand-in works on the open step as the person who is away does (AS-8).
+    const as = formStep === currentStep ? (standing?.person ?? actor) : actor
+    const state = evaluateRules(formStep, { ...open, ...current.values }, as)
     visible = fieldKeys(formStep).filter(
       (key) => state.fields[key].visible && !state.fields[key].skipped
     )
     // The form of an earlier step takes nothing while another one is open.
     if (formStep === asked) {
-      editable = editableKeys(actor, current, formStep).filter((key) => !state.fields[key].locked)
+      editable = editableKeys(as, current, formStep).filter((key) => !state.fields[key].locked)
       required = fieldKeys(formStep).filter((key) => state.fields[key].required)
     }
     collapsed = (formStep.sections ?? [])
@@ -502,8 +514,10 @@ function viewForStep(
   if (asked !== undefined) {
     outcomes = asked.outcomes ?? []
     const resource = `flow:${context.flow}/step:${asked.key}`
-    allowedOutcomes = outcomes.filter((outcome) =>
-      authorize(context.grants, `step.outcome:${outcome}`, resource)
+    const chosen = asked === currentStep ? standing?.outcomes : undefined
+    allowedOutcomes = outcomes.filter(
+      (outcome) =>
+        chosen?.includes(outcome) ?? authorize(context.grants, `step.outcome:${outcome}`, resource)
     )
   }
   // Whatever a value holds at the key of a signature field, it is no signature.
@@ -539,7 +553,8 @@ function viewForStep(
       actor,
       instanceNotes(context.log, current.instanceId),
       context,
-      current.starter
+      current.starter,
+      standsOn(actor, current)
     ),
     ...(current.withdrawal === undefined ? {} : { withdrawal: current.withdrawal }),
     ...(current.closeReason === undefined ? {} : { closeReason: current.closeReason }),
@@ -557,6 +572,7 @@ function viewForStep(
     canRelease: canRelease(actor, current, context),
     canReassign: open(current) && isFlowOwner(context),
     canDecide: canDecide(actor, current),
+    ...(standing === undefined ? {} : { standsFor: standing.person }),
     ...undoableView(actor, current, context),
     ...reboundView(current, context.log),
     ...(prepared.length === 0 ? {} : { prepared }),
@@ -571,12 +587,14 @@ function endedView(instance: ProjectedInstance, log: Log): { readonly ended?: En
   const event = standingEvents(own).findLast((one) => one.type === STEP_COMPLETED)
   if (event === undefined) return {}
   const comment = optionalString(event.payload.comment)
+  const standsFor = standsForOf(event)
   return {
     ended: {
       result,
       step: stringField(event.payload, 'step'),
       outcome: stringField(event.payload, 'outcome'),
       ...(event.actor === undefined ? {} : { by: event.actor }),
+      ...(standsFor === undefined ? {} : { standsFor }),
       at: event.at,
       ...(comment === undefined ? {} : { comment }),
     },
@@ -592,7 +610,13 @@ function canRelease(actor: ActorId, instance: ProjectedInstance, context: Status
 /** Whether the current group step waits for the actor's decision (AS-7). */
 function canDecide(actor: ActorId, instance: ProjectedInstance): boolean {
   const round = currentRound(instance)
-  return round !== undefined && open(instance) && pendingOf(round).includes(actor)
+  if (round === undefined || !open(instance)) return false
+  return pendingOf(round).includes(actor) || standingOf(instance, actor) !== undefined
+}
+
+/** The open step that an actor has in the place of another person (AS-8). */
+function standsOn(actor: ActorId, instance: ProjectedInstance): string | undefined {
+  return standingOf(instance, actor) === undefined ? undefined : instance.currentStep
 }
 
 /**
@@ -614,7 +638,8 @@ function readableTracker(
     actor,
     instanceNotes(context.log, instance.instanceId),
     context,
-    starter
+    starter,
+    standsOn(actor, instance)
   )
   const known = Object.fromEntries(
     Object.entries(instance.values ?? {}).filter(([key]) => reads(key))
@@ -630,7 +655,8 @@ function readableTracker(
       const { comment, ...rest } = decision
       if (comment === undefined) return decision
       const note = { step: step.key, actor: decision.actor, comment }
-      return visibleNotes(actor, [note], context, starter).length > 0 ? decision : rest
+      const read = visibleNotes(actor, [note], context, starter, standsOn(actor, instance))
+      return read.length > 0 ? decision : rest
     })
     return { ...step, decisions }
   })
@@ -849,9 +875,10 @@ function fold(
       // On a group step the actor's decision closed it, unless the directory
       // did because the set of deciders changed (AS-7, ADR 0017).
       const last = event.payload.decision === false ? undefined : decisionOf(event)
+      const step = stringField(event.payload, 'step')
       const moved: ProjectedInstance = advanced({
         ...withSignatures(
-          closeRound(instance, stringField(event.payload, 'step'), last),
+          withStoodIn(closeRound(instance, step, last), event.actor, step, event.payload.standsFor),
           event.payload.signatures
         ),
         ...(captured === undefined ? {} : { values: { ...instance.values, ...captured } }),
@@ -871,7 +898,8 @@ function fold(
       const step = instance.currentStep
       const decision = decisionOf(event)
       if (round === undefined || step === undefined || decision === undefined) return instance
-      return advanced(withRound(instance, step, withDecision(round, decision)))
+      const decided = withStoodIn(instance, event.actor, step, event.payload.standsFor)
+      return advanced(withRound(decided, step, withDecision(round, decision)))
     }
     case DECIDER_REMOVED: {
       const round = currentRound(instance)
@@ -1000,10 +1028,15 @@ function sentBack(
   const entered = optionalAssignees(event.payload.assignees)
   const from = optionalString(event.payload.from) ?? ''
   const moved: ProjectedInstance = advanced({
-    ...closeRound(
-      instance,
+    ...withStoodIn(
+      closeRound(
+        instance,
+        from,
+        decisionOf(event, optionalString(event.payload.outcome) ?? SEND_BACK_OUTCOME)
+      ),
+      event.actor,
       from,
-      decisionOf(event, optionalString(event.payload.outcome) ?? SEND_BACK_OUTCOME)
+      event.payload.standsFor
     ),
     currentStep: to,
     holder: undefined,
@@ -1023,8 +1056,10 @@ function decisionOf(
 ): Decision | undefined {
   if (event.actor === undefined || outcome === undefined) return undefined
   const comment = optionalString(event.payload.comment)
+  const standsFor = standsForOf(event)
   return {
     actor: event.actor,
+    ...(standsFor === undefined ? {} : { standsFor }),
     outcome,
     ...(comment === undefined ? {} : { comment }),
     at: event.at,

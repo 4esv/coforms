@@ -11,6 +11,8 @@
 // read are named so the server can run them, and every other call is captured
 // as what would have been sent.
 
+import type { Absence } from './absence.js'
+import { taskEmails } from './action.js'
 import type { ConditionData } from './condition.js'
 import { callEntries } from './connector.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
@@ -21,7 +23,7 @@ import type { OutboxEntry } from './outbox.js'
 import { type ScheduledTimer, timerEntriesFor, timersOfStep } from './reminders.js'
 import { resolveAssignees, type TargetResolver } from './routing.js'
 import { type Sources, sourcedDefaults, withSources } from './sources.js'
-import { assignmentEmails } from './submission.js'
+import { type AwayOn, awayOnStep, withStandIns } from './standing.js'
 import { type OutcomeRoute, outcomeRoutes, type SkippedStep, walk } from './workflow.js'
 
 /** What a dry run needs (DR-1): the definition, the data, who runs it, the directory and the clock. */
@@ -37,8 +39,14 @@ export type DryRunOptions = {
   readonly advanceMs?: number
   /** The instance id the timers are keyed by (I3); the default names the dry run. */
   readonly instanceId?: string
+  /** The owner of the form, who hears of a step on which nobody can act (I10); absent is the actor. */
+  readonly owner?: ActorId
   /** What the reads of the request form answered (FM-6). */
   readonly sources?: Sources
+  /** The slug of the form, which an absence may name (AS-8). */
+  readonly flow?: string
+  /** The absences on the log. The simulated clock says which of them run (DR-4, AS-8). */
+  readonly awayAt?: (at: number) => readonly Absence[]
   /** Whether a call name names a `read` operation. Absent, every call is a write (I7). */
   readonly isRead?: (operation: string) => boolean
 }
@@ -80,6 +88,18 @@ export type DryRunResult = {
   readonly completions?: readonly DryRunCompletion[]
   /** Where each outcome of each active step leads (WF-2, ADR 0018); absent when no step lists one. */
   readonly outcomes?: readonly OutcomeRoute[]
+  /** The people of the steps who are away at the simulated time, with who stands in (AS-8); absent when nobody is. */
+  readonly away?: readonly DryRunAway[]
+}
+
+/** One person whom a step waits for by name and who is away (AS-8). */
+export type DryRunAway = {
+  readonly step: string
+  readonly person: ActorId
+  readonly standIn: ActorId
+  readonly until: number
+  /** False when the stand-in may not act on this request: they started it or decide on it themselves. */
+  readonly acts: boolean
 }
 
 /** The policy of one group step in a dry run, and who must decide (AS-7, I7). */
@@ -144,7 +164,16 @@ export function dryRun(options: DryRunOptions): DryRunResult {
   const next = active[1]
   const nextAssignees =
     next === undefined ? [] : assignees.filter((entry) => entry.step === next.key)
-  const intents: OutboxEntry[] = next === undefined ? [] : [...assignmentEmails(nextAssignees)]
+  const awayAt = options.awayAt ?? (() => [])
+  const on = (at: number): AwayOn => ({
+    away: awayAt(at),
+    flow: options.flow ?? '',
+    starter: options.actor,
+  })
+  const intents: OutboxEntry[] =
+    next === undefined
+      ? []
+      : [...taskEmails(next, nextAssignees, options.owner ?? options.actor, on(options.now))]
   const timers: DryRunTimer[] = []
   if (next !== undefined) {
     const to = nextAssignees.flatMap((entry) => entry.members)[0]
@@ -160,13 +189,15 @@ export function dryRun(options: DryRunOptions): DryRunResult {
       const round = rounds.find((entry) => entry.step === next.key)?.round
       if (fired) {
         // A live timer writes to each person the group step waits for (AS-7).
-        intents.push(
-          ...(round === undefined ? [timer.entry] : timerEntriesFor(timer.entry, pendingOf(round)))
-        )
+        const entries =
+          round === undefined ? [timer.entry] : timerEntriesFor(timer.entry, pendingOf(round))
+        intents.push(...withStandIns(entries, nextAssignees, round !== undefined, on(timer.fireAt)))
       }
     }
   }
   const calls = callsOf(active, data, assignees, options.actor)
+  const later = on(options.now + (options.advanceMs ?? 0))
+  const away = active.slice(1).flatMap((step) => awayOnStep(step, assignees, later))
   return {
     reads: calls.filter((call) => isRead(call.operation)),
     writes: calls.filter((call) => !isRead(call.operation)),
@@ -176,6 +207,7 @@ export function dryRun(options: DryRunOptions): DryRunResult {
     intents,
     timers,
     ...(outcomes.length === 0 ? {} : { outcomes }),
+    ...(away.length === 0 ? {} : { away }),
     ...(rounds.length === 0
       ? {}
       : {

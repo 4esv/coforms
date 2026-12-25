@@ -4,6 +4,7 @@
 // than the read of the submission. The log itself is never touched (I4). The
 // functions are pure and deterministic (I6).
 
+import { ABSENCE_CHANGE_TYPE, managesAbsences } from './absence.js'
 import { authorize, type Grant } from './authorize.js'
 import {
   COMMENT_ADDED,
@@ -18,6 +19,7 @@ import { publishedByHash } from './flow.js'
 import { instanceOf, type ProjectedInstance } from './instances.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { isPreparation } from './prepare.js'
+import { standingOf } from './standing.js'
 import { mayRead, readsNoteOf, type StatusContext } from './status.js'
 import { DRAFT_EDITED, INSTANCE_STARTED } from './submission.js'
 import { fieldReader, readsWholeFlow } from './visibility.js'
@@ -65,6 +67,8 @@ const NOTHING: Rights = {
  *   what it says (AG-4).
  * - The comment of a decision or a send back stays for the readers of the note
  *   (VT-3).
+ * - The note and the reason of an absence stay for the two people and for the
+ *   administrators (AS-8).
  * - The side effects hold values and comments, so only a reader of the whole
  *   flow gets them.
  *
@@ -104,6 +108,7 @@ export function readerOfEvents(
   }
   return (event) => {
     const { instanceId } = event.payload
+    if (event.type === ABSENCE_CHANGE_TYPE) return shownAbsence(event, actor, grants)
     if (typeof instanceId !== 'string') return event
     const rights = rightsOn(instanceId)
     if (isPreparation(event.type)) return shownPreparation(event, actor, rights, audits)
@@ -111,6 +116,16 @@ export function readerOfEvents(
     const payload = shownPayload(event, rights)
     return payload === event.payload ? event : { ...event, payload }
   }
+}
+
+/**
+ * What a person wrote about an absence, to the stand-in or to the
+ * administrators, stays with the two people and with the administrators (AS-8).
+ */
+function shownAbsence(event: Event, actor: ActorId, grants: readonly Grant[]): Event {
+  const { person, standIn } = event.payload
+  if (person === actor || standIn === actor || managesAbsences(grants)) return event
+  return { ...event, payload: without(event.payload, ['note', 'reason']) }
 }
 
 function rightsOf(
@@ -129,13 +144,14 @@ function rightsOf(
   const instance = refresh(recorded)
   const context: StatusContext = { flow: instance.flow, definition, log, grants }
   const may = mayRead(actor, instance, context)
+  const standsOn = standingOf(instance, actor) === undefined ? undefined : instance.currentStep
   return {
     may,
     whole: may && readsWholeFlow(context),
     starts: actor === instance.starter,
     decides: decides(actor, instance, context),
     field: fieldReader(actor, instance, context),
-    note: (event) => may && readsNoteOf(actor, event, context, instance.starter),
+    note: (event) => may && readsNoteOf(actor, event, context, instance.starter, standsOn),
     comments: new Set(
       (may ? readableOf(actor, commentsOf(log, id), instance, context) : []).map(({ id }) => id)
     ),

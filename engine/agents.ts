@@ -78,6 +78,7 @@ export const AGENT_INTENTS: Readonly<Record<string, Need>> = {
   'config.grant.changed@1': 'person',
   'config.team.changed@1': 'person',
   'config.connector.changed@1': 'person',
+  'config.absence.changed@1': 'person',
   'file.redacted@1': 'person',
   'comment.corrected@1': 'person',
 }

@@ -147,14 +147,16 @@ export function signMarks(
   marks: Values,
   signer: ActorId | undefined,
   at: number,
-  outcome?: string
+  outcome?: string,
+  /** Whose view of the step the signer has, when they stand in for somebody (AS-8). */
+  seenAs: ActorId | undefined = signer
 ): Readonly<Record<string, Signature>> {
   const keys = Object.keys(marks)
   if (keys.length === 0) return {}
   if (signer === undefined || signer === '') {
     throw new Error('signature: only a signed-in person can sign (FM-8, ID-2)')
   }
-  const seen = visibleFields(instance, step, signer)
+  const seen = visibleFields(instance, step, seenAs ?? signer)
   const covers = Object.fromEntries(
     seen
       .filter((field) => !keys.includes(field.key))

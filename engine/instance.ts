@@ -10,6 +10,7 @@ import { type FlowDefinition, type JsonValue, serialize, type Target } from './d
 import type { GroupRound } from './group.js'
 import type { ActorId } from './operation.js'
 import type { Signature } from './signature.js'
+import type { Standing } from './standing.js'
 
 /**
  * One resolved assignee of a step, with the membership snapshot that the
@@ -182,6 +183,14 @@ export type Instance = {
    * tracker can show that no person holds the task.
    */
   readonly queue?: string
+  /**
+   * Who may act on the open step for a person who is away (AS-8, ADR 0038). It
+   * depends on the clock, so a read or a write attaches it (`withStanding`) and
+   * no projection holds it.
+   */
+  readonly standing?: readonly Standing[]
+  /** The steps that somebody decided for a person who was away (AS-8, I4): they stay readers of them. */
+  readonly stoodIn?: readonly { readonly standIn: ActorId; readonly step: string }[]
   /**
    * The log position that this view of the instance was read at (S09, I5). The
    * engine reads it from the log length (`version` in concurrency.ts), and an

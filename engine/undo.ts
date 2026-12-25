@@ -23,6 +23,7 @@ import { currentRound, hasDecided } from './group.js'
 import type { ConnectorCall, Instance } from './instance.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry, outboxOfEvent } from './outbox.js'
+import { standsForOf } from './standing.js'
 
 /** The versioned event type of an undo (S16, WF-5, D6). */
 export const EVENT_UNDONE = 'event.undone@1'
@@ -310,7 +311,8 @@ export function undoableAction(
 function isOpenDecision(event: Event, instance: Instance, standing: readonly Event[]): boolean {
   const round = currentRound(instance)
   if (event.type !== DECIDED || round === undefined || event.actor === undefined) return false
-  if (event.payload.step !== instance.currentStep || !hasDecided(round, event.actor)) return false
+  const decider = standsForOf(event) ?? event.actor
+  if (event.payload.step !== instance.currentStep || !hasDecided(round, decider)) return false
   const own = standing.filter((other) => other.type === DECIDED && other.actor === event.actor)
   return own[own.length - 1]?.seq === event.seq
 }

@@ -21,6 +21,7 @@ import {
 import type { ActorId, Event, Log } from './operation.js'
 import { isPreparation, type PreparedUse } from './prepare.js'
 import { STEP_SENT_BACK } from './sendBack.js'
+import { standsForOf } from './standing.js'
 import { type AlreadySentEffect, EVENT_UNDONE, readAlreadySent, undoneSeqs } from './undo.js'
 
 /** The event type of a recorded connector call (I13, S15). */
@@ -75,6 +76,8 @@ export type TimelineEntry = {
   readonly flow?: string
   /** The step key that the payload carries, when it carries one (VT-5, VT-6). */
   readonly step?: string
+  /** The person that the actor stood in for (AS-8). */
+  readonly standsFor?: ActorId
   /** The outcome of a completion or of a decision on a group step (WF-2, AS-7). */
   readonly outcome?: string
   /** The result, when the outcome ended the instance (ADR 0018). */
@@ -111,7 +114,7 @@ export type TimelineKind = (typeof TIMELINE_KINDS)[number]
 
 /** The kind of one event type (VT-6). What names no form and no person belongs to a submission. */
 export function kindOf(type: string): TimelineKind {
-  if (/^(identity|config\.(grant|team|agent))\./.test(type)) return 'people'
+  if (/^(identity|absence|config\.(grant|team|agent|absence))\./.test(type)) return 'people'
   return isConfigChange(type) ? 'forms' : 'submissions'
 }
 
@@ -194,6 +197,12 @@ function feedFlow(event: Event, flows: ReadonlyMap<string, string>): string | un
   return flowOf(event) ?? (typeof instanceId === 'string' ? flows.get(instanceId) : undefined)
 }
 
+const ABOUT_ABSENCE: ReadonlySet<string> = new Set([
+  'config.absence.changed@1',
+  'absence.started@1',
+  'absence.ended@1',
+])
+
 /** Whom and what an entry of the change feed is about, beside its actor (VT-6). */
 function aboutOf(event: Event): Pick<TimelineEntry, 'instance' | 'person' | 'team' | 'change'> {
   const { payload, type } = event
@@ -202,7 +211,7 @@ function aboutOf(event: Event): Pick<TimelineEntry, 'instance' | 'person' | 'tea
   const instance = text(payload.instanceId)
   const team = type.startsWith('config.team.') ? text(payload.team) : undefined
   const change =
-    team !== undefined
+    team !== undefined || type.startsWith('config.absence.')
       ? text(payload.change)
       : type.startsWith('timer.')
         ? text(payload.kind)
@@ -213,6 +222,7 @@ function aboutOf(event: Event): Pick<TimelineEntry, 'instance' | 'person' | 'tea
     (type.startsWith('config.grant.') ? text(payload.principal) : undefined) ??
     (type.startsWith('config.agent.') ? text(payload.person) : undefined) ??
     (type.startsWith('identity.') ? text(payload.id) : undefined) ??
+    (ABOUT_ABSENCE.has(type) ? text(payload.person) : undefined) ??
     (type.startsWith('task.reassigned') ? text(payload.to) : undefined) ??
     (type.startsWith('step.taken-over') ? text(payload.from) : undefined)
   return {
@@ -235,6 +245,7 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
   const result = typeof event.payload.result === 'string' ? event.payload.result : undefined
   const about = event.type === COMMENT_ADDED ? readAbout(event.payload.about) : undefined
   const reason = reasonOf(event)
+  const standsFor = standsForOf(event)
   const call = event.type === CONNECTOR_CALLED ? callOf(event) : undefined
   const undoes =
     event.type === EVENT_UNDONE && typeof event.payload.eventId === 'number'
@@ -249,6 +260,7 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
       ? { receivedAt: event.receivedAt }
       : {}),
     ...(event.actor === undefined ? {} : { actor: event.actor }),
+    ...(standsFor === undefined ? {} : { standsFor }),
     ...(event.via === undefined ? {} : { via: event.via }),
     ...(isUse(prepared) ? { prepared } : {}),
     type: event.type,

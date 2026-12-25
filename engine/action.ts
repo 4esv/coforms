@@ -15,6 +15,7 @@
 // append-only log (I14), and both functions are pure and deterministic (I6):
 // they read no clock, no random source and no I/O of their own.
 
+import type { Absence } from './absence.js'
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import { RuleFailed } from './condition.js'
@@ -22,8 +23,8 @@ import { callEntries } from './connector.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import { editableKeys } from './editable.js'
 import { type FieldError, validateField } from './fields.js'
-import { closeRound, currentRound, type Decision, enterRound } from './group.js'
-import { type Instance, recordAssignees } from './instance.js'
+import { closeRound, currentRound, type Decision, enterRound, groupCompletionOf } from './group.js'
+import { type Assignee, type Instance, recordAssignees } from './instance.js'
 import {
   type ActorId,
   createOperation,
@@ -37,6 +38,7 @@ import { route, type TargetResolver } from './routing.js'
 import { evaluateRules, type StepRuleState } from './rules.js'
 import { moveBack } from './sendBack.js'
 import { missingSignature, signMarks, splitMarks, withSignatures } from './signature.js'
+import { type AwayOn, actsFor, stuckAlert, withStandIns, withStoodIn } from './standing.js'
 import { assignmentEmails, EMAIL_CONNECTOR } from './submission.js'
 import { destinationOf, REJECTED, transitionOf } from './transitions.js'
 import { routeAfter, routeOrRefusal } from './workflow.js'
@@ -105,6 +107,8 @@ export type CompletionContext = {
   readonly signedAt?: number
   /** The log, which gives the request its number in a connector call (ADR 0026). */
   readonly log?: Log
+  /** The absences that run now, so that a stand-in hears of the next task too (AS-8). */
+  readonly away?: readonly Absence[]
 }
 
 /**
@@ -153,13 +157,22 @@ export function claim(
     resolve === undefined
       ? instance
       : { ...instance, assignees: refreshLiveTargets(instance.assignees, resolve) }
-  if (!isAssignee(current, actor)) {
+  const standing = actsFor(current, actor)
+  if (standing === undefined && !isAssignee(current, actor)) {
     return { accepted: false, instance, reason: `step ${step}: ${actor} is not an assignee` }
   }
-  const claimed: Instance = { ...instance, holder: actor, version: version + 1 }
+  // A stand-in claims in the place of the person, who holds the task from then
+  // on: when the period ends it is theirs, with nothing to move (AS-8).
+  const holder = standing?.person ?? actor
+  const claimed: Instance = { ...instance, holder, version: version + 1 }
   const operation = createOperation(
     STEP_CLAIMED,
-    { instanceId: instance.instanceId, step, holder: actor },
+    {
+      instanceId: instance.instanceId,
+      step,
+      holder,
+      ...(standing === undefined ? {} : { standsFor: standing.person }),
+    },
     deps,
     actor
   )
@@ -221,18 +234,23 @@ export function complete(
       reason: `step ${step}: the view is stale, refresh and retry`,
     }
   }
-  if (instance.holder !== actor) {
+  const standing = actsFor(instance, actor)
+  if (instance.holder !== (standing?.person ?? actor)) {
     return { accepted: false, instance, reason: `step ${step}: ${actor} does not hold the step` }
   }
+  // Who the step sees: a stand-in works on the form as the person does (AS-8).
+  const as = standing?.person ?? actor
   const resource = stepResource(context.flow, step)
-  if (
-    context.grants !== undefined &&
-    !authorize(context.grants, `step.outcome:${outcome}`, resource)
-  ) {
+  const mayChoose =
+    standing === undefined
+      ? context.grants === undefined ||
+        authorize(context.grants, `step.outcome:${outcome}`, resource)
+      : standing.outcomes.includes(outcome)
+  if (!mayChoose) {
     return {
       accepted: false,
       instance,
-      reason: `step ${step}: ${actor} lacks step.outcome:${outcome} (AC-4)`,
+      reason: `step ${step}: ${as} lacks step.outcome:${outcome} (AC-4)`,
     }
   }
   const listed = context.definition.steps.find((candidate) => candidate.key === step)?.outcomes
@@ -250,17 +268,27 @@ export function complete(
   if (destination.kind === 'back') {
     return {
       accepted: true,
-      ...moveBack(instance, step, actor, outcome, destination.step.key, said, context, deps),
+      ...moveBack(
+        instance,
+        step,
+        actor,
+        outcome,
+        destination.step.key,
+        said,
+        context,
+        deps,
+        standing?.person
+      ),
     }
   }
   // A refusal needs no answers: what the step requires is what an approval needs.
   const refuses = destination.kind === 'end' && destination.result === REJECTED
   const definitionStep = context.definition.steps.find((candidate) => candidate.key === step)
-  const editable = definitionStep === undefined ? [] : editableKeys(actor, instance, definitionStep)
+  const editable = definitionStep === undefined ? [] : editableKeys(as, instance, definitionStep)
   const checked =
     definitionStep === undefined
       ? { captured: Object.keys(values) }
-      : validateStep(definitionStep, actor, instance, values, editable, refuses)
+      : validateStep(definitionStep, as, instance, values, editable, refuses, actor)
   if (checked.errors !== undefined) {
     return {
       accepted: false,
@@ -285,7 +313,8 @@ export function complete(
           checked.marks ?? {},
           actor,
           context.signedAt ?? deps.clock(),
-          outcome
+          outcome,
+          as
         )
   // A skip condition that gives no answer refuses the completion (#296).
   const routing = routeOrRefusal(context.definition, step, merged.values, outcome)
@@ -294,6 +323,7 @@ export function complete(
   const extra: Record<string, JsonValue> = {
     ...(said === '' ? {} : { comment: said }),
     ...(Object.keys(signatures).length === 0 ? {} : { signatures }),
+    ...(standing === undefined ? {} : { standsFor: standing.person }),
   }
   const closed = closeStep(signed, step, actor, outcome, captured, context, deps, extra)
   return { accepted: true, ...closed }
@@ -351,8 +381,9 @@ export function closeStep(
       ? undefined
       : route(next, context.resolve, context.owner ?? actor)
   const entered = routed?.assignees
+  const { standing: _, ...left } = instance
   const advanced: Instance = {
-    ...closeRound(instance, step, last),
+    ...withStoodIn(closeRound(left, step, last), actor, step, extra.standsFor),
     // The captured values stay with the instance, as the log's fold keeps them (FM-7).
     values: merged,
     ...withCaptured(instance, captured),
@@ -397,10 +428,17 @@ export function closeStep(
           // The comment that ended the instance is for every reader; the others follow the step (VT-3).
           entry.result === undefined && definitionStep?.commentReaders === 'deciders'
             ? undefined
-            : extra.comment
+            : extra.comment,
+          extra.standsFor
         )
       : []),
-    ...(entered === undefined ? [] : assignmentEmails(entered)),
+    ...(next === undefined || entered === undefined
+      ? []
+      : taskEmails(next, entered, context.owner ?? actor, {
+          away: context.away ?? [],
+          flow: context.flow,
+          ...(instance.starter === undefined ? {} : { starter: instance.starter }),
+        })),
     ...(routed?.alert === undefined ? [] : [routed.alert]),
     ...(definitionStep === undefined
       ? []
@@ -418,6 +456,24 @@ export function closeStep(
       ? createOperation(STEP_COMPLETED, change, deps, actor)
       : createOutboxOperation(STEP_COMPLETED, change, outbox, deps, actor)
   return { instance: completed, operation }
+}
+
+/**
+ * The messages of a step that an instance enters (SE-2, AS-8): each person, the
+ * stand-in of each one who is away, and the owner when no stand-in may act.
+ */
+export function taskEmails(
+  step: FlowStep,
+  assignees: readonly Assignee[],
+  owner: ActorId,
+  on: AwayOn
+): readonly OutboxEntry[] {
+  const everyone = groupCompletionOf(step) !== undefined
+  const alert = stuckAlert(step, assignees, owner, on)
+  return [
+    ...withStandIns(assignmentEmails(assignees), assignees, everyone, on),
+    ...(alert === undefined ? [] : [alert]),
+  ]
 }
 
 /** What the completed steps captured so far, with what one more captured (FM-7). */
@@ -439,11 +495,16 @@ function endMails(
   step: string,
   outcome: string,
   actor: ActorId,
-  comment: JsonValue | undefined
+  comment: JsonValue | undefined,
+  standsFor: JsonValue | undefined
 ): readonly OutboxEntry[] {
   if (to === undefined || (result === undefined && to === actor)) return []
-  const said = comment === undefined ? {} : { comment }
-  const payload = { to, step, outcome, ...(result === undefined ? {} : { result }), actor, ...said }
+  const said = {
+    ...(comment === undefined ? {} : { comment }),
+    ...(standsFor === undefined ? {} : { actorFor: standsFor }),
+  }
+  const ended = result === undefined ? {} : { result }
+  const payload = { to, step, outcome, ...ended, actor, ...said }
   const operation = result === undefined ? COMPLETED_NOTIFICATION : ENDED_NOTIFICATION
   return [{ operation, target: EMAIL_CONNECTOR, payload }]
 }
@@ -476,7 +537,9 @@ export type ValidatedStep = {
  * each one named by field path (FM-4). A completion and a submit (ADR 0014)
  * share this rule, so the request form and a later step validate alike.
  * `refuses` leaves the empty required fields out: a person who rejects gives a
- * reason, not the answers that an approval needs (ADR 0018).
+ * reason, not the answers that an approval needs (ADR 0018). The rules see
+ * `actor`; `signer` is who signs, which is another person when somebody stands
+ * in for the actor (AS-8, FM-8).
  */
 export function validateStep(
   step: FlowStep,
@@ -484,7 +547,8 @@ export function validateStep(
   instance: Instance,
   values: Readonly<Record<string, JsonValue>>,
   editable: readonly string[],
-  refuses = false
+  refuses = false,
+  signer: ActorId = actor
 ): ValidatedStep {
   const { plain, marks } = splitMarks(step, values)
   const merged = { ...instance.values, ...plain }
@@ -508,7 +572,7 @@ export function validateStep(
     values,
     { ...instance, values: merged },
     state,
-    actor,
+    signer,
     refuses
   )
   if (errors.length > 0) {

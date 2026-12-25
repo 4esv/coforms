@@ -22,7 +22,8 @@
 // it later. Both functions are pure and deterministic (I6): they read no clock,
 // no random source and no I/O, and the injected sources come in as arguments.
 
-import { validateStep } from './action.js'
+import type { Absence } from './absence.js'
+import { taskEmails, validateStep } from './action.js'
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import type { ConditionData } from './condition.js'
@@ -105,6 +106,8 @@ export type SubmitContext = {
   readonly signedAt?: number
   /** The log, which gives the request its number in a connector call (ADR 0026). */
   readonly log?: Log
+  /** The absences that run now (AS-8). */
+  readonly away?: readonly Absence[]
 }
 
 /**
@@ -430,7 +433,13 @@ export function submitInstance(
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
   const outbox = [
-    ...(assignees === undefined ? [] : assignmentEmails(assignees)),
+    ...(entry.step === undefined || assignees === undefined
+      ? []
+      : taskEmails(entry.step, assignees, context.owner ?? actor, {
+          away: context.away ?? [],
+          flow: context.flow,
+          starter: actor,
+        })),
     ...(routed?.alert === undefined ? [] : [routed.alert]),
     ...callEntries(request, {
       instanceId: instance.instanceId,
@@ -497,7 +506,8 @@ export function resolveSubmitIntent(
   grants?: readonly Grant[],
   owner?: ActorId,
   sources?: Sources,
-  signedAt?: number
+  signedAt?: number,
+  away?: readonly Absence[]
 ): Operation | undefined {
   const intent = asSubmitIntent(value)
   if (intent === undefined) return undefined
@@ -522,6 +532,7 @@ export function resolveSubmitIntent(
       owner,
       signedAt,
       log,
+      ...(away === undefined ? {} : { away }),
     },
     { clock: () => intent.at, ids: () => intent.id }
   )

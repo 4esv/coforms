@@ -21,6 +21,7 @@ import { currentRound } from './group.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
 import { STEP_SENT_BACK } from './sendBack.js'
+import { hasStoodIn, standingOf } from './standing.js'
 import { pathOf, type TrackerStep, trackerOf } from './tracker.js'
 import { standingEvents } from './undo.js'
 import { readSkipped, type SkippedStep } from './workflow.js'
@@ -170,7 +171,9 @@ export function visibleNotes(
   actor: ActorId,
   notes: readonly Note[],
   context: StatusContext,
-  starter?: ActorId
+  starter?: ActorId,
+  /** The open step that the actor has in the place of somebody who may decide on it (AS-8). */
+  standsOn?: string
 ): readonly Note[] {
   const requestForm = context.definition.steps[0]?.key
   const kept = keepsComments(context.definition)
@@ -178,6 +181,7 @@ export function visibleNotes(
     (note) =>
       !kept.has(note.from ?? note.step) ||
       note.actor === actor ||
+      (standsOn !== undefined && note.step === standsOn) ||
       holdsOutcomeScope(context, note.step) ||
       (starter !== undefined && actor === starter && note.step === requestForm)
   )
@@ -200,11 +204,12 @@ export function readsNoteOf(
   actor: ActorId,
   event: Event,
   context: StatusContext,
-  starter?: ActorId
+  starter?: ActorId,
+  standsOn?: string
 ): boolean {
   if (event.payload.result !== undefined) return true
   const note = readNote(event)
-  return note !== undefined && visibleNotes(actor, [note], context, starter).length > 0
+  return note !== undefined && visibleNotes(actor, [note], context, starter, standsOn).length > 0
 }
 
 /**
@@ -248,7 +253,8 @@ export function visibleTo(
 
 /**
  * Whether an actor may read an instance (AC-5, AS-2, I8): its starter, its
- * assignee, or a principal that holds `instance.read` on the flow. The
+ * assignee, a principal that holds `instance.read` on the flow, or a person who
+ * stands in on its open task or decided on it for somebody (AS-8). The
  * step-scoped read (instances.ts, #76) reuses this exact rule, so a read and a
  * write authorize the same way (AC-1).
  */
@@ -258,6 +264,7 @@ export function mayRead(actor: ActorId, instance: Instance, context: StatusConte
   // the starter reads its contents, whatever scope they hold.
   if (instance.submitted === false) return false
   if (instance.assignees.some((assignee) => assignee.members.includes(actor))) return true
+  if (standingOf(instance, actor) !== undefined || hasStoodIn(instance, actor)) return true
   return authorize(context.grants, 'instance.read', `flow:${context.flow}`)
 }
 

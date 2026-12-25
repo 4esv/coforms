@@ -15,6 +15,7 @@
 // function is pure and deterministic (I6): it reads no clock, no random source
 // and no I/O of its own.
 
+import type { Absence } from './absence.js'
 import { complete, STEP_COMPLETED } from './action.js'
 import type { Grant } from './authorize.js'
 import type { JsonValue } from './definition.js'
@@ -24,6 +25,7 @@ import { instanceOf } from './instances.js'
 import type { ActorId, Log, Operation, OperationId } from './operation.js'
 import type { TargetResolver } from './routing.js'
 import { type Sources, withSources } from './sources.js'
+import { type StandInRight, withStanding } from './standing.js'
 
 /**
  * The client intent for a completion (ADR 0010, #191): the pieces a browser
@@ -96,7 +98,13 @@ export function resolveCompletion(
   grants?: readonly Grant[],
   owner?: ActorId,
   sources?: Sources,
-  signedAt?: number
+  signedAt?: number,
+  absence: {
+    /** The absences that run now, for the people of the next step (AS-8). */
+    readonly away?: readonly Absence[]
+    /** For whom the actor stands in now (AS-8). */
+    readonly standing?: readonly StandInRight[]
+  } = {}
 ): Operation | undefined {
   const intent = asCompletionIntent(value)
   if (intent === undefined) return undefined
@@ -111,7 +119,7 @@ export function resolveCompletion(
     )
   }
   const result = complete(
-    instance,
+    withStanding(instance, instance.flow, published.definition, absence.standing ?? []),
     intent.actor,
     intent.payload.outcome,
     intent.payload.values,
@@ -126,6 +134,7 @@ export function resolveCompletion(
       owner,
       signedAt,
       log,
+      ...(absence.away === undefined ? {} : { away: absence.away }),
     },
     { clock: () => intent.at, ids: () => intent.id },
     intent.payload.comment

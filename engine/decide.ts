@@ -23,6 +23,7 @@ import {
   hasDecided,
   isMet,
   isShort,
+  stoodInRound,
   withDeciders,
   withDecision,
   withRound,
@@ -32,6 +33,7 @@ import { type ActorId, createOperation, type Operation, type OperationDeps } fro
 import { createOutboxOperation } from './outbox.js'
 import { alertOwner, UNROUTABLE_QUEUE } from './routing.js'
 import { moveBack, SEND_BACK_OUTCOME } from './sendBack.js'
+import { standingOf, withStoodIn } from './standing.js'
 import { destinationOf } from './transitions.js'
 import { routeOrRefusal } from './workflow.js'
 
@@ -67,10 +69,13 @@ export function decide(
   if (expectedVersion < round.since) {
     return refuse(`step ${step}: the view is stale, refresh and retry`)
   }
-  if (hasDecided(round, actor)) {
+  if (hasDecided(round, actor) || stoodInRound(round, actor)) {
     return refuse(`step ${step}: ${actor} has already decided; undo that decision to change it`)
   }
-  if (!round.deciders.includes(actor)) return refuse(`step ${step}: ${actor} is not an assignee`)
+  const standing = round.deciders.includes(actor) ? undefined : standingOf(instance, actor)
+  if (standing === undefined && !round.deciders.includes(actor)) {
+    return refuse(`step ${step}: ${actor} is not an assignee`)
+  }
   if (outcome === SEND_BACK_OUTCOME) {
     return refuse(`step ${step}: a send back names the step it returns to (step.sent-back@1, WF-3)`)
   }
@@ -78,11 +83,13 @@ export function decide(
   if (listed !== undefined && !listed.includes(outcome)) {
     return refuse(`step ${step}: ${outcome} is not an outcome of the step (WF-2)`)
   }
-  if (
-    context.grants !== undefined &&
-    !authorize(context.grants, `step.outcome:${outcome}`, stepResource(context.flow, step))
-  ) {
-    return refuse(`step ${step}: ${actor} lacks step.outcome:${outcome} (AC-4)`)
+  const mayChoose =
+    standing === undefined
+      ? context.grants === undefined ||
+        authorize(context.grants, `step.outcome:${outcome}`, stepResource(context.flow, step))
+      : standing.outcomes.includes(outcome)
+  if (!mayChoose) {
+    return refuse(`step ${step}: ${standing?.person ?? actor} lacks step.outcome:${outcome} (AC-4)`)
   }
   const said = comment?.trim()
   const note: { comment?: string } = said === undefined || said === '' ? {} : { comment: said }
@@ -91,23 +98,32 @@ export function decide(
   const destination = destinationOf(context.definition, step, outcome)
   if (outcome !== round.approves && destination.kind === 'back') {
     const to = destination.step.key
-    const moved = moveBack(instance, step, actor, outcome, to, said ?? '', context, deps)
+    const person = standing?.person
+    const moved = moveBack(instance, step, actor, outcome, to, said ?? '', context, deps, person)
     return { accepted: true, ...moved }
   }
   const at = deps.clock()
-  const decision: Decision = { actor, outcome, ...note, at }
+  const standsFor: { standsFor?: ActorId } =
+    standing === undefined ? {} : { standsFor: standing.person }
+  const decision: Decision = { actor, ...standsFor, outcome, ...note, at }
   const decided = withDecision(round, decision)
   if (outcome !== round.approves || isMet(decided)) {
     const routing = routeOrRefusal(context.definition, step, instance.values ?? {}, outcome)
     if ('refusal' in routing) return refuse(routing.refusal)
-    const extra = { ...(said ? { comment: said } : {}), decision: true }
+    const extra = {
+      ...(said ? { comment: said } : {}),
+      ...(standing === undefined ? {} : { standsFor: standing.person }),
+      decision: true,
+    }
     const closed = closeStep(instance, step, actor, outcome, {}, context, deps, extra, decision)
     return { accepted: true, ...closed }
   }
-  const change = { instanceId: instance.instanceId, step, outcome, ...note }
+  const change = { instanceId: instance.instanceId, step, outcome, ...note, ...standsFor }
+  const { standing: _, ...left } = instance
+  const next = withStoodIn(left, actor, step, standing?.person)
   return {
     accepted: true,
-    instance: withRound({ ...instance, version: (instance.version ?? 0) + 1 }, step, decided),
+    instance: withRound({ ...next, version: (instance.version ?? 0) + 1 }, step, decided),
     operation: createOperation(STEP_DECIDED, change, deps, actor),
   }
 }

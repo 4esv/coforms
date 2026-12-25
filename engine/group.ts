@@ -18,6 +18,8 @@ export type GroupCompletion = Exclude<StepCompletion, 'first'>
 /** One decision on a group step (AS-7): one for each decider. */
 export type Decision = {
   readonly actor: ActorId
+  /** The decider whose decision it is, when the actor stood in for them (AS-8). */
+  readonly standsFor?: ActorId
   readonly outcome: string
   readonly comment?: string
   readonly at: number
@@ -90,9 +92,14 @@ export function currentRound(instance: Instance): GroupRound | undefined {
   return round?.closed === true ? undefined : round
 }
 
+/** The decider that a decision counts for: a stand-in decides for the person who is away (AS-8). */
+export function deciderOf(decision: Decision): ActorId {
+  return decision.standsFor ?? decision.actor
+}
+
 /** Everyone who counts: the deciders, and those who decided and then left the set. */
 function participants(round: GroupRound): number {
-  return new Set([...round.deciders, ...round.decisions.map((decision) => decision.actor)]).size
+  return new Set([...round.deciders, ...round.decisions.map(deciderOf)]).size
 }
 
 /** How many approvals the round needs (AS-7). */
@@ -111,9 +118,16 @@ export function pendingOf(round: GroupRound): readonly ActorId[] {
   return round.deciders.filter((person) => !hasDecided(round, person))
 }
 
-/** Whether a person has a decision in the round. */
+/** Whether a person has a decision in the round, by themselves or through a stand-in. */
 export function hasDecided(round: GroupRound, person: ActorId): boolean {
-  return round.decisions.some((decision) => decision.actor === person)
+  return round.decisions.some((decision) => deciderOf(decision) === person)
+}
+
+/** Whether a person decided in the round for somebody else, so that they count no second time (AS-8). */
+export function stoodInRound(round: GroupRound, person: ActorId): boolean {
+  return round.decisions.some(
+    (decision) => decision.actor === person && decision.standsFor !== undefined
+  )
 }
 
 /** Whether the policy is met (AS-7). Nobody is never "all". */
@@ -145,11 +159,15 @@ export function closeRound<T extends Instance>(instance: T, step: string, last?:
   return withRound(instance, step, { ...decided, closed: true })
 }
 
-/** The round with people added and removed. An added person joins at the end, and nobody is in it twice. */
+/**
+ * The round with people added and removed. An added person joins at the end, and
+ * nobody is in it twice: who decided for another person there does not join.
+ */
 export function withDeciders(
   round: GroupRound,
   change: { readonly add?: readonly ActorId[]; readonly remove?: ActorId }
 ): GroupRound {
   const kept = round.deciders.filter((person) => person !== change.remove)
-  return { ...round, deciders: [...new Set([...kept, ...(change.add ?? [])])] }
+  const added = (change.add ?? []).filter((person) => !stoodInRound(round, person))
+  return { ...round, deciders: [...new Set([...kept, ...added])] }
 }

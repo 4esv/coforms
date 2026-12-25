@@ -7,6 +7,7 @@
 // change are worked out only when somebody reads them. The functions are pure
 // (I6), and the caller authorizes the read (I8).
 
+import { ABSENCE_CHANGE_TYPE, ABSENCE_ENDED, ABSENCE_STARTED } from './absence.js'
 import { AGENT_CHANGE_TYPE } from './agents.js'
 import { CONNECTOR_CHANGE_TYPE } from './connector.js'
 import { DEFINITION_CHANGED, type FlowDefinition } from './definition.js'
@@ -24,7 +25,7 @@ export type AuditKind = (typeof AUDIT_KINDS)[number]
 
 /** What an event of one type is about. */
 export function auditKind(type: string): AuditKind {
-  if (/^(identity|user|config\.(grant|team|agent))\./.test(type)) return 'people'
+  if (/^(identity|user|absence|config\.(grant|team|agent|absence))\./.test(type)) return 'people'
   if (type === DEFINITION_PUBLISHED || /^(config\.(definition|flow)|dryrun)\./.test(type)) {
     return 'forms'
   }
@@ -56,6 +57,8 @@ const ACTIONS: Readonly<Record<string, string>> = {
   'connector.called@1': 'Called a connector',
   'mail.resent@1': 'Sent an email again',
   'dryrun.ran@1': 'Ran a test as another person',
+  [ABSENCE_STARTED]: 'Began to stand in',
+  [ABSENCE_ENDED]: 'Stopped standing in',
   'user.deprovisioned@1': 'Deactivated a person',
   'user.provisioned@1': 'Reactivated a person',
   'identity.principal.updated@1': 'Updated a profile',
@@ -98,6 +101,9 @@ export function auditAction(
       return change === 'removed' ? 'Removed a connector' : 'Changed a connector'
     case VIEW_CHANGE_TYPE:
       return change === 'deleted' ? 'Deleted a view' : 'Saved a view'
+    case ABSENCE_CHANGE_TYPE:
+      if (change === 'ended') return 'Ended an absence'
+      return change === 'changed' ? 'Changed an absence' : 'Named a stand-in'
     case SETTING_CHANGE_TYPE:
       return 'Changed their notifications'
     case 'timer.fired@1':
@@ -172,6 +178,11 @@ export function auditDetails(log: Log): ReadonlyMap<number, () => AuditDetail> {
     } else if (type === VIEW_CHANGE_TYPE) {
       const { view, change, ...rest } = payload
       move(event, `view ${String(view)}`, change === 'deleted' ? undefined : rest)
+    } else if (type === ABSENCE_CHANGE_TYPE) {
+      const key = `absence ${String(payload.absence)}`
+      const { absence: _, change, reason: __, ...rest } = payload
+      const held = states.get(key) as object | undefined
+      move(event, key, change === 'ended' ? { ...held, until: payload.until } : rest)
     } else if (type === SETTING_CHANGE_TYPE) {
       const key = `setting ${event.actor} ${String(payload.setting)}`
       move(event, key, {

@@ -83,6 +83,8 @@ export function decide(
       log: state.log,
       principal,
       grants: grantsApplying(state.log, actor, scenario.bootstrap, scenario.membership),
+      grantsOf: (person) =>
+        grantsApplying(state.log, person, scenario.bootstrap, scenario.membership),
       resolver: directoryOf(state.log, scenario.membership, scenario.managers),
       now: () => posted.at,
     },

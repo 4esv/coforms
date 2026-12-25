@@ -15,6 +15,18 @@
 // engine decide the transition, the authorization and the side effects, and
 // maps the engine's refusal to 400, 403 or 409.
 
+import {
+  ABSENCE_CHANGE_TYPE,
+  type Absence,
+  type AbsenceContext,
+  type AbsenceResult,
+  ALL_FLOWS,
+  awayAt,
+  changeAbsence,
+  DEFAULT_ABSENCE_DAYS,
+  endAbsence,
+  setAbsence,
+} from '../engine/absence.js'
 import { claim, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import {
   type ActingAgent,
@@ -48,7 +60,7 @@ import {
   hasAdministrator,
   revokeGrant,
 } from '../engine/grants.js'
-import { instanceOf, refreshLive } from '../engine/instances.js'
+import { instanceOf, type ProjectedInstance, refreshLive } from '../engine/instances.js'
 import { deprovisionedOf } from '../engine/membership.js'
 import type { ActorId, Log, Operation } from '../engine/operation.js'
 import {
@@ -64,6 +76,7 @@ import type { TargetResolver } from '../engine/routing.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK, sendBack } from '../engine/sendBack.js'
 import { signatureFields } from '../engine/signature.js'
 import type { Sources } from '../engine/sources.js'
+import { type StandInRight, withStanding } from '../engine/standing.js'
 import {
   DRAFT_EDITED,
   draftValues,
@@ -98,6 +111,7 @@ import {
   undoWithdrawOrCancel,
   withdraw,
 } from '../engine/withdraw.js'
+import { dayOf, readDay, startOfDay } from './days.js'
 
 /**
  * The undo period of a flow that does not set one (WF-5, S13, S16): 24 hours,
@@ -138,6 +152,15 @@ export type IntentContext = {
    * when the directory does not hold them; absent knows every person and no group.
    */
   readonly person?: (id: ActorId) => ActingPrincipal | undefined
+  /**
+   * The grants that apply to another person (AC-1), for the actor who stands in
+   * for them (AS-8); absent reads the ones that name the person on the log.
+   */
+  readonly grantsOf?: (person: ActorId) => readonly Grant[]
+  /** The time zone of the installation, in which an absence has its days; absent means UTC. */
+  readonly timeZone?: string
+  /** The longest absence, in days; absent means 90. */
+  readonly absenceDays?: number
   /** The undo period for a flow that sets none, in hours (WF-5); absent means 24. */
   readonly defaultUndoHours?: number
   /** Whether this is a demo server, which has no connectors (ID-7). */
@@ -154,7 +177,7 @@ export type IntentContext = {
 export type IntentResult =
   | { readonly operation: Operation }
   | {
-      readonly status: 400 | 403 | 409
+      readonly status: 400 | 403 | 404 | 409
       readonly error: string
       /** A stable name of the refusal, for a client that reacts to it. */
       readonly code?: string
@@ -183,6 +206,7 @@ export const INTENT_TYPES: readonly string[] = [
   TASK_REMINDED,
   FILE_REDACTED,
   TEAM_CHANGE_TYPE,
+  ABSENCE_CHANGE_TYPE,
   CONNECTOR_CHANGE_TYPE,
   COMMENT_ADDED,
   COMMENT_CORRECTED,
@@ -209,7 +233,7 @@ export function isClientIntent(body: Record<string, unknown>): boolean {
   if (type === STEP_COMPLETED || type === STEP_DECIDED) return !('step' in payload)
   if (type === STEP_CLAIMED) return 'expectedVersion' in payload
   if (type === GRANT_CHANGE_TYPE || type === TEAM_CHANGE_TYPE) return true
-  if (type === CONNECTOR_CHANGE_TYPE) return true
+  if (type === CONNECTOR_CHANGE_TYPE || type === ABSENCE_CHANGE_TYPE) return true
   if (type === COMMENT_ADDED || type === COMMENT_CORRECTED) return true
   if (type === STEP_SENT_BACK) return !('from' in payload) && !('revision' in payload)
   if (type === INSTANCE_WITHDRAWN || type === INSTANCE_CANCELLED) {
@@ -414,7 +438,8 @@ function decideIntent(context: IntentContext, body: Record<string, unknown>): In
         grants,
         owner,
         context.sources,
-        context.now()
+        context.now(),
+        awayAt(log, context.now())
       )
       if (operation === undefined) {
         return {
@@ -444,7 +469,8 @@ function decideIntent(context: IntentContext, body: Record<string, unknown>): In
         grants,
         owner,
         context.sources,
-        context.now()
+        context.now(),
+        { away: awayAt(log, context.now()), standing: standingFor(context) }
       )
       if (operation === undefined) {
         return {
@@ -465,6 +491,9 @@ function decideIntent(context: IntentContext, body: Record<string, unknown>): In
     }
     if (body.type === TEAM_CHANGE_TYPE) {
       return teamOperation(context, body)
+    }
+    if (body.type === ABSENCE_CHANGE_TYPE) {
+      return absenceOperation(context, body)
     }
     if (body.type === CONNECTOR_CHANGE_TYPE) {
       return connectorOperation(context, body)
@@ -581,6 +610,124 @@ function preparationOperation(context: IntentContext, body: Record<string, unkno
   return { status, error: reason, ...(errors === undefined ? {} : { errors }) }
 }
 
+/** For whom the acting principal stands in at this moment, with the rights of each (AS-8). */
+function standingFor(context: IntentContext): readonly StandInRight[] {
+  const { log, principal } = context
+  const grantsOf = context.grantsOf ?? ((id) => grantsFor(log, { id, groups: [] }))
+  return standInRights(awayAt(log, context.now()), grantsOf, principal.id)
+}
+
+/** The rights of the stand-ins among some absences that run (AS-8), or those of one of them. */
+export function standInRights(
+  away: readonly Absence[],
+  grantsOf: (person: ActorId) => readonly Grant[],
+  standIn?: ActorId
+): readonly StandInRight[] {
+  return away
+    .filter((absence) => standIn === undefined || absence.standIn === standIn)
+    .map(({ standIn, person, flows }) => ({ standIn, person, flows, grants: grantsOf(person) }))
+}
+
+/**
+ * The instance that an action is on, with what the actor may do there for a
+ * person who is away (AS-8): read at the clock of the server, so a right that
+ * ended a second ago is gone from a page that is still open.
+ */
+function actedOn(context: IntentContext, instance: ProjectedInstance): ProjectedInstance {
+  const published = publishedByHash(context.log, instance.definitionVersion)
+  return published === undefined
+    ? instance
+    : withStanding(instance, instance.flow, published.definition, standingFor(context))
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Set, change or end an absence through the engine (S21, AS-8, I14). The client
+ * names days, which begin and end in the time zone of the installation. The
+ * server clock says what today is.
+ */
+function absenceOperation(context: IntentContext, body: Record<string, unknown>): IntentResult {
+  const { log, principal, grants } = context
+  const payload = isRecord(body.payload) ? body.payload : {}
+  const { change, flows, note } = payload
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string' && value !== '' ? value : undefined
+  const zone = context.timeZone ?? 'UTC'
+  const now = context.now()
+  const today = dayOf(now, zone)
+  if (
+    typeof body.id !== 'string' ||
+    (change !== 'set' && change !== 'changed' && change !== 'ended')
+  ) {
+    return { status: 400, error: "an absence is 'set', 'changed' or 'ended', with an id" }
+  }
+  const days = { from: payload.from, until: payload.until }
+  for (const [name, value] of Object.entries(days)) {
+    const day = typeof value === 'string' && DAY.test(value) ? readDay(value, now, zone) : undefined
+    if (value !== undefined && day === undefined) {
+      return { status: 400, error: `${name} is a day, as 2026-07-14` }
+    }
+  }
+  const first = typeof days.from === 'string' ? readDay(days.from, now, zone) : undefined
+  const last = typeof days.until === 'string' ? readDay(days.until, now, zone) : undefined
+  if (flows !== undefined && !isStrings(flows)) {
+    return { status: 400, error: 'flows is a list of forms, or * for every one' }
+  }
+  if (note !== undefined && note !== null && typeof note !== 'string') {
+    return { status: 400, error: 'a note is a text' }
+  }
+  const from = first === undefined ? undefined : startOfDay(first, zone)
+  // The last day belongs to the period, so it ends when the next one begins.
+  const until = last === undefined ? undefined : startOfDay(last + 1, zone)
+  const person = text(payload.person) ?? principal.id
+  const reason = typeof payload.reason === 'string' ? payload.reason : undefined
+  const deps = { clock: () => now, ids: () => body.id as string }
+  const engine: AbsenceContext = {
+    log,
+    grants,
+    now,
+    today: startOfDay(today, zone),
+    longestDays: context.absenceDays ?? DEFAULT_ABSENCE_DAYS,
+    knows: (id) =>
+      !deprovisionedOf(log).has(id) &&
+      (context.person === undefined || context.person(id) !== undefined),
+  }
+  const standIn = text(payload.standIn)
+  let result: AbsenceResult
+  if (change === 'set') {
+    if (standIn === undefined || from === undefined || until === undefined) {
+      return { status: 400, error: 'an absence needs a stand-in, a first day and a last day' }
+    }
+    const draft = {
+      standIn,
+      from,
+      until,
+      flows: flows ?? [ALL_FLOWS],
+      ...(typeof note === 'string' ? { note } : {}),
+    }
+    const id = text(payload.absence) ?? body.id
+    result = setAbsence(id, person, draft, reason, principal.id, engine, deps)
+  } else {
+    const id = text(payload.absence)
+    if (id === undefined) return { status: 400, error: 'name the absence' }
+    const changes = {
+      ...(standIn === undefined ? {} : { standIn }),
+      ...(from === undefined ? {} : { from }),
+      ...(until === undefined ? {} : { until }),
+      ...(flows === undefined ? {} : { flows }),
+      ...(note === undefined ? {} : { note: note as string | null }),
+    }
+    result =
+      change === 'ended'
+        ? endAbsence(id, reason, principal.id, engine, deps)
+        : changeAbsence(id, changes, reason, principal.id, engine, deps)
+  }
+  return result.accepted
+    ? { operation: result.operation }
+    : { status: result.status, error: result.reason }
+}
+
 /** The file values of an intent that nobody uploaded (FM-4, ADR 0031). A start has no upload yet. */
 function refusedFiles(context: IntentContext, body: Record<string, unknown>) {
   const payload = isRecord(body.payload) ? body.payload : {}
@@ -659,12 +806,18 @@ function commentOperation(context: IntentContext, body: Record<string, unknown>)
   if (recorded === undefined || published === undefined) {
     return { status: 400, error: `the log holds no instance ${instanceId} (DX-1)` }
   }
-  const instance = refreshLive(
+  const at = context.now()
+  const live = refreshLive(
     recorded,
     context.resolver(recorded.starter, recorded.values ?? {}),
     published.definition
   )
-  const at = context.now()
+  // Whoever stands in on the open task reads it, writes there and can be named (AS-8).
+  const grantsOf =
+    context.grantsOf ??
+    ((id: ActorId) => grantsFor(log, context.person?.(id) ?? { id, groups: [] }))
+  const rights = standInRights(awayAt(log, at), grantsOf)
+  const instance = withStanding(live, live.flow, published.definition, rights)
   const deps = { clock: () => at, ids: () => body.id as string }
   const read = { flow: instance.flow, definition: published.definition, log, grants }
   const result = correction
@@ -726,7 +879,7 @@ function claimOperation(context: IntentContext, body: Record<string, unknown>): 
   // The team and the group targets resolve live at the claim (AS-4, #267):
   // the directory of the request answers who the team holds now.
   const result = claim(
-    instance,
+    actedOn(context, instance),
     principal.id,
     expectedVersion,
     { clock: () => body.at as number, ids: () => body.id as string },
@@ -778,7 +931,7 @@ function decisionOperation(context: IntentContext, body: Record<string, unknown>
     return { status: 400, error: `the log holds no published definition for ${instanceId}` }
   }
   const result = decide(
-    instance,
+    actedOn(context, instance),
     principal.id,
     outcome,
     comment,
@@ -789,6 +942,7 @@ function decisionOperation(context: IntentContext, body: Record<string, unknown>
       grants,
       resolve: context.resolver(instance.starter, instance.values ?? {}),
       owner: flowOwner(log, instance.flow) ?? principal.id,
+      away: awayAt(log, context.now()),
       log,
     },
     { clock: () => body.at as number, ids: () => body.id as string }
@@ -850,7 +1004,7 @@ function sendBackOperation(context: IntentContext, body: Record<string, unknown>
     return { status: 400, error: `the log holds no published definition for ${instanceId}` }
   }
   const result = sendBack(
-    instance,
+    actedOn(context, instance),
     principal.id,
     to,
     comment,
@@ -861,6 +1015,7 @@ function sendBackOperation(context: IntentContext, body: Record<string, unknown>
       grants,
       resolve: context.resolver(instance.starter, instance.values ?? {}),
       owner: flowOwner(log, instance.flow) ?? principal.id,
+      away: awayAt(log, context.now()),
     },
     { clock: () => body.at as number, ids: () => body.id as string }
   )
@@ -1256,7 +1411,7 @@ function remindOperation(context: IntentContext, body: Record<string, unknown>):
     live,
     principal.id,
     comment,
-    { grants, log, now },
+    { grants, log, now, away: awayAt(log, now) },
     { clock: () => now, ids: () => body.id as string }
   )
   return result.accepted

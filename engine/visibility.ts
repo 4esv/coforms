@@ -9,6 +9,7 @@ import { type FlowStep, fieldsOf } from './definition.js'
 import type { Instance } from './instance.js'
 import { type ActorId, eventsOfInstance } from './operation.js'
 import { evaluateRules } from './rules.js'
+import { standingOf } from './standing.js'
 import { mayRead, type StatusContext } from './status.js'
 
 /**
@@ -29,8 +30,9 @@ export function readsWholeFlow(context: StatusContext): boolean {
 /**
  * The steps of an instance that a person has (ADR 0021), in definition order:
  * the request form for the starter, the steps that they were an assignee, a
- * holder or a decider of, and all of them for a holder of `instance.read`. It
- * is empty for a person who may not read the instance.
+ * holder or a decider of, the open step where they stand in for one, and all of
+ * them for a holder of `instance.read`. It is empty for a person who may not
+ * read the instance.
  */
 export function visibleSteps(
   actor: ActorId,
@@ -43,6 +45,8 @@ export function visibleSteps(
   if (readsWholeFlow(context)) return steps
   const own = new Set<unknown>()
   for (const { step, members } of instance.assignees) if (members.includes(actor)) own.add(step)
+  if (standingOf(instance, actor) !== undefined) own.add(instance.currentStep)
+  for (const { standIn, step } of instance.stoodIn ?? []) if (standIn === actor) own.add(step)
   if (instance.instanceId !== undefined) {
     for (const event of eventsOfInstance(context.log, instance.instanceId)) {
       if (event.actor === actor && ACTED.has(event.type)) own.add(event.payload.step)
@@ -59,14 +63,17 @@ export function visibleSteps(
  */
 export function fieldsOnSteps(
   actor: ActorId,
-  instance: Pick<Instance, 'values'>,
+  instance: Pick<Instance, 'values' | 'currentStep' | 'standing'>,
   steps: readonly FlowStep[]
 ): ReadonlySet<string> {
   const shown = new Set<string>()
+  // A stand-in sees the step as the person does (AS-8).
+  const person = instance.standing?.find((one) => one.standIn === actor)?.person
   for (const step of steps) {
     let state: ReturnType<typeof evaluateRules>
     try {
-      state = evaluateRules(step, instance.values ?? {}, actor)
+      const as = step.key === instance.currentStep ? (person ?? actor) : actor
+      state = evaluateRules(step, instance.values ?? {}, as)
     } catch {
       continue
     }

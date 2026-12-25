@@ -107,6 +107,7 @@ function run(argv: readonly string[]): State {
       log: prior.log,
       principal,
       grants: grantsApplying(prior.log, actor, bootstrap, membership),
+      grantsOf: (person) => grantsApplying(prior.log, person, bootstrap, membership),
       resolver: directoryOf(prior.log, membership, managers),
       now: () => operation.at,
     },

@@ -25,6 +25,7 @@ import {
   type OperationDeps,
 } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
+import { hasStoodIn, standingOf } from './standing.js'
 import { mayRead, type StatusContext } from './status.js'
 import { EMAIL_CONNECTOR } from './submission.js'
 import { fieldReader } from './visibility.js'
@@ -127,8 +128,8 @@ export function commentsOf(log: Log, instanceId: string): readonly Comment[] {
 
 /**
  * Whether an actor is one of the people who decide (VT-8, I8): an assignee of a
- * step, a holder of an outcome scope on one (AC-4), the flow owner, or an
- * administrator. The starter never is, whatever they hold, and the request form
+ * step, a person who stands in for one (AS-8), a holder of an outcome scope on
+ * one (AC-4), the flow owner, or an administrator. The starter never is, whatever they hold, and the request form
  * makes nobody one. The caller has checked `mayRead`.
  */
 export function decides(actor: ActorId, instance: Instance, context: StatusContext): boolean {
@@ -139,6 +140,8 @@ export function decides(actor: ActorId, instance: Instance, context: StatusConte
       (assignee) =>
         steps.some((step) => step.key === assignee.step) && assignee.members.includes(actor)
     ) ||
+    standingOf(instance, actor) !== undefined ||
+    hasStoodIn(instance, actor) ||
     steps.some((step) =>
       (step.outcomes ?? []).some((outcome) =>
         authorize(
