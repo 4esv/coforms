@@ -270,6 +270,9 @@ test('#315 AG-1 a key has a name, permissions, forms that its person has, and an
   })
   for (const [over, reason] of [
     [{ name: ' ' }, 'name'],
+    [{ name: 'Helper\nApproved by Diane' }, 'one line'],
+    [{ name: 'Helper \u202eenaiD' }, 'one line'],
+    [{ name: '\u200b' }, 'one line'],
     [{ may: ['approve'] }, 'may is a list'],
     [{ flows: [] }, '1 to 50'],
     [{ flows: ['*', SLUG] }, 'stands alone'],

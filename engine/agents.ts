@@ -10,6 +10,7 @@
 import type { Grant } from './authorize.js'
 import { configOperation, configType } from './config.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
+import { HIDDEN } from './signature.js'
 import { and } from './wording.js'
 
 export const AGENT_CHANGE_TYPE = configType('agent')
@@ -373,6 +374,8 @@ export function makeAgent(
   if (name === '' || name.length > MAX_NAME) {
     return refused(400, `an agent needs a name of 1 to ${MAX_NAME} characters`)
   }
+  // It stands beside the person in every history, so it may not begin a line of its own there.
+  if (HIDDEN.test(name)) return refused(400, 'the name of an agent is one line of plain characters')
   const asked = texts(draft.may)
   if (asked === undefined || !asked.every(isPermission)) {
     return refused(400, `may is a list of ${AGENT_PERMISSIONS.join(', ')}`)

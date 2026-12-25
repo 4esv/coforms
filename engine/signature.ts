@@ -108,7 +108,7 @@ export function readMark(value: unknown): SignatureMark | string {
 }
 
 /** Control and bidirectional characters could show another name; the two joiners belong to names. */
-const HIDDEN = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]|(?![\u200c\u200d])\p{Cf}/u
+export const HIDDEN = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]|(?![\u200c\u200d])\p{Cf}/u
 
 const EXPECTED =
   'must be { "typed": name } or { "drawn": strokes }, with whole numbers inside 600 by 200'
