@@ -112,6 +112,18 @@ test('ID-7 a reset starts the demo again while it is read, and a follower goes o
   expect((await readLog(pool))[0]?.seq).toBeGreaterThan(head)
 })
 
+test('#316 ID-7 DE-4 a reset at night records nothing that is still to come', async () => {
+  const night = new Date().setHours(3, 20, 0, 0)
+  vi.useFakeTimers({ toFake: ['Date'], now: night })
+  try {
+    await resetDemo(config, pool)
+  } finally {
+    vi.useRealTimers()
+  }
+  const later = (await readLog(pool)).filter((event) => event.at > night)
+  expect(later.map(({ type, at }) => [type, new Date(at).toISOString()])).toEqual([])
+})
+
 test('ID-7 a failed assertion while the demo is read leaves no connection behind', async () => {
   const failed = whileRead(async () => expect('this').toBe('that'))
   await expect(failed).rejects.toThrow('that')

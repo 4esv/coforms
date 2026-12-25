@@ -188,15 +188,22 @@ type ScheduledAct = {
   readonly like?: Extract<Story['acts'][number], { readonly do: 'complete' }>
 }
 
-/** Every act of every story, in the order that it happened. */
+/**
+ * Every act of every story before now, in the order that it happened. A moment
+ * of today names a time of day, and a demo that starts at night has not come to
+ * it. So that act stays out, with the prepared decision that would go before it.
+ */
 function schedule(input: ReplayInput, random: RandomBytes): readonly ScheduledAct[] {
   const acts: ScheduledAct[] = []
   for (const story of storiesUntil(input.now)) {
     const instanceId = uuidv4(random)
     const at = (moment: Moment): number => timeOf(input.now, moment) + seconds(random)
-    acts.push({ story, instanceId, at: at(story.at), act: { do: 'start' } })
+    const started = at(story.at)
+    if (started >= input.now) continue
+    acts.push({ story, instanceId, at: started, act: { do: 'start' } })
     for (const act of story.acts) {
       const when = at(act.at)
+      if (when >= input.now) continue
       if (act.do === 'complete' && helped(story, act)) {
         acts.push({
           story,

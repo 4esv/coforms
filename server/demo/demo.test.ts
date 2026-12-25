@@ -378,7 +378,7 @@ test('#295 SE-3 SE-4 no timer of the past is left for the worker, whatever the d
   }
 }, 60_000)
 
-test.fails('#316 DE-4 nothing of the demo stands after the moment of the seed, at any hour and in any time zone', () => {
+test('#316 DE-4 nothing of the demo stands after the moment of the seed, at any hour and in any time zone', () => {
   const zone = process.env.TZ
   try {
     for (const [turn, name] of ['UTC', 'America/New_York', 'Asia/Tokyo'].entries()) {
