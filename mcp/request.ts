@@ -20,6 +20,14 @@ export const requestKeyArgument = text(
 
 type PersonRef = { readonly id: string; readonly displayName: string }
 
+/**
+ * A person in a sentence. A form can route to whoever its starter names, and the
+ * API answers the typed text itself where nobody has that id. That is no name,
+ * so it stays with what people wrote (AG-6).
+ */
+const personName = (person: PersonRef): string =>
+  person.displayName === person.id ? 'somebody without a name here' : person.displayName
+
 /** A row of the request list (VT-7). */
 export type Row = {
   readonly id: string
@@ -184,13 +192,13 @@ const OPEN: ReadonlySet<string> = new Set(['waiting', 'in-progress'])
 /** Who a request waits for, from its row. */
 export function waitsFor(row: Row): JsonObject | undefined {
   if (!OPEN.has(row.state)) return undefined
-  const names = row.assignees.map((person) => line(person.displayName))
+  const names = row.assignees.map((person) => line(personName(person)))
   return {
     people: names,
     nobody: row.unroutable,
     overdue: row.overdue,
     ...(row.assigneeCount > names.length ? { morePeople: row.assigneeCount - names.length } : {}),
-    ...(row.holder === undefined ? {} : { heldBy: line(row.holder.displayName) }),
+    ...(row.holder === undefined ? {} : { heldBy: line(personName(row.holder)) }),
     ...(row.stepSince === undefined ? {} : { since: moment(row.stepSince) }),
     ...(row.dueAt === undefined ? {} : { due: moment(row.dueAt) }),
   }
@@ -219,11 +227,8 @@ export function standing(row: Row, now: number): string {
   }
   const who =
     row.holder === undefined
-      ? people(
-          row.assignees.map((person) => person.displayName),
-          row.assigneeCount
-        )
-      : line(row.holder.displayName)
+      ? people(row.assignees.map(personName), row.assigneeCount)
+      : line(personName(row.holder))
   return sentences(
     `${row.number} waits for ${who} at ${step}${row.stepSince === undefined ? '' : `, for ${lasting(now - row.stepSince)}`}.`,
     row.overdue && 'It is overdue.'
