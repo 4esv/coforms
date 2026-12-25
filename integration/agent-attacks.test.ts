@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { Client } from 'pg'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Agent, InstanceView } from '../interface/client/client.js'
 import { queryDatabase } from './config.js'
@@ -233,4 +234,58 @@ test('AG-3 a type that nobody serves is refused, whatever it is called', async (
       body: { code: 'agent-refused' },
     })
   }
+})
+
+/** The lock of the log (server/db.ts): whoever holds it lets no append land. */
+const LOG_LOCK = 0x0c0f0245
+
+/**
+ * Let a request run until it waits to write, put an event on the log first, and
+ * let it go on: the race that a person loses who ends something too late.
+ */
+async function overtaken<T>(
+  request: () => Promise<T>,
+  event: { readonly type: string; readonly actor: string; readonly payload: object }
+): Promise<T> {
+  const client = new Client({ connectionString: demo.databaseUrl })
+  await client.connect()
+  try {
+    await client.query('begin')
+    await client.query('select pg_advisory_xact_lock($1)', [LOG_LOCK])
+    const answer = request()
+    const waits = `select 1 from pg_locks where locktype = 'advisory' and not granted
+      and database = (select oid from pg_database where datname = current_database())`
+    for (let tries = 0; (await client.query(waits)).rowCount === 0; tries += 1) {
+      if (tries === 500) throw new Error('the request never came to its write')
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    await client.query(
+      'insert into events (operation_id, type, at, actor, payload) values ($1, $2, $3, $4, $5)',
+      [randomUUID(), event.type, Date.now(), event.actor, JSON.stringify(event.payload)]
+    )
+    await client.query('commit')
+    return await answer
+  } finally {
+    await client.end()
+  }
+}
+
+test('AG-5 ID-5 a person who is deactivated while they make a key gets none', async () => {
+  const diane = await demo.person('Diane Kaplan')
+  const draft = { name: 'Too late', may: ['read'], flows: ['*'], expiresAt: Date.now() + DAY }
+  const answer = await overtaken(() => read(diane.send('POST', '/me/agents', draft)), {
+    type: 'user.deprovisioned@1',
+    actor: 'system:directory',
+    payload: { principal: diane.id, released: [] },
+  })
+  expect(answer.status).toBe(401)
+  expect(answer.body).not.toHaveProperty('key')
+})
+
+test('AG-1 I5 two keys that are made at the same moment do not share a name', async () => {
+  const draft = { name: 'Twin', may: ['read'], flows: [FORM], expiresAt: Date.now() + DAY }
+  const twins = await Promise.all(
+    [1, 2, 3, 4].map(() => read(james.send('POST', '/me/agents', draft)))
+  )
+  expect(twins.map(({ status }) => status).sort()).toEqual([201, 409, 409, 409])
 })

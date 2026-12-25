@@ -26,6 +26,7 @@ import {
   needRefusal,
 } from '../engine/agents.js'
 import { authorize } from '../engine/authorize.js'
+import { deprovisionedOf } from '../engine/membership.js'
 import type { Log, OperationDeps } from '../engine/operation.js'
 import type { PreparedUse } from '../engine/prepare.js'
 import { TASK_PREPARED } from '../engine/prepare.js'
@@ -33,11 +34,13 @@ import { auditPage, readAuditQuery } from './admin.js'
 import type { Config } from './config.js'
 import {
   appendOperation,
+  basisOf,
   listFlowSummaries,
   type Principal,
   principalById,
   readDisplayNames,
   readLog,
+  StaleBasis,
 } from './db.js'
 import type { Door } from './door.js'
 import { newOperationId, newStateId } from './ids.js'
@@ -50,6 +53,9 @@ const DAY_MS = 24 * 3_600_000
 
 /** The time of a use is kept to this, so that a busy agent does not write a row for each read. */
 const USED_MS = 60_000
+
+/** How often a key is made again on a log where the rights moved meanwhile. */
+const MAX_ATTEMPTS = 25
 
 const deps: OperationDeps = { clock: () => Date.now(), ids: () => newOperationId() }
 
@@ -251,43 +257,54 @@ export function mountAgents(app: Hono, door: Door): void {
     }
     const { principal } = entered.caller
     const { name, may, flows, expiresAt } = (await door.body(c)) ?? {}
-    const [log, requests, forms] = await Promise.all([
-      readLog(pool),
-      readRequests(pool),
-      listFlowSummaries(pool),
-    ])
-    const reader = readerOf(principal, log)
-    const id = newOperationId()
-    const result = makeAgent(
-      log,
-      id,
-      principal.id,
-      { name, may, flows, expiresAt },
-      {
-        now: Date.now(),
-        longestMs: config.agents.maxDays * DAY_MS,
-        // A form of the person: a grant is on it, or they read a request of it.
-        hasFlow: (slug) =>
-          authorize(reader.grants, 'flow.build', `flow:${slug}`) ||
-          (forms.some((form) => form.slug === slug) &&
-            (narrowGrants(reader.grants, { flows: [slug] }).length > 0 ||
-              [...requests.all()].some(
-                (entry) => entry.flow === slug && requests.mayRead(reader, entry.id)
-              ))),
-      },
-      deps
-    )
-    if (!result.accepted) {
-      const { reason, code, status } = result
-      return c.json({ error: reason, ...(code === undefined ? {} : { code }) }, status)
+    const [id, secret] = [newOperationId(), newStateId()]
+    for (let attempt = 1; ; attempt += 1) {
+      const [log, requests, forms] = await Promise.all([
+        readLog(pool),
+        readRequests(pool),
+        listFlowSummaries(pool),
+      ])
+      // Somebody deactivated the person while this request ran (AG-5).
+      if (deprovisionedOf(log).has(principal.id)) {
+        return c.json({ error: 'there is no session; sign in first' }, 401)
+      }
+      const reader = readerOf(principal, log)
+      const result = makeAgent(
+        log,
+        id,
+        principal.id,
+        { name, may, flows, expiresAt },
+        {
+          now: Date.now(),
+          longestMs: config.agents.maxDays * DAY_MS,
+          // A form of the person: a grant is on it, or they read a request of it.
+          hasFlow: (slug) =>
+            authorize(reader.grants, 'flow.build', `flow:${slug}`) ||
+            (forms.some((form) => form.slug === slug) &&
+              (narrowGrants(reader.grants, { flows: [slug] }).length > 0 ||
+                [...requests.all()].some(
+                  (entry) => entry.flow === slug && requests.mayRead(reader, entry.id)
+                ))),
+        },
+        deps
+      )
+      if (!result.accepted) {
+        const { reason, code, status } = result
+        return c.json({ error: reason, ...(code === undefined ? {} : { code }) }, status)
+      }
+      // The hash comes first: an agent on the log always has a key that works.
+      await pool.query(
+        'insert into agent_keys (agent, secret_hash) values ($1, $2) on conflict do nothing',
+        [id, hashOf(secret).toString('hex')]
+      )
+      try {
+        // Nobody gave the name to another agent or deactivated the person since (I5, I8).
+        await appendOperation(pool, result.operation, basisOf(log, []))
+        break
+      } catch (error) {
+        if (!(error instanceof StaleBasis) || attempt === MAX_ATTEMPTS) throw error
+      }
     }
-    const secret = newStateId()
-    // The hash comes first: an agent on the log always has a key that works.
-    await pool.query('insert into agent_keys (agent, secret_hash) values ($1, $2)', [
-      id,
-      hashOf(secret).toString('hex'),
-    ])
-    await appendOperation(pool, result.operation)
     const made = agentsOf(await readLog(pool)).get(id)
     if (made === undefined) throw new Error('the new agent is missing from the log (I4)')
     const [agent] = await shown([made])
