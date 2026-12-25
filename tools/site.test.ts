@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { dryRunLines } from '../cli/groups.js'
+import type { FlowDefinition } from '../engine/definition.js'
+import { submitRefusal } from '../engine/submission.js'
 import { FLOWS } from '../server/demo/flows/index.js'
 // @ts-expect-error the generator is a plain module without types (tools/*.mjs)
 import { buildSite } from './site.mjs'
@@ -21,7 +23,16 @@ import {
 } from './website/agent.js'
 // @ts-expect-error the generator is a plain module without types (tools/*.mjs)
 import { clean, operationsOf } from './website/reference.mjs'
-import { ask, nameOf, REGIONS, STARTERS, stopsOf, summaryOf, terminalOf } from './website/route.js'
+import {
+  ask,
+  definition,
+  nameOf,
+  REGIONS,
+  STARTERS,
+  stopsOf,
+  summaryOf,
+  terminalOf,
+} from './website/route.js'
 
 // Issue #266, DE-1, DE-5, MVP.md 11.6: the public site. The build renders the
 // first page, every guide page, the API reference, the charter documents and
@@ -244,11 +255,18 @@ test('#266 DR-1 the travel form of the first page answers what the engine and th
         ...ask(own),
       } as unknown as Parameters<typeof dryRunLines>[1]
       const printed = dryRunLines('travel-authorization', answer, nameOf)
+      // The page asks who, where and how much, so a terminal also says what a submit still needs.
       expect(terminalOf(own)).toBe(
-        printed.filter((line: string) => !/^(?:email|timer): /.test(line)).join('\n')
+        printed
+          .filter(
+            (line: string) => !/^(?:(?:email|timer): |a submit would be refused: )/.test(line)
+          )
+          .join('\n')
       )
     }
   }
+  // The trip that the agent sends is whole, so the page leaves out nothing about it.
+  expect(submitRefusal(definition as FlowDefinition, TRIP, AGENT)).toBeUndefined()
   const first = readFileSync(join(out, 'index.html'), 'utf8')
   for (const starter of STARTERS) expect(first).toContain(`<option value="${starter}"`)
   for (const region of REGIONS) expect(first).toContain(`value="${region}"`)
