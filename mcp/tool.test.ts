@@ -29,7 +29,7 @@ const tool = (run: Tool['run']): Tool => ({
   run,
 })
 
-test.fails('#316 every tool says plainly what it does to the data, and none of them decides', () => {
+test('#316 every tool says plainly what it does to the data, and none of them decides', () => {
   expect(TOOLS.map(({ name }) => name)).toEqual([
     'whoami',
     'find_forms',
@@ -66,7 +66,7 @@ test.fails('#316 every tool says plainly what it does to the data, and none of t
   }
 })
 
-test.fails('#316 a wrong argument is a result that says what to correct, and nothing is called', async () => {
+test('#316 a wrong argument is a result that says what to correct, and nothing is called', async () => {
   const result = await runTool(
     TOOLS.find(({ name }) => name === 'start_request') as Tool,
     { from: 'travel', answers: 'Bergen' },
@@ -169,7 +169,7 @@ test('#316 a requestKey that named another change is refused', () => {
   expect(() => sameChange({ a: { b: [1] } }, { a: { b: [1, 2] } }, 'k')).toThrow('requestKey')
 })
 
-test.fails('#316 the prompts leave the decision and the publication to the person', () => {
+test('#316 the prompts leave the decision and the publication to the person', () => {
   const { prompts, instructions } = kitOf(ground(never), '1', '{}')
   expect(prompts.map(({ name }) => name)).toEqual(['form_from_document', 'go_through_my_tasks'])
   const [form, tasks] = prompts.map((prompt) => prompt.text({ name: 'Equipment loan' }))

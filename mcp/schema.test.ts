@@ -63,7 +63,7 @@ test('#316 the check of the arguments agrees with a full validator, and says wha
   }
 })
 
-test.fails('#316 the schema of every tool is one that a client can use, and describes each part', () => {
+test('#316 the schema of every tool is one that a client can use, and describes each part', () => {
   const described = (value: unknown, at: string): readonly string[] => {
     if (typeof value !== 'object' || value === null) return []
     const one = value as Record<string, unknown>

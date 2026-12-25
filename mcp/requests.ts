@@ -1,0 +1,874 @@
+// AG-6, S06, VT-7, VT-8, FM-4, I1: the tools that start, fill in, send, find and
+// read a request, and comment on one.
+
+import { conditionText } from '../engine/cases.js'
+import { fieldsOf } from '../engine/definition.js'
+import { validateField } from '../engine/fields.js'
+import { humanize, outcomePast } from '../engine/wording.js'
+import { type Api, ApiRefusal, idFrom, Refusal, sameChange } from './api.js'
+import { formArgument, publishedForm } from './forms.js'
+import type { JsonObject } from './protocol.js'
+import {
+  answersFor,
+  answersOf,
+  answersSchema,
+  type Field,
+  fieldRefusal,
+  instancePath,
+  linkOf,
+  missingSchema,
+  missingWords,
+  openStep,
+  type Prepared,
+  peopleSchema,
+  type Row,
+  requestArgument,
+  requestKeyArgument,
+  rowOf,
+  standing,
+  stillMissing,
+  type View,
+  viewOf,
+  waitsFor,
+  waitsSchema,
+} from './request.js'
+import { choice, flag, list, shape, text, whole } from './schema.js'
+import { ADDS, READS, REPLACES, type Told, type Tool } from './tool.js'
+import { line, moment, plural, quoted, sentences } from './words.js'
+
+const draftOutput = shape(
+  {
+    request: text('The number of the request.'),
+    state: text('draft until it is sent.'),
+    link: text('The page where the person looks at it and changes it.'),
+    stillMissing: missingSchema,
+    readyToSubmit: flag('Whether every required answer is there.'),
+  },
+  {}
+)
+
+/** What start_request and fill_request answer: the draft and what it still needs. */
+async function draftTold(api: Api, view: View, first: string): Promise<Told> {
+  const missing = stillMissing(view)
+  const byPerson = missing.filter((one) => one.onlyAPerson)
+  return {
+    say: sentences(
+      first,
+      missing.length === 0
+        ? 'Every required answer is there. Show the person what you filled in before submit_request sends it.'
+        : `It still needs ${plural(missing.length, 'answer')}: ${missingWords(missing)}. Ask the person; do not make up an answer.`,
+      byPerson.length > 0 &&
+        'A file or a signature can only be given on the page. Give the person the link.'
+    ),
+    data: {
+      request: view.number,
+      state: view.status.state,
+      link: linkOf(api, { id: view.instanceId, number: view.number, state: view.status.state }),
+      stillMissing: missing,
+      readyToSubmit: missing.length === 0,
+    },
+  }
+}
+
+/** Refuse a value that its field would not take, before a draft holds it (FM-4). */
+function refuseWrongValues(fields: readonly Field[], answers: JsonObject): void {
+  const errors = fields.flatMap((field) => {
+    const value = answers[field.key]
+    // `null` empties an answer, and the options of another system are known to the server alone.
+    if (value === undefined || value === null) return []
+    if (field.options === undefined && /select|radio/.test(field.control)) return []
+    const error = validateField(field as never, value)
+    return error === undefined ? [] : [error]
+  })
+  if (errors.length > 0) {
+    fieldRefusal(new ApiRefusal(409, { errors }), fields, 'Nothing was written.')
+  }
+}
+
+export const startRequest: Tool = {
+  name: 'start_request',
+  title: 'Start a request',
+  description:
+    'Starts a request on a form as a private draft of the person, with the answers that you have. Nobody else sees it and nothing is sent: submit_request does that. The answer says what is still missing. Read the form with read_form first.',
+  needs: 'fill',
+  annotations: ADDS,
+  inputSchema: shape(
+    { form: formArgument },
+    {
+      answers: {
+        type: 'object',
+        description:
+          'The answers that you have, by the key of each field, for example {"destination": "Bergen", "total": 380}. Give only what the person said or what you read in their documents.',
+        additionalProperties: true,
+      },
+      requestKey: requestKeyArgument,
+    }
+  ),
+  outputSchema: draftOutput,
+  run: async (
+    { form, answers = {}, requestKey }: { form: string; answers?: JsonObject; requestKey?: string },
+    api
+  ) => {
+    const { definition } = await publishedForm(api, form)
+    const fields = fieldsOf(definition.steps[0]) as readonly Field[]
+    const values = await answersFor(api, fields, answers)
+    refuseWrongValues(fields, values)
+    const id = await api.changeId('start_request', form, requestKey)
+    const held = await api.change(id, 'instance.started@1', {
+      flow: form,
+      instanceId: idFrom([id, 'request']),
+      values,
+    })
+    sameChange(values, held.values, requestKey)
+    const view = await viewOf(api, String(held.instanceId))
+    return draftTold(api, view, `${view.number} is started as a draft on the form ${form}.`)
+  },
+}
+
+export const fillRequest: Tool = {
+  name: 'fill_request',
+  title: 'Fill in a request',
+  description:
+    'Changes the answers of a draft, also of one that came back for changes. It writes the answers that you give over the ones that are there and leaves the others as they are. The answer says, by label, what is still missing. It cannot add a file or a signature.',
+  needs: 'fill',
+  annotations: ADDS,
+  inputSchema: shape(
+    {
+      request: requestArgument,
+      answers: {
+        type: 'object',
+        description:
+          'The answers to write, by the key of each field. null empties one. Give only what the person said or what you read in their documents.',
+        additionalProperties: true,
+      },
+    },
+    { requestKey: requestKeyArgument }
+  ),
+  outputSchema: draftOutput,
+  run: async (
+    { request, answers, requestKey }: { request: string; answers: JsonObject; requestKey?: string },
+    api
+  ) => {
+    const view = await draftOnly(api, request, 'its answers cannot be changed here')
+    const mine = await requestFields(api, view)
+    const values = await answersFor(api, mine, answers)
+    refuseWrongValues(mine, values)
+    const held = await api.change(
+      await api.changeId('fill_request', view.instanceId, requestKey),
+      'draft.edited@1',
+      { instanceId: view.instanceId, values }
+    )
+    sameChange(values, held.values, requestKey)
+    const count = Object.keys(values).length
+    return draftTold(
+      api,
+      await viewOf(api, view.instanceId),
+      `${plural(count, 'answer is', 'answers are')} written to ${view.number}.`
+    )
+  },
+}
+
+/**
+ * Every field that the person may fill in on the request form, also one that
+ * shows only after another answer: both may come in the same call. A draft is
+ * always on the newest version (RT-6).
+ */
+async function requestFields(api: Api, view: View): Promise<readonly Field[]> {
+  const row = await rowOf(api, view)
+  if (row === undefined) return view.fields.filter((field) => view.editable.includes(field.key))
+  const [form] = (await publishedForm(api, row.flowSlug)).definition.steps
+  return fieldsOf(form).filter((field) => form.editable?.includes(field.key) ?? true)
+}
+
+/** A draft of the person, or the refusal that says who has the request now. */
+async function draftOnly(api: Api, request: string, what: string): Promise<View> {
+  const view = await viewOf(api, request)
+  if (view.status.state === 'draft') return view
+  throw new Refusal(
+    `Nothing was written. ${view.number} was sent already, so ${what}. Whoever decides can return it for changes; the person can also withdraw it on the page: ${linkOf(api, { id: view.instanceId, number: view.number, state: view.status.state })}`
+  )
+}
+
+const whereOutput = {
+  request: text('The number of the request.'),
+  state: text('draft, waiting, in-progress, done, withdrawn or cancelled.'),
+  link: text('The page of the request.'),
+}
+
+export const submitRequest: Tool = {
+  name: 'submit_request',
+  title: 'Send a request',
+  description:
+    'Sends a draft to the people who decide. They get an email at once, so do it only when the person told you to send this request. It refuses a draft with a missing or wrong answer and names each one. When the form asks for a signature on the request, only a person can send it, on the page.',
+  needs: 'submit',
+  annotations: REPLACES,
+  inputSchema: shape({ request: requestArgument }, { requestKey: requestKeyArgument }),
+  outputSchema: shape(whereOutput, { waitsFor: waitsSchema }),
+  run: async ({ request, requestKey }: { request: string; requestKey?: string }, api) => {
+    const view = await viewOf(api, request)
+    const id = await api.changeId('submit_request', view.instanceId, requestKey)
+    if (view.status.state !== 'draft' && requestKey === undefined) {
+      await draftOnly(api, request, 'it cannot be sent again')
+    }
+    try {
+      await api.change(id, 'instance.submitted@1', {
+        instanceId: view.instanceId,
+        version: view.version,
+      })
+    } catch (error) {
+      if (view.status.state !== 'draft') await draftOnly(api, request, 'it cannot be sent again')
+      const missing = stillMissing(view)
+      if (missing.length > 0 && error instanceof ApiRefusal && error.body.code === undefined) {
+        throw new Refusal(
+          `Nothing was sent. ${view.number} still needs ${missingWords(missing)}. Ask the person, and give the answers with fill_request.`
+        )
+      }
+      fieldRefusal(error, view.fields, 'Nothing was sent.')
+    }
+    const now = await viewOf(api, view.instanceId)
+    const row = await rowOf(api, now)
+    const waits = row === undefined ? undefined : waitsFor(row)
+    return {
+      say: sentences(
+        `${now.number} is sent.`,
+        row !== undefined && standing(row, api.ground.clock())
+      ),
+      data: {
+        request: now.number,
+        state: now.status.state,
+        link: linkOf(api, { id: now.instanceId, number: now.number, state: now.status.state }),
+        ...(waits === undefined ? {} : { waitsFor: waits }),
+      },
+    }
+  },
+}
+
+const STATES = [
+  'waiting',
+  'unclaimed',
+  'overdue',
+  'unroutable',
+  'done',
+  'rejected',
+  'withdrawn',
+  'cancelled',
+  'draft',
+] as const
+
+export const rowSchema = (more: Readonly<Record<string, JsonObject>> = {}): JsonObject =>
+  shape(
+    {
+      ...whereOutput,
+      form: text('The short name of the form.'),
+      formTitle: text('What people call the form.'),
+      startedBy: text('Who asks.'),
+      writtenByPeople: peopleSchema(
+        { subject: text('What the request is about, from its answers.') },
+        { answers: { type: 'object', description: 'The answers that you asked for, by key.' } }
+      ),
+      ...more,
+    },
+    {
+      step: text('The open step, as people call it.'),
+      waitsFor: waitsSchema,
+      sent: text('When it was first sent.'),
+      result: text('How it ended, when an outcome ended it.'),
+    }
+  )
+
+export function rowTold(api: Api, row: Row, answers = false): JsonObject {
+  const waits = waitsFor(row)
+  return {
+    request: row.number,
+    state: row.state,
+    link: linkOf(api, row),
+    form: row.flowSlug,
+    formTitle: row.flowTitle ?? row.flowSlug,
+    startedBy: line(row.starter.displayName),
+    ...(row.currentStep === undefined ? {} : { step: openStep(row) }),
+    ...(waits === undefined ? {} : { waitsFor: waits }),
+    ...(row.submittedAt === undefined ? {} : { sent: moment(row.submittedAt) }),
+    ...(row.result === undefined ? {} : { result: row.result }),
+    writtenByPeople: {
+      subject: row.subject,
+      ...(answers ? { answers: row.fields ?? {} } : {}),
+    },
+  }
+}
+
+export const pageArguments = {
+  limit: whole('How many to give at most; 20 without it.', 1, 100),
+  cursor: text('The nextCursor of the answer before, for the next page, with the same filters.'),
+}
+const DAY = 'as YYYY-MM-DD, today, today-30 or today+7'
+
+export const findRequests: Tool = {
+  name: 'find_requests',
+  title: 'Find requests',
+  description:
+    'Lists the requests that the person may read, with who each one waits for. Use it for questions such as "where is my trip", "what is overdue in purchasing" or "what did we buy from Delmarch". For what the person has to do, use my_tasks. It gives the subject of each and not the answers, unless you name answerKeys.',
+  needs: 'read',
+  annotations: READS,
+  inputSchema: shape(
+    {},
+    {
+      query: text('Words to find in the subject, the number or the name of who asks.', {
+        maxLength: 200,
+      }),
+      form: formArgument,
+      state: choice(
+        "Which ones: waiting (a step is open), unclaimed (nobody took it), overdue, unroutable (it reaches nobody), done, rejected, withdrawn, cancelled, or draft (only the person's own). Without it, all but drafts.",
+        STATES
+      ),
+      startedByMe: flag('Only the ones that the person started.'),
+      sentFrom: text(`The first day that they were sent on, ${DAY}.`),
+      sentTo: text(`The last day that they were sent on, ${DAY}.`),
+      sort: choice(
+        'waiting puts the longest wait first (the default), newest the newest, due the nearest due time.',
+        ['waiting', 'newest', 'due']
+      ),
+      answerKeys: list(
+        'The keys of answers to show for each, from read_form. It needs form.',
+        { type: 'string' },
+        { maxItems: 20 }
+      ),
+      ...pageArguments,
+    }
+  ),
+  outputSchema: shape(
+    {
+      requests: list('The requests of this page.', rowSchema()),
+      total: whole('How many fit, over all pages.'),
+    },
+    { nextCursor: text('Give it as cursor for the next page; absent on the last one.') }
+  ),
+  run: async (
+    {
+      query,
+      form,
+      state,
+      startedByMe,
+      sentFrom,
+      sentTo,
+      sort = 'waiting',
+      answerKeys,
+      limit = 20,
+      cursor,
+    }: {
+      query?: string
+      form?: string
+      state?: string
+      startedByMe?: boolean
+      sentFrom?: string
+      sentTo?: string
+      sort?: string
+      answerKeys?: readonly string[]
+      limit?: number
+      cursor?: string
+    },
+    api
+  ) => {
+    if (answerKeys !== undefined && form === undefined) {
+      throw new Refusal('answerKeys needs form, because each form has its own answers.')
+    }
+    const asked: Readonly<Record<string, string | undefined>> = {
+      q: query,
+      flow: form,
+      state,
+      starter: startedByMe === true ? 'me' : undefined,
+      submittedFrom: sentFrom,
+      submittedTo: sentTo,
+      sort: { waiting: 'age', newest: 'submitted', due: 'due' }[sort],
+      fields: answerKeys?.join(','),
+      limit: String(limit),
+      cursor,
+    }
+    const search = new URLSearchParams(
+      Object.entries(asked).filter((entry): entry is [string, string] => entry[1] !== undefined)
+    )
+    const found = await api.get<Page>(`/api/v1/instances?${search}`)
+    return pageTold(api, found, 'request fits', 'requests fit', answerKeys !== undefined)
+  },
+}
+
+export type Page = {
+  readonly items: readonly Row[]
+  readonly total: number
+  readonly nextCursor?: string
+}
+
+export function pageTold(
+  api: Api,
+  { items, total, nextCursor }: Page,
+  one: string,
+  many: string,
+  answers = false
+): Told {
+  const now = api.ground.clock()
+  return {
+    say: sentences(
+      total === 0 ? `No ${one}.` : `${plural(total, one, many)}.`,
+      ...items.slice(0, 5).map((row) => standing(row, now)),
+      items.length > 5 && 'The rest stands in the data.',
+      nextCursor !== undefined && 'There are more; ask again with nextCursor.'
+    ),
+    data: {
+      requests: items.map((row) => rowTold(api, row, answers)),
+      total,
+      ...(nextCursor === undefined ? {} : { nextCursor }),
+    },
+  }
+}
+
+type Entry = {
+  readonly seq: number
+  readonly at: number
+  readonly actor?: string
+  readonly agent?: { readonly name: string }
+  readonly type: string
+  readonly stepLabel?: string
+  readonly step?: string
+  readonly outcome?: string
+  readonly outcomeLabel?: string
+  readonly comment?: string
+  readonly reason?: string
+  readonly undone?: boolean
+  readonly change?: string
+}
+
+type Comment = {
+  readonly id: string
+  readonly at: number
+  readonly actor: string
+  readonly agent?: { readonly name: string }
+  readonly text: string
+  readonly audience: string
+  readonly about?: { readonly field?: string; readonly step?: string }
+  readonly replyTo?: string
+}
+
+const DID: Readonly<Record<string, string>> = {
+  'instance.started': 'started the request',
+  'instance.submitted': 'sent the request',
+  'draft.edited': 'changed the draft',
+  'draft.rebound': 'the draft moved to a newer version of the form',
+  'step.claimed': 'took the task',
+  'step.sent-back': 'returned it for changes',
+  'step.taken-over': 'took the task over',
+  'step.decider-removed': 'left the people who decide',
+  'task.released': 'gave the task back',
+  'task.reassigned': 'assigned the task to somebody else',
+  'task.reminded': 'sent a reminder',
+  'task.prepared': 'prepared a decision',
+  'task.prepared-dismissed': 'set a prepared decision aside',
+  'comment.added': 'commented',
+  'comment.corrected': 'corrected a comment',
+  'instance.withdrawn': 'withdrew the request',
+  'instance.cancelled': 'cancelled the request',
+  'instance.undone': 'opened the request again',
+  'event.undone': 'undid an action',
+  'timer.fired': 'a reminder or an escalation went out',
+  'user.deprovisioned': 'left the organization',
+}
+
+function didWords(entry: Entry): string {
+  const type = entry.type.replace(/@\d+$/, '')
+  if (entry.outcome !== undefined && type !== 'step.sent-back') {
+    const labels =
+      entry.outcomeLabel === undefined ? undefined : { [entry.outcome]: entry.outcomeLabel }
+    const past = outcomePast(entry.outcome, labels)
+    return `${past.charAt(0).toLowerCase()}${past.slice(1)}`
+  }
+  return DID[type] ?? humanize(type).toLowerCase()
+}
+
+const MOST_COMMENTS = 50
+
+export const readRequest: Tool = {
+  name: 'read_request',
+  title: 'Read a request',
+  description:
+    'Reads one request: where it stands, who it waits for and since when, its path with the reason for each step that is left out, the answers that the person may see, the comments and the history. Use it before prepare_decision, and to answer "why is this not done". Files are named and not read.',
+  needs: 'read',
+  annotations: READS,
+  inputSchema: shape(
+    { request: requestArgument },
+    {
+      onlyAnswers: list(
+        'The keys of single answers, to get only these, in full. Without it, all answers come, and a very long one is cut.',
+        { type: 'string' },
+        { minItems: 1, maxItems: 50 }
+      ),
+    }
+  ),
+  outputSchema: shape(
+    {
+      ...whereOutput,
+      form: text('The short name of the form.'),
+      formTitle: text('What people call the form.'),
+      startedBy: text('Who asks.'),
+      path: list(
+        'The steps in order.',
+        shape(
+          {
+            step: text('The key of the step.'),
+            name: text('What people call it.'),
+            state: text(
+              'not-reached, unopened (nobody took it yet), opened, completed, skipped or sent-back.'
+            ),
+          },
+          {
+            because: text('The condition that leaves it out.'),
+            notNeeded: flag('Whether it will be left out as the answers stand now.'),
+            entered: text('When the request came to it.'),
+            due: text('When it is due.'),
+            decisions: list(
+              'What each person decided, on a step that asks several.',
+              shape({ by: text('The person.'), outcome: text('What they chose.') })
+            ),
+            waitsForDecisionOf: list('Who has not decided yet.', { type: 'string' }),
+          }
+        )
+      ),
+      canChoose: list(
+        'What the person of the key may choose on the open step. You cannot choose for them; prepare_decision proposes one.',
+        shape({
+          outcome: text('The key, for prepare_decision.'),
+          label: text('What the button says.'),
+          commentRequired: flag('Whether the person has to say why.'),
+        })
+      ),
+      writtenByPeople: peopleSchema(
+        { subject: text('What the request is about.'), answers: answersSchema },
+        {
+          comments: list(
+            'The conversation, oldest first; the newest 50.',
+            shape(
+              {
+                comment: text('The id, for replyTo of the tool comment.'),
+                by: text('Who wrote it.'),
+                at: text('When.'),
+                text: text('What it says.'),
+                onlyForDeciders: flag('Whether the person who asks cannot see it.'),
+              },
+              {
+                about: text('The key of the answer or the step that it is about.'),
+                replyTo: text('The comment that it answers.'),
+              }
+            )
+          ),
+          reasons: list(
+            'What people wrote with a decision, a return or another action.',
+            shape({
+              by: text('Who.'),
+              at: text('When.'),
+              did: text('What they did.'),
+              text: text('What they wrote.'),
+            })
+          ),
+          prepared: list(
+            'What agents prepared for the open step. It decides nothing.',
+            shape({
+              agent: text('The agent.'),
+              outcome: text('What it proposes.'),
+              comment: text('The words that it proposes.'),
+              reasons: list('Its reasons, or the answers that it names.', { type: 'string' }),
+              outdated: flag('Whether an answer changed since.'),
+            })
+          ),
+        }
+      ),
+    },
+    {
+      result: text('How it ended, when an outcome ended it.'),
+      step: text('The open step, as people call it.'),
+      waitsFor: waitsSchema,
+      sent: text('When it was first sent.'),
+      signatures: list(
+        'Who signed, checked now.',
+        shape({
+          answer: text('The key of the signature.'),
+          by: text('Who signed.'),
+          at: text('When.'),
+          state: text('valid, or changed when an answer changed after it.'),
+        })
+      ),
+      stillMissing: missingSchema,
+      history: list(
+        'What happened, oldest first.',
+        shape(
+          { at: text('When.'), by: text('Who, or CoForms itself.'), did: text('What.') },
+          {
+            through: text('The agent that did it for that person.'),
+            step: text('The step.'),
+            undone: flag('Whether somebody undid it later.'),
+          }
+        )
+      ),
+    }
+  ),
+  run: async (
+    { request, onlyAnswers }: { request: string; onlyAnswers?: readonly string[] },
+    api
+  ) => {
+    const view = await viewOf(api, request)
+    const path = instancePath(view.instanceId)
+    const all = onlyAnswers === undefined
+    const [row, readers, talk, entries] = await Promise.all([
+      rowOf(api, view),
+      api.get<readonly { readonly id: string; readonly displayName: string }[]>(`${path}/readers`),
+      all
+        ? api.get<{
+            readonly comments: readonly Comment[]
+            readonly names: Readonly<Record<string, string>>
+          }>(`${path}/comments`)
+        : { comments: [], names: {} },
+      all ? api.get<readonly Entry[]>(`${path}/timeline`) : [],
+    ])
+    const names: Readonly<Record<string, string>> = {
+      ...Object.fromEntries(readers.map((person) => [person.id, person.displayName])),
+      ...talk.names,
+      ...view.names,
+      ...(row === undefined ? {} : { [row.starter.id]: row.starter.displayName }),
+    }
+    const by = (id: string | undefined): string =>
+      id === undefined ? 'CoForms' : line(names[id] ?? 'somebody')
+    const missing = view.status.state === 'draft' ? stillMissing(view) : []
+    const waits = row === undefined ? undefined : waitsFor(row)
+    const reasons = entries.flatMap((entry) => {
+      const words = entry.type.startsWith('comment.')
+        ? entry.reason
+        : (entry.comment ?? entry.reason)
+      return words === undefined
+        ? []
+        : [{ by: by(entry.actor), at: moment(entry.at), did: didWords(entry), text: words }]
+    })
+    const answers = answersOf({ ...view, names }, onlyAnswers)
+    const unknown = onlyAnswers?.filter((key) => !view.fields.some((field) => field.key === key))
+    const choices = view.allowedOutcomes.map((outcome) => ({
+      outcome,
+      label: view.outcomeLabels?.[outcome] ?? humanize(outcome),
+      commentRequired: needsComment(view, outcome),
+    }))
+    const prepared = (view.prepared ?? []).map((one) => preparedTold(one))
+    return {
+      say: sentences(
+        row === undefined ? `${view.number}.` : standing(row, api.ground.clock()),
+        choices.length > 0 &&
+          'The person of this key may decide on it. You cannot; prepare_decision puts a proposal in front of them.',
+        missing.length > 0 && `It still needs ${missingWords(missing)}.`,
+        unknown !== undefined &&
+          unknown.length > 0 &&
+          `The person sees no answer ${unknown.map(quoted).join(', ')} here.`
+      ),
+      data: {
+        request: view.number,
+        state: view.status.state,
+        link: linkOf(api, { id: view.instanceId, number: view.number, state: view.status.state }),
+        form: row?.flowSlug ?? '',
+        formTitle: row?.flowTitle ?? row?.flowSlug ?? '',
+        startedBy: by(row?.starter.id),
+        ...(view.status.result === undefined ? {} : { result: view.status.result }),
+        ...(row === undefined || waits === undefined ? {} : { step: openStep(row) }),
+        ...(waits === undefined ? {} : { waitsFor: waits }),
+        ...(row?.submittedAt === undefined ? {} : { sent: moment(row.submittedAt) }),
+        path: view.tracker.map((step) => ({
+          step: step.key,
+          name: step.label ?? humanize(step.key),
+          state: step.state,
+          ...(step.condition === undefined
+            ? step.outcome === undefined
+              ? {}
+              : { because: `the outcome ${step.outcome} passed over it` }
+            : { because: conditionText(step.condition) }),
+          ...(step.notNeeded === true ? { notNeeded: true } : {}),
+          ...(step.startAt === undefined ? {} : { entered: moment(step.startAt) }),
+          ...(step.dueAt === undefined ? {} : { due: moment(step.dueAt) }),
+          ...(step.decisions === undefined
+            ? {}
+            : {
+                decisions: step.decisions.map((one) => ({
+                  by: by(one.actor),
+                  outcome: one.outcome,
+                })),
+              }),
+          ...(step.pending === undefined ? {} : { waitsForDecisionOf: step.pending.map(by) }),
+        })),
+        canChoose: choices,
+        ...(view.signatures === undefined
+          ? {}
+          : {
+              signatures: view.signatures.map((one) => ({
+                answer: one.field,
+                by: by(one.signer),
+                at: moment(one.at),
+                state: one.state,
+              })),
+            }),
+        ...(missing.length === 0 ? {} : { stillMissing: missing }),
+        ...(all
+          ? {
+              history: entries.map((entry) => ({
+                at: moment(entry.at),
+                by: by(entry.actor),
+                did: didWords(entry),
+                ...(entry.agent === undefined ? {} : { through: line(entry.agent.name) }),
+                ...(entry.step === undefined
+                  ? {}
+                  : { step: entry.stepLabel ?? humanize(entry.step) }),
+                ...(entry.undone === true ? { undone: true } : {}),
+              })),
+            }
+          : {}),
+        writtenByPeople: {
+          subject: view.subject,
+          answers,
+          ...(all
+            ? {
+                comments: talk.comments.slice(-MOST_COMMENTS).map((one) => ({
+                  comment: one.id,
+                  by: by(one.actor),
+                  at: moment(one.at),
+                  text: one.text,
+                  onlyForDeciders: one.audience === 'deciders',
+                  ...(one.about === undefined ? {} : { about: one.about.field ?? one.about.step }),
+                  ...(one.replyTo === undefined ? {} : { replyTo: one.replyTo }),
+                })),
+                reasons,
+                ...(prepared.length === 0 ? {} : { prepared }),
+              }
+            : {}),
+        },
+      },
+    }
+  },
+}
+
+/** What an agent wrote may repeat what people wrote, so it stands with their words. */
+const preparedTold = (one: Prepared): JsonObject => ({
+  agent: line(one.agent.name),
+  outcome: one.outcome,
+  comment: one.comment ?? '',
+  reasons: one.because.map((reason) => reason.text ?? `the answer ${reason.field}`),
+  outdated: one.outdated,
+})
+
+/** Whether the person has to say why: the form asks it, or the request goes back (WF-2, WF-3). */
+export function needsComment(view: View, outcome: string): boolean {
+  if (outcome === 'send_back') return true
+  const transition = view.transitions?.[outcome]
+  if (transition?.comment === 'required') return true
+  return transition?.to !== undefined && view.previousSteps.includes(transition.to)
+}
+
+export const comment: Tool = {
+  name: 'comment',
+  title: 'Comment on a request',
+  description:
+    'Adds a comment to a request, in the name of the person and marked as written through you. Everybody who may read the request sees it, and a comment is never deleted, so say what the person asked you to say. It decides nothing.',
+  needs: 'fill',
+  annotations: ADDS,
+  inputSchema: shape(
+    {
+      request: requestArgument,
+      text: text('The comment, as plain text.', { minLength: 1, maxLength: 4000 }),
+    },
+    {
+      onlyForDeciders: flag(
+        'Whether only the people who decide read it, and not the person who asks. The person of the key must be one of them.'
+      ),
+      aboutAnswer: text('The key of the answer that it is about.'),
+      replyTo: text('The id of the comment that it answers, from read_request.'),
+      mention: list(
+        'Full names of people who may read the request. Each one gets an email.',
+        { type: 'string' },
+        { maxItems: 20 }
+      ),
+      requestKey: requestKeyArgument,
+    }
+  ),
+  outputSchema: shape({
+    request: text('The number of the request.'),
+    comment: text('The id of the comment.'),
+    link: text('The page of the request.'),
+    told: list('Who gets an email about it.', { type: 'string' }),
+  }),
+  run: async (
+    {
+      request,
+      text: words,
+      onlyForDeciders = false,
+      aboutAnswer,
+      replyTo,
+      mention = [],
+      requestKey,
+    }: {
+      request: string
+      text: string
+      onlyForDeciders?: boolean
+      aboutAnswer?: string
+      replyTo?: string
+      mention?: readonly string[]
+      requestKey?: string
+    },
+    api
+  ) => {
+    const view = await viewOf(api, request)
+    const named = await namedReaders(api, view, mention)
+    const id = await api.changeId('comment', view.instanceId, requestKey)
+    const payload = {
+      instanceId: view.instanceId,
+      text: words,
+      audience: onlyForDeciders ? 'deciders' : 'everyone',
+      ...(aboutAnswer === undefined ? {} : { about: { field: aboutAnswer } }),
+      ...(replyTo === undefined ? {} : { replyTo }),
+      ...(named.length === 0 ? {} : { mentions: named.map((person) => person.id) }),
+    }
+    const held = await api.change(id, 'comment.added@1', payload)
+    sameChange({ text: words }, held, requestKey)
+    return {
+      say: sentences(
+        `The comment is on ${view.number}.`,
+        named.length > 0 && `${plural(named.length, 'person gets', 'people get')} an email.`
+      ),
+      data: {
+        request: view.number,
+        comment: id,
+        link: linkOf(api, {
+          id: view.instanceId,
+          number: view.number,
+          state: view.status.state,
+        }),
+        told: named.map((person) => line(person.displayName)),
+      },
+    }
+  },
+}
+
+async function namedReaders(
+  api: Api,
+  view: View,
+  mention: readonly string[]
+): Promise<readonly { readonly id: string; readonly displayName: string }[]> {
+  if (mention.length === 0) return []
+  const readers = await api.get<readonly { readonly id: string; readonly displayName: string }[]>(
+    instancePath(view.instanceId, '/readers')
+  )
+  return mention.map((name) => {
+    const fits = readers.filter(
+      (person) => person.displayName.toLowerCase() === name.trim().toLowerCase()
+    )
+    if (fits.length === 1) return fits[0]
+    throw new Refusal(
+      `Nothing was written. ${fits.length === 0 ? `Nobody called ${quoted(name)} may read ${view.number}` : `${quoted(name)} fits several people`}. The people who may read it: ${readers.map((person) => line(person.displayName)).join(', ')}.`
+    )
+  })
+}
+
+export const REQUEST_TOOLS: readonly Tool[] = [
+  startRequest,
+  fillRequest,
+  submitRequest,
+  findRequests,
+  readRequest,
+]
