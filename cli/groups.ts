@@ -529,18 +529,30 @@ export async function runInstanceGroup(
     return 0
   }
   if (action === 'timeline') {
-    await session(args, env)
+    const { principal } = await session(args, env)
     const entries = await readInstanceTimeline(
       instanceId,
       has(args, '--with-changes') ? 'true' : undefined
     )
+    // An id says nothing to a person, so the lines have the names that they may read.
+    const names = new Map(
+      json
+        ? []
+        : [
+            ...Object.entries((await currentInstance(instanceId)).names ?? {}),
+            ...(await listInstanceReaders(instanceId)).map((one) => [one.id, one.displayName]),
+            [principal.id, principal.displayName],
+          ].map(([id = '', displayName = '']) => [id, displayName] as const)
+    )
+    const nameOf = (id: string | undefined): string =>
+      id === undefined ? 'system' : (names.get(id) ?? id)
     report(
       json,
       { ok: true, instanceId, entries },
       entries
         .map(
           (entry) =>
-            `${entry.seq}  ${new Date(entry.at).toISOString()}  ${through(entry.standsFor === undefined ? (entry.actor ?? 'system') : `${entry.actor ?? 'system'} for ${entry.standsFor}`, entry.agent?.name)}  ${entry.type}` +
+            `${entry.seq}  ${new Date(entry.at).toISOString()}  ${through(`${nameOf(entry.actor)}${entry.standsFor === undefined ? '' : ` for ${nameOf(entry.standsFor)}`}`, entry.agent?.name)}  ${entry.type}` +
             (entry.step === undefined ? '' : `  ${entry.step}`) +
             (entry.outcome === undefined ? '' : `  ${entry.outcome}`) +
             (entry.receivedAt === undefined
@@ -550,7 +562,7 @@ export async function runInstanceGroup(
             (entry.comment === undefined ? '' : `  "${entry.comment}"`) +
             (entry.prepared?.agent === undefined
               ? ''
-              : `  ${preparedBy(entry.prepared.agent.name, entry.prepared.changed, entry.actor ?? 'system')}`)
+              : `  ${preparedBy(entry.prepared.agent.name, entry.prepared.changed, nameOf(entry.actor))}`)
         )
         .join('\n') || 'no events'
     )

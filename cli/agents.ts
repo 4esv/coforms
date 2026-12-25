@@ -263,10 +263,18 @@ export function usePrepared(
 }
 
 /** The lines of `task show` about prepared decisions: who, for whom, what and why. */
-export function preparedLines({ prepared = [], fields }: InstanceView): readonly string[] {
+export function preparedLines({
+  prepared = [],
+  fields,
+  names = {},
+}: InstanceView): readonly string[] {
   const labels = new Map(fields.map((field) => [field.key, field.label ?? field.key]))
   return prepared.flatMap((one) => [
-    `  prepared by ${one.agent.name} for ${one.forPerson}, not decided: ${one.outcome}` +
+    `  prepared by ${one.agent.name} for ${one.forPerson}` +
+      (one.standsFor === undefined
+        ? ''
+        : ` in the place of ${names[one.standsFor] ?? one.standsFor}`) +
+      `, not decided: ${one.outcome}` +
       (one.comment === undefined ? '' : `: "${one.comment}"`) +
       (one.outdated
         ? ` (out of date: ${and(one.changedFields ?? []) || 'an answer'} changed since)`

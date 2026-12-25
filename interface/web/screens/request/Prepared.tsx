@@ -77,6 +77,9 @@ function Prepared(props: Shared & { readonly prepared: PreparedDecision }): Reac
       <span>
         <strong>{`Prepared by ${agent.name}`}</strong>
         {`, for ${mine ? 'you' : nameOf(prepared.forPerson, view.names)}`}
+        {prepared.standsFor === undefined
+          ? null
+          : `, in the place of ${nameOf(prepared.standsFor, view.names)}`}
       </span>
       <span className={css.when}>
         <When at={prepared.at} />

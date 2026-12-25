@@ -57,6 +57,10 @@ test('AG-4 the card says who prepared what for whom and what it rests on', () =>
   }
 })
 
+test('AG-4 AS-8 the card names the person who is away and whose decision it is', () => {
+  expect(draw([{ ...one, standsFor: 'ana' }])).toContain('for you, in the place of Ana Lima')
+})
+
 test('I16 A4 nothing on the card is a button that decides', () => {
   expect(draw([one])).not.toContain('data-outcome=')
   expect(draw([one], 'op-1')).toContain('then choose Approve or another outcome')
