@@ -79,7 +79,7 @@ Each target has exactly one key:
 | Target | Who |
 |---|---|
 | \`{ "manager-of": "starter" }\` | The manager of the person who asks. |
-| \`{ "team": "finance" }\` | A team of CoForms, by its name. \`check_form\` answers with the ones that exist, in \`teams\`. |
+| \`{ "team": "finance" }\` | A team of CoForms, by its name. Take a likely name, and \`check_form\` lists the ones that exist when yours is none of them. |
 | \`{ "group": "..." }\` | A group of the directory, by its id. |
 | \`{ "field": "lead" }\` | The person chosen in the field \`lead\`, which has the control \`user\`. |
 | \`{ "user": "..." }\` | One person, by their id, which no tool looks up. Use a team: people leave. |

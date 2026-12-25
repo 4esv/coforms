@@ -161,11 +161,13 @@ test('#316 a file that is missing is asked from a person, with the page where th
   expect(said).not.toContain('fill_request')
 })
 
-test('#316 the cases go along with a draft, and the teams come with a check', async () => {
+test('#316 the cases go along with a draft, and a check names the teams', async () => {
   const eric = await assistant('Eric Halvorsen')
   const form = 'loan-cases'
   const checked = await eric('check_form', { form, definition: EXAMPLE, cases: EXAMPLE_CASES })
-  expect(checked.data.teams.length).toBeGreaterThan(3)
+  expect(checked.data.warnings).toMatchObject([
+    { code: 'unknown-team', message: expect.stringContaining('the teams are') },
+  ])
   expect(checked.data.cases.at(-1)).toMatchObject({
     holds: true,
     refusedBecause: 'step request: address is required',

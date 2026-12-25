@@ -533,7 +533,6 @@ export const checkForm: Tool = {
         shape({ code: text('The kind of warning.'), path: text('Where.'), message: text('Why.') })
       ),
       effect: list('What the change does to people, in sentences.', { type: 'string' }),
-      teams: list('The teams that exist here, for the target team.', { type: 'string' }),
     },
     {
       cases: list(
@@ -568,10 +567,7 @@ export const checkForm: Tool = {
     { form, definition, cases }: { form: string; definition: JsonObject; cases?: JsonObject },
     api
   ) => {
-    const [checked, teams] = await Promise.all([
-      checkDefinitionOf(api, form, definition, cases),
-      api.get<readonly { readonly name: string }[]>('/api/v1/teams'),
-    ])
+    const checked = await checkDefinitionOf(api, form, definition, cases)
     const failing = checked.cases?.filter((one) => !one.ok).length ?? 0
     const total = checked.cases?.length ?? 0
     const good = checked.valid && checked.problems.length === 0
@@ -596,7 +592,6 @@ export const checkForm: Tool = {
         problems: checked.problems,
         warnings: checked.warnings,
         effect: checked.effect,
-        teams: teams.map((team) => line(team.name)),
         ...(checked.cases === undefined
           ? {}
           : {
@@ -856,19 +851,23 @@ export const tryForm: Tool = {
     }),
     steps: list(
       'The steps that the answers lead through when everybody approves.',
-      shape({
-        step: text('The key of the step.'),
-        name: text('What people call it.'),
-        people: list('Who it goes to.', { type: 'string' }),
-        nobody: flag('Whether it reaches nobody, so that a request would be stuck there.'),
-        asksWhoStarted: flag(
-          'Whether the person who asks is one of them and could decide on their own request.'
-        ),
-        outcomes: list(
-          'What can be chosen, and where it leads.',
-          shape({ outcome: text('The outcome.'), leadsTo: text('The step or the end.') })
-        ),
-      })
+      shape(
+        {
+          step: text('The key of the step.'),
+          name: text('What people call it.'),
+          people: list('Who it goes to.', { type: 'string' }),
+          nobody: flag('Whether it reaches nobody, so that a request would be stuck there.'),
+          outcomes: list(
+            'What can be chosen, and where it leads.',
+            shape({ outcome: text('The outcome.'), leadsTo: text('The step or the end.') })
+          ),
+        },
+        {
+          asksWhoStarted: flag(
+            'The person who asks is one of them and could decide on their own request.'
+          ),
+        }
+      )
     ),
     skipped: list(
       'The steps that are left out.',
@@ -917,7 +916,6 @@ export const tryForm: Tool = {
         name: stepName(definition, key),
         people: members.map(nameOf),
         nobody: members.length === 0,
-        asksWhoStarted: key !== definition.steps[0].key && members.includes(run.actor),
         outcomes: (definition.steps.find((one) => one.key === key)?.outcomes ?? []).flatMap(
           (outcome) => {
             if (outcome === 'send_back') return [{ outcome, leadsTo: SENT_BACK }]
@@ -928,9 +926,12 @@ export const tryForm: Tool = {
             return [{ outcome, leadsTo: to === undefined ? last : `the step ${to}` }]
           }
         ),
+        ...(key !== definition.steps[0].key && members.includes(run.actor)
+          ? { asksWhoStarted: true }
+          : {}),
       }
     })
-    const own = steps.filter((step) => step.asksWhoStarted && step.outcomes.length > 0)
+    const own = steps.filter((step) => step.asksWhoStarted === true && step.outcomes.length > 0)
     const stuck = steps.filter((step) => step.nobody).map((step) => quoted(step.name))
     return {
       say: sentences(

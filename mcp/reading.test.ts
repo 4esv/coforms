@@ -83,7 +83,6 @@ const server: Call = async (method, path, body) => {
   if (route === '/api/v1/session') {
     return ok({ principal: { id: SAM, displayName: 'Sam Reed' }, agent: { id: 'a' } })
   }
-  if (route === '/api/v1/teams') return ok([{ name: 'chairs', members: [KIM, SAM] }])
   if (route === '/api/v1/search') {
     return ok({ people: path.includes('Kim') ? [{ id: KIM, displayName: 'Kim Park' }] : [] })
   }
@@ -184,7 +183,7 @@ test('#316 try_form shows where every button leads, and where the person who ask
     { outcome: 'approve', leadsTo: 'the step desk' },
     { outcome: 'send_back', leadsTo: 'an earlier step that the person names' },
   ])
-  expect([chair.asksWhoStarted, desk.asksWhoStarted]).toEqual([true, false])
+  expect([chair.asksWhoStarted, desk.asksWhoStarted]).toEqual([true, undefined])
   expect(said).toContain('could decide on their own request at "Chair approval"')
 })
 
@@ -210,7 +209,7 @@ test('#316 read_form says when a field is required, hidden or left out, and the 
   expect(asks.agree.accepts).not.toContain('false')
 })
 
-test('#316 check_form names the teams, and says why a case was refused (DX-6)', async () => {
+test('#316 check_form names the teams where one is wrong, and says why a case was refused (DX-6)', async () => {
   const { data } = await use('check_form', {
     form: 'loan',
     definition: EXAMPLE,
@@ -219,7 +218,9 @@ test('#316 check_form names the teams, and says why a case was refused (DX-6)', 
       cases: [{ name: 'refused somehow', data: { value: 'x' }, expect: { refused: true } }],
     },
   })
-  expect(data.teams).toEqual(['chairs'])
+  expect(data.warnings).toMatchObject([
+    { code: 'unknown-team', message: expect.stringContaining('the teams are chairs') },
+  ])
   expect(data.cases).toMatchObject([
     { holds: true, refusedBecause: expect.stringContaining('value must be a number') },
   ])
