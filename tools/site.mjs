@@ -40,6 +40,7 @@ const PARTS = [
       ['first-form.md', 'Your first form'],
       ['try.md', 'Try the demo'],
       ['concepts.md', 'Concepts'],
+      ['compare.md', 'Compare'],
       ['limits.md', 'What it does not do'],
     ],
   ],
@@ -209,7 +210,7 @@ function collectSources(document) {
 function source(file, path, section, nav) {
   const markdown = readFileSync(file, 'utf8')
   const title = (markdown.match(/^#\s+(.+?)\s*$/m) ?? [])[1] ?? relative(REPO, file)
-  const isNew = ['docs/first-form/', 'docs/agents/', 'docs/limits/'].includes(path)
+  const isNew = ['docs/first-form/', 'docs/agents/', 'docs/compare/', 'docs/limits/'].includes(path)
   return { file, path, section, nav: nav ?? title, title: plainText(title), markdown, isNew }
 }
 

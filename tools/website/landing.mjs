@@ -1,5 +1,6 @@
 // #266: the landing page. Every sentence on it has to be true of `main`: the
-// site test checks the numbers and the output that it shows.
+// site test checks the numbers and the output that it shows, and
+// `docs/compare.md` holds what is said about other products, with the sources.
 
 import { highlight } from './highlight.mjs'
 import { escapeHtml, linkTo, MARK } from './html.mjs'
@@ -323,6 +324,6 @@ ${code(START, 'sh', 'Three commands that start the demo server')}
 <footer class="end"><div class="wide">
 <p class="call">Try it with a <span class="keep">made-up</span> university</p>
 <p class="acts"><a class="button first" href="${demo('approve')}">Open the demo</a><a class="button" href="${to('docs/')}">Read the docs</a></p>
-<nav aria-label="Footer"><a href="${to('docs/concepts/')}">Concepts</a><a href="${to('docs/reference/')}">API reference</a><a href="${to('docs/security/')}">Security</a><a href="${to('docs/changelog/')}">Changelog</a><a href="${REPOSITORY_URL}" rel="noopener">Source on GitHub</a><a href="${REPOSITORY_URL}/blob/main/LICENSE" rel="noopener">MIT license</a></nav>
+<nav aria-label="Footer"><a href="${to('docs/concepts/')}">Concepts</a><a href="${to('docs/reference/')}">API reference</a><a href="${to('docs/compare/')}">Compare</a><a href="${to('docs/security/')}">Security</a><a href="${to('docs/changelog/')}">Changelog</a><a href="${REPOSITORY_URL}" rel="noopener">Source on GitHub</a><a href="${REPOSITORY_URL}/blob/main/LICENSE" rel="noopener">MIT license</a></nav>
 </div></footer>`
 }

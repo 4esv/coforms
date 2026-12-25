@@ -33,6 +33,7 @@ CoForms is approval software for requests that need several people. Somebody fil
 | let an assistant find late work and prepare requests | [Use it from an agent](agents.md) |
 | run it for real | [Deployment](deployment.md) |
 | know what it does not do | [What CoForms does not do](limits.md) |
+| compare it | [Compare with Frevvo and Dynamic Forms](compare.md) |
 
 ## Principles
 

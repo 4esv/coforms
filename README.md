@@ -111,6 +111,7 @@ The guide is in [`docs/`](docs/index.md) and on [coforms.aesv.io/docs](https://c
 | keep a form in a repository | [A form as a file](docs/flow-files.md), [Test a form](docs/test-a-flow.md) |
 | use it from a program or a shell | [API](docs/api.md), [CLI](docs/cli.md), [from an agent](docs/agents.md) |
 | run it | [Deployment](docs/deployment.md), [Operations](docs/operations.md), [Security](docs/security.md) |
+| compare it with Frevvo and Dynamic Forms | [Compare](docs/compare.md) |
 | change it | [Contributing](CONTRIBUTING.md), [scope](MVP.md), [decisions](docs/adr/) |
 
 ## License
