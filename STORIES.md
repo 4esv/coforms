@@ -115,11 +115,11 @@ This table records where each story was done. Update it in the same pull request
 | S16 | #53 | stories/S16-undo/scenario.test.ts, stories/S16-undo/operators.test.ts, stories/S16-undo/gui.test.ts | 5bf4a30 ec6ab98 9b79685 7ebabdc 0abfea9 | #269 | db9c85b 7fb6eb8 | Done |
 | S17 | #293 | stories/S17-committee-sign-off/scenario.test.ts, stories/S17-committee-sign-off/operators.test.ts, tools/group-completion.test.ts, integration/group-completion.test.ts | 4c005dc 2c27ac1 | #290, #294 | 22d6166 7ca9029 | Interface in progress |
 | S18 | none | stories/S18-reject-request/scenario.test.ts, stories/S18-reject-request/operators.test.ts, tools/outcome-transitions.test.ts, integration/outcomes.test.ts | 2bc0e0a c0a53b5 | #290 | 5135563 089b169 c2b7eb0 | Interface in progress |
-| S19 | | | | | | Not started |
+| S19 | #315 | stories/S19-agent-prepares/scenario.test.ts, stories/S19-agent-prepares/operators.test.ts, tools/agents.test.ts, tools/agent-table.test.ts, integration/agents.test.ts | cfa26d4 ad593aa 7676c81 1791e0b 4dd5dc4 | #315 | 98acf82 | Interface in progress |
 | S20 | | | | | | Not started |
 | S21 | | | | | | Not started |
 
-Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17 and S18 have their interface, but no `gui` suite drives it yet, so they are not Done.
+Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17, S18 and S19 have their interface, but no `gui` suite drives it yet, so they are not Done.
 
 Some requirements of MVP.md that no story cites have their evidence here.
 

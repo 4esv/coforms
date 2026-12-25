@@ -66,6 +66,10 @@ Every change is one **operation**: an ID that the client chose, a type such as `
 
 Two things follow. An undo adds an event and deletes nothing, so the timeline shows both. And a client that sends an operation twice, because the first answer got lost, changes nothing the second time.
 
+## An agent acts for a person
+
+A program can have a key of its own and work for one person. It is no user and has no scopes: it may do what its person may do, less what the key leaves out, and it never decides. The history names both. See [Agents](agents.md).
+
 ## Where to look
 
 | Page | Shows |
@@ -80,6 +84,7 @@ Two things follow. An undo adds an event and deletes nothing, so the timeline sh
 | Notifications (`/notifications`) | What you were told. **Preferences** says what reaches you here and what by email. |
 | People, Groups and teams (`/people`, `/groups`) | The directory: each person's work, teams and roles. |
 | Roles and access (`/access`) | Who holds which role and where. |
+| Agents (`/agents`) | The [agents](agents.md) of everybody, for an administrator. Yours are under **Preferences**. |
 | Connections (`/connections`) | The other systems that forms read from and send to. |
 | Email (`/email`) | What became of each email, and the templates. |
 | Audit log (`/audit`) | Who did what, on what and when. |
