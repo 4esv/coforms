@@ -1200,6 +1200,7 @@ export interface AttributedChange {
   readonly before?: Record<string, unknown>
   readonly after?: Record<string, unknown>
   readonly actor?: ActorId
+  readonly agent?: AgentRef
   readonly at?: number
 }
 

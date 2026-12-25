@@ -30,7 +30,9 @@ export function describeChange(
     change.before !== undefined || change.after !== undefined
       ? `, from ${JSON.stringify(change.before)} to ${JSON.stringify(change.after)}`
       : ''
-  const author = change.actor === undefined ? '' : ` by ${names[change.actor] ?? change.actor}`
+  const through = change.agent === undefined ? '' : `, through ${change.agent.name}`
+  const author =
+    change.actor === undefined ? '' : ` by ${names[change.actor] ?? change.actor}${through}`
   return `${change.path}: ${change.message}${values} (${change.class})${author}`
 }
 

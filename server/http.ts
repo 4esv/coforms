@@ -1251,7 +1251,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if ((from === 'draft' || to === 'draft') && !mayReadDraft(grants, slug)) {
       return c.json({ error: `reading the draft requires a flow scope on flow:${slug}` }, 403)
     }
-    const diff = definitionDiff(await readLog(pool), slug, from, to)
+    const log = await readLog(pool)
+    const diff = definitionDiff(log, slug, from, to)
     if (diff === undefined) {
       return c.json({ error: `the flow ${slug} has no such version` }, 404)
     }
@@ -1259,7 +1260,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       slug,
       from: String(diff.from),
       to: String(diff.to),
-      changes: diff.changes,
+      changes: diff.changes.map((change) => withAgents(log, change)),
     })
   })
 

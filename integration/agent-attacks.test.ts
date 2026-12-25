@@ -139,3 +139,19 @@ test('AG-4 AS-4 an agent prepares for a person who has the task through a group 
     await done(james.post('task.prepared-dismissed@1', aside))
   }
 })
+
+test('AG-2 DF-6 the difference that a person reads before they publish names the agent', async () => {
+  const agent = await makeKey(james, ['build'])
+  const { version, definition } = await james.get<{
+    version: number
+    definition: { steps: Record<string, unknown>[] }
+  }>(`/flows/${FORM}/draft`)
+  const [first, review] = definition.steps
+  const steps = [first, { ...review, label: 'Look at it' }]
+  const saved = { version, definition: { ...definition, steps } }
+  expect(await agent.send('PUT', `/flows/${FORM}/draft`, saved)).toMatchObject({ status: 200 })
+  const { changes } = await eric.get<{ changes: unknown[] }>(`/flows/${FORM}/diff?from=1&to=draft`)
+  expect(changes).toMatchObject([
+    { actor: james.id, agent: { id: agent.agent.id, name: agent.agent.name } },
+  ])
+})

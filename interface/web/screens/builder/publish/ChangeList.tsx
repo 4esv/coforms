@@ -3,7 +3,7 @@
 
 import { Icon } from '@astryxdesign/core/Icon'
 import type { ReactNode } from 'react'
-import { count } from '../../../lib/words.js'
+import { count, through } from '../../../lib/words.js'
 import { None, When } from '../../../ui/status.js'
 import { GROUPS, type Sentence } from './changes.js'
 import css from './publish.module.css'
@@ -49,7 +49,7 @@ export function ChangeList(props: {
                   )}
                 </p>
                 <span className={css.by}>
-                  {entry.actor === undefined ? '' : nameOf(entry.actor)}
+                  {entry.actor === undefined ? '' : through(nameOf(entry.actor), entry.agent)}
                   {props.sides === true && entry.at !== undefined ? (
                     <>
                       {', '}

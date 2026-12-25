@@ -7264,6 +7264,8 @@ components:
           description: The value after the change, when one place changed.
         actor:
           $ref: '#/components/schemas/ActorId'
+        agent:
+          $ref: '#/components/schemas/AgentRef'
         at:
           type: integer
           description: When the push that made the change was recorded, in milliseconds since the epoch.

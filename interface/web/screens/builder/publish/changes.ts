@@ -40,6 +40,8 @@ export interface Sentence {
   readonly before?: string
   readonly after?: string
   readonly actor?: string
+  /** The agent through which that person made it (AG-2). */
+  readonly agent?: AttributedChange['agent']
   readonly at?: number
   /** The step it is about, to go to it. */
   readonly step?: string
@@ -88,6 +90,7 @@ export function sentencesOf(
     found.set(said.key, {
       ...said,
       ...(change.actor === undefined ? {} : { actor: change.actor }),
+      ...(change.agent === undefined ? {} : { agent: change.agent }),
       ...(change.at === undefined ? {} : { at: change.at }),
       steps: step === undefined ? [] : [step],
     })
@@ -96,7 +99,7 @@ export function sentencesOf(
   return all.sort((a, b) => Number(b.breaks !== undefined) - Number(a.breaks !== undefined))
 }
 
-type Said = Omit<Sentence, 'actor' | 'at'>
+type Said = Omit<Sentence, 'actor' | 'agent' | 'at'>
 
 function sentenceOf(
   change: AttributedChange,

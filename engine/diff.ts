@@ -23,6 +23,8 @@ export type VersionRef = number | 'draft'
 /** One change between two points, with the author and the time of the push that made it (S03, I14). */
 export type AttributedChange = DefinitionChange & {
   readonly actor?: ActorId
+  /** The id of the agent through which the author made it (AG-2). */
+  readonly via?: string
   readonly at?: number
 }
 
@@ -33,10 +35,14 @@ export type DefinitionDiff = {
   readonly changes: readonly AttributedChange[]
 }
 
+/** Who made a change, through which agent, and when. */
+type Author = Required<Pick<AttributedChange, 'at'>> & Pick<AttributedChange, 'actor' | 'via'>
+
 /** One record of the flow's history: a push or a publication, in log order. */
 type Record_ = {
   readonly definition: FlowDefinition
   readonly actor?: ActorId
+  readonly via?: string
   readonly at: number
   /** The version number a publication froze; absent on a push. */
   readonly version?: number
@@ -65,19 +71,22 @@ export function definitionDiff(
   // Each path is attributed to the last record between the points that
   // changed it; a change under a path that one record changed as a whole
   // (a step or a field it added) takes that record.
-  const authors = new Map<string, { actor?: ActorId; at: number }>()
+  const authors = new Map<string, Author>()
   for (let index = fromIndex + 1; index <= toIndex; index += 1) {
     const record = records[index]
     const previous = index === 0 ? EMPTY : records[index - 1].definition
     for (const change of classifyChange(previous, record.definition)) {
-      authors.set(change.path, { actor: record.actor, at: record.at })
+      const { actor, via, at } = record
+      authors.set(change.path, {
+        ...(actor === undefined ? {} : { actor }),
+        ...(via === undefined ? {} : { via }),
+        at,
+      })
     }
   }
   const changes = net.map((change): AttributedChange => {
     const author = authorOf(authors, change.path)
-    return author === undefined
-      ? change
-      : { ...change, ...(author.actor === undefined ? {} : { actor: author.actor }), at: author.at }
+    return author === undefined ? change : { ...change, ...author }
   })
   return { from: fromRef ?? to, to, changes }
 }
@@ -93,12 +102,14 @@ function historyOf(log: Log, slug: string): readonly Record_[] {
       records.push({
         definition: event.payload.definition as FlowDefinition,
         actor: event.actor,
+        via: event.via,
         at: event.at,
       })
     } else if (event.type === DEFINITION_PUBLISHED && event.payload.slug === slug) {
       records.push({
         definition: event.payload.definition as FlowDefinition,
         actor: event.actor,
+        via: event.via,
         at: event.at,
         version: event.payload.version as number,
       })
@@ -127,10 +138,7 @@ function parentOf(records: readonly Record_[], ref: VersionRef): VersionRef | un
 }
 
 /** The author of a path: its own record, or the record of the nearest path above it. */
-function authorOf(
-  authors: ReadonlyMap<string, { actor?: ActorId; at: number }>,
-  path: string
-): { actor?: ActorId; at: number } | undefined {
+function authorOf(authors: ReadonlyMap<string, Author>, path: string): Author | undefined {
   let at = path
   while (at !== '') {
     const author = authors.get(at)

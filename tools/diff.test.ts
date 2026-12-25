@@ -128,6 +128,12 @@ test('#264 DF-6 S03 S04 the difference between two versions names each change an
   const first = definitionDiff(log, 'course-overload', undefined, 1)
   expect(first?.changes.map((change) => change.path)).toEqual(['/steps/request', '/steps/advisor'])
   expect(first?.changes.every((change) => change.actor === 'user:dana')).toBe(true)
+  // What an agent changed names it beside its person (#315, AG-2).
+  const byAgent = log.map((event) => (event.at === 6 ? { ...event, via: 'agent-1' } : event))
+  expect(definitionDiff(byAgent, 'course-overload', undefined, 'draft')?.changes).toEqual([
+    expect.objectContaining({ actor: 'user:dana', via: 'agent-1' }),
+  ])
+  expect(draft?.changes[0]).not.toHaveProperty('via')
   // The same point twice is no change; an unknown version or flow is nothing.
   expect(definitionDiff(log, 'course-overload', 2, 2)?.changes).toEqual([])
   expect(definitionDiff(log, 'course-overload', 1, 7)).toBeUndefined()
