@@ -17,6 +17,8 @@ import { createOutboxOperation, type OutboxEntry } from '../../engine/outbox.js'
 export type Step = {
   /** The principal who acts (an immutable directory ID, ID-4). */
   readonly actor: ActorId
+  /** The agent that acts for them (AG-1): the key in the request names it. */
+  readonly via?: string
   /** The versioned event type of the operation the step appends. */
   readonly type: string
   /** The payload of the operation the step appends: the resolved event (ADR 0010). */
@@ -213,9 +215,23 @@ export function stepOperation(
 ): Operation {
   const deps = { clock: () => clock(index), ids: () => `op-${index + 1}` }
   const outbox = step.outbox ?? []
-  return outbox.length > 0
-    ? createOutboxOperation(step.type, step.payload, outbox, deps, step.actor)
-    : createOperation(step.type, step.payload, deps, step.actor)
+  const operation =
+    outbox.length > 0
+      ? createOutboxOperation(step.type, step.payload, outbox, deps, step.actor)
+      : createOperation(step.type, step.payload, deps, step.actor)
+  return step.via === undefined ? operation : { ...operation, via: step.via }
+}
+
+/** The operation that an event records (I1, I4): the same change, ready to be applied again. */
+export function operationOf(event: Event): Operation {
+  return {
+    id: event.operationId,
+    type: event.type,
+    at: event.at,
+    actor: event.actor,
+    ...(event.via === undefined ? {} : { via: event.via }),
+    payload: event.payload,
+  }
 }
 
 // The engine-side replay of the steps (I6): the golden end state that a run

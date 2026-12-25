@@ -1,9 +1,10 @@
+import { actingAgent, activeAgent } from '../../engine/agents.js'
 import type { Grant } from '../../engine/authorize.js'
 import { deprovisionedOf } from '../../engine/membership.js'
-import type { ActorId, Log } from '../../engine/operation.js'
+import type { ActorId, Log, Operation } from '../../engine/operation.js'
 import type { TargetResolver } from '../../engine/routing.js'
 import { teamsOf } from '../../engine/teams.js'
-import { grantsFor, resolverFor } from '../../server/intents.js'
+import { type ActingPrincipal, grantsFor, resolverFor } from '../../server/intents.js'
 
 // Issue #256, #267, AS-1, AS-4, AC-1, ID-5, I8: the directory of the harness.
 // A release server reads a principal's groups from its session, the teams
@@ -24,6 +25,26 @@ export type Managers = Readonly<Record<string, string>>
 export function groupsOf(membership: Membership | undefined, actor: ActorId): readonly string[] {
   return membership?.[actor] ?? []
 }
+
+/**
+ * Who a posted operation acts as (AG-1): its actor, with the agent that `via`
+ * names. A release server reads both from the key; the harness has no key, so
+ * it asks the log whether the agent stands now and acts for this person.
+ * Undefined is the 401 that a key which does not work gets.
+ */
+export function principalOf(
+  log: Log,
+  { actor = '', at, via }: Pick<Operation, 'actor' | 'at' | 'via'>,
+  membership: Membership | undefined
+): ActingPrincipal | undefined {
+  const principal = { id: actor, groups: groupsOf(membership, actor) }
+  if (via === undefined) return principal
+  const agent = activeAgent(log, via, at)
+  return agent?.person === actor ? { ...principal, agent: actingAgent(agent) } : undefined
+}
+
+/** The answer to a key that does not work (AG-1). */
+export const NO_KEY = { status: 401, error: 'this key does not work' } as const
 
 /**
  * The grants that apply to one principal (AC-1, I8): the bootstrap grants that

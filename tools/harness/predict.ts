@@ -2,10 +2,11 @@ import { isDeepStrictEqual } from 'node:util'
 import { apply, emptyState, type State } from '../../engine/apply.js'
 import type { Operation } from '../../engine/operation.js'
 import { isClientIntent, resolveClientOperation } from '../../server/intents.js'
-import { directoryOf, grantsApplying, groupsOf } from './directory.js'
+import { directoryOf, grantsApplying, NO_KEY, principalOf } from './directory.js'
 import {
   clockOf,
   goldenView,
+  operationOf,
   type Scenario,
   type StateView,
   type Step,
@@ -69,22 +70,18 @@ export function decide(
   const applied = state.log.find((event) => event.operationId === posted.id)
   if (applied !== undefined) {
     return {
-      operation: {
-        id: applied.operationId,
-        type: applied.type,
-        at: applied.at,
-        actor: applied.actor,
-        payload: applied.payload,
-      },
+      operation: operationOf(applied),
     }
   }
   const body = posted as unknown as Record<string, unknown>
   if (step.intent === undefined || !isClientIntent(body)) return { operation: posted }
   const actor = posted.actor ?? ''
+  const principal = principalOf(state.log, posted, scenario.membership)
+  if (principal === undefined) return NO_KEY
   const resolved = resolveClientOperation(
     {
       log: state.log,
-      principal: { id: actor, groups: groupsOf(scenario.membership, actor) },
+      principal,
       grants: grantsApplying(state.log, actor, scenario.bootstrap, scenario.membership),
       resolver: directoryOf(state.log, scenario.membership, scenario.managers),
       now: () => posted.at,

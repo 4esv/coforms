@@ -8,7 +8,7 @@ import { deliver, sideEffectKey } from '../../engine/sideEffects.js'
 import { confirmedOnly, type UpdateLog } from '../../engine/updates.js'
 import { expectedView } from './predict.js'
 import type { Scenario, StepClock } from './scenario.js'
-import { toView } from './scenario.js'
+import { operationOf, toView } from './scenario.js'
 
 // Issue #28, STORIES.md Test method: the oracle pipeline that every run,
 // golden or generated, passes through in this order: (1) all invariants are
@@ -47,13 +47,7 @@ export type InvariantOracle = {
 
 /** The operations that a state's log records. An event carries its operation. */
 function replayOperations(state: State): Operation[] {
-  return state.log.map((event) => ({
-    id: event.operationId,
-    type: event.type,
-    at: event.at,
-    actor: event.actor,
-    payload: event.payload,
-  }))
+  return state.log.map(operationOf)
 }
 
 /** I1: a replay of the log does not change the state, so a retry is a no-op. */

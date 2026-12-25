@@ -16,9 +16,10 @@ import { isClientIntent, resolveClientOperation } from '../../server/intents.js'
 import {
   directoryOf,
   grantsApplying,
-  groupsOf,
   type Managers,
   type Membership,
+  NO_KEY,
+  principalOf,
 } from './directory.js'
 
 // Issue #24, DX-1, MVP.md 9.1: the in-process HTTP API that api/openapi.yaml
@@ -372,12 +373,14 @@ export function startApi(state: State = emptyState, options: ApiOptions = {}): A
           if (applied !== undefined) return json(res, 201, applied)
           const actor = typeof parsed.actor === 'string' ? parsed.actor : ''
           const at = typeof parsed.at === 'number' ? parsed.at : 0
-          const groups = groupsOf(options.membership, actor)
+          const via = typeof parsed.via === 'string' ? parsed.via : undefined
+          const principal = principalOf(current.log, { actor, at, via }, options.membership)
+          if (principal === undefined) return json(res, NO_KEY.status, { error: NO_KEY.error })
           const directory = directoryOf(current.log, options.membership, options.managers)
           const resolved = resolveClientOperation(
             {
               log: current.log,
-              principal: { id: actor, groups },
+              principal,
               grants:
                 options.grants ??
                 grantsApplying(current.log, actor, options.bootstrap, options.membership),
