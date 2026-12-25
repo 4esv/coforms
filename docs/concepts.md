@@ -12,7 +12,7 @@ People see a **form**. The API, the CLI and the files call the same thing a **fl
 
 A **step** has fields, the people it goes to, and the outcomes they can choose from. The first step is the request itself: the requester fills it in. Each later step can show the fields of earlier ones and add its own.
 
-A step can be skipped by a condition, as the cost review is up to $2,000. It can also have reminders, a due time, and a rule for when somebody else may take it over. [Several people](group-decisions.md) can have to decide on it.
+A step can be skipped by a condition, as the cost review is up to $2,000. It can also have reminders, a due time, and a rule for when somebody else may take it over. [Several people](group-decisions.md) can have to decide on it, also from several offices at the same time.
 
 ## A step has targets
 

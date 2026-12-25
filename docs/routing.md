@@ -59,11 +59,30 @@ A push is refused when an entry names a step or an outcome that is not there, an
 
 ## Several people decide
 
-A step can need the approval of every assignee, or of a number of them. See [Group decisions](group-decisions.md).
+A step can need the approval of every assignee, or of a number of them. It can also ask several offices at the same time, each with its own people, condition, fields and deadline:
+
+```json
+{
+  "key": "reviews",
+  "label": "Reviews",
+  "outcomes": ["approve", "reject", "send_back"],
+  "parts": [
+    { "key": "legal", "label": "Legal", "targets": [{ "team": "legal" }] },
+    {
+      "key": "finance",
+      "label": "Finance",
+      "targets": [{ "team": "finance" }],
+      "skipWhen": { "<=": [{ "var": "yearly" }, 5000] }
+    }
+  ]
+}
+```
+
+The request leaves the step when each part that applies has approved. See [Group decisions](group-decisions.md#several-offices-at-the-same-time).
 
 ## Reminders and escalation
 
-Each step can set a reminder interval and a deadline from the task's start. Reminders go to the holder, or to the assignees while nobody holds the task, at the interval, and stop at the deadline. On a step that several people decide, each person who has not decided gets one. At the deadline the escalation notifies a person or adds targets; it never removes the current owner.
+Each step can set a reminder interval and a deadline from the task's start. Reminders go to the holder, or to the assignees while nobody holds the task, at the interval, and stop at the deadline. On a step that several people decide, each person who has not decided gets one. A part of a step can have its own interval and deadline, and has those of the step where it sets none. At the deadline the escalation notifies a person or adds targets; it never removes the current owner.
 
 Timers are durable jobs in PostgreSQL. The engine creates and cancels them in the same transaction as the task they belong to, so a task completed before the deadline cancels its timers atomically, and a worker that stops and restarts near the deadline fires the escalation exactly once.
 
@@ -71,7 +90,7 @@ In a dry run the clock is simulated: "advance one day" fires the reminder and "a
 
 ## No assignee
 
-A task can reach nobody, because a field names a person who left, a team is empty, or the requester has no manager. It then has **no assignee** instead of waiting in silence. The owners of the form get an email and a notification, the timeline gives the reason, and the request stands in the view **No assignee** of the list, where an owner reassigns it. An escalation that adds somebody to the step gives it an assignee too. The API, the log and the CLI call this the Unroutable queue.
+A task can reach nobody, because a field names a person who left, a team is empty, or the requester has no manager. It then has **no assignee** instead of waiting in silence. The owners of the form get an email and a notification, the timeline gives the reason, and the request stands in the view **No assignee** of the list, where an owner reassigns it. An escalation that adds somebody to the step gives it an assignee too. On a step with parts, one part without people is enough for this. The email names the part, and the other parts can decide meanwhile. The API, the log and the CLI call this the Unroutable queue.
 
 ## Explaining a route
 

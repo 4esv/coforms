@@ -91,7 +91,7 @@ For real use, CoForms needs PostgreSQL, Keycloak for sign-in (with Active Direct
 
 - The code here is ahead of 0.1.0. [`CHANGELOG.md`](CHANGELOG.md) lists the difference. Before 1.0.0 a minor version can break something, and the changelog then says how to migrate.
 - No image and no package is published. You build the image from a checkout.
-- A request stands at one step at a time. There are no parallel steps.
+- A request stands at one step at a time. Several offices can decide on that step [side by side](docs/group-decisions.md#several-offices-at-the-same-time). Branches with several steps of their own do not exist.
 - One installation serves one organization.
 - The tests do not sign in through Active Directory or Entra ID, and they test SQL Server against a stand-in for its driver. PostgreSQL is tested for real.
 - Files are not scanned for malware, and a signature is a record with a trail, not a digital certificate.

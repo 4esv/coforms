@@ -50,7 +50,7 @@ Some outcomes need a comment. Some lead elsewhere than to the next step: a rejec
 
 If you want the task now and will decide later, press **Claim**. The others then see that you have it.
 
-Some steps ask several people. Nobody claims them, and each person decides once. See [Group decisions](group-decisions.md).
+Some steps ask several people. Nobody claims them, and each person decides once. When several offices decide at the same time, the buttons say for which one you decide. See [Group decisions](group-decisions.md).
 
 ## When an agent prepared it
 

@@ -42,7 +42,7 @@ These need no server:
 | Command | Does |
 |---|---|
 | `coforms flow init <slug> [--ts]` | Writes `<slug>.flow.json` with one request step, or with `--ts` a `<slug>.flow.ts` with a request and an approval. |
-| `coforms flow validate <file>` | Checks the file and compiles its rules. Names every error with its place. Warns about a `reject` that goes on to the next step, and notes what is valid and may not do what you meant, such as a key that nothing reads. |
+| `coforms flow validate <file>` | Checks the file and compiles its rules. Names every error with its place. Warns about a `reject` that goes on to the next step and about a step whose parts can all be skipped, and notes what is valid and may not do what you meant, such as a key that nothing reads. |
 | `coforms flow test [<file> \| <folder>] [<case file>]` | Runs the test cases of a flow, or of every flow in a folder. The default is this folder, and the cases beside each flow. Exits with 1 when a case does not hold. |
 | `coforms flow json <file> [--out <file>]` | The canonical JSON of a flow file. |
 | `coforms flow types <file> [--out <file>]` | TypeScript types for the values, the steps and the outcomes. |
@@ -117,11 +117,11 @@ coforms grant list flow:course-overload
 | `coforms task list [--available \| --mine \| --started]` | The inbox tabs. A task of somebody for whom you stand in says `for` and their name. |
 | `coforms task show <id>` | One task. |
 | `coforms task claim <id>` | Claims it. |
-| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step>] [--use-prepared]` | Completes it with an outcome, which may end the request or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a return returns to. |
-| `coforms task decide <id> --outcome <outcome> [--comment <text>] [--use-prepared]` | Records your decision on a step that needs several people. Nobody claims it first. |
+| `coforms task complete <id> --outcome <outcome> [--data <file>] [--set <field>=<value>]... [--comment <text>] [--to <step> [--part <key>]] [--use-prepared]` | Completes it with an outcome, which may end the request or lead to another step; `--comment` says why. `--set` fills in one field of the form and wins over `--data`; `--set approval="signed:Ingrid Soto"` signs a signature field as you, and `--set quotation=@quote.pdf` uploads a file. `--to` names the step a return returns to, and `--part` the part that you return it for. |
+| `coforms task decide <id> --outcome <outcome> [--part <key>] [--comment <text>] [--use-prepared]` | Records your decision on a step that needs several people. Nobody claims it first. `--part` says for which part of the step; you can leave it out when you belong to one part. |
 | `coforms task takeover <id> --reason <text>` | Takes over a claimed task when the step allows it. |
 | `coforms task release <id> [--reason <text>]` | Releases it to the pool. |
-| `coforms task reassign <id> --to <principal> --reason <text> [--from <principal>]` | Reassigns it as a flow owner. On a step that needs several people, the person joins them, or replaces `--from`. |
+| `coforms task reassign <id> --to <principal> --reason <text> [--from <principal>] [--part <key>]` | Reassigns it as a flow owner. On a step that needs several people, the person joins them, or replaces `--from`. `--part` names the part of the step that changes. |
 
 ## Agents
 
