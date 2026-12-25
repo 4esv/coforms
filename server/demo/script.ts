@@ -48,6 +48,8 @@ export type Act = { readonly at: Moment; readonly by?: PersonKey } & (
       readonly reply?: true
     }
   | { readonly do: 'undo'; readonly reason: string }
+  /** The agent of the person prepares a decision (AG-4). It changes nothing on the task. */
+  | { readonly do: 'prepare' }
 )
 
 /** One submission. */

@@ -7,9 +7,11 @@ import { grantsOf } from '../../engine/grants.js'
 import { instanceOf, readInstance } from '../../engine/instances.js'
 import { notificationsOf } from '../../engine/notifications.js'
 import { outboxOfEvent } from '../../engine/outbox.js'
+import { TASK_PREPARED } from '../../engine/prepare.js'
 import { status } from '../../engine/status.js'
 import { transitionWarnings } from '../../engine/transitions.js'
 import { typeOfFile } from '../filetypes.js'
+import { CHANGED, DEMO_AGENTS } from './agents.js'
 import { type DemoFlow, FLOWS } from './flows/index.js'
 import { storiesUntil } from './history.js'
 import {
@@ -110,7 +112,8 @@ test('ADR 0018 WF-2 a rejection ends the submission in every flow, and says why'
       expect(transitionWarnings(parse(serialize(make(cast)))), flow.key).toEqual([])
     }
   }
-  const { log } = replay()
+  // What an agent prepares names an outcome too, and it decides nothing.
+  const log = replay().log.filter((event) => event.type !== TASK_PREPARED)
   const rejected = log.filter((event) => event.payload.outcome === 'reject')
   for (const event of rejected) {
     expect(event.payload).toMatchObject({ done: true, result: 'rejected' })
@@ -245,6 +248,37 @@ test('DE-4 each person that a visitor can start as has work of their own', () =>
   }
   const started = open.filter((instance) => instance?.starter === users.monica)
   expect(started.length).toBeGreaterThanOrEqual(10)
+})
+
+test('S19 DE-4 the agents of the demo prepared about ten decisions, and people decided on some of them', () => {
+  const { log, instances, agents } = replay()
+  expect(agents).toHaveLength(DEMO_AGENTS.length)
+  const seen = DEMO_AGENTS.flatMap(({ person }) =>
+    instances
+      .filter((item) => item.state === 'open')
+      .flatMap((item) => {
+        const instance = instanceOf(log, item.id)
+        const definition = instance && publishedByHash(log, instance.definitionVersion)?.definition
+        if (instance === undefined || definition === undefined) return []
+        const context = { flow: instance.flow, definition, log, grants: [] }
+        return (readInstance(users[person], instance, context)?.prepared ?? []).filter(
+          ({ forPerson }) => forPerson === users[person]
+        )
+      })
+  )
+  expect(seen.length).toBeGreaterThanOrEqual(8)
+  expect(seen.length).toBeLessThanOrEqual(13)
+  expect(seen.filter(({ outdated }) => outdated)).toMatchObject([{ changedFields: ['expires_on'] }])
+  for (const { because, comment } of seen) {
+    expect(because.length).toBeGreaterThan(1)
+    expect(comment).toBeDefined()
+  }
+  // What a person decided after an agent prepared it: most as it was, two of them changed.
+  const uses = log.flatMap(({ payload }) =>
+    payload.prepared === undefined ? [] : [(payload.prepared as { changed: boolean }).changed]
+  )
+  expect(uses.length).toBeGreaterThan(CHANGED.size)
+  expect(uses.filter((changed) => changed).length).toBeGreaterThanOrEqual(CHANGED.size)
 })
 
 test('#295 I6 the same seed and time give the same operations, another seed does not', () => {
