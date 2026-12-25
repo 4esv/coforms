@@ -30,8 +30,8 @@ export const PARTS = [
   [
     'forms',
     'Forms',
-    'Read, write, dry-run, publish and compare a form, which the API calls a flow.',
-    /^\/flows(\/\{slug\}(\/(draft|title|publish|diff|dry-run|grants))?)?$/,
+    'Read, write, check, dry-run, publish and compare a form, which the API calls a flow.',
+    /^\/flows(\/\{slug\}(\/(draft|check|title|publish|diff|dry-run|grants))?)?$/,
   ],
   [
     'reports',

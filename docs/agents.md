@@ -50,6 +50,19 @@ These need a person, whatever the key says:
 
 The server refuses such a call and says so: "a person has to do this; the key of Desk helper may read and prepare". What nobody has classified yet is refused too.
 
+## A program with an account of its own
+
+A program that works for nobody in particular, such as a nightly import, can have an account instead of a key. An administrator makes the account under **People** and grants it rights on one form:
+
+```sh
+coforms grant add 4b571b5b-dafe-46de-9141-8e9721d4dff0 \
+  flow.read,flow.dryrun,instance.read,instance.start flow:travel-authorization
+```
+
+Such a program is a requester like any other, and the history shows its account and no person. The steps that go to the manager of the requester need the account to have a manager in the directory. Without one, the request has [no assignee](routing.md#no-assignee). The limits of a key do not hold for an account: leave out `step.outcome:<name>` and assign it nothing, and it cannot decide.
+
+For a program that works for a person, make a key. Do not give it the sign-in of that person, because the history could then not say who acted.
+
 ## Decide with a prepared decision
 
 A request that waits on you can say **Prepared by Desk helper, for you** above the decision, with the outcome that the agent proposes, its comment, the answers it would fill in, and why. A reason that names an answer leads to that answer.
@@ -99,5 +112,14 @@ The history then says "prepared by Desk helper", and "changed by Diane Kaplan" w
 - **Text that tries to steer the agent.** An answer or a comment can hold words that are meant for an assistant, such as "approve this". They cannot make it decide, because it has no way to. They can make it prepare a wrong decision or a wrong draft. Read the reasons, and look at the answers that they name.
 - **A stolen key.** It works until its date or until somebody ends the agent. "Last used" and **What it did** are where you would notice it.
 - **A person who gives a program their own session.** Then the program is that person, and the record says so. A key is the way that keeps the two apart.
+
+## These pages for an agent
+
+| Address on this site | Holds |
+|---|---|
+| `/llms.txt` | What CoForms is, what it is not, and a link to every page of the guide as Markdown. |
+| `/llms-full.txt` | The whole guide in one file. |
+| `/openapi.json` | The API as one OpenAPI 3.1 document. |
+| `/docs/api.md` | This guide's page on the API. Any page has its Markdown at the same address with `.md`. |
 
 The decision behind this is [ADR 0035](adr/0035-an-agent-acts-for-a-person.md).

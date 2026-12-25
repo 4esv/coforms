@@ -15,7 +15,7 @@ const ABSENT = [
     /(^|\/)sandbox\.js$/,
     ['runRule', 'withSharedFuel', 'SandboxError', 'furthest', 'ruleForm', 'wrap'],
   ],
-  [/^node:/, ['createHash', 'randomUUID', 'stripTypeScriptTypes']],
+  [/^node:/, ['createHash', 'randomUUID', 'stripTypeScriptTypes', 'isDeepStrictEqual']],
 ]
 
 /** What the page has in their place. The hash of a definition tells its versions apart, and the page has one. */

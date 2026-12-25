@@ -84,7 +84,7 @@ const PARTS = [
     'API and agents',
     [
       ['api.md', 'Use the API'],
-      ['agents.md', 'Use it from an agent'],
+      ['agents.md', 'Agents'],
       ['mcp.md', 'Use an AI assistant'],
       ['reference', 'API reference'],
     ],
@@ -652,7 +652,7 @@ function llms(site) {
 
 - Version 0.1.0 is released, the main branch is ahead of it, and nobody runs it in production yet.
 - A request stands at one step at a time. There are no parallel steps.
-- There is no MCP server. Use the HTTP API or the \`coforms\` command, which answers in JSON with \`--json\`.
+- An agent works for one person with a key of its own, and never decides. It uses the Model Context Protocol (\`POST /mcp\` or \`coforms mcp\`), the HTTP API or the \`coforms\` command, which answers in JSON with \`--json\`.
 - The API, the command and the files say flow and instance for what people call a form and a request.
 - The API as one OpenAPI 3.1 document: ${site.root}openapi.json
 - Every page below in one file: ${site.root}llms-full.txt

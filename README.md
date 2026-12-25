@@ -109,7 +109,7 @@ The guide is in [`docs/`](docs/index.md) and on [coforms.aesv.io/docs](https://c
 | build a form | [Build a form](docs/builder.md) |
 | connect another system | [Connections](docs/connectors.md) |
 | keep a form in a repository | [A form as a file](docs/flow-files.md), [Test a form](docs/test-a-flow.md) |
-| use it from a program or a shell | [API](docs/api.md), [CLI](docs/cli.md), [from an agent](docs/agents.md) |
+| use it from a program or a shell | [API](docs/api.md), [CLI](docs/cli.md), [agents](docs/agents.md) |
 | let an AI assistant work with it | [Use an AI assistant](docs/mcp.md) |
 | run it | [Deployment](docs/deployment.md), [Operations](docs/operations.md), [Security](docs/security.md) |
 | change it | [Contributing](CONTRIBUTING.md), [scope](MVP.md), [decisions](docs/adr/) |

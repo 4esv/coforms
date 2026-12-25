@@ -31,7 +31,7 @@ CoForms is approval software for requests that need several people. Somebody fil
 | show in a pull request that a change keeps the route | [Test a form](test-a-flow.md) |
 | start or read requests from a program | [Use the API](api.md) |
 | let an AI assistant fill in, look up and prepare | [Use an AI assistant](mcp.md) |
-| let an assistant find late work and prepare requests | [Use it from an agent](agents.md) |
+| let an agent prepare your work, and decide yourself | [Agents](agents.md) |
 | run it for real | [Deployment](deployment.md) |
 | know what it does not do | [What CoForms does not do](limits.md) |
 

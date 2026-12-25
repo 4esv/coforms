@@ -14,7 +14,7 @@ The last release is 0.1.0. The demo and this guide show the code of today, which
 
 - **You build the image.** No image and no package is published, so you build both from a copy of the repository.
 - **Sign-in and email.** A real installation needs [Keycloak](deployment.md), which can stand in front of Active Directory or Entra ID, and a mail server.
-- **There is no MCP server.** An agent uses the [API or the command line](agents.md).
+- **A key for each assistant.** An [AI assistant](mcp.md) connects with a key that a person makes. An assistant on a web page that asks you to sign in with OAuth cannot connect yet.
 
 ## Reports and certificates
 

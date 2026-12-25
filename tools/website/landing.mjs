@@ -271,9 +271,9 @@ ${stops(route)}
 
 <section class="band agent" aria-labelledby="program"><div class="wide">
 <div class="head"><h2 id="program">An agent prepares the request.<br>A person decides.</h2>
-<p>An AI agent has its own account and the rights you give it. It decides only what is assigned to it, and only if you allow it. The log keeps each step under its name.</p></div>
+<p>Give an AI agent a key, and it works for you: it finds, fills in and prepares, and never decides. Or give it an account and rights of its own, as here. The log keeps each step under its name.</p></div>
 ${desk(agent, route)}
-<p class="after"><a href="${to('docs/agents/')}">Use CoForms from an agent</a> <a href="${to('docs/reference/')}">${counts.operations} API operations</a> <a href="${to('llms.txt')}">llms.txt</a></p>
+<p class="after"><a href="${to('docs/mcp/')}">Connect an AI assistant</a> <a href="${to('docs/agents/')}">What an agent can do</a> <a href="${to('docs/reference/')}">${counts.operations} API operations</a> <a href="${to('llms.txt')}">llms.txt</a></p>
 </div></section>
 
 <section class="band months" id="months" aria-labelledby="where"><div class="wide">
