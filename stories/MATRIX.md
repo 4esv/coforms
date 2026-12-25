@@ -269,14 +269,14 @@ Refs: AS-8, AS-1, AS-3, AS-4, AC-4, SE-2, I1, I6, I8, I13, I14
 
 | Operator | api | cli | dry | gui |
 |---|---|---|---|---|
-| Actor | - | - | - | skip |
-| Duplicate | - | - | - | skip |
-| Race | - | - | - | skip |
-| Fault | - | - | - | skip |
-| Offline | - | - | - | skip |
-| Clock | - | - | - | skip |
-| Data | - | - | - | skip |
-| Version | - | - | - | skip |
+| Actor | run | run | run | skip |
+| Duplicate | run | run | run | skip |
+| Race | run | run | run | skip |
+| Fault | run | run | run | skip |
+| Offline | run | run | run | skip |
+| Clock | run | run | run | skip |
+| Data | run | run | run | skip |
+| Version | run | run | run | skip |
 
 ## S14: Find the status of a submission (`find-status`)
 

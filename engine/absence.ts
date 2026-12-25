@@ -233,7 +233,7 @@ export function changeAbsence(
 /** One that begins today begins now, so it never covers what was done this morning. */
 const beginning = (draft: AbsenceDraft, now: number): AbsenceDraft => ({
   ...draft,
-  from: draft.until > now ? Math.max(draft.from, now) : draft.from,
+  from: draft.until > now ? Math.max(draft.from, Math.floor(now)) : draft.from,
 })
 
 /** End an absence now (AS-8, I14). What the stand-in decided stands. One that has not begun never runs. */
@@ -252,7 +252,7 @@ export function endAbsence(
   if (held.endedAt !== undefined || held.until <= context.now) {
     return refused(409, 'the absence is over')
   }
-  const until = Math.max(held.from, context.now)
+  const until = Math.max(held.from, Math.floor(context.now))
   const payload = {
     absence: id,
     change: 'ended',
