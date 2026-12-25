@@ -1,7 +1,13 @@
 import { expect, test } from 'vitest'
-import { AGENT_PERMISSIONS } from '../../../engine/agents.js'
 import type { Agent } from '../../client/client.js'
-import { byStanding, formsOfAgent, PERMISSIONS, permissionWords, stateOfAgent } from './agents.js'
+import {
+  type AgentPermission,
+  byStanding,
+  formsOfAgent,
+  PERMISSIONS,
+  permissionWords,
+  stateOfAgent,
+} from './agents.js'
 
 // S19, AG-1: what an agent may do, in the words of the page.
 
@@ -17,8 +23,16 @@ const agent = (change: Partial<Agent>): Agent => ({
   ...change,
 })
 
-test('AG-1 the page has words for every permission that the engine knows', () => {
-  expect(PERMISSIONS.map(({ key }) => key).sort()).toEqual([...AGENT_PERMISSIONS].sort())
+test('AG-1 the page has words for every permission of the contract', () => {
+  // The type comes from the contract, so a new permission does not compile without its line here.
+  const every: Record<AgentPermission, true> = {
+    build: true,
+    fill: true,
+    prepare: true,
+    read: true,
+    submit: true,
+  }
+  expect(PERMISSIONS.map(({ key }) => key).sort()).toEqual(Object.keys(every).sort())
   expect(permissionWords(['prepare', 'read'])).toBe('Read, prepare decisions')
 })
 
