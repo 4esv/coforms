@@ -35,6 +35,7 @@ import { periodEnded, periodStarted } from '../../engine/period.js'
 import { TASK_PREPARED } from '../../engine/prepare.js'
 import {
   assigneesAddedBy,
+  inNewRound,
   nextReminderTimer,
   type ScheduledTimer,
   stepOfPart,
@@ -265,7 +266,8 @@ class World {
   /** The events that belong to no submission, and those of each one: a long log is read by its parts. */
   readonly #shared: Event[] = []
   readonly #own = new Map<string, Event[]>()
-  readonly #fired = new Set<string>()
+  /** The timers that fired, with the time that each was set for. */
+  readonly #fired = new Map<string, number>()
   readonly #started: string[] = []
   readonly #teams = new Map<string, readonly string[]>()
   readonly #groups = new Map<string, readonly string[]>()
@@ -952,7 +954,7 @@ class World {
       this.#callUntil(due === undefined ? time : Math.min(time, due.fireAt))
       if (due === undefined) return
       this.pending.delete(due.id)
-      this.#fired.add(due.id)
+      this.#fired.set(due.id, due.fireAt)
       const at = Math.min(time, Math.max(due.fireAt + 400, (this.log.at(-1)?.at ?? 0) + 1))
       const membership = (principal: string): readonly string[] =>
         this.#groups.get(principal) ?? this.#teams.get(principal) ?? []
@@ -999,18 +1001,18 @@ class World {
     if (fired.kind !== 'reminder' || step === undefined || step.deadlineMinutes !== undefined)
       return
     const occurrence = Number(fired.payload.occurrence)
-    const interval = (step.reminderMinutes ?? 0) * 60_000
+    const since = fired.fireAt - occurrence * (step.reminderMinutes ?? 0) * 60_000
     const next = nextReminderTimer(
       step,
       {
         instance: fired.instanceId,
-        since: fired.fireAt - occurrence * interval,
+        since,
         ...(typeof fired.payload.to === 'string' ? { to: fired.payload.to } : {}),
         ...(typeof part === 'string' ? { part } : {}),
       },
       occurrence + 1
     )
-    if (next !== undefined) this.#arm(next, fired.instanceId, step.key)
+    if (next !== undefined) this.#arm(next, fired.instanceId, step.key, since)
   }
 
   /** Keep the timers as the projection keeps them (server/db.ts, SE-5): a change of task cancels and arms again. */
@@ -1032,7 +1034,7 @@ class World {
       ...(to === undefined ? {} : { to }),
     }
     const timers = timersOfParts(step, settings, waitingParts(instance))
-    for (const timer of timers) this.#arm(timer, instanceId, step.key)
+    for (const timer of timers) this.#arm(timer, instanceId, step.key, operation.at)
   }
 
   /** A part that has approved waits for nobody, so its timers stop (WF-6, SE-5). */
@@ -1046,8 +1048,11 @@ class World {
     }
   }
 
-  /** Arm one timer. A timer that fired once never fires again (I3). */
-  #arm(timer: ScheduledTimer, instanceId: string, step: string): void {
+  /** Arm one timer. A timer that fired once never fires again (I3); one of a later round is another one. */
+  #arm(scheduled: ScheduledTimer, instanceId: string, step: string, since: number): void {
+    const fired = this.#fired.get(sideEffectKey(scheduled.entry))
+    const timer =
+      fired === undefined || fired === scheduled.fireAt ? scheduled : inNewRound(scheduled, since)
     const id = sideEffectKey(timer.entry)
     if (this.#fired.has(id)) return
     const { kind, fireAt } = timer

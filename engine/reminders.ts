@@ -177,6 +177,18 @@ export function nextReminderTimer(
   return reminderTimer(step, settings, occurrence)
 }
 
+/**
+ * The same timer when its step is open a second time (I3, SE-3, WF-3). The
+ * first reminder of the new round is not the first one of the round before,
+ * which went out already, so its identity holds the time that the round began.
+ * A timer whose like has not fired keeps the plain identity.
+ */
+export function inNewRound(timer: ScheduledTimer, since: number): ScheduledTimer {
+  const { entry } = timer
+  const rule = `${String(entry.payload.rule)}@${since}`
+  return { ...timer, entry: { ...entry, payload: { ...entry.payload, rule } } }
+}
+
 /** One reminder timer of one occurrence, or undefined when the step sets no interval (SE-3). */
 function reminderTimer(
   step: FlowStep,

@@ -17,6 +17,7 @@ import type { Operation } from '../engine/operation.js'
 import type { OutboxEntry } from '../engine/outbox.js'
 import {
   ESCALATION_EMAIL,
+  inNewRound,
   nextReminderTimer,
   REMINDER_EMAIL,
   type ScheduledTimer,
@@ -117,7 +118,7 @@ export async function scheduleStepTimers(
   }
   const timers = timersOfParts(schedule.step, settings, schedule.parts ?? [])
   for (const timer of timers) {
-    await insertTimer(client, schedule.instanceId, schedule.step.key, timer, schedule.seq)
+    await insertTimer(client, schedule.instanceId, schedule.step.key, timer, schedule)
   }
   return timers.length
 }
@@ -155,7 +156,7 @@ export async function scheduleNextReminder(
     input.occurrence
   )
   if (timer === undefined) return false
-  await insertTimer(client, input.instanceId, input.step.key, timer, input.seq)
+  await insertTimer(client, input.instanceId, input.step.key, timer, input)
   return true
 }
 
@@ -233,15 +234,25 @@ export async function settlePartTimers(
  * of a pending or fired timer is a no-op; a cancelled timer is re-armed from
  * the new schedule, so an undo or a send back that re-enters a step lets its
  * reminder and escalation fire again without adding a second row (SE-4, SE-5,
- * WF-5, I3, I4).
+ * WF-5, I3, I4). A timer that fired in an earlier round of the step was about
+ * another time, so the one of this round has a row of its own.
  */
 async function insertTimer(
   client: PoolClient,
   instanceId: string,
   step: string,
-  timer: ScheduledTimer,
-  seq: number
+  scheduled: ScheduledTimer,
+  { since, seq }: { readonly since: number; readonly seq: number }
 ): Promise<void> {
+  const before = await client.query<{ fire_at: string }>(
+    'select fire_at from timers where id = $1 and fired_at is not null',
+    [sideEffectKey(scheduled.entry)]
+  )
+  const [fired] = before.rows
+  const timer =
+    fired === undefined || Number(fired.fire_at) === scheduled.fireAt
+      ? scheduled
+      : inNewRound(scheduled, since)
   const to = timer.entry.payload.to
   await client.query(
     `insert into timers

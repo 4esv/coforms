@@ -122,7 +122,7 @@ afterAll(async () => {
   drop()
 })
 
-test.fails.each([
+test.each([
   ['open', 'without a deadline', [10, 20, 60, 70]],
   ['due', 'with one', [10, 20, 60, 70]],
 ])(
