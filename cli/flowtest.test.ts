@@ -65,6 +65,7 @@ test('DX-6 a case that does not hold exits 1 and says what differs and why', () 
   expect(json).toMatchObject({ ok: false, failed: 3 })
   expect(json.files.map((file: { flow: string }) => file.flow)).toEqual([
     'event-proposal.flow.json',
+    'supplier-contract.flow.ts',
     'time-off.flow.ts',
     'travel-request.flow.ts',
   ])

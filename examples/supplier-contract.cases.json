@@ -1,0 +1,56 @@
+{
+  "people": { "ana": { "manager": "ben" } },
+  "teams": { "legal": ["lea"], "finance": ["fay", "finn", "ravi"], "it": ["ivo"] },
+  "starter": "ana",
+  "data": {
+    "supplier": "Northside Cleaning",
+    "yearly": 24000,
+    "budget": "4410",
+    "data": "yes",
+    "draft": "https://files.example.org/northside.pdf"
+  },
+  "cases": [
+    {
+      "name": "legal, finance and IT read it at the same time",
+      "expect": {
+        "parts": { "reviews": ["legal", "finance", "it"] },
+        "who": { "reviews/legal": ["lea"], "reviews/finance": ["fay", "finn", "ravi"] },
+        "at": "reviews",
+        "waits": ["legal", "finance", "it"]
+      }
+    },
+    {
+      "name": "it goes on when the last part has approved, in any order",
+      "actions": [
+        { "by": "ivo", "outcome": "approve" },
+        { "by": "fay", "outcome": "approve" },
+        { "by": "lea", "outcome": "approve" },
+        { "by": "ravi", "outcome": "approve", "part": "finance" }
+      ],
+      "expect": { "at": "signature" }
+    },
+    {
+      "name": "one of finance is not enough",
+      "actions": [
+        { "by": "ivo", "outcome": "approve" },
+        { "by": "fay", "outcome": "approve" },
+        { "by": "lea", "outcome": "approve" }
+      ],
+      "expect": { "at": "reviews", "waits": ["finance"] }
+    },
+    {
+      "name": "a small contract without data is for legal alone",
+      "data": { "yearly": 900, "data": "no" },
+      "actions": [{ "by": "lea", "outcome": "approve" }],
+      "expect": { "parts": { "reviews": ["legal"] }, "at": "signature" }
+    },
+    {
+      "name": "a rejection by one part ends it for all",
+      "actions": [
+        { "by": "lea", "outcome": "approve" },
+        { "by": "ivo", "outcome": "reject", "comment": "They store data without encryption." }
+      ],
+      "expect": { "done": true }
+    }
+  ]
+}
