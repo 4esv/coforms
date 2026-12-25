@@ -378,6 +378,34 @@ test('#295 SE-3 SE-4 no timer of the past is left for the worker, whatever the d
   }
 }, 60_000)
 
+test.fails('#316 DE-4 nothing of the demo stands after the moment of the seed, at any hour and in any time zone', () => {
+  const zone = process.env.TZ
+  try {
+    for (const [turn, name] of ['UTC', 'America/New_York', 'Asia/Tokyo'].entries()) {
+      process.env.TZ = name
+      // Each hour of a day over the days of a week, and a weekend among them.
+      for (let hour = turn; hour < 24; hour += 3) {
+        const day = 7 + (hour % 7)
+        const now = new Date(2027, 2, day, hour, 40, 10).getTime()
+        const when = `${name} ${new Date(now)}`
+        const { log, files, agents, pending } = replay({ now, seed: `${name} ${hour}` })
+        expect(new Date(now).getHours(), when).toBe(hour)
+        expect(
+          log.filter(({ at }) => at > now).map(({ type, at }) => [type, new Date(at).toString()]),
+          when
+        ).toEqual([])
+        expect(files.filter(({ at }) => at > now)).toEqual([])
+        expect(agents.filter(({ lastUsedAt }) => lastUsedAt > now)).toEqual([])
+        // What is due by now went out already, so the worker does not send it as news.
+        expect(pending.filter(({ fireAt }) => fireAt <= now)).toEqual([])
+      }
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
+  }
+}, 120_000)
+
 test('#295 people act on workdays between seven and seven', () => {
   for (const event of replay().log) {
     if (event.actor === undefined) continue
