@@ -13,6 +13,7 @@
 
 import { COMPLETED_NOTIFICATION, ENDED_NOTIFICATION } from '../engine/action.js'
 import { MENTION_EMAIL } from '../engine/comments.js'
+import { ABSENCE_OVER, STAND_IN_GONE, STAND_IN_STARTED } from '../engine/period.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
@@ -86,6 +87,20 @@ export type MailFacts = {
   readonly conditions?: readonly string[]
   /** What the undone action was, when the reader may know it (S16). */
   readonly undone?: string
+  /** The person who is away and for whom the reader gets the message (AS-8). */
+  readonly standsFor?: string
+  /** Who stands in for the reader, or for `person`, while they are away (AS-8). */
+  readonly standIn?: string
+  /** The person who is away, in a message about their absence (AS-8). */
+  readonly person?: string
+  /** For whom `actor` acted (AS-8). */
+  readonly actorFor?: string
+  /** The first day and the last one of the absence, as times. */
+  readonly awayFrom?: number
+  readonly awayUntil?: number
+  /** The requests that a message about an absence lists, and how many it leaves out. */
+  readonly requests?: readonly (readonly [number: string, words: string])[]
+  readonly more?: number
 }
 
 /**
@@ -128,24 +143,27 @@ export function renderMail(entry: MailEntry, site: MailSite): RenderedMail {
   }
   const { facts = {} } = entry
   const base = site.publicUrl.replace(/\/+$/, '')
-  const { subject, lead, quote, note, rows, why } = messageOf(entry, site)
+  const { subject, title, lead, quote, note, rows, why, place } = messageOf(entry, site)
   const form = formOf(entry)
   const page: Page = {
     subject,
     organization: nonEmpty(site.organization),
     number: facts.number,
-    title: facts.subject ?? form ?? 'Request',
+    title: title ?? facts.subject ?? form ?? 'Request',
     lead,
     quote,
     note,
     rows,
-    action: {
-      label: facts.number === undefined ? 'Open request' : `Open ${facts.number}`,
-      url:
-        entry.instanceId === undefined
-          ? `${base}/inbox`
-          : `${base}/requests/${encodeURIComponent(facts.number ?? entry.instanceId)}`,
-    },
+    action:
+      place !== undefined
+        ? { label: place.label, url: `${base}${place.path}` }
+        : {
+            label: facts.number === undefined ? 'Open request' : `Open ${facts.number}`,
+            url:
+              entry.instanceId === undefined
+                ? `${base}/inbox`
+                : `${base}/requests/${encodeURIComponent(facts.number ?? entry.instanceId)}`,
+          },
     why,
     preferences: `${base}/preferences`,
   }
@@ -153,15 +171,22 @@ export function renderMail(entry: MailEntry, site: MailSite): RenderedMail {
 }
 
 /** What one kind of message says of itself. */
-type Message = Pick<Page, 'subject' | 'lead' | 'quote' | 'note' | 'rows' | 'why'>
+type Message = Pick<Page, 'subject' | 'lead' | 'quote' | 'note' | 'rows' | 'why'> & {
+  /** The heading and the button of a message that is about no single request. */
+  readonly title?: string
+  readonly place?: { readonly label: string; readonly path: string }
+}
 type Rows = Page['rows']
 
 function messageOf(entry: MailEntry, site: MailSite): Message {
   const { facts = {}, payload } = entry
+  const ofAbsence = absenceMessage(entry, site)
+  if (ofAbsence !== undefined) return ofAbsence
   const { dueAt, starter, own = false } = facts
   const step = facts.step ?? (nonEmpty(payload.step) && humanize(String(payload.step)))
   const forStep = step === undefined ? '' : ` (${step})`
-  const actor = throughActs(facts.actor ?? 'Somebody', facts.agent)
+  const { standsFor } = facts
+  const actor = throughActs(actingName(facts) ?? 'Somebody', facts.agent)
   const what = own ? 'your request' : 'this request'
   const form = formOf(entry)
   const about = clip(facts.subject ?? form ?? 'Request', SUBJECT_PART)
@@ -190,9 +215,19 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
   /** For the one who has to act: everything that helps to decide. */
   const task: Rows = [...basics, ...answers, ...dueRow, ...choices]
 
+  /** Whose approval or action the message is about: the reader's, or that of the person who is away. */
+  const whose = standsFor === undefined ? 'your' : `${standsFor}’s`
+  /** What a task says while somebody is away (AS-8): to the stand-in, and to the person. */
+  const away = awayNote(facts, site)
+  const assigned = (thing: string): string =>
+    standsFor === undefined
+      ? `${thing} is assigned to you`
+      : `${thing} is assigned to ${standsFor} and you stand in`
+
+  const actingPerson = actingName(facts)
   const said = (
     key: 'comment' | 'reason',
-    who = facts.actor && through(facts.actor, facts.agent)
+    who = actingPerson && through(actingPerson, facts.agent)
   ): Pick<Message, 'quote'> => {
     const words = nonEmpty(payload[key]) ?? (key === 'reason' ? facts.reason : undefined)
     return words === undefined ? {} : { quote: { who, words } }
@@ -200,24 +235,25 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
 
   switch (entry.effect) {
     case ASSIGNMENT_EMAIL: {
-      const why =
-        step === undefined ? 'the request is assigned to you' : `${step} is assigned to you`
+      const why = assigned(step ?? 'the request')
       if (entry.eventType === TASK_REASSIGNED) {
         return {
-          subject: `Assigned to you: ${name}${due}`,
-          lead: `${actor} assigned ${what} to you${forStep}.`,
+          subject: `Assigned to ${standsFor ?? 'you'}: ${name}${due}`,
+          lead: `${actor} assigned ${what} to ${standsFor ?? 'you'}${forStep}.`,
           ...said('reason'),
+          ...away,
           rows: task,
           why,
         }
       }
       return {
-        subject: `${approval ? 'Approval needed' : 'Action needed'}: ${name}${due}`,
+        subject: `${approval ? 'Approval needed' : 'Action needed'}${standsFor === undefined ? '' : ` for ${standsFor}`}: ${name}${due}`,
         lead: approval
           ? starter === undefined || own
-            ? `${own ? 'Your request' : 'This request'} needs your approval${forStep}.`
-            : `${starter} asks for your approval${forStep}.`
-          : `${own ? 'Your request' : starter === undefined ? 'This request' : `A request from ${starter}`} needs your action${forStep}.`,
+            ? `${own ? 'Your request' : 'This request'} needs ${whose} approval${forStep}.`
+            : `${starter} asks for ${whose} approval${forStep}.`
+          : `${own ? 'Your request' : starter === undefined ? 'This request' : `A request from ${starter}`} needs ${whose} action${forStep}.`,
+        ...away,
         rows: task,
         why,
       }
@@ -227,14 +263,11 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
         subject: `Returned for changes: ${name}${due}`,
         lead: own
           ? `${actor} returned your request for changes${facts.from === undefined ? '' : ` (${facts.from})`}. Change it and submit it again.`
-          : `${actor} returned this request to you for changes${forStep}.`,
+          : `${actor} returned this request to ${standsFor ?? 'you'} for changes${forStep}.`,
         ...said('comment'),
+        ...away,
         rows: [...basics, ...dueRow],
-        why: own
-          ? 'you submitted this request'
-          : step === undefined
-            ? 'the request is assigned to you'
-            : `${step} is assigned to you`,
+        why: own ? 'you submitted this request' : assigned(step ?? 'the request'),
       }
     case ENDED_NOTIFICATION: {
       const result = nonEmpty(payload.result) ?? 'done'
@@ -265,7 +298,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
           'Your request is complete.',
           facts.actor === undefined
             ? ''
-            : ` ${facts.actor} finished the last step${step === undefined ? '' : `, ${step}`}.`,
+            : ` ${actor} finished the last step${step === undefined ? '' : `, ${step}`}.`,
         ].join(''),
         ...said('comment'),
         rows: [
@@ -321,20 +354,25 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
     case REMINDER_EMAIL: {
       const wait = approval ? 'approval' : 'action'
       return {
-        subject: `Reminder: ${name}${due}`,
+        subject: `Reminder${standsFor === undefined ? '' : ` for ${standsFor}`}: ${name}${due}`,
         lead:
           facts.actor === undefined
-            ? `${own ? 'Your request' : 'This request'} still waits for your ${wait}${forStep}.`
-            : `${facts.actor} reminds you that ${what} waits for your ${wait}${forStep}.`,
+            ? `${own ? 'Your request' : 'This request'} still waits for ${whose} ${wait}${forStep}.`
+            : `${facts.actor} reminds you that ${what} waits for ${whose} ${wait}${forStep}.`,
         ...said('comment'),
+        ...away,
         rows: task,
-        why: 'the request waits for you',
+        why:
+          standsFor === undefined
+            ? 'the request waits for you'
+            : `the request waits for ${standsFor} and you stand in`,
       }
     }
     case ESCALATION_EMAIL:
       return {
         subject: `Overdue: ${name}${due}`,
         lead: `${own ? 'Your request' : 'This request'} is past its due time${forStep}.`,
+        ...away,
         rows: task,
         why:
           step === undefined
@@ -344,7 +382,10 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
     case UNROUTABLE_ALERT:
       return {
         subject: `No assignee: ${name}`,
-        lead: `Nobody can act on ${what}${forStep}, or fewer people than the step needs. Open it and choose who acts on it.`,
+        lead:
+          facts.person === undefined || facts.standIn === undefined
+            ? `Nobody can act on ${what}${forStep}, or fewer people than the step needs. Open it and choose who acts on it.`
+            : `Nobody can act on ${what} now${forStep}. ${facts.person} is away until ${dayIn(facts.awayUntil, site)}, and ${facts.standIn}, who stands in, submitted it or has a decision of their own on it. It waits until ${facts.person} is back, unless you assign it to somebody else.`,
         rows: basics,
         why: form === undefined ? 'you own the form' : `you own the form ${form}`,
       }
@@ -355,6 +396,88 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
         rows: basics,
         why: 'the request concerns you',
       }
+  }
+}
+
+/** Who acted, and for whom while that person is away (AS-8). */
+function actingName({ actor, actorFor }: MailFacts): string | undefined {
+  return actor === undefined || actorFor === undefined ? actor : `${actor} (for ${actorFor})`
+}
+
+const dayIn = (at: number | undefined, { timeZone, now }: MailSite): string =>
+  at === undefined ? 'the last day' : shortDay(at, timeZone, now)
+
+/** The sentence about an absence under a task (AS-8). */
+function awayNote(facts: MailFacts, site: MailSite): Pick<Message, 'note'> {
+  const { standsFor, standIn, awayUntil } = facts
+  const until = awayUntil === undefined ? '' : ` until ${dayIn(awayUntil, site)}`
+  if (standsFor !== undefined) {
+    return {
+      note: `You stand in for ${standsFor}${until}. You act in your own name, and the history names you both.`,
+    }
+  }
+  return standIn === undefined
+    ? {}
+    : { note: `You are away${until}, so ${standIn} has this task too.` }
+}
+
+/** The messages that are about an absence and not about one request (AS-8, SE-5). */
+function absenceMessage({ effect, facts = {}, payload }: MailEntry, site: MailSite) {
+  const { person = 'Somebody', standIn = 'Somebody', requests = [], more = 0 } = facts
+  const until = dayIn(facts.awayUntil, site)
+  const rows: Rows = [...requests, ...(more === 0 ? [] : [['And', `${more} more`] as const])]
+  const count = requests.length + more
+  const inbox = { label: 'Open your inbox', path: '/inbox' }
+  switch (effect) {
+    case STAND_IN_STARTED: {
+      const waits =
+        count === 0
+          ? 'Nothing waits now. You get an email for each new task.'
+          : count === 1
+            ? 'One request waits now.'
+            : `${count} requests wait now.`
+      return {
+        subject: `You stand in for ${person} until ${until}`,
+        title: `You stand in for ${person}`,
+        lead: `${person} is away until ${until}, and you act on what waits for them. ${waits}`,
+        ...(facts.reason === undefined ? {} : { quote: { who: person, words: facts.reason } }),
+        note: 'You act in your own name, and the history names you both. You see these requests and nothing else of theirs.',
+        rows,
+        why: `you are the stand-in of ${person}`,
+        place: inbox,
+      }
+    }
+    case ABSENCE_OVER: {
+      const from = dayIn(facts.awayFrom, site)
+      const period = from === until ? `on ${until}` : `from ${from} to ${until}`
+      const done = count === 1 ? 'one decision' : `${count === 0 ? 'no' : count} decisions`
+      return {
+        subject: `Your absence is over: ${done} for you`,
+        title: 'Your absence is over',
+        lead: `${standIn} stood in for you ${period} and made ${done} for you. What still waits is yours alone again.`,
+        rows,
+        why: 'you named a stand-in',
+        place: inbox,
+      }
+    }
+    case STAND_IN_GONE: {
+      const mine = payload.to === payload.person
+      return {
+        subject: mine ? 'Nobody stands in for you' : `Nobody stands in for ${person}`,
+        title: mine ? 'Nobody stands in for you' : `Nobody stands in for ${person}`,
+        lead: `The account of ${standIn} is closed. ${standIn} was to stand in for ${mine ? 'you' : person} until ${until}, so the work waits until somebody else is chosen.`,
+        rows: [],
+        why: mine ? 'you named a stand-in' : 'you administer CoForms',
+        place: mine
+          ? { label: 'Choose another person', path: '/preferences/away' }
+          : {
+              label: `Open ${person}`,
+              path: `/people/${encodeURIComponent(String(payload.person))}`,
+            },
+      }
+    }
+    default:
+      return undefined
   }
 }
 

@@ -15,6 +15,7 @@ import { refreshLive } from './instances.js'
 import type { ActorId, Log } from './operation.js'
 import { isLiveTarget } from './resolve.js'
 import type { TargetResolver } from './routing.js'
+import { actsFor } from './standing.js'
 import { mayRead, type StatusState, status } from './status.js'
 import { staysOf } from './stays.js'
 import { type TrackerState, trackerOf } from './tracker.js'
@@ -34,6 +35,9 @@ export type BoardInstance = Instance & {
   readonly updatedAt?: number
   /** The people that its open group step still waits for (AS-7); absent on a step for one person. */
   readonly pending?: readonly ActorId[]
+  /** Everybody who decides on that step, and who has decided on it (AS-7, AS-8). */
+  readonly deciders?: readonly ActorId[]
+  readonly decided?: readonly ActorId[]
 }
 
 /** The kinds of submission that the list filters by (VT-7). */
@@ -90,6 +94,8 @@ export type BoardRow = {
   readonly holder?: ActorId
   /** Who may act on the open step; empty when no step is open. */
   readonly assignees: readonly ActorId[]
+  /** The person that the reader may act for on it, while they are away (AS-8). */
+  readonly standsFor?: ActorId
   readonly unroutable: boolean
   readonly submittedAt?: number
   readonly stepSince?: number
@@ -186,6 +192,8 @@ export function boardRow(
     readonly log: Log
     readonly now: number
     readonly resolve?: TargetResolver
+    /** Who reads the row, for whom they stand in (`withStanding`). */
+    readonly reader?: ActorId
     /** The answers that the reader may see, for the steps that are not needed (`trackerOf`). */
     readonly known?: Readonly<Record<string, JsonValue>>
   }
@@ -197,6 +205,8 @@ export function boardRow(
   const step = instance.currentStep ?? instance.previousStep
   const current = tracker.find((entry) => entry.key === step)
   const dueAt = open ? current?.dueAt : undefined
+  const standing =
+    open && context.reader !== undefined ? actsFor(instance, context.reader) : undefined
   return {
     id: instance.instanceId,
     number: instance.number ?? submissionNumber(instance.instanceId),
@@ -216,6 +226,7 @@ export function boardRow(
     })),
     ...(open && instance.holder !== undefined ? { holder: instance.holder } : {}),
     assignees: open ? actingOn(instance, context.resolve) : [],
+    ...(standing === undefined ? {} : { standsFor: standing.person }),
     unroutable: open && instance.queue !== undefined,
     ...(instance.submittedAt === undefined ? {} : { submittedAt: instance.submittedAt }),
     ...(open && current?.startAt !== undefined ? { stepSince: current.startAt } : {}),
@@ -267,12 +278,15 @@ export function isReturned(row: BoardRow): boolean {
 
 /**
  * Whether a row waits for one person: they hold its open step, they may take it
- * (AS-2), or it is theirs and came back. The inbox counts the same rows.
+ * (AS-2), or it is theirs and came back. When they read the rows themselves, the
+ * tasks of the people they stand in for count too (AS-8). The inbox counts the
+ * same rows.
  */
-export function isAssigned(row: BoardRow, person: ActorId | undefined): boolean {
+export function isAssigned(row: BoardRow, person: ActorId | undefined, reader?: ActorId): boolean {
   if (person !== undefined && isReturned(row)) return row.starter === person
   if (!matchesFilter(row, 'waiting')) return false
   if (person === undefined) return row.holder === undefined
+  if (person === reader && row.standsFor !== undefined) return true
   return row.holder === undefined ? row.assignees.includes(person) : row.holder === person
 }
 

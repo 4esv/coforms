@@ -4,12 +4,14 @@
 
 import type { ActingAgent } from '../engine/agents.js'
 import type { Grant } from '../engine/authorize.js'
-import type { Target } from '../engine/definition.js'
+import type { FlowDefinition, Target } from '../engine/definition.js'
 import { publishedByHash } from '../engine/flow.js'
+import type { Instance } from '../engine/instance.js'
 import { refreshLive } from '../engine/instances.js'
 import type { Event, Log } from '../engine/operation.js'
 import { readerOfEvents } from '../engine/readable.js'
 import type { TargetResolver } from '../engine/routing.js'
+import { type StandInRight, withStanding } from '../engine/standing.js'
 import { teamsOf } from '../engine/teams.js'
 import type { Principal } from './db.js'
 import { grantsFor } from './intents.js'
@@ -19,16 +21,26 @@ export type Reader = {
   readonly id: string
   readonly grants: readonly Grant[]
   readonly resolve: TargetResolver
+  /** For whom they stand in now, with what each of those people may do (AS-8). */
+  readonly standing: readonly StandInRight[]
   /** The agent that reads for the person, which sees no request of another form (AG-1). */
   readonly agent?: ActingAgent
 }
 
-/** The reader that a principal is. `log` holds the grant changes and the team changes at least. */
-export function readerOf(principal: Principal, log: Log): Reader {
+/**
+ * The reader that a principal is. `log` holds the grant changes and the team
+ * changes at least, and `standing` is what `rightsNow` answers for them.
+ */
+export function readerOf(
+  principal: Principal,
+  log: Log,
+  standing: readonly StandInRight[]
+): Reader {
   return {
     id: principal.id,
     grants: grantsFor(log, principal),
     resolve: readerResolver(principal, teamResolver(log)),
+    standing,
     ...(principal.agent === undefined ? {} : { agent: principal.agent }),
   }
 }
@@ -37,8 +49,18 @@ export function readerOf(principal: Principal, log: Log): Reader {
 export function eventsFor(reader: Reader, log: Log): (event: Event) => Event | undefined {
   return readerOfEvents(reader.id, log, reader.grants, (instance) => {
     const definition = publishedByHash(log, instance.definitionVersion)?.definition
-    return definition === undefined ? instance : refreshLive(instance, reader.resolve, definition)
+    return definition === undefined ? instance : asReadBy(reader, instance, definition)
   })
+}
+
+/** An instance as one reader has it now: with their live targets (AS-4), and as a stand-in (AS-8). */
+export function asReadBy<T extends Instance & { readonly flow: string }>(
+  reader: Reader,
+  instance: T,
+  definition: FlowDefinition
+): T {
+  const live = refreshLive(instance, reader.resolve, definition)
+  return withStanding(live, instance.flow, definition, reader.standing)
 }
 
 /**

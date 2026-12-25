@@ -185,9 +185,10 @@ export function setAbsence(
   }
   if (!context.knows(person)) return refused(404, `the directory has no active person ${person}`)
   if (draft.from < context.today) return refused(400, 'the first day is today or later')
-  const wrong = wrongDraft(id, person, draft, why, context)
+  const begins = beginning(draft, context.now)
+  const wrong = wrongDraft(id, person, begins, why, context)
   if (wrong !== undefined) return wrong
-  return changed('set', id, person, draft, why, actor, deps)
+  return changed('set', id, person, begins, why, actor, deps)
 }
 
 /**
@@ -223,10 +224,17 @@ export function changeAbsence(
       return refused(409, 'the absence has begun, so its first day stays')
     if (draft.from < context.today) return refused(400, 'the first day is today or later')
   }
-  const wrong = wrongDraft(id, held.person, draft, why, context)
+  const begins = draft.from === held.from ? draft : beginning(draft, context.now)
+  const wrong = wrongDraft(id, held.person, begins, why, context)
   if (wrong !== undefined) return wrong
-  return changed('changed', id, held.person, draft, why, actor, deps, held.setBy)
+  return changed('changed', id, held.person, begins, why, actor, deps, held.setBy)
 }
+
+/** One that begins today begins now, so it never covers what was done this morning. */
+const beginning = (draft: AbsenceDraft, now: number): AbsenceDraft => ({
+  ...draft,
+  from: draft.until > now ? Math.max(draft.from, now) : draft.from,
+})
 
 /** End an absence now (AS-8, I14). What the stand-in decided stands. One that has not begun never runs. */
 export function endAbsence(

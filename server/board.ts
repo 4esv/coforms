@@ -8,6 +8,7 @@
 // that no page shows costs one projection row.
 
 import type { Pool } from 'pg'
+import { type Absence, absenceOf, awayAt } from '../engine/absence.js'
 import { coversFlow } from '../engine/agents.js'
 import {
   BOARD_FILTERS,
@@ -37,13 +38,14 @@ import {
 import { type ControlType, fieldsOf, type JsonValue } from '../engine/definition.js'
 import { valueCell } from '../engine/export.js'
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
-import { refreshLive } from '../engine/instances.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { foldedHolds, holdsTerms, searchTerms } from '../engine/search.js'
+import { withStanding } from '../engine/standing.js'
 import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
 import { type CountedInstance, commentCounts } from './comments.js'
 import { dayOf, isZone, readDay, startOfDay } from './days.js'
 import {
+  ABSENCE_TYPES,
   type BoardVersion,
   boardVersionKey,
   type Principal,
@@ -56,8 +58,9 @@ import {
   readNewestVersion,
   readOpenTasks,
 } from './db.js'
-import { type Reader, readerOf, teamResolver } from './reader.js'
+import { asReadBy, type Reader, readerOf, teamResolver } from './reader.js'
 import { type RequestIndex, readRequests } from './requests.js'
+import { rightsNow } from './standing.js'
 
 /** Who reads the board, when, and how the directory answers a name that the cache lacks. */
 export type BoardReader = {
@@ -292,11 +295,11 @@ export async function listSubmissions(
   }
   const page = pageRows(matching, { ...query, order: orderOf(query), sort: await cellOf() })
   const shown = await asShown(pool, read, requests, page.items, reader.now)
-  await names.load(shown.flatMap(peopleOf))
+  await names.load([...shown.flatMap(peopleOf), ...read.away.map(({ standIn }) => standIn)])
   const talked = await commentCounts(pool, reader.principal.id, read.grants, countedOf(read, shown))
   return {
     items: shown.map((row) => ({
-      ...submissionOf(row, read.versions, names.of),
+      ...submissionOf(row, read, names.of),
       subject: requests.subjectFor(me, row.id),
       ...lens?.more(row),
       ...(query.fields.length === 0
@@ -426,7 +429,7 @@ export async function filteredRows(pool: Pool, reader: BoardReader, query: Board
   }
   if (query.assignee !== undefined) {
     const person = query.assignee === 'unassigned' ? undefined : me(query.assignee)
-    rows = rows.filter((row) => isAssigned(row, person))
+    rows = rows.filter((row) => isAssigned(row, person, reader.principal.id))
   }
   const { due, updated, submitted } = query
   if (due !== undefined) rows = rows.filter((row) => within(row.dueAt, due))
@@ -520,6 +523,8 @@ export type Readable = {
   readonly teams: TargetResolver
   /** The principal with their grants and their own teams and groups of now, for what they may read (I8). */
   readonly reader: Reader
+  /** Who is away now (AS-8), for the people a row names. */
+  readonly away: readonly Absence[]
 }
 
 /** Load the instances and keep the ones that the engine lets the principal read (I8). */
@@ -528,22 +533,31 @@ export async function readable(pool: Pool, reader: BoardReader, flow?: string): 
   const { agent } = principal
   const [all, configuration] = await Promise.all([
     readBoardInstances(pool, principal.id, flow),
-    readEventsOfTypes(pool, [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE]),
+    readEventsOfTypes(pool, [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE, ...ABSENCE_TYPES]),
   ])
   // Every list, count, export and report starts here, so an agent of one form
   // learns of no other one (AG-1).
   const candidates =
     agent === undefined ? all : all.filter((instance) => coversFlow(agent, instance.flow))
-  const own = readerOf(principal, configuration)
+  const standing = await rightsNow(pool, configuration, reader.now, principal.id)
+  const own = readerOf(principal, configuration, standing)
   const versions = await readBoardVersions(pool, [
     ...new Set(candidates.map((instance) => instance.definitionVersion)),
   ])
-  const instances = readableInstances(own.id, candidates, {
+  // What the reader has in the place of somebody who is away comes first, because it lets them read (AS-8).
+  const theirs = candidates.map((instance) => {
+    const definition = versionOf(instance, versions)?.definition
+    return definition === undefined
+      ? instance
+      : withStanding(instance, instance.flow, definition, standing)
+  })
+  const instances = readableInstances(own.id, theirs, {
     ...own,
     definitionOf: (instance) => versionOf(instance, versions)?.definition,
   })
   const teams = teamResolver(configuration)
-  return { grants: own.grants, instances, versions, teams, reader: own }
+  const away = awayAt(configuration, reader.now)
+  return { grants: own.grants, instances, versions, teams, reader: own, away }
 }
 
 /** An instance with the live targets that name the reader now (AS-4), as the read of one request has it. */
@@ -552,9 +566,7 @@ export function asRead(
   read: Pick<Readable, 'reader' | 'versions'>
 ): BoardInstance {
   const definition = versionOf(instance, read.versions)?.definition
-  return definition === undefined
-    ? instance
-    : refreshLive(instance, read.reader.resolve, definition)
+  return definition === undefined ? instance : asReadBy(read.reader, instance, definition)
 }
 
 export function versionOf(
@@ -580,6 +592,7 @@ export function rowOf(
       log: events.get(instance.instanceId) ?? [],
       now,
       resolve: read.teams,
+      reader: read.reader.id,
       ...(known === undefined ? {} : { known }),
     }),
   ]
@@ -639,27 +652,36 @@ async function asShown(
 /** One row as the API answers it: names beside the ids. */
 function submissionOf(
   row: BoardRow,
-  versions: ReadonlyMap<string, BoardVersion>,
+  { versions, away }: Pick<Readable, 'versions' | 'away'>,
   nameOf: (id: string) => string
 ) {
-  const { flow, definitionVersion, starter, holder, assignees, ...rest } = row
+  const { flow, definitionVersion, starter, holder, assignees, standsFor, ...rest } = row
   const version = versions.get(boardVersionKey(flow, definitionVersion))
   const person = (id: string) => ({ id, displayName: nameOf(id) })
+  // Whom the open step waits for, with who stands in while they are away (AS-8).
+  const waited = (id: string) => {
+    const absence = absenceOf(away, id, flow)
+    return absence === undefined
+      ? person(id)
+      : { ...person(id), away: { until: absence.until - 1, standIn: person(absence.standIn) } }
+  }
   return {
     ...rest,
     flowSlug: flow,
     ...(version?.title === undefined ? {} : { flowTitle: version.title }),
     version: version?.version ?? 0,
     starter: person(starter ?? ''),
-    ...(holder === undefined ? {} : { holder: person(holder) }),
-    assignees: assignees.slice(0, SHOWN_ASSIGNEES).map(person),
+    ...(holder === undefined ? {} : { holder: waited(holder) }),
+    ...(standsFor === undefined ? {} : { standsFor: person(standsFor) }),
+    assignees: assignees.slice(0, SHOWN_ASSIGNEES).map(waited),
     assigneeCount: assignees.length,
   }
 }
 
 /** The people whose names one row shows. */
 function peopleOf(row: BoardRow): readonly string[] {
-  return [row.starter ?? '', row.holder ?? '', ...row.assignees.slice(0, SHOWN_ASSIGNEES)]
+  const { starter = '', holder = '', standsFor = '', assignees } = row
+  return [starter, holder, standsFor, ...assignees.slice(0, SHOWN_ASSIGNEES)]
 }
 
 /** The names the directory answered, kept a while so a list does not ask again for each row. */

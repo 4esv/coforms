@@ -28,8 +28,11 @@
 
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Pool } from 'pg'
+import { absencesOf } from '../engine/absence.js'
 import { callRecord, parseCallName } from '../engine/connector.js'
 import type { Event, Log } from '../engine/operation.js'
+import { STAND_IN_STARTED } from '../engine/period.js'
+import { standsForOf } from '../engine/standing.js'
 import { SENT_OUTCOME, standingEvents, UNDO_NOTIFICATION } from '../engine/undo.js'
 import { humanize, outcomePast } from '../engine/wording.js'
 import { type Config, demoResetTime } from './config.js'
@@ -37,7 +40,9 @@ import { callConnector, egressOf, readConnectors } from './connectors.js'
 import {
   appendOperation,
   createPool,
+  fireDueAbsences,
   fireDueTimers,
+  type Principal,
   principalById,
   readLog,
   SAVE_QUIET_MS,
@@ -52,6 +57,7 @@ import { withoutWords } from './message.js'
 import { unwantedMessages } from './notifications.js'
 import { eventsFor, type Reader, readerOf } from './reader.js'
 import { readRequests } from './requests.js'
+import { rightsNow } from './standing.js'
 import { syncDirectory } from './sync.js'
 
 /** The idle poll interval of the worker, in milliseconds. */
@@ -192,6 +198,8 @@ async function run(
       // SE-4, I2, I3). An escalation resolves its group targets through the
       // directory and records the members on the event (I4, I13).
       await fireDueTimers(pool, Date.now(), 20, await groupMembers())
+      // The two ends of an absence tell the stand-in and the person (AS-8, SE-5).
+      await fireDueAbsences(pool, Date.now())
       // The builder's author paused: their saves go on the log as one change (ADR 0022).
       await settleDrafts(pool, Date.now() - SAVE_QUIET_MS)
     } catch (error) {
@@ -300,12 +308,23 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
       from_label: string | null
       event_type: string | null
       event_reason: string | null
+      people: Readonly<Record<string, string>> | null
+      away_until: string | null
     }>(
       `select o.id, o.effect, o.payload, o.instance_id, o.flow_slug, o.attempts,
               e.type as event_type, e.payload->>'reason' as event_reason,
               p.email as recipient, f.title as form, n.number, i.withdrawal as closed,
               nullif(s.display_name, '') as starter, nullif(a.display_name, '') as actor,
               case when e.actor = a.id then g.name end as agent,
+              -- The people of an absence that the message names (AS-8).
+              (select jsonb_object_agg(x.key, n.display_name)
+               from jsonb_each_text(o.payload) x join principals n on n.id = x.value
+               where x.key in ('standsFor', 'standIn', 'actorFor', 'person')
+                 and n.display_name <> '') as people,
+              (select max(w.ends_at) from absences w
+               where w.person = coalesce(o.payload->>'standsFor', o.payload->>'to')
+                 and w.stand_in = coalesce(o.payload->>'standIn', o.payload->>'to')
+                 and w.starts_at <= $2 and w.ends_at > $2) as away_until,
               i.starter = o.payload->>'to' as own,
               (select max(t.fire_at) from timers t
                where t.kind = 'escalation' and t.cancelled_at is null
@@ -386,6 +405,8 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
         ...(row.own === true ? { own: true } : {}),
         ...(row.event_reason === null ? {} : { reason: row.event_reason }),
         ...stepFacts(row.step),
+        ...(row.people ?? {}),
+        ...periodFacts(row.payload, row.away_until),
         ...(typeof row.payload.from === 'string'
           ? { from: row.from_label ?? humanize(row.payload.from) }
           : {}),
@@ -396,6 +417,19 @@ async function claimDue(pool: Pool, now: number, mail: boolean): Promise<readonl
     throw error
   } finally {
     client.release()
+  }
+}
+
+/** The first and the last day of the absence that a message is about (AS-8). */
+function periodFacts(
+  { from, until }: Readonly<Record<string, unknown>>,
+  running: string | null
+): Pick<MailFacts, 'awayFrom' | 'awayUntil'> {
+  const end = typeof until === 'number' ? until : running === null ? undefined : Number(running)
+  return {
+    ...(typeof from === 'number' ? { awayFrom: from } : {}),
+    // The period ends when the day after the last one begins.
+    ...(end === undefined ? {} : { awayUntil: end - 1 }),
   }
 }
 
@@ -422,9 +456,12 @@ function stepFacts(
 async function forReader(pool: Pool, row: OutboxRow): Promise<MailEntry> {
   const { instanceId, payload } = row
   const person = typeof payload.to === 'string' ? await principalById(pool, payload.to) : undefined
+  if (person !== undefined && typeof payload.absence === 'string') {
+    return { ...row, facts: { ...row.facts, ...(await absenceFacts(pool, row, person)) } }
+  }
   if (instanceId === undefined || person === undefined) return row
   const [log, requests] = await Promise.all([readLog(pool), readRequests(pool)])
-  const reader = readerOf(person, log)
+  const reader = readerOf(person, log, await rightsNow(pool, log, Date.now(), person.id))
   if (!requests.mayRead(reader, instanceId)) return withoutWords(row)
   const undone =
     row.effect === UNDO_NOTIFICATION
@@ -441,6 +478,51 @@ async function forReader(pool: Pool, row: OutboxRow): Promise<MailEntry> {
     conditions: conditionsFor(reader, log, instanceId, requests.nameOf),
   }
   return { ...row, facts }
+}
+
+/** How many requests one message about an absence lists. */
+const MOST_LISTED = 20
+
+/**
+ * The requests that a message about an absence lists (AS-8, SE-2, I8), as its
+ * reader sees them now: what waits when the period starts, and what was decided
+ * when it is over. The note of the person comes with the first one.
+ */
+async function absenceFacts(
+  pool: Pool,
+  { effect, payload }: OutboxRow,
+  person: Principal
+): Promise<Partial<MailFacts>> {
+  const [log, requests] = await Promise.all([readLog(pool), readRequests(pool)])
+  const reader = readerOf(person, log, await rightsNow(pool, log, Date.now(), person.id))
+  const listed = [payload.tasks, payload.decided].find(Array.isArray) ?? []
+  const lines = listed.flatMap((one: Record<string, unknown>) => {
+    const id = String(one.request)
+    const step = typeof one.step === 'string' ? one.step : undefined
+    const outcome = typeof one.outcome === 'string' ? one.outcome : undefined
+    if (!requests.mayRead(reader, id)) return []
+    const { stepLabel, outcomeLabel } = requests.labelsOf(id, step, outcome)
+    const at = stepLabel ?? humanize(step ?? '')
+    const done =
+      outcome === undefined
+        ? at
+        : `${outcomePast(outcome, outcomeLabel === undefined ? {} : { [outcome]: outcomeLabel })} at ${at}`
+    return [
+      [
+        requests.get(id)?.number ?? 'Request',
+        `${requests.subjectFor(reader, id)}, ${done}`,
+      ] as const,
+    ]
+  })
+  const note =
+    effect === STAND_IN_STARTED
+      ? absencesOf(log).find((absence) => absence.id === payload.absence)?.note
+      : undefined
+  return {
+    requests: lines.slice(0, MOST_LISTED),
+    more: Math.max(0, lines.length - MOST_LISTED),
+    ...(note === undefined ? {} : { reason: note }),
+  }
 }
 
 /**
@@ -461,11 +543,14 @@ function conditionsFor(
       typeof payload.comment === 'string' && /condition/.test(String(payload.outcome))
   )
   const read = eventsFor(reader, log)
+  const named = (id: string): string => nameOf(id) ?? 'Somebody'
+  const byWhom = (actor: string, standsFor?: string): string =>
+    standsFor === undefined ? named(actor) : `${named(actor)} for ${named(standsFor)}`
   return set.flatMap((event) => {
     const comment = read(event)?.payload.comment
     const { actor } = event
     return typeof comment === 'string'
-      ? [`${comment}${actor === undefined ? '' : ` (${nameOf(actor) ?? 'Somebody'})`}`]
+      ? [`${comment}${actor === undefined ? '' : ` (${byWhom(actor, standsForOf(event))})`}`]
       : []
   })
 }

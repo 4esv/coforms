@@ -382,7 +382,13 @@ function writeApprovals(paper: Paper, input: InstancePdfInput, nameOf: NameOf): 
     .map((entry) => ({
       cells: [
         stepName(definition, entry.step ?? first ?? ''),
-        through(nameOf(entry.actor), entry.agent?.name),
+        // A decision for a person who was away names both (AS-8).
+        through(
+          entry.standsFor === undefined
+            ? nameOf(entry.actor)
+            : `${nameOf(entry.actor)} for ${nameOf(entry.standsFor)}`,
+          entry.agent?.name
+        ),
         entry.outcome === undefined
           ? DECIDED[entry.type]
           : outcomePast(entry.outcome, labelsOf(entry.step)),

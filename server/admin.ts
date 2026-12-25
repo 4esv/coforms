@@ -25,6 +25,7 @@ import type { Door } from './door.js'
 import { eventsFor, type Reader, readerOf } from './reader.js'
 import { type RequestIndex, readRequests } from './requests.js'
 import { rolesOf } from './roles.js'
+import { rightsNow } from './standing.js'
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
@@ -40,7 +41,9 @@ export function mountAdmin(app: Hono, door: Door): void {
     const entered = await door.enter(c)
     if ('refusal' in entered) return entered
     const log = await readLog(pool)
-    const reader = readerOf(entered.caller.principal, log)
+    const { principal } = entered.caller
+    const standing = await rightsNow(pool, log, Date.now(), principal.id)
+    const reader = readerOf(principal, log, standing)
     if (authorize(reader.grants, 'org.grants', 'org')) return { reader, log }
     return { refusal: c.json({ error: 'this read requires the scope org.grants on org' }, 403) }
   }
@@ -84,7 +87,7 @@ export function mountAdmin(app: Hono, door: Door): void {
     const details = auditDetails(log)
     const rows = auditRows(log, reader, requests, query)
     async function* lines(): AsyncGenerator<string> {
-      yield `\uFEFF${csvLine(['seq', 'at', 'actor', 'actor_id', 'action', 'type', 'kind', 'target_type', 'target', 'target_id', 'before', 'after', 'changes', 'agent', 'agent_id', 'prepared_by', 'prepared_changed'])}`
+      yield `\uFEFF${csvLine(['seq', 'at', 'actor', 'actor_id', 'action', 'type', 'kind', 'target_type', 'target', 'target_id', 'before', 'after', 'changes', 'agent', 'agent_id', 'prepared_by', 'prepared_changed', 'stands_for'])}`
       for (const row of rows) {
         const detail: AuditDetail = details.get(row.seq)?.() ?? {}
         yield csvLine([
@@ -105,6 +108,7 @@ export function mountAdmin(app: Hono, door: Door): void {
           row.agent?.id,
           row.prepared?.agent?.name,
           row.prepared?.changed,
+          row.standsFor?.displayName,
         ])
       }
     }
@@ -225,6 +229,8 @@ type AuditRow = {
   readonly seq: number
   readonly at: number
   readonly actor?: { readonly id: string; readonly displayName: string }
+  /** The person that the actor stood in for (AS-8). */
+  readonly standsFor?: { readonly id: string; readonly displayName: string }
   /** The agent that did it for the actor (AG-2). */
   readonly agent?: AgentRef
   /** On a decision, what an agent had prepared for it (AG-4). */
@@ -295,7 +301,7 @@ export function* auditRows(
     // Only an entry that is about to show needs the rights on its request.
     const read = shown(event)
     if (read === undefined) continue
-    const { seq, at, type, step, reason } = entry
+    const { seq, at, type, step, reason, standsFor } = entry
     // What an agent proposed is no outcome of the request (AG-4).
     const outcome = isPreparation(type) ? undefined : entry.outcome
     const { agent, prepared } = withAgents(log, { via: entry.via, prepared: entry.prepared })
@@ -306,6 +312,11 @@ export function* auditRows(
       seq,
       at,
       ...(entry.actor === undefined ? {} : { actor: { id: entry.actor, displayName: actor } }),
+      ...(standsFor === undefined
+        ? {}
+        : {
+            standsFor: { id: standsFor, displayName: requests.nameOf(standsFor) ?? standsFor },
+          }),
       ...(agent === undefined ? {} : { agent }),
       ...(prepared === undefined ? {} : { prepared }),
       type,
@@ -342,9 +353,11 @@ function targetOf(
       ? payload.principal
       : entry.type.startsWith('identity.')
         ? payload.id
-        : entry.type.startsWith('config.setting.')
-          ? entry.actor
-          : undefined)
+        : entry.type.startsWith('config.absence.')
+          ? payload.person
+          : entry.type.startsWith('config.setting.')
+            ? entry.actor
+            : undefined)
   if (typeof person === 'string') {
     return { type: 'person', id: person, label: requests.nameOf(person) ?? person }
   }

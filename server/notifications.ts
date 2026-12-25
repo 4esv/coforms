@@ -12,6 +12,7 @@ import { authorize } from '../engine/authorize.js'
 import {
   changeNotificationChoices,
   hasEmail,
+  hasProductNotice,
   isRequired,
   kindOfMessage,
   NOTIFICATION_KINDS,
@@ -33,6 +34,7 @@ import type { Door } from './door.js'
 import { newOperationId } from './ids.js'
 import { eventsFor, readerOf } from './reader.js'
 import { type RequestIndex, readRequests } from './requests.js'
+import { rightsNow } from './standing.js'
 
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
@@ -126,7 +128,7 @@ async function readFor(pool: Pool, reader: Principal): Promise<Read> {
   ])
   const own = foldOf(pool, log).people.get(reader.id) ?? []
   const choices = choicesOf(log, reader.id)
-  const self = readerOf(reader, log)
+  const self = readerOf(reader, log, await rightsNow(pool, log, Date.now(), reader.id))
   const readable = new Map<string, boolean>()
   const mayRead = (id: string): boolean => {
     const known = readable.get(id) ?? requests.mayRead(self, id)
@@ -202,6 +204,14 @@ function shown(one: Notification, { requests, isRead, subjectOf, agentOf }: Read
       flowTitle: requests.titleOf(flowSlug),
     },
     ...(one.step === undefined ? {} : { step: one.step }),
+    ...(one.standsFor === undefined
+      ? {}
+      : {
+          standsFor: {
+            id: one.standsFor,
+            displayName: requests.nameOf(one.standsFor) ?? one.standsFor,
+          },
+        }),
     ...requests.labelsOf(instanceId, one.step, one.outcome),
     ...(event.actor === undefined
       ? {}
@@ -221,6 +231,7 @@ function preferencesBody(choices: NotificationChoices) {
       kind,
       ...choices[kind],
       emailAvailable: hasEmail(kind),
+      inAppAvailable: hasProductNotice(kind),
       required: isRequired(kind),
     })),
   }
@@ -241,6 +252,7 @@ function readChoices(body: Record<string, unknown> | undefined, held: Notificati
     if (!inApp && isRequired(kind)) {
       return `${kind} always shows in the product, so that no request is lost (I10)`
     }
+    if (inApp && !hasProductNotice(kind)) return `${kind}: only an email tells of it`
     if (email && !hasEmail(kind)) return `${kind}: the product sends no email of this kind`
     choices[kind] = { inApp, email }
   }

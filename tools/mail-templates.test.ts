@@ -18,6 +18,7 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
   const catalog = templateCatalog(SITE)
   expect(catalog.map((template) => template.effect).sort()).toEqual(
     [
+      'send-absence-ended',
       'send-assignment',
       'send-completed',
       'send-ended',
@@ -27,6 +28,8 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
       'send-reassigned',
       'send-reminder',
       'send-sent-back',
+      'send-stand-in-gone',
+      'send-stand-in-started',
       'send-takeover',
       'send-undone',
       'send-unroutable',
@@ -49,7 +52,13 @@ test('#269 SE-2 the catalog holds one template per event type with its variables
     due: /due: +(Mon|Thu), (Jan 4, 2027, 5:00|Dec 24, 2026, 7:12) (AM|PM) EST/i,
     fields: /Total: +\$48,600\.00|Department: +Registrar/,
     answers: /You can: +Approve, Reject or Return for changes/,
-    link: /https:\/\/forms\.example\.test\/requests\/REQ-/,
+    link: /https:\/\/forms\.example\.test\/(requests\/REQ-|inbox|preferences)/,
+    person: /You stand in for James Caldwell/,
+    standIn: /Nadia Rahman/,
+    from: /from Dec 14/,
+    until: /(until|to) (Jan 6|Dec 23)/,
+    note: /wrote:\n> /,
+    requests: /REQ-(1307|1291): +Purchase: /,
   }
   for (const { effect, label, preview, variables } of catalog) {
     expect(label.length, `${effect} has a label`).toBeGreaterThan(3)

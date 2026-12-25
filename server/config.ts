@@ -6,6 +6,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { parse, stringify } from 'smol-toml'
+import { DEFAULT_ABSENCE_DAYS } from '../engine/absence.js'
 import { isTimeZone } from '../engine/wording.js'
 
 /** The identity provider settings of an installation (ADR 0012). */
@@ -133,6 +134,12 @@ export type DirectoryConfig = {
   readonly syncSeconds: number
 }
 
+/** The absences that people name a stand-in for (AS-8, ADR 0038). */
+export type AbsenceConfig = {
+  /** The longest period, in days, so that a forgotten end does not leave the work with somebody else. */
+  readonly longestDays: number
+}
+
 /** The files that people attach (FM-1, ADR 0031). */
 export type FilesConfig = {
   /** The largest file, in megabytes. A proxy in front of the server needs the same limit. */
@@ -179,6 +186,7 @@ export type Config = {
   readonly agents: AgentsConfig
   readonly connectors: ConnectorsConfig
   readonly files: FilesConfig
+  readonly absence: AbsenceConfig
   /** `[connectorSecrets.<name>]`, or `COFORMS_CONNECTOR_SECRETS` as JSON. */
   readonly connectorSecrets: Readonly<Record<string, ConnectorSecret>>
   readonly logLevel: string
@@ -246,6 +254,9 @@ export const defaultConfig: Config = {
     maxMegabytes: 20,
     dailyMegabytes: 1000,
   },
+  absence: {
+    longestDays: DEFAULT_ABSENCE_DAYS,
+  },
   connectorSecrets: {},
   logLevel: 'info',
   timeZone: 'UTC',
@@ -277,6 +288,7 @@ const FLAG_FIELDS: Readonly<Record<string, readonly string[]>> = {
   '--directory-sync-seconds': ['directory', 'syncSeconds'],
   '--files-max-megabytes': ['files', 'maxMegabytes'],
   '--files-daily-megabytes': ['files', 'dailyMegabytes'],
+  '--absence-longest-days': ['absence', 'longestDays'],
 }
 
 /** The environment variables that name a configuration value, and the key they set. */
@@ -315,6 +327,7 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_CONNECTOR_PRIVATE_HOSTS: ['connectors', 'privateHosts'],
   COFORMS_FILES_MAX_MEGABYTES: ['files', 'maxMegabytes'],
   COFORMS_FILES_DAILY_MEGABYTES: ['files', 'dailyMegabytes'],
+  COFORMS_ABSENCE_LONGEST_DAYS: ['absence', 'longestDays'],
 }
 
 /** The deprecated OIDC names that an existing Compose file and unit may still carry. */
@@ -379,6 +392,9 @@ type Draft = {
   files: {
     maxMegabytes: number
     dailyMegabytes: number
+  }
+  absence: {
+    longestDays: number
   }
   connectorSecrets: Record<string, unknown>
 }
@@ -620,6 +636,11 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
     draft.files.dailyMegabytes = numberValue(files.dailyMegabytes, draft.files.dailyMegabytes)
   }
 
+  const absence = section(values.absence)
+  if (absence !== undefined) {
+    draft.absence.longestDays = numberValue(absence.longestDays, draft.absence.longestDays)
+  }
+
   // A later source replaces a secret of the same name as a whole, so a header
   // never pairs with the origin of another source.
   Object.assign(draft.connectorSecrets, section(values.connectorSecrets))
@@ -671,6 +692,7 @@ function draftOf(config: Config): Draft {
     agents: { ...config.agents },
     connectors: { ...config.connectors },
     files: { ...config.files },
+    absence: { ...config.absence },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }
@@ -728,6 +750,7 @@ function finalize(draft: Draft): Config {
       maxMegabytes: positiveNumber(draft.files.maxMegabytes, 'files.maxMegabytes'),
       dailyMegabytes: positiveNumber(draft.files.dailyMegabytes, 'files.dailyMegabytes'),
     },
+    absence: { longestDays: positiveNumber(draft.absence.longestDays, 'absence.longestDays') },
     connectorSecrets: Object.fromEntries(
       Object.entries(draft.connectorSecrets).map(([name, value]) => [name, secretOf(name, value)])
     ),
@@ -834,6 +857,7 @@ function tomlOf(config: Config): Record<string, unknown> {
     agents: { ...config.agents },
     connectors: { ...config.connectors },
     files: { ...config.files },
+    absence: { ...config.absence },
     connectorSecrets: { ...config.connectorSecrets },
   }
 }

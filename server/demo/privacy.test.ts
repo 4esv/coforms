@@ -324,7 +324,7 @@ test('AC-6 I8 the audit log tells an administrator no comment that they may not 
     const person = actingOf(key)
     const org: Grant = { principal: person.id, scopes: ['org.grants'], resource: 'org' }
     const grants = [...grantsFor(log, person), org]
-    const reader = { id: person.id, grants, resolve: () => [] }
+    const reader = { id: person.id, grants, resolve: () => [], standing: [] }
     const shown = eventsFor(reader, log)
     const rows = new Map(
       [...auditRows(log, reader, names, { limit: 0 })].map((row) => [row.seq, row])

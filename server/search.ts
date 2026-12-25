@@ -25,6 +25,7 @@ import type { Door } from './door.js'
 import type { DirectoryUser } from './keycloak.js'
 import { type Reader, readerOf } from './reader.js'
 import { type RequestEntry, type RequestIndex, readRequests } from './requests.js'
+import { rightsNow } from './standing.js'
 
 const KINDS = ['requests', 'forms', 'people'] as const
 type Kind = (typeof KINDS)[number]
@@ -61,7 +62,7 @@ async function search(door: Door, reader: Principal, asked: Asked) {
   const terms = searchTerms(asked.q)
   if (terms.length === 0) return { q: asked.q, requests: [], forms: [], people: [] }
   const log = await readLog(pool)
-  const own = readerOf(reader, log)
+  const own = readerOf(reader, log, await rightsNow(pool, log, Date.now(), reader.id))
   const { grants } = own
   const requests = await readRequests(pool)
   const wants = (kind: Kind) => asked.kinds.has(kind)

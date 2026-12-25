@@ -18,7 +18,7 @@ export type DemoPerson = {
   readonly cookie: string
   readonly get: <T = Record<string, unknown>>(path: string, status?: number) => Promise<T>
   readonly send: (
-    method: 'POST' | 'PUT' | 'DELETE',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     body?: unknown
   ) => Promise<Response>

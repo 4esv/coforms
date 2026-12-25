@@ -11,10 +11,10 @@ import type { Hono } from 'hono'
 import type { Pool } from 'pg'
 import { coversFlow } from '../engine/agents.js'
 import { authorize } from '../engine/authorize.js'
+import type { BoardInstance } from '../engine/board.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
 import { exportedValues } from '../engine/export.js'
 import type { Assignee, Instance } from '../engine/instance.js'
-import { refreshLive } from '../engine/instances.js'
 import type { Event } from '../engine/operation.js'
 import {
   emailAnswers,
@@ -25,6 +25,7 @@ import {
 } from '../engine/request.js'
 import { fold } from '../engine/search.js'
 import { mayRead, type StatusContext } from '../engine/status.js'
+import { EVENT_UNDONE } from '../engine/undo.js'
 import { ACTED } from '../engine/visibility.js'
 import {
   boardVersionKey,
@@ -32,8 +33,11 @@ import {
   type Principal,
   readBoardVersions,
   readLog,
+  STOOD_IN_TYPES,
+  type TaskRound,
 } from './db.js'
-import { type Reader, readerOf } from './reader.js'
+import { asReadBy, type Reader, readerOf } from './reader.js'
+import { rightsNow } from './standing.js'
 
 /** One request as the projections hold it. */
 export type RequestEntry = {
@@ -54,17 +58,26 @@ export type RequestEntry = {
 /** What the store knows of one person (ID-4). */
 export type Profile = { readonly id: string; readonly displayName: string; readonly email?: string }
 
+/** The people of one task: whom it reached, who holds it, and the round of a group step (AS-7). */
+type TaskEntry = {
+  readonly assignees: readonly Assignee[]
+  readonly holder?: string
+  readonly round?: TaskRound
+}
+
 type Rows<T> = { rows: Map<string, T>; seq: number }
 
 type Held = {
   /** The newest event of the last read: a demo that started again has another log (ID-7). */
   head: { readonly seq: number; readonly operationId: string } | undefined
   requests: Rows<RequestEntry>
-  /** The people that each task reached, by request and step. */
-  tasks: Map<string, Map<string, readonly Assignee[]>>
+  /** The people of each task, by request and step. */
+  tasks: Map<string, Map<string, TaskEntry>>
   taskSeq: number
   /** The events by which a person took part in a step, by request: a step stays theirs to read (ADR 0021). */
   acted: Map<string, Event[]>
+  /** The steps that somebody decided for a person who was away (AS-8), by request, with their events. */
+  stood: Map<string, { readonly seq: number; readonly standIn: string; readonly step: string }[]>
   actedSeq: number
   names: Rows<Omit<Profile, 'id'>>
   /** The words of each entry, as long as its row, its form and its requester keep their names. */
@@ -115,13 +128,14 @@ const held = new WeakMap<Pool, Held>()
 /** What a first read, and a read of another log, starts from. */
 function nothingHeld(): Pick<
   Held,
-  'requests' | 'tasks' | 'taskSeq' | 'acted' | 'actedSeq' | 'names'
+  'requests' | 'tasks' | 'taskSeq' | 'acted' | 'stood' | 'actedSeq' | 'names'
 > {
   return {
     requests: { rows: new Map(), seq: -1 },
     tasks: new Map(),
     taskSeq: -1,
     acted: new Map(),
+    stood: new Map(),
     actedSeq: -1,
     names: { rows: new Map(), seq: -1 },
   }
@@ -222,20 +236,28 @@ function asRead(
   entry: RequestEntry,
   definition: FlowDefinition,
   reader: Reader,
-  { tasks, acted }: Held
+  { tasks, acted, stood }: Held
 ): { readonly instance: Instance; readonly context: StatusContext } {
-  const { id, flow, definitionVersion, starter, submitted, values } = entry
-  const instance: Instance = {
+  const { id, flow, definitionVersion, starter, submitted, values, currentStep } = entry
+  const steps = tasks.get(id)
+  const open = currentStep === undefined ? undefined : steps?.get(currentStep)
+  const stoodIn = stood.get(id)
+  const instance: BoardInstance = {
     instanceId: id,
+    flow,
     definitionVersion,
     ...(starter === undefined ? {} : { starter }),
     submitted,
     values,
-    assignees: [...(tasks.get(id)?.values() ?? [])].flat(),
+    assignees: [...(steps?.values() ?? [])].flatMap((task) => task.assignees),
     connectorCalls: [],
+    ...(currentStep === undefined ? {} : { currentStep }),
+    ...(open?.holder === undefined ? {} : { holder: open.holder }),
+    ...open?.round,
+    ...(stoodIn === undefined ? {} : { stoodIn }),
   }
   return {
-    instance: refreshLive(instance, reader.resolve, definition),
+    instance: asReadBy(reader, instance, definition),
     context: { flow, definition, log: acted.get(id) ?? [], grants: reader.grants },
   }
 }
@@ -362,11 +384,19 @@ function takePeople(state: Held, rows: readonly PersonRow[]): void {
   }
 }
 
-type TaskRow = { instance_id: string; step: string; assignees: readonly Assignee[]; seq: string }
+type TaskRow = {
+  instance_id: string
+  step: string
+  assignees: readonly Assignee[]
+  holder: string | null
+  round: TaskRound | null
+  seq: string
+}
 
 async function readTasks(pool: Pool, after: number): Promise<readonly TaskRow[]> {
   const result = await pool.query<TaskRow>(
-    'select instance_id, step, assignees, seq from tasks where seq > $1',
+    `select instance_id, step, assignees, holder, completion as round, seq
+     from tasks where seq > $1`,
     [after]
   )
   return result.rows
@@ -374,26 +404,57 @@ async function readTasks(pool: Pool, after: number): Promise<readonly TaskRow[]>
 
 function takeTasks(state: Held, rows: readonly TaskRow[]): void {
   for (const row of rows) {
-    const steps = state.tasks.get(row.instance_id) ?? new Map<string, readonly Assignee[]>()
-    steps.set(row.step, row.assignees)
+    const steps = state.tasks.get(row.instance_id) ?? new Map<string, TaskEntry>()
+    steps.set(row.step, {
+      assignees: row.assignees,
+      ...(row.holder === null ? {} : { holder: row.holder }),
+      ...(row.round === null ? {} : { round: row.round }),
+    })
     state.tasks.set(row.instance_id, steps)
     state.taskSeq = Math.max(state.taskSeq, Number(row.seq))
   }
 }
 
-type ActedRow = { seq: string; id: string; type: string; actor: string | null; step: string | null }
+type ActedRow = {
+  seq: string
+  id: string
+  type: string
+  actor: string | null
+  step: string | null
+  from: string | null
+  stands_for: string | null
+  undoes: string | null
+}
 
 async function readActed(pool: Pool, after: number): Promise<readonly ActedRow[]> {
   const result = await pool.query<ActedRow>(
-    `select seq, payload->>'instanceId' as id, type, actor, payload->>'step' as step
+    `select seq, payload->>'instanceId' as id, type, actor, payload->>'step' as step,
+            payload->>'from' as from, payload->>'standsFor' as stands_for,
+            payload->>'eventId' as undoes
      from events where seq > $1 and type = any($2::text[]) order by seq`,
-    [after, [...ACTED]]
+    [after, [...new Set([...ACTED, ...STOOD_IN_TYPES, EVENT_UNDONE])]]
   )
   return result.rows
 }
 
+const STOOD_IN: ReadonlySet<string> = new Set(STOOD_IN_TYPES)
+
 function takeActed(state: Held, rows: readonly ActedRow[]): void {
-  for (const { seq, id, type, actor, step } of rows) {
+  for (const { seq, id, type, actor, step, from, stands_for, undoes } of rows) {
+    state.actedSeq = Number(seq)
+    const stood = state.stood.get(id) ?? []
+    if (type === EVENT_UNDONE) {
+      state.stood.set(
+        id,
+        stood.filter((one) => one.seq !== Number(undoes))
+      )
+      continue
+    }
+    const decided = step ?? from
+    if (stands_for !== null && actor !== null && decided !== null && STOOD_IN.has(type)) {
+      state.stood.set(id, [...stood, { seq: Number(seq), standIn: actor, step: decided }])
+    }
+    if (!ACTED.has(type)) continue
     const own = state.acted.get(id) ?? []
     own.push({
       seq: Number(seq),
@@ -404,7 +465,6 @@ function takeActed(state: Held, rows: readonly ActedRow[]): void {
       payload: { instanceId: id, ...(step === null ? {} : { step }) },
     })
     state.acted.set(id, own)
-    state.actedSeq = Number(seq)
   }
 }
 
@@ -421,7 +481,7 @@ export async function requestId(pool: Pool, principal: Principal, text: string):
   const [requests, log] = await Promise.all([readRequests(pool), readLog(pool)])
   const entry = requests.numbered(ordinal)
   if (entry === undefined) return text
-  const reader = readerOf(principal, log)
+  const reader = readerOf(principal, log, await rightsNow(pool, log, Date.now(), principal.id))
   const known =
     requests.mayRead(reader, entry.id) ||
     (entry.submitted && authorize(reader.grants, 'task.reassign', `flow:${entry.flow}`)) ||

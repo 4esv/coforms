@@ -5,6 +5,7 @@
 
 import { COMPLETED_NOTIFICATION, ENDED_NOTIFICATION } from '../engine/action.js'
 import { MENTION_EMAIL } from '../engine/comments.js'
+import { ABSENCE_OVER, STAND_IN_GONE, STAND_IN_STARTED } from '../engine/period.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
@@ -171,6 +172,41 @@ const SAMPLES: readonly Sample[] = [
     variables: [...ABOUT, 'actor', 'comment'],
     payload: { comment: '@Steven Cho is the grade 7 or 8? The budget line allows both.' },
     facts: { ...position, own: true, actor: 'Rebecca Stein' },
+  },
+  {
+    effect: STAND_IN_STARTED,
+    label: 'Stand-in for a person who is away',
+    variables: ['person', 'until', 'note', 'requests', 'link'],
+    facts: {
+      person: 'James Caldwell',
+      awayUntil: Date.UTC(2027, 0, 6, 17),
+      reason: 'The microscope contract cannot wait for me. Everything else can.',
+      requests: [
+        ['REQ-1307', 'Purchase: Confocal microscope service contract, Procurement, due Jan 4'],
+        ['REQ-1318', 'Purchase: Replacement freezer, Procurement'],
+      ],
+    },
+  },
+  {
+    effect: ABSENCE_OVER,
+    label: 'Absence over',
+    variables: ['standIn', 'from', 'until', 'requests', 'link'],
+    facts: {
+      standIn: 'Nadia Rahman',
+      awayFrom: Date.UTC(2026, 11, 14, 17),
+      awayUntil: Date.UTC(2026, 11, 23, 17),
+      requests: [
+        ['REQ-1291', 'Purchase: Lab chairs, Approved at Procurement'],
+        ['REQ-1296', 'Purchase: Conference booth, Returned for changes at Procurement'],
+      ],
+    },
+  },
+  {
+    effect: STAND_IN_GONE,
+    label: 'Stand-in left',
+    variables: ['standIn', 'until', 'link'],
+    payload: { to: 'reader', person: 'reader' },
+    facts: { standIn: 'Nadia Rahman', awayUntil: Date.UTC(2027, 0, 6, 17) },
   },
 ]
 

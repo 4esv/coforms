@@ -12,6 +12,7 @@ import { fieldsOf } from '../engine/definition.js'
 import { type FileValue, fileKeys, type StoredFile, shownFiles } from '../engine/files.js'
 import { publishedByHash } from '../engine/flow.js'
 import { instanceOf, type ProjectedInstance, readInstance } from '../engine/instances.js'
+import { withStanding } from '../engine/standing.js'
 import { requestEditable } from '../engine/submission.js'
 import { isClearedSeedRecord, type Principal, readDisplayNames, readLog } from './db.js'
 import type { Door } from './door.js'
@@ -19,6 +20,7 @@ import { cleanName, disposition, FILE_KINDS, mayShowInline, typeOfFile } from '.
 import { grantsFor } from './intents.js'
 import { readerOf } from './reader.js'
 import { readRequests } from './requests.js'
+import { rightsNow } from './standing.js'
 
 /** Where the bytes of the files are. Another store, such as one that speaks S3, is these three calls. */
 export type FileStore = {
@@ -113,9 +115,10 @@ export function mountFiles(
         files: shownFiles(definition, instance.values ?? {}),
       }
     }
+    const reader = readerOf(principal, log, await rightsNow(pool, log, Date.now(), principal.id))
     const view = readInstance(
       principal.id,
-      instance,
+      withStanding(instance, instance.flow, definition, reader.standing),
       { flow: instance.flow, definition, log, grants: grantsFor(log, principal) },
       await door.resolver(log, definition, instance)
     )
@@ -124,7 +127,7 @@ export function mountFiles(
     }
     // The open form may show a field that the steps before it did not.
     const shown = {
-      ...(await readRequests(pool)).valuesFor(readerOf(principal, log), id),
+      ...(await readRequests(pool)).valuesFor(reader, id),
       ...view.values,
     }
     return {

@@ -25,6 +25,7 @@ import type { Door } from './door.js'
 import { grantsFor, teamsHeldBy } from './intents.js'
 import { readerOf } from './reader.js'
 import { readRequests } from './requests.js'
+import { rightsNow } from './standing.js'
 import { DeprovisionRefused, decideDeprovision, openAgentsOf } from './sync.js'
 
 export function mountAccess(app: Hono, door: Door): void {
@@ -146,7 +147,8 @@ export function mountAccess(app: Hono, door: Door): void {
       if (!(error instanceof DeprovisionRefused)) throw error
       refused = error.message
     }
-    const reader = readerOf(principal, log)
+    const standing = await rightsNow(pool, log, Date.now(), principal.id)
+    const reader = readerOf(principal, log, standing)
     const tasks = work
       .filter(({ instanceId, others }) => held.has(instanceId) || others === 0)
       .flatMap(({ instanceId, step, others }) => {

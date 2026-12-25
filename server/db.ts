@@ -14,6 +14,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Client, escapeIdentifier, Pool, type PoolClient } from 'pg'
+import {
+  ABSENCE_CHANGE_TYPE,
+  ABSENCE_ENDED,
+  ABSENCE_STARTED,
+  absencesOf,
+  awayAt,
+} from '../engine/absence.js'
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { type ActingAgent, AGENT_CHANGE_TYPE, narrowGrants } from '../engine/agents.js'
 import type { Grant } from '../engine/authorize.js'
@@ -28,7 +35,7 @@ import {
 } from '../engine/definition.js'
 import { FILE_REDACTED } from '../engine/files.js'
 import { DEFINITION_PUBLISHED, FLOW_TITLE, type Flow, publishedByHash } from '../engine/flow.js'
-import { GRANT_CHANGE_TYPE, grantsOf } from '../engine/grants.js'
+import { flowOwner, GRANT_CHANGE_TYPE, grantsOf } from '../engine/grants.js'
 import {
   approvalsOf,
   currentRound,
@@ -39,9 +46,10 @@ import {
 import type { Assignee } from '../engine/instance.js'
 import { contentHash, mergeAssignees } from '../engine/instance.js'
 import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
-import { USER_DEPROVISIONED } from '../engine/membership.js'
+import { USER_DEPROVISIONED, USER_PROVISIONED } from '../engine/membership.js'
 import { type Event, eventsOfInstance, type Log, type Operation } from '../engine/operation.js'
 import { type OutboxEntry, outboxOfEvent } from '../engine/outbox.js'
+import { type OpenRequest, periodEnded, periodStarted } from '../engine/period.js'
 import {
   assigneesAddedBy,
   escalationAddsOfEvent,
@@ -52,6 +60,7 @@ import {
 } from '../engine/reminders.js'
 import { UNROUTABLE_QUEUE } from '../engine/routing.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
+import { copiedToStandIns, waitsByName } from '../engine/standing.js'
 import {
   assignmentEmails,
   DRAFT_EDITED,
@@ -154,6 +163,8 @@ export type AppendBasis = {
   readonly instances?: ReadonlyMap<string, number>
   /** No grant, team, account or agent changed after this position (I8). */
   readonly rights?: number
+  /** No absence changed after this position, so nobody stands in on an old one (AS-8). */
+  readonly absences?: number
   /** Nobody changed this flow after this position (S03), and the draft still has this hash (ADR 0022). */
   readonly flow?: { readonly slug: string; readonly seq: number; readonly draftHash?: string }
 }
@@ -377,6 +388,13 @@ async function assertBasis(client: PoolClient, basis: AppendBasis): Promise<void
       [basis.rights, RIGHTS_TYPES]
     )
     if (newer.rows.length > 0) throw new StaleBasis('the grants changed, read them again')
+  }
+  if (basis.absences !== undefined) {
+    const newer = await client.query('select 1 from events where seq > $1 and type = $2 limit 1', [
+      basis.absences,
+      ABSENCE_CHANGE_TYPE,
+    ])
+    if (newer.rows.length > 0) throw new StaleBasis('an absence changed, read it again')
   }
   if (basis.flow !== undefined) {
     const newer = await client.query(
@@ -658,7 +676,7 @@ export async function fireDueTimers(
         step: row.step,
         payload: row.payload,
       }
-      const outbox = await timerEmails(client, row, timerEntry(timer), added)
+      const outbox = await timerEmails(client, row, timerEntry(timer), added, now)
       await appendOperationIn(client, timerFiredOperation(timer, now, added, outbox))
     }
     await client.query('commit')
@@ -674,9 +692,31 @@ export async function fireDueTimers(
 /**
  * The emails of one timer (SE-3, SE-4). On a group step each person it waits
  * for at this moment gets their own, and the people an escalation adds get
- * the assignment (AS-7); on any other step it is the one entry.
+ * the assignment (AS-7); on any other step it is the one entry. Whoever stands
+ * in for one of them now gets a copy (AS-8).
  */
 async function timerEmails(
+  client: PoolClient,
+  task: { readonly instance_id: string; readonly step: string },
+  entry: OutboxEntry,
+  added: readonly Assignee[],
+  now: number
+): Promise<readonly OutboxEntry[]> {
+  const entries = await emailsOfTimer(client, task, entry, added)
+  const away = awayAt(await readEventsOfTypes(client, ABSENCE_TYPES), now)
+  if (away.length === 0) return entries
+  const { rows } = await client.query<{ last: string }>('select max(seq) as last from events')
+  const log = await readInstanceLog(client, task.instance_id, Number(rows[0]?.last ?? 0))
+  const instance = instanceOf(log, task.instance_id)
+  if (instance === undefined) return entries
+  return copiedToStandIns(entries, (person) => waitsByName(instance, person), {
+    away,
+    flow: instance.flow,
+    ...(instance.starter === undefined ? {} : { starter: instance.starter }),
+  })
+}
+
+async function emailsOfTimer(
   client: PoolClient,
   task: { readonly instance_id: string; readonly step: string },
   entry: OutboxEntry,
@@ -719,6 +759,76 @@ async function assigneesAtFiring(
   const membership = (principal: string): readonly string[] =>
     groupMembers?.get(principal) ?? teams(principal)
   return assigneesAddedBy(step, labels, membership)
+}
+
+/** The events that say who is away and who stands in (AS-8, ID-5). */
+export const ABSENCE_TYPES = [ABSENCE_CHANGE_TYPE, USER_DEPROVISIONED, USER_PROVISIONED]
+
+/**
+ * Record the ends of the absences whose time has come (AS-8, SE-5, I2, I3), in
+ * one transaction each pass. The first message goes to the stand-in with the
+ * open tasks, the last to the person with what was decided. A period that was
+ * over before a worker saw it begin only ends. The right of a stand-in follows
+ * the clock and never waits for this.
+ */
+export async function fireDueAbsences(pool: Pool, now: number): Promise<number> {
+  const due = `over_at is null and (ends_at <= $1 or (started_at is null and starts_at <= $1))`
+  const waiting = await pool.query(`select 1 from absences where ${due} limit 1`, [now])
+  if (waiting.rows.length === 0) return 0
+  const client = await pool.connect()
+  try {
+    await client.query('begin')
+    await takeLogTurn(client)
+    const rows = await client.query<{ id: string; start_seq: string; ends_at: string }>(
+      `select id, start_seq, ends_at from absences where ${due} order by starts_at, id
+       for update skip locked`,
+      [now]
+    )
+    if (rows.rows.length > 0) {
+      const log = await readLogWith(client)
+      const absences = new Map(absencesOf(log).map((absence) => [absence.id, absence]))
+      for (const row of rows.rows) {
+        const absence = absences.get(row.id)
+        if (absence === undefined) continue
+        const over = Number(row.ends_at) <= now
+        const id = over ? `absence:${row.id}:ended` : `absence:${row.id}:started:${row.start_seq}`
+        const deps = { clock: () => now, ids: () => id }
+        await appendOperationIn(
+          client,
+          over
+            ? periodEnded(absence, log, deps)
+            : periodStarted(absence, await openRequestsOf(client, log), awayAt(log, now), deps)
+        )
+      }
+    }
+    await client.query('commit')
+    return rows.rows.length
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+/** Every open request on the log, with what an alert about it needs (AS-8, I10). */
+async function openRequestsOf(client: PoolClient, log: Log): Promise<readonly OpenRequest[]> {
+  const { rows } = await client.query<{ id: string }>(
+    `select id from instances
+     where current_step is not null and submitted and not done and withdrawal is null
+       and id not in (
+         select id from seed_records where kind = 'instance' and cleared_at is not null
+       )
+     order by id`
+  )
+  return rows.flatMap(({ id }) => {
+    const instance = instanceOf(log, id)
+    if (instance === undefined) return []
+    const definition = publishedByHash(log, instance.definitionVersion)?.definition
+    if (definition === undefined) return []
+    const owner = flowOwner(log, instance.flow) ?? instance.starter ?? ''
+    return [{ instance, definition, owner }]
+  })
 }
 
 /** The channel that every append notifies (#260, RT-1): a process that follows the log listens here. */
@@ -808,7 +918,7 @@ async function rebuildIn(
   // row is never queued again and a retry of it stays a no-op (I3, SE-1).
   const delivered = delivery ?? (await readOutboxDelivery(client))
   await client.query(
-    'truncate grants, principals, flows, flow_versions, instances, tasks, teams, team_members, outbox, timers, request_numbers'
+    'truncate grants, principals, flows, flow_versions, instances, tasks, teams, team_members, outbox, timers, request_numbers, absences'
   )
   const events = await readLogWith(client)
   for (const event of events) await projectEvent(client, event)
@@ -1198,7 +1308,10 @@ export async function readConcerned(
   pool: Pool,
   event: { readonly payload: Readonly<Record<string, unknown>> }
 ): Promise<readonly string[]> {
-  const { instanceId } = event.payload
+  const { instanceId, person, standIn, absence } = event.payload
+  if (typeof absence === 'string') {
+    return [person, standIn].filter((one): one is string => typeof one === 'string')
+  }
   if (typeof instanceId !== 'string') return []
   const { rows } = await pool.query<{ person: string | null }>(
     `select starter as person from instances where id = $1
@@ -1209,7 +1322,14 @@ export async function readConcerned(
      where t.instance_id = $1`,
     [instanceId]
   )
-  return rows.flatMap((row) => (row.person === null ? [] : [row.person]))
+  const people = rows.flatMap((row) => (row.person === null ? [] : [row.person]))
+  // The inbox of whoever stands in for one of them changes too (AS-8).
+  const standIns = await pool.query<{ stand_in: string }>(
+    `select distinct stand_in from absences
+     where person = any($1::text[]) and starts_at <= $2 and ends_at > $2`,
+    [people, Date.now()]
+  )
+  return [...people, ...standIns.rows.map((row) => row.stand_in)]
 }
 
 /**
@@ -1390,6 +1510,34 @@ export async function readUnroutableRows(pool: Pool): Promise<readonly Unroutabl
   }))
 }
 
+/** The round of a group step as its task row holds it (AS-7). A row from before AS-8 has no `decided`. */
+export type TaskRound = {
+  readonly pending: readonly string[]
+  readonly deciders: readonly string[]
+  readonly decided?: readonly string[]
+}
+
+/** The events by which somebody decided on a step for a person who was away (AS-8). */
+export const STOOD_IN_TYPES = [STEP_COMPLETED, STEP_DECIDED, STEP_SENT_BACK]
+
+/** The steps that one person decided for others, by request, without what was undone (AS-8, ADR 0021). */
+async function readStoodIn(
+  pool: Pool,
+  standIn: string
+): Promise<ReadonlyMap<string, readonly { readonly standIn: string; readonly step: string }[]>> {
+  const { rows } = await pool.query<{ id: string; step: string }>(
+    `select e.payload->>'instanceId' as id, coalesce(e.payload->>'step', e.payload->>'from') as step
+     from events e
+     where e.actor = $1 and e.payload ? 'standsFor' and e.type = any($2::text[])
+       and not exists (select 1 from events u
+         where u.type = $3 and u.payload->>'eventId' = e.seq::text)`,
+    [standIn, STOOD_IN_TYPES, EVENT_UNDONE]
+  )
+  const stood = new Map<string, { standIn: string; step: string }[]>()
+  for (const { id, step } of rows) stood.set(id, [...(stood.get(id) ?? []), { standIn, step }])
+  return stood
+}
+
 /** One flow version that an instance runs on (DF-2), as the board reads it (#292). */
 export type BoardVersion = {
   readonly version: number
@@ -1410,7 +1558,7 @@ export async function readBoardInstances(
 ): Promise<readonly BoardInstance[]> {
   // Three plain reads that meet here, not one join: a join over two grouped
   // reads falls to a nested loop when the planner's counts are stale.
-  const [result, tasks, moves] = await Promise.all([
+  const [result, tasks, moves, stood] = await Promise.all([
     pool.query<{
       id: string
       flow_slug: string
@@ -1443,8 +1591,8 @@ export async function readBoardInstances(
       instance_id: string
       step: string
       assignees: readonly Assignee[]
-      pending: readonly string[] | null
-    }>("select instance_id, step, assignees, completion->'pending' as pending from tasks"),
+      round: TaskRound | null
+    }>('select instance_id, step, assignees, completion as round from tasks'),
     pool.query<{
       id: string
       submitted_at: string | null
@@ -1462,11 +1610,12 @@ export async function readBoardInstances(
        group by 1`,
       [INSTANCE_SUBMITTED, STEP_COMPLETED]
     ),
+    readStoodIn(pool, actor),
   ])
   const assigned = new Map<string, Assignee[]>()
-  const pending = new Map<string, readonly string[]>()
+  const rounds = new Map<string, TaskRound>()
   for (const task of tasks.rows) {
-    if (task.pending !== null) pending.set(`${task.instance_id} ${task.step}`, task.pending)
+    if (task.round !== null) rounds.set(`${task.instance_id} ${task.step}`, task.round)
     const held = assigned.get(task.instance_id)
     if (held === undefined) assigned.set(task.instance_id, [...task.assignees])
     else held.push(...task.assignees)
@@ -1476,10 +1625,13 @@ export async function readBoardInstances(
     const times = moved.get(row.id)
     const submittedAt = times?.submitted_at ?? null
     const endedAt = row.withdrawal !== null ? row.closed_at : row.done ? times?.moved_at : null
-    const waitsFor = pending.get(`${row.id} ${row.current_step}`)
+    const round = rounds.get(`${row.id} ${row.current_step}`)
     return {
       instanceId: row.id,
-      ...(waitsFor === undefined ? {} : { pending: waitsFor }),
+      ...(round === undefined
+        ? {}
+        : { pending: round.pending, deciders: round.deciders, decided: round.decided ?? [] }),
+      ...(stood.has(row.id) ? { stoodIn: stood.get(row.id) } : {}),
       ...(row.number === null ? {} : { number: `REQ-${row.number}` }),
       flow: row.flow_slug,
       definitionVersion: row.definition_version,
@@ -2040,6 +2192,7 @@ async function projectRound(client: PoolClient, event: Event): Promise<void> {
         approvals: approvalsOf(round),
         deciders: round.deciders,
         pending: pendingOf(round),
+        decided: round.decisions.map((decision) => decision.actor),
       }),
       event.type === TIMER_FIRED,
       event.at,
@@ -2194,6 +2347,42 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
         member,
       ])
     }
+    return
+  }
+  if (event.type === ABSENCE_CHANGE_TYPE) {
+    const { absence, change, person, standIn, from, until } = event.payload
+    if (change === 'ended') {
+      // One that ends before it began never ran, so no message says that it is over.
+      await client.query(
+        `update absences
+         set ends_at = $2, seq = $3, over_at = case when starts_at >= $2 then $4::bigint end
+         where id = $1`,
+        [absence, until, event.seq, event.at]
+      )
+      return
+    }
+    await client.query(
+      `insert into absences (id, person, stand_in, starts_at, ends_at, start_seq, seq)
+       values ($1, $2, $3, $4, $5, $6, $6)
+       on conflict (id) do update
+         set start_seq = case when absences.stand_in = excluded.stand_in
+                              then absences.start_seq else excluded.seq end,
+             started_at = case when absences.stand_in = excluded.stand_in
+                               then absences.started_at end,
+             stand_in = excluded.stand_in,
+             starts_at = excluded.starts_at,
+             ends_at = excluded.ends_at,
+             seq = excluded.seq`,
+      [absence, person, standIn, from, until, event.seq]
+    )
+    return
+  }
+  if (event.type === ABSENCE_STARTED || event.type === ABSENCE_ENDED) {
+    const column = event.type === ABSENCE_STARTED ? 'started_at' : 'over_at'
+    await client.query(`update absences set ${column} = $2 where id = $1`, [
+      event.payload.absence,
+      event.at,
+    ])
     return
   }
   if (event.type === PRINCIPAL_UPDATED_TYPE) {
@@ -2737,17 +2926,24 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
 async function projectOutbox(client: PoolClient, event: Event): Promise<void> {
   const entries = outboxOfEvent(event)
   if (entries.length === 0) return
-  const instanceId = await instanceIdOfEvent(client, event)
+  const eventInstance = await instanceIdOfEvent(client, event)
   // A start carries its flow on the event before the instance row exists; the
   // other side effects read the slug from the instance projection (I4, SE-2).
   const eventFlow = event.payload.flow
-  const flowSlug =
+  const flowOfEvent =
     typeof eventFlow === 'string'
       ? eventFlow
-      : instanceId === undefined
+      : eventInstance === undefined
         ? null
-        : await flowSlugOfInstance(client, instanceId)
+        : await flowSlugOfInstance(client, eventInstance)
   for (const [index, entry] of entries.entries()) {
+    // The start of an absence is about no request, and each alert in it names one (AS-8).
+    const named =
+      eventInstance === undefined && typeof entry.payload.instance === 'string'
+        ? entry.payload.instance
+        : undefined
+    const instanceId = eventInstance ?? named
+    const flowSlug = named === undefined ? flowOfEvent : await flowSlugOfInstance(client, named)
     await client.query(
       `insert into outbox
          (id, effect, payload, created_at, delivered_at, seq, instance_id, flow_slug,

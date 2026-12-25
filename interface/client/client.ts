@@ -315,6 +315,7 @@ export type Completion = 'all' | { readonly count: number }
  */
 export interface Decision {
   readonly actor: ActorId
+  readonly standsFor?: ActorId
   readonly outcome: string
   readonly comment?: string
   readonly at: number
@@ -577,6 +578,7 @@ export interface TimelineEntry {
   readonly agent?: AgentRef
   readonly prepared?: PreparedBy
   readonly type: string
+  readonly standsFor?: ActorId
   readonly flow?: string
   readonly step?: string
   readonly stepLabel?: string
@@ -652,6 +654,7 @@ export interface Ending {
   readonly step: string
   readonly outcome: string
   readonly by?: ActorId
+  readonly standsFor?: ActorId
   readonly at: number
   readonly comment?: string
 }
@@ -703,6 +706,8 @@ export interface InstanceView {
   readonly canDecide: boolean
   readonly canReassign: boolean
   readonly undoable?: UndoableAction
+  readonly standsFor?: ActorId
+  readonly away?: Readonly<Record<string, AwayNote>>
   readonly takeoverAvailableAt?: number
   readonly prepared?: readonly PreparedDecision[]
   readonly rebound?: Record<string, unknown>
@@ -908,6 +913,8 @@ export interface Session {
   readonly role?: string
   readonly inbox?: number
   readonly unread?: number
+  readonly standsInFor?: readonly Absence[]
+  readonly away?: readonly Absence[]
   readonly features?: Features
   readonly limits?: Limits
   readonly version?: string
@@ -1225,6 +1232,18 @@ export interface DryRunResult {
   readonly completions?: readonly DryRunCompletion[]
   readonly outcomes?: readonly DryRunOutcome[]
   readonly names?: Readonly<Record<string, string>>
+  readonly away?: readonly DryRunAway[]
+}
+
+/**
+ * One person who is away at the simulated time (AS-8).
+ */
+export interface DryRunAway {
+  readonly step: string
+  readonly person: ActorId
+  readonly standIn: ActorId
+  readonly until: number
+  readonly acts: boolean
 }
 
 /**
@@ -1385,6 +1404,7 @@ export interface InboxItem {
   readonly step: string
   readonly state: string
   readonly holder?: ActorId
+  readonly standsFor?: PersonRef
   readonly dueAt?: number
   readonly lastActivityAt?: number
   readonly required?: number
@@ -1406,6 +1426,74 @@ export type SubmissionFilter = string
 export interface PersonRef {
   readonly id: ActorId
   readonly displayName: string
+  readonly away?: AwayNote
+}
+
+/**
+ * Until when somebody is away, and who stands in for them (AS-8, ADR 0038).
+ */
+export interface AwayNote {
+  readonly until: number
+  readonly standIn: PersonRef
+}
+
+/**
+ * A period in which somebody is away and another person stands in for them (AS-8, S21, ADR
+ * 0038). The two people and the administrators read it.
+ */
+export interface Absence {
+  readonly id: string
+  readonly person: PersonRef
+  readonly standIn: PersonRef
+  readonly from: string
+  readonly until: string
+  readonly startsAt: number
+  readonly endsAt: number
+  readonly flows: readonly string[]
+  readonly note?: string
+  readonly setBy: PersonRef
+  readonly state: string
+  readonly endedAt?: number
+  readonly standInGone?: boolean
+}
+
+export interface OwnAbsences {
+  readonly timeZone: string
+  readonly longestDays: number
+  readonly absences: readonly Absence[]
+  readonly standsInFor: readonly Absence[]
+}
+
+export interface AbsenceList {
+  readonly timeZone: string
+  readonly longestDays: number
+  readonly absences: readonly Absence[]
+}
+
+export interface NewAbsence {
+  readonly id?: string
+  readonly person?: ActorId
+  readonly standIn: ActorId
+  readonly from: string
+  readonly until: string
+  readonly flows?: readonly string[]
+  readonly note?: string
+  readonly reason?: string
+}
+
+export interface AbsenceChange {
+  readonly id?: string
+  readonly standIn?: ActorId
+  readonly from?: string
+  readonly until?: string
+  readonly flows?: readonly string[]
+  readonly note?: string
+  readonly reason?: string
+}
+
+export interface AbsenceEnd {
+  readonly id?: string
+  readonly reason?: string
 }
 
 /**
@@ -1438,6 +1526,7 @@ export interface Submission {
   readonly holder?: PersonRef
   readonly assignees: readonly PersonRef[]
   readonly assigneeCount: number
+  readonly standsFor?: PersonRef
   readonly unroutable: boolean
   readonly submittedAt?: number
   readonly stepSince?: number
@@ -1652,7 +1741,8 @@ export interface FoundPerson {
  * a comment names you. `decided`: somebody answered a step of your request, or ended it with a
  * result. `completed`: your request finished. `reminder`: a step still waits for you.
  * `overdue`: a step passed its deadline. `closed`: a request that you had was withdrawn,
- * cancelled or undone. `unroutable`: a request on your form reached nobody (I10).
+ * cancelled or undone. `unroutable`: a request on your form reached nobody (I10). `stand-in`:
+ * an absence began or ended, or a stand-in left (AS-8); only an email tells of it.
  */
 export type NotificationKind = string
 
@@ -1666,6 +1756,7 @@ export interface Notification {
   readonly step?: string
   readonly actor?: PersonRef
   readonly agent?: AgentRef
+  readonly standsFor?: PersonRef
   readonly stepLabel?: string
   readonly outcomeLabel?: string
   readonly outcome?: string
@@ -1711,6 +1802,7 @@ export interface NotificationPreference {
   readonly inApp: boolean
   readonly email: boolean
   readonly emailAvailable: boolean
+  readonly inAppAvailable: boolean
   readonly required: boolean
 }
 
@@ -2028,6 +2120,7 @@ export interface InboxRequest {
   readonly holder?: PersonRef
   readonly assignees: readonly PersonRef[]
   readonly assigneeCount: number
+  readonly standsFor?: PersonRef
   readonly unroutable: boolean
   readonly submittedAt?: number
   readonly stepSince?: number
@@ -2308,6 +2401,7 @@ export interface AuditEntry {
   readonly actor?: PersonRef
   readonly agent?: AgentRef
   readonly prepared?: PreparedBy
+  readonly standsFor?: PersonRef
   readonly type: string
   readonly kind: AuditKind
   readonly action: string
@@ -2427,6 +2521,34 @@ export function authCallbackUrl(code: string, state: string): string {
   return `${configured().baseUrl}/api/v1/auth/callback${search}`
 }
 
+export async function changeAbsence(
+  absenceChange: AbsenceChange,
+  absenceId: string
+): Promise<Absence> {
+  const url = `${configured().baseUrl}/api/v1/admin/absences/${absenceId}`
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(absenceChange),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Absence
+}
+
+export async function changeOwnAbsence(
+  absenceChange: AbsenceChange,
+  absenceId: string
+): Promise<Absence> {
+  const url = `${configured().baseUrl}/api/v1/me/absences/${absenceId}`
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(absenceChange),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Absence
+}
+
 export async function checkAccess(person: string, flow: string): Promise<AccessCheck> {
   const query = new URLSearchParams()
   query.set('person', String(person))
@@ -2476,6 +2598,17 @@ export async function countNotifications(): Promise<UnreadCount> {
   return (await response.json()) as UnreadCount
 }
 
+export async function createAbsence(newAbsence: NewAbsence): Promise<Absence> {
+  const url = `${configured().baseUrl}/api/v1/admin/absences`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(newAbsence),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Absence
+}
+
 export async function createAgent(createAgent: CreateAgent): Promise<CreatedAgent> {
   const url = `${configured().baseUrl}/api/v1/me/agents`
   const response = await fetch(url, {
@@ -2496,6 +2629,17 @@ export async function createFlow(createFlow: CreateFlow): Promise<DraftFlow> {
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as DraftFlow
+}
+
+export async function createOwnAbsence(newAbsence: NewAbsence): Promise<Absence> {
+  const url = `${configured().baseUrl}/api/v1/me/absences`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(newAbsence),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Absence
 }
 
 export async function createUser(createUser: CreateUser): Promise<CreatedUser> {
@@ -2553,6 +2697,17 @@ export async function dryRunFlow(
   return (await response.json()) as DryRunResult
 }
 
+export async function endAbsence(absenceEnd: AbsenceEnd, absenceId: string): Promise<Absence> {
+  const url = `${configured().baseUrl}/api/v1/admin/absences/${absenceId}`
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(absenceEnd),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Absence
+}
+
 export async function endAgent(agentId: string): Promise<void> {
   const url = `${configured().baseUrl}/api/v1/me/agents/${agentId}`
   const response = await fetch(url, {
@@ -2569,6 +2724,17 @@ export async function endAnyAgent(agentId: string): Promise<void> {
     headers: headers(),
   })
   if (![204].includes(response.status)) throw await refusal(response)
+}
+
+export async function endOwnAbsence(absenceEnd: AbsenceEnd, absenceId: string): Promise<Absence> {
+  const url = `${configured().baseUrl}/api/v1/me/absences/${absenceId}`
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: { ...headers(), 'content-type': 'application/json' },
+    body: JSON.stringify(absenceEnd),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as Absence
 }
 
 export function exportAuditUrl(
@@ -2681,6 +2847,19 @@ export function instancePdfUrl(instanceId: string, step?: string): string {
   if (step !== undefined) query.set('step', String(step))
   const search = query.size === 0 ? '' : `?${query}`
   return `${configured().baseUrl}/api/v1/instances/${instanceId}/pdf${search}`
+}
+
+export async function listAbsences(person?: string): Promise<AbsenceList> {
+  const query = new URLSearchParams()
+  if (person !== undefined) query.set('person', String(person))
+  const search = query.size === 0 ? '' : `?${query}`
+  const url = `${configured().baseUrl}/api/v1/admin/absences${search}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as AbsenceList
 }
 
 export async function listAgents(): Promise<AgentList> {
@@ -2913,6 +3092,16 @@ export async function listNotifications(
   })
   if (!response.ok) throw await refusal(response)
   return (await response.json()) as NotificationList
+}
+
+export async function listOwnAbsences(): Promise<OwnAbsences> {
+  const url = `${configured().baseUrl}/api/v1/me/absences`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: headers(),
+  })
+  if (!response.ok) throw await refusal(response)
+  return (await response.json()) as OwnAbsences
 }
 
 export async function listRoles(): Promise<readonly Role[]> {

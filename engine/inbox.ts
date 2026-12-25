@@ -9,6 +9,7 @@ import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import { groupCompletionOf } from './group.js'
 import type { ActorId } from './operation.js'
 import { evaluateRules } from './rules.js'
+import { actsFor } from './standing.js'
 
 export const INBOX_TABS = ['assigned', 'available', 'returned', 'started'] as const
 export type InboxPlace = (typeof INBOX_TABS)[number]
@@ -61,6 +62,12 @@ export function inboxPlaces(actor: ActorId, request: InboxRequest): ReadonlySet<
   if (returned && instance.starter === actor) places.add('returned')
   if (instance.submitted === false && !places.has('returned')) return places
   const group = groupCompletionOf(step) !== undefined
+  // A task of a person who is away waits for whoever stands in for them too (AS-8).
+  if (actsFor(instance, actor) !== undefined) {
+    places.add('assigned')
+    if (!group && instance.holder === undefined) places.add('available')
+    return places
+  }
   if (places.has('returned') || instance.holder === actor || (group && pending)) {
     places.add('assigned')
   } else if (!group && instance.holder === undefined && isAssignee(actor, instance)) {
@@ -85,12 +92,15 @@ export function inboxOffer(
     return { allowedOutcomes: [], canClaim: false, needsAnswers: false }
   }
   const resource = `flow:${request.instance.flow}/step:${step.key}`
+  const standing = places.has('returned') ? undefined : actsFor(request.instance, actor)
   return {
-    allowedOutcomes: (step.outcomes ?? []).filter((outcome) =>
-      authorize(context.grants, `step.outcome:${outcome}`, resource)
+    allowedOutcomes: (step.outcomes ?? []).filter(
+      (outcome) =>
+        standing?.outcomes.includes(outcome) ??
+        authorize(context.grants, `step.outcome:${outcome}`, resource)
     ),
     canClaim: places.has('available'),
-    needsAnswers: lacksAnswers(actor, step, context.values, request),
+    needsAnswers: lacksAnswers(standing?.person ?? actor, step, context.values, request),
   }
 }
 

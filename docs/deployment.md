@@ -52,6 +52,7 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 | `COFORMS_AGENTS` | `true` | Whether people can have [agents](agents.md). `false` stops every key at once. |
 | `COFORMS_AGENTS_MAX_DAYS` | `365` | The longest that the key of an agent can last, in days. |
 | `COFORMS_AGENTS_WRITES` | `60` | The changes that one agent may make in a minute; `0` sets no limit. |
+| `COFORMS_ABSENCE_LONGEST_DAYS` | `90` | The longest period, in days, for which a person who is away can name a stand-in. |
 | `COFORMS_DIRECTORY_SYNC_SECONDS` | `300` | How often the worker synchronizes the accounts with the directory; `0` disables the schedule. |
 | `COFORMS_CONNECTOR_SECRETS` | empty | The connector secrets as JSON. See [Connectors](connectors.md). |
 | `COFORMS_CONNECTOR_PRIVATE_HOSTS` | empty | The private hosts, addresses and ranges that a connector may call, with commas. |

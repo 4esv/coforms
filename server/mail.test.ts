@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { COMPLETED_NOTIFICATION, ENDED_NOTIFICATION } from '../engine/action.js'
 import { MENTION_EMAIL } from '../engine/comments.js'
+import { ABSENCE_OVER, STAND_IN_GONE, STAND_IN_STARTED } from '../engine/period.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from '../engine/reminders.js'
 import { UNROUTABLE_ALERT } from '../engine/routing.js'
 import { SENT_BACK_NOTIFICATION } from '../engine/sendBack.js'
@@ -230,4 +231,76 @@ test('SE-2 I8 a person who may not read the request any more gets no word that s
     expect(text).toContain('REQ-1323')
     expect(`${text}${html}`).not.toMatch(/medical|ill\./)
   }
+})
+
+// Issue #318, AS-8, SE-2, SE-5: a task of a person who is away goes to both, and says for whom.
+const UNTIL = Date.UTC(2027, 0, 6, 4, 59)
+
+test('#318 AS-8 the email to a stand-in says for whom they act, until when and in whose name', () => {
+  const facts = { ...FACTS, outcomes: ['approve', 'reject'], awayUntil: UNTIL }
+  const theirs = mailOf(ASSIGNMENT_EMAIL, { facts: { ...facts, standsFor: 'Ruth Okafor' } })
+  expect(theirs.subject).toBe('Approval needed for Ruth Okafor: REQ-1323 Records Specialist')
+  expect(theirs.text).toContain('Steven Cho asks for Ruth Okafor’s approval')
+  expect(theirs.text).toContain(
+    'You stand in for Ruth Okafor until Jan 5. You act in your own name, and the history names you both.'
+  )
+  expect(theirs.text).toContain('is assigned to Ruth Okafor and you stand in.')
+  const own = mailOf(ASSIGNMENT_EMAIL, { facts: { ...facts, standIn: 'Dana Lin' } })
+  expect(own.subject).toBe('Approval needed: REQ-1323 Records Specialist')
+  expect(own.text).toContain('You are away until Jan 5, so Dana Lin has this task too.')
+  const reminder = mailOf(REMINDER_EMAIL, { facts: { ...facts, standsFor: 'Ruth Okafor' } })
+  expect(reminder.subject).toBe('Reminder for Ruth Okafor: REQ-1323 Records Specialist')
+  expect(reminder.text).toContain('still waits for Ruth Okafor’s approval')
+})
+
+test('#318 AS-8 the requester reads who decided, and for whom', () => {
+  const facts = { ...FACTS, own: true, actor: 'Dana Lin', actorFor: 'Ruth Okafor' }
+  const mail = mailOf(ENDED_NOTIFICATION, { payload: { result: 'rejected' }, facts })
+  expect(mail.text).toContain('Dana Lin (for Ruth Okafor) rejected your request')
+})
+
+test('#318 AS-8 SE-5 the two ends of an absence and a stand-in who left each have one message', () => {
+  const site = { payload: {}, instanceId: undefined, flowSlug: undefined }
+  const started = mailOf(STAND_IN_STARTED, {
+    ...site,
+    facts: {
+      person: 'Ruth Okafor',
+      awayUntil: UNTIL,
+      reason: 'Call me about the lab.',
+      requests: [['REQ-7', 'Lab chairs, Approval']],
+      more: 2,
+    },
+  })
+  expect(started.subject).toBe('You stand in for Ruth Okafor until Jan 5')
+  expect(started.text).toContain('3 requests wait now.')
+  expect(started.text).toContain('Ruth Okafor wrote:\n> Call me about the lab.')
+  expect(started.text).toMatch(/REQ-7: +Lab chairs, Approval\nAnd: +2 more/)
+  expect(started.text).toContain('https://forms.example.test/inbox')
+  const over = mailOf(ABSENCE_OVER, {
+    ...site,
+    facts: { standIn: 'Dana Lin', awayFrom: Date.UTC(2026, 11, 14, 17), awayUntil: UNTIL },
+  })
+  expect(over.subject).toBe('Your absence is over: no decisions for you')
+  expect(over.text).toContain('Dana Lin stood in for you from Dec 14 to Jan 5')
+  const gone = { standIn: 'Dana Lin', person: 'Ruth Okafor', awayUntil: UNTIL }
+  const mine = mailOf(STAND_IN_GONE, {
+    ...site,
+    payload: { to: 'ruth', person: 'ruth' },
+    facts: gone,
+  })
+  expect(mine.text).toContain('https://forms.example.test/preferences/away')
+  const admin = mailOf(STAND_IN_GONE, {
+    ...site,
+    payload: { to: 'ada', person: 'ruth' },
+    facts: gone,
+  })
+  expect(admin.subject).toBe('Nobody stands in for Ruth Okafor')
+  expect(admin.text).toContain('https://forms.example.test/people/ruth')
+})
+
+test('#318 AS-8 I10 the owner of a form reads why nobody can act while a person is away', () => {
+  const facts = { ...FACTS, person: 'Ruth Okafor', standIn: 'Dana Lin', awayUntil: UNTIL }
+  expect(mailOf(UNROUTABLE_ALERT, { facts }).text).toContain(
+    'Ruth Okafor is away until Jan 5, and Dana Lin, who stands in, submitted it'
+  )
 })

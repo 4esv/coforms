@@ -44,9 +44,11 @@ import {
 } from './db.js'
 import type { Door } from './door.js'
 import { newOperationId, newStateId } from './ids.js'
+import { grantsFor } from './intents.js'
 import { createLimiter, tooMany } from './limits.js'
 import { readerOf } from './reader.js'
 import { readRequests } from './requests.js'
+import { rightsNow } from './standing.js'
 
 const KEY = /^cfa_([0-9a-f-]{36})_([0-9a-f]{64})$/
 const DAY_MS = 24 * 3_600_000
@@ -268,7 +270,7 @@ export function mountAgents(app: Hono, door: Door): void {
       if (deprovisionedOf(log).has(principal.id)) {
         return c.json({ error: 'there is no session; sign in first' }, 401)
       }
-      const reader = readerOf(principal, log)
+      const reader = readerOf(principal, log, await rightsNow(pool, log, Date.now(), principal.id))
       const result = makeAgent(
         log,
         id,
@@ -338,7 +340,8 @@ export function mountAgents(app: Hono, door: Door): void {
     )
     if ('error' in query) return c.json(query, 400)
     const log = await readLog(pool)
-    return c.json(auditPage(log, readerOf(principal, log), await readRequests(pool), query))
+    const reader = readerOf(principal, log, await rightsNow(pool, log, Date.now(), principal.id))
+    return c.json(auditPage(log, reader, await readRequests(pool), query))
   })
 
   /** An administrator, or the answer to anybody else (I8). */
@@ -346,7 +349,7 @@ export function mountAgents(app: Hono, door: Door): void {
     const entered = await door.enter(c, use)
     if ('refusal' in entered) return entered
     const { principal } = entered.caller
-    const { grants } = readerOf(principal, await readLog(pool))
+    const grants = grantsFor(await readLog(pool), principal)
     if (authorize(grants, 'org.grants', 'org')) return { principal }
     const error = 'the agents of everybody are for a holder of org.grants on org'
     return { refusal: c.json({ error }, 403) }

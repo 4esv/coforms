@@ -17,6 +17,7 @@
 // person comes from the directory's `manager` attribute (AS-1).
 
 import type { Pool } from 'pg'
+import { absencesOf, managesAbsences } from '../engine/absence.js'
 import type { CompletionContext } from '../engine/action.js'
 import { type Agent, agentsOf } from '../engine/agents.js'
 import type { Grant } from '../engine/authorize.js'
@@ -32,6 +33,7 @@ import {
   USER_PROVISIONED,
 } from '../engine/membership.js'
 import { type ActorId, createOperation, type Log, type OperationDeps } from '../engine/operation.js'
+import { standInGone } from '../engine/period.js'
 import { teamsOf } from '../engine/teams.js'
 import type { Config } from './config.js'
 import {
@@ -48,7 +50,7 @@ import {
 } from './db.js'
 import { directoryUser, isDemo, listDirectoryGroups, listDirectoryUsers } from './directory.js'
 import { newOperationId } from './ids.js'
-import { type ResolverDirectory, resolverFor } from './intents.js'
+import { grantsFor, type ResolverDirectory, resolverFor } from './intents.js'
 
 /** What a deprovision released (ID-5, A1). */
 export type DeprovisionOutcome = {
@@ -162,12 +164,25 @@ export async function decideDeprovision(
   const deps: OperationDeps = { clock: () => now, ids: () => newOperationId(now) }
   const contexts = await groupContexts(pool, config, log, held, principal)
   const contextOf = (instance: Instance) => contexts.get(instance.instanceId ?? '')
+  // The people whom the leaving person was to stand in for hear it, with the administrators (AS-8).
+  const left = absencesOf(log).filter((one) => one.standIn === principal && one.until > now)
+  const notify =
+    left.length === 0 ? [] : standInGone(principal, left, await administratorsOf(pool, log), now)
   const result = deprovision(principal, () => [], held, deps, {
     contextOf,
     agents: openAgentsOf(log, principal),
+    notify,
     ...(by === undefined ? {} : { actor: by.actor, grants: by.grants }),
   })
   return { log, held, result }
+}
+
+/** The people who hold `org.grants` now, themselves or through a group or a team (AC-1). */
+async function administratorsOf(pool: Pool, log: Log): Promise<readonly ActorId[]> {
+  const gone = deprovisionedOf(log)
+  return (await listPrincipals(pool))
+    .filter((person) => !gone.has(person.id) && managesAbsences(grantsFor(log, person)))
+    .map((person) => person.id)
 }
 
 /**

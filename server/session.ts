@@ -4,15 +4,18 @@
 // permission: the engine authorizes every read and every write (A9, I8).
 
 import type { Pool } from 'pg'
+import { absencesOf, awayAt } from '../engine/absence.js'
 import { coversFlow } from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
+import { describeAbsences } from './absences.js'
 import type { Config } from './config.js'
 import { readConnectors } from './connectors.js'
-import { clearedSeedIds, type Principal, readInboxRows } from './db.js'
+import { clearedSeedIds, type Principal, readInboxRows, readLog } from './db.js'
 import { organizationName } from './demoSignIn.js'
 import { isDemo } from './directory.js'
 import { FILE_EXTENSIONS, FILE_TYPES, maxFileBytes } from './files.js'
 import { countUnread } from './notifications.js'
+import { standInRows } from './standing.js'
 import { VERSION } from './version.js'
 
 const START = 'instance.start'
@@ -47,28 +50,55 @@ export async function sessionExtras(
   principal: Principal,
   grants: readonly Grant[]
 ) {
-  const [mine, available, returned, cleared, unread, connectors, organization] = await Promise.all([
-    readInboxRows(pool, 'my', principal.id),
-    readInboxRows(pool, 'available', principal.id),
-    // A request that came back is a draft of its starter again (ADR 0014).
-    pool.query<{ id: string; flow: string }>(
-      `select id, flow_slug as flow from instances
+  const now = Date.now()
+  const log = await readLog(pool)
+  const [mine, available, others, returned, cleared, unread, connectors, organization] =
+    await Promise.all([
+      readInboxRows(pool, 'my', principal.id),
+      readInboxRows(pool, 'available', principal.id),
+      // The tasks of the people who are away and for whom the person stands in (AS-8).
+      Promise.all(
+        (['my', 'available'] as const).map((tab) => standInRows(pool, log, tab, principal.id, now))
+      ),
+      // A request that came back is a draft of its starter again (ADR 0014).
+      pool.query<{ id: string; flow: string }>(
+        `select id, flow_slug as flow from instances
        where starter = $1 and status = 'draft' and (revisions->>current_step)::int > 1`,
-      [principal.id]
-    ),
-    clearedSeedIds(pool, 'instance'),
-    countUnread(pool, principal),
-    readConnectors(pool),
-    organizationName(config),
-  ])
+        [principal.id]
+      ),
+      clearedSeedIds(pool, 'instance'),
+      countUnread(pool, principal),
+      readConnectors(pool),
+      organizationName(config),
+    ])
+  const running = awayAt(log, now)
+  const [standsInFor, own] = await Promise.all(
+    [
+      running.filter((absence) => absence.standIn === principal.id),
+      // Their own is there also while the stand-in has left, so that they can choose another.
+      absencesOf(log).filter(
+        (absence) => absence.person === principal.id && absence.from <= now && now < absence.until
+      ),
+    ].map((absences) => describeAbsences(pool, config, log, absences))
+  )
   const { agent } = principal
   return {
     organization,
     role: roleLabel(grants),
-    inbox: [
-      ...[...mine, ...available].map((row) => ({ id: row.instanceId, flow: row.flowSlug })),
-      ...returned.rows,
-    ].filter(({ id, flow }) => !cleared.has(id) && (!agent || coversFlow(agent, flow))).length,
+    inbox: new Set(
+      [
+        ...[...mine, ...available, ...others.flat()].map((row) => ({
+          id: row.instanceId,
+          flow: row.flowSlug,
+        })),
+        ...returned.rows,
+      ]
+        .filter(({ id, flow }) => !cleared.has(id) && (!agent || coversFlow(agent, flow)))
+        .map(({ id }) => id)
+    ).size,
+    // For whom the person stands in now, and their own absences that run (AS-8).
+    standsInFor,
+    away: own,
     unread,
     features: {
       mail: config.mail.smtpUrl.trim() !== '',

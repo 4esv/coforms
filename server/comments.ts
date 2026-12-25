@@ -81,6 +81,7 @@ export async function readReaders(pool: Pool, open: OpenInstance) {
         log,
         grants: grantsFor(configuration, person),
       }
+      // `instance` holds what every stand-in has on it (AS-8), so a comment can name them.
       if (!mayRead(person.id, instance, context)) return []
       return [
         {

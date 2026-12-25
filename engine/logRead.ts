@@ -17,6 +17,7 @@ import type { ActorId, Event, Log } from './operation.js'
 import { readableEvents } from './readable.js'
 import { refreshLiveTargets } from './resolve.js'
 import type { TargetResolver } from './routing.js'
+import { type StandInRight, withStanding } from './standing.js'
 import { mayRead } from './status.js'
 import { flowOf, isConfigChange } from './timeline.js'
 
@@ -26,6 +27,8 @@ export type LogReadOptions = {
   readonly grants: readonly Grant[]
   /** The directory resolver, so a live group or team target names its current members (AS-4). */
   readonly resolve?: TargetResolver
+  /** For whom the actor stands in now (AS-8). */
+  readonly standing?: readonly StandInRight[]
   /** Only the events of this instance (S16). */
   readonly instanceId?: string
   /** Only the events of this flow (#260, RT-1): its configuration changes and its instances' events. */
@@ -56,7 +59,7 @@ export function readableLog(log: Log, actor: ActorId, options: LogReadOptions): 
     const allowed =
       instance !== undefined &&
       published !== undefined &&
-      mayRead(actor, refreshLive(instance, options.resolve), {
+      mayRead(actor, asRead(log, instance, options), {
         flow: instance.flow,
         definition: published.definition,
         log,
@@ -88,18 +91,24 @@ export function readableLog(log: Log, actor: ActorId, options: LogReadOptions): 
   })
   // The values and the comments of an event need more than the instance (ADR 0021).
   const events = readableEvents(allowed, actor, log, options.grants, (instance) =>
-    refreshLive(instance, options.resolve)
+    asRead(log, instance, options)
   )
   if (options.limit === undefined || options.limit < 0 || options.limit >= events.length)
     return events
   return events.slice(events.length - options.limit)
 }
 
-/** The instance with its live targets refreshed through the resolver (AS-4); unchanged without one. */
-function refreshLive(
+/** The instance with its live targets of now (AS-4), and with what the actor has there for others (AS-8). */
+function asRead(
+  log: Log,
   instance: ProjectedInstance,
-  resolve: TargetResolver | undefined
+  { resolve, standing = [] }: LogReadOptions
 ): ProjectedInstance {
-  if (resolve === undefined) return instance
-  return { ...instance, assignees: refreshLiveTargets(instance.assignees, resolve) }
+  const live =
+    resolve === undefined
+      ? instance
+      : { ...instance, assignees: refreshLiveTargets(instance.assignees, resolve) }
+  if (standing.length === 0) return live
+  const definition = publishedByHash(log, instance.definitionVersion)?.definition
+  return definition === undefined ? live : withStanding(live, instance.flow, definition, standing)
 }

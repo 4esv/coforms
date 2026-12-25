@@ -8,17 +8,19 @@ import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
 import { STEP_DECIDED } from '../engine/decide.js'
 import { publishedByHash } from '../engine/flow.js'
 import { currentRound } from '../engine/group.js'
-import { instanceOf, type ProjectedInstance, refreshLive } from '../engine/instances.js'
+import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
 import type { Log } from '../engine/operation.js'
 import { PREPARED_DISMISSED, TASK_PREPARED } from '../engine/prepare.js'
 import { TASK_REMINDED } from '../engine/remind.js'
+import { actsFor } from '../engine/standing.js'
 import { mayRead } from '../engine/status.js'
 import { DRAFT_EDITED } from '../engine/submission.js'
 import { TASK_REASSIGNED, TASK_RELEASED } from '../engine/undo.js'
 import { isClearedSeedRecord, type Principal, readEventByOperation, readLog } from './db.js'
 import { type Door, refusalOf } from './door.js'
-import { readerOf } from './reader.js'
+import { asReadBy, readerOf } from './reader.js'
 import { readNumbers, requestId } from './requests.js'
+import { rightsNow } from './standing.js'
 
 const MAX_REQUESTS = 100
 const INTENTS = ['claim', 'release', 'approve', 'reassign', 'remind'] as const
@@ -109,11 +111,14 @@ export function mountBulk(app: Hono, door: Door): void {
         ? undefined
         : instanceOf(log, instanceId)
       const definition = instance && publishedByHash(log, instance.definitionVersion)?.definition
-      const reader = readerOf(caller, log)
+      const standing = await rightsNow(pool, log, Date.now(), caller.id)
+      const reader = readerOf(caller, log, standing)
+      const read = instance && definition && asReadBy(reader, instance, definition)
       const readable =
         instance !== undefined &&
         definition !== undefined &&
-        mayRead(caller.id, refreshLive(instance, reader.resolve, definition), {
+        read !== undefined &&
+        mayRead(caller.id, read, {
           flow: instance.flow,
           definition,
           log,
@@ -128,7 +133,7 @@ export function mountBulk(app: Hono, door: Door): void {
         const error = 'the request changed after you read the list, read it again'
         return { instanceId, ok: false, status: 409, error }
       }
-      const steps = operationsFor(intent, instance, log, caller.id)
+      const steps = operationsFor(intent, read, log, caller.id)
       if (typeof steps === 'string') return { instanceId, ok: false, status: 409, error: steps }
       const at = Date.now()
       const [last, before] = [steps[steps.length - 1], steps.length > 1 ? steps[0] : undefined]
@@ -206,7 +211,11 @@ function operationsFor(
         type: STEP_COMPLETED,
         payload: { ...answer, version: at, values: {} },
       })
-      return instance.holder === actor ? [complete(version)] : [claim, complete(version + 1)]
+      // A task that the person holds for whom the actor stands in needs no claim (AS-8).
+      const holds =
+        instance.holder !== undefined &&
+        instance.holder === (actsFor(instance, actor)?.person ?? actor)
+      return holds ? [complete(version)] : [claim, complete(version + 1)]
     }
   }
 }

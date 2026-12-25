@@ -155,6 +155,12 @@ export const AGENT_ROUTES: Readonly<Record<string, RouteRule>> = {
   'PUT /api/v1/views/:id': BY_PERSON,
   'DELETE /api/v1/views/:id': BY_PERSON,
 
+  // Who stands in for whom is the choice of a person (AS-8).
+  'GET /api/v1/me/absences': BY_PERSON,
+  'POST /api/v1/me/absences': BY_PERSON,
+  'PATCH /api/v1/me/absences/:id': BY_PERSON,
+  'DELETE /api/v1/me/absences/:id': BY_PERSON,
+
   // Agents, sessions and the open channel. An agent reads again instead.
   'GET /api/v1/me/agents': BY_PERSON,
   'POST /api/v1/me/agents': BY_PERSON,
@@ -173,6 +179,10 @@ export const AGENT_ROUTES: Readonly<Record<string, RouteRule>> = {
   'GET /api/v1/log': BY_PERSON,
   'GET /api/v1/state': BY_PERSON,
   'GET /api/v1/timeline': BY_PERSON,
+  'GET /api/v1/admin/absences': BY_PERSON,
+  'POST /api/v1/admin/absences': BY_PERSON,
+  'PATCH /api/v1/admin/absences/:id': BY_PERSON,
+  'DELETE /api/v1/admin/absences/:id': BY_PERSON,
   'GET /api/v1/admin/access': BY_PERSON,
   'GET /api/v1/admin/agents': BY_PERSON,
   'DELETE /api/v1/admin/agents/:id': BY_PERSON,

@@ -3040,6 +3040,188 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/me/absences:
+    get:
+      operationId: listOwnAbsences
+      summary: Read when the caller is away and who stands in
+      description: >-
+        The absences of the caller (AS-8, S21), the newest period first, and
+        the ones that run now or later in which the caller stands in for
+        somebody. A day is a day in the time zone of the installation.
+      responses:
+        '200':
+          description: The absences of the caller, and those in which they stand in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnAbsences'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createOwnAbsence
+      summary: Name a stand-in for a period
+      description: >-
+        An attributed `config.absence.changed@1` on the log (I14). While the
+        period runs, the stand-in has the open and the new tasks that wait for
+        the caller by name, with the answers that the caller may give there and
+        with nothing else of theirs (AS-8, ADR 0038). They act in their own
+        name, and each event names both people.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAbsence'
+      responses:
+        '201':
+          description: The absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Another absence of the person has some of these days for the same form.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/absences/{absenceId}:
+    patch:
+      operationId: changeOwnAbsence
+      summary: Change an absence that is not over
+      description: >-
+        What the body leaves out stays. The first day of an absence that runs
+        stays too.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceChange'
+      responses:
+        '200':
+          description: The absence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over, or shares days with another one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      operationId: endOwnAbsence
+      summary: End an absence now
+      description: >-
+        The stand-in loses the tasks at once, and what they decided stands. An
+        absence that has not begun never runs. The log keeps both.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceEnd'
+      responses:
+        '200':
+          description: The absence, which is over.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: The reason is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over already.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/views:
     get:
       operationId: listViews
@@ -3926,6 +4108,203 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/absences:
+    get:
+      operationId: listAbsences
+      summary: Read when people are away and who stands in
+      description: >-
+        The absences of everybody, or of one person (AS-8, S21), the newest
+        period first. It needs `org.grants` on the organization.
+      parameters:
+        - name: person
+          in: query
+          required: false
+          schema:
+            type: string
+          description: The principal id of the person who is away.
+      responses:
+        '200':
+          description: The absences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AbsenceList'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createAbsence
+      summary: Name a stand-in for another person
+      description: >-
+        The same change as `createOwnAbsence`, made by a holder of `org.grants`
+        for somebody who cannot make it, with a reason (I14).
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAbsence'
+      responses:
+        '201':
+          description: The absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Another absence of the person has some of these days for the same form.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/absences/{absenceId}:
+    patch:
+      operationId: changeAbsence
+      summary: Change an absence that is not over
+      description: >-
+        What the body leaves out stays. The first day of an absence that runs
+        stays too.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceChange'
+      responses:
+        '200':
+          description: The absence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over, or shares days with another one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      operationId: endAbsence
+      summary: End an absence now
+      description: >-
+        The stand-in loses the tasks at once, and what they decided stands. An
+        absence that has not begun never runs. The log keeps both.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceEnd'
+      responses:
+        '200':
+          description: The absence, which is over.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: The reason is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over already.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       operationId: listRoles
@@ -4263,6 +4642,7 @@ components:
             - config.grant.changed@1
             - config.team.changed@1
             - config.connector.changed@1
+            - config.absence.changed@1
         at:
           type: number
           description: >-
@@ -4982,6 +5362,10 @@ components:
       properties:
         actor:
           $ref: '#/components/schemas/ActorId'
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person whose decision it is, when the actor stood in for them (AS-8).
         outcome:
           type: string
         comment:
@@ -5603,6 +5987,11 @@ components:
         type:
           type: string
           description: The versioned event type (MVP.md 9.1).
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person that the actor stood in for (AS-8, ADR 0038): the decision is
+            the actor's and the event names both.
         flow:
           type: string
           description: >-
@@ -5820,6 +6209,10 @@ components:
           type: string
         by:
           $ref: '#/components/schemas/ActorId'
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person that they stood in for (AS-8).
         at:
           type: integer
           description: Milliseconds since the epoch.
@@ -6087,6 +6480,19 @@ components:
             task is open. The engine still authorizes the write (A9, I8).
         undoable:
           $ref: '#/components/schemas/UndoableAction'
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person who is away and in whose place the reader may act on the open
+            step now (AS-8). `allowedOutcomes` are then the outcomes of that person.
+            Absent when the reader acts for themselves, or not at all.
+        away:
+          type: object
+          description: >-
+            The people whom the open step waits for and who are away, by id, with
+            who stands in (AS-8). Absent when nobody is.
+          additionalProperties:
+            $ref: '#/components/schemas/AwayNote'
         takeoverAvailableAt:
           type: integer
           description: >-
@@ -6634,6 +7040,16 @@ components:
         unread:
           type: integer
           description: How many notifications the person has not read (VT-11).
+        standsInFor:
+          type: array
+          description: The absences that run now and in which the person stands in for somebody (AS-8).
+          items:
+            $ref: '#/components/schemas/Absence'
+        away:
+          type: array
+          description: The absences of the person that run now (AS-8).
+          items:
+            $ref: '#/components/schemas/Absence'
         features:
           $ref: '#/components/schemas/Features'
         limits:
@@ -7339,6 +7755,32 @@ components:
           description: The display names of the people that the run names, by id (ID-4). For display only.
           additionalProperties:
             type: string
+        away:
+          type: array
+          description: >-
+            The people whom the active steps wait for by name and who are away at
+            the simulated time, with who stands in (AS-8). Absent when nobody is.
+          items:
+            $ref: '#/components/schemas/DryRunAway'
+    DryRunAway:
+      type: object
+      description: One person who is away at the simulated time (AS-8).
+      required: [step, person, standIn, until, acts]
+      properties:
+        step:
+          type: string
+        person:
+          $ref: '#/components/schemas/ActorId'
+        standIn:
+          $ref: '#/components/schemas/ActorId'
+        until:
+          type: integer
+          description: The first instant after the period.
+        acts:
+          type: boolean
+          description: >-
+            Whether the stand-in may act on this request. They may not when they
+            started it or have a decision of their own in the group step.
     DryRunOutcome:
       type: object
       description: >-
@@ -7635,6 +8077,11 @@ components:
           enum: [draft, unopened, opened, completed, skipped, sent-back]
         holder:
           $ref: '#/components/schemas/ActorId'
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person who is away and whose task it is, when the reader stands in
+            for them (AS-8).
         dueAt:
           type: number
           description: >-
@@ -7688,6 +8135,160 @@ components:
         displayName:
           type: string
           description: The name in the directory, or the id when the directory knows no name.
+        away:
+          $ref: '#/components/schemas/AwayNote'
+          description: >-
+            Set while the person is away and somebody stands in for them on this
+            form (AS-8).
+    AwayNote:
+      type: object
+      description: Until when somebody is away, and who stands in for them (AS-8, ADR 0038).
+      required: [until, standIn]
+      properties:
+        until:
+          type: integer
+          description: The last instant of the period, in milliseconds since the epoch.
+        standIn:
+          $ref: '#/components/schemas/PersonRef'
+    Absence:
+      type: object
+      description: >-
+        A period in which somebody is away and another person stands in for them
+        (AS-8, S21, ADR 0038). The two people and the administrators read it.
+      required: [id, person, standIn, from, until, startsAt, endsAt, flows, setBy, state]
+      properties:
+        id:
+          type: string
+        person:
+          $ref: '#/components/schemas/PersonRef'
+        standIn:
+          $ref: '#/components/schemas/PersonRef'
+        from:
+          type: string
+          description: The first day, as `2026-07-01`, in the time zone of the installation.
+        until:
+          type: string
+          description: The last day that belongs to the period.
+        startsAt:
+          type: integer
+          description: When it begins, in milliseconds since the epoch.
+        endsAt:
+          type: integer
+          description: The first instant after it.
+        flows:
+          type: array
+          description: The slugs of the forms, or `*` alone for every form.
+          items:
+            type: string
+        note:
+          type: string
+          description: What the person wants the stand-in to know.
+        setBy:
+          $ref: '#/components/schemas/PersonRef'
+          description: Who made it, the person or an administrator (I14).
+        state:
+          type: string
+          enum: [planned, running, over]
+        endedAt:
+          type: integer
+          description: When somebody ended it before its last day; absent otherwise.
+        standInGone:
+          type: boolean
+          enum: [true]
+          description: The directory does not hold the stand-in any more, so nobody stands in (ID-5).
+    OwnAbsences:
+      type: object
+      required: [timeZone, longestDays, absences, standsInFor]
+      properties:
+        timeZone:
+          type: string
+          description: The time zone in which a day begins and ends.
+        longestDays:
+          type: integer
+          description: How many days one absence may have.
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Absence'
+        standsInFor:
+          type: array
+          description: The absences of other people in which the caller stands in now or later.
+          items:
+            $ref: '#/components/schemas/Absence'
+    AbsenceList:
+      type: object
+      required: [timeZone, longestDays, absences]
+      properties:
+        timeZone:
+          type: string
+        longestDays:
+          type: integer
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Absence'
+    NewAbsence:
+      type: object
+      required: [standIn, from, until]
+      properties:
+        id:
+          type: string
+          description: The id of the operation, so that a retry changes nothing twice (I1). The server makes one when it is absent.
+        person:
+          $ref: '#/components/schemas/ActorId'
+          description: Who is away. An administrator names them; for the caller it is absent.
+        standIn:
+          $ref: '#/components/schemas/ActorId'
+        from:
+          type: string
+          description: The first day, as `2026-07-01` or `today`. It is today or later.
+        until:
+          type: string
+          description: The last day.
+        flows:
+          type: array
+          description: The slugs of the forms, or `*` alone, which is the default.
+          items:
+            type: string
+        note:
+          type: string
+          maxLength: 500
+        reason:
+          type: string
+          maxLength: 500
+          description: Why, which a change for another person needs (I14).
+    AbsenceChange:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the operation (I1).
+        standIn:
+          $ref: '#/components/schemas/ActorId'
+        from:
+          type: string
+        until:
+          type: string
+        flows:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+          maxLength: 500
+          description: An empty text takes the note away.
+        reason:
+          type: string
+          maxLength: 500
+    AbsenceEnd:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the operation (I1).
+        reason:
+          type: string
+          maxLength: 500
     SubmissionStep:
       type: object
       description: One step of a submission's route, with its tracker state (VT-2).
@@ -7781,6 +8382,11 @@ components:
         assigneeCount:
           type: integer
           description: How many people may act on the open step.
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person who is away and in whose place the reader may act on the open
+            step (AS-8); absent for a task of their own.
         unroutable:
           type: boolean
           description: Whether the open step resolved to nobody (I10, AS-5).
@@ -8234,6 +8840,7 @@ components:
         - overdue
         - closed
         - unroutable
+        - stand-in
       description: >-
         What a notification says (VT-11). `assigned`: a step waits for you.
         `reassigned`: a task was given to you or taken over from you.
@@ -8243,6 +8850,8 @@ components:
         still waits for you. `overdue`: a step passed its deadline. `closed`: a
         request that you had was withdrawn, cancelled or undone. `unroutable`: a
         request on your form reached nobody (I10).
+        `stand-in`: an absence began or ended, or a stand-in left (AS-8); only an
+        email tells of it.
     Notification:
       type: object
       required: [id, seq, at, kind, read, request]
@@ -8270,6 +8879,10 @@ components:
         agent:
           $ref: '#/components/schemas/AgentRef'
           description: The agent that did it for the actor (AG-2); absent when the actor did it themself.
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person whose task it is, when the reader stands in for them (AS-8).
         stepLabel:
           type: string
           description: What the form calls the step (ADR 0032).
@@ -8341,7 +8954,7 @@ components:
             $ref: '#/components/schemas/NotificationPreference'
     NotificationPreference:
       type: object
-      required: [kind, inApp, email, emailAvailable, required]
+      required: [kind, inApp, email, emailAvailable, inAppAvailable, required]
       properties:
         kind:
           $ref: '#/components/schemas/NotificationKind'
@@ -8352,6 +8965,9 @@ components:
         emailAvailable:
           type: boolean
           description: Whether the product sends an email of this kind at all.
+        inAppAvailable:
+          type: boolean
+          description: Whether the product shows a notification of this kind, and does not only send an email.
         required:
           type: boolean
           description: Whether this kind always shows in the product (I10).
@@ -9005,6 +9621,11 @@ components:
         assigneeCount:
           type: integer
           description: How many people may act on the open step.
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person who is away and in whose place the reader may act on the open
+            step (AS-8); absent for a task of their own.
         unroutable:
           type: boolean
           description: Whether the open step resolved to nobody (I10, AS-5).
@@ -9605,6 +10226,10 @@ components:
           description: The agent that did it for the actor (AG-2); absent when the actor did it themself.
         prepared:
           $ref: '#/components/schemas/PreparedBy'
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person that they stood in for (AS-8).
         type:
           type: string
           description: The event type.

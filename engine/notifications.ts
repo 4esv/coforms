@@ -12,6 +12,7 @@ import { configOperation, configType } from './config.js'
 import { STEP_DECIDED } from './decide.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
 import { outboxOfEvent } from './outbox.js'
+import { ABSENCE_OVER, STAND_IN_GONE, STAND_IN_STARTED } from './period.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from './reminders.js'
 import { UNROUTABLE_ALERT } from './routing.js'
 import { SENT_BACK_NOTIFICATION } from './sendBack.js'
@@ -32,6 +33,7 @@ export const NOTIFICATION_KINDS = [
   'overdue',
   'closed',
   'unroutable',
+  'stand-in',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -48,6 +50,9 @@ const KIND_OF_EFFECT: Readonly<Record<string, NotificationKind>> = {
   [WITHDRAW_CANCEL_NOTIFICATION]: 'closed',
   [UNDO_NOTIFICATION]: 'closed',
   [UNROUTABLE_ALERT]: 'unroutable',
+  [STAND_IN_STARTED]: 'stand-in',
+  [ABSENCE_OVER]: 'stand-in',
+  [STAND_IN_GONE]: 'stand-in',
 }
 
 /** The kind of the message `effect` that an event of type `eventType` caused, or undefined for no message to a person. */
@@ -68,6 +73,8 @@ export type Notification = {
   readonly event: Event
   readonly instanceId: string
   readonly step?: string
+  /** The person whose task it is, when the reader stands in for them (AS-8). */
+  readonly standsFor?: ActorId
   readonly outcome?: string
   readonly result?: string
   /**
@@ -92,17 +99,20 @@ export function notificationsOf(
   context: NotificationContext
 ): readonly Notification[] {
   const { payload } = event
-  const instanceId =
+  const own =
     text(payload.instanceId) ??
     (typeof payload.eventId === 'number' ? context.instanceAt(payload.eventId) : undefined)
-  if (instanceId === undefined) return []
   const told: Notification[] = []
   for (const [index, entry] of outboxOfEvent(event).entries()) {
     const kind = kindOfMessage(entry.operation, event.type)
     const to = text(entry.payload.to)
-    if (kind === undefined || to === undefined) continue
+    // The start of an absence is about no request, and an alert in it names one.
+    const instanceId = own ?? text(entry.payload.instance)
+    if (kind === undefined || to === undefined || instanceId === undefined) continue
     // One event says one thing once, also when two targets name the same person.
-    if (told.some((one) => one.to === to && one.kind === kind)) continue
+    if (told.some((one) => one.to === to && one.kind === kind && one.instanceId === instanceId)) {
+      continue
+    }
     told.push({
       id: `${event.operationId}:${index}`,
       to,
@@ -112,6 +122,8 @@ export function notificationsOf(
       ...facts(event, entry.payload),
     })
   }
+  if (own === undefined) return told
+  const instanceId = own
   const starter = context.starterOf(instanceId)
   const answered = event.type === STEP_COMPLETED || event.type === STEP_DECIDED
   if (
@@ -154,8 +166,10 @@ function facts(event: Event, message: Readonly<Record<string, unknown>>) {
   const outcome = text(payload.outcome)
   const result = text(payload.result)
   const comment = text(message.comment) ?? text(message.reason) ?? text(payload.reason)
+  const standsFor = text(message.standsFor)
   return {
     ...(step === undefined ? {} : { step }),
+    ...(standsFor === undefined ? {} : { standsFor }),
     ...(outcome === undefined ? {} : { outcome }),
     ...(result === undefined ? {} : { result }),
     ...(comment === undefined ? {} : { comment }),
@@ -182,6 +196,11 @@ export function isRequired(kind: NotificationKind): boolean {
   return kind === 'unroutable'
 }
 
+/** The kinds that only an email tells, because they are about no request: the inbox shows the rest. */
+export function hasProductNotice(kind: NotificationKind): boolean {
+  return kind !== 'stand-in'
+}
+
 /** The event type of a person's settings (I14), and the name of this one. */
 export const SETTING_CHANGE_TYPE = configType('setting')
 const NOTIFICATION_SETTING = 'notifications'
@@ -201,7 +220,10 @@ export function changeNotificationChoices(
 /** What a person chose, over the default of both (I4). Only their own events count. */
 export function notificationChoices(settings: Log, person: ActorId): NotificationChoices {
   const chosen = Object.fromEntries(
-    NOTIFICATION_KINDS.map((kind) => [kind, { inApp: true, email: hasEmail(kind) }])
+    NOTIFICATION_KINDS.map((kind) => [
+      kind,
+      { inApp: hasProductNotice(kind), email: hasEmail(kind) },
+    ])
   ) as Record<NotificationKind, NotificationChoice>
   for (const event of settings) {
     const { setting, choices } = event.payload

@@ -32,8 +32,9 @@ import {
   randomState,
 } from 'openid-client'
 import type { Pool } from 'pg'
+import { ABSENCE_CHANGE_TYPE, type Absence, awayAt, coversFlow } from '../engine/absence.js'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
-import { activeAgent, coversFlow } from '../engine/agents.js'
+import { activeAgent } from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import {
   COMMENT_ADDED,
@@ -66,7 +67,7 @@ import {
   renameFlow,
   STARTER_DEFINITION,
 } from '../engine/flow.js'
-import { grantsOf, hasAdministrator } from '../engine/grants.js'
+import { flowOwner, grantsOf, hasAdministrator } from '../engine/grants.js'
 import { contentHash } from '../engine/instance.js'
 import {
   type InstanceView,
@@ -96,6 +97,7 @@ import type { TargetResolver } from '../engine/routing.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { STEP_SENT_BACK } from '../engine/sendBack.js'
 import { formSources, sourcedDefaults, withSources } from '../engine/sources.js'
+import { type StandInRight, withStanding } from '../engine/standing.js'
 import { mayRead } from '../engine/status.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from '../engine/submission.js'
 import { TEAM_CHANGE_TYPE, teamsOf } from '../engine/teams.js'
@@ -111,6 +113,7 @@ import {
 } from '../engine/timeline.js'
 import { EVENT_UNDONE } from '../engine/undo.js'
 import { rebindDraft } from '../engine/version.js'
+import { mountAbsences } from './absences.js'
 import { mountAccess } from './access.js'
 import { mountAdmin } from './admin.js'
 import { isAgentKey, mountAgentGate, mountAgents, principalOfKey, withAgents } from './agents.js'
@@ -150,6 +153,7 @@ import {
   grantsOfCaller,
   grantsOfFlow,
   groupMembersFromPrincipals,
+  type InboxRow,
   type InboxTab,
   isClearedSeedRecord,
   isRestrictedMail,
@@ -235,6 +239,7 @@ import { mountRequestNumbers, readNumbers, readRequests, requestId } from './req
 import { mountSearch } from './search.js'
 import { sessionExtras } from './session.js'
 import { isRead, readSources, runRead } from './sources.js'
+import { type AwayNote, awayNotes, groupsOfPeople, rightsNow, standInRows } from './standing.js'
 import { mountInterface } from './static.js'
 import { DeprovisionRefused, deprovisionPrincipal, directoryFor } from './sync.js'
 import { versionLine } from './version.js'
@@ -349,19 +354,19 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       if (instance === undefined) return 'missing'
       const published = publishedByHash(log, instance.definitionVersion)
       if (published === undefined) return 'missing'
-      const readable = mayRead(principal.id, instance, {
-        flow: instance.flow,
-        definition: published.definition,
-        log,
-        grants,
-      })
+      const { definition } = published
+      const standing = await rightsNow(pool, log, Date.now(), principal.id)
+      const own = withStanding(instance, instance.flow, definition, standing)
+      const readable = mayRead(principal.id, own, { flow: instance.flow, definition, log, grants })
       return readable ? 'ok' : 'refused'
     },
     receives: async (principal, event) => {
       const log = await readLog(pool)
       const grants = grantsFor(log, principal)
       const recorded = log.filter((entry) => entry.seq === event.seq)
-      return readableEvents(recorded, principal.id, log, grants).length > 0
+      const standing = await rightsNow(pool, log, Date.now(), principal.id)
+      const own = standsOn(log, standing)
+      return readableEvents(recorded, principal.id, log, grants, own).length > 0
     },
     concerns: async (event) => [
       ...(await readConcerned(pool, event)),
@@ -1096,8 +1101,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     )
     const directory = await directoryFor(config, log, [actor]).catch(() => ({}))
     const now = Date.now()
+    const owner = flowOwner(log, slug)
     const { reads, ...result } = dryRun({
       sources,
+      flow: slug,
+      awayAt: (at) => awayAt(log, at),
+      ...(owner === undefined ? {} : { owner }),
       isRead: (name) => isRead(connectors, name),
       definition,
       data,
@@ -1132,7 +1141,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         outcome: await runRead(pool, config, connectors, read),
       }))
     )
-    const named = [actor, ...result.assignees.flatMap((assignee) => assignee.members)]
+    const named = [
+      actor,
+      ...result.assignees.flatMap((assignee) => assignee.members),
+      ...(result.away ?? []).flatMap(({ person, standIn }) => [person, standIn]),
+    ]
     return c.json({
       flow: slug,
       version: String(versionValue),
@@ -1347,6 +1360,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const readable = readableLog(log, auth.principal.id, {
       grants: grantsFor(log, auth.principal),
       resolve,
+      standing: await rightsNow(pool, log, Date.now(), auth.principal.id),
       ...(instanceId === undefined ? {} : { instanceId }),
       ...(flow === undefined ? {} : { flow }),
     })
@@ -1480,10 +1494,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // The session identifies the actor. The optional `actor` query parameter is
     // the harness compatibility seam and is ignored here (#222).
     const resolver = await resolverForRequest(config, pool, log, published.definition, instance)
+    const now = Date.now()
+    const standing = await rightsNow(pool, log, now, auth.principal.id)
     const readAs = (definition: FlowDefinition, shown: ProjectedInstance) =>
       readInstance(
         auth.principal.id,
-        shown,
+        withStanding(shown, shown.flow, definition, standing),
         { flow: shown.flow, definition, log, grants: grantsFor(log, auth.principal) },
         resolver
       )
@@ -1512,9 +1528,9 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     return c.json({
       ...view,
       number: requests.get(instanceId)?.number ?? instanceId,
-      subject: requests.subjectFor(readerOf(auth.principal, log), instanceId),
+      subject: requests.subjectFor(readerOf(auth.principal, log, standing), instanceId),
       ...(view.closedAt === undefined ? {} : { undoUntil: view.closedAt + undoHours * HOUR_MS }),
-      names: await displayNames(pool, view),
+      ...(await namesOf(pool, view, instance, awayAt(log, now))),
     })
   })
 
@@ -1532,11 +1548,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
     const log = await readLogOf(pool, instanceId)
-    const instance = instanceOf(log, instanceId)
-    if (instance === undefined) {
+    const recorded = instanceOf(log, instanceId)
+    if (recorded === undefined) {
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
-    const published = publishedByHash(log, instance.definitionVersion)
+    const published = publishedByHash(log, recorded.definitionVersion)
     if (published === undefined) {
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
@@ -1548,12 +1564,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: `no step has the key ${requested}` }, 404)
     }
     const context = {
-      flow: instance.flow,
+      flow: recorded.flow,
       definition: published.definition,
       log,
       grants: grantsFor(log, auth.principal),
     }
-    const resolver = await resolverForRequest(config, pool, log, published.definition, instance)
+    const resolver = await resolverForRequest(config, pool, log, published.definition, recorded)
+    const standing = await rightsNow(pool, log, Date.now(), auth.principal.id)
+    const instance = withStanding(recorded, recorded.flow, published.definition, standing)
     const view =
       requested === undefined
         ? readInstance(auth.principal.id, instance, context, resolver)
@@ -1577,7 +1595,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const pdf = renderInstancePdf({
       form: requests.titleOf(instance.flow),
       number,
-      subject: requests.subjectFor(readerOf(auth.principal, log), instanceId),
+      subject: requests.subjectFor(readerOf(auth.principal, log, standing), instanceId),
       organization: config.organization,
       timeZone: config.timeZone,
       printedBy: auth.principal.displayName,
@@ -1602,7 +1620,13 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
           auth.principal.id,
           log,
           context.grants,
-          (recorded) => refreshLive(recorded, resolver, published.definition)
+          (one) =>
+            withStanding(
+              refreshLive(one, resolver, published.definition),
+              one.flow,
+              published.definition,
+              standing
+            )
         )
       ).map((entry) => withAgents(log, entry)),
       comments: readableOf(
@@ -1640,15 +1664,17 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
     const log = await readLog(pool)
-    const instance = instanceOf(log, instanceId)
-    if (instance === undefined) {
+    const recorded = instanceOf(log, instanceId)
+    if (recorded === undefined) {
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
-    const published = publishedByHash(log, instance.definitionVersion)
+    const published = publishedByHash(log, recorded.definitionVersion)
     if (published === undefined) {
       return c.json({ error: 'the log holds no such instance' }, 404)
     }
     const grants = grantsFor(log, auth.principal)
+    const standing = await rightsNow(pool, log, Date.now(), auth.principal.id)
+    const instance = withStanding(recorded, recorded.flow, published.definition, standing)
     if (
       !mayRead(auth.principal.id, instance, {
         flow: instance.flow,
@@ -1677,10 +1703,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     )
     const { labelsOf } = await readRequests(pool)
     return c.json(
-      timeline(readableEvents(events, auth.principal.id, log, grants)).map((entry) => ({
-        ...withAgents(log, entry),
-        ...labelsOf(instanceId, entry.step, entry.outcome),
-      }))
+      timeline(readableEvents(events, auth.principal.id, log, grants, standsOn(log, standing))).map(
+        (entry) => ({
+          ...withAgents(log, entry),
+          ...labelsOf(instanceId, entry.step, entry.outcome),
+        })
+      )
     )
   })
 
@@ -1708,11 +1736,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return { kind: 'answer', response: c.json({ error: 'the log holds no such instance' }, 404) }
     }
     const { definition } = published
-    const instance = refreshLive(
+    const live = refreshLive(
       recorded,
       await resolverForRequest(config, pool, log, definition, recorded),
       definition
     )
+    // Every stand-in, and not the caller alone: a comment can name each of them (AS-8, VT-8).
+    const standing = await rightsNow(pool, log, Date.now())
+    const instance = withStanding(live, live.flow, definition, standing)
     const grants = grantsFor(log, auth.principal)
     if (!mayRead(auth.principal.id, instance, { flow: instance.flow, definition, log, grants })) {
       return {
@@ -1928,15 +1959,16 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if ('error' in page) return c.json(page, 400)
     // What only the people who decide may read stays out for everybody else (VT-8, I8).
     const log = await readLog(pool)
-    const entries = timelineFor(readableEvents(log, auth.principal.id, log, grants), {
+    const own = standsOn(log, await rightsNow(pool, log, Date.now(), auth.principal.id))
+    const entries = timelineFor(readableEvents(log, auth.principal.id, log, grants, own), {
       ...(flow === undefined ? {} : { flow }),
       ...(type === undefined ? {} : { type }),
       reader: auth.principal.id,
       ...page,
     })
     // A flow owner reads no directory, so the feed names its people itself (ID-4).
-    const principals = (entry: Pick<TimelineEntry, 'actor' | 'person'>) =>
-      [entry.actor, entry.person].filter((id): id is string => id !== undefined)
+    const principals = (entry: Pick<TimelineEntry, 'actor' | 'person' | 'standsFor'>) =>
+      [entry.actor, entry.person, entry.standsFor].filter((id): id is string => id !== undefined)
     const names = await readDisplayNames(pool, [...new Set(entries.flatMap(principals))])
     const numbers = await readNumbers(
       pool,
@@ -1977,19 +2009,26 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: 'the inbox tab is my, available or started' }, 400)
     }
     const log = await readLog(pool)
-    const reader = readerOf(auth.principal, log)
+    const now = Date.now()
+    const standing = await rightsNow(pool, log, now, auth.principal.id)
+    const reader = readerOf(auth.principal, log, standing)
     const { grants } = reader
     const items: InboxItem[] = []
     const read = new Map<string, CountedInstance>()
     const cleared = await clearedSeedIds(pool, 'instance')
     const requests = await readRequests(pool)
-    for (const row of await readInboxRows(pool, tab, auth.principal.id)) {
-      if (cleared.has(row.instanceId)) continue
-      const instance = instanceOf(log, row.instanceId)
-      if (instance === undefined) continue
-      if (reader.agent && !coversFlow(reader.agent, instance.flow)) continue
-      const published = publishedByHash(log, instance.definitionVersion)
+    const rows: readonly (InboxRow & { readonly standsFor?: string })[] = [
+      ...(await readInboxRows(pool, tab, auth.principal.id)),
+      ...(await standInRows(pool, log, tab, auth.principal.id, now)),
+    ]
+    for (const row of rows) {
+      if (cleared.has(row.instanceId) || read.has(row.instanceId)) continue
+      const recorded = instanceOf(log, row.instanceId)
+      if (recorded === undefined) continue
+      if (reader.agent && !coversFlow(reader.agent, recorded.flow)) continue
+      const published = publishedByHash(log, recorded.definitionVersion)
       if (published === undefined) continue
+      const instance = withStanding(recorded, recorded.flow, published.definition, standing)
       if (
         !mayRead(auth.principal.id, instance, {
           flow: instance.flow,
@@ -2013,6 +2052,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         step: row.step,
         state: inboxState(row.taskState, row.instanceStatus),
         ...(row.holder === null ? {} : { holder: row.holder }),
+        ...(row.standsFor === undefined
+          ? {}
+          : {
+              standsFor: {
+                id: row.standsFor,
+                displayName: requests.nameOf(row.standsFor) ?? row.standsFor,
+              },
+            }),
         ...(row.dueAt === null ? {} : { dueAt: row.dueAt }),
         ...(row.required === null ? {} : { required: row.required }),
         ...(row.approvals === null ? {} : { approvals: row.approvals }),
@@ -2079,6 +2126,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountAdmin(app, door)
   mountFiles(app, door)
   mountInbox(app, door)
+  mountAbsences(app, door)
   mountReports(app, door)
   mountDelivery(app, door)
   mountAccess(app, door)
@@ -2188,7 +2236,8 @@ async function serveOperation(
     user: auth.principal.id,
     instanceId: read?.instanceId,
   })
-  const person = COMMENT_TYPES.has(String(body.type)) ? await personSource(pool, log) : undefined
+  const naming = COMMENT_TYPES.has(String(body.type)) || body.type === ABSENCE_CHANGE_TYPE
+  const person = naming ? await personSource(pool, log) : undefined
   const payload = isRecord(intent.payload) ? intent.payload : {}
   const undoes = body.type === EVENT_UNDONE ? Number(payload.eventId) : Number.NaN
   const sentMail = Number.isSafeInteger(undoes) ? await readSentMail(pool, undoes) : []
@@ -2215,6 +2264,9 @@ async function serveOperation(
     // is decided first and this one on what it leaves. Both land or neither (I2).
     const operations: Operation[] = []
     let decided = log
+    // The people whose rights a stand-in has, with their groups (AS-8, AC-1).
+    const away = awayAt(log, Date.now()).map((absence) => absence.person)
+    const groups = away.length === 0 ? new Map() : await groupsOfPeople(pool, away)
     for (const one of before === undefined ? [intent] : [before, intent]) {
       const resolved = resolveClientOperation(
         {
@@ -2225,6 +2277,9 @@ async function serveOperation(
           log: decided,
           principal: auth.principal,
           grants: grantsFor(decided, auth.principal),
+          grantsOf: (id) => grantsFor(log, { id, groups: groups.get(id) ?? [] }),
+          timeZone: config.timeZone,
+          absenceDays: config.absence.longestDays,
           resolver: (starter, data) =>
             resolverFor(starter, data, teamMembers, groupMembers, directory),
           now: () => Date.now(),
@@ -2242,7 +2297,8 @@ async function serveOperation(
       await appendOperations(
         pool,
         operations.map((operation) => ({ ...operation, receivedAt })),
-        basisOf(log, acted)
+        // An absence that ended, or a second one, takes away what this one decided on (AS-8).
+        { ...basisOf(log, acted), ...(away.length > 0 || naming ? { absences: headOf(log) } : {}) }
       )
     } catch (error) {
       if (error instanceof StaleBasis) continue
@@ -2428,26 +2484,61 @@ function routingStarters(
  * step (AS-7), the note authors, the closer and the actor of an undoable
  * action. A principal the cache does not hold is absent.
  */
-async function displayNames(pool: Pool, view: InstanceView): Promise<Record<string, string>> {
+async function namesOf(
+  pool: Pool,
+  view: InstanceView,
+  instance: ProjectedInstance,
+  away: readonly Absence[]
+): Promise<{
+  readonly names: Record<string, string>
+  readonly away?: Readonly<Record<string, AwayNote>>
+}> {
+  const waited = instance.assignees
+    .filter((assignee) => assignee.step === instance.currentStep)
+    .flatMap((assignee) => assignee.members)
   const named = new Set<string | undefined>([
     view.status.holder,
     view.closedBy,
     view.undoable?.actor,
+    view.standsFor,
+    view.ended?.by,
+    view.ended?.standsFor,
     ...view.notes.map((note) => note.actor),
     ...(view.signatures ?? []).map((signature) => signature.signer),
     ...view.tracker.flatMap((step) => [
       step.holder,
-      ...(step.decisions ?? []).map((decision) => decision.actor),
+      ...(step.decisions ?? []).flatMap(({ actor, standsFor }) => [actor, standsFor]),
       ...(step.pending ?? []),
     ]),
   ])
-  const known = await listPrincipals(pool)
-  return Object.fromEntries(
-    known
-      .filter((principal) => named.has(principal.id))
-      .map((principal) => [principal.id, principal.displayName])
+  const names = new Map((await listPrincipals(pool)).map((one) => [one.id, one.displayName]))
+  const notes = awayNotes(
+    away,
+    [view.status.holder, ...waited, ...view.tracker.flatMap((step) => step.pending ?? [])],
+    (absence) => coversFlow(absence, instance.flow),
+    (id) => names.get(id)
   )
+  return {
+    names: Object.fromEntries([...names].filter(([id]) => named.has(id))),
+    // Whom the open step waits for and who is away, with who stands in (AS-8).
+    ...(Object.keys(notes).length === 0 ? {} : { away: notes }),
+  }
 }
+
+/** The instance of an event with what a stand-in has on it (AS-8), for a read of many events. */
+function standsOn(
+  log: Log,
+  standing: readonly StandInRight[]
+): (instance: ProjectedInstance) => ProjectedInstance {
+  return (instance) => {
+    const definition = publishedByHash(log, instance.definitionVersion)?.definition
+    return definition === undefined
+      ? instance
+      : withStanding(instance, instance.flow, definition, standing)
+  }
+}
+
+const headOf = (log: Log): number => log.at(-1)?.seq ?? 0
 
 /** One inbox item as the API returns it (VT-1, VT-2, S14). */
 type InboxItem = {
@@ -2458,6 +2549,8 @@ type InboxItem = {
   readonly step: string
   readonly state: string
   readonly holder?: string
+  /** The person who is away and whose task it is (AS-8); absent for the reader's own. */
+  readonly standsFor?: { readonly id: string; readonly displayName: string }
   /** The deadline of the task, from its escalation timer (VT-1, VT-2, SE-4); absent when the step sets none. */
   readonly dueAt?: number
   /** How many approvals a group step needs and has (AS-7); absent on any other step. */
