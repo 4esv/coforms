@@ -365,9 +365,8 @@ function instanceText(view: Awaited<ReturnType<typeof currentInstance>>): string
     lines.push(`  you stand in for ${view.names?.[view.standsFor] ?? view.standsFor}`)
   }
   for (const [person, { until, standIn }] of Object.entries(view.away ?? {})) {
-    const last = new Date(until).toISOString().slice(0, 10)
     lines.push(
-      `  ${view.names?.[person] ?? person} is away until ${last}; ${standIn.displayName} stands in`
+      `  ${view.names?.[person] ?? person} is away until ${until}; ${standIn.displayName} stands in`
     )
   }
   for (const step of view.tracker) {

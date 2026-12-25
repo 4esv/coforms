@@ -68,3 +68,8 @@ export function readDay(text: string, now: number, zone: string): number | undef
   const at = Date.parse(`${text}T00:00:00Z`)
   return Number.isNaN(at) ? undefined : at / DAY_MS
 }
+
+/** The day that a time falls on in a zone, as `2027-02-01`. */
+export function dayName(at: number, zone: string): string {
+  return new Date(dayOf(at, zone) * DAY_MS).toISOString().slice(0, 10)
+}

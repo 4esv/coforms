@@ -1433,7 +1433,7 @@ export interface PersonRef {
  * Until when somebody is away, and who stands in for them (AS-8, ADR 0038).
  */
 export interface AwayNote {
-  readonly until: number
+  readonly until: string
   readonly standIn: PersonRef
 }
 

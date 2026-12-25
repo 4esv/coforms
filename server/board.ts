@@ -43,7 +43,7 @@ import { foldedHolds, holdsTerms, searchTerms } from '../engine/search.js'
 import { withStanding } from '../engine/standing.js'
 import { TEAM_CHANGE_TYPE } from '../engine/teams.js'
 import { type CountedInstance, commentCounts } from './comments.js'
-import { dayOf, isZone, readDay, startOfDay } from './days.js'
+import { dayName, dayOf, isZone, readDay, startOfDay } from './days.js'
 import {
   ABSENCE_TYPES,
   type BoardVersion,
@@ -66,6 +66,8 @@ import { rightsNow } from './standing.js'
 export type BoardReader = {
   readonly principal: Principal
   readonly now: number
+  /** The time zone of the installation, in which an absence has its days. */
+  readonly timeZone: string
   readonly lookup: (id: string) => Promise<{ readonly displayName: string } | undefined>
 }
 
@@ -299,7 +301,7 @@ export async function listSubmissions(
   const talked = await commentCounts(pool, reader.principal.id, read.grants, countedOf(read, shown))
   return {
     items: shown.map((row) => ({
-      ...submissionOf(row, read, names.of),
+      ...submissionOf(row, read, names.of, reader.timeZone),
       subject: requests.subjectFor(me, row.id),
       ...lens?.more(row),
       ...(query.fields.length === 0
@@ -653,7 +655,8 @@ async function asShown(
 function submissionOf(
   row: BoardRow,
   { versions, away }: Pick<Readable, 'versions' | 'away'>,
-  nameOf: (id: string) => string
+  nameOf: (id: string) => string,
+  timeZone: string
 ) {
   const { flow, definitionVersion, starter, holder, assignees, standsFor, ...rest } = row
   const version = versions.get(boardVersionKey(flow, definitionVersion))
@@ -663,7 +666,10 @@ function submissionOf(
     const absence = absenceOf(away, id, flow)
     return absence === undefined
       ? person(id)
-      : { ...person(id), away: { until: absence.until - 1, standIn: person(absence.standIn) } }
+      : {
+          ...person(id),
+          away: { until: dayName(absence.until - 1, timeZone), standIn: person(absence.standIn) },
+        }
   }
   return {
     ...rest,

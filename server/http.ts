@@ -1530,7 +1530,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       number: requests.get(instanceId)?.number ?? instanceId,
       subject: requests.subjectFor(readerOf(auth.principal, log, standing), instanceId),
       ...(view.closedAt === undefined ? {} : { undoUntil: view.closedAt + undoHours * HOUR_MS }),
-      ...(await namesOf(pool, view, instance, awayAt(log, now))),
+      ...(await namesOf(pool, view, instance, awayAt(log, now), config.timeZone)),
     })
   })
 
@@ -2488,7 +2488,8 @@ async function namesOf(
   pool: Pool,
   view: InstanceView,
   instance: ProjectedInstance,
-  away: readonly Absence[]
+  away: readonly Absence[],
+  timeZone: string
 ): Promise<{
   readonly names: Record<string, string>
   readonly away?: Readonly<Record<string, AwayNote>>
@@ -2516,7 +2517,8 @@ async function namesOf(
     away,
     [view.status.holder, ...waited, ...view.tracker.flatMap((step) => step.pending ?? [])],
     (absence) => coversFlow(absence, instance.flow),
-    (id) => names.get(id)
+    (id) => names.get(id),
+    timeZone
   )
   return {
     names: Object.fromEntries([...names].filter(([id]) => named.has(id))),
@@ -2836,6 +2838,7 @@ function boardReader(config: Config, auth: Pick<Auth, 'principal'>): BoardReader
   return {
     principal: auth.principal,
     now: Date.now(),
+    timeZone: config.timeZone,
     lookup: (id) => directoryUser(config, id),
   }
 }

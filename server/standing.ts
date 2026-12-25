@@ -8,6 +8,7 @@ import { publishedByHash } from '../engine/flow.js'
 import { instanceOf } from '../engine/instances.js'
 import type { Log } from '../engine/operation.js'
 import { actsFor, type StandInRight, withStanding } from '../engine/standing.js'
+import { dayName } from './days.js'
 import { type InboxRow, type InboxTab, readInboxRows } from './db.js'
 import { grantsFor, standInRights } from './intents.js'
 
@@ -47,8 +48,8 @@ export async function groupsOfPeople(
 
 /** Who is away and who stands in, for the people that a read names (AS-8). It holds no note. */
 export type AwayNote = {
-  /** The last instant of the period. */
-  readonly until: number
+  /** The last day of the period, as `2026-07-14`, in the time zone of the installation. */
+  readonly until: string
   readonly standIn: { readonly id: string; readonly displayName: string }
 }
 
@@ -57,7 +58,8 @@ export function awayNotes(
   away: readonly Absence[],
   people: Iterable<string | undefined>,
   covers: (absence: Absence) => boolean,
-  nameOf: (id: string) => string | undefined
+  nameOf: (id: string) => string | undefined,
+  timeZone: string
 ): Readonly<Record<string, AwayNote>> {
   const named = new Set(people)
   return Object.fromEntries(
@@ -65,7 +67,10 @@ export function awayNotes(
       .filter((absence) => named.has(absence.person) && covers(absence))
       .map(({ person, standIn, until }) => [
         person,
-        { until: until - 1, standIn: { id: standIn, displayName: nameOf(standIn) ?? standIn } },
+        {
+          until: dayName(until - 1, timeZone),
+          standIn: { id: standIn, displayName: nameOf(standIn) ?? standIn },
+        },
       ])
   )
 }

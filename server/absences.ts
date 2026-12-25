@@ -16,7 +16,7 @@ import { deprovisionedOf } from '../engine/membership.js'
 import type { Log } from '../engine/operation.js'
 import { holdsTerms, searchRank, searchTerms } from '../engine/search.js'
 import type { Config } from './config.js'
-import { dayOf } from './days.js'
+import { dayName } from './days.js'
 import { listPrincipals, type Principal, readDisplayNames, readLog } from './db.js'
 import type { Door } from './door.js'
 import { newOperationId } from './ids.js'
@@ -166,13 +166,6 @@ function refusedOn(
 /** What a form for an absence needs to know: the zone of its days, and how long one may be. */
 function periodOf(config: Config) {
   return { timeZone: config.timeZone, longestDays: config.absence.longestDays }
-}
-
-const DAY_MS = 24 * 3_600_000
-
-/** A day of the installation as `2026-07-14`. */
-export function dayName(at: number, zone: string): string {
-  return new Date(dayOf(at, zone) * DAY_MS).toISOString().slice(0, 10)
 }
 
 /** The absences as a client reads them, the newest period first. */

@@ -8176,8 +8176,8 @@ components:
       required: [until, standIn]
       properties:
         until:
-          type: integer
-          description: The last instant of the period, in milliseconds since the epoch.
+          type: string
+          description: The last day of the period, as `2026-07-14`, in the time zone of the installation.
         standIn:
           $ref: '#/components/schemas/PersonRef'
     Absence:

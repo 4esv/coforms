@@ -31,7 +31,7 @@ type View = {
   readonly status: { readonly currentStep?: string; readonly holder?: string }
   readonly allowedOutcomes: readonly string[]
   readonly standsFor?: string
-  readonly away?: Record<string, { readonly until: number; readonly standIn: Person }>
+  readonly away?: Record<string, { readonly until: string; readonly standIn: Person }>
 }
 type Entry = { readonly type: string; readonly actor?: string; readonly standsFor?: string }
 
@@ -170,7 +170,10 @@ test('S21 AS-8 I8 a stand-in has the tasks of the person for the period, and not
   // Everybody who reads the request sees who is away and who stands in, and no note.
   const read = await monica.read(`/instances/${id}`)
   const seen = await read.text()
-  expect(JSON.parse(seen).away[diane.id].standIn.displayName).toBe('Priya Natarajan')
+  expect(JSON.parse(seen).away[diane.id]).toEqual({
+    until: day(6),
+    standIn: { id: priya.id, displayName: 'Priya Natarajan' },
+  })
   expect(seen).not.toContain('about the lab')
   // Nothing else of Diane's: no list of hers, no grant.
   await priya.get(`/instances?holder=${diane.id}`)
