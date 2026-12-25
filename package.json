@@ -25,6 +25,8 @@
     "@astryxdesign/core": "0.7.34",
     "@astryxdesign/theme-neutral": "0.7.34",
     "@biomejs/biome": "2.5.15",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@seriousme/openapi-schema-validator": "2.11.0",
     "@stylexjs/stylex": "0.19.2",
     "@types/node": "26.6.4",
