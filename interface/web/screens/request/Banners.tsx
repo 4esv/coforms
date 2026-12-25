@@ -5,6 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import type { ReactNode } from 'react'
 import type { InstanceView, TimelineEntry } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
+import { forWhom } from '../../lib/away.js'
 import { list } from '../../lib/conditions.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { usePeople, useSession } from '../../lib/session.js'
@@ -37,6 +38,8 @@ export function Banners(props: {
   const now = useNow()
   const phone = usePhone()
   const who = (id: string): string => (id === me.id ? 'you' : nameOf(id, view.names))
+  const inPlace = (id: string | undefined): string =>
+    forWhom(id === undefined ? undefined : who(id))
   const banners: ReactNode[] = []
   const { ended, status } = view
   const step = view.tracker.find((entry) => entry.key === status.currentStep)
@@ -47,7 +50,7 @@ export function Banners(props: {
         key="ended"
         container="section"
         status={ended.result === 'rejected' ? 'error' : 'info'}
-        title={`${words}${ended.by === undefined ? '' : ` by ${who(ended.by)}`}, ${exactTime(ended.at)}`}
+        title={`${words}${ended.by === undefined ? '' : ` by ${who(ended.by)}${inPlace(ended.standsFor)}`}, ${exactTime(ended.at)}`}
         {...(ended.comment === undefined ? {} : { description: ended.comment })}
         {...(props.again === undefined || ended.result !== 'rejected'
           ? {}
@@ -135,7 +138,7 @@ export function Banners(props: {
         title={
           returned?.actor === undefined
             ? 'Returned for changes'
-            : `${sentenceStart(who(returned.actor))} returned this for changes, ${exactTime(returned.at)}`
+            : `${sentenceStart(who(returned.actor))} returned this for changes${inPlace(returned.standsFor)}, ${exactTime(returned.at)}`
         }
         description={step.comment}
       />
@@ -149,7 +152,7 @@ export function Banners(props: {
         key={`conditions ${key}`}
         container="section"
         status="info"
-        title={`${act.actor === undefined ? 'Approved' : `${sentenceStart(who(act.actor))} approved this`} with conditions`}
+        title={`${act.actor === undefined ? 'Approved' : `${sentenceStart(who(act.actor))} approved this`}${inPlace(act.standsFor)} with conditions`}
         description={act.comment}
         data-conditions={key}
       />

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import type { Control, JsonValue } from '../../../app/form.js'
 import type { RequestRow, ViewKey } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
+import { awayWords, forPerson } from '../../lib/away.js'
 import { useSession } from '../../lib/session.js'
 import { commentWords, duration, exactTime, humanize, statusOf } from '../../lib/words.js'
 import { answerWords } from '../../ui/answers.js'
@@ -32,14 +33,36 @@ export const stepOf = (row: RequestRow): string | undefined =>
 /** Whether the open step waits for a person: they hold it, or they are one of those who may take it. */
 export const waitsFor = (row: RequestRow, person: string): boolean =>
   isOpen(row) &&
-  (row.holder === undefined
-    ? row.assignees.some((assignee) => assignee.id === person)
-    : row.holder.id === person)
+  // The server says so of a task that the reader has in the place of somebody who is away (AS-8).
+  (row.standsFor !== undefined ||
+    (row.holder === undefined
+      ? row.assignees.some((assignee) => assignee.id === person)
+      : row.holder.id === person))
 
 /** Who has the open step: the holder, the people who may take it, or nobody. The reader comes first. */
 export function Assignees({ row }: { readonly row: RequestRow }): ReactNode {
   const { me } = useSession()
+  const now = useNow()
   if (!isOpen(row)) return <None label="Nobody: the request is closed" />
+  if (row.standsFor !== undefined) {
+    const words = `You${forPerson(row.standsFor)}`
+    return (
+      <span className={css.several} title={words} data-stands-for="">
+        <span className="truncate">{words}</span>
+      </span>
+    )
+  }
+  const [one] = row.holder === undefined ? row.assignees : [row.holder]
+  if (one?.away !== undefined && (row.holder !== undefined || row.assigneeCount === 1)) {
+    return (
+      <span className={css.several} title={`${one.displayName}: ${awayWords(one.away, now)}`}>
+        <span className="truncate">{one.id === me.id ? 'You' : one.displayName}</span>
+        <span className={css.quiet} data-away="">
+          away
+        </span>
+      </span>
+    )
+  }
   if (row.holder !== undefined) {
     const name = row.holder.id === me.id ? 'You' : row.holder.displayName
     return (

@@ -8,10 +8,11 @@ import { groupOf } from '../../../app/format.js'
 import type { InstanceView, TimelineEntry, TrackerStep } from '../../../client/client.js'
 import type { PublishedForm } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
+import { forWhom } from '../../lib/away.js'
 import { notNeeded } from '../../lib/conditions.js'
 import { usePeople } from '../../lib/session.js'
 import { count, humanize, outcomePast, preparedWords, refuses, returns } from '../../lib/words.js'
-import { Due, Person, When } from '../../ui/status.js'
+import { Away, Due, Person, When } from '../../ui/status.js'
 import { actsOf } from './acts.js'
 import { stepName } from './names.js'
 import css from './request.module.css'
@@ -104,10 +105,23 @@ export function Approvals(props: {
     </ol>
   )
 
+  /** "for Ruth Okafor", behind the person who acted in her place. */
+  function InPlace({ of }: { readonly of: string | undefined }): ReactNode {
+    return of === undefined ? null : (
+      <span className={css.quiet}>{forWhom(nameOf(of, view.names)).trim()}</span>
+    )
+  }
+
   function stepRow(tracked: TrackerStep): ReactNode {
     const act = tracked.state === 'completed' ? acts.get(tracked.key) : undefined
     const outcomeOf = tracked.outcome ?? act?.outcome
-    const holder = groupOf(tracked) === undefined ? (tracked.holder ?? act?.actor) : undefined
+    // Who acted stands before the person that they acted for (AS-8).
+    const holder =
+      groupOf(tracked) !== undefined
+        ? undefined
+        : act?.standsFor !== undefined
+          ? act.actor
+          : (tracked.holder ?? act?.actor)
     const step: TrackerStep = {
       ...tracked,
       ...(outcomeOf === undefined ? {} : { outcome: outcomeOf }),
@@ -160,7 +174,11 @@ export function Approvals(props: {
           {look === 'later' || look === 'skipped' ? null : (
             <div className={css.stepFacts}>
               {step.holder === undefined ? null : (
-                <Person id={step.holder} name={nameOf(step.holder, view.names)} />
+                <span className={css.withAway}>
+                  <Person id={step.holder} name={nameOf(step.holder, view.names)} />
+                  <InPlace of={act?.standsFor} />
+                  {look === 'current' ? <Away note={view.away?.[step.holder]} /> : null}
+                </span>
               )}
               {look === 'current' ? (
                 step.dueAt === undefined ? null : (
@@ -179,7 +197,10 @@ export function Approvals(props: {
             <div className={css.waiting}>
               {waits.length === 1 ? null : <span className={css.quiet}>One of these people:</span>}
               {waits.slice(0, most).map((person) => (
-                <Person key={person.id} id={person.id} name={person.displayName} />
+                <span key={person.id} className={css.withAway}>
+                  <Person id={person.id} name={person.displayName} />
+                  <Away note={person.away} />
+                </span>
               ))}
               {(row?.assigneeCount ?? 0) > most ? (
                 <span className={css.quiet}>{`${(row?.assigneeCount ?? 0) - most} more`}</span>
@@ -190,7 +211,10 @@ export function Approvals(props: {
             <ul className={css.deciders}>
               {group.decisions.map((decision) => (
                 <li key={decision.actor}>
-                  <Person id={decision.actor} name={nameOf(decision.actor, view.names)} />
+                  <span className={css.withAway}>
+                    <Person id={decision.actor} name={nameOf(decision.actor, view.names)} />
+                    <InPlace of={decision.standsFor} />
+                  </span>
                   <span className={css.verdictAt}>
                     <span
                       className={css.verdict}
@@ -213,7 +237,10 @@ export function Approvals(props: {
                 ? null
                 : group.pending.map((id) => (
                     <li key={id}>
-                      <Person id={id} name={nameOf(id, view.names)} />
+                      <span className={css.withAway}>
+                        <Person id={id} name={nameOf(id, view.names)} />
+                        <Away note={view.away?.[id]} />
+                      </span>
                       <span className={css.quiet}>Waiting</span>
                     </li>
                   ))}

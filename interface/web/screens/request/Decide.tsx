@@ -13,6 +13,7 @@ import { type ReactNode, useState } from 'react'
 import { groupOf } from '../../../app/format.js'
 import type { InstanceView, TimelineEntry } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
+import { forWhom, isMine } from '../../lib/away.js'
 import type { Problem } from '../../lib/errors.js'
 import { useOnline } from '../../lib/live.js'
 import { usePeople, useSession } from '../../lib/session.js'
@@ -119,7 +120,7 @@ export function Decide(props: {
 
   if (decision.leftover !== '' && !acting) {
     const holder = view.status.holder
-    const left = holder !== undefined && holder !== me.id
+    const left = holder !== undefined && !isMine(view, holder, me.id)
     return (
       <DecisionBar
         note={
@@ -235,6 +236,11 @@ export function Decide(props: {
               >
                 {step}
               </strong>
+            )}
+            {view.standsFor === undefined ? null : (
+              <span className="truncate" data-stands-for="">
+                {`You decide${forWhom(nameOf(view.standsFor, view.names))}`}
+              </span>
             )}
             {wanted.length > 0 ? (
               <button

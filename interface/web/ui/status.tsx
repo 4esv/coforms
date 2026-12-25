@@ -7,6 +7,8 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { type ComponentProps, type ReactNode, useSyncExternalStore } from 'react'
 import { givenName } from '../../app/format.js'
+import type { AwayNote } from '../../client/client.js'
+import { awayWords } from '../lib/away.js'
 import { useSession } from '../lib/session.js'
 import { currentTime } from '../lib/sources.js'
 import { dueWords, exactTime, type StatusWords, shortDate, type Tone } from '../lib/words.js'
@@ -93,6 +95,17 @@ export function Person(props: {
       <span className="truncate" data-strong={props.strong === true ? '' : undefined}>
         {name}
       </span>
+    </span>
+  )
+}
+
+/** Until when the person before it is away, and who stands in (AS-8). Nothing for everybody else. */
+export function Away({ note }: { readonly note: AwayNote | undefined }): ReactNode {
+  const now = useNow()
+  if (note === undefined) return null
+  return (
+    <span className={css.away} data-away="">
+      {awayWords(note, now)}
     </span>
   )
 }

@@ -166,6 +166,7 @@ function AuditRow(props: {
         ? text(payload.to) && stepName(view, String(payload.to))
         : (people('holder') ?? people('to')),
     ],
+    ['In the place of', people('standsFor')],
     ['Next step', text(payload.currentStep) && stepName(view, String(payload.currentStep))],
     ['Comment', words],
     [
@@ -179,8 +180,10 @@ function AuditRow(props: {
     ['Event', event.type],
     ['Reference', event.operationId],
   ]
-  const label = eventWords({ type: event.type, step, outcome }, view.tracker[0]?.key, (key) =>
-    stepName(view, key)
+  const label = eventWords(
+    { type: event.type, step, outcome, forWhom: people('standsFor') },
+    view.tracker[0]?.key,
+    (key) => stepName(view, key)
   )
   return (
     <li

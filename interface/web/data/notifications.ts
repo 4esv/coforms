@@ -38,6 +38,10 @@ export function notificationWords(note: Notification): string {
   const who = note.actor === undefined ? undefined : throughActs(note.actor.displayName, note.agent)
   switch (note.kind) {
     case 'assigned':
+      // Work of a person who is away, whom the reader stands in for (AS-8).
+      if (note.standsFor !== undefined) {
+        return `Assigned to you in the place of ${note.standsFor.displayName}${about}`
+      }
       return `Assigned to you${forStep}${note.agent === undefined || who === undefined ? '' : ` by ${through(note.actor?.displayName ?? '', note.agent)}`}`
     case 'reassigned':
       return `${who === undefined ? 'Reassigned' : `${who} reassigned it`}${about}`

@@ -71,6 +71,7 @@ const MAIL: Readonly<Record<string, string>> = {
   'send-withdrawn-cancelled': 'Withdrawn or cancelled',
   'send-undone': 'Undone',
   'send-mention': 'Mentioned in a comment',
+  'send-stand-in-started': 'Standing in begins',
 }
 const mailWords = (view: InstanceView, row: MailRow): string => {
   const about = MAIL[row.effect] ?? humanize(row.effect.replace(/^send-/, ''))
@@ -109,6 +110,21 @@ export function Activity(props: {
   const who = (person: string | undefined): string =>
     person === undefined ? 'CoForms' : person === me.id ? 'You' : nameOf(person, names)
   const first = view.tracker[0]?.key
+  /** "approved this for Ruth Okafor (Manager approval)". */
+  const said = (entry: TimelineEntry): string =>
+    wordsOf(
+      {
+        ...entry,
+        forWhom:
+          entry.standsFor === undefined
+            ? undefined
+            : entry.standsFor === me.id
+              ? 'you'
+              : nameOf(entry.standsFor, names),
+      },
+      first,
+      (key) => stepName(view, key)
+    )
   const undoable =
     view.undoable !== undefined && view.undoable.until > now ? view.undoable.seq : undefined
   const head = (
@@ -168,7 +184,7 @@ export function Activity(props: {
         who: timer ? 'Reminder' : throughActs(who(entry.actor), entry.agent),
         what: timer
           ? `sent${entry.step === undefined ? '' : ` for ${stepName(view, entry.step)}`}`
-          : wordsOf(entry, first, (key) => stepName(view, key)),
+          : said(entry),
         tone: toneOf(entry),
         ...(entry.agent === undefined ? {} : { icon: AgentIcon }),
         quote: entry.comment ?? entry.reason,
@@ -235,7 +251,7 @@ export function Activity(props: {
         description={
           undoing === undefined
             ? undefined
-            : `${who(undoing.actor)} ${wordsOf(undoing, first, (key) => stepName(view, key))}. The request goes back to that step, and the history keeps both.`
+            : `${who(undoing.actor)} ${said(undoing)}. The request goes back to that step, and the history keeps both.`
         }
         onClose={() => setUndoing(undefined)}
         action={{

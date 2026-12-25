@@ -8,6 +8,7 @@ import { groupOf } from '../../../app/format.js'
 import { needsComment } from '../../../app/submission/outcomes.js'
 import type { InstanceView, PreparedDecision } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
+import { isMine } from '../../lib/away.js'
 import type { Problem } from '../../lib/errors.js'
 import { type Act, INTENT, type Intent } from '../../lib/intents.js'
 import { useSession } from '../../lib/session.js'
@@ -80,7 +81,8 @@ export function useDecision(
   const step = view.status.currentStep ?? ''
   const tracker = view.tracker.find((entry) => entry.key === step)
   const group = groupOf(tracker)
-  const holds = view.status.holder === me.id
+  // A task of a person who is away is the reader's while they stand in (AS-8).
+  const holds = isMine(view, view.status.holder, me.id)
   const free = view.status.holder === undefined && group === undefined && step !== ''
   // The list names the people who may take the step; where it names everybody
   // and the reader is not among them, an offer would only be refused.
@@ -88,7 +90,7 @@ export function useDecision(
   // just opened again, nothing is offered.
   const known = row !== undefined && row.assigneeCount > 0
   const complete = known && row.assignees.length >= row.assigneeCount
-  const named = row?.assignees.some((person) => person.id === me.id) === true
+  const named = row?.assignees.some((person) => isMine(view, person.id, me.id)) === true
   const draft = view.status.state === 'draft'
   const direct = free && named && view.allowedOutcomes.length > 0
   const acts = !draft && step !== '' && (view.canDecide || holds || direct)

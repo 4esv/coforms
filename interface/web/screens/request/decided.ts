@@ -4,6 +4,7 @@
 
 import { groupOf } from '../../../app/format.js'
 import { type InstanceView, listInstances, type TimelineEntry } from '../../../client/client.js'
+import { forWhom } from '../../lib/away.js'
 import { list } from '../../lib/conditions.js'
 import type { Problem } from '../../lib/errors.js'
 import { dueInSentence, outcomePast, returns } from '../../lib/words.js'
@@ -37,8 +38,12 @@ export function didThis(past: string): string {
 }
 
 /** What the reader decided. */
-export const titleOf = (before: InstanceView, outcome: string): string =>
-  `You ${didThis(pastOf(before, outcome))}`
+export const titleOf = (
+  before: InstanceView,
+  outcome: string,
+  nameOf: (id: string) => string
+): string =>
+  `You ${didThis(pastOf(before, outcome))}${forWhom(before.standsFor === undefined ? undefined : nameOf(before.standsFor))}`
 export const shortOf = (before: InstanceView, outcome: string): string => pastOf(before, outcome)
 
 /** Who can act on the open step now, when the list says so. */
@@ -145,13 +150,15 @@ export function overtakenWords(props: {
   const mine = props.tried
     ? 'Your decision came after that, so it was not needed and does not count.'
     : 'Your decision is not needed any more.'
+  const inPlace = (person: string | undefined): string =>
+    forWhom(person === undefined ? undefined : person === me ? 'you' : nameOf(person))
   const group = groupOf(view.tracker.find((entry) => entry.key === step))
   if (group !== undefined && group.decisions.length > 0) {
     if (group.decisions.some((one) => one.actor === me)) return undefined
     const said = new Map<string, string[]>()
     for (const one of group.decisions) {
       const did = didThis(pastOf(view, one.outcome))
-      said.set(did, [...(said.get(did) ?? []), nameOf(one.actor)])
+      said.set(did, [...(said.get(did) ?? []), `${nameOf(one.actor)}${inPlace(one.standsFor)}`])
     }
     return { who: `${[...said].map(([did, names]) => `${list(names)} ${did}`).join(', ')}.`, mine }
   }
@@ -163,5 +170,5 @@ export function overtakenWords(props: {
   const did = returns(outcome)
     ? 'returned this for changes'
     : didThis(outcomePast(outcome, last.outcomeLabel))
-  return { who: `${nameOf(last.actor)} ${did}.`, mine }
+  return { who: `${nameOf(last.actor)} ${did}${inPlace(last.standsFor)}.`, mine }
 }

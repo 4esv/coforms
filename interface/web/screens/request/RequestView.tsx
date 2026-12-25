@@ -29,6 +29,7 @@ import {
 } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
+import { awayWords, forWhom } from '../../lib/away.js'
 import type { Problem } from '../../lib/errors.js'
 import { type Act, changedRequest, INTENT } from '../../lib/intents.js'
 import { useLive } from '../../lib/live.js'
@@ -47,7 +48,7 @@ import { EmptyState, ErrorState, facts, PageHeader, TextSkeleton } from '../../u
 import { Due, Person, StatusBadge, useNow, When } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { Activity } from './Activity.js'
-import { actsOf, turnOf, turnWords } from './acts.js'
+import { actsOf, isTurnOf, turnOf, turnWords } from './acts.js'
 import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
@@ -271,7 +272,7 @@ function Loaded(
       number,
       subject,
       outcome,
-      title: titleOf(view, outcome),
+      title: titleOf(view, outcome, who),
       past: shortOf(view, outcome),
       detail:
         after === undefined
@@ -302,7 +303,7 @@ function Loaded(
     setDone(undefined)
     const after = await readInstance(view.instanceId).catch(() => undefined)
     if (after === undefined) return
-    const back = turnOf(after, undefined).ids.includes(me.id)
+    const back = isTurnOf(after, turnOf(after, undefined).ids, me.id)
     tellNews({
       about: view.instanceId,
       version: after.version,
@@ -396,7 +397,7 @@ function Loaded(
   )
   const state = statusOfView(view)
   // In the inbox the line below says "Assigned to you", so "Waiting" adds nothing.
-  const said = !page && state.key === 'waiting' && turnOf(view, row).ids.includes(me.id)
+  const said = !page && state.key === 'waiting' && isTurnOf(view, turnOf(view, row).ids, me.id)
   const undoable =
     view.undoable !== undefined && view.undoable.actor === me.id && view.undoable.until > now
 
@@ -624,11 +625,12 @@ function Turn(props: {
 }): ReactNode {
   const { view, row } = props
   const { me } = useSession()
+  const { nameOf } = usePeople()
   const now = useNow()
   const key = view.status.currentStep
   if (key === undefined || view.status.state === 'draft') return null
   const turn = turnOf(view, row)
-  if (!turn.ids.includes(me.id)) return null
+  if (!isTurnOf(view, turn.ids, me.id)) return null
   const step = view.tracker.find((entry) => entry.key === key)
   const group = groupOf(step)
   const others = turn.ids.length - 1 + turn.more
@@ -641,7 +643,9 @@ function Turn(props: {
   return (
     <p className={css.turn} data-turn="you" data-late={late ? '' : undefined}>
       <span>
-        <strong>{`${who}: ${stepName(view, key)}`}</strong>
+        <strong>
+          {`${who}${forWhom(view.standsFor === undefined ? undefined : nameOf(view.standsFor, view.names))}: ${stepName(view, key)}`}
+        </strong>
         {group === undefined ? null : `, ${group.approvals} of ${group.required} approved`}
         {step?.dueAt === undefined ? null : `, ${dueInSentence(step.dueAt, now)}`}
       </span>
@@ -661,13 +665,17 @@ function Facts(props: {
 }): ReactNode {
   const { view, row, phone, worth } = props
   const { nameOf } = usePeople()
+  const now = useNow()
   const step = view.status.currentStep
   const formTitle = row === undefined ? '' : (row.flowTitle ?? humanize(row.flowSlug))
   const open = step !== undefined && view.status.state !== 'draft'
   const tracker = view.tracker.find((entry) => entry.key === step)
   const { me } = useSession()
   const turn = turnOf(view, row)
-  const mine = turn.ids.includes(me.id)
+  const mine = isTurnOf(view, turn.ids, me.id)
+  // Whom it waits for alone, and who has it while they are away (AS-8).
+  const [only] = turn.ids
+  const away = turn.ids.length === 1 && only !== undefined ? view.away?.[only] : undefined
   const said = mine && props.said
   return (
     <p className={facts} data-status-line="">
@@ -697,7 +705,7 @@ function Facts(props: {
       ) : null}
       {!open || said || turn.ids.length === 0 ? null : (
         <span data-turn={mine ? 'you' : undefined} className={mine ? css.yourTurn : undefined}>
-          {`Assigned to ${turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}`}
+          {`Assigned to ${turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}${view.standsFor === undefined && away !== undefined ? `, ${awayWords(away, now)}` : ''}`}
         </span>
       )}
       {open && !said && tracker?.dueAt !== undefined ? (

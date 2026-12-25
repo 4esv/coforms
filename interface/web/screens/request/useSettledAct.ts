@@ -12,6 +12,7 @@ import {
   type TimelineEntry,
 } from '../../../client/client.js'
 import type { RequestReads } from '../../data/request.js'
+import { isMine } from '../../lib/away.js'
 import { Problem } from '../../lib/errors.js'
 import { type Act, INTENT, type Intent, useIntent } from '../../lib/intents.js'
 import { useSession } from '../../lib/session.js'
@@ -48,7 +49,7 @@ function renewed(
   const [last] = intents.slice(-1)
   if (last === undefined) return undefined
   const at = (version: number): Intent => ({ ...last, payload: { ...last.payload, version } })
-  if (now.canDecide || now.status.holder === me) return [at(now.version)]
+  if (now.canDecide || isMine(now, now.status.holder, me)) return [at(now.version)]
   if (now.status.holder !== undefined || last.type === INTENT.decided) return undefined
   const claim = { type: INTENT.claimed, payload: { expectedVersion: now.version } }
   return [claim, at(now.version + 1)]
@@ -114,7 +115,7 @@ export function useSettledAct(
     }
     await reload()
     const { holder } = now.status
-    if (holder !== undefined && holder !== me.id) {
+    if (holder !== undefined && !isMine(now, holder, me.id)) {
       return new Problem('conflict', `${nameOf(holder)} claimed this request a moment ago.`)
     }
     return /stale|expected version/i.test(refused.message)

@@ -213,6 +213,12 @@
   color: var(--color-text-secondary);
 }
 
+/* For whom the reader has the request, while that person is away. */
+.inPlace {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
 .waiting {
   padding: var(--spacing-6);
 }

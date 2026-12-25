@@ -294,6 +294,8 @@ export function describeTarget(
 /** One decision on a group step (AS-7). */
 export interface Decided {
   readonly actor: string
+  /** For whom it is, when somebody stood in for them (AS-8). */
+  readonly standsFor?: string
   readonly outcome: string
   readonly comment?: string
   readonly at?: number

@@ -3,6 +3,7 @@
 import { groupOf } from '../../../app/format.js'
 import type { InstanceView, TimelineEntry } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
+import { isMine } from '../../lib/away.js'
 
 const ENDS = new Set(['instance.submitted@1', 'step.completed@1', 'step.decided@1'])
 
@@ -39,6 +40,13 @@ export function turnOf(
   const ids = (row?.assignees ?? []).map((one) => one.id)
   return { ids, names, more: Math.max(0, (row?.assigneeCount ?? ids.length) - ids.length) }
 }
+
+/** Whether it is the reader's turn: in their own place, or in that of a person who is away (AS-8). */
+export const isTurnOf = (
+  view: Pick<InstanceView, 'standsFor'>,
+  ids: readonly string[],
+  me: string
+): boolean => ids.some((id) => isMine(view, id, me))
 
 /** "you", "Ann Lee and you", "Ann Lee, Bo Marsh +2": the reader first, because that decides. */
 export function turnWords(

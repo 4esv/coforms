@@ -8,6 +8,7 @@ import { type ReactNode, useEffect } from 'react'
 import type { InstanceComment, InstanceView, TimelineEntry } from '../../../client/client.js'
 import type { Answer } from '../../data/request.js'
 import { to } from '../../lib/addresses.js'
+import { forWhom } from '../../lib/away.js'
 import type { Act } from '../../lib/intents.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { count, exactTime, statusOfView } from '../../lib/words.js'
@@ -101,6 +102,8 @@ export function FormAnswers(props: {
       </span>
     )
   }
+  const inPlaceOf = (act: TimelineEntry): string =>
+    forWhom(act.standsFor === undefined ? undefined : nameOf(act.standsFor, view.names))
   const currencies = new Set(answers.map((answer) => answer.currency).filter(Boolean))
   const only = currencies.size === 1 ? [...currencies][0] : undefined
   const entries = (list: readonly Answer[], title?: string) =>
@@ -180,8 +183,8 @@ export function FormAnswers(props: {
                     act.actor === undefined
                       ? ''
                       : act.actor === me.id
-                        ? 'You'
-                        : nameOf(act.actor, view.names),
+                        ? `You${inPlaceOf(act)}`
+                        : `${nameOf(act.actor, view.names)}${inPlaceOf(act)}`,
                     exactTime(act.at),
                   ]
                     .filter(Boolean)

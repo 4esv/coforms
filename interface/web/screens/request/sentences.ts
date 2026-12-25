@@ -3,6 +3,7 @@
 // done, so it is never the thing approved or a place. Pure.
 
 import { timelineLabel } from '../../../app/format.js'
+import { forWhom } from '../../lib/away.js'
 import { humanize, outcomePast, returns } from '../../lib/words.js'
 
 const WORDS: Readonly<Record<string, string>> = {
@@ -35,12 +36,15 @@ export function eventWords(
     readonly step?: string | undefined
     readonly outcome?: string | undefined
     readonly outcomeLabel?: string | undefined
+    /** The name of the person in whose place it was done (AS-8). */
+    readonly forWhom?: string | undefined
   },
   first: string | undefined,
   nameOf: (step: string) => string = humanize
 ): string {
   const step = entry.step === undefined ? '' : nameOf(entry.step)
-  const about = step === '' ? '' : ` (${step})`
+  const place = forWhom(entry.forWhom)
+  const about = `${place}${step === '' ? '' : ` (${step})`}`
   if (entry.type === 'instance.submitted@1' || entry.type.startsWith('comment.')) {
     return WORDS[entry.type] ?? ''
   }
@@ -58,5 +62,5 @@ export function eventWords(
   const words = WORDS[entry.type] ?? timelineLabel(entry.type)
   if (entry.type === 'step.sent-back@1' || entry.type === 'event.undone@1')
     return `${words}${about}`
-  return step === '' ? words : `${words} ${step}`
+  return `${step === '' ? words : `${words} ${step}`}${place}`
 }

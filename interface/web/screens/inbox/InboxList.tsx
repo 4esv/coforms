@@ -6,6 +6,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import type { InboxGroup, InboxRow } from '../../data/inbox.js'
+import { awayWords, forPerson } from '../../lib/away.js'
 import { commentWords, duration, humanize } from '../../lib/words.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { Due, Face, useNow } from '../../ui/status.js'
@@ -125,10 +126,15 @@ function Row(props: {
             </span>
           )}
           <span className="truncate">
+            {row.standsFor === undefined ? null : (
+              <strong className={css.inPlace} data-stands-for="">
+                {`${forPerson(row.standsFor).trim()} · `}
+              </strong>
+            )}
             {row.part === 'returned'
               ? `${form} · Change and submit again`
               : others
-                ? `With ${person?.displayName ?? 'nobody'}${more > 0 ? ` +${more}` : ''}`
+                ? `With ${person?.displayName ?? 'nobody'}${more > 0 ? ` +${more}` : ''}${more > 0 || person?.away === undefined ? '' : `, ${awayWords(person.away, now)}`}`
                 : (person?.displayName ?? '')}
             {row.part === 'returned' ? null : ` · ${form} · ${step}`}
           </span>

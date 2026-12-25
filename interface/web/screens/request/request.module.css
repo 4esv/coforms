@@ -261,6 +261,15 @@
   margin-inline-start: auto;
 }
 
+/* A person, and for whom they act or who stands in while they are away. */
+.withAway {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--spacing-1-5);
+  min-inline-size: 0;
+}
+
 .stepBody p {
   margin: var(--spacing-1) 0 0;
 }

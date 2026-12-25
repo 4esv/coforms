@@ -23,12 +23,16 @@ const name = (id: string): string => ({ a: 'Ann Lee', b: 'Bo Marsh' })[id] ?? id
 
 describe('the words after a decision', () => {
   it('says what the reader decided', () => {
-    expect(titleOf(view({}), 'approve')).toBe('You approved this')
+    expect(titleOf(view({}), 'approve', name)).toBe('You approved this')
     expect(shortOf(view({}), 'approve')).toBe('Approved')
-    expect(titleOf(view({}), 'approve_with_conditions')).toBe('You approved this with conditions')
-    expect(titleOf(view({}), 'needs_quote')).toBe('You chose “Needs quote”')
-    expect(titleOf(view({}), 'reject')).toBe('You rejected this')
-    expect(titleOf(view({}), 'send_back')).toBe('You returned this for changes')
+    expect(titleOf(view({}), 'approve_with_conditions', name)).toBe(
+      'You approved this with conditions'
+    )
+    expect(titleOf(view({}), 'needs_quote', name)).toBe('You chose “Needs quote”')
+    expect(titleOf(view({}), 'reject', name)).toBe('You rejected this')
+    expect(titleOf(view({}), 'send_back', name)).toBe('You returned this for changes')
+    // AS-8: the reader stood in for somebody.
+    expect(titleOf(view({ standsFor: 'a' }), 'approve', name)).toBe('You approved this for Ann Lee')
   })
 
   it('says where the request went', () => {
@@ -97,6 +101,11 @@ describe('the words after a decision', () => {
     expect(words('me', change, [entry({ actor: 'b', outcome: 'reject' })])?.who).toBe(
       'Bo Marsh rejected this.'
     )
+    // AS-8: somebody stood in for another person, or for the reader.
+    const inPlace = (person: string) =>
+      words('me', change, [entry({ actor: 'b', outcome: 'approve', standsFor: person })])?.who
+    expect(inPlace('a')).toBe('Bo Marsh approved this for Ann Lee.')
+    expect(inPlace('me')).toBe('Bo Marsh approved this for you.')
     expect(words('me', change)).toBeUndefined()
     expect(standsFrom(view(over), [], 'a', 'budget_check', 0)).toBe(true)
     expect(standsFrom(view(alone), [entry({ actor: 'me' })], 'me', 'budget_check', 6)).toBe(true)
