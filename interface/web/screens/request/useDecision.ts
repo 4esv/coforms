@@ -52,8 +52,10 @@ export interface Decision {
   /** Something is typed that no server has yet. */
   readonly unsent: boolean
   readonly needsComment: (outcome: string) => boolean
-  /** What agents prepared for the open step, the newest first (AG-4). */
+  /** What agents prepared for this decision, the newest first (AG-4): for the chosen part of the step, when it has parts (WF-6). */
   readonly prepared: readonly PreparedDecision[]
+  /** The agent that prepared something for the reader on a part of the step. */
+  readonly preparedOn: (part: string) => string | undefined
   /** The prepared decision whose words and answers the reader took over. */
   readonly used: string | undefined
   /** Fill in what was prepared. The reader still chooses the outcome (I16). */
@@ -110,7 +112,7 @@ export function useDecision(
   const fields = acts ? model.fields.filter((field) => field.editable) : []
 
   const parts = useMemo(() => partsOf(view), [view])
-  const [chosen, choosePart] = useState<string | undefined>(undefined)
+  const [chosen, setChosen] = useState<string | undefined>(undefined)
   const part = parts.length === 1 ? parts[0] : parts.find(({ key }) => key === chosen)
   const needsPart = parts.length > 1 && part === undefined
   // The intent names the part also when there is one, so a retry never decides for another (I1).
@@ -132,7 +134,7 @@ export function useDecision(
     setUsed(undefined)
     if (comment.trim() !== '') setLeft(comment)
     setComment('')
-    choosePart(undefined)
+    setChosen(undefined)
   }
   /** What the decision carried is with the request now. */
   const sent = (refused: Problem | undefined): Problem | undefined => {
@@ -172,7 +174,9 @@ export function useDecision(
       : [{ type: INTENT.claimed, payload: { expectedVersion: view.version } }]
   const version = holds || view.canDecide ? view.version : view.version + 1
 
-  const prepared = acts ? (view.prepared ?? []) : []
+  const offered = acts ? (view.prepared ?? []) : []
+  // What is for one part says nothing about another one (WF-6).
+  const prepared = parts.length === 0 ? offered : offered.filter((one) => one.part === part?.key)
   // The record says which one the reader had in front of them, also when they decide otherwise.
   const mine = prepared.find((one) => one.forPerson === me.id)
   const seen = mine === undefined ? {} : { prepared: { id: mine.id } }
@@ -190,7 +194,14 @@ export function useDecision(
     holds,
     parts,
     part,
-    choosePart,
+    choosePart: (key) => {
+      setChosen(key)
+      // Words that an agent wrote for one part do not go along to another one.
+      const taken = offered.find((one) => one.id === used)
+      if (taken === undefined || taken.part === key) return
+      setUsed(undefined)
+      if (comment === taken.comment) setComment('')
+    },
     needsPart,
     fields,
     values,
@@ -215,13 +226,15 @@ export function useDecision(
     unsent: Object.keys(typed).length > 0 || comment.trim() !== '',
     needsComment: (outcome) => needsComment(view, outcome),
     prepared,
+    preparedOn: (key) =>
+      offered.find((one) => one.part === key && one.forPerson === me.id)?.agent.name,
     used,
     use: (one) => {
-      const offered = Object.entries(one.values ?? {}) as [string, JsonValue][]
+      const answers = Object.entries(one.values ?? {}) as [string, JsonValue][]
       const mayChange = new Set(fields.map((field) => field.key))
       setTyped((held) => ({
         ...held,
-        ...Object.fromEntries(offered.filter(([key]) => mayChange.has(key))),
+        ...Object.fromEntries(answers.filter(([key]) => mayChange.has(key))),
       }))
       // What the reader wrote already stays in front of what the agent wrote.
       const words = [comment.trim(), one.comment ?? ''].filter((part) => part !== '')

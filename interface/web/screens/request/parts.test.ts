@@ -165,3 +165,27 @@ test('#318 AS-8 a part names who decided in the place of whom, and who is away',
   expect(words).toMatch(/Legal Approved .*Kim Rhee for Ana Ortiz Approved/)
   expect(words).toMatch(/IT Waiting .*You .*Kim Rhee stands in/)
 })
+
+test('#317 AG-4 a prepared decision shows on its part, and the choice of the part says that there is one', () => {
+  const legal = { ...FINANCE, key: 'legal', label: 'Legal' }
+  const [own, it] = mine('legal', 'it').myParts
+  const prepared = {
+    id: 'p',
+    agent: { id: 'a', name: 'Desk helper' },
+    forPerson: 'kim',
+    standsFor: 'ana',
+    part: 'legal',
+    outcome: 'approve',
+    because: [{ text: 'We wrote it.' }],
+    at: 5,
+    outdated: false,
+  }
+  const shown = (more: object): string =>
+    wordsOf(render('kim', h(Bar, { shown: view([legal, IT], [], more) })))
+  const both = shown({ myParts: [{ ...own, standsFor: 'ana' }, it], prepared: [prepared] })
+  expect(both).toMatch(/Legal For Ana Ortiz\. Prepared by Desk helper IT/)
+  expect(both).not.toContain('We wrote it.')
+  const one = shown({ myParts: [{ ...own, standsFor: 'ana' }], prepared: [prepared] })
+  expect(one).toContain('Prepared by Desk helper , for you, in the place of Ana Ortiz (Legal)')
+  expect(shown({ myParts: [it], prepared: [prepared] })).not.toContain('Desk helper')
+})

@@ -16,7 +16,7 @@ import type { RequestRow } from '../../data/requests.js'
 import { forWhom, isMine } from '../../lib/away.js'
 import type { Problem } from '../../lib/errors.js'
 import { useOnline } from '../../lib/live.js'
-import { approvedWords, partName } from '../../lib/parts.js'
+import { approvedWords, type MyPart, partName } from '../../lib/parts.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { count, refuses } from '../../lib/words.js'
@@ -221,6 +221,15 @@ export function Decide(props: {
         : (props.acts.get(key)?.actor ?? view.tracker.find((entry) => entry.key === key)?.holder)
     return id === undefined ? undefined : id === me.id ? 'You' : nameOf(id, view.names)
   }
+  /** "For Ruth Okafor. Prepared by Desk helper": what the reader has to know to choose a part. */
+  const aboutPart = (one: MyPart): { readonly description?: string } => {
+    const agent = decision.preparedOn(one.key)
+    const words = [
+      ...(one.standsFor === undefined ? [] : [`For ${nameOf(one.standsFor, view.names)}`]),
+      ...(agent === undefined ? [] : [`Prepared by ${agent}`]),
+    ]
+    return words.length === 0 ? {} : { description: words.join('. ') }
+  }
   const outcomeButton = (outcome: string): ReactNode => (
     <Button
       key={outcome}
@@ -272,13 +281,6 @@ export function Decide(props: {
         }
         above={
           <>
-            <AllPrepared
-              view={view}
-              decision={decision}
-              labelOf={props.labelOf}
-              acting={acting}
-              onShow={toFirst}
-            />
             {problem === undefined || refused.length > 0 ? null : (
               <div role="alert">
                 <Banner status="error" title={problem.message} />
@@ -298,13 +300,18 @@ export function Decide(props: {
                     key={one.key}
                     value={one.key}
                     label={partName(one)}
-                    {...(one.standsFor === undefined
-                      ? {}
-                      : { description: `For ${nameOf(one.standsFor, view.names)}` })}
+                    {...aboutPart(one)}
                   />
                 ))}
               </RadioList>
             )}
+            <AllPrepared
+              view={view}
+              decision={decision}
+              labelOf={props.labelOf}
+              acting={acting}
+              onShow={toFirst}
+            />
             {writes ? <DecisionComment decision={decision} focus={commenting} view={view} /> : null}
           </>
         }

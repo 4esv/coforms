@@ -10,6 +10,7 @@ import type { Control, JsonValue } from '../../../app/form.js'
 import type { InstanceView, PreparedDecision } from '../../../client/client.js'
 import { list } from '../../lib/conditions.js'
 import type { Problem } from '../../lib/errors.js'
+import { type PartLike, partName } from '../../lib/parts.js'
 import { usePeople, useSession } from '../../lib/session.js'
 import { answerWords } from '../../ui/answers.js'
 import { AgentIcon } from '../../ui/icons.js'
@@ -56,6 +57,11 @@ export function AllPrepared(props: Shared): ReactNode {
   )
 }
 
+const partOf = (view: InstanceView, key: string): PartLike =>
+  view.tracker
+    .find((step) => step.key === view.status.currentStep)
+    ?.parts?.find((part) => part.key === key) ?? { key }
+
 function Prepared(props: Shared & { readonly prepared: PreparedDecision }): ReactNode {
   const { prepared, view, decision, labelOf } = props
   const { agent, because, outdated } = prepared
@@ -80,6 +86,7 @@ function Prepared(props: Shared & { readonly prepared: PreparedDecision }): Reac
         {prepared.standsFor === undefined
           ? null
           : `, in the place of ${nameOf(prepared.standsFor, view.names)}`}
+        {prepared.part === undefined ? null : ` (${partName(partOf(view, prepared.part))})`}
       </span>
       <span className={css.when}>
         <When at={prepared.at} />
