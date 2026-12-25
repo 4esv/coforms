@@ -149,6 +149,13 @@ export async function seedOrganization(
           await insertFile(client, file, by, at)
           await store.put(client, file.id, bytes)
         }
+        // The demo shows what agents did. No key goes with them, so nobody can use one.
+        for (const { id, lastUsedAt } of history.agents) {
+          await client.query(
+            "insert into agent_keys (agent, secret_hash, last_used_at) values ($1, '', $2)",
+            [id, lastUsedAt]
+          )
+        }
       },
     })
     await readTheOldNews(pool, history.news)

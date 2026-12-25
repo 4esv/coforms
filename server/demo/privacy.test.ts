@@ -18,6 +18,7 @@ import { readableLog } from '../../engine/logRead.js'
 import { notificationsOf, readableNotification } from '../../engine/notifications.js'
 import { eventsOfInstance, type Log } from '../../engine/operation.js'
 import { overviewOf } from '../../engine/overview.js'
+import { TASK_PREPARED } from '../../engine/prepare.js'
 import { readableEvents, readerOfEvents } from '../../engine/readable.js'
 import { subjectOf } from '../../engine/request.js'
 import { evaluateRules } from '../../engine/rules.js'
@@ -196,6 +197,17 @@ function leaksOf(one: Case, raw = false): readonly string[] {
       original ?? text,
     ]),
   ]
+  // What an agent prepared is for its person and for those who have the step (AG-4).
+  const prepared = own.filter(
+    (event) =>
+      event.type === TASK_PREPARED &&
+      view !== undefined &&
+      (event.actor === person ||
+        instance.assignees.some(
+          ({ step, members }) => step === event.payload.step && members.includes(person)
+        ))
+  )
+  notes.push(...prepared.map((event) => String(event.payload.comment)))
   const written = own.flatMap(({ payload }) =>
     [payload.comment, payload.text].filter((text) => typeof text === 'string')
   )

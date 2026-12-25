@@ -9,6 +9,7 @@
 // and `now` give the same operations.
 
 import { STEP_CLAIMED, STEP_COMPLETED } from '../../engine/action.js'
+import { actingAgent, activeAgent, makeAgent } from '../../engine/agents.js'
 import type { Grant } from '../../engine/authorize.js'
 import { COMMENT_ADDED, commentsOf } from '../../engine/comments.js'
 import { callRecord, changeConnector, parseCallName } from '../../engine/connector.js'
@@ -20,6 +21,7 @@ import { uuidv7 } from '../../engine/id.js'
 import { instanceOf, type ProjectedInstance } from '../../engine/instances.js'
 import type { Event, Operation, OperationDeps } from '../../engine/operation.js'
 import { outboxOfEvent } from '../../engine/outbox.js'
+import { TASK_PREPARED } from '../../engine/prepare.js'
 import {
   assigneesAddedBy,
   nextReminderTimer,
@@ -39,8 +41,24 @@ import {
   UNDOABLE_TYPES,
 } from '../../engine/undo.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from '../../engine/withdraw.js'
-import { grantsFor, resolveClientOperation, resolverFor } from '../intents.js'
+import {
+  type ActingPrincipal,
+  grantsFor,
+  type IntentContext,
+  resolveClientOperation,
+  resolverFor,
+} from '../intents.js'
 import { type DueTimer, timerFiredOperation, timerRecipient } from '../timers.js'
+import {
+  AGENT_RUN,
+  CHANGED,
+  DECIDED,
+  DECIDED_SINCE,
+  DEMO_AGENTS,
+  PER_RUN,
+  type Proposal,
+  proposalFor,
+} from './agents.js'
 import { CONNECTORS } from './connectors.js'
 import { type DemoFile, demoFile, demoValue } from './files.js'
 import { FLOWS, type FlowKey } from './flows/index.js'
@@ -96,6 +114,8 @@ export type Replay = {
   readonly pending: readonly DueTimer[]
   /** The files that the people attached, with their content (ADR 0031). */
   readonly files: readonly DemoFile[]
+  /** The agents of the people, with the time that each was last used (AG-1). */
+  readonly agents: readonly { readonly id: string; readonly lastUsedAt: number }[]
   /** What each person has not read yet (VT-11). */
   readonly news: readonly PersonNews[]
 }
@@ -125,6 +145,7 @@ export function replayHistory(input: ReplayInput): Replay {
     instances: world.instances(),
     pending: [...world.pending.values()].sort((a, b) => a.fireAt - b.fireAt),
     files: [...world.files.values()],
+    agents: [...world.agents.values()].map(({ id, lastUsedAt }) => ({ id, lastUsedAt })),
     news: newsOf(
       world.log,
       world.projected(),
@@ -139,6 +160,8 @@ type ScheduledAct = {
   readonly instanceId: string
   readonly at: number
   readonly act: { readonly do: 'start' } | Story['acts'][number]
+  /** For what an agent prepared: the decision that its person made then. */
+  readonly like?: Extract<Story['acts'][number], { readonly do: 'complete' }>
 }
 
 /** Every act of every story, in the order that it happened. */
@@ -148,10 +171,27 @@ function schedule(input: ReplayInput, random: RandomBytes): readonly ScheduledAc
     const instanceId = uuidv4(random)
     const at = (moment: Moment): number => timeOf(input.now, moment) + seconds(random)
     acts.push({ story, instanceId, at: at(story.at), act: { do: 'start' } })
-    for (const act of story.acts) acts.push({ story, instanceId, at: at(act.at), act })
+    for (const act of story.acts) {
+      const when = at(act.at)
+      if (act.do === 'complete' && helped(story, act)) {
+        acts.push({
+          story,
+          instanceId,
+          at: when - 180_000,
+          act: { do: 'prepare', by: act.by, at: act.at },
+          like: act,
+        })
+      }
+      acts.push({ story, instanceId, at: when, act })
+    }
   }
   return acts.sort((a, b) => a.at - b.at)
 }
+
+/** Whether the agent of a person may have prepared this decision: it is recent, and on a form of the agent. */
+const helped = ({ flow }: Story, { by, at: [workdays] }: Story['acts'][number]): boolean =>
+  workdays <= DECIDED_SINCE &&
+  DEMO_AGENTS.some(({ person, flows }) => person === by && flows.includes(flow))
 
 /** The first call after this one is slow, so there is a call that was sent again. */
 const LAST_WEEKS: Moment = [12, '08:00']
@@ -169,6 +209,7 @@ const SAME_TASK: ReadonlySet<string> = new Set([
   TASK_RELEASED,
   TASK_REASSIGNED,
   COMMENT_ADDED,
+  TASK_PREPARED,
 ])
 
 /** A change of a form or of a right, at its time. */
@@ -279,7 +320,7 @@ class World {
       flows.push({ slug, title: flow.title })
       this.#later(key, slug, published.flow, owner, own)
     }
-    this.#changes.push(...this.#rightsLater(slugOf))
+    this.#changes.push(...this.#rightsLater(slugOf), ...this.#agentsLater(slugOf))
     this.#changes.sort((a, b) => a.at - b.at)
     return { flows, teams }
   }
@@ -348,6 +389,167 @@ class World {
     ]
   }
 
+  /** The agents of the people by the person, with the forms that each is for (S19). */
+  readonly agents = new Map<
+    string,
+    { readonly id: string; readonly flows: ReadonlyMap<string, FlowKey>; lastUsedAt: number }
+  >()
+  /** How many decisions an agent had prepared, so that a few of them were changed. */
+  #helped = 0
+
+  /** Three people make an agent, and each agent goes through what waits (AG-1, AG-4). */
+  #agentsLater(slugOf: (key: FlowKey) => string): readonly Change[] {
+    const run = timeOf(this.#input.now, AGENT_RUN)
+    return [
+      ...DEMO_AGENTS.map(({ person, name, flows, made }): Change => {
+        const at = timeOf(this.#input.now, made)
+        return {
+          at,
+          run: () => {
+            const by = this.#cast.user(person)
+            const id = uuidv7(at, this.#random)
+            const slugs = new Map(flows.map((key) => [slugOf(key), key]))
+            const result = makeAgent(
+              this.#shared,
+              id,
+              by,
+              {
+                name,
+                may: ['read', 'prepare'],
+                flows: [...slugs.keys()],
+                expiresAt: at + 300 * 86_400_000,
+              },
+              { now: at, longestMs: 365 * 86_400_000, hasFlow: () => true },
+              this.#depsAt(at)
+            )
+            if (!result.accepted) throw new Error(`demo history: ${name}: ${result.reason}`)
+            this.#append(result.operation)
+            this.agents.set(by, { id, flows: slugs, lastUsedAt: at })
+          },
+        }
+      }),
+      { at: run, run: () => this.#prepareWaiting(run) },
+    ]
+  }
+
+  /** What each agent prepared when it last went through the open requests of its person. */
+  #prepareWaiting(at: number): void {
+    for (const [person, agent] of this.agents) {
+      agent.lastUsedAt = at
+      let left = PER_RUN
+      for (const id of this.#started) {
+        const slug = this.#own.get(id)?.[0]?.payload.flow
+        const flow = typeof slug === 'string' ? agent.flows.get(slug) : undefined
+        if (left === 0 || flow === undefined) continue
+        const log = this.#logOf(id)
+        const instance = instanceOf(log, id)
+        const step = instance?.currentStep
+        if (instance === undefined || step === undefined || instance.submitted === false) continue
+        // What it prepared already stays as it is, also when an answer changed since.
+        if (log.some((event) => event.type === TASK_PREPARED && event.payload.instanceId === id)) {
+          continue
+        }
+        const mine =
+          instance.holder === person ||
+          (instance.holder === undefined &&
+            instance.assignees.some(
+              (entry) => entry.step === step && entry.members.includes(person)
+            ))
+        const proposal = mine ? proposalFor(flow, step, instance.values ?? {}) : undefined
+        if (proposal === undefined || instance.withdrawal !== undefined) continue
+        this.#prepare(person, agent.id, instance, proposal, at)
+        left -= 1
+      }
+    }
+  }
+
+  /** One proposal of an agent, through the release write path as its key would send it. */
+  #prepare(
+    person: string,
+    agent: string,
+    instance: ProjectedInstance,
+    proposal: Proposal,
+    wanted: number
+  ): void {
+    const { instanceId } = instance
+    const log = this.#logOf(instanceId)
+    const at = Math.max(wanted, (this.log.at(-1)?.at ?? 0) + 1)
+    const acting = activeAgent(log, agent, at)
+    if (acting === undefined) throw new Error(`demo history: the agent ${agent} ended`)
+    const principal = { ...this.#personOf(person), agent: actingAgent(acting) }
+    const result = resolveClientOperation(this.#contextOf(log, principal, at), {
+      id: uuidv7(at, this.#random),
+      type: TASK_PREPARED,
+      at,
+      payload: { instanceId, version: instance.version ?? 0, ...proposal },
+    })
+    if (!('operation' in result)) {
+      throw new Error(`demo history: a prepared decision was refused: ${result.error}`)
+    }
+    this.#append(result.operation)
+  }
+
+  /** The agent of a person prepares: what they decided then, or its own proposal that they changed. */
+  #prepareFor({ story, instanceId, like, at }: ScheduledAct, by: string): void {
+    const agent = this.agents.get(by)
+    const instance = instanceOf(this.#logOf(instanceId), instanceId)
+    const step = instance?.currentStep
+    if (agent === undefined || instance === undefined || step === undefined) return
+    const own = proposalFor(story.flow, step, instance.values ?? {})
+    if (own === undefined) return
+    if (like === undefined) {
+      this.#prepare(by, agent.id, instance, own, at)
+      return
+    }
+    const values = like.values?.({
+      id: this.#cast.user,
+      date: (workdays) => dateOf(this.#input.now, workdays),
+    })
+    // A signature and a file are for the person, so the agent leaves those steps alone.
+    if (Object.values(values ?? {}).some((value) => typeof value === 'object')) return
+    if (instance.holder !== by || this.#helped >= DECIDED) return
+    const changed = CHANGED.has(this.#helped)
+    // What a person says in their own voice is not what an agent wrote for them.
+    if (!changed && like.comment !== undefined) return
+    this.#helped += 1
+    this.#prepare(
+      by,
+      agent.id,
+      instance,
+      changed
+        ? own
+        : {
+            outcome: like.outcome,
+            because: own.because,
+            ...(values === undefined ? {} : { values }),
+          },
+      at
+    )
+  }
+
+  #personOf(id: string): ActingPrincipal {
+    return {
+      id,
+      groups: [...this.#groups].filter(([, held]) => held.includes(id)).map(([group]) => group),
+    }
+  }
+
+  /** What the server gives the resolver, from the memory of this world (ADR 0010). */
+  #contextOf(log: readonly Event[], principal: ActingPrincipal, at: number): IntentContext {
+    return {
+      log,
+      principal,
+      grants: grantsFor(log, principal),
+      resolver: (starter, data) =>
+        resolverFor(starter, data, this.#teams, this.#groups, {
+          managerOf: (person) => this.#managers.get(person),
+        }),
+      now: () => at,
+      person: (id) => this.#personOf(id),
+      files: this.#stored,
+    }
+  }
+
   #depsAt(at: number): OperationDeps {
     return { clock: () => at, ids: () => uuidv7(at, this.#random) }
   }
@@ -373,31 +575,21 @@ class World {
     this.fireUntil(scheduled.at)
     const { story, act, instanceId } = scheduled
     const by = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
+    if (act.do === 'prepare') {
+      this.#prepareFor(scheduled, by)
+      return
+    }
     const log = this.#logOf(instanceId)
     const instance = instanceOf(log, instanceId)
     const at = Math.max(scheduled.at, (this.log.at(-1)?.at ?? 0) + 1)
     const { type, payload: written } = this.#intent(scheduled, slug, instance)
     const payload = this.#attached(written, slug, instanceId, instance, by, at)
-    const personOf = (id: string) => ({
-      id,
-      groups: [...this.#groups].filter(([, held]) => held.includes(id)).map(([group]) => group),
+    const result = resolveClientOperation(this.#contextOf(log, this.#personOf(by), at), {
+      id: uuidv7(at, this.#random),
+      type,
+      at,
+      payload: { instanceId, ...payload },
     })
-    const principal = personOf(by)
-    const result = resolveClientOperation(
-      {
-        log,
-        principal,
-        grants: grantsFor(log, principal),
-        resolver: (starter, data) =>
-          resolverFor(starter, data, this.#teams, this.#groups, {
-            managerOf: (person) => this.#managers.get(person),
-          }),
-        now: () => at,
-        person: personOf,
-        files: this.#stored,
-      },
-      { id: uuidv7(at, this.#random), type, at, payload: { instanceId, ...payload } }
-    )
     if (!('operation' in result)) {
       throw new Error(`demo history: "${story.name}", ${act.do} was refused: ${result.error}`)
     }
@@ -451,6 +643,8 @@ class World {
         date: (workdays) => dateOf(this.#input.now, workdays),
       }) ?? {}
     switch (act.do) {
+      case 'prepare':
+        throw new Error('demo history: an agent prepares with its key, not as its person')
       case 'start':
         return { type: INSTANCE_STARTED, payload: { flow: slug, values: values(story.values) } }
       case 'edit':
@@ -467,6 +661,7 @@ class World {
             outcome: act.outcome,
             values: values(act.values),
             ...(act.comment === undefined ? {} : { comment: act.comment }),
+            ...this.#seen(scheduled, instance),
           },
         }
       case 'decide':
@@ -527,6 +722,23 @@ class World {
         }
       }
     }
+  }
+
+  /** The prepared decision that the person had in front of them, as the interface names it (AG-4). */
+  #seen(
+    { instanceId, act, story }: ScheduledAct,
+    instance: ProjectedInstance | undefined
+  ): { readonly prepared?: { readonly id: string } } {
+    const by = this.#cast.user('by' in act && act.by !== undefined ? act.by : story.by)
+    const found = this.#own
+      .get(instanceId)
+      ?.findLast(
+        ({ type, payload }) =>
+          type === TASK_PREPARED &&
+          payload.forPerson === by &&
+          payload.step === instance?.currentStep
+      )
+    return found === undefined ? {} : { prepared: { id: found.operationId } }
   }
 
   /** The calls that a completion makes (SE-7), as the worker records them: the first one had no answer in time. */
