@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- Agents, stand-ins and the parts of a step work together. An agent prepares a decision for one part, named `part` in `task.prepared@1`, `coforms task prepare` and `prepare_decision`, and only the people of that part read it. A stand-in decides once in each part, for the person who is away or for themselves. `myParts` of a request says which parts wait for the reader, for whom and with which outcomes, and the history reads "Diane Kaplan approved this for Eleanor Whitcombe (Reviews: Finance)", with "Prepared by Desk helper" under it (AG-4, AS-8, WF-6).
 - The undo of a withdrawal or a cancellation leaves a request that too few people can act on in the queue of requests without an assignee (I10, AS-5, WF-5).
 - A request that came back and was sent again reminds its people anew. A reminder that went out before the return no longer takes the place of the first one after it (SE-3, I3, WF-3).
 - A page that a person may not open says whom to ask, in words of the interface. The browser edition opens the inbox of the next person without the request that the one before had open there (I8, DE-4).

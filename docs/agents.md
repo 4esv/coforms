@@ -78,6 +78,8 @@ When an answer changes after the agent read it, the prepared decision says that 
 
 When you [stand in](away.md) for somebody, your agent can prepare a decision for a request that waits for them, with the outcomes that they could choose. It says "Prepared by Desk helper, for you, in the place of Eleanor Whitcombe". It is there while you stand in, and gone when the time is over. The agent of a person who is away gets nothing new, and what it prepared is for that person only.
 
+On a step with [several parts](group-decisions.md#several-offices-at-the-same-time) the agent prepares for one of them. The people of that part read it and nobody else does, and it is gone once the part has its decision. When you decide for more than one part, the choice says where something is prepared.
+
 The history then says "prepared by Desk helper", and "changed by Diane Kaplan" when the outcome, the comment or an answer is not what the agent proposed. The server compares them, so no program can say that you changed nothing.
 
 ## See what it did, and end it
@@ -106,7 +108,7 @@ The history then says "prepared by Desk helper", and "changed by Diane Kaplan" w
 
 **One table.** `engine/agents.ts` holds every route and every operation with what a key needs for it. A route that is not in the table is refused, and a test fails until somebody adds it. The server holds each request against the table before a route reads it, and each operation before it reads or calls anything for it. An end of the key counts in the transaction that writes, so nothing lands after it.
 
-**The record.** Each event that an agent made holds the person as `actor` and the agent as `via`. An event of a decision that used a prepared one holds its id and whether the person changed it. When the person stood in for somebody, both events hold that name as `standsFor`. Nobody can edit an event. The record of a call that a form makes to another system names the request and the operation, and neither the person nor the agent that opened the form.
+**The record.** Each event that an agent made holds the person as `actor` and the agent as `via`. An event of a decision that used a prepared one holds its id and whether the person changed it. When the person stood in for somebody, both events hold that name as `standsFor`, and on a step with parts they hold the `part`. Nobody can edit an event. The record of a call that a form makes to another system names the request and the operation, and neither the person nor the agent that opened the form.
 
 **What this does not protect against:**
 

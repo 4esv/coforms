@@ -35,7 +35,7 @@ These steps capture no values, so they list no `editable` fields. The request fo
 
 The people are fixed when the request enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for.
 
-A person who is away can have a [stand-in](away.md), whose decision then counts as that of the person. Each person takes part once, so somebody who decides here already cannot decide for another one too.
+A person who is away can have a [stand-in](away.md), whose decision then counts as that of the person. Each person takes part once, so somebody who decides here already cannot decide for another one too. In a step with parts that is once in each part.
 
 A flow owner can add a person with a reassign, or replace one who has not decided. An escalation adds its targets to the people who decide. If too few people are found to reach the number, the task has [no assignee](routing.md#no-assignee).
 
@@ -83,6 +83,7 @@ In the builder, open **Workflow**, select the step and choose **Several parts si
 - A rejection or a return by one part counts at once for the whole step, and the others lose the task. The history keeps what they had decided.
 - The buttons and where they lead belong to the step, and so does the permission to use them.
 - Somebody who belongs to two parts decides for each one. The page asks for which part the decision is.
+- An [agent](agents.md#decide-with-a-prepared-decision) prepares a decision for one part, and only the people of that part read it.
 - If one part has nobody, the owners of the form get an email that names it. The other parts can decide meanwhile.
 - [Reports](board.md) show the time of each part, so you see which office takes longest.
 

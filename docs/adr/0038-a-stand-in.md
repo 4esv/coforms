@@ -22,7 +22,7 @@ A step can go to one person: the manager of the requester, the person in a field
 
 **A claim by the stand-in is a claim of the person.** `step.claimed@1` with `standsFor` makes the person the holder. When the period ends nothing has to move back, and no task stays with somebody who has no right to it.
 
-**In a group each person counts once.** A decision with `standsFor` is the decision of the person, and it counts for them. The stand-in takes part in a round one time at most, so one who decides there already decides for themselves only. Otherwise one person would be two of three.
+**In a group each person counts once.** A decision with `standsFor` is the decision of the person, and it counts for them. The stand-in takes part in a round one time at most, so one who decides there already decides for themselves only. Otherwise one person would be two of three. A part of a step is a round of its own ([ADR 0037](0037-parts-of-a-step.md)), so this holds for each part.
 
 **What a stand-in never does.**
 

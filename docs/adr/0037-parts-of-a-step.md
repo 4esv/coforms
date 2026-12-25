@@ -20,6 +20,8 @@ Legal, finance and IT often read the same request, and none of them needs the an
 
 **A decision names its part.** A person in one part may leave it out. A person in more than one must name it each time, also when only one of their parts still waits. Without this rule a request that is sent twice could decide for the second part (I1). Each part has its own decision of that person.
 
+**Each part is a round of its own for a stand-in too.** A stand-in ([ADR 0038](0038-a-stand-in.md)) decides once in a part, for the person or for themselves. In another part of the same step they can do the other. So a read answers `myParts`: each part that waits for the reader, for whom, and with which outcomes.
+
 **The grant stays on the step.** `step.outcome:<name>` on `flow:<slug>/step:<key>` says that a person may choose an outcome there, and the targets of the part say for which part. A grant for one part would say the same thing twice, and the two could differ. So there is none.
 
 **One part without people stops only itself.** The task goes to the queue of requests without an assignee, and the alert to the owners names the part. The other parts decide meanwhile. The step cannot complete until an owner gives the part to somebody (I10).

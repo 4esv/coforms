@@ -152,7 +152,9 @@ You write: *What waits for me? Prepare the ones that are clear.*
 3. For the ones that you agree with, `prepare_decision` puts an outcome, the words to say and the reasons in front of you.
 4. You open the request, see "Prepared by Desk helper, for you", and press the button, change the proposal, or set it aside. Until then nothing is decided.
 
-When you [stand in](away.md) for somebody, `my_tasks` and `read_request` say in whose place (`inPlaceOf`), and `prepare_decision` puts the proposal in front of you, not of the person who is away.
+On a step with [several parts](group-decisions.md#several-offices-at-the-same-time), `my_tasks` and `read_request` list yours (`yourParts`), and `prepare_decision` takes one `part` in each call.
+
+When you [stand in](away.md) for somebody, `my_tasks` and `read_request` say in whose place (`inPlaceOf`, for each part where there are parts), and `prepare_decision` puts the proposal in front of you, not of the person who is away.
 
 ## When a request tries to talk to the assistant
 

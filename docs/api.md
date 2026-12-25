@@ -89,10 +89,10 @@ Every change is one operation that the server appends to the log. `type` names w
 | `instance.submitted@1` | `instanceId`, `version`, `values` |
 | `step.claimed@1` | `instanceId`, `expectedVersion` |
 | `step.completed@1` | `instanceId`, `version`, `outcome`, `values` |
-| `step.decided@1` | `instanceId`, `version`, `outcome`, `comment` |
-| `step.sent-back@1` | `instanceId`, `version`, `to`, `comment` |
+| `step.decided@1` | `instanceId`, `version`, `outcome`, `comment`, and `part` on a step with [parts](group-decisions.md#several-offices-at-the-same-time) |
+| `step.sent-back@1` | `instanceId`, `version`, `to`, `comment`, `part` |
 | `task.reminded@1` | `instanceId`, `comment` |
-| `task.prepared@1` | `instanceId`, `version`, `outcome`, `because`, `comment`, `values`; only with the key of an agent |
+| `task.prepared@1` | `instanceId`, `version`, `outcome`, `because`, `comment`, `values`, `part`; only with the key of an agent |
 | `task.prepared-dismissed@1` | `instanceId`, `prepared` |
 | `file.redacted@1` | `instanceId`, `field`, `reason` |
 
@@ -120,6 +120,8 @@ An agent that may `prepare` proposes an outcome to its person. It changes no ste
 ```
 
 The outcome, the comment and the `values` must be ones that the person could send now, and the answer says why when they are not. The request then answers `prepared` to the people who can take the task: who prepared what, the reasons, and `outdated` with `changedFields` when an answer changed since. The newest one of each agent counts.
+
+When the person decides for more than one part of the step, name the `part`. `myParts` of the request lists theirs, each with the outcomes that they may choose, and `standsFor` when the decision is that of a person who is away. The proposal is there for the people of that part, until the part has its decision.
 
 When the person uses it, their `step.completed@1`, `step.decided@1` or `step.sent-back@1` names it with `prepared: { "id": "..." }`. The server adds `changed`, which says whether the person changed it.
 

@@ -24,6 +24,8 @@ An agent is not a person either. A grant to it would make it a second kind of us
 
 **A prepared decision is an event and not a state of the request.** `task.prepared@1` holds the outcome, the comment, the answers and the reasons that an agent proposes to its person. It moves no version, holder, step or timer, so nobody's view gets stale. Only the people who can take the task read it. It keeps a hash of each answer that the person saw, so a later read says which answers changed since. The newest one of each agent counts.
 
+**A proposal is for one part of a step.** On a step with parts ([ADR 0037](0037-parts-of-a-step.md)) the agent names the part when its person has more than one, as the person does when they decide. The event always holds it. Only the people of that part read the proposal, it fits no decision on another part, and it is out of the way when the part has approved, by whomever.
+
 **The decision says what was prepared.** The person names the prepared decision that they had in front of them. The engine compares the outcome, the comment and the answers, and writes `prepared: { id, changed }` on the event of the decision. A client cannot say `changed` itself.
 
 **What is stored.** The making and the end of an agent are `config.agent.changed@1` operations (I14). The key is `cfa_<agent id>_<secret>`. The table `agent_keys` holds the SHA-256 of the secret and when the key was last used, to the minute. Neither is on the log, so a rebuild keeps the table, and a backup in JSON leaves it out: after such a restore the agents are there and each needs a new key.

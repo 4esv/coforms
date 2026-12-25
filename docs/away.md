@@ -43,9 +43,11 @@ An [agent](agents.md) of the stand-in can prepare such a decision, as it can for
 
 In a group each person counts once. When your stand-in is in the same group, they decide for themselves only, and yours waits for you.
 
+On a step with [several parts](group-decisions.md#several-offices-at-the-same-time) this holds for each part. A stand-in who belongs to finance decides there for themselves, and for you in legal. The page says at each part for whom it is, and one email names your parts and another one theirs.
+
 ## What the others see
 
-Whoever may read a request sees beside your name until when you are away and who stands in. In the history, in the PDF and in the audit log a decision reads "Dana Lin approved this for Ruth Okafor". The note is not there.
+Whoever may read a request sees beside your name until when you are away and who stands in. In the history, in the PDF and in the audit log a decision reads "Dana Lin approved this for Ruth Okafor", and names the part of the step when it has parts. The note is not there.
 
 A person who decided for you can still read that request afterwards, as anybody can who decided on it.
 
