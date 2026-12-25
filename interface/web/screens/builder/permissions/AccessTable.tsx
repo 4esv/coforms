@@ -9,7 +9,7 @@ import { Popover } from '@astryxdesign/core/Popover'
 import { Switch } from '@astryxdesign/core/Switch'
 import { type ReactNode, useMemo, useState } from 'react'
 import { stepName } from '../../../../app/builder/edits.js'
-import { splitList } from '../../../../app/builder/model.js'
+import { splitList, targetsOfStep } from '../../../../app/builder/model.js'
 import { type Grant, type Role, readFlowGrants } from '../../../../client/client.js'
 import { type Directory, grantsOf, outcomeScope, storedOf } from '../../../data/access.js'
 import { GRANT, useChange } from '../../../data/people.js'
@@ -82,7 +82,11 @@ export function AccessTable(props: {
         name: stepName(step),
         verb: (outcome) => labelOfOutcome(step, outcome),
         outcomes: splitList(step.outcomes),
-        targets: [...step.targets, ...splitList(step.escalationTargets)],
+        targets: [
+          ...targetsOfStep(step),
+          ...splitList(step.escalationTargets),
+          ...step.parts.flatMap((part) => splitList(part.escalationTargets)),
+        ],
       })),
     [model]
   )

@@ -112,12 +112,38 @@ export type Transition = {
   readonly comment?: 'required'
 }
 
+/**
+ * One part of a step that asks several parts at the same time (WF-6, ADR 0037).
+ * What it leaves empty comes from the step.
+ */
+export type BuilderPart = {
+  /** The part as it was read, so what the builder does not edit is kept (DF-4). */
+  raw?: Record<string, unknown>
+  key: string
+  /** What people read; empty means the key in words (ADR 0032). */
+  label: string
+  targets: string[]
+  /** How many people of the part must approve (AS-7): empty for one, `all`, or a number. */
+  completion: string
+  /** The condition that leaves the part out, or undefined for none. */
+  skipWhen: Condition | undefined
+  /** The comma-separated keys that its people see (FM-3); empty means what the step shows. */
+  fields: string
+  reminderMinutes: string
+  deadlineMinutes: string
+  /** The comma-separated targets that the escalation adds to the part (SE-4). */
+  escalationTargets: string
+}
+
 /** One step the builder edits in place. */
 export type BuilderStep = {
   /** The step as it was read, so the parts the builder does not edit are kept (DF-4). */
   raw?: Record<string, unknown>
   key: string
+  /** Who acts on it. Empty on a step with parts, where each part has its own. */
   targets: string[]
+  /** The parts that decide side by side (WF-6), or none. */
+  parts: BuilderPart[]
   outcomes: string
   /** Where an outcome sends the submission (WF-2), by outcome; absent is the next step. */
   transitions: Record<string, Transition>
@@ -231,10 +257,9 @@ function assumed(
 export function writeStep(step: BuilderStep): Record<string, unknown> {
   const body: Record<string, unknown> = { ...(step.raw ?? {}) }
   body.key = step.key
-  body.targets = step.targets
-    .map((target) => target.trim())
-    .filter((target) => target !== '')
-    .map(targetOf)
+  const divided = step.parts.length > 0
+  setOrDelete(body, 'targets', divided ? undefined : writeTargets(step.targets))
+  setOrDelete(body, 'parts', divided ? step.parts.map(writePart) : undefined)
   const fields = step.fields.map(writeField)
   if (step.sections.length > 0) {
     // A step shows either flat fields or sections (FM-1): a field whose
@@ -292,14 +317,16 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
   )
   setOrDelete(body, 'reminderMinutes', positiveMinutes(step.reminderMinutes))
   setOrDelete(body, 'deadlineMinutes', positiveMinutes(step.deadlineMinutes))
-  setOrDelete(body, 'takeover', nonEmpty(step.takeover))
+  // Nobody claims a step with parts, so nobody can take it over (WF-6).
+  const takeover = divided ? '' : step.takeover
+  setOrDelete(body, 'takeover', nonEmpty(takeover))
   setOrDelete(
     body,
     'idleMinutes',
-    step.takeover === 'after-idle' ? positiveMinutes(step.idleMinutes) : undefined
+    takeover === 'after-idle' ? positiveMinutes(step.idleMinutes) : undefined
   )
   setOrDelete(body, 'commentReaders', nonEmpty(step.commentReaders))
-  setOrDelete(body, 'completion', completionOf(step))
+  setOrDelete(body, 'completion', divided ? undefined : completionOf(step))
   setOrDelete(body, 'escalationTargets', listOrUndefined(step.escalationTargets)?.map(targetOf))
   setOrDelete(body, 'skipWhen', step.skipWhen === undefined ? undefined : treeOf(step.skipWhen))
   setOrDelete(
@@ -316,13 +343,53 @@ export function writeStep(step: BuilderStep): Record<string, unknown> {
   return body
 }
 
-/** Whether more than one person may have to decide on a step (AS-7). */
-export function decidesTogether(step: { readonly completion: string }): boolean {
-  return step.completion === 'all' || positiveMinutes(step.completion) !== undefined
+function writeTargets(targets: readonly string[]): readonly Record<string, string>[] {
+  return targets
+    .map((target) => target.trim())
+    .filter((target) => target !== '')
+    .map(targetOf)
+}
+
+function writePart(part: BuilderPart): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...(part.raw ?? {}) }
+  body.key = part.key
+  setOrDelete(body, 'label', nonEmpty(part.label))
+  body.targets = writeTargets(part.targets)
+  setOrDelete(body, 'completion', completionOf(part))
+  setOrDelete(body, 'skipWhen', part.skipWhen === undefined ? undefined : treeOf(part.skipWhen))
+  // No field at all is a list of its own: without the list the part sees every field.
+  const sees = part.fields.trim() === NOTHING ? [] : listOrUndefined(part.fields)
+  setOrDelete(body, 'fields', sees)
+  setOrDelete(body, 'reminderMinutes', positiveMinutes(part.reminderMinutes))
+  setOrDelete(body, 'deadlineMinutes', positiveMinutes(part.deadlineMinutes))
+  setOrDelete(body, 'escalationTargets', listOrUndefined(part.escalationTargets)?.map(targetOf))
+  return body
+}
+
+/** Every target that a step names, through its parts too (AS-1, WF-6). */
+export function targetsOfStep(step: {
+  readonly targets: readonly string[]
+  readonly parts?: readonly { readonly targets: readonly string[] }[]
+}): readonly string[] {
+  const { parts = [] } = step
+  const all = parts.length === 0 ? step.targets : parts.flatMap((part) => part.targets)
+  return [...new Set(all.map((target) => target.trim()).filter((target) => target !== ''))]
+}
+
+/** Whether more than one person may have to decide on a step (AS-7, WF-6). */
+export function decidesTogether(step: {
+  readonly completion: string
+  readonly parts?: readonly unknown[]
+}): boolean {
+  return (
+    (step.parts ?? []).length > 0 ||
+    step.completion === 'all' ||
+    positiveMinutes(step.completion) !== undefined
+  )
 }
 
 /** The completion policy a step writes (AS-7): absent for the first person who decides. */
-function completionOf(step: BuilderStep): unknown {
+function completionOf(step: Pick<BuilderStep, 'raw' | 'completion'>): unknown {
   const held = step.raw?.completion
   if (readCompletion(held) === step.completion.trim()) return held
   if (step.completion === 'all') return 'all'
@@ -417,10 +484,12 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
       targets: Array.isArray(rule.targets) ? rule.targets.map(String).join(', ') : '',
     })
   }
+  const parts = (Array.isArray(step.parts) ? step.parts : []).flatMap(readPart)
   return {
     raw: step,
     key: typeof step.key === 'string' ? step.key : `step${index + 1}`,
-    targets: readTargets(step.targets, ['starter']),
+    targets: readTargets(step.targets, parts.length > 0 ? [] : ['starter']),
+    parts,
     outcomes: outcomes.length > 0 ? outcomes.join(', ') : outcomeAt(index, total),
     transitions: isRecord(step.transitions)
       ? ({ ...step.transitions } as Record<string, Transition>)
@@ -441,7 +510,7 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
       ? step.editable.map(String).join(', ')
       : index === 0 ||
           fields.length === 0 ||
-          decidesTogether({ completion: readCompletion(step.completion) })
+          decidesTogether({ completion: readCompletion(step.completion), parts })
         ? ''
         : NOTHING,
     fields,
@@ -451,11 +520,35 @@ function readStep(body: unknown, index: number, total: number): BuilderStep {
   }
 }
 
+function readPart(body: unknown): readonly BuilderPart[] {
+  if (!isRecord(body) || typeof body.key !== 'string') return []
+  const { fields } = body
+  return [
+    {
+      raw: body,
+      key: body.key,
+      label: typeof body.label === 'string' ? body.label : '',
+      targets: readTargets(body.targets, []),
+      completion: readCompletion(body.completion),
+      skipWhen: body.skipWhen === undefined ? undefined : conditionOf(body.skipWhen),
+      fields: !Array.isArray(fields)
+        ? ''
+        : fields.length === 0
+          ? NOTHING
+          : fields.map(String).join(', '),
+      reminderMinutes: minutesOf(body.reminderMinutes),
+      deadlineMinutes: minutesOf(body.deadlineMinutes),
+      escalationTargets: readTargets(body.escalationTargets, []).join(', '),
+    },
+  ]
+}
+
 /** The builder's default step, matching the engine's starter definition (DF-1). */
 export function defaultStep(index: number): BuilderStep {
   return {
     key: index === 1 ? 'start' : `step${index}`,
     targets: ['starter'],
+    parts: [],
     outcomes: 'submit',
     transitions: {},
     reminderMinutes: '',

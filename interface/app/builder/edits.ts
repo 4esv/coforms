@@ -14,6 +14,7 @@ import {
   NOTHING,
   readModel,
   splitList,
+  targetsOfStep,
   writeStep,
 } from './model.js'
 
@@ -108,10 +109,15 @@ export function moveStep(model: BuilderModel, key: string, to: number): void {
   settleFirst(model)
 }
 
-/** One person fills in the first step, so it cannot wait for several (AS-7). */
+/** One person fills in the first step, so it cannot wait for several people or parts (AS-7, WF-6). */
 function settleFirst(model: BuilderModel): void {
   const [first] = model.steps
-  if (first !== undefined) first.completion = ''
+  if (first === undefined) return
+  first.completion = ''
+  if (first.parts.length > 0) {
+    first.targets = [...targetsOfStep(first)]
+    first.parts = []
+  }
 }
 
 export function removeStep(model: BuilderModel, key: string): void {
@@ -374,6 +380,9 @@ export function removeField(step: BuilderStep, key: string): void {
   step.visible = without(step.visible, key)
   // A list that named fields never turns into the empty one, which names all.
   if (step.editable.trim() !== '') step.editable = without(step.editable, key) || NOTHING
+  for (const part of step.parts) {
+    if (part.fields.trim() !== '') part.fields = without(part.fields, key) || NOTHING
+  }
   for (const rule of step.rules) rule.targets = without(rule.targets, key)
   step.rules = step.rules.filter((rule) => rule.targets !== '')
 }
@@ -416,12 +425,17 @@ function swapKey(
       .join(', ')
   step.visible = swap(step.visible)
   step.editable = swap(step.editable)
+  for (const part of step.parts) part.fields = swap(part.fields)
   for (const rule of step.rules) rule.targets = swap(rule.targets)
   renameInCalls(readers, key, next)
   for (const entry of readers) {
-    entry.targets = entry.targets.map((target) =>
-      target === `field:${key}` ? `field:${next}` : target
-    )
+    const named = (targets: readonly string[]): string[] =>
+      targets.map((target) => (target === `field:${key}` ? `field:${next}` : target))
+    entry.targets = named(entry.targets)
+    for (const part of entry.parts) {
+      part.targets = named(part.targets)
+      if (part.skipWhen !== undefined) part.skipWhen = renamed(part.skipWhen, key, next)
+    }
     if (entry.skipWhen !== undefined) entry.skipWhen = renamed(entry.skipWhen, key, next)
     for (const rule of entry.rules) rule.when = renamed(rule.when, key, next)
   }

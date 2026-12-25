@@ -20,6 +20,7 @@ import {
   escalationWords,
   isMany,
   type LabelledFields,
+  partFacts,
   resultWords,
   skipWords,
   type TargetWords,
@@ -38,6 +39,8 @@ import {
   layout,
   NODE_WIDTH,
   type NodePlace,
+  PART,
+  PARTS_IN_ROW,
   ROW,
 } from './graph.js'
 import type { Problem } from './problems.js'
@@ -63,15 +66,20 @@ export function factsOf(
   const icon = (glyph: Parameters<typeof Icon>[0]['icon']): ReactNode => (
     <Icon icon={glyph} size="sm" color="inherit" />
   )
-  const empty = index > 0 && targetsOf(step).length === 0
+  const empty = index > 0 && step.parts.length === 0 && targetsOf(step).length === 0
   const own = problems.filter((entry) => entry.place === `step:${step.key}`)
   const worst = own[0]
   return [
-    {
-      icon: icon(PersonIcon),
-      words: whoWords(step, index, words),
-      ...(empty ? { tone: 'error' as const } : {}),
-    },
+    // With parts, the boxes under the facts say who acts (WF-6).
+    ...(step.parts.length > 0
+      ? []
+      : [
+          {
+            icon: icon(PersonIcon),
+            words: whoWords(step, index, words),
+            ...(empty ? { tone: 'error' as const } : {}),
+          },
+        ]),
     index === 0
       ? {
           icon: icon('check'),
@@ -353,6 +361,7 @@ function Node(
   const skip = node.skipped ? skipWords(step, fields) : undefined
   const on = selected === node.key
   const many = targetsOf(step).some(isMany)
+  const parts = partFacts(step, words, fields)
   return (
     <>
       {skip === undefined ? null : (
@@ -414,6 +423,33 @@ function Node(
             </span>
           ))}
         </span>
+        {parts.length === 0 ? null : (
+          <span
+            className={css.parts}
+            style={{ gridTemplateColumns: `repeat(${Math.min(parts.length, PARTS_IN_ROW)}, 1fr)` }}
+          >
+            {parts.map((part) => (
+              <span
+                key={part.key}
+                className={css.part}
+                data-part={part.key}
+                data-tone={part.empty ? 'error' : undefined}
+                data-maybe={part.skip === undefined ? undefined : ''}
+                style={{ blockSize: PART - 6 }}
+                title={[
+                  `${part.name}: ${part.who}`,
+                  part.rule,
+                  part.skip === undefined ? '' : `Not needed when ${part.skip}`,
+                ]
+                  .filter((line) => line !== '')
+                  .join('. ')}
+              >
+                <span className="truncate">{part.name}</span>
+                <span className={`truncate ${css.partWho}`}>{part.who}</span>
+              </span>
+            ))}
+          </span>
+        )}
         {node.rows.map(({ facts: outcome }) => (
           <span
             key={outcome.outcome}

@@ -8,7 +8,14 @@ import { avatar, type Child } from '../ui.js'
 import { el, press } from './dom.js'
 import { fieldLabels, fieldName, fieldOf, stepName, stepOf, wordsOf } from './edits.js'
 import { type Conflict, isRecord, split } from './merge.js'
-import { type BuilderModel, type BuilderStep, conditionOf, conditionText } from './model.js'
+import {
+  type BuilderModel,
+  type BuilderStep,
+  conditionOf,
+  conditionText,
+  targetsOfStep,
+} from './model.js'
+import { nameOfPart } from './parts.js'
 import type { Sync } from './sync.js'
 
 export type PanelTab = 'field' | 'step' | 'flow'
@@ -164,13 +171,14 @@ export function targetWords(builder: Builder, target: string): string {
 
 /** Who acts on a step, in words. */
 export function whoActs(builder: Builder, step: BuilderStep): string {
-  const targets = step.targets.filter((target) => target !== '')
+  const targets = targetsOfStep(step)
   if (targets.length === 0) return 'Nobody yet'
   return targets.map((target) => targetWords(builder, target)).join(', ')
 }
 
 /** The completion policy in words (AS-7); empty for the first person who decides. */
 export function completionWords(step: BuilderStep): string {
+  if (step.parts.length > 0) return `${step.parts.map(nameOfPart).join(', ')} decide side by side`
   if (step.completion === 'all') return 'Everyone must decide'
   return step.completion === '' ? '' : `${step.completion} must decide`
 }

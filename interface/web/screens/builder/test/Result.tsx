@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuItem } from '@astryxdesign/core/DropdownMenu'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { stepName, wordsOf } from '../../../../app/builder/edits.js'
 import type { BuilderModel, BuilderStep } from '../../../../app/builder/model.js'
+import { nameOfPart, partOf } from '../../../../app/builder/parts.js'
 import type { DryRunCall, DryRunResult } from '../../../../client/client.js'
 import { list } from '../../../lib/conditions.js'
 import { conditionWords, count, exactTime, outcomePast, outcomeVerb } from '../../../lib/words.js'
@@ -123,9 +124,15 @@ export function Result(props: {
       ) + (members.length > 4 ? ` or ${members.length - 4} more` : '')
     const reason = whoWords(step, index, targetWords)
     const nobody = members.length === 0 && !skipped.has(key)
+    const divided = completion?.parts !== undefined
     const facts = (
       <span key="facts" className={css.facts}>
-        {nobody ? (
+        {(completion?.parts ?? []).map((part) => (
+          <span key={part.key} data-test-part={part.key}>
+            {partResult(step, part, fields, nameOf)}
+          </span>
+        ))}
+        {divided ? null : nobody ? (
           <span className={css.nobody}>
             Nobody matches {reason}, so it would wait for an administrator.
           </span>
@@ -144,7 +151,7 @@ export function Result(props: {
             </span>
           ))}
         <span>
-          {completion === undefined
+          {completion === undefined || divided
             ? decisionWords(step)
             : `${count(completion.required, 'approval')} of ${completion.deciders.length} needed`}
           {timeWords(step) === undefined ? '' : `. ${timeWords(step)}`}
@@ -160,7 +167,7 @@ export function Result(props: {
         : decision === undefined
           ? {}
           : { words: outcomePast(decision) }),
-      who: members.length === 0 ? (nobody ? 'No assignee' : reason) : names,
+      who: members.length === 0 ? (nobody ? 'No assignee' : reason) : divided ? reason : names,
       note:
         walk.current === key ? (
           <span className={css.stacked}>
@@ -178,6 +185,11 @@ export function Result(props: {
     }
   })
 
+  const partTitle = (step: string, key: string): string => {
+    const of = model.steps.find((entry) => entry.key === step)
+    const part = of === undefined ? undefined : partOf(of, key)
+    return part === undefined ? wordsOf(key) : nameOfPart(part)
+  }
   const change = routeChange(props.before, result)
   const steps = result.route.active.length - 1
   const ended =
@@ -322,8 +334,14 @@ export function Result(props: {
               </thead>
               <tbody>
                 {result.timers.map((timer) => (
-                  <tr key={`${timer.kind} ${timer.fireAt}`} data-fired={timer.fired}>
-                    <td>{TIMER[timer.kind] ?? wordsOf(timer.kind)}</td>
+                  <tr
+                    key={`${timer.part ?? ''} ${timer.kind} ${timer.fireAt}`}
+                    data-fired={timer.fired}
+                  >
+                    <td>
+                      {TIMER[timer.kind] ?? wordsOf(timer.kind)}
+                      {timer.part === undefined ? '' : ` of ${partTitle(timer.step, timer.part)}`}
+                    </td>
                     <td>{exactTime(timer.fireAt)}</td>
                     <td>{timer.fired ? 'Sent' : 'Not sent'}</td>
                   </tr>
@@ -368,6 +386,28 @@ export function Result(props: {
       )}
     </div>
   )
+}
+
+type DryRunPart = NonNullable<NonNullable<DryRunResult['completions']>[number]['parts']>[number]
+
+/** One part of the step in the test (S20): who decides, or why it is not needed. */
+function partResult(
+  step: BuilderStep,
+  part: DryRunPart,
+  fields: LabelledFields,
+  nameOf: (id: string) => string
+): string {
+  const held = partOf(step, part.key)
+  const name = held === undefined ? wordsOf(part.key) : nameOfPart(held)
+  if (part.condition !== undefined) {
+    return `${name}: not needed, because ${conditionWords(part.condition, fields)}`
+  }
+  const people = part.deciders.map((id) => inside(nameOf(id)))
+  const who = people.length === 0 ? 'nobody' : list(people, part.required > 1 ? 'and' : 'or')
+  const needed = part.required > 1 ? `, ${count(part.required, 'approval')} needed` : ''
+  return part.unroutable
+    ? `${name}: ${who}${needed}. That is too few, so the part would wait for an administrator.`
+    : `${name}: ${who}${needed}`
 }
 
 function CallRow(props: {

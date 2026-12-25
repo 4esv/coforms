@@ -11,13 +11,9 @@ import {
 } from '@astryxdesign/core/DropdownMenu'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { NumberInput } from '@astryxdesign/core/NumberInput'
-import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Tokenizer } from '@astryxdesign/core/Tokenizer'
-import { createStaticSource, type SearchableItem } from '@astryxdesign/core/Typeahead'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   copyStep,
   fieldName,
@@ -34,37 +30,29 @@ import {
 import {
   type BuilderModel,
   type BuilderStep,
-  type Condition,
   decidesTogether,
   isTakeover,
   positiveMinutes,
   splitList,
 } from '../../../../app/builder/model.js'
 import { list } from '../../../lib/conditions.js'
-import { count, refuses } from '../../../lib/words.js'
+import { refuses } from '../../../lib/words.js'
 import { PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { setOutcomeComment, setOutcomeWay, wayValue } from './acts.js'
-import { ConditionDialog } from './ConditionDialog.js'
-import { readableFields, sourceProblem } from './condition.js'
 import {
   callName,
   callsOf,
-  inside,
-  inUnit,
   type LabelledFields,
   labelOfOutcome,
-  minutesFrom,
   outcomesOf,
   resultWords,
   SEND_BACK,
-  skipWords,
-  type TimeUnit,
-  targetsOf,
-  unitOf,
 } from './facts.js'
+import { WhoDecides } from './PartsEditor.js'
 import type { People } from './problems.js'
+import { ApprovalsField, AssigneeField, Length, SkipField } from './StepControls.js'
 import css from './workflow.module.css'
 
 export interface InspectorProps {
@@ -92,6 +80,7 @@ export function StepInspector(props: InspectorProps): ReactNode {
       if (held !== undefined) change(held, next)
     })
   const shared = { step, index, model, locked, edit }
+  const divided = step.parts.length > 0
   return (
     <Inspector
       title={stepName(step)}
@@ -107,25 +96,29 @@ export function StepInspector(props: InspectorProps): ReactNode {
             {props.starters === undefined ? '' : ` Requests can be submitted by ${props.starters}.`}
           </p>
         ) : (
-          <SkipField {...shared} fields={props.fields} />
+          <SkipField
+            label="Skip this step"
+            none="Never. Every request goes through it."
+            dialog={{ title: `When to skip ${stepName(step)}`, lead: 'Skip this step when' }}
+            value={step.skipWhen}
+            model={model}
+            index={index}
+            fields={props.fields}
+            locked={locked}
+            onChange={(condition) => edit('skip', (held) => (held.skipWhen = condition))}
+          />
         )}
       </InspectorGroup>
       {index === 0 ? null : (
         <>
           <InspectorGroup title="Assignees">
-            <AssigneeField
-              {...shared}
-              label="Who acts on it"
-              value={targetsOf(step)}
-              people={props.people}
-              required
-              onChange={(targets) => edit('targets', (held) => (held.targets = [...targets]))}
-            />
-            <Now targets={targetsOf(step)} people={props.people} />
+            <WhoDecides {...shared} fields={props.fields} people={props.people} />
           </InspectorGroup>
-          <InspectorGroup title="Decision rule">
-            <DecisionField {...shared} />
-          </InspectorGroup>
+          {divided ? null : (
+            <InspectorGroup title="Decision rule">
+              <DecisionField {...shared} />
+            </InspectorGroup>
+          )}
           <InspectorGroup title="Outcomes">
             {props.missing.length === 0 ? null : (
               <Banner
@@ -152,11 +145,17 @@ export function StepInspector(props: InspectorProps): ReactNode {
             />
           </InspectorGroup>
           <InspectorGroup title="Time">
+            {divided ? (
+              <p className={css.quiet}>For each part that has no time of its own.</p>
+            ) : null}
             <Times {...shared} people={props.people} />
           </InspectorGroup>
-          <InspectorGroup title="Take over">
-            <TakeoverField {...shared} />
-          </InspectorGroup>
+          {/* Nobody claims a step with parts, so nobody can take it over (WF-6). */}
+          {divided ? null : (
+            <InspectorGroup title="Take over">
+              <TakeoverField {...shared} />
+            </InspectorGroup>
+          )}
         </>
       )}
       <Calls step={step} />
@@ -286,259 +285,20 @@ function NameField(
   )
 }
 
-/** When the step is passed over (WF-1, S05). */
-function SkipField(props: PartProps & { readonly fields: LabelledFields }): ReactNode {
-  const { step, index, model } = props
-  const builder = useBuilder()
-  const latest = useRef(builder)
-  latest.current = builder
-  const [open, setOpen] = useState(false)
-  const refused = useRef(false)
-  const words = skipWords(step, props.fields)
-  const save = async (condition: Condition | undefined): Promise<string | undefined> => {
-    props.edit('skip', (held) => (held.skipWhen = condition))
-    refused.current = false
-    // TypeScript is checked by the server, so its answer decides whether this stands (ADR 0008).
-    if (condition?.kind !== 'json') return undefined
-    await latest.current.flush()
-    await new Promise((done) => setTimeout(done, 0))
-    const { state, reason } = latest.current.save
-    if (state !== 'refused') return undefined
-    refused.current = true
-    return sourceProblem(reason) ?? reason
-  }
-  return (
-    <div className={css.setting}>
-      <div className={css.settingHead}>
-        <span className={css.settingLabel}>Skip this step</span>
-        {props.locked ? null : (
-          <span className={css.settingActions}>
-            {words === undefined ? null : (
-              <Button
-                label="Remove"
-                size="sm"
-                variant="ghost"
-                onClick={() => props.edit('skip', (held) => (held.skipWhen = undefined))}
-              />
-            )}
-            <Button
-              label={words === undefined ? 'Add condition' : 'Edit'}
-              size="sm"
-              variant="secondary"
-              data-edit-skip=""
-              onClick={() => setOpen(true)}
-            />
-          </span>
-        )}
-      </div>
-      <p className={words === undefined ? css.quiet : css.sentence} data-skip-words="">
-        {words === undefined ? 'Never. Every request goes through it.' : `When ${words}`}
-      </p>
-      {open ? (
-        <ConditionDialog
-          title={`When to skip ${stepName(step)}`}
-          lead="Skip this step when"
-          model={model}
-          fields={props.fields}
-          readable={readableFields(model, index)}
-          value={step.skipWhen}
-          onSave={save}
-          onClose={() => {
-            // A source that the server refused does not stay in the draft.
-            if (refused.current) latest.current.undo()
-            refused.current = false
-            setOpen(false)
-          }}
-        />
-      ) : null}
-    </div>
-  )
-}
-
-interface AssigneeItem extends SearchableItem<{ readonly kind: string }> {}
-
-/** People, groups, teams, and the people that a request itself names (AS-1). */
-function AssigneeField(props: {
-  readonly label: string
-  readonly value: readonly string[]
-  readonly people: People
-  readonly model: BuilderModel
-  readonly index: number
-  readonly locked: boolean
-  readonly required?: boolean
-  readonly disabledMessage?: string
-  readonly description?: string
-  readonly onChange: (targets: readonly string[]) => void
-}): ReactNode {
-  const { directory } = useBuilder()
-  const { model, index } = props
-  const choices = useMemo<AssigneeItem[]>(
-    () => [
-      {
-        id: 'manager-of:starter',
-        label: 'Requester’s manager',
-        auxiliaryData: { kind: 'From the request' },
-      },
-      { id: 'starter', label: 'Requester', auxiliaryData: { kind: 'From the request' } },
-      ...model.steps
-        .slice(0, index)
-        .flatMap((step) => step.fields)
-        .filter(
-          (field, at, all) =>
-            field.control === 'user' && all.findIndex((f) => f.key === field.key) === at
-        )
-        .map((field) => ({
-          id: `field:${field.key}`,
-          label: `Person in “${fieldName(field)}”`,
-          auxiliaryData: { kind: 'From the request' },
-        })),
-      ...directory.teams.map((team) => ({
-        id: team.target,
-        label: team.name,
-        auxiliaryData: { kind: 'Team' },
-      })),
-      ...directory.groups.map((group) => ({
-        id: group.target,
-        label: group.name,
-        auxiliaryData: { kind: 'Group' },
-      })),
-      ...directory.users.map((user) => ({
-        id: user.target,
-        label: user.name,
-        auxiliaryData: { kind: 'Person' },
-      })),
-    ],
-    [directory, model, index]
-  )
-  const source = useMemo(
-    () => createStaticSource(choices, { keywords: (item) => [item.auxiliaryData?.kind ?? ''] }),
-    [choices]
-  )
-  const known = (target: string): AssigneeItem => {
-    const id = /^(starter$|user:|group:|team:|field:|manager-of:)/.test(target)
-      ? target
-      : `user:${target}`
-    return choices.find((entry) => entry.id === id) ?? { id, label: props.people.words(target) }
-  }
-  return (
-    <Tokenizer<AssigneeItem>
-      label={props.label}
-      isRequired={props.required === true}
-      isDisabled={props.locked || props.disabledMessage !== undefined}
-      {...(props.disabledMessage === undefined ? {} : { disabledMessage: props.disabledMessage })}
-      {...(props.description === undefined ? {} : { description: props.description })}
-      placeholder={props.value.length === 0 ? 'Search people, teams and groups' : 'Add'}
-      searchSource={source}
-      value={props.value.map(known)}
-      hasEntriesOnFocus
-      minQueryLength={0}
-      maxMenuItems={12}
-      renderItem={(item) => (
-        <span className={css.choice}>
-          <span className="truncate">{item.label}</span>
-          <span className={css.quiet}>{item.auxiliaryData?.kind}</span>
-        </span>
-      )}
-      {...(props.required === true && props.value.length === 0
-        ? { status: { type: 'error' as const, message: 'Nobody would get this step.' } }
-        : {})}
-      onChange={(items) => props.onChange(items.map((item) => item.id))}
-      data-assignees=""
-    />
-  )
-}
-
-/** Who that is today, so that a team or a group is not a black box. */
-function Now({
-  targets,
-  people,
-}: {
-  readonly targets: readonly string[]
-  readonly people: People
-}): ReactNode {
-  const lines = targets.flatMap(
-    (target): readonly { key: string; words: string; none?: boolean }[] => {
-      if (/^(group|team):/.test(target)) {
-        const members = people.membersOf(target)
-        if (members === undefined)
-          return [{ key: target, words: `${people.words(target)}: the members at that time` }]
-        if (members.length === 0)
-          return [{ key: target, words: `${people.words(target)} has no members now`, none: true }]
-        const names = members.slice(0, 5).map((id) => inside(people.words(`user:${id}`)))
-        const more = members.length - names.length
-        return [
-          {
-            key: target,
-            words: `${count(members.length, 'person', 'people')} now: ${list(more > 0 ? [...names, `${more} more`] : names)}`,
-          },
-        ]
-      }
-      if (target === 'manager-of:starter')
-        return [{ key: target, words: 'The manager in the directory when the request arrives' }]
-      if (target === 'starter') return [{ key: target, words: 'The person who made the request' }]
-      if (target.startsWith('field:'))
-        return [{ key: target, words: 'The person that the request names there' }]
-      return []
-    }
-  )
-  if (lines.length === 0) return null
-  return (
-    <ul className={css.now} data-assignees-now="">
-      {lines.map((line) => (
-        <li key={line.key} data-none={line.none === true ? '' : undefined}>
-          {line.words}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 /** How many must decide (AS-7, ADR 0017). */
 function DecisionField(props: PartProps): ReactNode {
   const { step } = props
-  const needed = positiveMinutes(step.completion)
-  const mode = step.completion === 'all' ? 'all' : needed === undefined ? 'first' : 'count'
   const asks = step.fields.filter((field) => splitList(step.editable).includes(field.key))
-  const set = (completion: string): void =>
-    props.edit('completion', (held) => (held.completion = completion))
   return (
     <>
-      <RadioList
-        label="How many must decide"
-        isLabelHidden
-        size="sm"
-        isDisabled={props.locked}
-        value={mode}
-        onChange={(next: string) => set(next === 'all' ? 'all' : next === 'count' ? '2' : '')}
-      >
-        <RadioListItem
-          value="first"
-          label="One of them"
-          description="The first person to claim it decides for all."
-        />
-        <RadioListItem
-          value="all"
-          label="Everyone"
-          description="Goes on when every assignee approved."
-        />
-        <RadioListItem
-          value="count"
-          label="A number of them"
-          description="Goes on after this many approvals."
-        />
-      </RadioList>
-      {mode === 'count' ? (
-        <NumberInput
-          label="Approvals needed"
-          width={140}
-          min={1}
-          isIntegerOnly
-          isWheelEnabled={false}
-          isDisabled={props.locked}
-          value={needed ?? 2}
-          onChange={(value: number) => set(String(Math.max(1, value)))}
-        />
-      ) : null}
+      <ApprovalsField
+        value={step.completion}
+        locked={props.locked}
+        first="The first person to claim it decides for all."
+        onChange={(completion) =>
+          props.edit('completion', (held) => (held.completion = completion))
+        }
+      />
       {decidesTogether(step) && step.fields.length > 0 ? (
         <p className={css.quiet}>
           People who decide together fill in no fields and sign nothing in this step.
@@ -749,53 +509,6 @@ function OutcomeName(props: {
         value={text}
         onChange={(next) => setText(next)}
         onEnter={settle}
-      />
-    </div>
-  )
-}
-
-/** A length of time as a number and its unit. */
-function Length(props: {
-  readonly label: string
-  readonly minutes: string
-  readonly locked: boolean
-  readonly none: string
-  readonly onChange: (minutes: string) => void
-}): ReactNode {
-  const minutes = positiveMinutes(props.minutes)
-  const [picked, setPicked] = useState<TimeUnit | undefined>(undefined)
-  const unit = picked ?? unitOf(minutes)
-  return (
-    <div className={css.length}>
-      <NumberInput
-        label={props.label}
-        min={1}
-        placeholder={props.none}
-        hasClear
-        isWheelEnabled={false}
-        isDisabled={props.locked}
-        value={minutes === undefined ? null : Math.round(inUnit(minutes, unit) * 100) / 100}
-        onChange={(value: number | null) =>
-          props.onChange(value === null ? '' : String(minutesFrom(value, unit)))
-        }
-      />
-      <Selector
-        label={`${props.label}, unit`}
-        isLabelHidden
-        isDisabled={props.locked}
-        options={[
-          { value: 'minutes', label: 'minutes' },
-          { value: 'hours', label: 'hours' },
-          { value: 'days', label: 'days' },
-        ]}
-        value={unit}
-        onChange={(value: string | null) => {
-          const next = (value ?? 'days') as TimeUnit
-          setPicked(next)
-          // The number stays and its unit changes, as it reads on the screen.
-          if (minutes !== undefined)
-            props.onChange(String(minutesFrom(inUnit(minutes, unit), next)))
-        }}
       />
     </div>
   )

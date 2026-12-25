@@ -241,6 +241,17 @@ describe('where forms use a team', () => {
     expect(usesOf({ kind: 'group', id: 'g1' }, forms)[0]?.as).toBe('Escalated to')
     expect(usesOf({ kind: 'team', id: 'empty' }, forms)).toEqual([])
   })
+
+  it('finds a team in one part of a step (#317, WF-6)', () => {
+    const parts = [
+      { key: 'legal', targets: [{ team: 'legal-affairs' }] },
+      { key: 'it', targets: [{ user: 'p1' }], escalationTargets: [{ team: 'board' }] },
+    ]
+    const forms = [{ slug: 'buy', title: 'Buy', steps: [{ key: 'review', parts }] }]
+    const how = (id: string) => usesOf({ kind: 'team', id }, forms).map(({ as }) => as)
+    expect(how('legal-affairs')).toEqual(['Assigned to'])
+    expect(how('board')).toEqual(['Escalated to'])
+  })
 })
 
 describe('scopes in words', () => {

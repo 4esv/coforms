@@ -42,10 +42,12 @@ import {
   type RuleEffect,
   splitList,
   type Transition,
+  targetsOfStep,
 } from './model.js'
 import {
   type Builder,
   check,
+  completionWords,
   conflictBoxes,
   input,
   messageOf,
@@ -54,6 +56,7 @@ import {
   row,
   select,
   targetWords,
+  whoActs,
 } from './state.js'
 
 export function renderPanel(builder: Builder, step: BuilderStep, index: number): HTMLElement {
@@ -346,11 +349,11 @@ function renderStepTab(builder: Builder, step: BuilderStep, index: number): HTML
       row(
         'Who acts',
         input({
-          value: step.targets.filter((target) => target !== '').join(', '),
+          value: targetsOfStep(step).join(', '),
           where: `${place}/target:0`,
           class: 'b-code',
           dataset: { target: '0' },
-          disabled,
+          disabled: disabled || step.parts.length > 0,
           onCommit: (text) =>
             changeStep(builder, step, 'targets', (held) => {
               held.targets = splitList(text)
@@ -557,6 +560,15 @@ function renderWho(
   index: number,
   disabled: boolean
 ): HTMLElement {
+  // The parts of a step (WF-6) are built in the new interface; here they are read.
+  if (step.parts.length > 0) {
+    return el(
+      'div',
+      { dataset: { parts: String(step.parts.length) } },
+      el('p', {}, `${whoActs(builder, step)}. ${completionWords(step)}.`),
+      el('p', { class: 'hint' }, 'Change the parts of this step in the new form builder.')
+    )
+  }
   const targets = step.targets.filter((target) => target !== '')
   const set = (next: readonly string[]): void =>
     changeStep(builder, step, 'targets', (held) => {

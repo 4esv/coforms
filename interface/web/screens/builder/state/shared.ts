@@ -19,9 +19,12 @@ import {
   type BuilderField,
   type BuilderModel,
   type BuilderStep,
+  decidesTogether,
   NOTHING,
   splitList,
+  targetsOfStep,
 } from '../../../../app/builder/model.js'
+import { nameOfPart } from '../../../../app/builder/parts.js'
 import { fieldsInSection } from './sections.js'
 
 export type Access = 'hidden' | 'read' | 'edit'
@@ -35,7 +38,7 @@ export function homeOf(model: BuilderModel, key: string): BuilderStep | undefine
 export function accessOf(step: BuilderStep, key: string): Access {
   if (fieldOf(step, key) === undefined || !lists(step.visible, key)) return 'hidden'
   // Several people who decide together change nothing (AS-7).
-  if (step.completion !== '') return 'read'
+  if (decidesTogether(step)) return 'read'
   return lists(step.editable, key) ? 'edit' : 'read'
 }
 
@@ -207,6 +210,7 @@ export function renameEverywhere(model: BuilderModel, key: string, text: string)
           .join(', ')
       step.visible = swap(step.visible)
       step.editable = swap(step.editable)
+      for (const part of step.parts) part.fields = swap(part.fields)
       for (const rule of step.rules) rule.targets = swap(rule.targets)
     }
     if (step.raw?.calls !== undefined) {
@@ -240,7 +244,11 @@ export function usesOf(model: BuilderModel, key: string): readonly string[] {
     const rules = step.rules.filter((rule) => readsOf(rule.when).includes(key)).length
     if (rules > 0)
       uses.push(`Read by ${rules} ${rules === 1 ? 'condition' : 'conditions'} in ${name}`)
-    if (step.targets.includes(`field:${key}`)) uses.push(`Names the assignee of ${name}`)
+    for (const part of step.parts) {
+      if (readsOf(part.skipWhen).includes(key))
+        uses.push(`Decides whether ${nameOfPart(part)} (${name}) is needed`)
+    }
+    if (targetsOfStep(step).includes(`field:${key}`)) uses.push(`Names the assignee of ${name}`)
     if (JSON.stringify(step.raw?.calls ?? null).includes(`{"var":"${key}"}`))
       uses.push(`Sent to a connection after ${name}`)
   }

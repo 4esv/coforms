@@ -11,7 +11,12 @@ import { outcomesOf, SEND_BACK } from '../workflow/facts.js'
 
 /** The answers of the request form that decide which steps a request goes through, in form order. */
 export function routeFields(model: BuilderModel): readonly BuilderField[] {
-  const read = new Set(model.steps.flatMap((step) => readsOf(step.skipWhen)))
+  const read = new Set(
+    model.steps.flatMap((step) => [
+      ...readsOf(step.skipWhen),
+      ...step.parts.flatMap((part) => readsOf(part.skipWhen)),
+    ])
+  )
   return (model.steps[0]?.fields ?? []).filter((field) => read.has(field.key))
 }
 

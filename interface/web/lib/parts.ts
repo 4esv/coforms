@@ -72,7 +72,6 @@ export function placeWords(
 export function approvedWords(step: TrackerStep | undefined): string | undefined {
   const group = groupOf(step)
   if (group === undefined) return undefined
-  if (step?.parts === undefined) return `${group.approvals} of ${group.required} approved`
-  const approved = inState(step.parts, 'approved').length
-  return `${approved} of ${group.required} parts approved`
+  const what = step?.parts === undefined ? '' : ' parts'
+  return `${group.approvals} of ${group.required}${what} approved`
 }

@@ -12,6 +12,13 @@ export const HEAD = 44
 export const FACT = 24
 export const FACTS_PAD = 12
 export const ROW = 30
+/** The parts of a step stand side by side in it, this many in a row (WF-6). */
+export const PARTS_IN_ROW = 3
+export const PART = 46
+/** Under the last row of parts. */
+export const PARTS_PAD = 8
+export const partsHeight = (count: number): number =>
+  count === 0 ? 0 : Math.ceil(count / PARTS_IN_ROW) * PART + PARTS_PAD
 /** Between two steps: room for the join of a skip, the outcomes that go on, and "Add step". */
 export const GAP = 96
 export const END_WIDTH = 156
@@ -142,7 +149,7 @@ export function layout(model: BuilderModel, factsOf: (index: number) => number):
     const list = all[index] ?? []
     const onward = list.filter((entry) => entry.way.kind === 'next')
     const own = list.filter((entry) => entry.way.kind !== 'next')
-    const top = HEAD + facts * FACT + FACTS_PAD
+    const top = HEAD + facts * FACT + FACTS_PAD + partsHeight(step.parts.length)
     const height = top + own.length * ROW
     nodes.push({
       key: step.key,

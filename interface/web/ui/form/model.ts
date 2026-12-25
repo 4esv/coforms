@@ -381,7 +381,13 @@ export function routeAhead(
     .flatMap((entry): readonly AheadStep[] => {
       const step = steps.find((candidate) => candidate.key === entry.key)
       const title = typeof step?.label === 'string' ? step.label : entry.name
-      const base = { key: entry.key, title, who: entry.targets.join(', ') }
+      // With parts, the ones that the present answers leave out are not asked (WF-6).
+      const parts = records(step?.parts)
+      const asked = entry.targets.filter(
+        (_, at) =>
+          parts[at]?.skipWhen === undefined || evaluate(parts[at].skipWhen, values) !== true
+      )
+      const base = { key: entry.key, title, who: asked.join(', ') }
       if (step?.skipWhen === undefined) return [base]
       const open = variablesOf(step.skipWhen).some((key) => !answered(values[key]))
       const skip = open ? undefined : evaluate(step.skipWhen, values)
@@ -404,6 +410,7 @@ export function readByRules(definition: Json, stepKey: string): readonly string[
   const found = stepsOf(definition).flatMap((step) => [
     ...(step.key === stepKey ? records(step.rules).flatMap((rule) => variablesOf(rule.when)) : []),
     ...variablesOf(step.skipWhen),
+    ...records(step.parts).flatMap((part) => variablesOf(part.skipWhen)),
   ])
   return [...new Set(found)].filter((key) => key !== 'context')
 }

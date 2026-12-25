@@ -6,12 +6,15 @@
 import { outcomeLabel, stepName } from '../../../../app/builder/edits.js'
 import {
   type BuilderModel,
+  type BuilderPart,
   type BuilderStep,
   positiveMinutes,
   splitList,
   type Transition,
+  targetsOfStep,
   treeOf,
 } from '../../../../app/builder/model.js'
+import { nameOfPart } from '../../../../app/builder/parts.js'
 import { list } from '../../../lib/conditions.js'
 import {
   conditionWords,
@@ -58,12 +61,13 @@ export const inside = (name: string): string => (name === 'You' ? 'you' : name)
 export const labelOfOutcome = (step: BuilderStep | undefined, outcome: string): string =>
   (step === undefined ? undefined : outcomeLabel(step, outcome)) ?? outcomeVerb(outcome)
 
-export const targetsOf = (step: BuilderStep): readonly string[] =>
-  step.targets.map((target) => target.trim()).filter((target) => target !== '')
+/** Everybody who acts on a step, through its parts too (WF-6). */
+export const targetsOf = (step: BuilderStep): readonly string[] => targetsOfStep(step)
 
 /** Who acts on a step. The first step belongs to whoever makes the request. */
 export function whoWords(step: BuilderStep, index: number, words: TargetWords): string {
   if (index === 0) return 'Filled in by the requester'
+  if (step.parts.length > 0) return list(step.parts.map(nameOfPart))
   const targets = targetsOf(step)
   return targets.length === 0 ? 'No assignee' : list(targets.map(words), 'or')
 }
@@ -73,6 +77,7 @@ export const isMany = (target: string): boolean => /^(group|team):/.test(target)
 
 /** How many must decide before the step is over (AS-7). */
 export function decisionWords(step: BuilderStep): string {
+  if (step.parts.length > 0) return `All ${step.parts.length} parts must approve`
   if (step.completion === 'all') return 'Everyone must approve'
   const needed = positiveMinutes(step.completion)
   if (needed !== undefined)
@@ -83,8 +88,48 @@ export function decisionWords(step: BuilderStep): string {
     : 'One person decides'
 }
 
+/** One part of a step in words (WF-6): who decides, how many, and when it is not needed. */
+export interface PartFacts {
+  readonly key: string
+  readonly name: string
+  readonly who: string
+  readonly rule: string
+  readonly time: string | undefined
+  readonly skip: string | undefined
+  /** It has nobody, so no request can pass the step. */
+  readonly empty: boolean
+}
+
+export const partFacts = (
+  step: BuilderStep,
+  words: TargetWords,
+  fields: LabelledFields
+): readonly PartFacts[] =>
+  step.parts.map((part) => {
+    const targets = part.targets.filter((target) => target.trim() !== '')
+    return {
+      key: part.key,
+      name: nameOfPart(part),
+      who: targets.length === 0 ? 'No assignee' : list(targets.map(words), 'or'),
+      rule: partRule(part),
+      time: timeWords(part),
+      skip: skipWords(part, fields),
+      empty: targets.length === 0,
+    }
+  })
+
+/** How many people of a part must approve. Nobody claims a part, so any of them can. */
+export function partRule(part: Pick<BuilderPart, 'completion' | 'targets'>): string {
+  if (part.completion === 'all') return 'Everyone approves'
+  const needed = positiveMinutes(part.completion) ?? 1
+  if (needed > 1) return `${needed} approvals`
+  return part.targets.length > 1 || part.targets.some(isMany) ? 'One of them approves' : ''
+}
+
 /** When a step is due and what happens until then; undefined without a time. */
-export function timeWords(step: BuilderStep): string | undefined {
+export function timeWords(
+  step: Pick<BuilderStep, 'deadlineMinutes' | 'reminderMinutes'>
+): string | undefined {
   const due = positiveMinutes(step.deadlineMinutes)
   const every = positiveMinutes(step.reminderMinutes)
   const parts = [
@@ -176,7 +221,10 @@ export function wayWords(model: BuilderModel, way: Way): string {
 }
 
 /** The condition that passes a step, as a sentence without its first word: "Total is at most 10,000". */
-export function skipWords(step: BuilderStep, fields: LabelledFields): string | undefined {
+export function skipWords(
+  step: Pick<BuilderStep, 'skipWhen'>,
+  fields: LabelledFields
+): string | undefined {
   const { skipWhen } = step
   if (skipWhen === undefined) return undefined
   // A source without words of its own says at least that it is one.
@@ -222,6 +270,10 @@ export function describeStep(
     `Step ${index + 1}, ${stepName(step)}`,
     whoWords(step, index, words),
     ...(index === 0 ? [] : [decisionWords(step)]),
+    ...partFacts(step, words, fields).map(
+      (part) =>
+        `${part.name}: ${part.who}${part.skip === undefined ? '' : `, not needed when ${part.skip}`}`
+    ),
     ...(time === undefined ? [] : [time]),
     ...(late === undefined ? [] : [late]),
     ...(skip === undefined ? [] : [`Skipped when ${skip}`]),

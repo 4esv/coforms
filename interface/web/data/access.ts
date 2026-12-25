@@ -394,6 +394,11 @@ export interface FormSteps {
     readonly label?: string
     readonly targets?: readonly unknown[]
     readonly escalationTargets?: readonly unknown[]
+    /** The parts of the step, each with people of its own (WF-6). */
+    readonly parts?: readonly {
+      readonly targets?: readonly unknown[]
+      readonly escalationTargets?: readonly unknown[]
+    }[]
   }[]
 }
 
@@ -425,11 +430,14 @@ export function usesOf(
         stepName: step.label ?? humanize(step.key),
         as,
       })
+      const work = [step, ...(step.parts ?? [])]
       return [
-        ...((step.targets ?? []).some((target) => names(target, principal))
+        ...(work.some(({ targets = [] }) => targets.some((target) => names(target, principal)))
           ? [use('Assigned to')]
           : []),
-        ...((step.escalationTargets ?? []).some((target) => names(target, principal))
+        ...(work.some(({ escalationTargets = [] }) =>
+          escalationTargets.some((target) => names(target, principal))
+        )
           ? [use('Escalated to')]
           : []),
       ]

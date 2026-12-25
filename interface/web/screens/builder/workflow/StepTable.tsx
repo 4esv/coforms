@@ -10,6 +10,8 @@ import {
   escalationWords,
   type LabelledFields,
   outcomesOf,
+  type PartFacts,
+  partFacts,
   skipWords,
   type TargetWords,
   timeWords,
@@ -25,12 +27,19 @@ interface StepRow {
   readonly name: string
   readonly who: string
   readonly rule: string
+  readonly parts: readonly PartFacts[]
   readonly outcomes: readonly { readonly label: string; readonly to: string }[]
   readonly due: string
   readonly late: string | undefined
   readonly skip: string
   readonly problem: Problem | undefined
 }
+
+/** "Procurement, 2 approvals, not needed when Total is at most 5,000". */
+const partLine = (part: PartFacts): string =>
+  [part.who, part.rule, part.skip === undefined ? '' : `not needed when ${part.skip}`]
+    .filter((words) => words !== '')
+    .join(', ')
 
 export function StepTable(props: {
   readonly model: BuilderModel
@@ -49,6 +58,7 @@ export function StepTable(props: {
       name: stepName(step),
       who: whoWords(step, index, words),
       rule: index === 0 ? '' : decisionWords(step),
+      parts: partFacts(step, words, fields),
       outcomes:
         index === 0
           ? [
@@ -97,7 +107,12 @@ export function StepTable(props: {
       width: proportional(1.4, { minWidth: 150 }),
       cell: (row) => (
         <span className={css.lines}>
-          <span>{row.who}</span>
+          {row.parts.length === 0 ? <span>{row.who}</span> : null}
+          {row.parts.map((part) => (
+            <span key={part.key} data-part={part.key}>
+              {part.name}: <span className={css.quiet}>{partLine(part)}</span>
+            </span>
+          ))}
           {row.rule === '' ? null : <span className={css.quiet}>{row.rule}</span>}
         </span>
       ),
@@ -156,7 +171,13 @@ export function StepTable(props: {
           title: `${row.index + 1}. ${row.name}`,
           detail: (
             <span className={css.phoneRow}>
-              <span>{row.who}</span>
+              {row.parts.length === 0 ? (
+                <span>{row.who}</span>
+              ) : (
+                row.parts.map((part) => (
+                  <span key={part.key}>{`${part.name}: ${partLine(part)}`}</span>
+                ))
+              )}
               {row.outcomes.map((entry) => (
                 <span key={entry.label}>
                   {entry.label}: {entry.to}

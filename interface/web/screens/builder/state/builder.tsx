@@ -18,7 +18,8 @@ import { type Builder, type BuilderStore, mayOf, openBuilder } from './store.js'
 
 export type { Builder, Choice, Directory, May, SaveInfo } from './store.js'
 
-const Store = createContext<BuilderStore | undefined>(undefined)
+/** Exported for the tests that render a part of the builder without a server. */
+export const Store = createContext<BuilderStore | undefined>(undefined)
 
 function useStore(): BuilderStore {
   const store = useContext(Store)

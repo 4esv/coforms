@@ -164,6 +164,23 @@ test('WF-1 the steps ahead follow the answers', () => {
   expect(open[1]?.condition).toBe('Only when Region is International')
 })
 
+test('#317 WF-6 a step with parts is ahead for the parts that the answers ask', () => {
+  const parts = [
+    { key: 'legal', targets: [{ team: 'legal' }] },
+    {
+      key: 'it',
+      label: 'IT office',
+      targets: [{ team: 'it' }],
+      skipWhen: { '!=': [{ var: 'region' }, 'International'] },
+    },
+  ]
+  const divided = { steps: [{ key: 'request' }, { key: 'reviews', parts }] }
+  const who = (values: object) => routeAhead(divided, values as never)[0]?.who
+  expect(who({ region: 'International' })).toBe('Legal, IT office')
+  expect(who({ region: 'Domestic' })).toBe('Legal')
+  expect(readByRules(divided, 'request')).toEqual(['region'])
+})
+
 test('a submit answers for each field that a rule reads', () => {
   expect(readByRules(definition, 'request').toSorted()).toEqual(['region', 'total'])
 })

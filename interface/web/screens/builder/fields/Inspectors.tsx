@@ -14,10 +14,12 @@ import {
   type BuilderField,
   type BuilderRule,
   CHOICE_CONTROLS,
+  decidesTogether,
   isBuilderControl,
   optionList,
   type RuleEffect,
   splitList,
+  targetsOfStep,
 } from '../../../../app/builder/model.js'
 import type { JsonValue } from '../../../../app/form.js'
 import { count } from '../../../lib/words.js'
@@ -384,7 +386,7 @@ function AccessTable({ field }: { readonly field: BuilderField }): ReactNode {
               value={accessOf(step, field.key)}
               options={ACCESS.filter(
                 (entry) =>
-                  entry.value !== 'edit' || (step.completion === '' && field.control !== 'static')
+                  entry.value !== 'edit' || (!decidesTogether(step) && field.control !== 'static')
               ).map((entry) => ({ ...entry }))}
               onChange={(value) =>
                 edit(`${placeOf(step.key, field.key)}/access`, (held) =>
@@ -740,7 +742,7 @@ function StepFieldsInspector(): ReactNode {
         <dl className={css.facts}>
           <div>
             <dt>Assigned to</dt>
-            <dd>{step.targets.map(builder.targetWords).join(', ') || 'Nobody'}</dd>
+            <dd>{targetsOfStep(step).map(builder.targetWords).join(', ') || 'Nobody'}</dd>
           </div>
           <div>
             <dt>Fields</dt>
@@ -790,7 +792,7 @@ function StepFieldsInspector(): ReactNode {
                     isDisabled={!may.build}
                     value={accessOf(step, field.key)}
                     options={ACCESS.filter(
-                      (entry) => entry.value !== 'edit' || step.completion === ''
+                      (entry) => entry.value !== 'edit' || !decidesTogether(step)
                     ).map((entry) => ({ ...entry }))}
                     onChange={(value) =>
                       edit(`${place}/access/${field.key}`, (held) =>

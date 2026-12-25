@@ -30,6 +30,9 @@ import { startInstance, submitInstance } from '../engine/submission.js'
 import { timeline } from '../engine/timeline.js'
 import { trackerOf } from '../engine/tracker.js'
 import { undoAction, undoableAction } from '../engine/undo.js'
+import { stepOf } from '../interface/app/builder/edits.js'
+import { readModel, writeDefinition } from '../interface/app/builder/model.js'
+import { addPart, divideStep, removePart, uniteStep } from '../interface/app/builder/parts.js'
 import { defineFlow } from '../sdk/index.js'
 
 // Issue #317, S20, WF-6, ADR 0037: a step whose parts decide side by side.
@@ -737,4 +740,27 @@ test('#317 VT-13 a reminder that a person sends names the parts that wait for th
     [KIM, ['finance']],
     [JO, ['finance', 'it']],
   ])
+})
+
+test('#317 DF-4 the engine reads what the builder writes for a step with parts', () => {
+  const written = JSON.parse(serialize(flowOf()))
+  const change = (edit: (step: NonNullable<ReturnType<typeof stepOf>>) => void, key = 'review') => {
+    const model = readModel(structuredClone(written))
+    const step = stepOf(model, key)
+    if (step === undefined) throw new Error('no step')
+    edit(step)
+    return parse(JSON.stringify(writeDefinition(model))).steps.find((one) => one.key === key)
+  }
+  expect(change(() => undefined)?.parts).toHaveLength(3)
+  expect(change(uniteStep)).toMatchObject({ completion: { count: 4 } })
+  expect(change((step) => void removePart(step, 'it'))?.parts).toHaveLength(2)
+  const nobody = (step: NonNullable<ReturnType<typeof stepOf>>): void => {
+    addPart(step, 'Safety')
+  }
+  expect(() => change(nobody), 'a part needs people').toThrow('goes to nobody; name a target')
+  const divided = change((step) => {
+    divideStep(step)
+    step.parts[1]?.targets.push('team:legal')
+  }, 'order')
+  expect(divided?.parts?.map(({ key }) => key)).toEqual(['part_1', 'part_2'])
 })

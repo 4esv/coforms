@@ -17,6 +17,7 @@ import {
   isBuilderControl,
   treeOf,
 } from '../../../../app/builder/model.js'
+import { nameOfPart, partOf } from '../../../../app/builder/parts.js'
 import type { AttributedChange } from '../../../../client/client.js'
 import { conditionWords } from '../../../lib/words.js'
 import { CONTROL_NAMES } from './controls.js'
@@ -74,6 +75,7 @@ const PARTS: Readonly<Record<string, string>> = {
   steps: 'Order of the steps',
   fields: 'Order of the fields',
   sections: 'Order of the sections',
+  parts: 'Parts',
   reminderMinutes: 'Reminder',
   deadlineMinutes: 'Due time',
   escalationTargets: 'Escalation',
@@ -91,7 +93,7 @@ export function partName(path: string): string {
   const parts = split(path)
   const last = parts.at(-1) ?? ''
   // The key of a step or a field may be a word of the definition too.
-  const isEntry = ['steps', 'fields', 'sections'].includes(parts.at(-2) ?? '')
+  const isEntry = ['steps', 'fields', 'sections', 'parts'].includes(parts.at(-2) ?? '')
   return isEntry ? '' : (PARTS[last] ?? '')
 }
 
@@ -174,14 +176,27 @@ export function valueWords(form: Named, path: string, value: unknown): string {
   return typeof key === 'string' ? 'Kept' : 'Set'
 }
 
+const isPart = (path: string): boolean => split(path)[2] === 'parts' && split(path).length > 3
+
+/** Which part of a step a path is about (WF-6): ": Finance", or nothing. */
+function partWords(model: BuilderModel, path: string): string {
+  if (!isPart(path)) return ''
+  const [, step = '', , key = ''] = split(path)
+  const held = stepOf(model, step)
+  const part = held === undefined ? undefined : partOf(held, key)
+  return `: ${part === undefined ? wordsOf(key) : nameOfPart(part)}`
+}
+
 /** One change as a sentence: "Amount: Required is now “Yes”". */
 export function changeWords(form: Named, change: AttributedChange): string {
   const place = placeOfPath(change.path)
-  const name = place === 'flow' ? 'Form' : placeName(form.model, place)
+  const name = `${place === 'flow' ? 'Form' : placeName(form.model, place)}${partWords(form.model, change.path)}`
   const what = partName(change.path)
   const last = split(change.path).at(-1) ?? ''
   if (what === '' && /\badded\b/.test(change.message)) return `${name} is new`
-  if (what === '' && /\bremoved\b/.test(change.message)) return `${wordsOf(last)} is removed`
+  if (what === '' && /\bremoved\b/.test(change.message)) {
+    return isPart(change.path) ? `${name} is removed` : `${wordsOf(last)} is removed`
+  }
   if (what.startsWith('Order')) return `${name}: the order changed`
   if (change.after === undefined && change.before === undefined) {
     return what === '' ? `${name} changed` : `${name}: ${what} changed`

@@ -5,7 +5,13 @@
 // the server appends it once. The engine authorizes each one (A9).
 
 import { appendOperation, type Grant } from '../../client/client.js'
-import { type BuilderModel, type BuilderStep, principalOfTarget, splitList } from './model.js'
+import {
+  type BuilderModel,
+  type BuilderStep,
+  principalOfTarget,
+  splitList,
+  targetsOfStep,
+} from './model.js'
 
 /** The event type of a grant change (AC-2, I14). */
 const GRANT_CHANGE_TYPE = 'config.grant.changed@1'
@@ -45,18 +51,16 @@ export function grantsOfStep(
   actor: string
 ): readonly OutcomeGrant[] {
   return splitList(step.outcomes).flatMap((outcome) =>
-    step.targets
-      .filter((target) => target !== '')
-      .flatMap((target) =>
-        (target === 'starter'
-          ? starters.length > 0
-            ? starters
-            : [actor]
-          : [principalOfTarget(target)]
-        )
-          .filter((principal) => principal !== '')
-          .map((principal) => ({ step: step.key, target, principal, outcome }))
+    targetsOfStep(step).flatMap((target) =>
+      (target === 'starter'
+        ? starters.length > 0
+          ? starters
+          : [actor]
+        : [principalOfTarget(target)]
       )
+        .filter((principal) => principal !== '')
+        .map((principal) => ({ step: step.key, target, principal, outcome }))
+    )
   )
 }
 

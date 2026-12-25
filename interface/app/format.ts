@@ -263,9 +263,14 @@ export function routeOf(
   return steps.map((step) => ({
     key: String(step.key),
     name: humanize(String(step.key)),
-    targets: (Array.isArray(step.targets) ? step.targets.filter(isRecord) : []).map((target) =>
-      describeTarget(target, names, labels)
-    ),
+    // A step with parts is for them (WF-6): "Legal", "Finance".
+    targets: Array.isArray(step.parts)
+      ? step.parts
+          .filter(isRecord)
+          .map((part) => (typeof part.label === 'string' ? part.label : humanize(String(part.key))))
+      : (Array.isArray(step.targets) ? step.targets.filter(isRecord) : []).map((target) =>
+          describeTarget(target, names, labels)
+        ),
     conditional: step.skipWhen !== undefined,
   }))
 }
@@ -311,13 +316,16 @@ export interface GroupStep {
 
 /** The group part of a tracker step, or undefined on a step one person completes. */
 export function groupOf(step: object | undefined): GroupStep | undefined {
-  const { required, approves, decisions, pending } = (step ?? {}) as Record<string, unknown>
+  const { required, approves, decisions, pending, parts } = (step ?? {}) as Record<string, unknown>
   if (typeof required !== 'number') return undefined
   const made = (Array.isArray(decisions) ? decisions : []) as readonly Decided[]
   return {
     required,
     decisions: made,
-    approvals: made.filter((entry) => approves === undefined || entry.outcome === approves).length,
+    // With parts, the step counts the parts that approved and not their people (WF-6).
+    approvals: Array.isArray(parts)
+      ? parts.filter((part) => isRecord(part) && part.state === 'approved').length
+      : made.filter((entry) => approves === undefined || entry.outcome === approves).length,
     pending: (Array.isArray(pending) ? pending : []) as readonly string[],
   }
 }

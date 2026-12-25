@@ -68,6 +68,7 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
     const reads = [
       ...readsOf(step.skipWhen),
       ...step.rules.flatMap((rule) => readsOf(rule.when)),
+      ...step.parts.flatMap((part) => readsOf(part.skipWhen)),
     ].filter((key) => !key.startsWith('context.') && !known.has(key.split('.')[0] ?? key))
     for (const key of new Set(reads)) {
       found.push({

@@ -123,7 +123,9 @@ function renderSheet(builder: Builder, step: BuilderStep, index: number): HTMLEl
       el('span', { class: 'b-sheet-name' }, `${index + 1}. ${stepName(step)}`),
       el('span', { class: 'b-sheet-line' }, whoActs(builder, step)),
       el('span', { class: 'b-sheet-line muted' }, outcomes === '' ? 'No buttons yet' : outcomes),
-      step.completion === '' ? null : el('span', { class: 'b-sheet-line' }, completionWords(step)),
+      completionWords(step) === ''
+        ? null
+        : el('span', { class: 'b-sheet-line' }, completionWords(step)),
       step.skipWhen === undefined
         ? null
         : el(

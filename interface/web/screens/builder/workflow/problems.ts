@@ -5,9 +5,10 @@
 
 import { fieldName, stepName } from '../../../../app/builder/edits.js'
 import { type BuilderModel, positiveMinutes, splitList } from '../../../../app/builder/model.js'
+import { nameOfPart } from '../../../../app/builder/parts.js'
 import { type FormProblem, problemsOf } from '../state/problems.js'
 import { unfinished } from './condition.js'
-import { outcomesOf, targetsOf } from './facts.js'
+import { outcomesOf } from './facts.js'
 
 /** An error keeps the draft from being published; a warning does not. */
 export type Problem = FormProblem
@@ -72,7 +73,6 @@ function ofWorkflow(model: BuilderModel, people: People): readonly Problem[] {
   const stuck = new Set(stepsWithoutEnd(model))
   model.steps.forEach((step, index) => {
     const name = stepName(step)
-    const targets = targetsOf(step)
     if (index > 0) {
       const outcomes = outcomesOf(model, index)
       for (const { outcome, label, way } of outcomes) {
@@ -88,17 +88,54 @@ function ofWorkflow(model: BuilderModel, people: People): readonly Problem[] {
       if (outcomes.length > 0 && stuck.has(index))
         add('error', step.key, `No outcome of ${name} ever finishes the request`)
     }
+    assignees(name, step.key, step.targets, step.completion)
+    for (const part of step.parts) {
+      const title = `${nameOfPart(part)} (${name})`
+      const targets = part.targets.filter((target) => target.trim() !== '')
+      if (targets.length === 0) add('error', step.key, `${title} has no assignee`)
+      assignees(title, step.key, targets, part.completion)
+      if (part.skipWhen !== undefined && unfinished(part.skipWhen))
+        add('error', step.key, `The condition that leaves out ${title} is not complete`)
+      times(title, step.key, {
+        deadlineMinutes: part.deadlineMinutes || step.deadlineMinutes,
+        reminderMinutes: part.reminderMinutes || step.reminderMinutes,
+        escalationTargets: part.escalationTargets,
+      })
+    }
+    // A step whose parts all have a condition can pass with nobody's decision (S20).
+    if (step.parts.length > 0 && step.parts.every((part) => part.skipWhen !== undefined))
+      add(
+        'warning',
+        step.key,
+        `Every part of ${name} has a condition, so a request can pass it without a decision`
+      )
+    if (step.skipWhen !== undefined) {
+      if (unfinished(step.skipWhen))
+        add('error', step.key, `The condition that skips ${name} is not complete`)
+    }
+    // With parts, the times of the step stand in where a part has none.
+    if (step.parts.length === 0) times(name, step.key, step)
+  })
+  return problems
+
+  /** Whether the people of a step or of a part are there, and are enough. */
+  function assignees(
+    name: string,
+    step: string,
+    targets: readonly string[],
+    completion: string
+  ): void {
     const known: string[] = []
     let countable = true
     for (const target of targets) {
       if (target.startsWith('field:')) {
         const field = fields.get(target.slice('field:'.length))
         if (field === undefined)
-          add('error', step.key, `${name} goes to the person in a field that is not there`)
+          add('error', step, `${name} goes to the person in a field that is not there`)
         else if (field.control !== 'user')
           add(
             'error',
-            step.key,
+            step,
             `${name} goes to the person in “${fieldName(field)}”, which does not hold a person`
           )
         countable = false
@@ -108,35 +145,42 @@ function ofWorkflow(model: BuilderModel, people: People): readonly Problem[] {
         else if (members.length === 0)
           add(
             'warning',
-            step.key,
+            step,
             `${name}: ${people.words(target)} has no members now, so the request would wait for an administrator`
           )
         else known.push(...members)
       } else if (target === 'starter' || target.startsWith('manager-of:')) known.push(target)
       else known.push(target.replace(/^user:/, ''))
     }
-    const needed = positiveMinutes(step.completion)
+    const needed = positiveMinutes(completion)
     const have = new Set(known).size
     if (needed !== undefined && countable && targets.length > 0 && needed > have)
       add(
         'warning',
-        step.key,
+        step,
         `${name} needs ${needed} approvals, and ${have === 1 ? 'one person is' : `${have} people are`} assigned now`
       )
-    if (step.skipWhen !== undefined) {
-      if (unfinished(step.skipWhen))
-        add('error', step.key, `The condition that skips ${name} is not complete`)
+  }
+
+  /** Whether the reminder and the escalation can ever happen. */
+  function times(
+    name: string,
+    step: string,
+    set: {
+      readonly deadlineMinutes: string
+      readonly reminderMinutes: string
+      readonly escalationTargets: string
     }
-    const due = positiveMinutes(step.deadlineMinutes)
-    const every = positiveMinutes(step.reminderMinutes)
+  ): void {
+    const due = positiveMinutes(set.deadlineMinutes)
+    const every = positiveMinutes(set.reminderMinutes)
     if (due !== undefined && every !== undefined && every >= due)
       add(
         'warning',
-        step.key,
+        step,
         `The first reminder of ${name} comes after its deadline, so it is never sent`
       )
-    if (due === undefined && splitList(step.escalationTargets).length > 0)
-      add('warning', step.key, `${name} names people to add when it is late, and has no deadline`)
-  })
-  return problems
+    if (due === undefined && splitList(set.escalationTargets).length > 0)
+      add('warning', step, `${name} names people to add when it is late, and has no deadline`)
+  }
 }

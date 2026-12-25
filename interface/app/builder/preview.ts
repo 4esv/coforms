@@ -14,6 +14,7 @@ import {
   conditionText,
   decidesTogether,
   splitList,
+  targetsOfStep,
 } from './model.js'
 import { type Builder, nameOf, placeOf, select, whoActs } from './state.js'
 
@@ -32,7 +33,7 @@ export function turnOf(
   if (person === '') return 'maybe'
   if (first) return 'yes'
   let turn: Turn = 'no'
-  for (const target of step.targets) {
+  for (const target of targetsOfStep(step)) {
     if (target === STARTER) {
       if (person === STARTER) return 'yes'
       turn = 'maybe'

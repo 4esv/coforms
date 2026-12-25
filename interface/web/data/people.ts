@@ -73,6 +73,7 @@ async function readForms(): Promise<readonly FormRead[]> {
           readonly outcomes?: readonly string[]
           readonly targets?: readonly unknown[]
           readonly escalationTargets?: readonly unknown[]
+          readonly parts?: FormSteps['steps'][number]['parts']
         }[]
         return [
           {
