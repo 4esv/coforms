@@ -20,7 +20,7 @@ import { humanize, outcomeVerb, stepName } from '../engine/wording.js'
 import { type Api, ApiRefusal, isObject, plain, Refusal, segment } from './api.js'
 import type { JsonObject } from './protocol.js'
 import { readAnswers } from './request.js'
-import { flag, list, open, shape, text, whole } from './schema.js'
+import { answerShape, flag, list, open, shape, text, whole } from './schema.js'
 import { READS, REPLACES, type Tool } from './tool.js'
 import { lasting, line, people, plural, quoted, sentences } from './words.js'
 
@@ -37,7 +37,7 @@ export type FormSummary = {
 export const flowPath = (slug: string, rest = ''): string => `/api/v1/flows/${segment(slug)}${rest}`
 
 export const formArgument = text(
-  'The short name of the form, as find_forms gives it under `form`, for example travel-request.',
+  'The short name of the form, from find_forms, for example travel-request.',
   { minLength: 1, maxLength: 200 }
 )
 
@@ -211,21 +211,20 @@ export const findForms: Tool = {
   name: 'find_forms',
   title: 'Find forms',
   description:
-    'Lists the forms that the person may open, with what each one is for. Use it first when somebody wants to ask for something or wants to change a form. It does not say what a form asks: read_form does.',
+    'Lists the forms that the person may open, with what each one is for. Use it first when somebody wants to ask for something or to change a form.',
   needs: 'read',
   annotations: READS,
   inputSchema: shape(
     {},
     {
-      query: text(
-        'Words that the name, the title, the description or the category must all hold. Leave it out for every form.',
-        { maxLength: 200 }
-      ),
-      limit: whole('How many forms to give at most; 20 without it.', 1, 100),
-      cursor: text('The nextCursor of the answer before, for the next page.'),
+      query: text('Words that the name, title, description or category must all hold.', {
+        maxLength: 200,
+      }),
+      limit: whole('How many at most; 20 without it.', 1, 100),
+      cursor: text('The nextCursor of the answer before.'),
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       forms: list(
         'The forms of this page.',
@@ -302,22 +301,21 @@ export const readForm: Tool = {
   name: 'read_form',
   title: 'Read a form',
   description:
-    'Says what a form asks, which steps it has, who decides on each one and where each outcome leads. Use it before start_request, to know what to ask the person, and before you change a form. Ask for the definition only when you want to change the form.',
+    'Says what a form asks, who decides on each step and where each outcome leads. Use it before start_request, to know what to ask the person, and before you change a form.',
   needs: 'read',
   annotations: READS,
   inputSchema: shape(
     { form: formArgument },
     {
-      version: text(
-        '"published" (the default) for what people use now, "draft" for what is being changed, or the number of an older version.',
-        { pattern: '^(published|draft|[1-9][0-9]{0,8})$' }
-      ),
+      version: text('"published" (the default), "draft", or the number of a version.', {
+        pattern: '^(published|draft|[1-9][0-9]{0,8})$',
+      }),
       includeDefinition: flag(
-        'Whether to give the whole definition too, which check_form and save_form_draft take. It is long.'
+        'Whether to give the whole definition too, to change it. It is long.'
       ),
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       form: text('The short name.'),
       title: text('What people call it.'),
@@ -463,10 +461,10 @@ function stepOf(definition: FlowDefinition, step: FlowStep, index: number): Json
 }
 
 const definitionArgument = open(
-  'The whole definition, not a part of it, as the resource coforms://guide/form-format describes. Read that first.'
+  'The whole definition. The resource coforms://guide/form-format says how to write one: read it first.'
 )
 const newFormArgument = text(
-  'The short name of the form: lower-case letters, digits and hyphens, for example equipment-loan. A name that no form has makes a new form.',
+  'The short name: lower-case letters, digits and hyphens, for example equipment-loan. A name that no form has makes a new form.',
   { pattern: SLUG, maxLength: 60 }
 )
 
@@ -512,18 +510,16 @@ export const checkForm: Tool = {
   name: 'check_form',
   title: 'Check a form without saving it',
   description:
-    'Checks a definition: every mistake with its place, warnings about what is valid and would not do what you meant, the result of its test cases, and what changes for people against the published version. Use it after each change, until there is no problem and every case holds. It saves nothing. It cannot know whether the form is what the person wanted: show them the steps in words.',
+    'Checks a definition and its test cases and saves nothing: every mistake with its place, warnings about what people would run into, why a case does not hold, and what changes against the published version. Use it until there is no problem and every case holds. It cannot know whether the form is what the person wanted: show them the steps in words.',
   needs: 'build',
   annotations: READS,
   inputSchema: shape(
     { form: newFormArgument, definition: definitionArgument },
     {
-      cases: open(
-        'Test cases, as the guide describes: people, teams, starter, data and cases. Write one for each way through the form.'
-      ),
+      cases: open('Test cases, as the guide describes: people, teams, starter, data and cases.'),
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       form: text('The short name.'),
       canBeSaved: flag('Whether save_form_draft would take it.'),
@@ -619,25 +615,25 @@ export const saveFormDraft: Tool = {
   name: 'save_form_draft',
   title: 'Save the draft of a form',
   description:
-    'Saves a definition as the draft of a form, or makes a new form with it. Nobody who fills in the form sees the draft. It never publishes: a person looks at the draft and publishes it, and the answer has the link for that. Check it with check_form first. The same call again saves nothing twice.',
+    'Saves a definition as the draft of a form, or makes a new form with it. It never publishes: a person opens the link of the answer, looks at the draft and publishes it. Use check_form first.',
   needs: 'build',
   annotations: { ...REPLACES, idempotentHint: true },
   inputSchema: shape(
     { form: newFormArgument, definition: definitionArgument },
     {
-      title: text('What people call a new form. A form that exists keeps its title.', {
+      title: text('What people call a new form. One that exists keeps its title.', {
         minLength: 1,
         maxLength: 120,
       }),
       basedOn: text(
-        'For a form that exists: the draftHash of the draft that you changed, from read_form. What somebody else changed since then stays.'
+        'For a form that exists: the draftHash that read_form gave with the draft that you changed. What somebody else changed since then stays.'
       ),
       cases: open(
-        'The test cases, as check_form takes them. They run once more, and the answer says how to keep them: CoForms does not store them.'
+        'The test cases, as check_form takes them. CoForms runs them and does not store them.'
       ),
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       form: text('The short name.'),
       link: text('The draft, for the person who looks at it and publishes it.'),
@@ -811,14 +807,14 @@ export const tryForm: Tool = {
   name: 'try_form',
   title: 'Try a form with made-up answers',
   description:
-    'Runs a form with the answers that you give and says what would happen: what a submission would refuse, the steps, the people that each one goes to here, the steps that are left out and why, the first emails and where each outcome leads. Nothing is saved and nobody gets an email. Use it after save_form_draft, because only this knows the real teams and managers. It runs as the person of the key.',
+    'Runs a form with made-up answers, as the person of the key: what a submission would refuse, the steps and the people that each one reaches here, what is left out and why, the first emails and where each outcome leads. Nothing is saved or sent. Use it after save_form_draft: only this knows the real teams and managers.',
   needs: 'build',
   annotations: READS,
   inputSchema: shape(
     {
       form: formArgument,
       answers: open(
-        'The answers of the request form, by the key of each field, as start_request takes them. Leave none out that a condition reads.'
+        'The answers, by the key of each field. Leave none out that a condition reads.'
       ),
     },
     {
@@ -826,13 +822,13 @@ export const tryForm: Tool = {
         pattern: '^(published|draft|[1-9][0-9]{0,8})$',
       }),
       afterDays: whole(
-        'How many days pass without an answer, to see the reminders and the escalation.',
+        'How many days pass without a decision, to see reminders and the escalation.',
         0,
         365
       ),
     }
   ),
-  outputSchema: shape({
+  outputSchema: answerShape({
     form: text('The short name.'),
     version: text('What ran.'),
     link: text('The page of the form.'),

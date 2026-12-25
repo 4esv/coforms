@@ -36,11 +36,11 @@ import {
   waitsSchema,
   yourPartsSchema,
 } from './request.js'
-import { choice, flag, list, shape, text, whole } from './schema.js'
+import { answerShape, choice, flag, list, shape, text, whole } from './schema.js'
 import { ADDS, READS, REPLACES, type Told, type Tool } from './tool.js'
 import { agentNamed, line, moment, plural, quoted, sentences } from './words.js'
 
-const draftOutput = shape(
+const draftOutput = answerShape(
   {
     request: text('The number of the request.'),
     state: text('draft until it is sent.'),
@@ -93,7 +93,7 @@ export const startRequest: Tool = {
   name: 'start_request',
   title: 'Start a request',
   description:
-    'Starts a request on a form as a private draft of the person, with the answers that you have. Nobody else sees it and nothing is sent: submit_request does that. The answer says what is still missing. Read the form with read_form first.',
+    'Starts a private draft of the person on a form, with the answers that you have, and says what is still missing. Nobody else sees it before submit_request sends it. Use read_form first.',
   needs: 'fill',
   annotations: ADDS,
   inputSchema: shape(
@@ -102,7 +102,7 @@ export const startRequest: Tool = {
       answers: {
         type: 'object',
         description:
-          'The answers that you have, by the key of each field, for example {"destination": "Bergen", "total": 380}. Give only what the person said or what you read in their documents.',
+          'Answers by the key of each field, such as {"destination": "Bergen", "total": 380}. Give only what the person said or what stands in their documents.',
         additionalProperties: true,
       },
       requestKey: requestKeyArgument,
@@ -133,7 +133,7 @@ export const fillRequest: Tool = {
   name: 'fill_request',
   title: 'Fill in a request',
   description:
-    'Changes the answers of a draft, also of one that came back for changes. It writes the answers that you give over the ones that are there and leaves the others as they are. The answer says, by label, what is still missing. It cannot add a file or a signature.',
+    'Writes answers into a draft, also into a request that came back for changes, leaves the others as they are, and says what is still missing. It cannot add a file or a signature.',
   needs: 'fill',
   annotations: ADDS,
   inputSchema: shape(
@@ -142,7 +142,7 @@ export const fillRequest: Tool = {
       answers: {
         type: 'object',
         description:
-          'The answers to write, by the key of each field. null empties one. Give only what the person said or what you read in their documents.',
+          'Answers by the key of each field; null empties one. Give only what the person said or what stands in their documents.',
         additionalProperties: true,
       },
     },
@@ -203,11 +203,11 @@ export const submitRequest: Tool = {
   name: 'submit_request',
   title: 'Send a request',
   description:
-    'Sends a draft to the people who decide. They get an email at once, so do it only when the person told you to send this request. It refuses a draft with a missing or wrong answer and names each one. When the form asks for a signature on the request, only a person can send it, on the page.',
+    'Sends a draft to the people who decide, who get an email at once. Use it only when the person told you to send this request. A form that asks for a signature on the request is for the person to send, on the page.',
   needs: 'submit',
   annotations: REPLACES,
   inputSchema: shape({ request: requestArgument }, { requestKey: requestKeyArgument }),
-  outputSchema: shape(whereOutput, { waitsFor: waitsSchema }),
+  outputSchema: answerShape(whereOutput, { waitsFor: waitsSchema }),
   run: async ({ request, requestKey }: { request: string; requestKey?: string }, api) => {
     const view = await viewOf(api, request)
     const id = await api.changeId('submit_request', view.instanceId, requestKey)
@@ -316,8 +316,8 @@ export function rowTold(api: Api, row: Row, answers = false): JsonObject {
 }
 
 export const pageArguments = {
-  limit: whole('How many to give at most; 20 without it.', 1, 100),
-  cursor: text('The nextCursor of the answer before, for the next page, with the same filters.'),
+  limit: whole('How many at most; 20 without it.', 1, 100),
+  cursor: text('The nextCursor of the answer before, with the same filters.'),
 }
 const DAY = 'as YYYY-MM-DD, today, today-30 or today+7'
 
@@ -325,36 +325,36 @@ export const findRequests: Tool = {
   name: 'find_requests',
   title: 'Find requests',
   description:
-    'Lists the requests that the person may read, with who each one waits for. Use it for questions such as "where is my trip", "what is overdue in purchasing" or "what did we buy from Delmarch". For what the person has to do, use my_tasks. It gives the subject of each and not the answers, unless you name answerKeys.',
+    'Lists the requests that the person may read, with who each one waits for. Use it for "where is my trip" or "what is overdue in purchasing"; for what the person has to do, use my_tasks. It gives the subject of each, and answers only by answerKeys.',
   needs: 'read',
   annotations: READS,
   inputSchema: shape(
     {},
     {
-      query: text('Words to find in the subject, the number or the name of who asks.', {
+      query: text('Words of the subject, the number or who asks.', {
         maxLength: 200,
       }),
       form: formArgument,
       state: choice(
-        "Which ones: waiting (a step is open), unclaimed (nobody took it), overdue, unroutable (it reaches nobody), done, rejected, withdrawn, cancelled, or draft (only the person's own). Without it, all but drafts.",
+        "waiting: a step is open; unclaimed: nobody took it; unroutable: it reaches nobody; draft: the person's own. Without it, all but drafts.",
         STATES
       ),
       startedByMe: flag('Only the ones that the person started.'),
-      sentFrom: text(`The first day that they were sent on, ${DAY}.`),
-      sentTo: text(`The last day that they were sent on, ${DAY}.`),
+      sentFrom: text(`The first day of sending, ${DAY}.`),
+      sentTo: text('The last day of sending, in the same form.'),
       sort: choice(
-        'waiting puts the longest wait first (the default), newest the newest, due the nearest due time.',
+        'What comes first: the longest wait (the default), the newest, or the nearest due time.',
         ['waiting', 'newest', 'due']
       ),
       answerKeys: list(
-        'The keys of answers to show for each, from read_form. It needs form.',
+        'Keys of answers to show for each, from read_form. It needs form.',
         { type: 'string' },
         { maxItems: 20 }
       ),
       ...pageArguments,
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       requests: list('The requests of this page.', rowSchema()),
       total: whole('How many fit, over all pages.'),
@@ -531,14 +531,14 @@ export const readRequest: Tool = {
   name: 'read_request',
   title: 'Read a request',
   description:
-    'Reads one request: where it stands, who it waits for and since when, its path with the reason for each step that is left out, the answers that the person may see, the comments and the history. Use it before prepare_decision, and to answer "why is this not done". Files are named and not read.',
+    'Reads one request: who it waits for and since when, its path with the reason for each step that is left out, the answers that the person may see, the comments and the history. Use it before prepare_decision, and for "why is this not done". Files are named and not read.',
   needs: 'read',
   annotations: READS,
   inputSchema: shape(
     { request: requestArgument },
     {
       onlyAnswers: list(
-        'The keys of single answers, to get only these, in full. Without it, all answers come, and a very long one is cut.',
+        'Keys of answers, to get only these, in full. Without it, all come, and a very long one is cut.',
         { type: 'string' },
         { minItems: 1, maxItems: 50 }
       ),
@@ -548,7 +548,7 @@ export const readRequest: Tool = {
       ),
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       ...whereOutput,
       form: text('The short name of the form.'),
@@ -754,6 +754,7 @@ export const readRequest: Tool = {
     })
     const answers =
       all || onlyAnswers !== undefined ? answersOf({ ...view, names }, onlyAnswers) : undefined
+    const cut = (answers ?? []).filter((one) => one.cutAt !== undefined)
     const unknown = onlyAnswers?.filter((key) => !view.fields.some((field) => field.key === key))
     const choices = view.allowedOutcomes.map((outcome) => ({
       outcome,
@@ -771,6 +772,8 @@ export const readRequest: Tool = {
         unknown !== undefined &&
           unknown.length > 0 &&
           `The person sees no answer ${unknown.map(quoted).join(', ')} here.`,
+        cut.length > 0 &&
+          `Only the beginning is here of ${cut.map((one) => quoted(String(one.answer))).join(', ')}: onlyAnswers gives all of it.`,
         older > 0 &&
           `${plural(older, 'older comment is', 'older comments are')} not here: give the id of the oldest one here as commentsBefore.`
       ),
@@ -928,7 +931,7 @@ export const comment: Tool = {
   name: 'comment',
   title: 'Comment on a request',
   description:
-    'Adds a comment to a request, in the name of the person and marked as written through you. Everybody who may read the request sees it, and a comment is never deleted, so say what the person asked you to say. It decides nothing.',
+    'Adds a comment to a request, in the name of the person and marked as written through you. Everybody who may read the request sees it, and it is never deleted, so say what the person asked you to say.',
   needs: 'fill',
   annotations: ADDS,
   inputSchema: shape(
@@ -938,19 +941,19 @@ export const comment: Tool = {
     },
     {
       onlyForDeciders: flag(
-        'Whether only the people who decide read it, and not the person who asks. The person of the key must be one of them. A reply to such a comment is always one too.'
+        'Whether only the people who decide read it, and not the person who asks. The person of the key must be one of them.'
       ),
       aboutAnswer: text('The key of the answer that it is about.'),
       replyTo: text('The id of the comment that it answers, from read_request.'),
       mention: list(
-        'Full names of people who may read the request. Each one gets an email.',
+        'Full names of readers of the request. Each one gets an email.',
         { type: 'string' },
         { maxItems: 20 }
       ),
       requestKey: requestKeyArgument,
     }
   ),
-  outputSchema: shape({
+  outputSchema: answerShape({
     request: text('The number of the request.'),
     comment: text('The id of the comment.'),
     link: text('The page of the request.'),

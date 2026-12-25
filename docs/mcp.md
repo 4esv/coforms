@@ -184,4 +184,6 @@ What protects you is what the key cannot do. An assistant that was talked into i
 
 `POST /mcp` speaks the version `2026-07-28`, where every request stands on its own, and `2025-11-25` and `2025-06-18`, which open with `initialize`. It keeps no session and opens no stream, so `GET` and `DELETE` answer 405. It takes the key of an agent only: the session of a person answers 401. There is no OAuth metadata. A browser page of another origin gets 403.
 
+The answer of a tool comes twice: as text, which is a few sentences and then the data as JSON, and as `structuredContent`, which has the sentences under `summary`. Each one is complete, so show a model one of them. `outputSchema` names the parts of an answer and the entries of its lists, and nothing deeper.
+
 Each tool is a few calls of the [public API](api.md) with the same key, so a program that needs no assistant can call the API itself. [ADR 0036](adr/0036-tools-for-an-assistant.md) says why the tools are shaped as they are.

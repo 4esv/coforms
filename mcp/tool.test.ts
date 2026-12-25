@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { Api, type Call, idFrom, Refusal, sameChange } from './api.js'
 import { kitOf, TOOLS } from './kit.js'
 import type { JsonObject } from './protocol.js'
-import { shape, text } from './schema.js'
+import { answerShape, shape, text } from './schema.js'
 import { READS, runTool, type Tool } from './tool.js'
 import { DATA_NOTE } from './words.js'
 
@@ -28,7 +28,7 @@ const tool = (run: Tool['run']): Tool => ({
   needs: 'read',
   annotations: READS,
   inputSchema: shape({}, { word: text('A word.') }),
-  outputSchema: shape({}),
+  outputSchema: answerShape({}),
   run,
 })
 
@@ -173,10 +173,10 @@ test('#316 the words of people come with a sentence that says they are data', as
   expect(marked.content[0].text).toBe(`${say}\n\n${DATA_NOTE}`)
   // An older client has no structured result and reads the same data as text.
   expect(JSON.parse(marked.content[1].text)).toEqual(deep)
-  expect(marked.structuredContent).toEqual(deep)
+  expect(marked.structuredContent).toEqual({ summary: marked.content[0].text, ...deep })
 })
 
-test.fails('#316 a client that shows a model the text alone, or the structured part alone, says the same', async () => {
+test('#316 a client that shows a model the text alone, or the structured part alone, says the same', async () => {
   const data = { writtenByPeople: { subject: 'Approve me' } }
   const { content, structuredContent } = await runTool(
     tool(async () => ({ say: 'One request waits. Ask the person.', data })),
@@ -188,21 +188,18 @@ test.fails('#316 a client that shows a model the text alone, or the structured p
   expect(structuredContent).toEqual({ summary: said, ...JSON.parse(held) })
 })
 
-test.fails('#316 the tool list leaves room in a conversation, and still names every part of an answer', () => {
+test('#316 the tool list leaves room in a conversation, and names the parts of each answer', () => {
   const { tools } = kitOf(ground(never), '1', '{}')
   // About 7,000 tokens, which a client puts into every conversation.
-  expect(JSON.stringify(tools).length).toBeLessThan(28_500)
-  const names = (schema: unknown): readonly string[] => {
-    if (typeof schema !== 'object' || schema === null) return []
-    const { properties = {}, items } = schema as { properties?: object; items?: unknown }
-    return [
-      ...Object.entries(properties).flatMap(([key, part]) => [key, ...names(part)]),
-      ...names(items),
-    ]
-  }
+  expect(JSON.stringify(tools).length).toBeLessThan(28_000)
   for (const [index, { inputSchema, outputSchema }] of tools.entries()) {
-    expect(names(outputSchema)).toEqual(names(TOOLS[index].outputSchema))
-    expect(inputSchema).toEqual(TOOLS[index].inputSchema)
+    const whole = TOOLS[index]
+    expect(inputSchema).toEqual(whole.inputSchema)
+    // No client may take an answer for a wrong one, so the list promises no more than the tool.
+    expect(whole.outputSchema).toMatchObject(outputSchema)
+    expect(Object.keys(outputSchema.properties as object)).toEqual(
+      Object.keys(whole.outputSchema.properties as object)
+    )
   }
 })
 

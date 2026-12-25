@@ -41,13 +41,15 @@ export async function runTool(tool: Tool, values: JsonObject, api: Api): Promise
       ...(holds(data, ['writtenByPeople']) ? [DATA_NOTE] : []),
       ...(holds(data, ['description', 'help']) ? [FORM_NOTE] : []),
     ]
+    const summary = [say, ...notes].join('\n\n')
     return {
+      // Some clients show a model the text alone, and others the structured part
+      // alone, so each holds everything. The cost is on the wire.
       content: [
-        { type: 'text', text: [say, ...notes].join('\n\n') },
-        // A client from before structured results reads the same data here.
+        { type: 'text', text: summary },
         { type: 'text', text: JSON.stringify(data) },
       ],
-      structuredContent: data,
+      structuredContent: { summary, ...data },
     }
   } catch (error) {
     if (error instanceof Refusal) return refused(error.message)

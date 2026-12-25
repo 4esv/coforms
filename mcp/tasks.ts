@@ -27,7 +27,7 @@ import {
   viewOf,
 } from './request.js'
 import { needsComment, type Page, pageArguments, pageTold, rowSchema } from './requests.js'
-import { choice, flag, list, shape, text, whole } from './schema.js'
+import { answerShape, choice, flag, list, shape, text, whole } from './schema.js'
 import { ADDS, READS, type Tool } from './tool.js'
 import { line, moment, plural, quoted, sentences } from './words.js'
 
@@ -54,11 +54,11 @@ export const whoami: Tool = {
   name: 'whoami',
   title: 'Who you act for',
   description:
-    'Says which person you act for, what this key lets you do, on which forms and until when, and what no key ever allows. Use it at the start, and when a call was refused.',
+    'Says which person you act for, what this key allows, on which forms and until when. Use it at the start, and when a call was refused.',
   needs: 'read',
   annotations: READS,
   inputSchema: shape({}),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       person: shape(
         { name: text('Their full name.') },
@@ -141,20 +141,20 @@ export const myTasks: Tool = {
   name: 'my_tasks',
   title: 'The tasks of the person',
   description:
-    'Lists what waits for the person of this key, the nearest due time first: tasks that they may decide on, also in the place of somebody who is away (inPlaceOf), and requests of theirs that came back. Use it for "what do I have to do". Read a request with read_request before you say anything about it.',
+    'Lists what waits for the person of this key, the nearest due time first: decisions, also in the place of somebody who is away (inPlaceOf), and requests of theirs that came back. Use read_request before you say anything about one.',
   needs: 'read',
   annotations: READS,
   inputSchema: shape(
     {},
     {
       show: choice(
-        'assigned is everything that waits for the person (the default), available the part that nobody took yet, returned what came back to them for changes, started their own open requests and drafts.',
+        'assigned (the default): everything that waits for the person; available: what nobody took yet; returned: what came back to them; started: their own open requests and drafts.',
         ['assigned', 'available', 'returned', 'started']
       ),
       ...pageArguments,
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       requests: list(
         'The requests of this page.',
@@ -239,7 +239,7 @@ export const prepareDecision: Tool = {
   name: 'prepare_decision',
   title: 'Prepare a decision',
   description:
-    'Puts a proposal in front of the person of this key, on a request that waits for them: an outcome, the words to say with it and the reasons. It decides nothing: the request stays where it is until the person presses a button, and they can change the proposal or set it aside. Read the request with read_request first, and give the answers that your proposal rests on as reasons. A new proposal takes the place of your last one.',
+    'Puts a proposal in front of the person of this key, on a request that waits for them. It decides nothing: the person presses a button on the page, or changes the proposal, or sets it aside. Use read_request first. A new proposal takes the place of your last one.',
   needs: 'prepare',
   annotations: ADDS,
   inputSchema: shape(
@@ -247,12 +247,12 @@ export const prepareDecision: Tool = {
       request: requestArgument,
       outcome: text('One of canChoose of read_request, for example approve.', { minLength: 1 }),
       because: list(
-        'Why, one to twenty reasons. Each is either an answer of the request, by its key, or a sentence of your own.',
+        'Why. Each entry has either answer or reason, not both.',
         shape(
           {},
           {
-            answer: text('The key of an answer that the proposal rests on.'),
-            reason: text('A short sentence.', { minLength: 1, maxLength: 500 }),
+            answer: text('The key of an answer of the request that the proposal rests on.'),
+            reason: text('A short sentence of your own.', { minLength: 1, maxLength: 500 }),
           }
         ),
         { minItems: 1, maxItems: 20 }
@@ -260,23 +260,23 @@ export const prepareDecision: Tool = {
     },
     {
       part: text(
-        'The part of the step that it is for, from yourParts of read_request. Needed when the person has more than one: one call for each part.',
+        'A part of the step, from yourParts of read_request, when the person has more than one: one call for each.',
         { minLength: 1 }
       ),
       comment: text(
-        'The words that the person could send with the decision. The person who asks reads them, so write to them.',
+        'The words to send with the decision, needed where commentRequired is true. The person who asks reads them, so write to them.',
         { maxLength: 4000 }
       ),
       answers: {
         type: 'object',
         description:
-          'Answers for the fields that the person fills in on this step, by key. Never a file or a signature.',
+          'What the person fills in on this step, by the key of each field. Never a file or a signature.',
         additionalProperties: true,
       },
       requestKey: requestKeyArgument,
     }
   ),
-  outputSchema: shape(
+  outputSchema: answerShape(
     {
       request: text('The number of the request.'),
       outcome: text('What you proposed.'),

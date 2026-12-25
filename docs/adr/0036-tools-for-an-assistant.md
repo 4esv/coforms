@@ -26,6 +26,8 @@ Two things make this harder than one more interface. An assistant acts on what i
 
 **Every tool is always listed.** A key that may only read sees `submit_request` too. The refusal names what the key may do, and the assistant can tell its person what is missing. A list that changes with the key could not be kept by a client.
 
+**The list is short, and either half of an answer is whole.** A client puts the list of tools into every conversation, so a description says only what changes a call, and `outputSchema` holds names and types without prose. A test keeps the list under 28,000 characters, about 7,000 tokens. Some clients show a model the text of an answer alone and others the structured part alone. Both hold the sentences and the data, and we pay for that on the wire.
+
 **A repeated call is one change when it says so.** The operation id (I1) follows from the `requestKey`, the person, the agent, the tool and the request. The server already applies an operation id once. A key that comes back with other content is refused, because the answer would describe a change that was not made.
 
 **A check that saves nothing.** `POST /api/v1/flows/{slug}/check` answers every problem of a definition, warnings, the result of its test cases, and what a save would change. An assistant writes a form in a few rounds, and without this each round would write to the draft. `coforms flow validate` uses the same check.

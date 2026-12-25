@@ -56,6 +56,37 @@ export function shape(
   }
 }
 
+/** The shape of the answer of a tool. Each one opens with the sentences, which `runTool` puts there. */
+export const answerShape: typeof shape = (properties, optional, description) =>
+  shape(
+    { summary: text('What a person would be told, and what stands in the data.'), ...properties },
+    optional,
+    description
+  )
+
+/**
+ * A schema with its names and types alone, down to the entries of its lists. A
+ * client puts the list of tools into every conversation, and an answer explains
+ * itself when it comes, so the list says of an answer what a program needs to
+ * find its way. Whatever fits the whole schema fits this one.
+ */
+export function outline(schema: Schema, inList = false): Schema {
+  const { type } = schema
+  const properties = schema.properties as Readonly<Record<string, Schema>> | undefined
+  const items = inList ? undefined : (schema.items as Schema | undefined)
+  return {
+    ...(type === undefined ? {} : { type }),
+    ...(properties === undefined
+      ? {}
+      : {
+          properties: Object.fromEntries(
+            Object.entries(properties).map(([key, part]) => [key, outline(part, inList)])
+          ),
+        }),
+    ...(items === undefined ? {} : { items: outline(items, true) }),
+  }
+}
+
 /** Everything that is wrong with a value, each as a sentence with the name of the argument. */
 export function mistakesOf(schema: Schema, value: unknown, name = ''): readonly string[] {
   const at = name === '' ? 'The arguments' : name

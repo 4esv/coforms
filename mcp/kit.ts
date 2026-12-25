@@ -7,6 +7,7 @@ import { FORM_TOOLS } from './forms.js'
 import { GUIDE } from './guide.js'
 import type { Kit } from './protocol.js'
 import { comment, REQUEST_TOOLS } from './requests.js'
+import { outline } from './schema.js'
 import { myTasks, prepareDecision, whoami } from './tasks.js'
 import { runTool, type Tool } from './tool.js'
 
@@ -34,7 +35,10 @@ export function kitOf(ground: Ground, version: string, schema: string): Kit {
   return {
     server: { name: 'coforms', title: 'CoForms', version },
     instructions: INSTRUCTIONS,
-    tools: TOOLS.map(({ needs: _, run: __, ...listing }) => listing),
+    tools: TOOLS.map(({ needs: _, run: __, ...listing }) => ({
+      ...listing,
+      outputSchema: outline(listing.outputSchema),
+    })),
     resources: [
       {
         uri: 'coforms://guide/form-format',

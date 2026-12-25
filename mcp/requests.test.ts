@@ -251,3 +251,12 @@ test('#316 AG-1 a comment that the key does not allow names the argument that wo
   expect(own).toContain('needs a key with fill')
   expect(own).not.toContain('onlyForDeciders')
 })
+
+test('#316 an answer that is cut says so in the sentence, with the way to read all of it', async () => {
+  const view = { values: { note: 'x'.repeat(7_000), why: 'Short' } }
+  const all = await use('read_request', { request }, { view })
+  expect(all.content[0].text).toContain('Only the beginning is here of "note": onlyAnswers')
+  const one = await use('read_request', { request, onlyAnswers: ['note'] }, { view })
+  expect(one.content[0].text).not.toContain('Only the beginning')
+  expect(dataOf(one).writtenByPeople.answers[0].value).toHaveLength(7_000)
+})

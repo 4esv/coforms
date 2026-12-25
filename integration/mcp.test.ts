@@ -122,7 +122,8 @@ async function use(
   if (result.isError) throw new Error(`${tool}: ${result.content[0].text}`)
   const fits = outputs.get(tool)
   expect(fits?.(result.structuredContent), `${tool}: ${ajv.errorsText(fits?.errors)}`).toBe(true)
-  expect(JSON.parse(result.content[1].text)).toEqual(result.structuredContent)
+  const [{ text: summary }, { text: data }] = result.content
+  expect({ summary, ...JSON.parse(data) }).toEqual(result.structuredContent)
   return result.structuredContent
 }
 

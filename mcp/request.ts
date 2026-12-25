@@ -11,12 +11,12 @@ import type { JsonObject } from './protocol.js'
 import { any, flag, list, shape, text, whole } from './schema.js'
 import { lasting, line, moment, people, quoted, sentences } from './words.js'
 
-export const requestArgument = text(
-  'The number of the request, such as REQ-1042, as find_requests, my_tasks and start_request give it.',
-  { minLength: 1, maxLength: 200 }
-)
+export const requestArgument = text('The number of the request, such as REQ-1042.', {
+  minLength: 1,
+  maxLength: 200,
+})
 export const requestKeyArgument = text(
-  'Any text of your own that names this one change, such as "start-1". When you repeat a call because its answer was lost, give the same requestKey, and it happens once. Give a new one for each new change.',
+  'Your own name for this one change, such as "start-1". Repeat a call whose answer was lost with the same name, and it happens once.',
   { minLength: 1, maxLength: 200 }
 )
 
