@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- The undo of a withdrawal or a cancellation leaves a request that too few people can act on in the queue of requests without an assignee (I10, AS-5, WF-5).
 - A request that came back and was sent again reminds its people anew. A reminder that went out before the return no longer takes the place of the first one after it (SE-3, I3, WF-3).
 - A page that a person may not open says whom to ask, in words of the interface. The browser edition opens the inbox of the next person without the request that the one before had open there (I8, DE-4).
 - An agent of a person who stands in can prepare a decision for the one who is away, while the time runs. The history names all three: who decided, for whom, and the agent that had prepared it. `my_tasks`, `read_request` and `prepare_decision` say in whose place, and `coforms instance timeline` prints names in place of ids (AG-4, AG-6, AS-8, ADR 0038).

@@ -2860,12 +2860,13 @@ async function projectRows(client: PoolClient, event: Event): Promise<void> {
     const restore = readStepAndHolder(event)
     // The undo restores the step and holder the close recorded and clears the
     // close marker (WF-5, I4). The close event stays on the log; this event is
-    // the compensation that the task page reads back.
+    // the compensation that the task page reads back. The task row kept the
+    // queue, because who can act on it did not change (I10, AS-5).
     await client.query(
       `update instances
        set current_step = $2,
            holder = $3,
-           queue = null,
+           queue = (select queue from tasks where instance_id = $1 and step = $2),
            done = false,
            status = case when $3::text is null then 'waiting' else 'in-progress' end,
            withdrawal = null,

@@ -56,7 +56,7 @@ import {
   TIMER_FIRED,
 } from './reminders.js'
 import { isLiveTarget } from './resolve.js'
-import { type TargetResolver, UNROUTABLE_QUEUE } from './routing.js'
+import { queueOf, type TargetResolver, UNROUTABLE_QUEUE } from './routing.js'
 import { evaluateRules } from './rules.js'
 import { outcomesOf } from './seat.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK } from './sendBack.js'
@@ -1165,7 +1165,7 @@ function closed(
 
 /** Fold the undo of a withdraw or a cancel: it restores the previous step and holder (WF-5, I4). */
 function reopened(instance: ProjectedInstance, event: Event): ProjectedInstance {
-  return {
+  const open: ProjectedInstance = {
     ...instance,
     currentStep: optionalString(event.payload.step),
     holder: optionalString(event.payload.holder),
@@ -1177,6 +1177,8 @@ function reopened(instance: ProjectedInstance, event: Event): ProjectedInstance 
     closedBy: undefined,
     closeReason: undefined,
   }
+  // Who can act on it did not change with the undo (I10, AS-5).
+  return { ...open, queue: queueOf(open) }
 }
 
 /**

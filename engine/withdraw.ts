@@ -22,6 +22,7 @@ import { currentRound, pendingOf } from './group.js'
 import type { Instance } from './instance.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
+import { queueOf } from './routing.js'
 import { EMAIL_CONNECTOR } from './submission.js'
 
 /** The versioned event type of a withdrawal (S13, WF-4). */
@@ -224,7 +225,7 @@ export function undoWithdrawOrCancel(
     holder: instance.previousHolder,
   }
   const operation = createOperation(INSTANCE_UNDONE, change, deps, actor)
-  return { accepted: true, instance: restored, operation }
+  return { accepted: true, instance: { ...restored, queue: queueOf(restored) }, operation }
 }
 
 /**

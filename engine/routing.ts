@@ -8,8 +8,8 @@
 // and no directory of its own (I6), so the same inputs give the same route.
 
 import type { FlowStep, Target } from './definition.js'
-import { isShort, openRound, shortParts } from './group.js'
-import type { Assignee } from './instance.js'
+import { currentRound, isShort, openRound, shortParts } from './group.js'
+import type { Assignee, Instance } from './instance.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
 import { partsOf, type SkippedPart } from './parts.js'
@@ -28,6 +28,22 @@ export type TargetResolver = (target: Target) => readonly string[]
  * never dropped.
  */
 export const UNROUTABLE_QUEUE = 'queue:unroutable'
+
+/**
+ * The queue that the open step belongs in, from the people that it has (I10,
+ * AS-5): the undo of a withdrawal opens a step again, and nobody more can act
+ * on it than before. A step that recorded no assignees says nothing.
+ */
+export function queueOf(instance: Instance): string | undefined {
+  if (instance.submitted === false || instance.holder !== undefined) return undefined
+  const round = currentRound(instance)
+  const own = instance.assignees.filter(({ step }) => step === instance.currentStep)
+  const stuck =
+    round === undefined
+      ? own.length > 0 && own.every(({ members }) => members.length === 0)
+      : isShort(round)
+  return stuck ? UNROUTABLE_QUEUE : undefined
+}
 
 /**
  * The connector operation that alerts the flow owner about an unroutable task

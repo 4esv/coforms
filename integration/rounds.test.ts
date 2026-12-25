@@ -144,7 +144,7 @@ test.each([
   }
 )
 
-test.fails.each(['short', 'nobody'])(
+test.each(['short', 'nobody'])(
   'I10 AS-5 WF-5 a withdrawal that is undone leaves a request that waits for too few people in the queue (%s)',
   async (flow) => {
     const id = await submitted(flow, Date.now())
