@@ -42,8 +42,9 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
     const place = placeOf(step.key)
     const name = stepName(step)
     // The model shows "Requester" for a step without a target, so the draft itself says it.
+    // The people of a step with parts are in its parts, each with a check of its own (WF-6).
     const targets = step.raw?.targets
-    if (Array.isArray(targets) && targets.length === 0) {
+    if (step.parts.length === 0 && Array.isArray(targets) && targets.length === 0) {
       found.push({ level: 'error', words: `${name} has no assignee`, place })
     }
     if (splitList(step.outcomes).length === 0) {

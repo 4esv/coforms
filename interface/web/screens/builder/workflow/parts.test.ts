@@ -1,6 +1,7 @@
 import { createRef, createElement as h, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
+import { purchase } from '../../../../../server/demo/flows/purchase.js'
 import { type BuilderModel, readModel } from '../../../../app/builder/model.js'
 import { fieldWords } from '../../../lib/words.js'
 import { Store } from '../state/builder.js'
@@ -10,7 +11,7 @@ import { Diagram, type DiagramProps, factsOf, graphOf } from './Diagram.js'
 import { describeStep, partFacts } from './facts.js'
 import { layout, PART, partsHeight } from './graph.js'
 import { WhoDecides } from './PartsEditor.js'
-import { workflowProblems } from './problems.js'
+import { allProblems, workflowProblems } from './problems.js'
 
 // #317, S20, WF-6: a step with parts in the builder: the words, the picture
 // with the parts side by side, the settings and what the form warns about.
@@ -168,6 +169,14 @@ test('#317 S20 the form warns about a part without people and a step that can le
     'warning: Legal (Reviews) needs 2 approvals, and one person is assigned now',
     'warning: Every part of Reviews has a condition, so a request can pass it without a decision',
   ])
+})
+
+test('#317 the purchase of the demo, whose people stand in its parts, has no error', () => {
+  const cast = { user: (key: string) => key, team: (key: string) => key } as never
+  const definition = purchase.definition(cast) as unknown as Record<string, unknown>
+  const everybody = { membersOf: () => ['jo', 'lee', 'ann'], words: (target: string) => target }
+  const found = allProblems(readModel(definition), everybody)
+  expect(found.filter(({ level }) => level === 'error')).toEqual([])
 })
 
 test('#317 DF-6 a change of a part is said in words', () => {

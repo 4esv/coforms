@@ -174,7 +174,8 @@ test('#317 WF-6 a step with parts is ahead for the parts that the answers ask', 
       skipWhen: { '!=': [{ var: 'region' }, 'International'] },
     },
   ]
-  const divided = { steps: [{ key: 'request' }, { key: 'reviews', parts }] }
+  const request = { key: 'request', fields: [{ key: 'region', control: 'text' }] }
+  const divided = { steps: [request, { key: 'reviews', parts }] }
   const who = (values: object) => routeAhead(divided, values as never)[0]?.who
   expect(who({ region: 'International' })).toBe('Legal, IT office')
   expect(who({ region: 'Domestic' })).toBe('Legal')
@@ -183,6 +184,23 @@ test('#317 WF-6 a step with parts is ahead for the parts that the answers ask', 
 
 test('a submit answers for each field that a rule reads', () => {
   expect(readByRules(definition, 'request').toSorted()).toEqual(['region', 'total'])
+})
+
+test('#317 a submit says nothing about a field that a later step fills in', () => {
+  const steps = [
+    { key: 'request', fields: [{ key: 'total', control: 'number' }] },
+    {
+      key: 'procurement',
+      fields: [{ key: 'code', control: 'text' }],
+      editable: ['code'],
+      skipWhen: { '<=': [{ var: 'total' }, 100] },
+    },
+    {
+      key: 'reviews',
+      parts: [{ key: 'it', targets: [], skipWhen: { '!=': [{ var: 'code' }, 'hardware'] } }],
+    },
+  ]
+  expect(readByRules({ steps }, 'request')).toEqual(['total'])
 })
 
 test('FM-1 the amounts of a table are in the one currency of the form', () => {

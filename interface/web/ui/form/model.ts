@@ -405,12 +405,22 @@ export function variablesOf(expression: unknown): readonly string[] {
   return Object.values(expression).flatMap(variablesOf)
 }
 
-/** The fields of the request form that a rule or a route reads, so that a submit can say "no answer" for them. */
+/**
+ * The fields of the request form that a rule or a route reads, so that a submit
+ * can say "no answer" for them. A route reads fields of later steps too, and
+ * the engine takes no word about those from this step (FM-3).
+ */
 export function readByRules(definition: Json, stepKey: string): readonly string[] {
-  const found = stepsOf(definition).flatMap((step) => [
-    ...(step.key === stepKey ? records(step.rules).flatMap((rule) => variablesOf(rule.when)) : []),
-    ...variablesOf(step.skipWhen),
-    ...records(step.parts).flatMap((part) => variablesOf(part.skipWhen)),
+  const step = stepsOf(definition).find((entry) => entry.key === stepKey)
+  const own = new Set(
+    [step ?? {}, ...records(step?.sections)].flatMap((group) =>
+      records(group.fields).map((field) => String(field.key))
+    )
+  )
+  const found = stepsOf(definition).flatMap((entry) => [
+    ...(entry === step ? records(entry.rules).flatMap((rule) => variablesOf(rule.when)) : []),
+    ...variablesOf(entry.skipWhen),
+    ...records(entry.parts).flatMap((part) => variablesOf(part.skipWhen)),
   ])
-  return [...new Set(found)].filter((key) => key !== 'context')
+  return [...new Set(found)].filter((key) => own.has(key))
 }

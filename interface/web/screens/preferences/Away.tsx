@@ -36,7 +36,7 @@ export function WhenAway(): ReactNode {
     <>
       <PageSection
         title="When you are away"
-        note={`Days begin and end in the time of ${zoneWords(timeZone)}`}
+        note={`Days begin and end at midnight in the ${zoneWords(timeZone)} time zone`}
         {...(open.length === 0 ? {} : { actions: name })}
       >
         {open.length === 0 ? (
