@@ -161,6 +161,9 @@ export type AppendBasis = {
 /** Something the engine read moved on, so nothing was appended (I5): read the log and decide again. */
 export class StaleBasis extends Error {}
 
+/** The key of the agent behind an operation ended before the operation could land (AG-5). */
+export class AgentEnded extends Error {}
+
 /** The basis of an operation on some instances, from the log the engine decided on. */
 export function basisOf(log: Log, instanceIds: readonly string[]): AppendBasis {
   return {
@@ -397,6 +400,16 @@ async function assertBasis(client: PoolClient, basis: AppendBasis): Promise<void
   }
 }
 
+/** Every write of an agent passes here in the log's turn, so none lands after its end, by any route (AG-5). */
+async function assertAgentStands(client: PoolClient, agent: string): Promise<void> {
+  const ended = await client.query(
+    `select 1 from events where type = $1 and payload->>'agent' = $2
+       and payload->>'change' = 'ended' limit 1`,
+    [AGENT_CHANGE_TYPE, agent]
+  )
+  if (ended.rows.length > 0) throw new AgentEnded('the key ended')
+}
+
 /** Append one operation and fold its projection inside an open transaction (I2, I4). */
 async function appendOperationIn(
   client: PoolClient,
@@ -406,6 +419,7 @@ async function appendOperationIn(
   // What another person left in the draft goes on the log first, under their name (ADR 0022, I14).
   if (operation.type === DEFINITION_CHANGED) await settleIn(client, operation.payload.flow)
   if (operation.type === DEFINITION_PUBLISHED) await settleIn(client, operation.payload.slug)
+  if (operation.via !== undefined) await assertAgentStands(client, operation.via)
   const result = await client.query<{ seq: string }>(
     `insert into events (operation_id, type, at, actor, payload, received_at, via)
      values ($1, $2, $3, $4, $5::jsonb, $6, $7)

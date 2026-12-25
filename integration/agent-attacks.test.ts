@@ -289,3 +289,31 @@ test('AG-1 I5 two keys that are made at the same moment do not share a name', as
   )
   expect(twins.map(({ status }) => status).sort()).toEqual([201, 409, 409, 409])
 })
+
+test('AG-5 a key that ends while its request runs writes nothing, by any route', async () => {
+  const slug = `attack-form-${made}`
+  const scopes = ['flow.build']
+  const grant = { change: 'added', principal: james.id, scopes, resource: `flow:${slug}` }
+  await done(eric.post('config.grant.changed@1', grant))
+  const id = await start(FORM, { summary: 'A race' })
+  const { version, definition } = await james.get<{ version: number; definition: object }>(
+    `/flows/${FORM}/draft`
+  )
+  const writes: readonly ((key: Key) => Promise<Answer>)[] = [
+    (key) => key.send('PUT', `/flows/${FORM}/draft`, { version, definition: { ...definition } }),
+    (key) => key.send('POST', '/flows', { slug }),
+    (key) => propose(key, id),
+  ]
+  for (const [at, write] of writes.entries()) {
+    const key = await makeKey(james, ['build', 'prepare'], [FORM, slug])
+    const { id: agent, name } = key.agent
+    const answer = await overtaken(() => write(key), {
+      type: 'config.agent.changed@1',
+      actor: james.id,
+      payload: { agent, change: 'ended', person: james.id, name },
+    })
+    expect(answer.status, `write ${at}: ${JSON.stringify(answer.body)}`).toBe(401)
+    const made = `select count(*) from events where via = '${agent}'`
+    expect(queryDatabase(demo.databaseUrl, made), `write ${at}`).toEqual(['0'])
+  }
+})

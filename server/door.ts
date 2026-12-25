@@ -11,7 +11,7 @@ import type { Log } from '../engine/operation.js'
 import type { TargetResolver } from '../engine/routing.js'
 import type { BoardReader } from './board.js'
 import type { Config } from './config.js'
-import type { Principal } from './db.js'
+import { AgentEnded, type Principal } from './db.js'
 
 /** One request that signed in: who asks, and whether it may change something. */
 export type Caller = { readonly principal: Principal }
@@ -68,12 +68,15 @@ const STORAGE_REFUSALS: ReadonlySet<string> = new Set(['22P05', '22P02', '22021'
 /** What a client reads of an error that its own request caused; undefined for a fault of the server. */
 export function refusalOf(error: unknown):
   | {
-      readonly status: 400 | 422
+      readonly status: 400 | 401 | 422
       readonly body: { readonly error: string; readonly code?: string }
     }
   | undefined {
   if (error instanceof RuleFailed) {
     return { status: 422, body: { error: error.message, code: 'rule-failed' } }
+  }
+  if (error instanceof AgentEnded) {
+    return { status: 401, body: { error: 'this key ended while the request ran' } }
   }
   if (STORAGE_REFUSALS.has((error as { code?: string } | undefined)?.code ?? '')) {
     const said = 'the request holds a character or a number that is not stored'
