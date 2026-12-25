@@ -1,4 +1,4 @@
-# 0036: An assistant gets fourteen tools over the public API, and a key that cannot decide
+# 0036: An assistant gets fifteen tools over the public API, and a key that cannot decide
 
 | Field | Value |
 |---|---|
@@ -22,7 +22,9 @@ Two things make this harder than one more interface. An assistant acts on what i
 
 **Three kinds of text in an answer.** The words of CoForms; names, titles and labels, on one line, at most 80 characters, in quotation marks where they stand in a sentence; and what people typed, which stands apart. The name of an agent is the exception among the names: any person types one, so it reads as `the agent "..."` everywhere. The owner of a form is trusted more than its reader, because a form is published by somebody with that right.
 
-**Tools follow the work and not the routes.** Fourteen, where the API has more than seventy operations. A wrong call answers with a sentence that says what would be right, for example the labels of the answers that are missing. Lists have pages, and long answers are cut with a way to read the rest.
+**Tools follow the work and not the routes.** Fifteen, where the API has more than seventy operations. A wrong call answers with a sentence that says what would be right, for example the labels of the answers that are missing. Lists have pages, and long answers are cut with a way to read the rest.
+
+**The guide is a tool too.** It is a resource, as the protocol means it, but many clients give a model no resources, and such an assistant would write a form by guessing. `form_guide` answers the same text and adds the teams of the installation.
 
 **Every tool is always listed.** A key that may only read sees `submit_request` too. The refusal names what the key may do, and the assistant can tell its person what is missing. A list that changes with the key could not be kept by a client.
 

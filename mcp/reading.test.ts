@@ -7,6 +7,7 @@ import { STARTER_DEFINITION } from '../engine/flow.js'
 import { contentHash } from '../engine/instance.js'
 import { Api, type Call } from './api.js'
 import { EXAMPLE, EXAMPLE_CASES } from './example.js'
+import { GUIDE } from './guide.js'
 import { TOOLS } from './kit.js'
 import type { JsonObject } from './protocol.js'
 import { runTool } from './tool.js'
@@ -87,6 +88,7 @@ const server: Call = async (method, path, body) => {
   if (route === '/api/v1/search') {
     return ok({ people: path.includes('Kim') ? [{ id: KIM, displayName: 'Kim Park' }] : [] })
   }
+  if (route === '/api/v1/teams') return ok([{ name: 'chairs', members: [KIM] }])
   if (route === '/api/v1/flows') return ok([{ slug: 'loan', title: 'Loan', updatedAt: 1 }])
   if (route === '/api/v1/flows/fresh/draft') {
     const changes = [{ message: 'a step was removed: start' }]
@@ -217,6 +219,14 @@ test('#316 read_form says when a field is required, hidden or left out, and the 
   expect(asks.items.accepts).toContain('{"name", "asset_tag", "quantity"}')
   expect(asks.agree.accepts).toContain('true')
   expect(asks.agree.accepts).not.toContain('false')
+})
+
+test('#316 form_guide gives the format and the teams of this installation, and no member', async () => {
+  const { said, data } = await use('form_guide', {})
+  expect(data.teams).toEqual(['chairs'])
+  expect(said).toContain(GUIDE.trimEnd())
+  expect(said).toContain('exactly as it stands here: `chairs`')
+  expect(JSON.stringify(data)).not.toContain(KIM)
 })
 
 test('#316 check_form names the teams where one is wrong, and says why a case was refused (DX-6)', async () => {

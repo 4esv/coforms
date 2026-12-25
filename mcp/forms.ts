@@ -475,7 +475,7 @@ function stepOf(definition: FlowDefinition, step: FlowStep, index: number): Json
 }
 
 const definitionArgument = open(
-  'The whole definition. The resource coforms://guide/form-format says how to write one: read it first.'
+  'The whole definition. form_guide says how to write one: read it first.'
 )
 const newFormArgument = text(
   'The short name: lower-case letters, digits and hyphens, for example equipment-loan. A name that no form has makes a new form.',

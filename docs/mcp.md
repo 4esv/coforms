@@ -114,6 +114,7 @@ In a checkout, `coforms` is `node` with the argument `/path/to/coforms/cli/main.
 | `check_form` | Checks a definition and its test cases, says what would change, and which teams exist when one is wrong. Saves nothing. | `build` |
 | `save_form_draft` | Saves the draft of a form, or makes a new form. A person publishes it. CoForms does not store test cases, so the assistant gives you the file. | `build` |
 | `try_form` | Runs a form with made-up answers: what a submission would refuse, and the way of the rest. Saves nothing and sends nothing. | `build` |
+| `form_guide` | Explains how a form is written, and names the teams that a step can go to. | `read` |
 | `start_request` | Starts a request as your private draft. | `fill` |
 | `fill_request` | Writes answers into a draft and says what is missing. | `fill` |
 | `submit_request` | Sends a draft to the people who decide. | `submit` |

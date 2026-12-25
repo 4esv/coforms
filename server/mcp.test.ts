@@ -60,7 +60,7 @@ test('#316 the key of an agent opens the endpoint, and nothing else does', async
   expect(answered.status).toBe(200)
   expect(answered.headers.get('content-type')).toContain('application/json')
   const { result } = (await answered.json()) as { result: { tools: readonly unknown[] } }
-  expect(result.tools).toHaveLength(14)
+  expect(result.tools).toHaveLength(15)
   const others: readonly Record<string, string>[] = [
     {},
     { cookie: 'coforms_session=s1' },

@@ -6,6 +6,9 @@
 
 import { EXAMPLE, EXAMPLE_CASES } from './example.js'
 import { ACCEPTS } from './forms.js'
+import { answerShape, list, shape } from './schema.js'
+import { READS, type Tool } from './tool.js'
+import { line } from './words.js'
 
 /** JSON with what fits on one line on one line: half the length, and easier to follow. */
 function print(value: unknown, indent = ''): string {
@@ -162,3 +165,25 @@ Its cases:
 
 ${json(EXAMPLE_CASES)}
 `
+
+/** The guide as a tool, because many clients offer a model no resources; with the teams of this installation. */
+export const formGuide: Tool = {
+  name: 'form_guide',
+  title: 'How to write a form',
+  description:
+    'The whole format of a form and of its test cases, with one example, and the teams that a step here can go to. Read it once before you write or change a definition.',
+  needs: 'read',
+  annotations: READS,
+  inputSchema: shape({}),
+  outputSchema: answerShape({ teams: list('The teams of this installation.', { type: 'string' }) }),
+  run: async (_, api) => {
+    const teams = (await api.get<readonly { readonly name: string }[]>('/api/v1/teams')).map(
+      ({ name }) => line(name)
+    )
+    const here =
+      teams.length === 0
+        ? 'No team exists here yet. An administrator makes them, so ask the person who should get each step.'
+        : `Name a team in a target exactly as it stands here: ${teams.map((name) => `\`${name}\``).join(', ')}. When none of them fits, ask the person.`
+    return { say: `${GUIDE.trimEnd()}\n\n## The teams here\n\n${here}`, data: { teams } }
+  },
+}

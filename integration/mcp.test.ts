@@ -235,6 +235,8 @@ async function story(way: Way, slug: string): Promise<readonly string[]> {
   // It writes a form for an administrator, who still publishes it.
   const eric = await as('Eric Halvorsen')
   const draft = { form: slug, definition: EXAMPLE }
+  const { teams } = await use(eric, 'form_guide')
+  expect(teams).toContain('procurement')
   const wrong = await use(eric, 'check_form', { form: slug, definition: { steps: [{}] } })
   expect(wrong.canBeSaved).toBe(false)
   const checked = await use(eric, 'check_form', { ...draft, cases: EXAMPLE_CASES })
