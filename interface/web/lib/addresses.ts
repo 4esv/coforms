@@ -36,6 +36,8 @@ export const to = {
   connections: (name?: string): string =>
     name === undefined ? '/connections' : `/connections/${part(name)}`,
   email: (): string => '/email',
+  /** The agents of everybody; those of the reader stand under their preferences. */
+  agents: (): string => '/agents',
   audit: (query: Readonly<Record<string, string>> = {}): string => {
     const search = new URLSearchParams(query)
     return search.size === 0 ? '/audit' : `/audit?${search}`

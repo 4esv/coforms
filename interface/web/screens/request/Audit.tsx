@@ -14,11 +14,11 @@ import { type PublishedForm, useEvents } from '../../data/request.js'
 import { notNeeded } from '../../lib/conditions.js'
 import { useQuery } from '../../lib/query.js'
 import { usePeople } from '../../lib/session.js'
-import { logTime, outcomePast, zoneName } from '../../lib/words.js'
+import { logTime, outcomePast, preparedWords, throughActs, zoneName } from '../../lib/words.js'
 import { ErrorState, TextSkeleton } from '../../ui/page.js'
 import { ChangeRow } from './Changes.js'
 import { type AuditEntry, auditOf } from './history.js'
-import { stepName } from './names.js'
+import { outcomeName, stepName } from './names.js'
 import css from './request.module.css'
 import { eventWords } from './sentences.js'
 
@@ -31,10 +31,13 @@ const text = (value: unknown): string | undefined =>
 export function Audit(props: {
   readonly view: InstanceView
   readonly form: PublishedForm | undefined
+  /** The same events as the timeline has them: it names the agents (AG-2). */
+  readonly timeline: readonly TimelineEntry[] | undefined
   readonly labelOf: (field: string) => string
 }): ReactNode {
   const { view } = props
   const { nameOf } = usePeople()
+  const told = new Map((props.timeline ?? []).map((entry) => [entry.seq, entry] as const))
   const events = useEvents(view.instanceId, true)
   const [withForm, setWithForm] = useState(false)
   // The changes to the form while the request ran, for who may read them (VT-5, I8).
@@ -59,6 +62,7 @@ export function Audit(props: {
           <AuditRow
             key={entry.event.seq}
             entry={entry}
+            told={told.get(entry.event.seq)}
             view={view}
             form={props.form}
             labelOf={props.labelOf}
@@ -120,6 +124,7 @@ function FormChange(props: { readonly entry: TimelineEntry; readonly who: string
 
 function AuditRow(props: {
   readonly entry: AuditEntry
+  readonly told: TimelineEntry | undefined
   readonly view: InstanceView
   readonly form: PublishedForm | undefined
   readonly labelOf: (field: string) => string
@@ -143,12 +148,18 @@ function AuditRow(props: {
     const id = text(payload[key])
     return id === undefined ? undefined : nameOf(id)
   }
+  const proposal = event.type === 'task.prepared@1'
+  const who = event.actor === undefined ? 'CoForms' : nameOf(event.actor)
   const facts: readonly (readonly [string, string | undefined])[] = [
     ['Time', whole(event.at)],
-    [
-      'Outcome',
-      outcome === undefined ? undefined : outcomePast(outcome, view.outcomeLabels?.[outcome]),
-    ],
+    proposal
+      ? ['Proposed', outcome && outcomeName(view, outcome)]
+      : [
+          'Outcome',
+          outcome === undefined ? undefined : outcomePast(outcome, view.outcomeLabels?.[outcome]),
+        ],
+    ['Agent', props.told?.agent?.name],
+    ['Prepared', preparedWords(props.told?.prepared, who)],
     [
       event.type === 'step.sent-back@1' ? 'Returned to' : 'Assigned to',
       event.type === 'step.sent-back@1'
@@ -181,7 +192,7 @@ function AuditRow(props: {
         <Icon icon={open ? 'chevronDown' : 'chevronRight'} size="xsm" color="secondary" />
         <span className={css.auditWhat}>
           <span>
-            <strong>{event.actor === undefined ? 'CoForms' : nameOf(event.actor)}</strong>
+            <strong>{throughActs(who, props.told?.agent)}</strong>
             {` ${label}`}
             {undone ? <span className={css.quiet}> (undone)</span> : null}
           </span>

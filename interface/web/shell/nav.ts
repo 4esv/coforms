@@ -6,6 +6,7 @@ import { to } from '../lib/addresses.js'
 import type { SessionValue } from '../lib/session.js'
 import {
   AccessIcon,
+  AgentIcon,
   AuditIcon,
   ConnectionIcon,
   DraftIcon,
@@ -86,6 +87,13 @@ const GROUPS: readonly NavGroup[] = [
         href: to.connections(),
         icon: ConnectionIcon,
         show: (session) => session.can('org.connectors'),
+      },
+      {
+        label: 'Agents',
+        href: to.agents(),
+        icon: AgentIcon,
+        show: admin,
+        keywords: 'keys programs automation',
       },
       {
         label: 'Email',

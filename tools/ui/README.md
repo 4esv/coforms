@@ -9,6 +9,7 @@ One object for each screen of the interface (ADR 0025). A suite says what a pers
 | `requests.ts` | The list of requests: `requestsScreen(page, origin)` |
 | `inbox.ts` | The inbox: `inboxScreen(page, origin)`, with the request beside the list |
 | `people.ts` | `peopleScreen`, `groupsScreen`, `accessScreen` |
+| `agents.ts` | The agents of a person, and what one prepared on a request: `agentsScreen(page, origin)`, `preparedCard(page)` |
 | `sign-in.ts` | The people of a demo to choose from: `signInScreen(page, origin)` |
 | `new-request.ts` | A form that somebody fills in, and its review: `newRequestScreen(page, origin)` |
 | `builder.ts` | The form builder: `builderScreen(page, origin)` |

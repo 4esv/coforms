@@ -9,7 +9,7 @@ import {
 } from '../../client/client.js'
 import { to } from '../lib/addresses.js'
 import { invalidate, type Query, useQuery } from '../lib/query.js'
-import { humanize, outcomePast } from '../lib/words.js'
+import { humanize, outcomePast, through, throughActs } from '../lib/words.js'
 
 export type { Notification }
 
@@ -35,10 +35,10 @@ export function notificationWords(note: Notification): string {
   const step = note.stepLabel ?? (note.step === undefined ? '' : humanize(note.step))
   const about = step === '' ? '' : ` (${step})`
   const forStep = step === '' ? '' : ` for ${step}`
-  const who = note.actor?.displayName
+  const who = note.actor === undefined ? undefined : throughActs(note.actor.displayName, note.agent)
   switch (note.kind) {
     case 'assigned':
-      return `Assigned to you${forStep}`
+      return `Assigned to you${forStep}${note.agent === undefined || who === undefined ? '' : ` by ${through(note.actor?.displayName ?? '', note.agent)}`}`
     case 'reassigned':
       return `${who === undefined ? 'Reassigned' : `${who} reassigned it`}${about}`
     case 'returned':

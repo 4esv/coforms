@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { type FormField, formModel, type JsonValue } from '../../../app/form.js'
 import { groupOf } from '../../../app/format.js'
 import { needsComment } from '../../../app/submission/outcomes.js'
-import type { InstanceView } from '../../../client/client.js'
+import type { InstanceView, PreparedDecision } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
 import type { Problem } from '../../lib/errors.js'
 import { type Act, INTENT, type Intent } from '../../lib/intents.js'
@@ -43,6 +43,13 @@ export interface Decision {
   /** Something is typed that no server has yet. */
   readonly unsent: boolean
   readonly needsComment: (outcome: string) => boolean
+  /** What agents prepared for the open step, the newest first (AG-4). */
+  readonly prepared: readonly PreparedDecision[]
+  /** The prepared decision whose words and answers the reader took over. */
+  readonly used: string | undefined
+  /** Fill in what was prepared. The reader still chooses the outcome (I16). */
+  readonly use: (prepared: PreparedDecision) => void
+  readonly setAside: (id: string) => Promise<Problem | undefined>
   readonly decide: (outcome: string, comment?: string) => Promise<Problem | undefined>
   readonly returnTo: (step: string, comment: string) => Promise<Problem | undefined>
   readonly claim: () => Promise<Problem | undefined>
@@ -96,6 +103,7 @@ export function useDecision(
   const [typed, setTyped] = useState<Readonly<Record<string, JsonValue | undefined>>>({})
   const [comment, setComment] = useState('')
   const [tried, setTried] = useState(false)
+  const [used, setUsed] = useState<string | undefined>(undefined)
   // Somebody else took the task or decided first: the words stay with the reader (A4).
   const [left, setLeft] = useState('')
   const place = `${view.instanceId} ${step}`
@@ -104,6 +112,7 @@ export function useDecision(
     setAt(place)
     setTyped({})
     setTried(false)
+    setUsed(undefined)
     if (comment.trim() !== '') setLeft(comment)
     setComment('')
   }
@@ -145,6 +154,11 @@ export function useDecision(
       : [{ type: INTENT.claimed, payload: { expectedVersion: view.version } }]
   const version = holds || view.canDecide ? view.version : view.version + 1
 
+  const prepared = acts ? (view.prepared ?? []) : []
+  // The record says which one the reader had in front of them, also when they decide otherwise.
+  const mine = prepared.find((one) => one.forPerson === me.id)
+  const seen = mine === undefined ? {} : { prepared: { id: mine.id } }
+
   const leftover = acts || comment.trim() === '' ? left : comment
 
   return {
@@ -176,11 +190,29 @@ export function useDecision(
     dropLeftover: () => void sent(undefined),
     unsent: Object.keys(typed).length > 0 || comment.trim() !== '',
     needsComment: (outcome) => needsComment(view, outcome),
+    prepared,
+    used,
+    use: (one) => {
+      const offered = Object.entries(one.values ?? {}) as [string, JsonValue][]
+      const mayChange = new Set(fields.map((field) => field.key))
+      setTyped((held) => ({
+        ...held,
+        ...Object.fromEntries(offered.filter(([key]) => mayChange.has(key))),
+      }))
+      // What the reader wrote already stays in front of what the agent wrote.
+      const words = [comment.trim(), one.comment ?? ''].filter((part) => part !== '')
+      setComment([...new Set(words)].join('\n\n'))
+      setUsed(one.id)
+    },
+    setAside: (id) => act({ type: INTENT.setAside, payload: { prepared: id } }),
     decide: async (outcome, words = comment) => {
       const said = words.trim() === '' ? {} : { comment: words.trim() }
       if (view.canDecide) {
         return sent(
-          await act({ type: INTENT.decided, payload: { version: view.version, outcome, ...said } })
+          await act({
+            type: INTENT.decided,
+            payload: { version: view.version, outcome, ...said, ...seen },
+          })
         )
       }
       const answers = Object.fromEntries(
@@ -196,7 +228,7 @@ export function useDecision(
       return sent(
         await act(...claiming(), {
           type: INTENT.completed,
-          payload: { version, outcome, values: answers, ...said },
+          payload: { version, outcome, values: answers, ...said, ...seen },
         })
       )
     },
@@ -204,7 +236,7 @@ export function useDecision(
       sent(
         await act(...claiming(), {
           type: INTENT.sentBack,
-          payload: { to, comment: words, version },
+          payload: { to, comment: words, version, ...seen },
         })
       ),
     claim: () => act({ type: INTENT.claimed, payload: { expectedVersion: view.version } }),

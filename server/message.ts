@@ -28,6 +28,8 @@ import {
   outcomePast,
   outcomeVerb,
   shortDay,
+  through,
+  throughActs,
 } from '../engine/wording.js'
 import { htmlOf, type Page, textOf } from './messageLayout.js'
 
@@ -64,6 +66,8 @@ export type MailFacts = {
   readonly own?: boolean
   /** The display name of the person whose action sent the message (ID-4). */
   readonly actor?: string
+  /** The agent that did it for them (AG-2). */
+  readonly agent?: string
   /** The reason that the event gives, when the message carries none itself. */
   readonly reason?: string
   /** Whether the request was withdrawn or cancelled (WF-4, WF-5). */
@@ -157,7 +161,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
   const { dueAt, starter, own = false } = facts
   const step = facts.step ?? (nonEmpty(payload.step) && humanize(String(payload.step)))
   const forStep = step === undefined ? '' : ` (${step})`
-  const actor = facts.actor ?? 'Somebody'
+  const actor = throughActs(facts.actor ?? 'Somebody', facts.agent)
   const what = own ? 'your request' : 'this request'
   const form = formOf(entry)
   const about = clip(facts.subject ?? form ?? 'Request', SUBJECT_PART)
@@ -186,7 +190,10 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
   /** For the one who has to act: everything that helps to decide. */
   const task: Rows = [...basics, ...answers, ...dueRow, ...choices]
 
-  const said = (key: 'comment' | 'reason', who = facts.actor): Pick<Message, 'quote'> => {
+  const said = (
+    key: 'comment' | 'reason',
+    who = facts.actor && through(facts.actor, facts.agent)
+  ): Pick<Message, 'quote'> => {
     const words = nonEmpty(payload[key]) ?? (key === 'reason' ? facts.reason : undefined)
     return words === undefined ? {} : { quote: { who, words } }
   }

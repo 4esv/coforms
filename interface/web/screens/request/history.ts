@@ -80,7 +80,8 @@ export function auditOf(events: readonly Event[]): readonly AuditEntry[] {
   const undone = undoneSeqs(events)
   let held: Values = {}
   return events.map((event) => {
-    const values = valuesOf(event)
+    // What an agent proposed is no answer until a person decides (AG-4).
+    const values = event.type === 'task.prepared@1' ? {} : valuesOf(event)
     const changes = changed(held, values)
     const taken = undone.has(event.seq)
     if (!taken) held = { ...held, ...values }

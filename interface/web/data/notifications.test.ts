@@ -43,6 +43,17 @@ test('VT-11 a notification says who did what, and never a raw kind', () => {
   expect(notificationWords(note({ kind: 'new_kind' }))).toBe('New kind')
 })
 
+test('AG-2 what an agent did for a person names both', () => {
+  const lee = { id: 'lee', displayName: 'Lee Okafor' }
+  const agent = { id: 'agent-1', name: 'Desk helper' }
+  expect(notificationWords(note({ kind: 'mentioned', actor: lee, agent }))).toBe(
+    'Lee Okafor, through Desk helper, mentioned you'
+  )
+  expect(notificationWords(note({ kind: 'assigned', actor: lee, agent }))).toContain(
+    'by Lee Okafor, through Desk helper'
+  )
+})
+
 test('VT-11 a mention opens the comments', () => {
   expect(addressOfNote(note({ kind: 'mentioned' }))).toBe('/requests/r1?panel=comments')
   expect(addressOfNote(note({}))).toBe('/requests/r1')

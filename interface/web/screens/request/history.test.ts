@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Event } from '../../../client/client.js'
 import { auditOf, earlierOf, revisionsOf, rowsChanged, same } from './history.js'
+import { eventWords } from './sentences.js'
 
 const event = (
   seq: number,
@@ -65,6 +66,18 @@ describe('the versions of a request', () => {
       ['total'],
       [],
     ])
+  })
+
+  it('counts what an agent proposed as no answer (AG-4)', () => {
+    const [start] = round
+    const proposed = event(2, 'task.prepared@1', { values: { trip: 'Paris' }, outcome: 'approve' })
+    const submitted = event(3, 'instance.submitted@1', { values: { trip: 'Leeds' } })
+    expect(
+      auditOf([start as Event, proposed, submitted]).map(({ changes }) => changes.length)
+    ).toEqual([1, 0, 0])
+    expect(
+      eventWords({ type: 'task.prepared@1', step: 'review', outcome: 'approve' }, 'form')
+    ).toBe('prepared a decision (Review)')
   })
 
   it('knows the same answer', () => {

@@ -1,0 +1,109 @@
+/* A proposal of a program looks like no decision and like nothing that a person
+   wrote: a dashed frame on a quiet ground, and no button in the accent. */
+.prepared {
+  display: grid;
+  gap: var(--spacing-2);
+  max-block-size: min(40vh, 360px);
+  padding: var(--spacing-3) var(--spacing-4);
+  overflow: auto;
+  border: 1px dashed var(--color-border-emphasized);
+  border-radius: var(--radius-element);
+  background: var(--color-background-muted);
+}
+
+.prepared p {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.when {
+  margin-inline-start: auto;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.quiet,
+.proposes {
+  color: var(--color-text-secondary);
+}
+
+.proposes strong {
+  color: var(--color-text-primary);
+}
+
+.outdated {
+  color: var(--color-text-warning);
+}
+
+.words {
+  margin: 0;
+  padding-inline-start: var(--spacing-3);
+  border-inline-start: 2px dashed var(--color-border-emphasized);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.values {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: 0;
+}
+
+.values > div {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.values dt {
+  color: var(--color-text-secondary);
+}
+
+.values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.because {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.because::before {
+  content: "Rests on";
+  color: var(--color-text-secondary);
+}
+
+.because button,
+.others {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-accent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.because button:hover,
+.others:hover {
+  text-decoration: underline;
+}
+
+.others {
+  justify-self: start;
+}
+
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+}

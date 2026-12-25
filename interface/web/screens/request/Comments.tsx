@@ -151,6 +151,9 @@ function Comment(props: {
           <strong>
             <Person id={comment.actor} name={name} bare />
           </strong>
+          {comment.agent === undefined ? null : (
+            <span data-through={comment.agent.id}>{`through ${comment.agent.name}`}</span>
+          )}
           <When at={comment.at} />
           {props.fresh ? <span className={css.new}>New</span> : null}
         </p>

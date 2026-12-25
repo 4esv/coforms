@@ -9,7 +9,7 @@ import { type ReactNode, useState } from 'react'
 import { type AuditEntry, readLog } from '../../../client/client.js'
 import { to } from '../../lib/addresses.js'
 import { useQuery } from '../../lib/query.js'
-import { humanize, logTime, zoneName } from '../../lib/words.js'
+import { humanize, logTime, preparedWords, zoneName } from '../../lib/words.js'
 import { CodeView } from '../../ui/code.js'
 import { InsetFrame } from '../../ui/inset.js'
 import { TextSkeleton } from '../../ui/page.js'
@@ -25,6 +25,7 @@ export function addressOf(page: ObjectPage): string {
     groups: to.groups(),
     connection: to.connections(page.id),
     person: to.people(page.id),
+    agents: to.agents(),
   }
   return pages[page.to]
 }
@@ -45,7 +46,15 @@ export function Actor({ entry }: { readonly entry: AuditEntry }): ReactNode {
   const { actor } = entry
   if (actor === undefined) return <span className={css.quiet}>System</span>
   const named = actor.displayName !== actor.id
-  return <Person id={actor.id} name={named ? actor.displayName : 'Unknown person'} />
+  const person = <Person id={actor.id} name={named ? actor.displayName : 'Unknown person'} />
+  return entry.agent === undefined ? (
+    person
+  ) : (
+    <span className={css.through} data-through={entry.agent.id}>
+      {person}
+      <span className={css.quiet}>{`through ${entry.agent.name}`}</span>
+    </span>
+  )
 }
 
 export function EntryPanel(props: {
@@ -58,6 +67,7 @@ export function EntryPanel(props: {
   /** Show every entry about the same thing. */
   readonly onObject: (id: string) => void
   readonly onPerson: (id: string) => void
+  readonly onAgent: (id: string) => void
 }): ReactNode {
   const { entry, names, form } = props
   const object = objectOf(entry, names)
@@ -71,6 +81,11 @@ export function EntryPanel(props: {
         <MetadataListItem label="Done by">
           <Actor entry={entry} />
         </MetadataListItem>
+        {entry.prepared?.agent === undefined ? null : (
+          <MetadataListItem label="Prepared">
+            {preparedWords(entry.prepared, entry.actor?.displayName ?? 'the person')}
+          </MetadataListItem>
+        )}
         <MetadataListItem label={object.kind}>
           <ObjectLink entry={entry} names={names} />
         </MetadataListItem>
@@ -111,6 +126,13 @@ export function EntryPanel(props: {
             label={`All events by ${entry.actor.displayName}`}
             size="sm"
             onClick={() => props.onPerson(entry.actor?.id ?? '')}
+          />
+        )}
+        {entry.agent === undefined ? null : (
+          <Button
+            label={`All events of ${entry.agent.name}`}
+            size="sm"
+            onClick={() => props.onAgent(entry.agent?.id ?? '')}
           />
         )}
       </div>

@@ -277,3 +277,21 @@ export const commentWords = (row: {
 /** "1 request", "12 requests". */
 export const count = (value: number, one: string, many = `${one}s`): string =>
   `${value.toLocaleString()} ${value === 1 ? one : many}`
+
+/** Who did something, with the agent that did it for them (AG-2): "Priya Shah, through Desk helper". */
+export const through = (person: string, agent: { readonly name: string } | undefined): string =>
+  agent === undefined ? person : `${person}, through ${agent.name}`
+/** The same before a verb: "Priya Shah, through Desk helper, commented". */
+export const throughActs = (
+  person: string,
+  agent: { readonly name: string } | undefined
+): string => (agent === undefined ? person : `${through(person, agent)},`)
+
+/** What an agent had to do with a decision (AG-4): "Prepared by Desk helper, changed by Priya Shah". */
+export const preparedWords = (
+  prepared: { readonly agent?: { readonly name: string }; readonly changed: boolean } | undefined,
+  person: string
+): string | undefined =>
+  prepared?.agent === undefined
+    ? undefined
+    : `Prepared by ${prepared.agent.name}${prepared.changed ? `, changed by ${person === 'You' ? 'you' : person}` : ''}`

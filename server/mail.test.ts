@@ -152,6 +152,14 @@ test('VT-8 a comment for the people who decide says that it is for them', () => 
   expect(mail.text).toContain('Only the people who decide on the request can read this comment.')
 })
 
+test('AG-2 a comment that an agent wrote for a person names both', () => {
+  const mail = mailOf(MENTION_EMAIL, {
+    payload: { step: 'review', comment: 'Two credits' },
+    facts: { ...FACTS, actor: 'Rebecca Stein', agent: 'Desk helper' },
+  })
+  expect(mail.text).toContain('Rebecca Stein, through Desk helper, ')
+})
+
 test('#240 SE-2 the HTML body escapes what people wrote', () => {
   const mail = mailOf(SENT_BACK_NOTIFICATION, {
     payload: { step: 'request', comment: '<script>alert(1)</script>\nand "more"' },

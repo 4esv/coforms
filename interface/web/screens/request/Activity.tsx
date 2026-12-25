@@ -17,9 +17,17 @@ import { problemOf } from '../../lib/errors.js'
 import { type Act, INTENT } from '../../lib/intents.js'
 import { invalidate } from '../../lib/query.js'
 import { usePeople, useSession } from '../../lib/session.js'
-import { count, humanize, refuses, returns, type Tone } from '../../lib/words.js'
+import {
+  count,
+  humanize,
+  preparedWords,
+  refuses,
+  returns,
+  type Tone,
+  throughActs,
+} from '../../lib/words.js'
 import { ActionDialog } from '../../ui/dialogs.js'
-import { MailIcon } from '../../ui/icons.js'
+import { AgentIcon, MailIcon } from '../../ui/icons.js'
 import { EmptyState, ErrorState, TextSkeleton } from '../../ui/page.js'
 import { useNow, When } from '../../ui/status.js'
 import { Timeline, type TimelineItem } from '../../ui/timeline.js'
@@ -40,6 +48,7 @@ const QUIET = new Set([
 ])
 
 function toneOf(entry: TimelineEntry): Tone {
+  if (entry.type.startsWith('task.prepared')) return 'neutral'
   if (entry.result !== undefined && entry.result !== 'rejected') return 'neutral'
   if (entry.outcome !== undefined) {
     if (refuses(entry.outcome)) return 'error'
@@ -127,7 +136,7 @@ export function Activity(props: {
     return (
       <div className={css.activity} data-timeline-section="">
         {head}
-        <Audit view={view} form={reads.form} labelOf={props.labelOf} />
+        <Audit view={view} form={reads.form} timeline={entries} labelOf={props.labelOf} />
       </div>
     )
   }
@@ -156,13 +165,15 @@ export function Activity(props: {
         key: entry.seq,
         at: entry.at,
         type: entry.type,
-        who: timer ? 'Reminder' : who(entry.actor),
+        who: timer ? 'Reminder' : throughActs(who(entry.actor), entry.agent),
         what: timer
           ? `sent${entry.step === undefined ? '' : ` for ${stepName(view, entry.step)}`}`
           : wordsOf(entry, first, (key) => stepName(view, key)),
         tone: toneOf(entry),
+        ...(entry.agent === undefined ? {} : { icon: AgentIcon }),
         quote: entry.comment ?? entry.reason,
         undone: entry.undone === true,
+        note: preparedWords(entry.prepared, who(entry.actor)),
         more:
           entry.call !== undefined ? (
             <p className={css.quiet}>{`${entry.call.operation}: ${entry.call.outcome}`}</p>

@@ -22,6 +22,7 @@ import { canRun, runShortcut, type Shortcut, useShortcutList } from '../lib/shor
 import { humanize, STATUS, type StatusWords, statusOfView } from '../lib/words.js'
 import { Confirm } from '../ui/dialogs.js'
 import {
+  AgentIcon,
   FormIcon,
   KeyboardIcon,
   PeopleIcon,
@@ -130,6 +131,12 @@ export function CommandMenu(props: {
         label: 'Preferences',
         words: 'Preferences settings notifications email language',
         auxiliaryData: { group: 'Go to', run: go(to.preferences()), icon: SettingsIcon },
+      },
+      {
+        id: 'page:my-agents',
+        label: 'My agents',
+        words: 'My agents keys programs automation',
+        auxiliaryData: { group: 'Go to', run: go(to.preferences('agents')), icon: AgentIcon },
       },
     ]
     const commands: readonly Item[] = [

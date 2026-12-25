@@ -544,6 +544,7 @@ function Loaded(
                 row={row}
                 acts={acts}
                 overtaken={overtaken?.who}
+                labelOf={labelOf}
                 onShowForm={() => narrow && show('request')}
                 onDone={(outcome) => void decided(outcome)}
               />

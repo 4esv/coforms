@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { SubmissionList } from '../interface/client/client.js'
+import { agentsScreen } from '../tools/ui/agents.js'
 import { openMenu } from '../tools/ui/parts.js'
 import { requestScreen } from '../tools/ui/request.js'
 import { requestsScreen } from '../tools/ui/requests.js'
@@ -57,6 +58,7 @@ const SCREENS: Readonly<Record<string, (seat: Seat, origin: string) => Promise<v
   'a request to decide': (seat, origin) => requestScreen(seat.page, origin).open(open),
   'its comments': (seat, origin) => requestScreen(seat.page, origin).open(open, 'comments'),
   'its activity': (seat, origin) => requestScreen(seat.page, origin).open(open, 'activity'),
+  'the agents of a person': (seat, origin) => agentsScreen(seat.page, origin).open(),
   'a closed request': (seat, origin) => requestScreen(seat.page, origin).open(closed),
 }
 

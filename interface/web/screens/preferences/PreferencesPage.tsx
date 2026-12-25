@@ -31,12 +31,14 @@ import { InsetFrame } from '../../ui/inset.js'
 import { ErrorState, Page, PageHeader, PageSection, TextSkeleton } from '../../ui/page.js'
 import { None } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
+import { MyAgents } from '../agents/MyAgents.js'
 import { bytes, clearChoices, type Kept, keptHere, kindWords, zones } from './preferences.js'
 import css from './preferences.module.css'
 
 const PARTS = [
   { key: 'general', label: 'General' },
   { key: 'notifications', label: 'Notifications' },
+  { key: 'agents', label: 'Agents' },
   { key: 'appearance', label: 'Appearance' },
   { key: 'device', label: 'This device' },
 ] as const
@@ -45,7 +47,8 @@ export default function PreferencesPage({ params }: ScreenProps): ReactNode {
   const part = PARTS.find((entry) => entry.key === params.part)?.key ?? 'general'
   return (
     <Page
-      width="text"
+      // A table of agents needs more room than a column of choices.
+      width={part === 'agents' ? 'form' : 'text'}
       header={
         <PageHeader
           title="Preferences"
@@ -65,6 +68,8 @@ export default function PreferencesPage({ params }: ScreenProps): ReactNode {
           <General />
         ) : part === 'notifications' ? (
           <NotificationChoices />
+        ) : part === 'agents' ? (
+          <MyAgents />
         ) : part === 'appearance' ? (
           <Appearance />
         ) : (

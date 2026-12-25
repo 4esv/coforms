@@ -126,7 +126,9 @@ async function addresses(read, draft) {
     '/drafts/:id': [{ id: draft }],
     '/drafts/:id/review': [{ id: draft }],
     '/access/roles/:role': roles.slice(0, 1).map((role) => ({ role: role.key })),
-    '/preferences/:part': ['notifications', 'appearance', 'device'].map((part) => ({ part })),
+    '/preferences/:part': ['notifications', 'agents', 'appearance', 'device'].map((part) => ({
+      part,
+    })),
     '/people/:id': [{ id: person }],
     '/groups/:id': teams[0] === undefined ? [] : [{ id: teams[0].name }],
     '/connections/:name': connectors[0] === undefined ? [] : [{ name: connectors[0].name }],

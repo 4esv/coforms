@@ -51,6 +51,11 @@ export const ConnectionIcon = glyph(
   'M8.5 11.5l3-3M7.5 8 5.6 9.9a3 3 0 0 0 4.3 4.3L11.8 12.4M12.5 12l1.9-1.9a3 3 0 0 0-4.3-4.3L8.2 7.6',
   'ConnectionIcon'
 )
+/** A program that works for a person: what it did and prepared carries this mark. */
+export const AgentIcon = glyph(
+  'M5 7.5h10v8H5zM10 7.5V4.3M8 11.3h.01M12 11.3h.01M2.8 10v3M17.2 10v3',
+  'AgentIcon'
+)
 export const MailIcon = glyph('M3 5h14v10H3zM3 5.8l7 5.2 7-5.2', 'MailIcon')
 export const AuditIcon = glyph(
   'M10 17a7 7 0 1 0-6.7-5M3 8.5l.3 3.5 3.4-.6M10 6.3V10l2.6 1.6',

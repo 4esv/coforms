@@ -49,6 +49,8 @@ export const EVENTS: readonly {
   { value: 'instance.withdrawn@1', label: 'Request withdrawn', area: 'requests' },
   { value: 'instance.cancelled@1', label: 'Request cancelled', area: 'requests' },
   { value: 'comment.added@1', label: 'Comment added', area: 'requests' },
+  { value: 'task.prepared@1', label: 'Decision prepared', area: 'requests' },
+  { value: 'config.agent.changed@1', label: 'Agent added or ended', area: 'people' },
   { value: 'connector.called@1', label: 'Connection called', area: 'requests' },
   { value: 'timer.fired@1', label: 'Reminder or escalation sent', area: 'requests' },
   { value: 'event.undone@1', label: 'Action undone', area: 'requests' },
@@ -82,6 +84,8 @@ export function objectOf(
       return { label: humanize(label), kind: 'Connection', page: { to: 'connection', id } }
     case 'view':
       return { label, kind: 'View', page: undefined }
+    case 'agent':
+      return { label, kind: 'Agent', page: { to: 'agents', id } }
     case 'person': {
       const person = ID.test(id) && !/^(group|team):/.test(id)
       // A grant names a team or a group the way it names a person.
@@ -102,7 +106,7 @@ export function objectOf(
   return { label, kind: 'Organization', page: undefined }
 }
 export interface ObjectPage {
-  readonly to: 'request' | 'form' | 'groups' | 'connection' | 'person'
+  readonly to: 'request' | 'form' | 'groups' | 'connection' | 'person' | 'agents'
   readonly id: string
 }
 

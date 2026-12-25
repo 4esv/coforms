@@ -10,7 +10,7 @@ import type { PublishedForm } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
 import { notNeeded } from '../../lib/conditions.js'
 import { usePeople } from '../../lib/session.js'
-import { count, humanize, outcomePast, refuses, returns } from '../../lib/words.js'
+import { count, humanize, outcomePast, preparedWords, refuses, returns } from '../../lib/words.js'
 import { Due, Person, When } from '../../ui/status.js'
 import { actsOf } from './acts.js'
 import { stepName } from './names.js'
@@ -115,6 +115,7 @@ export function Approvals(props: {
     }
     const look = lookOf(step, view)
     const words = step.comment ?? act?.comment
+    const prepared = look === 'current' || act === undefined ? undefined : act
     const group = groupOf(step)
     const outcome =
       look === 'skipped'
@@ -221,6 +222,9 @@ export function Approvals(props: {
           {compact || words === undefined || group !== undefined ? null : (
             <blockquote>{words}</blockquote>
           )}
+          {compact || prepared === undefined ? null : (
+            <WithAgent entry={prepared} who={nameOf(prepared.actor, view.names)} />
+          )}
           {look === 'skipped' ? (
             <p className={css.quiet}>
               {compact ? 'Not needed' : notNeeded(step.condition, fields)}
@@ -244,4 +248,15 @@ export function Approvals(props: {
       </li>
     )
   }
+}
+
+/** What an agent had to do with a step that ended: it sent it, or it prepared the decision (AG-2, AG-4). */
+function WithAgent(props: { readonly entry: TimelineEntry; readonly who: string }): ReactNode {
+  const { agent, prepared } = props.entry
+  const words = preparedWords(prepared, props.who) ?? (agent && `Through ${agent.name}`)
+  return words === undefined ? null : (
+    <p className={css.quiet} data-with-agent="">
+      {words}
+    </p>
+  )
 }
