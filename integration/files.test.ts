@@ -298,7 +298,8 @@ test('D5 I4 a redaction takes the content away from the store, a rebuild and a b
     const count = 'select count(*), sum(length(bytes)) from file_contents'
     const before = queryDatabase(databaseUrl, count)
     const backup = JSON.parse(JSON.stringify(await exportStore(pool, '0.1.0', 1)))
-    expect(backup.format).toBe(2)
+    // Files need 2 at least, and the agents of the demo organization make it 3.
+    expect(backup.format).toBe(3)
     expect(
       JSON.stringify(backup.files.find((entry: FileValue) => entry.id === file.id))
     ).not.toContain('content')
