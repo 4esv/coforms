@@ -18,6 +18,7 @@
 
 import type { Pool } from 'pg'
 import type { CompletionContext } from '../engine/action.js'
+import { type Agent, agentsOf } from '../engine/agents.js'
 import type { Grant } from '../engine/authorize.js'
 import { publishedByHash } from '../engine/flow.js'
 import { flowOwner } from '../engine/grants.js'
@@ -118,7 +119,7 @@ async function deprovisionOnce(
   }
   await appendOperations(
     pool,
-    [...result.releases, ...(result.removals ?? []), result.operation],
+    [...result.releases, ...(result.removals ?? []), ...(result.endings ?? []), result.operation],
     basisOf(
       log,
       held.map((instance) => instance.instanceId)
@@ -133,6 +134,13 @@ async function deprovisionOnce(
       ? (released as readonly { readonly instanceId: string; readonly step: string }[])
       : [],
   }
+}
+
+/** The agents of a person that nobody ended, also the ones whose date passed (AG-5). */
+export function openAgentsOf(log: Log, person: ActorId): readonly Agent[] {
+  return [...agentsOf(log).values()].filter(
+    (agent) => agent.person === person && agent.endedAt === undefined
+  )
 }
 
 /** What the engine decides about a person who leaves (ID-5), with nothing written: the preview asks it too. */
@@ -156,6 +164,7 @@ export async function decideDeprovision(
   const contextOf = (instance: Instance) => contexts.get(instance.instanceId ?? '')
   const result = deprovision(principal, () => [], held, deps, {
     contextOf,
+    agents: openAgentsOf(log, principal),
     ...(by === undefined ? {} : { actor: by.actor, grants: by.grants }),
   })
   return { log, held, result }

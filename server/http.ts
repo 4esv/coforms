@@ -33,6 +33,7 @@ import {
 } from 'openid-client'
 import type { Pool } from 'pg'
 import { STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
+import { activeAgent, coversFlow } from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import {
   COMMENT_ADDED,
@@ -87,6 +88,7 @@ import {
   type OperationDeps,
 } from '../engine/operation.js'
 import { renderInstancePdf } from '../engine/pdf.js'
+import { isPreparation } from '../engine/prepare.js'
 import { readableEvents } from '../engine/readable.js'
 import { TASK_REMINDED } from '../engine/remind.js'
 import { groupsNamedIn } from '../engine/resolve.js'
@@ -111,6 +113,7 @@ import { EVENT_UNDONE } from '../engine/undo.js'
 import { rebindDraft } from '../engine/version.js'
 import { mountAccess } from './access.js'
 import { mountAdmin } from './admin.js'
+import { isAgentKey, mountAgentGate, mountAgents, principalOfKey, withAgents } from './agents.js'
 import {
   type BoardReader,
   listSubmissions,
@@ -143,8 +146,8 @@ import {
   createPool,
   draftSavedBy,
   flowExists,
+  grantsOfCaller,
   grantsOfFlow,
-  grantsOfPrincipal,
   groupMembersFromPrincipals,
   type InboxTab,
   isClearedSeedRecord,
@@ -287,6 +290,8 @@ export type ServedHttp = {
 type Auth =
   | { readonly kind: 'bearer'; readonly principal: Principal; readonly session: SessionRow }
   | { readonly kind: 'cookie'; readonly principal: Principal; readonly session: SessionRow }
+  // The key of an agent opens no session (AG-1): the principal carries the agent.
+  | { readonly kind: 'agent'; readonly principal: Principal }
 
 /** Build the HTTP application for one configuration and one pool. */
 export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): Hono {
@@ -296,6 +301,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   })
   mountGuard(app, maxFileBytes(config))
   mountWriteLimit(app, config.limits)
+  mountAgentGate(app, pool, config)
   if (isDemo(config)) {
     useDirectoryPool(config, pool)
     mountDemoLimit(app, pool)
@@ -320,7 +326,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       if (!ownOrigin(headers, config.publicUrl)) return undefined
       // An open connection is no use of the session, or it would never idle out (ID-5).
       const auth = await authenticateHeaders(headers, pool, config, { touch: false })
-      return auth?.principal
+      // An agent reads again. The open channel is for the pages of people (AG-1).
+      return auth?.kind === 'agent' ? undefined : auth?.principal
     },
     authorize: async (principal, scope) => {
       if ('person' in scope) return scope.person === principal.id ? 'ok' : 'refused'
@@ -446,24 +453,37 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountInterface(app)
 
   /** One session as `GET /api/v1/session` and the demo switch answer it. */
-  const sessionBody = async (principal: Principal, session: SessionRow) => {
+  const sessionBody = async (
+    caller: Principal,
+    session: Pick<SessionRow, 'expiresAt' | 'csrfToken'>
+  ) => {
+    const { agent, ...principal } = caller
     // The grants that apply to the principal (AC-1, DF-5, #264), so the
     // builder knows which controls the server would refuse (I8).
-    const grants = await grantsOfPrincipal(pool, principal.id)
+    const grants = await grantsOfCaller(pool, caller)
     return {
       principal,
+      ...(agent === undefined ? {} : { agent }),
       grants,
-      ...(await sessionExtras(pool, config, principal, grants)),
+      ...(await sessionExtras(pool, config, caller, grants)),
       expiresAt: session.expiresAt,
       csrfToken: session.csrfToken,
-      ...(isDemo(config) ? { demo: true, people: await demoPeople(config) } : {}),
+      ...(isDemo(config)
+        ? { demo: true, ...(agent === undefined ? { people: await demoPeople(config) } : {}) }
+        : {}),
     }
   }
 
   app.get('/api/v1/session', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
-    return c.json(await sessionBody(auth.principal, auth.session))
+    const { principal } = auth
+    // The end of a key stands where a session ends, and there is no CSRF token to send.
+    const session =
+      auth.kind === 'agent'
+        ? { expiresAt: principal.agent?.expiresAt ?? 0, csrfToken: '' }
+        : auth.session
+    return c.json(await sessionBody(principal, session))
   })
 
   // Issue #291, ID-7: the sign-in page of a demo server and the choice of a
@@ -471,7 +491,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountDemoSignIn(app, config, pool, {
     session: async (c) => {
       const auth = await authenticateCookie(c.req.raw.headers, pool, config)
-      return auth?.session
+      return auth === undefined || auth.kind === 'agent' ? undefined : auth.session
     },
     answer: async (c, session) => {
       const principal = await principalById(pool, session.principalId)
@@ -483,7 +503,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
 
   app.post('/api/v1/auth/logout', async (c) => {
     const auth = await authenticate(c, pool, config)
-    if (auth === undefined) return unauthorized(c)
+    if (auth === undefined || auth.kind === 'agent') return unauthorized(c)
     if (auth.kind === 'cookie' && c.req.header('x-csrf-token') !== auth.session.csrfToken) {
       return c.json({ error: 'the CSRF token is missing or invalid' }, 403)
     }
@@ -615,7 +635,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
     if (!csrfOk(c, auth)) return csrfRefused(c)
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'the principal may not deprovision a directory user' }, 403)
     }
@@ -653,7 +673,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.get('/api/v1/admin/templates', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'reading the templates requires the scope org.grants on org' }, 403)
     }
@@ -663,7 +683,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.get('/api/v1/admin/groups', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'the principal may not read the directory' }, 403)
     }
@@ -684,7 +704,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.get('/api/v1/admin/users', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'the principal may not read the directory' }, 403)
     }
@@ -709,7 +729,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         400
       )
     }
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!authorize(grants, 'org.grants', 'org')) {
       return c.json({ error: 'the principal may not create a directory user' }, 403)
     }
@@ -754,7 +774,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.get('/api/v1/flows', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     const summaries = await listFlowSummaries(pool)
     // A cleared seed flow is absent from the projection already; the seed
     // record check keeps the list honest even if a read races a clear (DE-4).
@@ -775,7 +795,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (input === undefined) {
       return c.json({ error: 'the body needs a slug and an optional title' }, 400)
     }
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     const resource = `flow:${input.slug}`
     if (!authorize(grants, 'flow.build', resource)) {
       return c.json({ error: `creating a flow requires the scope flow.build on ${resource}` }, 403)
@@ -794,12 +814,11 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       grants
     )
     const flow = { slug: input.slug, seq: 0 }
-    if (!(await appendedOn(pool, pushed.operation, { flow }))) return taken()
+    const { principal } = auth
+    if (!(await appendedOn(pool, through(principal, pushed.operation), { flow }))) return taken()
     if (input.title !== undefined) {
-      await appendOperation(
-        pool,
-        changeTitle(input.slug, input.title, operationDeps, auth.principal.id)
-      )
+      const titled = changeTitle(input.slug, input.title, operationDeps, principal.id)
+      await appendOperation(pool, through(principal, titled))
     }
     return c.json(
       { slug: input.slug, version: 1, definition: pushed.flow.draft ?? STARTER_DEFINITION },
@@ -818,7 +837,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       return c.json({ error: `the body needs a title of 1 to ${MAX_TITLE} characters` }, 400)
     }
     const slug = c.req.param('slug')
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!mayRename(grants, slug)) {
       return c.json({ error: `renaming a flow requires the scope flow.edit on flow:${slug}` }, 403)
     }
@@ -836,7 +855,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
     const slug = c.req.param('slug')
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!mayReadDraft(grants, slug)) {
       return c.json({ error: `reading the draft requires a flow scope on flow:${slug}` }, 403)
     }
@@ -934,7 +953,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         )
       }
     }
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     const changes = changesForPush(stored.flow, definition)
     if (!changeAllowed(grants, slug, changes)) {
       return c.json({ error: refusalFor(slug, changes) }, 403)
@@ -948,10 +967,12 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // A save of the builder waits beside the log until its author pauses (ADR
     // 0022); any other write is one change on the log at once. A save that
     // changes nothing writes nothing.
-    const written = !input.autosave
-      ? await appendedOn(pool, pushed.operation, { flow: basis })
-      : basis.draftHash === contentHash(pushed.flow.draft ?? definition) ||
-        (await savedOn(pool, pushed.operation, basis))
+    // What an agent writes goes there too, because a waiting save names only a person (AG-2).
+    const written =
+      !input.autosave || auth.principal.agent !== undefined
+        ? await appendedOn(pool, through(auth.principal, pushed.operation), { flow: basis })
+        : basis.draftHash === contentHash(pushed.flow.draft ?? definition) ||
+          (await savedOn(pool, pushed.operation, basis))
     if (!written) return flowMoved(c, slug)
     // The write answers the field-level changes it made, with their paths, so
     // the builder shows what changed (DF-3, DF-6, #256), and the hash of the
@@ -995,7 +1016,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (typeof advance !== 'number' || !Number.isInteger(advance) || advance < 0) {
       return c.json({ error: 'advanceMinutes must be a non-negative integer' }, 400)
     }
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     const resource = `flow:${slug}`
     if (
       !['flow.dryrun', 'flow.edit', 'flow.build'].some((scope) =>
@@ -1123,7 +1144,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         409
       )
     }
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     const changes = changesForPublish(stored.flow)
     if (!changeAllowed(grants, slug, changes)) {
       return c.json({ error: refusalFor(slug, changes) }, 403)
@@ -1146,7 +1167,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
     const slug = c.req.param('slug')
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!mayReadFlow(grants, slug)) {
       return c.json({ error: `reading the flow requires a scope on flow:${slug}` }, 403)
     }
@@ -1198,7 +1219,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
     const slug = c.req.param('slug')
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!mayReadFlow(grants, slug)) {
       return c.json({ error: `reading the flow requires a scope on flow:${slug}` }, 403)
     }
@@ -1233,7 +1254,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (auth === undefined) return unauthorized(c)
     const slug = c.req.param('slug')
     const resource = `flow:${slug}`
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!authorize(grants, 'org.grants', 'org') && !authorize(grants, 'flow.grant', resource)) {
       return c.json(
         {
@@ -1413,12 +1434,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     // opens it again (RT-6, S04): the rebind is an attributed operation that
     // keeps every value and names what no longer fits, appended before the
     // read answers, so the form the author sees is the version they submit.
-    if (instance.submitted === false && instance.starter === auth.principal.id) {
+    // For an agent that only reads, the draft stays where its person left it (AG-1).
+    const opens = auth.principal.agent?.may.includes('fill') ?? true
+    if (opens && instance.submitted === false && instance.starter === auth.principal.id) {
       const newest = publishedFlow(log, instance.flow)
       if (newest !== undefined && newest.contentHash !== instance.definitionVersion) {
         const rebound = rebindDraft(instance, auth.principal.id, newest, operationDeps)
         if (rebound.accepted && rebound.operation !== undefined) {
-          await appendOperation(pool, rebound.operation)
+          await appendOperation(pool, through(auth.principal, rebound.operation))
           log = await readLog(pool)
           instance = instanceOf(log, instanceId) ?? instance
         }
@@ -1544,19 +1567,26 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       // A file travels, so it never holds what only the people who decide may read (VT-8, I8).
       timeline: timeline(
         readableEvents(
-          log.filter((event) => event.payload.instanceId === instanceId && !isRestricted(event)),
+          log.filter(
+            (event) =>
+              event.payload.instanceId === instanceId &&
+              !isRestricted(event) &&
+              !isPreparation(event.type)
+          ),
           auth.principal.id,
           log,
           context.grants,
           (recorded) => refreshLive(recorded, resolver, published.definition)
         )
-      ),
+      ).map((entry) => withAgents(log, entry)),
       comments: readableOf(
         auth.principal.id,
         commentsOf(log, instanceId),
         refreshLive(instance, resolver, published.definition),
         context
-      ).filter(({ audience }) => audience === 'everyone'),
+      )
+        .filter(({ audience }) => audience === 'everyone')
+        .map((comment) => withAgents(log, comment)),
       fonts: readFont,
     })
     const file = requested === undefined ? number : `${number}-${requested}`
@@ -1622,7 +1652,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const { labelsOf } = await readRequests(pool)
     return c.json(
       timeline(readableEvents(events, auth.principal.id, log, grants)).map((entry) => ({
-        ...entry,
+        ...withAgents(log, entry),
         ...labelsOf(instanceId, entry.step, entry.outcome),
       }))
     )
@@ -1799,7 +1829,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   app.get('/api/v1/connectors', async (c) => {
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     const full = authorize(grants, 'org.connectors', 'org')
     if (!full && !grants.some((grant) => grant.scopes.includes('flow.build'))) {
       return c.json(
@@ -1816,7 +1846,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     const auth = await authenticate(c, pool, config)
     if (auth === undefined) return unauthorized(c)
     if (!csrfOk(c, auth)) return csrfRefused(c)
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     if (!authorize(grants, 'org.connectors', 'org')) {
       return c.json({ error: 'trying a connector requires the scope org.connectors on org' }, 403)
     }
@@ -1852,7 +1882,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (auth === undefined) return unauthorized(c)
     const flow = nonEmpty(c.req.query('flow'))
     const type = nonEmpty(c.req.query('type'))
-    const grants = await grantsOfPrincipal(pool, auth.principal.id)
+    const grants = await grantsOfCaller(pool, auth.principal)
     const allowed = authorize(grants, 'org.grants', 'org')
     if (!allowed && flow === undefined) {
       return c.json(
@@ -1879,7 +1909,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       ...page,
     })
     // A flow owner reads no directory, so the feed names its people itself (ID-4).
-    const principals = (entry: TimelineEntry) =>
+    const principals = (entry: Pick<TimelineEntry, 'actor' | 'person'>) =>
       [entry.actor, entry.person].filter((id): id is string => id !== undefined)
     const names = await readDisplayNames(pool, [...new Set(entries.flatMap(principals))])
     const numbers = await readNumbers(
@@ -1887,7 +1917,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       entries.flatMap((entry) => (entry.instance === undefined ? [] : [entry.instance]))
     )
     const { labelsOf } = await readRequests(pool)
-    const numbered = entries.map((entry) => {
+    const numbered = entries.map((raw) => {
+      const entry = withAgents(log, raw)
       if (entry.instance === undefined) return entry
       const number = numbers.get(entry.instance)
       return {
@@ -1930,6 +1961,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
       if (cleared.has(row.instanceId)) continue
       const instance = instanceOf(log, row.instanceId)
       if (instance === undefined) continue
+      if (reader.agent && !coversFlow(reader.agent, instance.flow)) continue
       const published = publishedByHash(log, instance.definitionVersion)
       if (published === undefined) continue
       if (
@@ -2024,6 +2056,7 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
   mountReports(app, door)
   mountDelivery(app, door)
   mountAccess(app, door)
+  mountAgents(app, door)
 
   app.all('*', (c) => c.json({ error: 'not found in this slice' }, 404))
 
@@ -2138,8 +2171,13 @@ async function serveOperation(
   // When another action on the instance landed first, the engine decides
   // again: two decisions on a group step both land, and a second claim is
   // refused as stale. Each round appends one of the competing operations.
+  const { agent } = auth.principal
   for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt += 1) {
     if (attempt > 0) log = await readLog(pool)
+    // A key that ended while the request ran writes nothing (AG-5).
+    if (agent !== undefined && activeAgent(log, agent.id, Date.now()) === undefined) {
+      return unauthorized(c)
+    }
     // The same intent may have landed from another request since the look above (I1).
     const landed = log.findLast((event) => event.operationId === body.id)
     if (landed !== undefined) return retried(c, landed, auth)
@@ -2169,6 +2207,7 @@ async function serveOperation(
           {
             error: resolved.error,
             ...('code' in resolved ? { code: resolved.code } : {}),
+            ...('may' in resolved ? { may: resolved.may } : {}),
             ...('errors' in resolved ? { errors: resolved.errors } : {}),
           },
           resolved.status
@@ -2198,9 +2237,9 @@ async function serveOperation(
 
 /** The log as it would be with one more operation, for the decision that follows it. */
 function withOperation(log: Log, operation: Operation): Log {
-  const { id, type, at, actor, payload } = operation
+  const { id, ...rest } = operation
   const seq = (log.at(-1)?.seq ?? 0) + 1
-  return [...log, { seq, operationId: id, type, at, actor, payload }]
+  return [...log, { seq, operationId: id, ...rest }]
 }
 
 /** The intent with the id of the request that it names by number (ADR 0026). A start names a new id. */
@@ -2252,9 +2291,13 @@ function answerOf(event: Event): Event {
   return { ...event, payload }
 }
 
-/** The event a retry finds. The id of another person's operation is refused: their event is not for this one (I8). */
+/**
+ * The event a retry finds. The id of another person's operation is refused: their
+ * event is not for this one (I8), and what the person did is not for their agent.
+ */
 function retried(c: Context, event: Event, auth: Pick<Auth, 'principal'>) {
-  return event.actor === auth.principal.id
+  const { id, agent } = auth.principal
+  return event.actor === id && event.via === agent?.id
     ? c.json(answerOf(event), 201)
     : c.json({ error: 'the operation id is taken; make a new one (I1)' }, 409)
 }
@@ -2509,10 +2552,14 @@ async function authenticateHeaders(
     // token; a request that still carries an empty one falls through to the
     // cookie instead of failing before it reaches it.
     if (token === '') return authenticateCookie(headers, pool, config, use)
+    if (isAgentKey(token)) {
+      const principal = await principalOfKey(pool, config, token)
+      return principal === undefined ? undefined : { kind: 'agent', principal }
+    }
     // A demo server issues no access token. The CLI carries its session id.
     if (isDemo(config)) {
       const auth = await authenticateSession(token, pool, config, use)
-      return auth === undefined ? undefined : { ...auth, kind: 'bearer' }
+      return auth?.kind === 'cookie' ? { ...auth, kind: 'bearer' } : undefined
     }
     let principal: Principal
     try {
@@ -2804,6 +2851,11 @@ function readPublish(body: Record<string, unknown>): { version: number } | undef
 /** Whether a value is a JSON object. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** An operation of a request, with the agent that made it for the person (AG-2). */
+function through({ agent }: Principal, operation: Operation): Operation {
+  return agent === undefined ? operation : { ...operation, via: agent.id }
 }
 
 /** Append an operation, or answer false when what it was decided on moved on (I5). */

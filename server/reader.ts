@@ -2,6 +2,7 @@
 // them. The grants and the live targets come from the log and the session, so
 // every such read lets the person see what the read of one request does.
 
+import type { ActingAgent } from '../engine/agents.js'
 import type { Grant } from '../engine/authorize.js'
 import type { Target } from '../engine/definition.js'
 import { publishedByHash } from '../engine/flow.js'
@@ -18,6 +19,8 @@ export type Reader = {
   readonly id: string
   readonly grants: readonly Grant[]
   readonly resolve: TargetResolver
+  /** The agent that reads for the person, which sees no request of another form (AG-1). */
+  readonly agent?: ActingAgent
 }
 
 /** The reader that a principal is. `log` holds the grant changes and the team changes at least. */
@@ -26,6 +29,7 @@ export function readerOf(principal: Principal, log: Log): Reader {
     id: principal.id,
     grants: grantsFor(log, principal),
     resolve: readerResolver(principal, teamResolver(log)),
+    ...(principal.agent === undefined ? {} : { agent: principal.agent }),
   }
 }
 

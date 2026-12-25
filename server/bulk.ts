@@ -10,6 +10,7 @@ import { publishedByHash } from '../engine/flow.js'
 import { currentRound } from '../engine/group.js'
 import { instanceOf, type ProjectedInstance, refreshLive } from '../engine/instances.js'
 import type { Log } from '../engine/operation.js'
+import { PREPARED_DISMISSED, TASK_PREPARED } from '../engine/prepare.js'
 import { TASK_REMINDED } from '../engine/remind.js'
 import { mayRead } from '../engine/status.js'
 import { DRAFT_EDITED } from '../engine/submission.js'
@@ -35,7 +36,12 @@ type Bulk = {
 }
 
 /** The event types that move nobody's decision: what was read before one is still what is there. */
-const QUIET: ReadonlySet<string> = new Set([DRAFT_EDITED, TASK_REMINDED])
+const QUIET: ReadonlySet<string> = new Set([
+  DRAFT_EDITED,
+  TASK_REMINDED,
+  TASK_PREPARED,
+  PREPARED_DISMISSED,
+])
 
 type Result = {
   readonly request: string

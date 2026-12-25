@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Client, escapeIdentifier, Pool, type PoolClient } from 'pg'
 import { nextStep, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
+import { type ActingAgent, AGENT_CHANGE_TYPE, narrowGrants } from '../engine/agents.js'
 import type { Grant } from '../engine/authorize.js'
 import type { BoardInstance, OpenTask } from '../engine/board.js'
 import { DECIDER_REMOVED, STEP_DECIDED } from '../engine/decide.js'
@@ -82,6 +83,8 @@ export type Principal = {
   readonly displayName: string
   readonly email?: string
   readonly groups: readonly string[]
+  /** The agent that acts for them, when the request came in with its key (AG-1). It is no part of the profile. */
+  readonly agent?: ActingAgent
 }
 
 /** One flow in the list, from the `flows` projection (#220, DF-2, DF-4). */
@@ -149,7 +152,7 @@ export type AppendResult = { readonly inserted: boolean; readonly seq: number | 
  */
 export type AppendBasis = {
   readonly instances?: ReadonlyMap<string, number>
-  /** No grant, team or account changed after this position (I8). */
+  /** No grant, team, account or agent changed after this position (I8). */
   readonly rights?: number
   /** Nobody changed this flow after this position (S03), and the draft still has this hash (ADR 0022). */
   readonly flow?: { readonly slug: string; readonly seq: number; readonly draftHash?: string }
@@ -348,7 +351,7 @@ export async function appendOperations(
 }
 
 /** The events that change who may act (I8). */
-const RIGHTS_TYPES = [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE, USER_DEPROVISIONED]
+const RIGHTS_TYPES = [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE, USER_DEPROVISIONED, AGENT_CHANGE_TYPE]
 
 /**
  * Check that nothing the engine read moved on since it decided (I5). This
@@ -404,8 +407,8 @@ async function appendOperationIn(
   if (operation.type === DEFINITION_CHANGED) await settleIn(client, operation.payload.flow)
   if (operation.type === DEFINITION_PUBLISHED) await settleIn(client, operation.payload.slug)
   const result = await client.query<{ seq: string }>(
-    `insert into events (operation_id, type, at, actor, payload, received_at)
-     values ($1, $2, $3, $4, $5::jsonb, $6)
+    `insert into events (operation_id, type, at, actor, payload, received_at, via)
+     values ($1, $2, $3, $4, $5::jsonb, $6, $7)
      on conflict (operation_id) do nothing
      returning seq`,
     [
@@ -415,6 +418,7 @@ async function appendOperationIn(
       operation.actor ?? null,
       JSON.stringify(operation.payload),
       operation.receivedAt ?? null,
+      operation.via ?? null,
     ]
   )
   const seq = result.rows[0]?.seq
@@ -425,6 +429,7 @@ async function appendOperationIn(
       type: operation.type,
       at: operation.at,
       actor: operation.actor,
+      ...(operation.via === undefined ? {} : { via: operation.via }),
       payload: operation.payload,
     })
     // Every process that follows the log learns of the append (#260, RT-1):
@@ -716,6 +721,7 @@ export type EventRow = {
   readonly at: string
   readonly received_at?: string | null
   readonly actor: string | null
+  readonly via?: string | null
   readonly payload: Record<string, unknown>
 }
 
@@ -728,6 +734,7 @@ export function eventOf(row: EventRow): Event {
     at: Number(row.at),
     ...(row.received_at == null ? {} : { receivedAt: Number(row.received_at) }),
     ...(row.actor === null ? {} : { actor: row.actor }),
+    ...(row.via == null ? {} : { via: row.via }),
     payload: row.payload,
   }
 }
@@ -735,7 +742,7 @@ export function eventOf(row: EventRow): Event {
 /** The events after one log position, in order (I4): what a follower or a poll reads (#260, RT-1). */
 export async function readEventsAfter(pool: Pool, after: number): Promise<readonly Event[]> {
   const result = await pool.query<EventRow>(
-    'select seq, operation_id, type, at, received_at, actor, payload from events where seq > $1 order by seq',
+    'select seq, operation_id, type, at, received_at, actor, via, payload from events where seq > $1 order by seq',
     [after]
   )
   return result.rows.map(eventOf)
@@ -747,7 +754,7 @@ export async function readEventByOperation(
   operationId: string
 ): Promise<Event | undefined> {
   const result = await pool.query<EventRow>(
-    'select seq, operation_id, type, at, received_at, actor, payload from events where operation_id = $1',
+    'select seq, operation_id, type, at, received_at, actor, via, payload from events where operation_id = $1',
     [operationId]
   )
   const row = result.rows[0]
@@ -859,14 +866,24 @@ export async function readLog(pool: Pool): Promise<Log> {
  */
 export async function readLogOf(pool: Pool, instanceId: string): Promise<Log> {
   const log = await readLog(pool)
-  const stored = await pool.query<{ seq: string; actor: string | null; payload: Event['payload'] }>(
-    `select seq, actor, payload from events
+  const stored = await pool.query<Pick<EventRow, 'seq' | 'actor' | 'via' | 'payload'>>(
+    `select seq, actor, via, payload from events
      where payload->>'instanceId' = $1 and seq <= $2 order by seq`,
     [instanceId, log.at(-1)?.seq ?? 0]
   )
   const same = isDeepStrictEqual(
-    eventsOfInstance(log, instanceId).map(({ seq, actor, payload }) => [seq, actor, payload]),
-    stored.rows.map((row) => [Number(row.seq), row.actor ?? undefined, row.payload])
+    eventsOfInstance(log, instanceId).map((event) => [
+      event.seq,
+      event.actor,
+      event.via,
+      event.payload,
+    ]),
+    stored.rows.map((row) => [
+      Number(row.seq),
+      row.actor ?? undefined,
+      row.via ?? undefined,
+      row.payload,
+    ])
   )
   if (same) return log
   readLogs.delete(pool)
@@ -1196,7 +1213,8 @@ export async function readInboxRows(
   actor: string
 ): Promise<readonly InboxRow[]> {
   const lastActivity = `coalesce(
-    (select max(e.at) from events e where e.payload->>'instanceId' = i.id),
+    (select max(e.at) from events e
+     where e.payload->>'instanceId' = i.id and e.type not like 'task.prepared%'),
     0
   )`
   const open = `i.current_step is not null and i.done = false
@@ -1339,7 +1357,8 @@ export async function readUnroutableRows(pool: Pool): Promise<readonly Unroutabl
   }>(
     `select t.instance_id, i.flow_slug, t.step,
             coalesce((select max(e.at) from events e
-                      where e.payload->>'instanceId' = i.id), 0) as last_activity_at
+                      where e.payload->>'instanceId' = i.id
+                        and e.type not like 'task.prepared%'), 0) as last_activity_at
      from tasks t
      join instances i on i.id = t.instance_id
      where t.queue = $1
@@ -1421,7 +1440,9 @@ export async function readBoardInstances(
       `select payload->>'instanceId' as id,
               min(at) filter (where type = $1) as submitted_at,
               max(at) filter (where type in ($1, $2)) as moved_at,
-              max(at) filter (where type not like 'comment.%') as updated_at
+              max(at) filter (
+                where type not like 'comment.%' and type not like 'task.prepared%'
+              ) as updated_at
        from events
        where payload->>'instanceId' is not null
        group by 1`,
@@ -1480,7 +1501,7 @@ export async function readInstanceEvents(
   const events = new Map<string, Event[]>()
   if (ids.length === 0) return events
   const result = await pool.query<EventRow>(
-    `select seq, operation_id, type, at, received_at, actor,
+    `select seq, operation_id, type, at, received_at, actor, via,
             payload - array['values', 'outbox', 'assignees'] as payload
      from events
      where payload->>'instanceId' = any($1::text[]) and type <> $2
@@ -1570,7 +1591,7 @@ export async function readEventsOfTypes(
   types: readonly string[]
 ): Promise<readonly Event[]> {
   const result = await pool.query<EventRow>(
-    `select seq, operation_id, type, at, received_at, actor, payload from events
+    `select seq, operation_id, type, at, received_at, actor, via, payload from events
      where type = any($1::text[]) order by seq`,
     [types]
   )
@@ -1620,6 +1641,12 @@ export async function grantsOfPrincipal(pool: Pool, principal: string): Promise<
     resource: row.resource,
     scopes: row.scopes,
   }))
+}
+
+/** The grants with which a request reads (AC-1): those of the person, on the forms of the key if it has one. */
+export async function grantsOfCaller(pool: Pool, caller: Principal): Promise<readonly Grant[]> {
+  const grants = await grantsOfPrincipal(pool, caller.id)
+  return caller.agent === undefined ? grants : narrowGrants(grants, caller.agent)
 }
 
 /**
@@ -2014,7 +2041,7 @@ async function readInstanceLog(
   upTo: number
 ): Promise<readonly Event[]> {
   const result = await client.query<EventRow>(
-    `select seq, operation_id, type, at, received_at, actor, payload from events
+    `select seq, operation_id, type, at, received_at, actor, via, payload from events
      where seq <= $1 and (payload->>'instanceId' = $2 or type = any($3::text[]))
      order by seq`,
     [upTo, instanceId, [DEFINITION_PUBLISHED, TEAM_CHANGE_TYPE]]
@@ -3103,7 +3130,7 @@ async function teamMembershipAt(
   seq: number
 ): Promise<ReturnType<typeof teamMembership>> {
   const result = await client.query<EventRow>(
-    `select seq, operation_id, type, at, received_at, actor, payload from events
+    `select seq, operation_id, type, at, received_at, actor, via, payload from events
      where type = $1 and seq <= $2 order by seq`,
     [TEAM_CHANGE_TYPE, seq]
   )
@@ -3490,11 +3517,13 @@ export type FileBackup = {
 }
 
 /**
- * The content of one backup file. Format 2 adds the files, so that an older
- * CoForms, which would lose them, refuses it. A store without files writes 1.
+ * The content of one backup file. Format 2 adds the files and format 3 the
+ * agents that events went through, so that an older CoForms, which would lose
+ * them, refuses it. A store without either writes 1. The keys of the agents stay
+ * out: after a restore each agent needs a new one (ADR 0035).
  */
 export type StoreBackup = {
-  readonly format: 1 | 2
+  readonly format: 1 | 2 | 3
   /** The CoForms version that wrote the file. */
   readonly version: string
   /** When the backup was taken, in milliseconds since the epoch. */
@@ -3558,7 +3587,7 @@ export async function exportStore(
     const files = await readFileBackup(client)
     await client.query('commit')
     return {
-      format: files.length === 0 ? 1 : 2,
+      format: events.some((event) => event.via !== undefined) ? 3 : files.length === 0 ? 1 : 2,
       version,
       takenAt,
       events,
@@ -3624,7 +3653,7 @@ async function readFileBackup(client: PoolClient): Promise<readonly FileBackup[]
  * numbers and operation IDs, so every reference by `seq` stays valid.
  */
 export async function importStore(pool: Pool, backup: StoreBackup): Promise<number> {
-  if (backup.format !== 1 && backup.format !== 2)
+  if (![1, 2, 3].includes(backup.format))
     throw new Error(`unknown backup format ${String(backup.format)}`)
   const client = await pool.connect()
   try {
@@ -3638,8 +3667,8 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
     }
     for (const event of backup.events) {
       await client.query(
-        `insert into events (seq, operation_id, type, at, actor, payload, received_at)
-         overriding system value values ($1, $2, $3, $4, $5, $6, $7)`,
+        `insert into events (seq, operation_id, type, at, actor, payload, received_at, via)
+         overriding system value values ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           event.seq,
           event.operationId,
@@ -3648,6 +3677,7 @@ export async function importStore(pool: Pool, backup: StoreBackup): Promise<numb
           event.actor ?? null,
           event.payload,
           event.receivedAt ?? null,
+          event.via ?? null,
         ]
       )
     }
@@ -3796,7 +3826,7 @@ export async function replaceStore(pool: Pool, schema: string): Promise<void> {
 /** The log through one client, in order (I4). */
 async function readLogWith(client: PoolClient): Promise<readonly Event[]> {
   const result = await client.query<EventRow>(
-    'select seq, operation_id, type, at, received_at, actor, payload from events order by seq'
+    'select seq, operation_id, type, at, received_at, actor, via, payload from events order by seq'
   )
   return result.rows.map(eventOf)
 }

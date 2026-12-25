@@ -4,6 +4,7 @@
 // permission: the engine authorizes every read and every write (A9, I8).
 
 import type { Pool } from 'pg'
+import { coversFlow } from '../engine/agents.js'
 import { authorize, type Grant } from '../engine/authorize.js'
 import type { Config } from './config.js'
 import { readConnectors } from './connectors.js'
@@ -50,8 +51,8 @@ export async function sessionExtras(
     readInboxRows(pool, 'my', principal.id),
     readInboxRows(pool, 'available', principal.id),
     // A request that came back is a draft of its starter again (ADR 0014).
-    pool.query<{ id: string }>(
-      `select id from instances
+    pool.query<{ id: string; flow: string }>(
+      `select id, flow_slug as flow from instances
        where starter = $1 and status = 'draft' and (revisions->>current_step)::int > 1`,
       [principal.id]
     ),
@@ -60,18 +61,20 @@ export async function sessionExtras(
     readConnectors(pool),
     organizationName(config),
   ])
+  const { agent } = principal
   return {
     organization,
     role: roleLabel(grants),
     inbox: [
-      ...[...mine, ...available].map((row) => row.instanceId),
-      ...returned.rows.map((row) => row.id),
-    ].filter((id) => !cleared.has(id)).length,
+      ...[...mine, ...available].map((row) => ({ id: row.instanceId, flow: row.flowSlug })),
+      ...returned.rows,
+    ].filter(({ id, flow }) => !cleared.has(id) && (!agent || coversFlow(agent, flow))).length,
     unread,
     features: {
       mail: config.mail.smtpUrl.trim() !== '',
       connectors: connectors.size > 0,
       demo: isDemo(config),
+      agents: config.agents.enabled,
     },
     limits: {
       fileBytes: maxFileBytes(config),

@@ -27,6 +27,7 @@ import {
 import type { Event, Log } from '../engine/operation.js'
 import { mayBeAbsent } from '../engine/readable.js'
 import { INSTANCE_STARTED } from '../engine/submission.js'
+import { type AgentRef, agentRef } from './agents.js'
 import { appendOperation, type Principal, readEventsOfTypes, readHead, readLog } from './db.js'
 import type { Door } from './door.js'
 import { newOperationId } from './ids.js'
@@ -114,6 +115,7 @@ type Read = {
   /** What a request is about for the person; the title of the form when they may not read it (I8). */
   readonly subjectOf: (id: string) => string
   readonly requests: RequestIndex
+  readonly agentOf: (id: string | undefined) => AgentRef | undefined
 }
 
 async function readFor(pool: Pool, reader: Principal): Promise<Read> {
@@ -154,6 +156,7 @@ async function readFor(pool: Pool, reader: Principal): Promise<Read> {
     subjectOf: (id) =>
       mayRead(id) ? requests.subjectFor(self, id) : requests.titleOf(requests.get(id)?.flow ?? ''),
     requests,
+    agentOf: (id) => agentRef(log, id),
   }
 }
 
@@ -180,8 +183,9 @@ function unreadOf(read: Read): number {
   return read.items.reduce((count, one) => count + (read.isRead(one) ? 0 : 1), 0)
 }
 
-function shown(one: Notification, { requests, isRead, subjectOf }: Read) {
+function shown(one: Notification, { requests, isRead, subjectOf, agentOf }: Read) {
   const { event, instanceId } = one
+  const agent = agentOf(event.via)
   const entry = requests.get(instanceId)
   const flowSlug = entry?.flow ?? ''
   return {
@@ -204,6 +208,7 @@ function shown(one: Notification, { requests, isRead, subjectOf }: Read) {
       : {
           actor: { id: event.actor, displayName: requests.nameOf(event.actor) ?? event.actor },
         }),
+    ...(agent === undefined ? {} : { agent }),
     ...(one.outcome === undefined ? {} : { outcome: one.outcome }),
     ...(one.result === undefined ? {} : { result: one.result }),
     ...(one.comment === undefined ? {} : { comment: one.comment }),

@@ -8,6 +8,7 @@
 // that no page shows costs one projection row.
 
 import type { Pool } from 'pg'
+import { coversFlow } from '../engine/agents.js'
 import {
   BOARD_FILTERS,
   BOARD_SORTS,
@@ -524,10 +525,15 @@ export type Readable = {
 /** Load the instances and keep the ones that the engine lets the principal read (I8). */
 export async function readable(pool: Pool, reader: BoardReader, flow?: string): Promise<Readable> {
   const { principal } = reader
-  const [candidates, configuration] = await Promise.all([
+  const { agent } = principal
+  const [all, configuration] = await Promise.all([
     readBoardInstances(pool, principal.id, flow),
     readEventsOfTypes(pool, [GRANT_CHANGE_TYPE, TEAM_CHANGE_TYPE]),
   ])
+  // Every list, count, export and report starts here, so an agent of one form
+  // learns of no other one (AG-1).
+  const candidates =
+    agent === undefined ? all : all.filter((instance) => coversFlow(agent, instance.flow))
   const own = readerOf(principal, configuration)
   const versions = await readBoardVersions(pool, [
     ...new Set(candidates.map((instance) => instance.definitionVersion)),

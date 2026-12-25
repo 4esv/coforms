@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg'
 import { type WebSocket, WebSocketServer } from 'ws'
 import { isRestricted } from '../engine/comments.js'
 import type { Event } from '../engine/operation.js'
+import { isPreparation } from '../engine/prepare.js'
 import { flowOf } from '../engine/timeline.js'
 import { DRAFT_CHANNEL, LOG_CHANNEL, readEventsAfter } from './db.js'
 
@@ -278,7 +279,7 @@ export function createHub(): Hub {
     const { concerns, receives } = required()
     const message = { type: 'changed', seq: event.seq, eventType: INBOX_CHANGED, person: 'me' }
     // Whoever may not read a comment does not learn that one was written (VT-8).
-    const secret = event.type.startsWith('comment.')
+    const secret = event.type.startsWith('comment.') || isPreparation(event.type)
     for (const id of new Set(await concerns?.(event))) {
       for (const { listener, person } of [...(listeners.get(`person:${id}`)?.values() ?? [])]) {
         if (!secret || (person && (await receives?.(person, event as Event)))) listener(message)
@@ -290,8 +291,11 @@ export function createHub(): Hub {
     // A lost message costs nothing: the page reads its lists again when it is opened.
     void tellConcerned(event).catch(() => undefined)
     for (const scope of scopesOfEvent(event)) {
-      // A comment may be for the people who decide, or about a field that not everyone sees.
-      if (isRestricted(event) || event.type.startsWith('comment.')) void inform(scope, event)
+      // A comment may be for the people who decide, or about a field that not everyone
+      // sees, and a prepared decision is for the people who can take the task.
+      const secret =
+        isRestricted(event) || event.type.startsWith('comment.') || isPreparation(event.type)
+      if (secret) void inform(scope, event)
       else broadcast(scope, changedMessage(event, scope))
     }
   }

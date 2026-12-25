@@ -80,6 +80,16 @@ export type LimitsConfig = {
   readonly trustedProxies: readonly string[]
 }
 
+/** The keys of agents (AG-1, ADR 0035). */
+export type AgentsConfig = {
+  /** Whether people can make keys. When it is false, no key works, also none that exists. */
+  readonly enabled: boolean
+  /** How long a key lasts at most, in days. */
+  readonly maxDays: number
+  /** The changes that one key may make in a minute. Zero sets no limit. */
+  readonly writes: number
+}
+
 /** What the connectors of an installation may reach (ADR 0024). */
 export type ConnectorsConfig = {
   /** Hosts, addresses and CIDR ranges in a private network that a connector may call. */
@@ -166,6 +176,7 @@ export type Config = {
   readonly mail: MailConfig
   readonly directory: DirectoryConfig
   readonly limits: LimitsConfig
+  readonly agents: AgentsConfig
   readonly connectors: ConnectorsConfig
   readonly files: FilesConfig
   /** `[connectorSecrets.<name>]`, or `COFORMS_CONNECTOR_SECRETS` as JSON. */
@@ -222,6 +233,11 @@ export const defaultConfig: Config = {
     keyTries: 0,
     keyTriesTotal: 0,
     trustedProxies: [],
+  },
+  agents: {
+    enabled: true,
+    maxDays: 365,
+    writes: 60,
   },
   connectors: {
     privateHosts: [],
@@ -293,6 +309,9 @@ const ENV_FIELDS: Readonly<Record<string, readonly string[]>> = {
   COFORMS_LIMIT_KEY_TRIES: ['limits', 'keyTries'],
   COFORMS_LIMIT_KEY_TRIES_TOTAL: ['limits', 'keyTriesTotal'],
   COFORMS_TRUSTED_PROXIES: ['limits', 'trustedProxies'],
+  COFORMS_AGENTS: ['agents', 'enabled'],
+  COFORMS_AGENTS_MAX_DAYS: ['agents', 'maxDays'],
+  COFORMS_AGENTS_WRITES: ['agents', 'writes'],
   COFORMS_CONNECTOR_PRIVATE_HOSTS: ['connectors', 'privateHosts'],
   COFORMS_FILES_MAX_MEGABYTES: ['files', 'maxMegabytes'],
   COFORMS_FILES_DAILY_MEGABYTES: ['files', 'dailyMegabytes'],
@@ -348,6 +367,11 @@ type Draft = {
     keyTries: number
     keyTriesTotal: number
     trustedProxies: readonly string[]
+  }
+  agents: {
+    enabled: unknown
+    maxDays: number
+    writes: number
   }
   connectors: {
     privateHosts: readonly string[]
@@ -575,6 +599,13 @@ function applyValues(draft: Draft, values: Record<string, unknown>): void {
     draft.limits.trustedProxies = listValue(limits.trustedProxies, draft.limits.trustedProxies)
   }
 
+  const agents = section(values.agents)
+  if (agents !== undefined) {
+    draft.agents.enabled = agents.enabled ?? draft.agents.enabled
+    draft.agents.maxDays = numberValue(agents.maxDays, draft.agents.maxDays)
+    draft.agents.writes = numberValue(agents.writes, draft.agents.writes)
+  }
+
   const connectors = section(values.connectors)
   if (connectors !== undefined) {
     draft.connectors.privateHosts = listValue(
@@ -637,6 +668,7 @@ function draftOf(config: Config): Draft {
     mail: { ...config.mail },
     directory: { ...config.directory },
     limits: { ...config.limits },
+    agents: { ...config.agents },
     connectors: { ...config.connectors },
     files: { ...config.files },
     connectorSecrets: { ...config.connectorSecrets },
@@ -685,6 +717,11 @@ function finalize(draft: Draft): Config {
       keyTries: nonNegativeNumber(draft.limits.keyTries, 'limits.keyTries'),
       keyTriesTotal: nonNegativeNumber(draft.limits.keyTriesTotal, 'limits.keyTriesTotal'),
       trustedProxies: [...draft.limits.trustedProxies],
+    },
+    agents: {
+      enabled: switchOf(draft.agents.enabled, 'agents.enabled'),
+      maxDays: positiveNumber(draft.agents.maxDays, 'agents.maxDays'),
+      writes: nonNegativeNumber(draft.agents.writes, 'agents.writes'),
     },
     connectors: { privateHosts: [...draft.connectors.privateHosts] },
     files: {
@@ -752,6 +789,14 @@ export function demoResetTime(value: string): number | undefined {
   return hours === undefined ? undefined : Number(hours) * 60 + Number(minutes)
 }
 
+/** Whether something is on. A word that is neither is an error, so a typing error turns nothing on. */
+function switchOf(value: unknown, field: string): boolean {
+  const word = String(value).trim().toLowerCase()
+  if (['true', '1', 'on', 'yes'].includes(word)) return true
+  if (['false', '0', 'off', 'no'].includes(word)) return false
+  throw new Error(`invalid ${field}: ${String(value)}; write true or false`)
+}
+
 /** Coerce a configuration number that may be zero, or name the field. */
 function nonNegativeNumber(value: unknown, field: string): number {
   const number = typeof value === 'number' ? value : Number(value)
@@ -786,6 +831,7 @@ function tomlOf(config: Config): Record<string, unknown> {
     mail: { ...config.mail },
     directory: { ...config.directory },
     limits: { ...config.limits },
+    agents: { ...config.agents },
     connectors: { ...config.connectors },
     files: { ...config.files },
     connectorSecrets: { ...config.connectorSecrets },
