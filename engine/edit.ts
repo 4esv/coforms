@@ -16,6 +16,7 @@
 // takeover and a flow setting are structural.
 
 import type { Field, FlowDefinition, FlowStep, JsonValue } from './definition.js'
+import type { StepPart } from './parts.js'
 import { transitionOf } from './transitions.js'
 
 /** The two classes of a definition change (DF-5, D2). */
@@ -201,6 +202,7 @@ function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionCh
       )
     )
   }
+  changes.push(...classifyParts(next.key, path, previous.parts, next.parts))
   const outcomes = new Set([
     ...Object.keys(previous.transitions ?? {}),
     ...Object.keys(next.transitions ?? {}),
@@ -216,6 +218,65 @@ function classifyStep(previous: FlowStep, next: FlowStep): readonly DefinitionCh
     )
   }
   return changes
+}
+
+/**
+ * Classify the parts of one step (WF-6): each part and each of its settings
+ * under a path of its own, so a difference names the part that changed.
+ */
+function classifyParts(
+  step: string,
+  stepPath: string,
+  previous: readonly StepPart[] | undefined,
+  next: readonly StepPart[] | undefined
+): readonly DefinitionChange[] {
+  const path = `${stepPath}/parts`
+  const what = `the parts of step ${step}`
+  if (previous === undefined || next === undefined) {
+    return classifyValue(path, what, asJson(previous), asJson(next))
+  }
+  const changes: DefinitionChange[] = []
+  const gone = previous.filter((part) => !next.some(({ key }) => key === part.key))
+  for (const { key } of gone) {
+    const message = `a part was removed from step ${step}: ${key}`
+    changes.push({ class: 'structural', message, path: `${path}/${key}` })
+  }
+  for (const part of next) {
+    const at = `${path}/${part.key}`
+    const earlier = previous.find(({ key }) => key === part.key)
+    if (earlier === undefined) {
+      const message = `a part was added to step ${step}: ${part.key}`
+      changes.push({ class: 'structural', message, path: at })
+      continue
+    }
+    const of = `of part ${part.key} in step ${step}`
+    changes.push(...classifyWords(`${at}/label`, `the label ${of}`, earlier.label, part.label))
+    for (const setting of PART_SETTINGS) {
+      const [before, after] = [asJson(earlier[setting]), asJson(part[setting])]
+      changes.push(...classifyValue(`${at}/${setting}`, `the ${setting} ${of}`, before, after))
+    }
+  }
+  const [before, after] = [previous.map(({ key }) => key), next.map(({ key }) => key)]
+  if (sameSet(before, after) && !sameOrder(before, after)) {
+    const message = `the order of ${what} changed`
+    changes.push({ class: 'structural', message, path, before, after })
+  }
+  return changes
+}
+
+/** What a part sets, apart from its key and its words. */
+const PART_SETTINGS = [
+  'targets',
+  'completion',
+  'skipWhen',
+  'fields',
+  'reminderMinutes',
+  'deadlineMinutes',
+  'escalationTargets',
+] as const
+
+function asJson(value: unknown): JsonValue | undefined {
+  return value as JsonValue | undefined
 }
 
 /**

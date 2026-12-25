@@ -18,12 +18,13 @@ import {
 import { authorize } from './authorize.js'
 import type { Version } from './concurrency.js'
 import {
+  approvedParts,
   currentRound,
   type Decision,
-  hasDecided,
+  type GroupRound,
   isMet,
   isShort,
-  stoodInRound,
+  shortParts,
   withDeciders,
   withDecision,
   withRound,
@@ -32,10 +33,11 @@ import type { Instance } from './instance.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
 import { alertOwner, UNROUTABLE_QUEUE } from './routing.js'
+import { outcomesOf, seatOf } from './seat.js'
 import { moveBack, SEND_BACK_OUTCOME } from './sendBack.js'
-import { standingOf, withStoodIn } from './standing.js'
+import { standingsOf, withStoodIn } from './standing.js'
 import { destinationOf } from './transitions.js'
-import { routeOrRefusal } from './workflow.js'
+import { backRefusal, routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a decision that leaves the step open (AS-7). */
 export const STEP_DECIDED = 'step.decided@1'
@@ -47,7 +49,10 @@ export const DECIDER_REMOVED = 'step.decider-removed@1'
  * Record one decision on the current group step (AS-7, AC-4, I5). The actor
  * must be a decider who has not decided, and must hold the outcome's scope. Any
  * view of the current round is current: another decision does not make it
- * stale, because each person writes only their own.
+ * stale, because each person writes only their own. On a step with parts the
+ * decision counts for one part, which `part` names when the actor belongs to
+ * more than one (WF-6). An outcome that does not approve closes the step at
+ * once, whatever the other parts have.
  */
 export function decide(
   instance: Instance,
@@ -56,7 +61,8 @@ export function decide(
   comment: string | undefined,
   expectedVersion: Version,
   context: CompletionContext,
-  deps: OperationDeps
+  deps: OperationDeps,
+  part?: string
 ): ActionResult {
   const refuse = (reason: string): ActionResult => ({ accepted: false, instance, reason })
   const step = instance.currentStep
@@ -69,13 +75,9 @@ export function decide(
   if (expectedVersion < round.since) {
     return refuse(`step ${step}: the view is stale, refresh and retry`)
   }
-  if (hasDecided(round, actor) || stoodInRound(round, actor)) {
-    return refuse(`step ${step}: ${actor} has already decided; undo that decision to change it`)
-  }
-  const standing = round.deciders.includes(actor) ? undefined : standingOf(instance, actor)
-  if (standing === undefined && !round.deciders.includes(actor)) {
-    return refuse(`step ${step}: ${actor} is not an assignee`)
-  }
+  const standings = standingsOf(instance, actor)
+  const seat = seatOf(round, actor, part, standings)
+  if ('refusal' in seat) return refuse(`step ${step}: ${seat.refusal}`)
   if (outcome === SEND_BACK_OUTCOME) {
     return refuse(`step ${step}: a send back names the step it returns to (step.sent-back@1, WF-3)`)
   }
@@ -84,12 +86,11 @@ export function decide(
     return refuse(`step ${step}: ${outcome} is not an outcome of the step (WF-2)`)
   }
   const mayChoose =
-    standing === undefined
-      ? context.grants === undefined ||
-        authorize(context.grants, `step.outcome:${outcome}`, stepResource(context.flow, step))
-      : standing.outcomes.includes(outcome)
+    outcomesOf(seat, standings)?.includes(outcome) ??
+    (context.grants === undefined ||
+      authorize(context.grants, `step.outcome:${outcome}`, stepResource(context.flow, step)))
   if (!mayChoose) {
-    return refuse(`step ${step}: ${standing?.person ?? actor} lacks step.outcome:${outcome} (AC-4)`)
+    return refuse(`step ${step}: ${seat.standsFor ?? actor} lacks step.outcome:${outcome} (AC-4)`)
   }
   const said = comment?.trim()
   const note: { comment?: string } = said === undefined || said === '' ? {} : { comment: said }
@@ -98,34 +99,47 @@ export function decide(
   const destination = destinationOf(context.definition, step, outcome)
   if (outcome !== round.approves && destination.kind === 'back') {
     const to = destination.step.key
-    const person = standing?.person
-    const moved = moveBack(instance, step, actor, outcome, to, said ?? '', context, deps, person)
+    const stuck = backRefusal(context.definition, to, instance.values ?? {})
+    if (stuck !== undefined) return refuse(stuck)
+    const words = said ?? ''
+    const moved = moveBack(instance, step, actor, outcome, to, words, context, deps, seat)
     return { accepted: true, ...moved }
   }
   const at = deps.clock()
-  const standsFor: { standsFor?: ActorId } =
-    standing === undefined ? {} : { standsFor: standing.person }
-  const decision: Decision = { actor, ...standsFor, outcome, ...note, at }
+  const decision: Decision = { actor, ...seat, outcome, ...note, at }
   const decided = withDecision(round, decision)
   if (outcome !== round.approves || isMet(decided)) {
     const routing = routeOrRefusal(context.definition, step, instance.values ?? {}, outcome)
     if ('refusal' in routing) return refuse(routing.refusal)
-    const extra = {
-      ...(said ? { comment: said } : {}),
-      ...(standing === undefined ? {} : { standsFor: standing.person }),
-      decision: true,
-    }
+    const extra = { ...seat, ...note, decision: true }
     const closed = closeStep(instance, step, actor, outcome, {}, context, deps, extra, decision)
     return { accepted: true, ...closed }
   }
-  const change = { instanceId: instance.instanceId, step, outcome, ...note, ...standsFor }
+  const change = {
+    instanceId: instance.instanceId,
+    step,
+    ...seat,
+    outcome,
+    ...note,
+    ...newlyApproved(round, decided),
+  }
   const { standing: _, ...left } = instance
-  const next = withStoodIn(left, actor, step, standing?.person)
+  const next = withStoodIn(left, actor, step, seat.standsFor)
   return {
     accepted: true,
     instance: withRound({ ...next, version: (instance.version ?? 0) + 1 }, step, decided),
     operation: createOperation(STEP_DECIDED, change, deps, actor),
   }
+}
+
+/** The parts that a change of the round completed (WF-6), so that a report reads them without the round (VT-9). */
+function newlyApproved(
+  before: GroupRound,
+  after: GroupRound
+): { readonly approvedParts?: readonly string[] } {
+  const had = approvedParts(before)
+  const parts = approvedParts(after).filter((key) => !had.includes(key))
+  return parts.length === 0 ? {} : { approvedParts: parts }
 }
 
 /** What the removal of a decider did: the operations, in order, and the instance after them. */
@@ -139,8 +153,9 @@ export type RemovalResult = {
  * A decision they made stands. When the approvals that are left meet the
  * policy, a second operation completes the step with the approving outcome,
  * so nobody waits for a person who is gone. When too few people are left, the
- * task is Unroutable and the owner gets the alert. Undefined when the person
- * is no decider of the current step.
+ * task is Unroutable and the owner gets the alert. The person leaves every
+ * part of the step that they belong to (WF-6). Undefined when the person is no
+ * decider of the current step.
  */
 export function removeDecider(
   instance: Instance,
@@ -171,11 +186,14 @@ export function removeDecider(
     step,
     decider: person,
     reason,
+    ...newlyApproved(round, left),
     ...(short ? { queue: UNROUTABLE_QUEUE } : {}),
   }
   // One alert for each time the task becomes unroutable.
   const alerts =
-    short && instance.queue === undefined ? [alertOwner(step, context.owner ?? actor)] : []
+    short && instance.queue === undefined
+      ? [alertOwner(step, context.owner ?? actor, shortParts(left))]
+      : []
   const operation =
     alerts.length === 0
       ? createOperation(DECIDER_REMOVED, change, deps, actor)

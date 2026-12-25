@@ -26,6 +26,35 @@ const request = {
   fields: [{ key: 'total', control: 'number', required: true }],
 }
 
+/** A step that asks two parts at the same time (WF-6), with every setting that a part has. */
+const withParts = {
+  schemaVersion: 2,
+  steps: [
+    request,
+    {
+      key: 'review',
+      fields: [{ key: 'total', control: 'number' }],
+      visible: ['total'],
+      outcomes: ['approve', 'reject'],
+      transitions: { reject: { end: 'rejected' } },
+      reminderMinutes: 30,
+      parts: [
+        { key: 'legal', label: 'Legal', targets: [{ team: 'legal' }] },
+        {
+          key: 'finance',
+          targets: [{ team: 'finance' }],
+          completion: { count: 2 },
+          skipWhen: { '<': [{ var: 'total' }, 10] },
+          fields: ['total'],
+          reminderMinutes: 10,
+          deadlineMinutes: 60,
+          escalationTargets: [{ team: 'legal' }],
+        },
+      ],
+    },
+  ],
+}
+
 test('#316 every mistake of a definition is named at once, each with its place (DF-1)', () => {
   const { problems, definition } = checkDefinition({
     schemaVersion: 2,
@@ -67,7 +96,7 @@ test('#316 every mistake of a definition is named at once, each with its place (
 })
 
 test('#316 whatever is broken in a definition, a check finds a problem exactly when a push refuses it', () => {
-  const documents = ['event-proposal.flow.json'].map(example)
+  const documents = [example('event-proposal.flow.json'), withParts]
   const values = [undefined, null, 7, '', 'x', [], [7], {}, { x: 1 }, true]
   /** Every place of a document, as the keys that lead to it. */
   const places = (value: unknown, to: readonly (string | number)[]): (string | number)[][] =>
@@ -115,7 +144,7 @@ test('#316 the keys that a check knows are the keys of the published schema (DF-
     $defs: Record<string, { properties: Json }>
   }
   expect(KNOWN_KEYS.flow.toSorted()).toEqual(Object.keys(schema.properties).sort())
-  for (const kind of ['step', 'section', 'field', 'rule'] as const) {
+  for (const kind of ['step', 'part', 'section', 'field', 'rule'] as const) {
     expect(KNOWN_KEYS[kind].toSorted(), kind).toEqual(
       Object.keys(schema.$defs[kind].properties).sort()
     )
@@ -220,4 +249,42 @@ test('#316 a case says which way its data goes now and on the published version 
     route: ['proposal', 'lead', 'committee'],
     publishedRoute: ['proposal', 'lead', 'committee', 'safety'],
   })
+})
+
+test('#317 a mistake in a part of a step has its place, and so has a part that asks nobody', () => {
+  const [form, review] = withParts.steps
+  const step = review as Json & { parts: Json[] }
+  const [legal, finance] = step.parts
+  const check = (change: Json, teams?: readonly string[]) =>
+    checkDefinition({ ...withParts, steps: [form, { ...step, ...change }] }, teams)
+  const wrong = check({
+    completion: 'all',
+    editable: ['total'],
+    parts: [
+      { ...legal, targets: [], label: '' },
+      { ...finance, targets: [{ role: 'cfo' }], fields: ['cost'], takeover: 'always' },
+    ],
+  })
+  expect(wrong.problems.map(({ path }) => path).sort()).toEqual([
+    '/steps/review/completion',
+    '/steps/review/editable/0',
+    '/steps/review/parts/finance/fields',
+    '/steps/review/parts/finance/takeover',
+    '/steps/review/parts/finance/targets/0',
+    '/steps/review/parts/legal/label',
+    '/steps/review/parts/legal/targets',
+  ])
+  expect(check({ parts: [legal] }).problems.map(({ path }) => path)).toEqual([
+    '/steps/review/parts',
+  ])
+  const codes = (change: Json, teams?: readonly string[]) =>
+    check(change, teams).warnings.map(({ code, path }) => `${code} ${path}`)
+  expect(codes({})).toEqual([])
+  expect(codes({}, ['legal'])).toEqual(['unknown-team /steps/review/parts/finance/targets/0'])
+  expect(codes({ parts: [{ ...legal, skipWhen: finance.skipWhen }, finance] })).toEqual([
+    'parts-may-all-skip /steps/review/parts',
+  ])
+  expect(
+    codes({ parts: [legal, { ...finance, skipWhen: { is: [{ var: 'total' }, 1] } }] })
+  ).toEqual(['condition-operator /steps/review/parts/finance/skipWhen'])
 })

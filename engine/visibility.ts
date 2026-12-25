@@ -8,8 +8,9 @@ import { authorize } from './authorize.js'
 import { type FlowStep, fieldsOf } from './definition.js'
 import type { Instance } from './instance.js'
 import { type ActorId, eventsOfInstance } from './operation.js'
+import { stepForParts } from './parts.js'
 import { evaluateRules } from './rules.js'
-import { standingOf } from './standing.js'
+import { standingOf, standingsOf } from './standing.js'
 import { mayRead, type StatusContext } from './status.js'
 
 /**
@@ -32,7 +33,8 @@ export function readsWholeFlow(context: StatusContext): boolean {
  * the request form for the starter, the steps that they were an assignee, a
  * holder or a decider of, the open step where they stand in for one, and all of
  * them for a holder of `instance.read`. It is empty for a person who may not
- * read the instance.
+ * read the instance. A person of one part of a step has the step with the fields
+ * of that part alone (WF-6, FM-3), and so has who stands in for them.
  */
 export function visibleSteps(
   actor: ActorId,
@@ -43,18 +45,31 @@ export function visibleSteps(
   if (!mayRead(actor, instance, context)) return []
   // A draft is its starter's alone (VT-4), so nobody else gets here with one.
   if (readsWholeFlow(context)) return steps
-  const own = new Set<unknown>()
-  for (const { step, members } of instance.assignees) if (members.includes(actor)) own.add(step)
-  if (standingOf(instance, actor) !== undefined) own.add(instance.currentStep)
-  for (const { standIn, step } of instance.stoodIn ?? []) if (standIn === actor) own.add(step)
+  const own = new Map<unknown, Set<string>>()
+  const has = (step: unknown, part: unknown): void => {
+    const parts = own.get(step) ?? new Set<string>()
+    own.set(step, parts)
+    if (typeof part === 'string') parts.add(part)
+  }
+  for (const { step, part, members } of instance.assignees) {
+    if (members.includes(actor)) has(step, part)
+  }
+  for (const { part } of standingsOf(instance, actor)) has(instance.currentStep, part)
+  for (const { standIn, step } of instance.stoodIn ?? []) {
+    if (standIn === actor) has(step, undefined)
+  }
   if (instance.instanceId !== undefined) {
     for (const event of eventsOfInstance(context.log, instance.instanceId)) {
-      if (event.actor === actor && ACTED.has(event.type)) own.add(event.payload.step)
+      if (event.actor === actor && ACTED.has(event.type)) {
+        has(event.payload.step, event.payload.part)
+      }
     }
   }
-  return steps.filter(
-    (step, index) => own.has(step.key) || (index === 0 && actor === instance.starter)
-  )
+  return steps.flatMap((step, index) => {
+    const parts = own.get(step.key)
+    if (parts === undefined) return index === 0 && actor === instance.starter ? [step] : []
+    return step.parts === undefined ? [step] : [stepForParts(step, parts)]
+  })
 }
 
 /**
@@ -67,19 +82,25 @@ export function fieldsOnSteps(
   steps: readonly FlowStep[]
 ): ReadonlySet<string> {
   const shown = new Set<string>()
-  // A stand-in sees the step as the person does (AS-8).
-  const person = instance.standing?.find((one) => one.standIn === actor)?.person
+  // A stand-in sees the step as the person does (AS-8). In the parts of a step
+  // they can stand in for two people, or have a part of their own (WF-6).
+  const people = (instance.standing ?? []).flatMap((one) =>
+    one.standIn === actor ? [one.person] : []
+  )
   for (const step of steps) {
-    let state: ReturnType<typeof evaluateRules>
-    try {
-      const as = step.key === instance.currentStep ? (person ?? actor) : actor
-      state = evaluateRules(step, instance.values ?? {}, as)
-    } catch {
-      continue
-    }
-    for (const { key } of fieldsOf(step)) {
-      const field = state.fields[key]
-      if (field?.visible && !field.skipped) shown.add(key)
+    const own = step.key !== instance.currentStep || people.length === 0
+    const readers = own ? [actor] : step.parts === undefined ? people : [actor, ...people]
+    for (const as of new Set(readers)) {
+      let state: ReturnType<typeof evaluateRules>
+      try {
+        state = evaluateRules(step, instance.values ?? {}, as)
+      } catch {
+        continue
+      }
+      for (const { key } of fieldsOf(step)) {
+        const field = state.fields[key]
+        if (field?.visible && !field.skipped) shown.add(key)
+      }
     }
   }
   return shown

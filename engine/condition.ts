@@ -65,6 +65,11 @@ export function skipName(step: FlowStep): string {
   return `the skip condition of step ${step.key}`
 }
 
+/** The name of the skip condition of one part of a step (WF-6), for a refusal. */
+export function partSkipName(step: Pick<FlowStep, 'key'>, part: { readonly key: string }): string {
+  return `the skip condition of part ${part.key} of step ${step.key}`
+}
+
 /** The name of one rule of a step, for a refusal: its place, its effect and its targets. */
 export function ruleName(step: FlowStep, index: number): string {
   const rule = step.rules?.[index]

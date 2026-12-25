@@ -15,10 +15,13 @@ import type { ActionResult } from './action.js'
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import {
+  approvedParts,
   currentRound,
   type GroupRound,
   hasDecided,
   isShort,
+  partsWaitingFor,
+  roundOfPart,
   withDeciders,
   withRound,
 } from './group.js'
@@ -26,6 +29,7 @@ import { type Assignee, type Instance, mergeAssignees } from './instance.js'
 import { type ActorId, createOperation, type OperationDeps } from './operation.js'
 import { createOutboxOperation } from './outbox.js'
 import { UNROUTABLE_QUEUE } from './routing.js'
+import { type NoSeat, type Seat, unknownPart } from './seat.js'
 import { assignmentEmails } from './submission.js'
 import { TASK_REASSIGNED, TASK_RELEASED } from './undo.js'
 
@@ -96,7 +100,8 @@ export function release(
  * and the completion authorize them (AS-2, AC-4), and the task-assigned email
  * rides in the same operation (SE-2). A stale view is refused. On a group step
  * nobody holds the task: `to` joins the deciders, in place of `from` when the
- * owner names one who has not decided (AS-7, ADR 0017).
+ * owner names one who has not decided (AS-7, ADR 0017). On a step with parts
+ * they join one part, which `part` names unless only one can be meant (WF-6).
  */
 export function reassign(
   instance: Instance,
@@ -106,7 +111,8 @@ export function reassign(
   expectedVersion: Version,
   context: ReassignContext,
   deps: OperationDeps,
-  from?: ActorId
+  from?: ActorId,
+  part?: string
 ): ActionResult {
   const step = instance.currentStep
   if (step === undefined || instance.submitted === false) {
@@ -141,18 +147,26 @@ export function reassign(
       reason: `step ${step}: one person holds the task, so a reassign names nobody to replace (AS-7)`,
     }
   }
-  if (round !== undefined) {
-    const why = deciderRefusal(round, to, from)
-    if (why !== undefined) return { accepted: false, instance, reason: `step ${step}: ${why}` }
+  if (round === undefined && part !== undefined) {
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: the step has no parts, so it has no part ${part}`,
+    }
+  }
+  const seat = round === undefined ? {} : seatFor(round, to, from, part)
+  if ('refusal' in seat) {
+    return { accepted: false, instance, reason: `step ${step}: ${seat.refusal}` }
   }
   // The new holder joins the step's assignees without removing anyone (AS-2,
   // I13): the people the step resolved to keep their right to read it.
-  const assignees = [{ step, target: { user: to }, members: [to] }]
-  const moved = reassigned(instance, step, to, from, assignees)
+  const assignees = [{ step, ...seat, target: { user: to }, members: [to] }]
+  const moved = reassigned(instance, step, to, from, assignees, seat.part)
   const previous = round === undefined ? instance.holder : from
   const change = {
     instanceId: instance.instanceId,
     step,
+    ...seat,
     ...(previous === undefined ? {} : { from: previous }),
     to,
     reason: reason.trim(),
@@ -166,6 +180,40 @@ export function reassign(
     actor
   )
   return { accepted: true, instance: moved, operation }
+}
+
+/**
+ * The part of a group step that the named person joins (WF-6), or why they
+ * cannot. Without `part` it is the one that waits for `from`, or the only one
+ * that still waits for anybody.
+ */
+function seatFor(
+  round: GroupRound,
+  to: ActorId,
+  from: ActorId | undefined,
+  part: string | undefined
+): Seat | NoSeat {
+  if (round.parts === undefined) {
+    const why = part === undefined ? deciderRefusal(round, to, from) : unknownPart(round, part)
+    return why === undefined ? {} : { refusal: why }
+  }
+  const approved = approvedParts(round)
+  const open = round.parts.flatMap(({ key, condition }) =>
+    condition === undefined && !approved.includes(key) ? [key] : []
+  )
+  const meant = from === undefined ? open : partsWaitingFor(round, from)
+  if (part === undefined && meant.length !== 1) {
+    if (meant.length > 1) return { refusal: `name the part: ${meant.join(', ')}` }
+    return { refusal: `${from ?? to} has no open part to be replaced in` }
+  }
+  const key = part ?? meant[0]
+  const unknown = unknownPart(round, key)
+  if (unknown !== undefined) return { refusal: unknown }
+  if (approved.includes(key)) {
+    return { refusal: `the part ${key} has approved, so it needs nobody else` }
+  }
+  const why = deciderRefusal(roundOfPart(round, key), to, from)
+  return why === undefined ? { part: key } : { refusal: `${why} (part ${key})` }
 }
 
 /** Why a group step refuses the change to its deciders (AS-7), or undefined when it does not. */
@@ -183,14 +231,15 @@ function deciderRefusal(
 /**
  * The instance after a reassign (WF-5, AS-7), for the write and the fold of
  * the log (I4): the principal holds the task, or, on a group step, joins its
- * deciders in place of `from`.
+ * deciders in place of `from`, in the named part when the step has parts (WF-6).
  */
 export function reassigned<T extends Instance>(
   instance: T,
   step: string,
   to: ActorId | undefined,
   from: ActorId | undefined,
-  assignees: readonly Assignee[]
+  assignees: readonly Assignee[],
+  part?: string
 ): T {
   const moved: T = {
     ...instance,
@@ -199,7 +248,11 @@ export function reassigned<T extends Instance>(
   }
   const round = currentRound(instance)
   if (round === undefined || to === undefined) return { ...moved, holder: to, queue: undefined }
-  const next = withDeciders(round, { add: [to], ...(from === undefined ? {} : { remove: from }) })
+  const next = withDeciders(round, {
+    add: [to],
+    ...(from === undefined ? {} : { remove: from }),
+    ...(part === undefined ? {} : { part }),
+  })
   return withRound({ ...moved, queue: isShort(next) ? UNROUTABLE_QUEUE : undefined }, step, next)
 }
 

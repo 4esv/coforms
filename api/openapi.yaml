@@ -7584,6 +7584,7 @@ components:
             - condition-field
             - condition-may-be-empty
             - reject-goes-on
+            - parts-may-all-skip
         path:
           type: string
         message:

@@ -32,22 +32,24 @@ import { decide } from './decide.js'
 import type { FlowDefinition, FlowStep, JsonValue, Target } from './definition.js'
 import { type DryRunResult, dryRun } from './dryrun.js'
 import { minutesOfDuration } from './duration.js'
-import { currentRound, pendingOf } from './group.js'
+import { applyingParts, currentRound, partStates } from './group.js'
 import { contentHash, type Instance } from './instance.js'
 import type { Operation, OperationDeps } from './operation.js'
 import { type OutboxEntry, outboxOfEvent } from './outbox.js'
+import { partsIn, partsOf, type StepPart } from './parts.js'
 import {
   ESCALATION_EMAIL,
   MINUTE_MS,
   REMINDER_EMAIL,
-  timerEntriesFor,
-  timersOfStep,
+  timerMails,
+  timersOfParts,
 } from './reminders.js'
 import { createResolver, type Membership } from './resolve.js'
 import { type TargetResolver, UNROUTABLE_ALERT } from './routing.js'
 import { evaluateRules } from './rules.js'
 import { SEND_BACK_OUTCOME, SENT_BACK_NOTIFICATION, sendBack } from './sendBack.js'
 import { ASSIGNMENT_EMAIL, type SubmitResult, startInstance, submitInstance } from './submission.js'
+import { skipConditionOf } from './workflow.js'
 
 /** The kinds of email that a case names, as the outbox names them (SE-2). */
 const OPERATIONS: Readonly<Record<EmailKind, string>> = {
@@ -185,10 +187,13 @@ function act(world: World, instance: Instance, action: CaseAction, deps: Operati
   const now = taken.version ?? 0
   if (action.outcome === SEND_BACK_OUTCOME) {
     const to = action.to ?? definition.steps[0].key
-    return sendBack(taken, action.by, to, action.comment ?? '', now, context, deps)
+    return sendBack(taken, action.by, to, action.comment ?? '', now, context, deps, action.part)
+  }
+  if (!group && action.part !== undefined) {
+    return refuse(`step ${step.key} has no parts, so it has no part ${action.part}`)
   }
   return group
-    ? decide(taken, action.by, action.outcome, action.comment, now, context, deps)
+    ? decide(taken, action.by, action.outcome, action.comment, now, context, deps, action.part)
     : complete(taken, action.by, action.outcome, data, now, context, deps, action.comment)
 }
 
@@ -207,11 +212,10 @@ function overdue(
   const to = instance.assignees.find((entry) => entry.step === step.key)?.members[0]
   const until = minutesOfDuration(after, 'after') * MINUTE_MS
   const round = currentRound(instance)
-  return timersOfStep(step, { instance: SLUG, since: 0, ...(to === undefined ? {} : { to }) })
+  const settings = { instance: SLUG, since: 0, ...(to === undefined ? {} : { to }) }
+  return timersOfParts(step, settings, round === undefined ? [] : applyingParts(round))
     .filter((timer) => timer.fireAt <= until)
-    .flatMap((timer) =>
-      round === undefined ? [timer.entry] : timerEntriesFor(timer.entry, pendingOf(round))
-    )
+    .flatMap((timer) => timerMails(timer.entry, round))
 }
 
 /** The people, teams and groups of the file. Everybody that it names anywhere is a person. */
@@ -287,14 +291,30 @@ function compare(
       miss('skipped', listOf(expect.skipped), listOf(skipped), why(new Set(runs)))
     }
     for (const [key, people] of Object.entries(expect.who ?? {})) {
-      const step = stepOf(definition, key)
-      const entries = dry.assignees.filter((entry) => entry.step === key)
+      const { step, part } = placeOf(definition, key)
+      const entries = dry.assignees.filter(
+        (entry) => entry.step === step.key && (part === undefined || entry.part === part.key)
+      )
       const got = [...new Set(entries.flatMap((entry) => entry.members))]
-      if (sameSet(people, got) && !skipped.includes(key)) continue
-      const reasons = skipped.includes(key)
+      const out = skipped.includes(step.key)
+      const none = !out && part !== undefined && !appliesTo(dry, step.key).includes(part.key)
+      if (sameSet(people, got) && !out && !none) continue
+      const reasons = out
         ? [skipText(step, all, true)]
-        : entries.map((entry) => targetReason(world, entry.target, entry.members))
-      miss(`who at ${step.key}`, listOf(people), listOf(got), reasons)
+        : none
+          ? [partText(step, part, all, true)]
+          : entries.map((entry) => targetReason(world, entry.target, entry.members))
+      miss(`who at ${key}`, listOf(people), listOf(got), reasons)
+    }
+    for (const [key, parts] of Object.entries(expect.parts ?? {})) {
+      const step = stepOf(definition, key)
+      const got = appliesTo(dry, key)
+      if (sameSet(parts, got)) continue
+      const wrong = partsOf(step).filter(
+        (part) => parts.includes(part.key) !== got.includes(part.key)
+      )
+      const reasons = wrong.map((part) => partText(step, part, all, !got.includes(part.key)))
+      miss(`parts of ${key}`, listOf(parts), listOf(got), reasons)
     }
   }
 
@@ -317,7 +337,9 @@ function compare(
   // After a step that went wrong, where the case stands says nothing more.
   if (!asPlanned) return found
   if (expect.emails !== undefined && !emailsMatch(expect.emails, walked.emails)) {
-    const wanted = expect.emails.map((email) => emailText(email.kind, email.to, email.step))
+    const wanted = expect.emails.map((email) =>
+      emailText(email.kind, email.to, email.step, email.part)
+    )
     miss('emails', linesOf(wanted), linesOf(walked.emails.map(sentText)))
   }
 
@@ -325,6 +347,13 @@ function compare(
   const stands = instance.done === true ? 'done' : `step ${instance.currentStep}`
   if (expect.at !== undefined && (instance.done || instance.currentStep !== expect.at)) {
     miss('at', `step ${stepOf(definition, expect.at).key}`, stands)
+  }
+  if (expect.waits !== undefined) {
+    const round = currentRound(instance)
+    const waits = (round === undefined ? [] : partStates(round)).flatMap(({ key, state }) =>
+      state === 'waiting' ? [key] : []
+    )
+    if (!sameSet(expect.waits, waits)) miss('waits for', listOf(expect.waits), listOf(waits))
   }
   if (expect.done !== undefined && (instance.done === true) !== expect.done) {
     miss('done', expect.done ? 'done' : 'not done', stands)
@@ -429,10 +458,43 @@ function routeReasons(
 }
 
 function skipText(step: FlowStep, data: Data, isSkipped: boolean): string {
-  if (step.skipWhen === undefined) return `${step.key} has no skip condition, so it always runs`
-  const values = valuesText(step.skipWhen, data)
+  const condition = skipConditionOf(step)
+  if (condition === undefined) return `${step.key} has no skip condition, so it always runs`
+  const values = valuesText(condition, data)
   const verb = isSkipped ? 'is skipped when' : 'runs; it is skipped when'
-  return `${step.key} ${verb} ${conditionText(step.skipWhen)}${values}`
+  return `${step.key} ${verb} ${conditionText(condition)}${values}`
+}
+
+/** Why a part of a step applies or does not (WF-6): its condition and the values that it reads. */
+function partText(step: FlowStep, part: StepPart, data: Data, isOut: boolean): string {
+  const name = `${step.key}/${part.key}`
+  if (part.skipWhen === undefined) return `${name} has no condition, so it always applies`
+  const verb = isOut ? 'does not apply when' : 'applies; it does not when'
+  return `${name} ${verb} ${conditionText(part.skipWhen)}${valuesText(part.skipWhen, data)}`
+}
+
+/** The parts of a step that apply in a dry run (WF-6). */
+function appliesTo(dry: DryRunResult, step: string): readonly string[] {
+  const parts = dry.completions?.find((one) => one.step === step)?.parts ?? []
+  return parts.flatMap(({ key, condition }) => (condition === undefined ? [key] : []))
+}
+
+/** The step that a key names, or one part of it as `step/part` (WF-6). */
+function placeOf(
+  definition: FlowDefinition,
+  key: string
+): { readonly step: FlowStep; readonly part?: StepPart } {
+  const cut = key.lastIndexOf('/')
+  if (cut === -1 || definition.steps.some((step) => step.key === key)) {
+    return { step: stepOf(definition, key) }
+  }
+  const step = stepOf(definition, key.slice(0, cut))
+  const part = partsOf(step).find((one) => one.key === key.slice(cut + 1))
+  if (part === undefined) {
+    const known = partsOf(step).map((one) => one.key)
+    throw new Error(`step ${step.key} has no part ${key.slice(cut + 1)}; it has ${listOf(known)}`)
+  }
+  return { step, part }
 }
 
 /** Every rule of a step that names a field or a section, and the values that it read. */
@@ -511,6 +573,7 @@ function emailsMatch(expected: readonly ExpectedEmail[], sent: readonly OutboxEn
   const fits = (email: ExpectedEmail, entry: OutboxEntry): boolean =>
     (email.to === undefined || email.to === entry.payload.to) &&
     (email.step === undefined || email.step === entry.payload.step) &&
+    (email.part === undefined || partsIn(entry.payload)?.includes(email.part) === true) &&
     (email.kind === undefined || OPERATIONS[email.kind] === entry.operation)
   // Try every pairing: a loose expectation must not take the email of a strict one.
   const pair = (index: number, left: readonly OutboxEntry[]): boolean =>
@@ -525,11 +588,17 @@ function emailsMatch(expected: readonly ExpectedEmail[], sent: readonly OutboxEn
 
 function sentText(entry: OutboxEntry): string {
   const kind = Object.entries(OPERATIONS).find(([, value]) => value === entry.operation)?.[0]
-  return emailText(kind ?? entry.operation, text(entry.payload.to), text(entry.payload.step))
+  return emailText(
+    kind ?? entry.operation,
+    text(entry.payload.to),
+    text(entry.payload.step),
+    partsIn(entry.payload)?.join(' and ')
+  )
 }
 
-function emailText(kind?: string, to?: string, step?: string): string {
-  return `${kind ?? 'any'} to ${to ?? 'anybody'}${step === undefined ? '' : ` (${step})`}`
+function emailText(kind?: string, to?: string, step?: string, part?: string): string {
+  const place = [step, part].filter((one) => one !== undefined).join('/')
+  return `${kind ?? 'any'} to ${to ?? 'anybody'}${place === '' ? '' : ` (${place})`}`
 }
 
 function text(value: unknown): string | undefined {

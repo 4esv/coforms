@@ -7,6 +7,7 @@ import { configType } from './config.js'
 import { readCurrency } from './currency.js'
 import { MAX_DESCRIPTION, MAX_HELP, MAX_LABEL, readOutcomeLabels, readWords } from './labels.js'
 import { type ActorId, createOperation, type Operation, type OperationDeps } from './operation.js'
+import { checkPartsOf, readParts, type StepPart } from './parts.js'
 import {
   checkTransitions,
   readTransitions,
@@ -192,7 +193,9 @@ export type StepCall = {
  * task (AS-3, S10). `reminderMinutes` and `deadlineMinutes` set the task's
  * reminders and its deadline (SE-3, SE-4, S12), and `escalationTargets` are
  * the targets that the escalation adds (SE-4). `commentReaders` keeps the
- * comments of the step's decisions with the people who decide (VT-3).
+ * comments of the step's decisions with the people who decide (VT-3). A step
+ * with `parts` asks each of them for a decision at the same time (WF-6): its
+ * own `targets` are empty, and it has no completion policy and no takeover.
  */
 export type FlowStep = {
   /** The named connector queries that the step's completion calls (SE-7). */
@@ -213,6 +216,8 @@ export type FlowStep = {
    * `first`: the person who claims the task (AS-2).
    */
   readonly completion?: StepCompletion
+  /** The parts that decide side by side (WF-6, ADR 0037); absent for a step that asks one group. */
+  readonly parts?: readonly StepPart[]
   /**
    * Where each outcome leads (WF-2, ADR 0018). An outcome with no entry goes
    * to the next step.
@@ -638,6 +643,7 @@ function readV2Step(body: unknown): FlowStep {
     outcomes?: readonly string[]
     outcomeLabels?: Readonly<Record<string, string>>
     completion?: StepCompletion
+    parts?: readonly StepPart[]
     transitions?: Transitions
     takeover?: TakeoverSetting
     idleMinutes?: number
@@ -648,7 +654,12 @@ function readV2Step(body: unknown): FlowStep {
     skipWhen?: JsonValue
     rules?: readonly Rule[]
     calls?: readonly StepCall[]
-  } = { key: body.key, targets: readTargets(body.targets) }
+    // A step with parts has no targets of its own (WF-6).
+  } = {
+    key: body.key,
+    targets:
+      body.targets === undefined && body.parts !== undefined ? [] : readTargets(body.targets),
+  }
   const label = readWords(body.label, `the label of step ${body.key}`, MAX_LABEL)
   if (label !== undefined) step.label = label
   if (fields !== undefined) step.fields = fields
@@ -670,8 +681,17 @@ function readV2Step(body: unknown): FlowStep {
   if (outcomes !== undefined) step.outcomes = outcomes
   const outcomeLabels = readOutcomeLabels(body.outcomeLabels, body.key, outcomes)
   if (outcomeLabels !== undefined) step.outcomeLabels = outcomeLabels
-  const completion = readCompletion(body.completion, body.key, editable)
+  const completion = readCompletion(body.completion, `step ${body.key}`, editable)
   if (completion !== undefined) step.completion = completion
+  const parts = readParts(body.parts, {
+    step: body.key,
+    targets: readTargets,
+    completion: readCompletion,
+    fieldKeys,
+    ...(visible === undefined ? {} : { visible }),
+  })
+  if (parts !== undefined) step.parts = parts
+  checkPartsOf(step, body)
   const transitions = readTransitions(body.transitions, body.key, outcomes)
   if (transitions !== undefined) step.transitions = transitions
   const takeover = readTakeover(body.takeover)
@@ -980,19 +1000,19 @@ function refuseReservedKey(key: string): void {
  */
 function readCompletion(
   body: unknown,
-  key: string,
-  editable: readonly string[] | undefined
+  of: string,
+  editable?: readonly string[]
 ): StepCompletion | undefined {
   if (body === undefined || body === 'first') return body
   const count = isRecord(body) && Object.keys(body).length === 1 ? body.count : undefined
   if (body !== 'all' && (typeof count !== 'number' || !Number.isInteger(count) || count < 1)) {
     throw new Error(
-      `flow definition: the completion of step ${key} must be "first", "all" or { "count": n } with a positive integer (AS-7)`
+      `flow definition: the completion of ${of} must be "first", "all" or { "count": n } with a positive integer (AS-7)`
     )
   }
   if (editable !== undefined && editable.length > 0) {
     throw new Error(
-      `flow definition: step ${key} takes several decisions, so it cannot have editable fields (AS-7)`
+      `flow definition: ${of} takes several decisions, so it cannot have editable fields (AS-7)`
     )
   }
   return body === 'all' ? 'all' : { count: count as number }
@@ -1000,6 +1020,11 @@ function readCompletion(
 
 /** The first step is the starter's own form (ADR 0014), so it takes no group policy (AS-7). */
 function refuseGroupRequest(step: FlowStep | undefined): void {
+  if (step?.parts !== undefined) {
+    throw new Error(
+      `flow definition: step ${step.key} is the request form, which one person fills in, so it cannot have parts (WF-6)`
+    )
+  }
   if (step?.completion === undefined || step.completion === 'first') return
   throw new Error(
     `flow definition: step ${step.key} is the request form, which one person fills in, so it cannot need several decisions (AS-7)`
@@ -1130,7 +1155,8 @@ function canonicalStep(step: FlowStep): JsonValue {
   const canonical: Record<string, JsonValue> = {
     key: step.key,
     ...(step.label === undefined ? {} : { label: step.label }),
-    targets: step.targets.map((target) => ({ ...target })),
+    // A step with parts has no targets of its own (WF-6).
+    ...(step.parts === undefined ? { targets: step.targets.map((target) => ({ ...target })) } : {}),
   }
   if (step.fields !== undefined) canonical.fields = step.fields.map(canonicalField)
   if (step.sections !== undefined) canonical.sections = step.sections.map(canonicalSection)
@@ -1138,10 +1164,8 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.editable !== undefined) canonical.editable = [...step.editable]
   if (step.outcomes !== undefined) canonical.outcomes = [...step.outcomes]
   if (step.outcomeLabels !== undefined) canonical.outcomeLabels = canonicalOutcomeLabels(step)
-  if (step.completion !== undefined) {
-    canonical.completion =
-      typeof step.completion === 'string' ? step.completion : { count: step.completion.count }
-  }
+  if (step.completion !== undefined) canonical.completion = canonicalCompletion(step.completion)
+  if (step.parts !== undefined) canonical.parts = step.parts.map(canonicalPart)
   if (step.transitions !== undefined) canonical.transitions = canonicalTransitions(step)
   if (step.takeover !== undefined) canonical.takeover = step.takeover
   if (step.idleMinutes !== undefined) canonical.idleMinutes = step.idleMinutes
@@ -1155,6 +1179,28 @@ function canonicalStep(step: FlowStep): JsonValue {
   if (step.rules !== undefined) canonical.rules = step.rules.map(canonicalRule)
   if (step.calls !== undefined) canonical.calls = step.calls.map(canonicalCall)
   return canonical
+}
+
+/** The canonical form of a completion policy (AS-7). */
+function canonicalCompletion(completion: StepCompletion): JsonValue {
+  return typeof completion === 'string' ? completion : { count: completion.count }
+}
+
+/** The canonical form of one part of a step: every key in one fixed order (WF-6, I9). */
+function canonicalPart(part: StepPart): JsonValue {
+  return {
+    key: part.key,
+    ...(part.label === undefined ? {} : { label: part.label }),
+    targets: part.targets.map((target) => ({ ...target })),
+    ...(part.completion === undefined ? {} : { completion: canonicalCompletion(part.completion) }),
+    ...(part.skipWhen === undefined ? {} : { skipWhen: canonicalJson(part.skipWhen) }),
+    ...(part.fields === undefined ? {} : { fields: [...part.fields] }),
+    ...(part.reminderMinutes === undefined ? {} : { reminderMinutes: part.reminderMinutes }),
+    ...(part.deadlineMinutes === undefined ? {} : { deadlineMinutes: part.deadlineMinutes }),
+    ...(part.escalationTargets === undefined
+      ? {}
+      : { escalationTargets: part.escalationTargets.map((target) => ({ ...target })) }),
+  }
 }
 
 /** The canonical value of one call: operation, params, then outcomes (SE-7). */

@@ -19,7 +19,7 @@
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import type { FlowDefinition } from './definition.js'
-import { currentRound, hasDecided } from './group.js'
+import { currentRound, hasDecided, roundOfPart } from './group.js'
 import type { ConnectorCall, Instance } from './instance.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry, outboxOfEvent } from './outbox.js'
@@ -306,14 +306,19 @@ export function undoableAction(
 
 /**
  * Whether an event is a decision of the open round (AS-7, ADR 0017). It can be
- * undone under later decisions, because no decision depends on another.
+ * undone under later decisions, because no decision depends on another. In a
+ * step with parts it opens its own part again and no other (WF-6).
  */
 function isOpenDecision(event: Event, instance: Instance, standing: readonly Event[]): boolean {
   const round = currentRound(instance)
   if (event.type !== DECIDED || round === undefined || event.actor === undefined) return false
   const decider = standsForOf(event) ?? event.actor
-  if (event.payload.step !== instance.currentStep || !hasDecided(round, decider)) return false
-  const own = standing.filter((other) => other.type === DECIDED && other.actor === event.actor)
+  const { part } = event.payload
+  const seat = typeof part === 'string' ? roundOfPart(round, part) : round
+  if (event.payload.step !== instance.currentStep || !hasDecided(seat, decider)) return false
+  const own = standing.filter(
+    (other) => other.type === DECIDED && other.actor === event.actor && other.payload.part === part
+  )
   return own[own.length - 1]?.seq === event.seq
 }
 

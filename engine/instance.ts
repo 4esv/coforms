@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import type { Version } from './concurrency.js'
 import { type FlowDefinition, type JsonValue, serialize, type Target } from './definition.js'
-import type { GroupRound } from './group.js'
+import type { GroupRound, PartState } from './group.js'
 import type { ActorId } from './operation.js'
 import type { Signature } from './signature.js'
 import type { Standing } from './standing.js'
@@ -20,6 +20,8 @@ import type { Standing } from './standing.js'
 export type Assignee = {
   /** The step whose task the assignee can act on (WF-1). */
   readonly step: string
+  /** The part of the step that the target belongs to (WF-6); absent on a step without parts. */
+  readonly part?: string
   /** The target that named the assignee (AS-1). */
   readonly target: Target
   /**
@@ -118,6 +120,11 @@ export type Instance = {
    * entered none.
    */
   readonly rounds?: Readonly<Record<string, GroupRound>>
+  /**
+   * Where each part of the open step stands (WF-6), on an instance that a list
+   * read from the projection. It has no `rounds`, because a list reads no log.
+   */
+  readonly openParts?: readonly PartState[]
   /**
    * Whether the instance completed its last step (S09, WF-1). It is absent
    * before the last completion and true after one; while a next step remains,
@@ -261,8 +268,8 @@ export function mergeAssignees(
     members: [...entry.members],
   }))
   for (const entry of added) {
-    const key = targetKey(entry.target)
-    const index = merged.findIndex((held) => targetKey(held.target) === key)
+    const key = entryKey(entry)
+    const index = merged.findIndex((held) => entryKey(held) === key)
     if (index === -1) {
       merged.push({ ...entry, members: [...entry.members] })
       continue
@@ -276,10 +283,14 @@ export function mergeAssignees(
   return merged
 }
 
-/** The stable identity of one target, so an add merges into the entry it names (AS-1). */
-function targetKey(target: Target): string {
+/**
+ * The stable identity of one entry, so an add merges into the entry it names
+ * (AS-1): the target, on one step and in one part of it (WF-6). The same team
+ * may stand on two steps or in two parts.
+ */
+function entryKey({ step, part, target }: Assignee): string {
   const [kind] = Object.keys(target)
-  return `${kind}:${String((target as Record<string, string>)[kind])}`
+  return JSON.stringify([step, part ?? '', kind, (target as Record<string, string>)[kind]])
 }
 
 /**

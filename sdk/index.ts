@@ -19,7 +19,9 @@ import {
   type JsonValue,
   type RuleEffect,
   SCHEMA_VERSION,
+  type StepCompletion,
 } from '../engine/definition.js'
+import type { StepPart } from '../engine/parts.js'
 
 export type { CaseFile, FlowDefinition, JsonValue }
 
@@ -144,6 +146,18 @@ export type TargetSpec<F extends FieldSpecs> =
   | { readonly starter: 'starter' }
   | { readonly 'manager-of': 'starter' }
 
+/** One part of a step. Its fields are keys that the step shows. Every other setting is as in the file. */
+type PartSpec<F extends FieldSpecs> = Omit<
+  StepPart,
+  'targets' | 'escalationTargets' | 'fields' | 'skipWhen'
+> & {
+  readonly targets: readonly TargetSpec<F>[]
+  readonly escalationTargets?: readonly TargetSpec<F>[]
+  readonly fields?: readonly KeyOf<F>[]
+  /** It belongs to no person, so it has no context. */
+  readonly skipWhen?: Condition<F, null>
+}
+
 type SectionSpec<F extends FieldSpecs> = {
   readonly key: string
   readonly label?: string
@@ -169,9 +183,10 @@ export type StepSpec<F extends FieldSpecs, S extends string> = Omit<
   | 'editable'
   | 'skipWhen'
   | 'rules'
+  | 'parts'
+  | 'completion'
 > & {
   readonly key: S
-  readonly targets: readonly TargetSpec<F>[]
   readonly escalationTargets?: readonly TargetSpec<F>[]
   readonly fields?: readonly KeyOf<F>[]
   readonly sections?: readonly SectionSpec<F>[]
@@ -180,7 +195,21 @@ export type StepSpec<F extends FieldSpecs, S extends string> = Omit<
   /** It belongs to no person, so it has no context. */
   readonly skipWhen?: Condition<F, null>
   readonly rules?: readonly RuleSpec<F>[]
-}
+} & (
+    | {
+        readonly targets: readonly TargetSpec<F>[]
+        readonly completion?: StepCompletion
+        readonly parts?: never
+      }
+    | {
+        /** The parts that decide at the same time (WF-6). The step then has no targets of its own. */
+        readonly parts: readonly [PartSpec<F>, PartSpec<F>, ...PartSpec<F>[]]
+        readonly targets?: never
+        readonly completion?: never
+        readonly takeover?: never
+        readonly idleMinutes?: never
+      }
+  )
 
 /** A setting that no field has. An inferred type would let it pass. */
 type NoOther<X> = { readonly [P in Exclude<keyof X, keyof Field>]: never }
@@ -232,11 +261,13 @@ export type CasesSpec<F extends FieldSpecs, S extends string> = Omit<CaseFile, '
     })[]
     readonly expect: Omit<
       Expectation,
-      'route' | 'skipped' | 'who' | 'outcomes' | 'fields' | 'at'
+      'route' | 'skipped' | 'parts' | 'who' | 'outcomes' | 'fields' | 'at'
     > & {
       readonly route?: readonly S[]
       readonly skipped?: readonly S[]
-      readonly who?: { readonly [K in S]?: readonly string[] }
+      readonly parts?: { readonly [K in S]?: readonly string[] }
+      /** By step, or by `step/part` for one part of it. */
+      readonly who?: { readonly [K in S | `${S}/${string}`]?: readonly string[] }
       readonly outcomes?: { readonly [K in S]?: readonly string[] }
       readonly fields?: {
         readonly [K in S]?: {
@@ -262,7 +293,7 @@ function stepOf<F extends FieldSpecs>(
   step: StepSpec<F, string>,
   request: boolean
 ): FlowStep {
-  const { fields, sections, skipWhen, rules, ...settings } = step
+  const { fields, sections, skipWhen, rules, parts, targets, ...settings } = step
   // A step that only shows a field does not ask for it again.
   const asks = (key: string) =>
     step.editable === undefined ? request : (step.editable as readonly string[]).includes(key)
@@ -277,6 +308,7 @@ function stepOf<F extends FieldSpecs>(
   }
   return {
     ...settings,
+    targets: targets ?? [],
     ...(fields === undefined ? {} : { fields: fields.map(copy) }),
     ...(sections === undefined
       ? {}
@@ -287,6 +319,14 @@ function stepOf<F extends FieldSpecs>(
     ...(rules === undefined
       ? {}
       : { rules: rules.map((rule) => ({ ...rule, when: conditionOf(rule.when) })) }),
+    ...(parts === undefined
+      ? {}
+      : {
+          parts: parts.map(({ skipWhen: out, ...part }) => ({
+            ...part,
+            ...(out === undefined ? {} : { skipWhen: conditionOf(out) }),
+          })),
+        }),
   } as FlowStep
 }
 

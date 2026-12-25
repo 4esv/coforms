@@ -20,10 +20,11 @@
 import { type ActionResult, type CompletionContext, complete } from './action.js'
 import type { Version } from './concurrency.js'
 import { type FlowStep, TARGET_KINDS, type Target, type TargetKind } from './definition.js'
-import { currentRound, pendingOf } from './group.js'
+import { currentRound, type GroupRound, isMet, pendingOf, roundOfPart } from './group.js'
 import type { Assignee, Instance } from './instance.js'
 import type { ActorId, Event, Operation, OperationDeps } from './operation.js'
 import { type OutboxEntry, outboxOfEvent } from './outbox.js'
+import { partTimers, type StepPart } from './parts.js'
 import type { Membership } from './resolve.js'
 import { sideEffectKey } from './sideEffects.js'
 import { EMAIL_CONNECTOR } from './submission.js'
@@ -77,6 +78,8 @@ export type TimerSettings = {
   readonly deadline: number
   /** The targets that the escalation adds at the deadline (SE-4). */
   readonly escalationTargets: readonly string[]
+  /** The part of the step that the timers belong to (WF-6); absent on a step without parts. */
+  readonly part?: string
 }
 
 /**
@@ -92,6 +95,8 @@ export type StepTimerSettings = {
   readonly since: number
   /** The person that the timer notifies; absent when the step has no assignee. */
   readonly to?: string
+  /** The part of the step that the timers belong to (WF-6); absent on a step without parts. */
+  readonly part?: string
 }
 
 /**
@@ -137,6 +142,27 @@ export function timersOfStep(
 }
 
 /**
+ * The timers of a step whose parts each wait for their own people (WF-6, SE-3,
+ * SE-4): every part in `open` has its own, with the settings of the step where
+ * it sets none. A step without parts has the timers of `timersOfStep`.
+ */
+export function timersOfParts(
+  step: FlowStep,
+  settings: StepTimerSettings,
+  open: readonly string[]
+): readonly ScheduledTimer[] {
+  if (step.parts === undefined) return timersOfStep(step, settings)
+  return step.parts
+    .filter((part) => open.includes(part.key))
+    .flatMap((part) => timersOfStep(stepOfPart(step, part), { ...settings, part: part.key }))
+}
+
+/** A step with the timer settings of one of its parts (SE-3, SE-4, WF-6). */
+export function stepOfPart(step: FlowStep, part: StepPart | undefined): FlowStep {
+  return part === undefined ? step : { ...step, ...partTimers(step, part) }
+}
+
+/**
  * The reminder after one that has fired (SE-3, S12): the next occurrence that
  * a step without a deadline schedules, so a task that waits keeps reminding
  * until it completes. An absent reminder setting has no next reminder. The
@@ -166,6 +192,7 @@ function reminderTimer(
     // Only the escalation reads the deadline; the reminder's entry never does.
     deadline: 0,
     escalationTargets: [],
+    ...(settings.part === undefined ? {} : { part: settings.part }),
   }
   return {
     kind: 'reminder',
@@ -184,6 +211,7 @@ function escalationTimer(step: FlowStep, settings: StepTimerSettings): Scheduled
     reminderInterval: 0,
     deadline,
     escalationTargets: (step.escalationTargets ?? []).map(targetLabel),
+    ...(settings.part === undefined ? {} : { part: settings.part }),
   }
   return {
     kind: 'escalation',
@@ -218,18 +246,21 @@ export function escalationAddsOfEvent(event: Event): readonly string[] {
  * firing, and `group:<id>` adds the members that the injected membership
  * holds at the firing (AS-4); a dynamic label needs the instance context that
  * the firing does not carry. The function is pure and deterministic (I6): the
- * membership is the caller's snapshot of the directory.
+ * membership is the caller's snapshot of the directory. The timer of a part
+ * adds them to that part (WF-6).
  */
 export function assigneesAddedBy(
   step: string,
   labels: readonly string[],
-  membership: Membership
+  membership: Membership,
+  part?: string
 ): readonly Assignee[] {
   const added: Assignee[] = []
   for (const label of labels) {
     const target = targetOfLabel(label)
     if (target === undefined) continue
-    added.push({ step, target, members: membersOfTarget(target, membership) })
+    const members = membersOfTarget(target, membership)
+    added.push({ step, ...(part === undefined ? {} : { part }), target, members })
   }
   return added
 }
@@ -300,8 +331,23 @@ export function dueReminders(
  * SE-4), or the entry as it is on any other step.
  */
 function forPending(entry: OutboxEntry, instance: Instance): readonly OutboxEntry[] {
-  const round = currentRound(instance)
-  return round === undefined ? [entry] : timerEntriesFor(entry, pendingOf(round))
+  return timerMails(entry, currentRound(instance))
+}
+
+/**
+ * The emails of one timer (SE-3, SE-4): the entry as it is on a step that one
+ * person completes, one for each person that a group step waits for, and on a
+ * step with parts one for each person that the part of the timer waits for.
+ */
+export function timerMails(
+  entry: OutboxEntry,
+  round: GroupRound | undefined
+): readonly OutboxEntry[] {
+  if (round === undefined) return [entry]
+  const { part } = entry.payload
+  if (typeof part !== 'string') return timerEntriesFor(entry, pendingOf(round))
+  const own = roundOfPart(round, part)
+  return isMet(own) ? [] : timerEntriesFor(entry, pendingOf(own))
 }
 
 /**
@@ -407,12 +453,17 @@ function reminder(
     payload: {
       instance: timers.instance,
       step,
-      rule: REMINDER_RULE,
+      ...ruleOf(REMINDER_RULE, timers.part),
       occurrence: String(occurrence),
       to,
       at: timers.since + occurrence * timers.reminderInterval,
     },
   }
+}
+
+/** The rule of a timer in its I3 identity: two parts of one step have timers of their own (WF-6, I3). */
+function ruleOf(rule: string, part: string | undefined) {
+  return part === undefined ? { rule } : { part, rule: `${rule}/${part}` }
 }
 
 /** The escalation side effect: the email, with the I3 identity of its timer (SE-4, I3). */
@@ -423,7 +474,7 @@ function escalation(timers: TimerSettings, step: string, to: string | undefined)
     payload: {
       instance: timers.instance,
       step,
-      rule: ESCALATION_RULE,
+      ...ruleOf(ESCALATION_RULE, timers.part),
       occurrence: String(timers.deadline),
       to,
       adds: timers.escalationTargets,

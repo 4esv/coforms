@@ -8,11 +8,11 @@
 import { ABSENCE_ENDED, ABSENCE_STARTED, type Absence } from './absence.js'
 import { coversFlow } from './agents.js'
 import type { FlowDefinition } from './definition.js'
-import { currentRound } from './group.js'
+import { currentRound, partsWaitingFor } from './group.js'
 import type { ProjectedInstance } from './instances.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
-import { standsForOf, stuckAlert, waitsByName } from './standing.js'
+import { mayStandIn, standsForOf, stuckAlert, waitsByName } from './standing.js'
 import { EMAIL_CONNECTOR } from './submission.js'
 import { standingEvents } from './undo.js'
 
@@ -48,15 +48,18 @@ export function periodStarted(
       instance.done !== true &&
       waitsByName(instance, person)
   )
-  const theirs = waiting.filter(({ instance }) => mayStandIn(standIn, instance))
+  const theirs = waiting.filter(({ instance }) => mayStandIn(instance, standIn, person))
   const alerts = waiting.flatMap(({ instance, definition, owner }): readonly OutboxEntry[] => {
     const step = definition.steps.find((one) => one.key === instance.currentStep)
-    if (step === undefined || mayStandIn(standIn, instance)) return []
+    if (step === undefined) return []
+    // Each part of a step stands for itself: one may have nobody while another goes on (WF-6).
+    if (step.parts === undefined && mayStandIn(instance, standIn, person)) return []
     const { flow, starter, instanceId } = instance
+    const parts = openPartsOf(instance, person)
     // Somebody who holds the task is the only one who can act on it.
     const assignees =
       instance.holder === undefined
-        ? instance.assignees
+        ? instance.assignees.filter(({ part }) => part === undefined || parts.includes(part))
         : [{ step: step.key, target: { user: instance.holder }, members: [instance.holder] }]
     const on = { away, flow, ...(starter === undefined ? {} : { starter }) }
     const alert = stuckAlert(step, assignees, owner, on)
@@ -73,10 +76,14 @@ export function periodStarted(
       absence: id,
       person,
       until,
-      tasks: theirs.map(({ instance }) => ({
-        request: instance.instanceId,
-        step: instance.currentStep ?? '',
-      })),
+      tasks: theirs.map(({ instance }) => {
+        const parts = openPartsOf(instance, person)
+        return {
+          request: instance.instanceId,
+          step: instance.currentStep ?? '',
+          ...(parts.length === 0 ? {} : { parts }),
+        }
+      }),
     },
   }
   return createOutboxOperation(
@@ -87,13 +94,10 @@ export function periodStarted(
   )
 }
 
-/** Whether a stand-in may act on a request at all: not on their own, and once in a group (AS-8). */
-function mayStandIn(standIn: ActorId, instance: ProjectedInstance): boolean {
-  if (standIn === instance.starter) return false
+/** The parts of the open step that wait for a person; none on a step without parts (WF-6). */
+function openPartsOf(instance: ProjectedInstance, person: ActorId): readonly string[] {
   const round = currentRound(instance)
-  return !(
-    round?.deciders.includes(standIn) || round?.decisions.some(({ actor }) => actor === standIn)
-  )
+  return round?.parts === undefined ? [] : partsWaitingFor(round, person)
 }
 
 /** The decisions that other people made for one person in a period and that still stand (AS-8). */
@@ -125,6 +129,7 @@ export function periodEnded(absence: Absence, log: Log, deps: OperationDeps): Op
   const decided = decidedFor(log, person, from, until + 1).map(({ type, payload }) => ({
     request: String(payload.instanceId),
     step: String(payload.step ?? payload.from),
+    ...(typeof payload.part === 'string' ? { parts: [payload.part] } : {}),
     outcome: String(payload.outcome ?? (type === 'step.sent-back@1' ? 'send_back' : '')),
   }))
   return createOutboxOperation(

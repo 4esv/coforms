@@ -15,6 +15,10 @@
       "description": "The step that the outcome closed (WF-1).",
       "type": "string"
     },
+    "part": {
+      "description": "The part whose decision closed the step (WF-6); absent on a step without parts.",
+      "type": "string"
+    },
     "outcome": {
       "description": "The outcome that the actor chose (WF-2).",
       "type": "string"
@@ -67,6 +71,24 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/skippedStep"
+      }
+    },
+    "skippedParts": {
+      "description": "The parts of the entered step that do not apply, with the condition that says so (WF-6); absent when all of them apply.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["part", "condition"],
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "condition": {
+            "type": ["object", "array", "string", "number", "boolean", "null"]
+          }
+        }
       }
     },
     "assignees": {
@@ -149,6 +171,10 @@
       "required": ["step", "target", "members"],
       "properties": {
         "step": {
+          "type": "string"
+        },
+        "part": {
+          "description": "The part of the step (WF-6, ADR 0037); absent on a step without parts.",
           "type": "string"
         },
         "target": {

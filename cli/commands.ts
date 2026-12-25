@@ -25,6 +25,7 @@ import {
   validate,
 } from '../engine/flow.js'
 import type { ActorId, OperationDeps } from '../engine/operation.js'
+import { partWarnings } from '../engine/parts.js'
 import type { RunSources } from '../engine/run.js'
 import { loadSandbox } from '../engine/sandbox.js'
 import { transitionWarnings } from '../engine/transitions.js'
@@ -352,8 +353,10 @@ function reportCheck(file: string, checked: DefinitionCheck, json: boolean): num
     return 1
   }
   // A valid flow may still not mean what its words say (WF-2, ADR 0018).
-  const warnings = transitionWarnings(definition)
-  const notes = checked.warnings.filter((warning) => warning.code !== 'reject-goes-on')
+  const warnings = [...transitionWarnings(definition), ...partWarnings(definition.steps)]
+  const notes = checked.warnings.filter(
+    ({ code }) => code !== 'reject-goes-on' && code !== 'parts-may-all-skip'
+  )
   report(
     json,
     {

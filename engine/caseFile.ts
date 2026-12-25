@@ -37,6 +37,8 @@ export type EmailKind = (typeof EMAIL_KINDS)[number]
 export type ExpectedEmail = {
   readonly to?: string
   readonly step?: string
+  /** One part of the step that the email is about (WF-6). */
+  readonly part?: string
   readonly kind?: EmailKind
 }
 
@@ -49,6 +51,8 @@ export type CaseAction = {
   readonly comment?: string
   /** The step a send back returns to; the request form when it is left out. */
   readonly to?: string
+  /** The part that the person decides for (WF-6); needed when they belong to more than one. */
+  readonly part?: string
 }
 
 /** What must follow. Only what a case names is checked. */
@@ -57,7 +61,9 @@ export type Expectation = {
   readonly route?: readonly string[]
   /** Every step that a condition skips. */
   readonly skipped?: readonly string[]
-  /** The people that a step goes to. An empty list says that nobody can take it. */
+  /** The parts of a step that apply, by step (WF-6). */
+  readonly parts?: Readonly<Record<string, readonly string[]>>
+  /** The people that a step goes to, or one part of it as `step/part`. An empty list says that nobody can take it. */
   readonly who?: Readonly<Record<string, readonly string[]>>
   /** The buttons of a step. */
   readonly outcomes?: Readonly<Record<string, readonly string[]>>
@@ -69,6 +75,8 @@ export type Expectation = {
   readonly emails?: readonly ExpectedEmail[]
   /** The step where the submission stands after the actions. */
   readonly at?: string
+  /** The parts that the open step still waits for after the actions (WF-6). */
+  readonly waits?: readonly string[]
   /** Whether the submission is done after the actions. */
   readonly done?: boolean
   /**
@@ -148,9 +156,9 @@ function readCase(body: unknown, path: string): string {
   if (typeof one.after === 'string') minutesOfDuration(one.after, `cases: ${path}.after`)
   for (const [index, body] of listAt(one.actions, `${path}.actions`).entries()) {
     const at = `${path}.actions[${index}]`
-    const action = objectAt(body, at, ['by', 'outcome', 'data', 'comment', 'to'])
+    const action = objectAt(body, at, ['by', 'outcome', 'data', 'comment', 'to', 'part'])
     if (typeof action.by !== 'string') throw new Error(`cases: ${at} does not say who acts (by)`)
-    for (const key of ['outcome', 'comment', 'to']) textAt(action[key], `${at}.${key}`)
+    for (const key of ['outcome', 'comment', 'to', 'part']) textAt(action[key], `${at}.${key}`)
     recordAt(action.data, `${at}.data`)
   }
   readExpectation(one.expect, `${path}.expect`)
@@ -162,16 +170,18 @@ function readExpectation(body: unknown, path: string): void {
   const expect = objectAt(body, path, [
     'route',
     'skipped',
+    'parts',
     'who',
     'outcomes',
     'fields',
     'emails',
     'at',
+    'waits',
     'done',
     'refused',
   ])
-  for (const key of ['route', 'skipped']) textsAt(expect[key], `${path}.${key}`)
-  for (const key of ['who', 'outcomes']) {
+  for (const key of ['route', 'skipped', 'waits']) textsAt(expect[key], `${path}.${key}`)
+  for (const key of ['who', 'outcomes', 'parts']) {
     for (const [step, items] of Object.entries(recordAt(expect[key], `${path}.${key}`))) {
       textsAt(items, `${path}.${key}.${step}`)
     }
@@ -189,8 +199,8 @@ function readExpectation(body: unknown, path: string): void {
   }
   for (const [index, body] of listAt(expect.emails, `${path}.emails`).entries()) {
     const at = `${path}.emails[${index}]`
-    const email = objectAt(body, at, ['to', 'step', 'kind'])
-    for (const key of ['to', 'step', 'kind']) textAt(email[key], `${at}.${key}`)
+    const email = objectAt(body, at, ['to', 'step', 'part', 'kind'])
+    for (const key of ['to', 'step', 'part', 'kind']) textAt(email[key], `${at}.${key}`)
     if (email.kind !== undefined && !EMAIL_KINDS.includes(email.kind as EmailKind)) {
       throw new Error(
         `cases: ${at}.kind is ${JSON.stringify(email.kind)}; it can be ${EMAIL_KINDS.join(', ')}`

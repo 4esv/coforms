@@ -60,7 +60,7 @@ import { type TargetResolver, UNROUTABLE_QUEUE } from './routing.js'
 import { evaluateRules } from './rules.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK } from './sendBack.js'
 import { type SignatureView, signatureKeys, signatureViews, withSignatures } from './signature.js'
-import { actsFor, standingOf, standsForOf, withStoodIn } from './standing.js'
+import { actsFor, standingOf, standingsOf, standsForOf, withStoodIn } from './standing.js'
 import {
   mayRead,
   type Note,
@@ -88,6 +88,7 @@ import {
 import { DRAFT_REBOUND, type Misfit } from './version.js'
 import { fieldReader, visibleSteps } from './visibility.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from './withdraw.js'
+import { readSkippedParts } from './workflow.js'
 
 /**
  * An instance that the projection found on the log (#76, FM-3, DX-1). It always
@@ -470,7 +471,8 @@ function viewForStep(
   const asked = stepOf(context.definition, formStepKey)
   const own = visibleSteps(actor, current, context)
   const formStep =
-    own.find((step) => step === asked) ?? (orOwn && asked !== undefined ? own.at(-1) : undefined)
+    own.find((step) => step.key === asked?.key) ??
+    (orOwn && asked !== undefined ? own.at(-1) : undefined)
   const currentStep = stepOf(context.definition, current.currentStep)
   const standing = actsFor(current, actor)
   let visible: readonly string[] = []
@@ -483,15 +485,17 @@ function viewForStep(
   if (formStep !== undefined) {
     // To read is not to decide: a question of the step that nobody answered yet
     // is null here, so a draft without answers opens. A decision stays strict.
-    const open = Object.fromEntries(fieldKeys(formStep).map((key) => [key, null]))
+    // A rule may read a field that the reader's part does not show (WF-6).
+    const whole = stepOf(context.definition, formStep.key) ?? formStep
+    const open = Object.fromEntries(fieldKeys(whole).map((key) => [key, null]))
     // A stand-in works on the open step as the person who is away does (AS-8).
-    const as = formStep === currentStep ? (standing?.person ?? actor) : actor
+    const as = formStep.key === currentStep?.key ? (standing?.person ?? actor) : actor
     const state = evaluateRules(formStep, { ...open, ...current.values }, as)
     visible = fieldKeys(formStep).filter(
       (key) => state.fields[key].visible && !state.fields[key].skipped
     )
     // The form of an earlier step takes nothing while another one is open.
-    if (formStep === asked) {
+    if (formStep.key === asked?.key) {
       editable = editableKeys(as, current, formStep).filter((key) => !state.fields[key].locked)
       required = fieldKeys(formStep).filter((key) => state.fields[key].required)
     }
@@ -514,10 +518,15 @@ function viewForStep(
   if (asked !== undefined) {
     outcomes = asked.outcomes ?? []
     const resource = `flow:${context.flow}/step:${asked.key}`
-    const chosen = asked === currentStep ? standing?.outcomes : undefined
+    const places = asked === currentStep ? standingsOf(current, actor) : []
+    // With parts, a person can have a decision of their own beside one in the
+    // place of somebody else (WF-6, AS-8). Without parts it is one or the other.
+    const stood = standing !== undefined || asked.parts !== undefined ? places : []
+    const own = standing === undefined || asked !== currentStep
     allowedOutcomes = outcomes.filter(
       (outcome) =>
-        chosen?.includes(outcome) ?? authorize(context.grants, `step.outcome:${outcome}`, resource)
+        stood.some((one) => one.outcomes.includes(outcome)) ||
+        (own && authorize(context.grants, `step.outcome:${outcome}`, resource))
     )
   }
   // Whatever a value holds at the key of a signature field, it is no signature.
@@ -841,7 +850,11 @@ function fold(
       })
       return entered === undefined
         ? moved
-        : enterRound(recordAssignees(moved, entered), stepOf(definition, moved.currentStep))
+        : enterRound(
+            recordAssignees(moved, entered),
+            stepOf(definition, moved.currentStep),
+            readSkippedParts(event.payload.skippedParts)
+          )
     }
     case DRAFT_REBOUND:
       // The draft moved to a newer published version (RT-6, S04); its values
@@ -891,7 +904,11 @@ function fold(
       })
       return entered === undefined
         ? moved
-        : enterRound(recordAssignees(moved, entered), stepOf(definition, next))
+        : enterRound(
+            recordAssignees(moved, entered),
+            stepOf(definition, next),
+            readSkippedParts(event.payload.skippedParts)
+          )
     }
     case STEP_DECIDED: {
       const round = currentRound(instance)
@@ -923,7 +940,8 @@ function fold(
         stringField(event.payload, 'step'),
         optionalString(event.payload.to),
         optionalString(event.payload.from),
-        readAssignees(event.payload.assignees)
+        readAssignees(event.payload.assignees),
+        optionalString(event.payload.part)
       )
     }
     case STEP_SENT_BACK:
@@ -997,7 +1015,8 @@ function escalated(instance: ProjectedInstance, event: Event, log: Log): Project
   const labels = escalationAddsOfEvent(event)
   if (recorded === undefined && labels.length === 0) return instance
   const membership = teamMembership(log.filter((candidate) => candidate.seq <= event.seq))
-  const added = recorded ?? assigneesAddedBy(step, labels, membership)
+  const part = optionalString(event.payload.part)
+  const added = recorded ?? assigneesAddedBy(step, labels, membership, part)
   const joined = { ...instance, assignees: mergeAssignees(instance.assignees, added) }
   const round = step === instance.currentStep ? currentRound(instance) : undefined
   // A step that reached nobody now has somebody, so it leaves the queue (I10, AS-5).
@@ -1006,7 +1025,10 @@ function escalated(instance: ProjectedInstance, event: Event, log: Log): Project
     return step === instance.currentStep && reached ? { ...joined, queue: undefined } : joined
   }
   // On a group step they join the deciders (AS-7, ADR 0017).
-  const next = withDeciders(round, { add: added.flatMap((entry) => entry.members) })
+  const next = withDeciders(round, {
+    add: added.flatMap((entry) => entry.members),
+    ...(part === undefined ? {} : { part }),
+  })
   return withRound({ ...joined, queue: isShort(next) ? UNROUTABLE_QUEUE : undefined }, step, next)
 }
 
@@ -1046,7 +1068,11 @@ function sentBack(
   })
   return entered === undefined
     ? moved
-    : enterRound(recordAssignees(moved, entered), stepOf(definition, to))
+    : enterRound(
+        recordAssignees(moved, entered),
+        stepOf(definition, to),
+        readSkippedParts(event.payload.skippedParts)
+      )
 }
 
 /** The decision that an event records on a group step (AS-7); undefined when it names no actor or outcome. */
@@ -1057,9 +1083,11 @@ function decisionOf(
   if (event.actor === undefined || outcome === undefined) return undefined
   const comment = optionalString(event.payload.comment)
   const standsFor = standsForOf(event)
+  const part = optionalString(event.payload.part)
   return {
     actor: event.actor,
     ...(standsFor === undefined ? {} : { standsFor }),
+    ...(part === undefined ? {} : { part }),
     outcome,
     ...(comment === undefined ? {} : { comment }),
     at: event.at,

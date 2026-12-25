@@ -29,6 +29,14 @@ export function stepName(definition: Pick<FlowDefinition, 'steps'> | undefined, 
 }
 
 /** What a table says of a word that people chose: a form may call an outcome `constructor`. */
+/** What people read for some parts of a step (WF-6): "Legal and Finance". */
+export function partNames(step: Pick<FlowStep, 'parts'> | undefined, keys: readonly string[]) {
+  const names = keys.map(
+    (key) => step?.parts?.find((part) => part.key === key)?.label ?? humanize(key)
+  )
+  return listed(names, 'and')
+}
+
 function ownOf<T>(table: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
   return table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined
 }
@@ -97,9 +105,32 @@ export function preparedBy(agent: string, changed: boolean, person: string): str
 }
 
 /** "Approve", "Approve or Reject", "Approve, Reject or Return for changes". */
-export function listed(items: readonly string[]): string {
+export function listed(items: readonly string[], joint: 'or' | 'and' = 'or'): string {
   const last = items.at(-1) ?? ''
-  return items.length < 2 ? last : `${items.slice(0, -1).join(', ')} or ${last}`
+  return items.length < 2 ? last : `${items.slice(0, -1).join(', ')} ${joint} ${last}`
+}
+
+/** One part of an open step, for the sentence about them. */
+export type PartWords = {
+  readonly key: string
+  readonly label?: string
+  readonly state: string
+}
+
+/**
+ * Who an open step with parts waits for, and what came of the others (S20,
+ * VT-3): "Waits for Registrar. Advisor and Finance approved." It is empty for a
+ * step without parts. A part that does not apply is left out.
+ */
+export function partsSentence(parts: readonly PartWords[] = []): string {
+  const named = (state: string): readonly string[] =>
+    parts.flatMap((part) => (part.state === state ? [part.label ?? humanize(part.key)] : []))
+  const waiting = named('waiting')
+  const approved = named('approved')
+  return [
+    ...(waiting.length === 0 ? [] : [`Waits for ${listed(waiting, 'and')}.`]),
+    ...(approved.length === 0 ? [] : [`${listed(approved, 'and')} approved.`]),
+  ].join(' ')
 }
 
 /** "a, b and c". */

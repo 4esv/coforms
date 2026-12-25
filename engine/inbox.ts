@@ -9,7 +9,7 @@ import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import { groupCompletionOf } from './group.js'
 import type { ActorId } from './operation.js'
 import { evaluateRules } from './rules.js'
-import { actsFor } from './standing.js'
+import { actsFor, standingsOf } from './standing.js'
 
 export const INBOX_TABS = ['assigned', 'available', 'returned', 'started'] as const
 export type InboxPlace = (typeof INBOX_TABS)[number]
@@ -22,6 +22,11 @@ export type InboxOffer = {
   readonly canClaim: boolean
   /** Whether a required answer is missing, so that a decision needs the form (FM-2, FM-4). */
   readonly needsAnswers: boolean
+  /**
+   * The parts that wait for the person's decision (WF-6), in the order of the
+   * step. With two, a decision names its part. Absent on a step without parts.
+   */
+  readonly myParts?: readonly string[]
 }
 
 /** The request as the inbox sees it, with the live targets already read (AS-4). */
@@ -93,15 +98,28 @@ export function inboxOffer(
   }
   const resource = `flow:${request.instance.flow}/step:${step.key}`
   const standing = places.has('returned') ? undefined : actsFor(request.instance, actor)
+  // With parts, a person can have a decision of their own beside one in the
+  // place of somebody else (WF-6, AS-8). Without parts it is one or the other.
+  const stood =
+    standing !== undefined || step.parts !== undefined ? standingsOf(request.instance, actor) : []
   return {
     allowedOutcomes: (step.outcomes ?? []).filter(
       (outcome) =>
-        standing?.outcomes.includes(outcome) ??
-        authorize(context.grants, `step.outcome:${outcome}`, resource)
+        stood.some((one) => one.outcomes.includes(outcome)) ||
+        (standing === undefined && authorize(context.grants, `step.outcome:${outcome}`, resource))
     ),
     canClaim: places.has('available'),
     needsAnswers: lacksAnswers(standing?.person ?? actor, step, context.values, request),
+    ...(step.parts === undefined ? {} : { myParts: partsFor(actor, request) }),
   }
+}
+
+/** The parts that wait for a person, for themselves or in the place of somebody else (WF-6, AS-8). */
+function partsFor(actor: ActorId, { instance }: InboxRequest): readonly string[] {
+  const stood = standingsOf(instance, actor).map(({ part }) => part)
+  return (instance.openParts ?? []).flatMap(({ key, pending }) =>
+    pending.includes(actor) || stood.includes(key) ? [key] : []
+  )
 }
 
 /** Whether the step requires an answer that the request does not hold yet. A signature is always one. */

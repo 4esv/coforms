@@ -18,7 +18,7 @@ import type { TargetResolver } from './routing.js'
 import { actsFor } from './standing.js'
 import { mayRead, type StatusState, status } from './status.js'
 import { staysOf } from './stays.js'
-import { type TrackerState, trackerOf } from './tracker.js'
+import { type TrackerPart, type TrackerState, trackerOf } from './tracker.js'
 import { REJECTED } from './transitions.js'
 
 /** One instance as the board loads it: the projection, without its form values (VT-4). */
@@ -105,6 +105,20 @@ export type BoardRow = {
   /** When anything last happened to it. */
   readonly updatedAt?: number
   readonly revisions: number
+  /** The parts of the open step (WF-6), in its order; absent on a step without parts. */
+  readonly parts?: readonly RowPart[]
+}
+
+/** One part of the open step as a list shows it (WF-6): enough to say who the request waits for. */
+export type RowPart = {
+  readonly key: string
+  readonly label?: string
+  readonly state: TrackerPart['state']
+  /** Who may still decide on it. */
+  readonly pending: readonly ActorId[]
+  readonly unroutable: boolean
+  readonly dueAt?: number
+  readonly overdue: boolean
 }
 
 /** One finished stay at a step: the instance entered it and left it. */
@@ -238,6 +252,22 @@ export function boardRow(
       (sum, revision) => sum + Math.max(0, revision - 1),
       0
     ),
+    ...(open && current?.parts !== undefined
+      ? { parts: current.parts.map((part) => rowPart(part, now)) }
+      : {}),
+  }
+}
+
+function rowPart(part: TrackerPart, now: number): RowPart {
+  const { key, label, state, pending = [], unroutable = false, dueAt } = part
+  return {
+    key,
+    ...(label === undefined ? {} : { label }),
+    state,
+    pending,
+    unroutable,
+    ...(dueAt === undefined ? {} : { dueAt }),
+    overdue: state === 'waiting' && dueAt !== undefined && dueAt < now,
   }
 }
 

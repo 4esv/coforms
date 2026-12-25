@@ -5,6 +5,7 @@
 import { authorize, type Grant } from './authorize.js'
 import type { FlowDefinition, Target } from './definition.js'
 import type { ActorId } from './operation.js'
+import { targetsOf } from './parts.js'
 import { humanize } from './wording.js'
 
 /** Who asks: the person with the groups and the teams that hold them. */
@@ -70,12 +71,13 @@ export function accessOf(
   return {
     abilities: RIGHTS.map(([scope, label]) => ({ scope, label, ...right(scope, resource) })),
     steps: (definition?.steps ?? []).map((step) => {
-      const mine = step.targets.map((target) => reaches(person, target))
+      const targets = targetsOf(step)
+      const mine = targets.map((target) => reaches(person, target))
       return {
         key: step.key,
         label: step.label ?? humanize(step.key),
         assigned: mine.includes('yes') ? 'yes' : mine.includes('depends') ? 'depends' : 'no',
-        targets: step.targets,
+        targets,
         outcomes: (step.outcomes ?? []).map((outcome) => ({
           outcome,
           label: step.outcomeLabels?.[outcome] ?? humanize(outcome),

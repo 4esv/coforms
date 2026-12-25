@@ -70,6 +70,10 @@
         "to": {
           "description": "The step a send back returns to; the request form when it is left out.",
           "type": "string"
+        },
+        "part": {
+          "description": "The part that the person decides for (WF-6). It may stay out when they belong to one part only.",
+          "type": "string"
         }
       }
     },
@@ -82,6 +86,10 @@
       "properties": {
         "to": { "type": "string" },
         "step": { "type": "string" },
+        "part": {
+          "description": "One part of the step that the email is about (WF-6).",
+          "type": "string"
+        },
         "kind": {
           "enum": [
             "assigned",
@@ -105,8 +113,12 @@
           "description": "Every step that a condition skips.",
           "$ref": "#/$defs/strings"
         },
+        "parts": {
+          "description": "The parts of a step that apply, by step (WF-6).",
+          "$ref": "#/$defs/lists"
+        },
         "who": {
-          "description": "The people a step goes to, by step. An empty list says that nobody can take it.",
+          "description": "The people a step goes to, by step, or by step/part for one part of it (WF-6). An empty list says that nobody can take it.",
           "$ref": "#/$defs/lists"
         },
         "outcomes": { "description": "The buttons of a step, by step.", "$ref": "#/$defs/lists" },
@@ -131,6 +143,10 @@
         "at": {
           "description": "The step where the submission stands after the actions.",
           "type": "string"
+        },
+        "waits": {
+          "description": "The parts that the open step still waits for after the actions (WF-6).",
+          "$ref": "#/$defs/strings"
         },
         "done": { "type": "boolean" },
         "refused": {

@@ -31,7 +31,9 @@
     "emailFields": {
       "description": "The answers that an email about a request may hold, by field key (SE-2, ADR 0034). A reader gets only the ones that their steps show them. Absent means that an email holds no answer but the subject.",
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "minItems": 1,
       "maxItems": 6,
       "uniqueItems": true
@@ -60,7 +62,7 @@
     "step": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["key", "targets"],
+      "required": ["key"],
       "properties": {
         "key": {
           "type": "string",
@@ -73,8 +75,8 @@
           "maxLength": 80
         },
         "targets": {
+          "description": "Who the step goes to (AS-1). A step with parts has none of its own (WF-6).",
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/target"
           }
@@ -127,23 +129,15 @@
         },
         "completion": {
           "description": "How many of the assignees must decide (AS-7, ADR 0017): first, the person who claims the task; all, every assignee; or a stated number of them. Absent means first. A step with all or a count takes one decision from each assignee and lists no editable fields, and the first step takes neither.",
-          "oneOf": [
-            {
-              "enum": ["first", "all"]
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["count"],
-              "properties": {
-                "count": {
-                  "description": "How many assignees must approve.",
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
-          ]
+          "$ref": "#/$defs/completion"
+        },
+        "parts": {
+          "description": "The parts that decide at the same time (WF-6, ADR 0037), for example legal and finance. The step completes when each part that applies has approved, and any other outcome in one part closes the step at once. The outcomes, their labels and the transitions belong to the step. A step with parts has no targets, completion, takeover or editable fields of its own, and the first step has no parts.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/part"
+          }
         },
         "transitions": {
           "description": "Where each outcome leads (WF-2, ADR 0018), by an outcome that the step lists. An outcome with no entry goes to the next step, whatever its name is. The first step has no transitions, and send_back has no entry, because the person names its step.",
@@ -203,6 +197,89 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/call"
+          }
+        }
+      },
+      "if": {
+        "required": ["parts"]
+      },
+      "then": {
+        "properties": {
+          "targets": {
+            "maxItems": 0
+          },
+          "editable": {
+            "maxItems": 0
+          },
+          "completion": false,
+          "takeover": false,
+          "idleMinutes": false
+        }
+      },
+      "else": {
+        "required": ["targets"],
+        "properties": {
+          "targets": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "part": {
+      "description": "One part of a step (WF-6): who decides, how many of them, when it does not apply, and what its people see. What it does not set it takes from the step.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "targets"],
+      "properties": {
+        "key": {
+          "description": "The key, which no other part of the step has.",
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "description": "What a person reads for the part, for example \"Finance\" (ADR 0032). Absent means the key in words.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/target"
+          }
+        },
+        "completion": {
+          "description": "How many people of the part must approve (AS-7). Absent or first means one of them, with no claim.",
+          "$ref": "#/$defs/completion"
+        },
+        "skipWhen": {
+          "description": "When it is true as the instance enters the step, the part does not apply and the step does not wait for it. When no part applies, the step is skipped.",
+          "$ref": "#/$defs/jsonLogic"
+        },
+        "fields": {
+          "description": "The keys of the fields that the people of the part see (FM-3), out of those that the step shows. Absent means all of them.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "reminderMinutes": {
+          "description": "The interval between two reminders to the people of the part (SE-3). Absent means the setting of the step.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "deadlineMinutes": {
+          "description": "The deadline of the part, from the start of the step (SE-4). Absent means the setting of the step.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "escalationTargets": {
+          "description": "The targets that join the part at its deadline (SE-4). Absent means the setting of the step.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/target"
           }
         }
       }
@@ -487,6 +564,25 @@
         },
         {
           "required": ["end"]
+        }
+      ]
+    },
+    "completion": {
+      "oneOf": [
+        {
+          "enum": ["first", "all"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count"],
+          "properties": {
+            "count": {
+              "description": "How many assignees must approve.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       ]
     }

@@ -5,15 +5,18 @@
 // board and the performance over time read the same stays, so they agree.
 
 import { STEP_CLAIMED, STEP_COMPLETED } from './action.js'
-import { STEP_DECIDED } from './decide.js'
-import type { FlowDefinition } from './definition.js'
+import { DECIDER_REMOVED, STEP_DECIDED } from './decide.js'
+import type { FlowDefinition, FlowStep } from './definition.js'
 import { groupCompletionOf } from './group.js'
 import type { Log } from './operation.js'
+import { partsOf, partTimers } from './parts.js'
+import { MINUTE_MS } from './reminders.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK } from './sendBack.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
 import { STEP_TAKEN_OVER } from './takeover.js'
 import { standingEvents, TASK_REASSIGNED, TASK_RELEASED } from './undo.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from './withdraw.js'
+import { readSkippedParts } from './workflow.js'
 
 /** One stay of a submission at one step. */
 export type Stay = {
@@ -29,9 +32,19 @@ export type Stay = {
   /** The outcomes people chose, in order: several for a group step, `send_back` for a send back. */
   readonly choices: readonly string[]
   readonly takeovers: number
+  /** The parts of the step that applied, in its order (WF-6); absent on a step without parts. */
+  readonly parts?: readonly PartStay[]
+}
+
+/** One part of a stay (WF-6). It begins with the stay, because the parts run side by side. */
+export type PartStay = {
+  readonly part: string
+  /** When the part had approved, or chose the outcome that closed the step; absent when it did neither. */
+  readonly to?: number
 }
 
 type OpenStay = {
+  parts: { part: string; to?: number }[]
   step: string
   from: number
   waitingMs: number
@@ -75,7 +88,15 @@ export function staysOf(definition: FlowDefinition, log: Log): readonly Stay[] {
     stays.push({ ...finished(open), to: at, end })
     open = undefined
   }
-  const enter = (step: string | undefined, at: number, held = false): void => {
+  /** The parts that an event completed, as the engine recorded them (`approvedParts`). */
+  const approve = (parts: unknown, at: number): void => {
+    for (const one of open?.parts ?? []) {
+      if (Array.isArray(parts) && parts.includes(one.part)) one.to = at
+    }
+  }
+  const enter = (step: string | undefined, at: number, held = false, skipped?: unknown): void => {
+    const out = new Set(readSkippedParts(skipped).map(({ part }) => part))
+    const entered = definition.steps.find(({ key }) => key === step)
     open =
       step === undefined
         ? undefined
@@ -88,6 +109,7 @@ export function staysOf(definition: FlowDefinition, log: Log): readonly Stay[] {
             takeovers: 0,
             since: at,
             held,
+            parts: partsOf(entered).flatMap(({ key }) => (out.has(key) ? [] : [{ part: key }])),
           }
   }
 
@@ -99,7 +121,7 @@ export function staysOf(definition: FlowDefinition, log: Log): readonly Stay[] {
         continue
       case INSTANCE_SUBMITTED:
         leave(at, 'completed')
-        enter(next, at)
+        enter(next, at, false, payload.skippedParts)
         continue
       case STEP_CLAIMED:
         hold(at, true)
@@ -118,6 +140,10 @@ export function staysOf(definition: FlowDefinition, log: Log): readonly Stay[] {
       case STEP_DECIDED:
         hold(at, true)
         choose(open, payload.outcome)
+        approve(payload.approvedParts, at)
+        continue
+      case DECIDER_REMOVED:
+        approve(payload.approvedParts, at)
         continue
       case STEP_COMPLETED:
         // The engine closes a group step with `decision: false` when a decider
@@ -128,15 +154,17 @@ export function staysOf(definition: FlowDefinition, log: Log): readonly Stay[] {
           hold(at, true)
           continue
         }
+        approve([payload.part], at)
         leave(at, 'completed')
-        enter(next, at)
+        enter(next, at, false, payload.skippedParts)
         continue
       case STEP_SENT_BACK: {
         // The event names the outcome when it is another one that leads back (ADR 0018).
         choose(open, payload.outcome ?? SEND_BACK_OUTCOME)
+        approve([payload.part], at)
         leave(at, 'sent-back')
         const to = textOf(payload.to)
-        enter(to, at, to === form)
+        enter(to, at, to === form, payload.skippedParts)
         continue
       }
       case INSTANCE_WITHDRAWN:
@@ -158,8 +186,34 @@ export function staysOf(definition: FlowDefinition, log: Log): readonly Stay[] {
 }
 
 function finished(stay: OpenStay): Stay {
-  const { since: _since, held: _held, ...rest } = stay
-  return { ...rest, choices: [...stay.choices] }
+  const { since: _since, held: _held, parts, ...rest } = stay
+  return {
+    ...rest,
+    choices: [...stay.choices],
+    ...(parts.length === 0 ? {} : { parts: parts.map((part) => ({ ...part })) }),
+  }
+}
+
+/**
+ * Whether a stay ended after its due time (SE-4), or undefined when it had
+ * none. A step with parts is late when one of its parts is (WF-6).
+ */
+export function isLate(step: FlowStep | undefined, stay: Stay): boolean | undefined {
+  if (step === undefined || stay.to === undefined) return undefined
+  const ends = stay.to
+  if (stay.parts === undefined) return lateBy(step.deadlineMinutes, stay.from, ends)
+  const verdicts = stay.parts.map(({ part, to }) => {
+    const found = partsOf(step).find(({ key }) => key === part)
+    const minutes = found === undefined ? undefined : partTimers(step, found).deadlineMinutes
+    return lateBy(minutes, stay.from, to ?? ends)
+  })
+  if (verdicts.includes(true)) return true
+  return verdicts.includes(false) ? false : undefined
+}
+
+/** Whether a task that began at `from` ended after its deadline; undefined when it had none. */
+export function lateBy(minutes: number | undefined, from: number, to: number): boolean | undefined {
+  return minutes === undefined ? undefined : to - from > minutes * MINUTE_MS
 }
 
 function choose(stay: OpenStay | undefined, outcome: unknown): void {

@@ -152,7 +152,8 @@ export function checkTransitions(steps: readonly FlowStep[]): void {
 
 /** The outcome that meets the policy of a group step (ADR 0017); undefined for any other step. */
 function approvalOf(step: FlowStep): string | undefined {
-  if (step.completion === undefined || step.completion === 'first') return undefined
+  const one = step.completion === undefined || step.completion === 'first'
+  if (one && step.parts === undefined) return undefined
   return mainOutcome(step)
 }
 

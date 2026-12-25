@@ -11,10 +11,11 @@
 // no event and reports the same route and the same skips as intents.
 
 import type { State } from './apply.js'
-import { type ConditionData, holds, RuleFailed, skipName } from './condition.js'
+import { type ConditionData, holds, partSkipName, RuleFailed, skipName } from './condition.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
+import { partsOf, type SkippedPart } from './parts.js'
 import { type RunSources, runSteps, type Step } from './run.js'
 import { withSharedFuel } from './sandbox.js'
 import {
@@ -45,6 +46,8 @@ export type Route = {
   readonly result?: string
   /** The outcome names an earlier step, so the move is a send back (WF-3). */
   readonly back?: true
+  /** The parts of the entered step that do not apply (WF-6). */
+  readonly skippedParts?: readonly SkippedPart[]
 }
 
 /** The route of a flow over one data set (WF-1, S05): the active steps and the skipped ones. */
@@ -69,8 +72,65 @@ export type FlowRun = {
  * no answer throws `RuleFailed` with its name (FM-4).
  */
 export function isStepSkipped(step: FlowStep, data: ConditionData): boolean {
-  if (step.skipWhen === undefined) return false
-  return holds(skipName(step), step.skipWhen, data)
+  return skipOf(step, data) !== undefined
+}
+
+/**
+ * The condition that skips a step, or undefined when it runs. A step with parts
+ * is skipped as well when none of its parts applies (S20), and the condition
+ * is then all of theirs together.
+ */
+function skipOf(step: FlowStep, data: ConditionData): JsonValue | undefined {
+  if (step.skipWhen !== undefined && holds(skipName(step), step.skipWhen, data)) {
+    return step.skipWhen
+  }
+  const none = noPartCondition(step)
+  if (none === undefined || skippedPartsOf(step, data).length < partsOf(step).length) {
+    return undefined
+  }
+  return none
+}
+
+/** The condition under which no part of a step applies; undefined when one part always does. */
+function noPartCondition(step: FlowStep): JsonValue | undefined {
+  const conditions = partsOf(step).map((part) => part.skipWhen)
+  if (conditions.length === 0) return undefined
+  const all = conditions.filter((condition) => condition !== undefined)
+  return all.length === conditions.length ? { and: all } : undefined
+}
+
+/**
+ * The parts of a step that do not apply to one data set, with the condition of
+ * each (WF-6, S20). A condition that gives no answer throws `RuleFailed` with
+ * its name.
+ */
+export function skippedPartsOf(step: FlowStep, data: ConditionData): readonly SkippedPart[] {
+  return partsOf(step).flatMap((part) =>
+    part.skipWhen !== undefined && holds(partSkipName(step, part), part.skipWhen, data)
+      ? [{ part: part.key, condition: part.skipWhen }]
+      : []
+  )
+}
+
+/**
+ * Why a request cannot go back to a step (WF-3, WF-6): a condition of one of its
+ * parts gives no answer, or no part applies, so nobody could ever decide on it.
+ */
+export function backRefusal(
+  definition: FlowDefinition,
+  toStep: string,
+  data: ConditionData
+): string | undefined {
+  const step = definition.steps.find((candidate) => candidate.key === toStep)
+  if (step?.parts === undefined) return undefined
+  try {
+    const skipped = withSharedFuel(() => skippedPartsOf(step, data))
+    if (skipped.length < step.parts.length) return undefined
+  } catch (error) {
+    if (error instanceof RuleFailed) return error.message
+    throw error
+  }
+  return `no part of step ${toStep} applies to this request, so it cannot go back there (WF-6)`
 }
 
 /**
@@ -83,7 +143,9 @@ export function isStepSkipped(step: FlowStep, data: ConditionData): boolean {
  *
  * An outcome may lead elsewhere (WF-2, ADR 0018): to an end, to an earlier
  * step, or to a later one. A step that an outcome names is entered whatever its
- * skip condition says, and the conditions of the steps between are not read.
+ * skip condition says, and the conditions of the steps between are not read. The
+ * one exception is a step whose parts all do not apply: nobody could decide on
+ * it, so the route goes on after it (WF-6).
  */
 export function routeAfter(
   definition: FlowDefinition,
@@ -100,20 +162,25 @@ export function routeAfter(
     return { step: undefined, skipped: [], result: destination.result }
   }
   if (destination.kind === 'back') return { step: destination.step, skipped: [], back: true }
+  const skipped: SkippedStep[] = []
+  let from = index + 1
   if (destination.kind === 'forward') {
     const to = definition.steps.indexOf(destination.step)
-    const passed = definition.steps.slice(index + 1, to)
-    return { step: destination.step, skipped: passed.map((step) => ({ step: step.key, outcome })) }
+    const passed = definition.steps.slice(from, to)
+    skipped.push(...passed.map((step) => ({ step: step.key, outcome })))
+    from = to
   }
-  const skipped: SkippedStep[] = []
   // The skip conditions of one route share one supply of fuel (FM-5).
   return withSharedFuel(() => {
-    for (const step of definition.steps.slice(index + 1)) {
-      if (step.skipWhen !== undefined && isStepSkipped(step, data)) {
-        skipped.push({ step: step.key, condition: step.skipWhen })
+    for (const step of definition.steps.slice(from)) {
+      const named = destination.kind === 'forward' && step === destination.step
+      const condition = skipOf(named ? { ...step, skipWhen: undefined } : step, data)
+      if (condition !== undefined) {
+        skipped.push({ step: step.key, condition })
         continue
       }
-      return { step, skipped }
+      const parts = skippedPartsOf(step, data)
+      return { step, skipped, ...(parts.length === 0 ? {} : { skippedParts: parts }) }
     }
     return { step: undefined, skipped }
   })
@@ -143,7 +210,8 @@ export function routeOrRefusal(
  * `known`, the answers that one reader may see. A condition that reads an
  * answer which the reader may not see (I8), or which nobody gave yet, has no
  * entry, and so does a TypeScript rule, because nothing tells which answers it
- * reads. A later answer can change the route.
+ * reads. A later answer can change the route. A part of a step that is not
+ * reached has its entry under `step/part` (WF-6).
  */
 export function comingSkips(
   definition: FlowDefinition,
@@ -153,17 +221,35 @@ export function comingSkips(
   const at = definition.steps.findIndex((step) => step.key === currentStep)
   const skips = new Map<string, boolean>()
   if (at === -1) return skips
-  for (const step of definition.steps.slice(at + 1)) {
-    if (step.skipWhen === undefined) continue
-    const reads = answersOf(step.skipWhen)
-    if (reads === undefined || !reads.every((path) => isAnswered(known, path))) continue
+  const answer = (name: string, condition: JsonValue | undefined): boolean | undefined => {
+    if (condition === undefined) return undefined
+    const reads = answersOf(condition)
+    if (reads === undefined || !reads.every((path) => isAnswered(known, path))) return undefined
     try {
-      skips.set(step.key, isStepSkipped(step, known))
+      return holds(name, condition, known)
     } catch (error) {
-      if (!(error instanceof RuleFailed)) throw error
+      if (error instanceof RuleFailed) return undefined
+      throw error
     }
   }
+  for (const step of definition.steps.slice(at + 1)) {
+    const parts = partsOf(step).map((part) => {
+      const out = answer(partSkipName(step, part), part.skipWhen)
+      if (out !== undefined) skips.set(`${step.key}/${part.key}`, out)
+      return part.skipWhen === undefined ? false : out
+    })
+    const own = answer(skipName(step), step.skipWhen)
+    // The step goes when its own condition says so, or when no part of it applies.
+    const none = parts.length === 0 || parts.includes(false) ? false : parts.every(Boolean)
+    if (own === true || none) skips.set(step.key, true)
+    else if (own === false && !parts.includes(undefined)) skips.set(step.key, false)
+  }
   return skips
+}
+
+/** The condition that a step which is not reached goes by, for a reader (VT-2). */
+export function skipConditionOf(step: FlowStep): JsonValue | undefined {
+  return step.skipWhen ?? noPartCondition(step)
 }
 
 /** The paths of the answers that a condition reads (FM-5); undefined when nothing tells them. */
@@ -187,6 +273,17 @@ function isAnswered(known: ConditionData, path: string): boolean {
     value = (value as Record<string, unknown>)[part]
   }
   return value !== null && value !== undefined && value !== ''
+}
+
+/** The parts that one `skippedParts` array of an event records (WF-6); a malformed value records none. */
+export function readSkippedParts(value: unknown): readonly SkippedPart[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown): readonly SkippedPart[] => {
+    if (typeof entry !== 'object' || entry === null) return []
+    const { part, condition } = entry as Record<string, unknown>
+    if (typeof part !== 'string' || condition === undefined) return []
+    return [{ part, condition: condition as JsonValue }]
+  })
 }
 
 /**

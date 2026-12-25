@@ -41,7 +41,7 @@ import { missingSignature, signMarks, splitMarks, withSignatures } from './signa
 import { type AwayOn, actsFor, stuckAlert, withStandIns, withStoodIn } from './standing.js'
 import { assignmentEmails, EMAIL_CONNECTOR } from './submission.js'
 import { destinationOf, REJECTED, transitionOf } from './transitions.js'
-import { routeAfter, routeOrRefusal } from './workflow.js'
+import { backRefusal, routeAfter, routeOrRefusal } from './workflow.js'
 
 /** The versioned event type of a claim (S09, AS-2). */
 export const STEP_CLAIMED = 'step.claimed@1'
@@ -266,6 +266,8 @@ export function complete(
   if (unexplained !== undefined) return { accepted: false, instance, reason: unexplained }
   const destination = destinationOf(context.definition, step, outcome)
   if (destination.kind === 'back') {
+    const stuck = backRefusal(context.definition, destination.step.key, instance.values ?? {})
+    if (stuck !== undefined) return { accepted: false, instance, reason: stuck }
     return {
       accepted: true,
       ...moveBack(
@@ -277,7 +279,7 @@ export function complete(
         said,
         context,
         deps,
-        standing?.person
+        standing === undefined ? {} : { standsFor: standing.person }
       ),
     }
   }
@@ -379,7 +381,7 @@ export function closeStep(
   const routed =
     next === undefined || context.resolve === undefined
       ? undefined
-      : route(next, context.resolve, context.owner ?? actor)
+      : route(next, context.resolve, context.owner ?? actor, entry.skippedParts)
   const entered = routed?.assignees
   const { standing: _, ...left } = instance
   const advanced: Instance = {
@@ -396,7 +398,9 @@ export function closeStep(
     queue: routed?.queue,
   }
   const completed =
-    entered === undefined ? advanced : enterRound(recordAssignees(advanced, entered), next)
+    entered === undefined
+      ? advanced
+      : enterRound(recordAssignees(advanced, entered), next, entry.skippedParts)
   const change = {
     instanceId: instance.instanceId,
     step,
@@ -408,6 +412,7 @@ export function closeStep(
     ...(next === undefined ? { done: true } : { currentStep: next.key }),
     ...(entry.result === undefined ? {} : { result: entry.result }),
     skipped: entry.skipped,
+    ...(entry.skippedParts === undefined ? {} : { skippedParts: entry.skippedParts }),
     ...(entered === undefined ? {} : { assignees: entered }),
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
@@ -429,7 +434,8 @@ export function closeStep(
           entry.result === undefined && definitionStep?.commentReaders === 'deciders'
             ? undefined
             : extra.comment,
-          extra.standsFor
+          extra.standsFor,
+          last?.part
         )
       : []),
     ...(next === undefined || entered === undefined
@@ -496,15 +502,23 @@ function endMails(
   outcome: string,
   actor: ActorId,
   comment: JsonValue | undefined,
-  standsFor: JsonValue | undefined
+  standsFor: JsonValue | undefined,
+  part?: string
 ): readonly OutboxEntry[] {
   if (to === undefined || (result === undefined && to === actor)) return []
   const said = {
     ...(comment === undefined ? {} : { comment }),
     ...(standsFor === undefined ? {} : { actorFor: standsFor }),
   }
-  const ended = result === undefined ? {} : { result }
-  const payload = { to, step, outcome, ...ended, actor, ...said }
+  const payload = {
+    to,
+    step,
+    ...(part === undefined ? {} : { parts: [part] }),
+    outcome,
+    ...(result === undefined ? {} : { result }),
+    actor,
+    ...said,
+  }
   const operation = result === undefined ? COMPLETED_NOTIFICATION : ENDED_NOTIFICATION
   return [{ operation, target: EMAIL_CONNECTOR, payload }]
 }

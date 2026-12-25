@@ -19,6 +19,10 @@
       "description": "The step whose task the timer belongs to (SE-3, SE-4).",
       "type": "string"
     },
+    "part": {
+      "description": "The part of the step (WF-6, ADR 0037); absent on a step without parts.",
+      "type": "string"
+    },
     "kind": {
       "description": "The timer: a reminder at an interval, or the escalation at the deadline (SE-3, SE-4).",
       "enum": ["reminder", "escalation"]
@@ -28,7 +32,7 @@
       "type": "number"
     },
     "outbox": {
-      "description": "The side effects that the timer causes, committed with the firing (I2, SE-1): one, or on a group step one for each person it still waits for (AS-7).",
+      "description": "The side effects that the timer causes, committed with the firing (I2, SE-1): one, or on a group step one for each person it still waits for (AS-7, WF-6).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/outboxEntry"
@@ -67,6 +71,10 @@
       "required": ["step", "target", "members"],
       "properties": {
         "step": {
+          "type": "string"
+        },
+        "part": {
+          "description": "The part of the step (WF-6, ADR 0037); absent on a step without parts.",
           "type": "string"
         },
         "target": {

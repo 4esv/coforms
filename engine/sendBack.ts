@@ -20,22 +20,16 @@ import type { Absence } from './absence.js'
 import { authorize, type Grant } from './authorize.js'
 import type { Version } from './concurrency.js'
 import type { FlowDefinition } from './definition.js'
-import {
-  closeRound,
-  currentRound,
-  decidersOf,
-  enterRound,
-  groupCompletionOf,
-  hasDecided,
-  stoodInRound,
-} from './group.js'
+import { closeRound, currentRound, decidersOf, enterRound, groupCompletionOf } from './group.js'
 import { type Instance, recordAssignees } from './instance.js'
 import type { ActorId, Operation, OperationDeps } from './operation.js'
 import { createOutboxOperation, type OutboxEntry } from './outbox.js'
 import { route, type TargetResolver } from './routing.js'
-import { standingOf, stuckAlert, withStandIns, withStoodIn } from './standing.js'
-import { EMAIL_CONNECTOR } from './submission.js'
+import { type NoSeat, outcomesOf, type Seat, seatOf } from './seat.js'
+import { standingsOf, stuckAlert, withStandIns, withStoodIn } from './standing.js'
+import { EMAIL_CONNECTOR, partsNamed } from './submission.js'
 import { SEND_BACK_OUTCOME } from './transitions.js'
+import { backRefusal, skippedPartsOf } from './workflow.js'
 
 /** The versioned event type of a send back (S11, WF-3). */
 export const STEP_SENT_BACK = 'step.sent-back@1'
@@ -79,11 +73,12 @@ export type SendBackContext = {
 
 /**
  * Why a send back was refused (I5, WF-3, AC-4): no step to return, a stale
- * view, an empty comment, an actor that is not the holder, or an actor that
- * may not choose the send back outcome. The engine names the kind so a caller
+ * view, an empty comment, an actor that is not the holder, an actor that may
+ * not choose the send back outcome, or a target step on which nobody could
+ * decide (WF-6). The engine names the kind so a caller
  * maps the refusal without reading the message.
  */
-export type SendBackRefusal = 'no-step' | 'stale' | 'comment' | 'holder' | 'outcome'
+export type SendBackRefusal = 'no-step' | 'stale' | 'comment' | 'holder' | 'outcome' | 'target'
 
 /**
  * The result of a send back (I5, WF-3, AC-4, I14). `accepted` says whether the
@@ -118,7 +113,8 @@ export type SendBackResult = {
  * note to the target step, which the operation carries in the same commit
  * (I2, SE-2). When the caller gives a resolver, the engine also records the
  * target step's resolved assignees (AS-4, I13), exactly as a start records the
- * first step's. The function is pure and deterministic (I6).
+ * first step's. On a step with parts, `part` names the part that the actor
+ * decides for (WF-6). The function is pure and deterministic (I6).
  */
 export function sendBack(
   instance: Instance,
@@ -127,7 +123,8 @@ export function sendBack(
   comment: string,
   expectedVersion: Version,
   context: SendBackContext,
-  deps: OperationDeps
+  deps: OperationDeps,
+  part?: string
 ): SendBackResult {
   const step = instance.currentStep
   if (step === undefined) {
@@ -158,19 +155,18 @@ export function sendBack(
       refusal: 'comment',
     }
   }
-  const own = round === undefined ? instance.holder === actor : round.deciders.includes(actor)
-  const standing = own ? undefined : standingOf(instance, actor)
-  const decided = round !== undefined && (hasDecided(round, actor) || stoodInRound(round, actor))
-  if (round !== undefined && (decided || (!own && standing === undefined))) {
-    const why = decided ? 'has already decided' : 'is not an assignee'
-    return {
-      accepted: false,
-      instance,
-      reason: `step ${step}: ${actor} ${why}`,
-      refusal: 'holder',
-    }
+  const standings = instance.holder === actor ? [] : standingsOf(instance, actor)
+  const [held] = standings
+  const seat: Seat | NoSeat =
+    round === undefined
+      ? held === undefined
+        ? {}
+        : { standsFor: held.person }
+      : seatOf(round, actor, part, standings)
+  if ('refusal' in seat) {
+    return { accepted: false, instance, reason: `step ${step}: ${seat.refusal}`, refusal: 'holder' }
   }
-  if (round === undefined && instance.holder !== (standing?.person ?? actor)) {
+  if (round === undefined && instance.holder !== (seat.standsFor ?? actor)) {
     return {
       accepted: false,
       instance,
@@ -180,17 +176,19 @@ export function sendBack(
   }
   const resource = stepResource(context.flow, step)
   const mayChoose =
-    standing === undefined
-      ? context.grants === undefined ||
-        authorize(context.grants, 'step.outcome:send_back', resource)
-      : standing.outcomes.includes(SEND_BACK_OUTCOME)
+    outcomesOf(seat, standings)?.includes(SEND_BACK_OUTCOME) ??
+    (context.grants === undefined || authorize(context.grants, 'step.outcome:send_back', resource))
   if (!mayChoose) {
     return {
       accepted: false,
       instance,
-      reason: `step ${step}: ${standing?.person ?? actor} lacks step.outcome:send_back (AC-4)`,
+      reason: `step ${step}: ${seat.standsFor ?? actor} lacks step.outcome:send_back (AC-4)`,
       refusal: 'outcome',
     }
+  }
+  const stuck = backRefusal(context.definition, toStep, instance.values ?? {})
+  if (stuck !== undefined) {
+    return { accepted: false, instance, reason: stuck, refusal: 'target' }
   }
   const moved = moveBack(
     instance,
@@ -201,7 +199,7 @@ export function sendBack(
     comment,
     context,
     deps,
-    standing?.person
+    seat
   )
   return { accepted: true, ...moved }
 }
@@ -210,7 +208,8 @@ export function sendBack(
  * Move an instance back from its current step to an earlier one (WF-3, I2, I4).
  * The caller has authorized the outcome and checked the comment. A send back
  * and an outcome that leads to an earlier step (ADR 0018) share this path; the
- * event names the outcome when it is not `send_back`.
+ * event names the outcome when it is not `send_back`, and the part that decided
+ * on a step with parts (WF-6). The caller has asked `backRefusal`.
  */
 export function moveBack(
   instance: Instance,
@@ -221,8 +220,8 @@ export function moveBack(
   comment: string,
   context: SendBackContext,
   deps: OperationDeps,
-  /** The person that the actor stood in for (AS-8). */
-  standsFor?: ActorId
+  /** The part that decided, and the person that the actor stood in for (WF-6, AS-8). */
+  seat: Seat = {}
 ): {
   readonly instance: Instance
   readonly operation: Operation
@@ -238,20 +237,20 @@ export function moveBack(
   // owner alert (I10). A caller that gives no resolver records none, so the
   // engine never invents a resolution.
   const target = context.definition.steps.find((candidate) => candidate.key === toStep)
+  const skipped = target === undefined ? [] : skippedPartsOf(target, instance.values ?? {})
   const routed =
     target === undefined || context.resolve === undefined
       ? undefined
-      : route(target, context.resolve, context.owner ?? actor)
+      : route(target, context.resolve, context.owner ?? actor, skipped)
   const entered = routed?.assignees
   const at = deps.clock()
-  const person = standsFor === undefined ? {} : { standsFor }
   const { standing: _, ...left } = instance
   const moved: Instance = {
     ...withStoodIn(
-      closeRound(left, step, { actor, ...person, outcome, comment, at }),
+      closeRound(left, step, { actor, ...seat, outcome, comment, at }),
       actor,
       step,
-      standsFor
+      seat.standsFor
     ),
     currentStep: toStep,
     holder: undefined,
@@ -261,26 +260,27 @@ export function moveBack(
     ...(draftAgain ? { submitted: false } : {}),
   }
   const sentBack =
-    entered === undefined ? moved : enterRound(recordAssignees(moved, entered), target)
+    entered === undefined ? moved : enterRound(recordAssignees(moved, entered), target, skipped)
   const change = {
     instanceId: instance.instanceId,
     from: step,
+    ...seat,
     to: toStep,
     ...(outcome === SEND_BACK_OUTCOME ? {} : { outcome }),
     comment,
-    ...person,
     revision,
+    ...(skipped.length === 0 ? {} : { skippedParts: skipped }),
     ...(entered === undefined ? {} : { assignees: entered }),
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
   }
-  const outbox = note(instance, actor, step, toStep, comment, standsFor)
+  const outbox = note(instance, actor, step, toStep, comment, seat.standsFor)
   // Every decider of a group step reads the note (AS-7, SE-2).
   const notes =
     groupCompletionOf(target) === undefined
       ? [outbox]
       : decidersOf(entered ?? [], toStep).map((to) => ({
           ...outbox,
-          payload: { ...outbox.payload, to },
+          payload: { ...outbox.payload, to, ...partsNamed(to, entered ?? []) },
         }))
   // A draft is the starter's alone, so nobody stands in for it (ADR 0014).
   const on =

@@ -78,6 +78,8 @@ export type TimelineEntry = {
   readonly step?: string
   /** The person that the actor stood in for (AS-8). */
   readonly standsFor?: ActorId
+  /** The part of the step that the entry is about (WF-6); absent on a step without parts. */
+  readonly part?: string
   /** The outcome of a completion or of a decision on a group step (WF-2, AS-7). */
   readonly outcome?: string
   /** The result, when the outcome ended the instance (ADR 0018). */
@@ -266,6 +268,7 @@ function entryOf(event: Event, undone: ReadonlySet<number>): TimelineEntry {
     type: event.type,
     ...(flow === undefined ? {} : { flow }),
     ...(step === undefined ? {} : { step }),
+    ...(typeof event.payload.part === 'string' ? { part: event.payload.part } : {}),
     // What an agent proposes is no outcome, whoever words the entry (AG-4).
     ...(event.type === CONNECTOR_CALLED || isPreparation(event.type) || outcome === undefined
       ? {}

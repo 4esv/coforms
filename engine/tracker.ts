@@ -23,18 +23,22 @@ import {
   type GroupCompletion,
   type GroupRound,
   groupCompletionOf,
+  type PartStanding,
+  type PartState,
+  partStates,
   pendingOf,
   requiredOf,
 } from './group.js'
 import type { Instance } from './instance.js'
 import type { ActorId, Event, Log } from './operation.js'
+import { partsOf, partTimers } from './parts.js'
 import { escalationAssigneesOfEvent, MINUTE_MS, TIMER_FIRED } from './reminders.js'
 import { STEP_SENT_BACK } from './sendBack.js'
 import { INSTANCE_STARTED, INSTANCE_SUBMITTED } from './submission.js'
 import { STEP_TAKEN_OVER } from './takeover.js'
 import { standingEvents, TASK_REASSIGNED, TASK_RELEASED } from './undo.js'
 import { INSTANCE_CANCELLED, INSTANCE_UNDONE, INSTANCE_WITHDRAWN } from './withdraw.js'
-import { comingSkips, readSkipped, STEP_SKIPPED } from './workflow.js'
+import { comingSkips, readSkipped, STEP_SKIPPED, skipConditionOf } from './workflow.js'
 
 /** The state of one step of the tracker (VT-2, S14). */
 export type TrackerState =
@@ -89,7 +93,8 @@ export type TrackerStep = {
   /**
    * The due time of the step (VT-2, SE-4): the time the instance entered the
    * step plus the step's `deadlineMinutes`. It is absent when the step sets no
-   * deadline or the instance never entered it.
+   * deadline or the instance never entered it. On a step with parts it is the
+   * earliest due time of the parts that still wait (WF-6).
    */
   readonly dueAt?: number
   /** The Unroutable queue of the current unopened step (I10, AS-5); absent when the task resolved to a person. */
@@ -112,6 +117,35 @@ export type TrackerStep = {
   readonly decisions?: readonly Decision[]
   /** The deciders who have not decided (AS-7); empty once the step is closed. */
   readonly pending?: readonly ActorId[]
+  /**
+   * The parts of the step, in its order (WF-6); absent on a step without parts.
+   * `required` then counts parts, and each decision names its part.
+   */
+  readonly parts?: readonly TrackerPart[]
+}
+
+/** One part of a step in the tracker (WF-6, VT-2): who decides on it, since when, and what came of it. */
+export type TrackerPart = {
+  readonly key: string
+  readonly label?: string
+  /** `not-reached` until the instance enters the step. */
+  readonly state: 'not-reached' | PartStanding
+  /** The condition that leaves the part out, or that the answers of now meet (`notNeeded`). */
+  readonly condition?: JsonValue
+  /** The answers of now leave this coming part out; a later answer can bring it back. */
+  readonly notNeeded?: true
+  /** How many approvals the part needs, and how many it has. */
+  readonly required?: number
+  readonly approvals?: number
+  /** Who may still decide on the part. */
+  readonly pending?: readonly ActorId[]
+  /** Too few people can decide on the part, so it is in the Unroutable queue (I10). */
+  readonly unroutable?: true
+  /** When its last decision was made. */
+  readonly decidedAt?: number
+  readonly dueAt?: number
+  readonly reminderSentAt?: number
+  readonly escalatedAt?: number
 }
 
 /**
@@ -137,10 +171,13 @@ export function trackerOf(
   const folded = fold(instance, definition, log)
   const out = known === undefined ? undefined : comingSkips(definition, instance.currentStep, known)
   return definition.steps.map((step) => {
-    const tracked = entry(step, folded, instance.rounds?.[step.key], instance.queue)
+    const round = instance.rounds?.[step.key]
+    const listed = step.key === instance.currentStep ? instance.openParts : undefined
+    const parts = trackerParts(step, folded, round, listed, out)
+    const tracked = entry(step, folded, round, instance.queue, parts)
     const skips = out?.get(step.key)
     if (tracked.state === 'not-reached' && skips === true) {
-      return { ...tracked, condition: step.skipWhen, notNeeded: true }
+      return { ...tracked, condition: skipConditionOf(step), notNeeded: true }
     }
     // A send back went before a step that was skipped, and the answers bring it in now (WF-3).
     if (tracked.state === 'skipped' && skips === false) {
@@ -334,9 +371,14 @@ function fold(instance: Instance, definition: FlowDefinition, log: Log): Folded 
       const step = stringField(event.payload, 'step')
       const kind = stringField(event.payload, 'kind')
       if (step === undefined) continue
-      if (kind === 'reminder') reminders.set(step, event.at)
+      const part = stringField(event.payload, 'part')
+      if (kind === 'reminder') {
+        reminders.set(step, event.at)
+        if (part !== undefined) reminders.set(`${step}/${part}`, event.at)
+      }
       if (kind === 'escalation') {
         escalations.set(step, event.at)
+        if (part !== undefined) escalations.set(`${step}/${part}`, event.at)
         // Somebody whom the escalation adds takes the step off the queue (I10, AS-5).
         const added = escalationAssigneesOfEvent(event) ?? []
         if (step === currentStep && added.some((entry) => entry.members.length > 0)) {
@@ -402,7 +444,8 @@ function entry(
   step: FlowStep,
   folded: Folded,
   round: GroupRound | undefined,
-  currentQueue: string | undefined
+  currentQueue: string | undefined,
+  parts: readonly TrackerPart[]
 ): TrackerStep {
   const key = step.key
   // The deciders of a group step decide its queue, not the last event (AS-7).
@@ -416,6 +459,7 @@ function entry(
         : 'opened'
       : 'not-reached')
   const waits = state === 'unopened' || round !== undefined
+  const dueAt = parts.length === 0 ? dueOf(step, folded.starts.get(key)) : dueOfParts(parts)
   return {
     key,
     ...(step.label === undefined ? {} : { label: step.label }),
@@ -432,14 +476,71 @@ function entry(
       : {}),
     ...(folded.starts.has(key) ? { startAt: folded.starts.get(key) } : {}),
     ...(folded.activities.has(key) ? { lastActivityAt: folded.activities.get(key) } : {}),
-    ...(step.deadlineMinutes !== undefined && folded.starts.has(key)
-      ? { dueAt: (folded.starts.get(key) ?? 0) + step.deadlineMinutes * MINUTE_MS }
-      : {}),
+    ...(dueAt === undefined ? {} : { dueAt }),
     ...(waits && key === folded.currentStep && queue !== undefined ? { queue } : {}),
     ...firedSince(folded.reminders.get(key), folded.starts.get(key), 'reminderSentAt'),
     ...firedSince(folded.escalations.get(key), folded.starts.get(key), 'escalatedAt'),
     ...groupEntry(step, round),
+    ...(parts.length === 0 ? {} : { parts }),
   }
+}
+
+/** When a deadline that counts from the entry of the step falls (SE-4). */
+function dueOf(
+  { deadlineMinutes }: Pick<FlowStep, 'deadlineMinutes'>,
+  startAt: number | undefined
+): number | undefined {
+  if (deadlineMinutes === undefined || startAt === undefined) return undefined
+  return startAt + deadlineMinutes * MINUTE_MS
+}
+
+/** The due time of a step with parts: the first one that still waits, or the last one of a step that is over. */
+function dueOfParts(parts: readonly TrackerPart[]): number | undefined {
+  const due = (of: readonly TrackerPart[]) => of.flatMap(({ dueAt }) => dueAt ?? [])
+  const waiting = due(parts.filter(({ state }) => state === 'waiting'))
+  if (waiting.length > 0) return Math.min(...waiting)
+  const all = due(parts.filter(({ state }) => state !== 'waiting'))
+  return parts.some(({ state }) => state === 'waiting') || all.length === 0
+    ? undefined
+    : Math.max(...all)
+}
+
+/**
+ * The parts of a step (WF-6). They come from its round, or from `listed` on an
+ * instance that a list read from the projection. `out` says which parts of a
+ * coming step the answers of now leave out.
+ */
+function trackerParts(
+  step: FlowStep,
+  folded: Folded,
+  round: GroupRound | undefined,
+  listed: readonly PartState[] | undefined,
+  out: ReadonlyMap<string, boolean> | undefined
+): readonly TrackerPart[] {
+  const states = round === undefined ? listed : partStates(round)
+  const startAt = folded.starts.get(step.key)
+  return partsOf(step).map((part): TrackerPart => {
+    const { key, label } = part
+    const own = { key, ...(label === undefined ? {} : { label }) }
+    const found = states?.find((one) => one.key === key)
+    const place = `${step.key}/${key}`
+    if (found === undefined) {
+      return out?.get(place) === true
+        ? { ...own, state: 'not-reached', condition: part.skipWhen, notNeeded: true }
+        : { ...own, state: 'not-reached' }
+    }
+    if (found.state === 'skipped') return { ...own, state: 'skipped', condition: found.condition }
+    const last = round?.decisions.findLast((decision) => decision.part === key)
+    const dueAt = dueOf(partTimers(step, part), startAt)
+    return {
+      ...own,
+      ...found,
+      ...(last === undefined ? {} : { decidedAt: last.at }),
+      ...(dueAt === undefined ? {} : { dueAt }),
+      ...firedSince(folded.reminders.get(place), startAt, 'reminderSentAt'),
+      ...firedSince(folded.escalations.get(place), startAt, 'escalatedAt'),
+    }
+  })
 }
 
 /** What the tracker adds for a group step (AS-7): its policy, and its newest round when it has one. */

@@ -277,6 +277,7 @@ function statusState(instance: Instance): StatusState {
   if (instance.holder !== undefined) return 'in-progress'
   // Nobody holds a group step; the first decision starts it (AS-7).
   if ((currentRound(instance)?.decisions.length ?? 0) > 0) return 'in-progress'
+  if (instance.openParts?.some((part) => part.approvals > 0)) return 'in-progress'
   return 'waiting'
 }
 

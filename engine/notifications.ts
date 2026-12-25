@@ -12,6 +12,7 @@ import { configOperation, configType } from './config.js'
 import { STEP_DECIDED } from './decide.js'
 import type { ActorId, Event, Log, Operation, OperationDeps } from './operation.js'
 import { outboxOfEvent } from './outbox.js'
+import { partsIn } from './parts.js'
 import { ABSENCE_OVER, STAND_IN_GONE, STAND_IN_STARTED } from './period.js'
 import { ESCALATION_EMAIL, REMINDER_EMAIL } from './reminders.js'
 import { UNROUTABLE_ALERT } from './routing.js'
@@ -75,6 +76,10 @@ export type Notification = {
   readonly step?: string
   /** The person whose task it is, when the reader stands in for them (AS-8). */
   readonly standsFor?: ActorId
+  /** The parts of the step that it is about (WF-6): whose people decided, or whom it waits for. */
+  readonly parts?: readonly string[]
+  /** The decision was the last one that these parts needed, so the part itself has approved. */
+  readonly approved?: true
   readonly outcome?: string
   readonly result?: string
   /**
@@ -163,6 +168,8 @@ export function readableNotification(
 function facts(event: Event, message: Readonly<Record<string, unknown>>) {
   const { payload } = event
   const step = text(message.step) ?? text(payload.step)
+  const parts = partsIn(message) ?? partsIn(payload)
+  const approved = Array.isArray(payload.approvedParts) && payload.approvedParts.length > 0
   const outcome = text(payload.outcome)
   const result = text(payload.result)
   const comment = text(message.comment) ?? text(message.reason) ?? text(payload.reason)
@@ -170,6 +177,8 @@ function facts(event: Event, message: Readonly<Record<string, unknown>>) {
   return {
     ...(step === undefined ? {} : { step }),
     ...(standsFor === undefined ? {} : { standsFor }),
+    ...(parts === undefined ? {} : { parts }),
+    ...(approved ? { approved: true as const } : {}),
     ...(outcome === undefined ? {} : { outcome }),
     ...(result === undefined ? {} : { result }),
     ...(comment === undefined ? {} : { comment }),

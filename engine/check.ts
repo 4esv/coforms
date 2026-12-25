@@ -21,6 +21,7 @@ import {
   parse,
 } from './definition.js'
 import type { DefinitionChange } from './edit.js'
+import { partsOf, partWarnings } from './parts.js'
 import { transitionWarnings } from './transitions.js'
 import { walk } from './workflow.js'
 
@@ -45,6 +46,7 @@ export const WARNING_CODES = [
   'condition-field',
   'condition-may-be-empty',
   'reject-goes-on',
+  'parts-may-all-skip',
 ] as const
 export type WarningCode = (typeof WARNING_CODES)[number]
 
@@ -118,8 +120,9 @@ function problemsOf(body: unknown): readonly Problem[] {
   const [form, ...rest] = plain
   const asked = refusal([form])
   if (asked !== undefined) {
-    found.push({ path: `/steps/${names[0]}/completion`, message: asked })
-    plain.splice(0, plain.length, { ...form, completion: undefined }, ...rest)
+    const setting = (form as Doc).parts === undefined ? 'completion' : 'parts'
+    found.push({ path: `/steps/${names[0]}/${setting}`, message: asked })
+    plain.splice(0, plain.length, { ...form, completion: undefined, parts: undefined }, ...rest)
   }
   for (const [index, { transitions }] of steps.entries()) {
     if (transitions === undefined) continue
@@ -150,6 +153,18 @@ const LISTS: ReadonlySet<string> = new Set([
   'rules',
   'calls',
   'escalationTargets',
+])
+
+/** The settings of a step that `soundStep` takes in an order of its own. */
+const JUDGED_ALONE: ReadonlySet<string> = new Set([
+  'key',
+  'fields',
+  'sections',
+  'outcomes',
+  'visible',
+  'parts',
+  'transitions',
+  'rules',
 ])
 
 /** Judge one step part by part, and give back the parts that hold. */
@@ -203,16 +218,44 @@ function soundStep(body: unknown, path: string, found: Problem[]): Doc {
       judge(`${path}/${key}/${index}`, { ...on, [key]: [item] })
     )
   }
-  if (body.targets === undefined) judge(`${path}/targets`, { key: step.key })
+  if (body.targets === undefined && body.parts === undefined) {
+    judge(`${path}/targets`, { key: step.key })
+  }
   // The outcomes stand first, because the labels, the transitions and the calls name them.
   settle('outcomes')
+  // The parts name fields that the step shows, and leave it no targets or completion of its own.
+  settle('visible')
+  const parts = kept('parts', body.parts, (one, at) => soundPart(one, at, step, found))
+  if (parts !== undefined && judge(`${path}/parts`, { ...step, parts })) step.parts = parts
   for (const key of Object.keys(body)) {
-    if (['key', 'fields', 'sections', 'outcomes', 'transitions', 'rules'].includes(key)) continue
+    if (JUDGED_ALONE.has(key)) continue
     settle(key)
   }
   settle('rules', forRules)
   if (sections !== undefined) step.rules = undefined
   return body.transitions === undefined ? step : { ...step, transitions: body.transitions }
+}
+
+/** Judge one part of a step (WF-6) beside another one, because a step has two or more. */
+function soundPart(body: unknown, path: string, step: Doc, found: Problem[]): Doc | undefined {
+  if (!isRecord(body)) {
+    found.push({ path, message: 'a part is not an object' })
+    return undefined
+  }
+  const starter = { starter: 'starter' }
+  const other = { key: '\u0000other', targets: [starter] }
+  const inStep = (part: Doc): Doc => ({ ...step, parts: [part, other] })
+  const targets = Array.isArray(body.targets) ? body.targets : undefined
+  const needed = { key: body.key, targets: [starter] }
+  if (targets === undefined || targets.length === 0) {
+    const message = refusal([FORM, inStep({ ...needed, targets: body.targets })])
+    if (message !== undefined) found.push({ path: `${path}/targets`, message })
+  }
+  for (const [index, target] of (targets ?? []).entries()) {
+    const message = refusal([FORM, inStep({ ...needed, targets: [target] })])
+    if (message !== undefined) found.push({ path: `${path}/targets/${index}`, message })
+  }
+  return soundParts(needed, body, path, found, inStep)
 }
 
 function soundSection(body: unknown, path: string, found: Problem[]): Doc | undefined {
@@ -288,7 +331,7 @@ function part(key: string): string {
 
 /** The keys that the format has, by the kind of object. tools/check.test.ts holds them against schemas/flow/v2.json. */
 export const KNOWN_KEYS: Readonly<
-  Record<'flow' | 'step' | 'section' | 'field' | 'rule', readonly string[]>
+  Record<'flow' | 'step' | 'part' | 'section' | 'field' | 'rule', readonly string[]>
 > = {
   flow: [
     'schemaVersion',
@@ -312,6 +355,7 @@ export const KNOWN_KEYS: Readonly<
     'outcomes',
     'outcomeLabels',
     'completion',
+    'parts',
     'transitions',
     'takeover',
     'idleMinutes',
@@ -322,6 +366,17 @@ export const KNOWN_KEYS: Readonly<
     'skipWhen',
     'rules',
     'calls',
+  ],
+  part: [
+    'key',
+    'label',
+    'targets',
+    'completion',
+    'skipWhen',
+    'fields',
+    'reminderMinutes',
+    'deadlineMinutes',
+    'escalationTargets',
   ],
   section: ['key', 'label', 'fields', 'collapsed'],
   field: [
@@ -365,6 +420,7 @@ function unknownKeys(body: unknown): readonly Warning[] {
   all(flow.steps, '/steps', (one, at) => {
     const step = look('step', one, at)
     all(step.fields, `${at}/fields`, (field, place) => look('field', field, place))
+    all(step.parts, `${at}/parts`, (part, place) => look('part', part, place))
     all(step.rules, `${at}/rules`, (rule, place) => look('rule', rule, place))
     all(step.sections, `${at}/sections`, (section, place) => {
       const { fields } = look('section', section, place)
@@ -383,20 +439,23 @@ function warningsOf(
 ): readonly Warning[] {
   const names = namesIn(definition.steps)
   const at = (index: number): string => `/steps/${names[index]}`
-  const rejects = transitionWarnings(definition).map((text): Warning => {
-    const key = /^step (.*?): /.exec(text)?.[1] ?? ''
-    const index = definition.steps.findIndex((step) => step.key === key)
-    return {
-      code: 'reject-goes-on',
-      path: `${at(index)}/transitions`,
-      message: text.replace(/^step .*?: /, '').replace(/ \([A-Z]{2}-\d+\)$/, ''),
+  const placed =
+    (code: WarningCode, setting: string) =>
+    (text: string): Warning => {
+      const key = /^step (.*?): /.exec(text)?.[1] ?? ''
+      const index = definition.steps.findIndex((step) => step.key === key)
+      return {
+        code,
+        path: `${at(index)}/${setting}`,
+        message: text.replace(/^step .*?: /, '').replace(/ \([A-Z]{2}-\d+\)$/, ''),
+      }
     }
-  })
   return [
     ...unknownKeys(body),
     ...repeated(definition.steps, '/steps', 'step'),
     ...definition.steps.flatMap((_, index) => stepWarnings(definition, index, at(index), teams)),
-    ...rejects,
+    ...transitionWarnings(definition).map(placed('reject-goes-on', 'transitions')),
+    ...partWarnings(definition.steps).map(placed('parts-may-all-skip', 'parts')),
   ]
 }
 
@@ -436,15 +495,24 @@ function stepWarnings(
   if (index === 0 && !fields.some((field) => field.control !== 'static')) {
     warn('empty-form', path, 'the first step is the form that people fill in, and it asks nothing')
   }
-  if (step.targets.length === 0) {
+  if (step.targets.length === 0 && step.parts === undefined) {
     warn('no-targets', `${path}/targets`, 'nobody can act on this step, because it names no target')
   }
   const known = new Map(definition.steps.flatMap(fieldsOf).map((field) => [field.key, field]))
-  for (const [place, target] of step.targets.entries()) {
+  const partNames = namesIn(partsOf(step))
+  const targets = [
+    ...step.targets.map((target, place) => [target, `${path}/targets/${place}`] as const),
+    ...partsOf(step).flatMap((one, at) =>
+      one.targets.map(
+        (target, place) => [target, `${path}/parts/${partNames[at]}/targets/${place}`] as const
+      )
+    ),
+  ]
+  for (const [target, place] of targets) {
     if ('field' in target && known.get(target.field)?.control !== 'user') {
       warn(
         'target-field',
-        `${path}/targets/${place}`,
+        place,
         known.has(target.field)
           ? `the field ${target.field} holds no person; a target needs a field with the control user`
           : `no step has the field ${target.field}`
@@ -453,7 +521,7 @@ function stepWarnings(
     if ('team' in target && teams !== undefined && !teams.includes(target.team)) {
       warn(
         'unknown-team',
-        `${path}/targets/${place}`,
+        place,
         `there is no team ${target.team} here${teams.length === 0 ? '' : `; the teams are ${teams.join(', ')}`}`
       )
     }
@@ -478,6 +546,11 @@ function stepWarnings(
   }
   const conditions: readonly (readonly [string, JsonValue, boolean])[] = [
     ...(step.skipWhen === undefined ? [] : [[`${path}/skipWhen`, step.skipWhen, true] as const]),
+    ...partsOf(step).flatMap(({ skipWhen }, at) =>
+      skipWhen === undefined
+        ? []
+        : [[`${path}/parts/${partNames[at]}/skipWhen`, skipWhen, true] as const]
+    ),
     ...(step.rules ?? []).map(
       (rule, at) => [`${path}/rules/${at}/when`, rule.when, false] as const
     ),

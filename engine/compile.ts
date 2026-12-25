@@ -8,7 +8,7 @@
 // different eraser all run the same text (I6). A `js` in a pushed file is
 // never trusted: it is made from `ts` again.
 
-import { isTsNode, RuleFailed, ruleName, skipName, type TsNode } from './condition.js'
+import { isTsNode, partSkipName, RuleFailed, ruleName, skipName, type TsNode } from './condition.js'
 import { type FlowDefinition, type FlowStep, fieldsOf, type JsonValue } from './definition.js'
 import { furthest, ruleForm, SandboxError, wrap } from './sandbox.js'
 
@@ -68,13 +68,21 @@ function mapRules(definition: FlowDefinition, change: (node: TsNode) => JsonValu
       const when = inRule(ruleName(step, index), rule.when, change)
       return when === rule.when ? rule : { ...rule, when }
     })
+    const parts = step.parts?.map((part) => {
+      if (part.skipWhen === undefined) return part
+      const when = inRule(partSkipName(step, part), part.skipWhen, change)
+      return when === part.skipWhen ? part : { ...part, skipWhen: when }
+    })
     const same =
-      skipWhen === step.skipWhen && (rules ?? []).every((rule, i) => rule === step.rules?.[i])
+      skipWhen === step.skipWhen &&
+      (rules ?? []).every((rule, i) => rule === step.rules?.[i]) &&
+      (parts ?? []).every((part, i) => part === step.parts?.[i])
     if (same) return step
     return {
       ...step,
       ...(skipWhen === undefined ? {} : { skipWhen }),
       ...(rules === undefined ? {} : { rules }),
+      ...(parts === undefined ? {} : { parts }),
     }
   })
   return steps.every((step, index) => step === definition.steps[index])

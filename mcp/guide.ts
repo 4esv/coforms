@@ -46,6 +46,7 @@ Work in this order: write the definition and its test cases, call \`check_form\`
 | \`skipWhen\` | A condition. When it is true, the step is left out. |
 | \`rules\` | What shows or is required under a condition. See below. |
 | \`completion\` | \`"first"\`: the first person who takes the task decides (the default). \`"all"\`: everybody must approve. \`{ "count": 2 }\`: two of them must. The last two allow no \`editable\` fields. |
+| \`parts\` | Several groups that decide at the same time, in place of \`targets\`. See below. |
 | \`reminderMinutes\`, \`deadlineMinutes\` | How often to remind, and when it is due. 1440 is a day. |
 | \`escalationTargets\` | Who else gets the task at the deadline. |
 | \`takeover\`, \`idleMinutes\` | Whether a colleague may take over a task: \`"always"\`, \`"after-idle"\` (after \`idleMinutes\`) or \`"never"\`. |
@@ -67,6 +68,25 @@ Each target has exactly one key:
 | \`{ "starter": "starter" }\` | The person who asks. |
 
 A target that finds nobody leaves the request stuck. \`try_form\` shows it.
+
+## Parts
+
+Use \`parts\` when several departments read the same request and none waits for the other. One step for each department, in a row, takes longer.
+
+${json({
+  parts: [
+    { key: 'legal', label: 'Legal', targets: [{ team: 'legal' }] },
+    {
+      key: 'finance',
+      label: 'Finance',
+      targets: [{ team: 'finance' }],
+      skipWhen: { '<=': [{ var: 'value' }, 500] },
+      fields: ['value', 'item'],
+    },
+  ],
+})}
+
+A step has two parts or more. It goes on when each part has approved, and any other outcome in one part ends the step for all. Each part has \`key\` and \`targets\`, and may have \`label\`, \`completion\`, \`skipWhen\`, \`fields\` (what its people see; the rest is hidden from them), \`reminderMinutes\`, \`deadlineMinutes\` and \`escalationTargets\`. A step with parts has no \`targets\`, \`completion\`, \`takeover\` or \`editable\` of its own, and the first step has no parts. Leave one part without \`skipWhen\` when somebody must always decide.
 
 ## A field
 

@@ -405,7 +405,7 @@ export function submitInstance(
   const routed =
     entry.step === undefined
       ? undefined
-      : route(entry.step, context.resolve, context.owner ?? actor)
+      : route(entry.step, context.resolve, context.owner ?? actor, entry.skippedParts)
   const assignees = routed?.assignees
   const advanced: Instance = {
     ...withSignatures(instance, signatures),
@@ -420,7 +420,7 @@ export function submitInstance(
   const submitted =
     assignees === undefined
       ? advanced
-      : enterRound(recordAssignees(advanced, assignees), entry.step)
+      : enterRound(recordAssignees(advanced, assignees), entry.step, entry.skippedParts)
   const change = {
     instanceId: instance.instanceId,
     step: request.key,
@@ -428,6 +428,7 @@ export function submitInstance(
     values: merged,
     ...(Object.keys(signatures).length === 0 ? {} : { signatures }),
     skipped: entry.skipped,
+    ...(entry.skippedParts === undefined ? {} : { skippedParts: entry.skippedParts }),
     ...(entry.step === undefined ? { done: true } : { currentStep: entry.step.key }),
     ...(assignees === undefined ? {} : { assignees }),
     ...(routed?.queue === undefined ? {} : { queue: routed.queue }),
@@ -783,6 +784,19 @@ export function assignmentEmails(assignees: readonly Assignee[]): readonly Outbo
   return members.map((to) => ({
     operation: ASSIGNMENT_EMAIL,
     target: EMAIL_CONNECTOR,
-    payload: { to, step: assignees[0]?.step ?? '' },
+    payload: { to, step: assignees[0]?.step ?? '', ...partsNamed(to, assignees) },
   }))
+}
+
+/** The parts of a step that a person decides for, for their message (WF-6); nothing on a step without parts. */
+export function partsNamed(
+  person: ActorId,
+  assignees: readonly Assignee[]
+): { readonly parts?: readonly string[] } {
+  const parts = new Set(
+    assignees.flatMap(({ part, members }) =>
+      part !== undefined && members.includes(person) ? [part] : []
+    )
+  )
+  return parts.size === 0 ? {} : { parts: [...parts] }
 }

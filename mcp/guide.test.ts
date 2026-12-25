@@ -43,11 +43,14 @@ test('#316 the whole form of the guide is valid, gives no warning, and all its c
 
 test('#316 every other JSON block of the guide is a part that a definition takes', () => {
   const parts = blocks.filter((block) => block.schemaVersion === undefined && !('cases' in block))
-  expect(parts).toHaveLength(2)
-  const [condition, step] = parts
+  expect(parts).toHaveLength(3)
+  const [asked, condition, step] = parts
   const manager = { ...EXAMPLE.steps[1], skipWhen: condition, ...step }
   const checked = checkDefinition({ ...EXAMPLE, steps: [EXAMPLE.steps[0], manager] })
   expect(checked).toMatchObject({ problems: [], warnings: [] })
+  const { targets: _, editable: __, ...rest } = EXAMPLE.steps[1]
+  const side = checkDefinition({ ...EXAMPLE, steps: [EXAMPLE.steps[0], { ...rest, ...asked }] })
+  expect(side.problems).toEqual([])
 })
 
 test('#316 the guide names every setting, control, target, effect and expectation of the format', () => {

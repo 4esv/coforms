@@ -8,10 +8,11 @@
 // and no directory of its own (I6), so the same inputs give the same route.
 
 import type { FlowStep, Target } from './definition.js'
-import { isShort, openRound } from './group.js'
+import { isShort, openRound, shortParts } from './group.js'
 import type { Assignee } from './instance.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
+import { partsOf, type SkippedPart } from './parts.js'
 
 /**
  * Resolve one target to the principal IDs that it names (I10, AS-4). The
@@ -47,6 +48,8 @@ export type RouteResult = {
   readonly step: string
   /** The resolved assignees with their membership snapshots (I13). It is empty when the task is unroutable (I10). */
   readonly assignees: readonly Assignee[]
+  /** The parts that do not apply, with the condition of each (WF-6); absent when all of them do. */
+  readonly skippedParts?: readonly SkippedPart[]
   /** The Unroutable queue when no target resolved (I10, AS-5); absent otherwise. */
   readonly queue?: string
   /** The alert to the flow owner when the task is unroutable (I10, SE-2); absent otherwise. */
@@ -58,37 +61,65 @@ export type RouteResult = {
  * one assignee with the members that the resolver returns, so a target that
  * resolves to nobody carries an empty membership snapshot (I13, I10). The
  * resolution is deterministic (I6): it depends on the step and the resolver
- * alone.
+ * alone. On a step with parts each part that applies has its own (WF-6).
  */
-export function resolveAssignees(step: FlowStep, resolve: TargetResolver): readonly Assignee[] {
-  return step.targets.map((target) => ({ step: step.key, target, members: resolve(target) }))
+export function resolveAssignees(
+  step: FlowStep,
+  resolve: TargetResolver,
+  skipped: readonly SkippedPart[] = []
+): readonly Assignee[] {
+  if (step.parts === undefined) {
+    return step.targets.map((target) => ({ step: step.key, target, members: resolve(target) }))
+  }
+  return partsOf(step)
+    .filter((part) => !skipped.some((one) => one.part === part.key))
+    .flatMap((part) =>
+      part.targets.map((target) => ({
+        step: step.key,
+        part: part.key,
+        target,
+        members: resolve(target),
+      }))
+    )
 }
 
 /**
  * Route the task of a step (I10, AS-4). When at least one target resolves to a
  * member the task routes to those assignees and raises no alert. When every
  * target resolves to nobody the task goes to the Unroutable queue and the flow
- * owner gets an alert, so the task is never dropped. The function is pure and
- * deterministic (I6).
+ * owner gets an alert, so the task is never dropped. `skipped` are the parts
+ * that do not apply (WF-6). The function is pure and deterministic (I6).
  */
-export function route(step: FlowStep, resolve: TargetResolver, owner: ActorId): RouteResult {
-  const assignees = resolveAssignees(step, resolve)
+export function route(
+  step: FlowStep,
+  resolve: TargetResolver,
+  owner: ActorId,
+  skipped: readonly SkippedPart[] = []
+): RouteResult {
+  const assignees = resolveAssignees(step, resolve, skipped)
+  const out = skipped.length === 0 ? {} : { skippedParts: skipped }
   // A group step with fewer people than its policy needs cannot complete, so
-  // it is unroutable too (AS-7, ADR 0017).
-  const round = openRound(step, assignees, 0)
+  // it is unroutable too (AS-7, ADR 0017). One such part is enough: the people
+  // of the others can still decide (WF-6).
+  const round = openRound(step, assignees, 0, skipped)
   const routed =
     round === undefined
       ? assignees.some((assignee) => assignee.members.length > 0)
       : !isShort(round)
-  if (routed) return { step: step.key, assignees }
-  return { step: step.key, assignees, queue: UNROUTABLE_QUEUE, alert: alertOwner(step.key, owner) }
+  if (routed) return { step: step.key, assignees, ...out }
+  const alert = alertOwner(step.key, owner, round === undefined ? [] : shortParts(round))
+  return { step: step.key, assignees, ...out, queue: UNROUTABLE_QUEUE, alert }
 }
 
-/** The alert that the flow owner receives for an unroutable task (I10, SE-2). */
-export function alertOwner(step: string, owner: ActorId): OutboxEntry {
+/** The alert that the flow owner receives for an unroutable task (I10, SE-2), with the parts it is about (WF-6). */
+export function alertOwner(
+  step: string,
+  owner: ActorId,
+  parts: readonly string[] = []
+): OutboxEntry {
   return {
     operation: UNROUTABLE_ALERT,
     target: ALERT_CONNECTOR,
-    payload: { to: owner, step },
+    payload: { to: owner, step, ...(parts.length === 0 ? {} : { parts }) },
   }
 }

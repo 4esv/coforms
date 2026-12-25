@@ -10,9 +10,20 @@
 import { STEP_COMPLETED } from './action.js'
 import { type BoardRow, matchesFilter } from './board.js'
 import { STEP_DECIDED } from './decide.js'
+import type { FlowStep } from './definition.js'
 import type { ActorId, Log } from './operation.js'
-import { type Performed, type Period, type Times, timesOf, weekOf } from './performance.js'
+import { partsOf } from './parts.js'
+import {
+  type PartPerformance,
+  type Performed,
+  type Period,
+  partsPerformance,
+  type Times,
+  timesOf,
+  weekOf,
+} from './performance.js'
 import { STEP_SENT_BACK } from './sendBack.js'
+import { isLate } from './stays.js'
 import { REJECTED } from './transitions.js'
 import { standingEvents } from './undo.js'
 
@@ -53,6 +64,8 @@ export type OverviewStep = OpenNow & {
   readonly late: number
   /** Whether the step has a deadline, so that late means something. */
   readonly timed: boolean
+  /** The parts of the step side by side (WF-6); absent without parts. */
+  readonly parts?: readonly PartPerformance[]
 }
 
 export type OverviewPerson = OpenNow & {
@@ -133,10 +146,11 @@ function figuresOf(submissions: readonly Reported[], period: Period): Figures {
     if (stays.some((stay) => stay.end === 'sent-back' && within(stay.to))) returned += 1
     for (const stay of stays) {
       if (stay.end === 'closed' || !within(stay.to)) continue
-      const minutes = definition.steps.find((step) => step.key === stay.step)?.deadlineMinutes
-      if (minutes === undefined) continue
+      const step = definition.steps.find((one) => one.key === stay.step)
+      const verdict = isLate(step, stay)
+      if (verdict === undefined) continue
       passes += 1
-      if (stay.to - stay.from > minutes * MINUTE_MS) late += 1
+      if (verdict) late += 1
     }
   }
   return {
@@ -191,14 +205,15 @@ function stepsOf(
     type Held = { time: number[]; waiting: number[]; before: number[]; late: number }
     const lengths = new Map<string, Held>()
     const timed = new Set<string>()
+    const latest = new Map<string, FlowStep>()
     for (const { stays, definition } of own) {
       const form = definition.steps[0]?.key
-      const deadlines = new Map<string, number>()
+      const known = new Map(definition.steps.map((step) => [step.key, step]))
       for (const step of definition.steps) {
         labels.set(step.key, step.label)
-        if (step.deadlineMinutes === undefined) continue
-        timed.add(step.key)
-        deadlines.set(step.key, step.deadlineMinutes * MINUTE_MS)
+        latest.set(step.key, step)
+        const timers = [step, ...partsOf(step)]
+        if (timers.some((one) => one.deadlineMinutes !== undefined)) timed.add(step.key)
       }
       for (const stay of stays) {
         // The form of a request that came back is the work of its author, not a step that people wait for.
@@ -210,8 +225,7 @@ function stepsOf(
         if (!within(stay.to)) continue
         held.time.push(took)
         held.waiting.push(stay.waitingMs)
-        const deadline = deadlines.get(stay.step)
-        if (deadline !== undefined && stay.to - stay.from > deadline) held.late += 1
+        if (isLate(known.get(stay.step), stay) === true) held.late += 1
       }
     }
     const open = own.map(({ row }) => row).filter((row) => matchesFilter(row, 'waiting'))
@@ -222,6 +236,8 @@ function stepsOf(
       .map((step): OverviewStep => {
         const label = labels.get(step)
         const held = lengths.get(step)
+        const waits = open.filter((row) => row.currentStep === step)
+        const parts = partsPerformance(latest.get(step), own, waits, within)
         return {
           flow,
           step,
@@ -232,7 +248,8 @@ function stepsOf(
           before: timesOf(held?.before ?? []),
           late: held?.late ?? 0,
           timed: timed.has(step),
-          ...openNow(open.filter((row) => row.currentStep === step)),
+          ...openNow(waits),
+          ...(parts.length === 0 ? {} : { parts }),
         }
       })
   })

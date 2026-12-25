@@ -15,6 +15,10 @@
       "description": "The step whose task was reassigned (WF-1).",
       "type": "string"
     },
+    "part": {
+      "description": "The part of the step (WF-6, ADR 0037); absent on a step without parts.",
+      "type": "string"
+    },
     "from": {
       "description": "The principal that held the task before; absent when nobody did. On a group step it is the decider that the new one replaces (AS-7).",
       "type": "string"
@@ -37,6 +41,10 @@
         "required": ["step", "target", "members"],
         "properties": {
           "step": {
+            "type": "string"
+          },
+          "part": {
+            "description": "The part of the step (WF-6, ADR 0037); absent on a step without parts.",
             "type": "string"
           },
           "target": {

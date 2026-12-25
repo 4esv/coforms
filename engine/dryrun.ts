@@ -16,15 +16,30 @@ import { taskEmails } from './action.js'
 import type { ConditionData } from './condition.js'
 import { callEntries } from './connector.js'
 import type { FlowDefinition, FlowStep, JsonValue } from './definition.js'
-import { type GroupCompletion, isShort, openRound, pendingOf, requiredOf } from './group.js'
+import {
+  applyingParts,
+  type GroupCompletion,
+  type GroupRound,
+  isShort,
+  openRound,
+  requiredOf,
+  roundOfPart,
+} from './group.js'
 import type { Assignee } from './instance.js'
 import type { ActorId } from './operation.js'
 import type { OutboxEntry } from './outbox.js'
-import { type ScheduledTimer, timerEntriesFor, timersOfStep } from './reminders.js'
+import type { SkippedPart } from './parts.js'
+import { type ScheduledTimer, timerMails, timersOfParts } from './reminders.js'
 import { resolveAssignees, type TargetResolver } from './routing.js'
 import { type Sources, sourcedDefaults, withSources } from './sources.js'
 import { type AwayOn, awayOnStep, withStandIns } from './standing.js'
-import { type OutcomeRoute, outcomeRoutes, type SkippedStep, walk } from './workflow.js'
+import {
+  type OutcomeRoute,
+  outcomeRoutes,
+  type SkippedStep,
+  skippedPartsOf,
+  walk,
+} from './workflow.js'
 
 /** What a dry run needs (DR-1): the definition, the data, who runs it, the directory and the clock. */
 export type DryRunOptions = {
@@ -63,6 +78,8 @@ export type DryRunCall = {
 /** One timer of the first step, and whether the moved clock fired it (DR-4). */
 export type DryRunTimer = {
   readonly step: string
+  /** The part of the step that the timer belongs to (WF-6). */
+  readonly part?: string
   readonly kind: ScheduledTimer['kind']
   readonly fireAt: number
   readonly fired: boolean
@@ -111,6 +128,37 @@ export type DryRunCompletion = {
   readonly deciders: readonly ActorId[]
   /** Whether too few people resolve to meet the policy, so a live run is Unroutable (I10). */
   readonly unroutable: boolean
+  /** Each part of the step (WF-6); absent on a step without parts. `required` then counts parts. */
+  readonly parts?: readonly DryRunPart[]
+}
+
+/** One part of a step in a dry run (S20): who would decide, or the condition that leaves it out. */
+export type DryRunPart = {
+  readonly key: string
+  readonly completion: GroupCompletion
+  readonly required: number
+  readonly deciders: readonly ActorId[]
+  readonly unroutable: boolean
+  readonly condition?: JsonValue
+}
+
+/** The parts of a round for a dry run, in the order of the step (WF-6). */
+function dryRunParts(round: GroupRound): Pick<DryRunCompletion, 'parts'> {
+  if (round.parts === undefined) return {}
+  return {
+    parts: round.parts.map(({ key, completion, condition }) => {
+      const part = roundOfPart(round, key)
+      const applies = condition === undefined
+      return {
+        key,
+        completion,
+        required: applies ? requiredOf(part) : 0,
+        deciders: part.deciders,
+        unroutable: applies && isShort(part),
+        ...(applies ? {} : { condition }),
+      }
+    }),
+  }
 }
 
 /**
@@ -156,9 +204,12 @@ export function dryRun(options: DryRunOptions): DryRunResult {
   }
   const { active, skipped } = walk(definition, data)
   const outcomes = outcomeRoutes(definition, active, data)
-  const assignees = active.flatMap((step) => resolveAssignees(step, resolve))
+  const out = new Map<string, readonly SkippedPart[]>(
+    active.map((step) => [step.key, skippedPartsOf(step, data)])
+  )
+  const assignees = active.flatMap((step) => resolveAssignees(step, resolve, out.get(step.key)))
   const rounds = active.flatMap((step) => {
-    const round = openRound(step, assignees, 0)
+    const round = openRound(step, assignees, 0, out.get(step.key))
     return round === undefined ? [] : [{ step: step.key, round }]
   })
   const next = active[1]
@@ -177,21 +228,32 @@ export function dryRun(options: DryRunOptions): DryRunResult {
   const timers: DryRunTimer[] = []
   if (next !== undefined) {
     const to = nextAssignees.flatMap((entry) => entry.members)[0]
-    const scheduled = timersOfStep(next, {
-      instance: options.instanceId ?? 'dry-run',
-      since: options.now,
-      ...(to === undefined ? {} : { to }),
-    })
+    const round = rounds.find((entry) => entry.step === next.key)?.round
+    const scheduled = timersOfParts(
+      next,
+      {
+        instance: options.instanceId ?? 'dry-run',
+        since: options.now,
+        ...(to === undefined ? {} : { to }),
+      },
+      round === undefined ? [] : applyingParts(round)
+    )
     const until = options.now + (options.advanceMs ?? 0)
     for (const timer of scheduled) {
       const fired = (options.advanceMs ?? 0) > 0 && timer.fireAt <= until
-      timers.push({ step: next.key, kind: timer.kind, fireAt: timer.fireAt, fired })
-      const round = rounds.find((entry) => entry.step === next.key)?.round
+      const part =
+        typeof timer.entry.payload.part === 'string' ? timer.entry.payload.part : undefined
+      timers.push({
+        step: next.key,
+        ...(part === undefined ? {} : { part }),
+        kind: timer.kind,
+        fireAt: timer.fireAt,
+        fired,
+      })
       if (fired) {
         // A live timer writes to each person the group step waits for (AS-7).
-        const entries =
-          round === undefined ? [timer.entry] : timerEntriesFor(timer.entry, pendingOf(round))
-        intents.push(...withStandIns(entries, nextAssignees, round !== undefined, on(timer.fireAt)))
+        const mails = timerMails(timer.entry, round)
+        intents.push(...withStandIns(mails, nextAssignees, round !== undefined, on(timer.fireAt)))
       }
     }
   }
@@ -217,6 +279,7 @@ export function dryRun(options: DryRunOptions): DryRunResult {
             required: requiredOf(round),
             deciders: round.deciders,
             unroutable: isShort(round),
+            ...dryRunParts(round),
           })),
         }),
   }

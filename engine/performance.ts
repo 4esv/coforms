@@ -7,9 +7,10 @@
 
 import type { BoardRow } from './board.js'
 import { isReturned, matchesFilter, median } from './board.js'
-import type { FlowDefinition } from './definition.js'
+import type { FlowDefinition, FlowStep } from './definition.js'
 import type { ActorId } from './operation.js'
-import type { Stay } from './stays.js'
+import { partsOf, partTimers } from './parts.js'
+import { isLate, lateBy, type Stay } from './stays.js'
 
 /** With fewer values than this a median says nothing, so the values themselves are the answer. */
 export const FEWEST_FOR_TYPICAL = 5
@@ -18,7 +19,6 @@ const DAY_MS = 24 * 3_600_000
 const WEEK_MS = 7 * DAY_MS
 /** Monday 5 January 1970 in UTC, the first start of a week after the epoch. */
 const FIRST_MONDAY = 4 * DAY_MS
-const MINUTE_MS = 60_000
 
 /** One submission: where it stands, its stays, and the definition it runs on (DF-2). */
 export type Performed = {
@@ -66,6 +66,21 @@ export type PerformanceStep = {
   readonly late: number
   readonly outcomes: readonly { readonly outcome: string; readonly count: number }[]
   /** At the step now, and past the due time now. */
+  readonly open: number
+  readonly overdue: number
+  /** The parts of the step side by side (WF-6), so that the slowest one shows; absent without parts. */
+  readonly parts?: readonly PartPerformance[]
+}
+
+/** How one part of a step performs (WF-6): from the entry of the step until the part had decided. */
+export type PartPerformance = {
+  readonly key: string
+  readonly label?: string
+  readonly passes: number
+  readonly time: Times
+  readonly late: number
+  /** Whether the part has a deadline, so that late means something. */
+  readonly timed: boolean
   readonly open: number
   readonly overdue: number
 }
@@ -182,8 +197,8 @@ function stepsOf(
     for (const stay of stays) {
       // A stay that is open or was cut off has no length to learn from.
       if (stay.to === undefined || stay.end === 'closed' || !within(stay.to)) continue
-      const minutes = pinned.steps.find((step) => step.key === stay.step)?.deadlineMinutes
-      const late = minutes !== undefined && stay.to - stay.from > minutes * MINUTE_MS
+      const step = pinned.steps.find((one) => one.key === stay.step)
+      const late = isLate(step, stay) === true
       const held = passes.get(stay.step) ?? []
       held.push({ id: row.id, stay, late })
       passes.set(stay.step, held)
@@ -196,6 +211,7 @@ function stepsOf(
   return [...keys, ...retired].map((key, position) => {
     const here = passes.get(key) ?? []
     const waits = open.filter((row) => row.currentStep === key)
+    const parts = partsPerformance(definition.steps[position], submissions, waits, within)
     return {
       key,
       index: position + 1,
@@ -212,6 +228,52 @@ function stepsOf(
       outcomes: tally(here.flatMap(({ stay }) => stay.choices)),
       open: waits.length,
       overdue: waits.filter((row) => row.overdue).length,
+      ...(parts.length === 0 ? {} : { parts }),
+    }
+  })
+}
+
+/**
+ * The parts of one step in a period (WF-6, VT-9), in its order. A part that had
+ * not decided when another one closed the step has no pass, because nobody
+ * knows how long it would have taken. `waits` are the rows at the step now.
+ */
+export function partsPerformance(
+  step: FlowStep | undefined,
+  submissions: readonly Performed[],
+  waits: readonly BoardRow[],
+  within: (at: number | undefined) => at is number
+): readonly PartPerformance[] {
+  return partsOf(step).map(({ key, label }) => {
+    const times: number[] = []
+    let late = 0
+    let timed = false
+    for (const { stays, definition } of submissions) {
+      const pinned = definition.steps.find((one) => one.key === step?.key)
+      const part = partsOf(pinned).find((one) => one.key === key)
+      if (pinned === undefined || part === undefined) continue
+      const { deadlineMinutes } = partTimers(pinned, part)
+      timed ||= deadlineMinutes !== undefined
+      for (const stay of stays) {
+        if (stay.step !== step?.key || stay.end === 'closed') continue
+        const to = stay.parts?.find((one) => one.part === key)?.to
+        if (!within(to)) continue
+        times.push(to - stay.from)
+        if (lateBy(deadlineMinutes, stay.from, to) === true) late += 1
+      }
+    }
+    const open = waits.flatMap(
+      (row) => row.parts?.filter((one) => one.key === key && one.state === 'waiting') ?? []
+    )
+    return {
+      key,
+      ...(label === undefined ? {} : { label }),
+      passes: times.length,
+      time: timesOf(times),
+      late,
+      timed,
+      open: open.length,
+      overdue: open.filter((part) => part.overdue).length,
     }
   })
 }
