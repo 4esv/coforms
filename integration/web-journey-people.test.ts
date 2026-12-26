@@ -180,6 +180,7 @@ test('ID-5 WF-5 a manager leaves, and the work goes to the next one', async () =
     // The person who asked reads who decided.
     const own = requestScreen(monica.page, origin)
     await own.stepIs('department_approval', 'completed')
-    expect(await words(own.step('department_approval'))).toContain('William Achterberg')
+    // The name comes with the history, a moment after the state of the step.
+    await own.step('department_approval').getByText('William Achterberg').first().waitFor()
   })
 }, 180_000)
