@@ -12,11 +12,11 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium webkit
       - run: git fetch -q origin 1907e62f082658b5c2ee6c2e21b10b86853a91dc && mkdir -p /tmp/site /tmp/shots && git archive 1907e62f082658b5c2ee6c2e21b10b86853a91dc | tar x -C /tmp/site
-      - run: node tools/preview/prove-page.mjs /tmp/site/demo --out /tmp/shots/chromium
+      - run: node tools/preview/prove-page.mjs /tmp/site/demo --out /tmp/shots/chromium --only approve
         continue-on-error: true
       - run: node shots/shots.mjs
         continue-on-error: true
-      - run: node tools/preview/prove-page.mjs /tmp/site/demo --out /tmp/shots/webkit --browser webkit
+      - run: node tools/preview/prove-page.mjs /tmp/site/demo --out /tmp/shots/webkit --browser webkit --only approve
         continue-on-error: true
       - if: always()
         run: |

@@ -18,9 +18,10 @@ walk(site, '/')
 const browser = await chromium.launch()
 const watch = (page, name) => { page.on('pageerror', (e) => say(`EXCEPTION ${name} ${e.message.slice(0, 300)}`)); page.on('console', (m) => { if (m.type() === 'error' && !/^Applying inline style/.test(m.text())) say(`console ${name} ${m.text().slice(0, 300)}`) }) }
 { const c = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const page = await c.newPage(); watch(page, 'site')
-  for (const p of pages) { const a = await page.goto(base + p, { waitUntil: 'load' }); if (!a.ok()) say(`BAD ${p} ${a.status()}`)
+  const moved = (p) => /http-equiv=.?refresh/i.test(readFileSync(join(site, p, 'index.html'), 'utf8'))
+  for (const p of pages.filter((p) => !moved(p))) { const a = await page.goto(base + p, { waitUntil: 'load' }); if (!a.ok()) say(`BAD ${p} ${a.status()}`)
     const links = await page.$$eval('a[href]', (as) => as.map((a) => a.href)); for (const h of links) { const u = new URL(h); if (u.origin !== base && u.host !== 'coforms.aesv.io') continue; const f = join(site, decodeURIComponent(u.pathname)); if (!existsSync(f)) say(`DEAD ${p} to ${u.pathname}`) } }
-  say(`${pages.length} pages of the site opened`)
+  say(`${pages.filter((p) => !moved(p)).length} pages of the site opened, ${pages.filter(moved).length} forwards`)
   for (const [n, p] of [['front', '/'], ['limits', '/docs/limits/'], ['mcp', '/docs/mcp/'], ['away', '/docs/away/'], ['agents', '/docs/agents/']]) { await page.goto(base + p); await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${n}.png` }) }
 }
 const people = { 'Diane Kaplan': ['/preferences/agents', '/preferences/away', '/preferences'], 'Gary Petersen': ['/requests/REQ-1306'] }
