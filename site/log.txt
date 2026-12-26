@@ -1,0 +1,16 @@
+80 pages of the site opened, 64 forwards
+FAIL Diane Kaplan /preferences/agents locator.click: Timeout 8000ms exceeded.
+Call log:
+  - waiting for getByRole('option', { name: /Diane Kaplan/ }).or(getByRole('menuitem', { name: /Diane Kaplan/ })).first()
+
+FAIL Diane Kaplan /preferences/away locator.click: Timeout 8000ms exceeded.
+Call log:
+  - waiting for getByRole('option', { name: /Diane Kaplan/ }).or(getByRole('menuitem', { name: /Diane Kaplan/ })).first()
+
+FAIL Diane Kaplan /preferences locator.click: Timeout 8000ms exceeded.
+Call log:
+  - waiting for getByRole('option', { name: /Diane Kaplan/ }).or(getByRole('menuitem', { name: /Diane Kaplan/ })).first()
+
+FAIL Gary Petersen /requests/REQ-1306 locator.click: Timeout 8000ms exceeded.
+Call log:
+  - waiting for getByRole('option', { name: /Gary Petersen/ }).or(getByRole('menuitem', { name: /Gary Petersen/ })).first()
