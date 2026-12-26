@@ -325,13 +325,16 @@ await step('slow network', async () => {
   )
 })
 
-/** The path of the purchase of $62,592: the Vice President reviews only what is over $100,000. */
+/**
+ * The path of the purchase of $62,592: the Vice President reviews only what is over $100,000,
+ * and two offices review it side by side.
+ */
 async function saysThePath(main) {
   // The second list of the steps is for the paper.
   const executive = main.locator('[data-step=executive_approval]').first()
   assert.match(await executive.textContent(), /Not needed: only when Total is over \$100,000/)
   const line = main.locator('[data-status-line]')
-  if (/Step/.test(await line.textContent())) assert.match(await line.textContent(), /Step 2 of 5: /)
+  if (/Step/.test(await line.textContent())) assert.match(await line.textContent(), /Step 2 of 6: /)
 }
 
 await step('undo from the history', async () => {
