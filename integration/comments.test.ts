@@ -166,13 +166,15 @@ async function say(who: Visitor, payload: Record<string, unknown>) {
 }
 
 test('VT-8 three people talk on a submission, and only the right ones hear a private word', async () => {
-  // Robert owns the form and reads every trip; some wait for a manager.
+  // Robert owns the form and reads every trip; some wait for a manager. The manager
+  // takes it at the end, so it is one that nobody holds: which ones are held changes
+  // with the day that the demo is seeded.
   const owner = await Visitor.as('Robert Lindqvist')
   const list = await owner.get<{ items: Submission[] }>(
     '/api/v1/instances?flow=travel-authorization&step=manager_approval'
   )
-  const trip = list.body.items.find((item) =>
-    item.assignees.some((person) => person.id !== owner.id)
+  const trip = list.body.items.find(
+    (item) => item.holder === undefined && item.assignees.some((person) => person.id !== owner.id)
   )
   const decider = trip?.assignees.find((person) => person.id !== owner.id)
   if (trip === undefined || decider === undefined) throw new Error('no trip waits for a manager')
