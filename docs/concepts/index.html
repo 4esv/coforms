@@ -43,7 +43,7 @@
 <h2 id="a-form-is-a-flow-with-steps"><a class="anchor" href="#a-form-is-a-flow-with-steps">A form is a flow with steps</a></h2>
 <img src="../../assets/flow-steps.svg" alt="The travel request as three steps in a row: 1 Request, for the requester. 2 Manager approval, for the manager of the requester. 3 Cost review, for the payables team, skipped up to 2,000 dollars. The manager can return it for changes." width="680" height="140"><p>People see a <strong>form</strong>. The API, the CLI and the files call the same thing a <strong>flow</strong>: the questions and the way they go. It is one JSON document with a list of steps, and it has a <strong>slug</strong>, here <code>travel-authorization</code>, that names it in every address and command.</p>
 <p>A <strong>step</strong> has fields, the people it goes to, and the outcomes they can choose from. The first step is the request itself: the requester fills it in. Each later step can show the fields of earlier ones and add its own.</p>
-<p>A step can be skipped by a condition, as the cost review is up to $2,000. It can also have reminders, a due time, and a rule for when somebody else may take it over. <a href="../../docs/group-decisions/">Several people</a> can have to decide on it.</p>
+<p>A step can be skipped by a condition, as the cost review is up to $2,000. It can also have reminders, a due time, and a rule for when somebody else may take it over. <a href="../../docs/group-decisions/">Several people</a> can have to decide on it, also from several offices at the same time.</p>
 <h2 id="a-step-has-targets"><a class="anchor" href="#a-step-has-targets">A step has targets</a></h2>
 <p>A <strong>target</strong> says who a step goes to: a person, a directory group, a team, the requester, the manager of the requester, or the person named in a field of the form.</p>
 <p>Groups and teams are looked up <strong>live</strong>: whoever is in the team when a person opens or claims the task. The other targets are looked up <strong>once</strong>, when the step begins, and the request keeps the answer. If nobody is found, the request has <strong>no assignee</strong>, and an owner of the form gives it to a person.</p>
@@ -121,6 +121,8 @@
 <h2 id="the-log-holds-everything"><a class="anchor" href="#the-log-holds-everything">The log holds everything</a></h2>
 <p>Every change is one <strong>operation</strong>: an ID that the client chose, a type such as <code>step.claimed@1</code>, the person, the time, and the data. The server appends it to one log, in one order. The requests, the inbox, the grants and the reports are all read from that log, and <code>coforms admin rebuild</code> makes them again from it.</p>
 <p>Two things follow. An undo adds an event and deletes nothing, so the timeline shows both. And a client that sends an operation twice, because the first answer got lost, changes nothing the second time.</p>
+<h2 id="an-agent-acts-for-a-person"><a class="anchor" href="#an-agent-acts-for-a-person">An agent acts for a person</a></h2>
+<p>A program can have a key of its own and work for one person. It is no user and has no scopes: it may do what its person may do, less what the key leaves out, and it never decides. The history names both. See <a href="../../docs/agents/">Agents</a>.</p>
 <h2 id="where-to-look"><a class="anchor" href="#where-to-look">Where to look</a></h2>
 <div class="table" tabindex="0"><table>
 <thead>
@@ -170,6 +172,10 @@
 <td>Who holds which role and where.</td>
 </tr>
 <tr>
+<td>Agents (<code>/agents</code>)</td>
+<td>The <a href="../../docs/agents/">agents</a> of everybody, for an administrator. Yours are under <strong>Preferences</strong>.</td>
+</tr>
+<tr>
 <td>Connections (<code>/connections</code>)</td>
 <td>The other systems that forms read from and send to.</td>
 </tr>
@@ -204,6 +210,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -236,7 +243,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -250,7 +258,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#a-form-is-a-flow-with-steps">A form is a flow with steps</a></li><li><a href="#a-step-has-targets">A step has targets</a></li><li><a href="#a-request-moves-through-the-steps">A request moves through the steps</a></li><li><a href="#scopes-say-who-may-do-what">Scopes say who may do what</a></li><li><a href="#a-version-never-changes">A version never changes</a></li><li><a href="#a-dry-run-sends-nothing">A dry run sends nothing</a></li><li><a href="#the-log-holds-everything">The log holds everything</a></li><li><a href="#where-to-look">Where to look</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#a-form-is-a-flow-with-steps">A form is a flow with steps</a></li><li><a href="#a-step-has-targets">A step has targets</a></li><li><a href="#a-request-moves-through-the-steps">A request moves through the steps</a></li><li><a href="#scopes-say-who-may-do-what">Scopes say who may do what</a></li><li><a href="#a-version-never-changes">A version never changes</a></li><li><a href="#a-dry-run-sends-nothing">A dry run sends nothing</a></li><li><a href="#the-log-holds-everything">The log holds everything</a></li><li><a href="#an-agent-acts-for-a-person">An agent acts for a person</a></li><li><a href="#where-to-look">Where to look</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

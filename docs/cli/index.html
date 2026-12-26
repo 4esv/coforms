@@ -115,6 +115,10 @@
 <td>Reports the version and checks the configuration, the session key, the database, the identity provider and email.</td>
 </tr>
 <tr>
+<td><code>coforms mcp [--server &lt;url&gt;]</code></td>
+<td>Gives an AI assistant the tools of a server over standard input and output. <code>COFORMS_AGENT_KEY</code> holds the key of the agent. See <a href="../../docs/mcp/">Use an AI assistant</a>.</td>
+</tr>
+<tr>
 <td><code>coforms version</code></td>
 <td>Prints <code>coforms &lt;version&gt;</code>.</td>
 </tr>
@@ -136,7 +140,7 @@
 </tr>
 <tr>
 <td><code>coforms flow validate &lt;file&gt;</code></td>
-<td>Checks the file and compiles its rules. Names the first error. Warns about a <code>reject</code> that goes on to the next step.</td>
+<td>Checks the file and compiles its rules. Names every error with its place. Warns about a <code>reject</code> that goes on to the next step and about a step whose parts can all be skipped, and notes what is valid and may not do what you meant, such as a key that nothing reads.</td>
 </tr>
 <tr>
 <td><code>coforms flow test [&lt;file&gt; | &lt;folder&gt;] [&lt;case file&gt;]</code></td>
@@ -181,7 +185,7 @@
 </tr>
 <tr>
 <td><code>coforms flow dry-run &lt;slug&gt; --data &lt;file&gt; [--version &lt;v|draft&gt;] [--as &lt;person&gt;] [--advance &lt;P1D|PT4H&gt;]</code></td>
-<td>Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, and the timers that the moved clock fires. <code>--as</code> takes an id, a full name or an address, needs <code>org.impersonate</code>, and is logged. The connector calls of the run stand in the <code>--json</code> output.</td>
+<td>Runs a version or the draft against the data: who each step goes to and through which target, the steps that are skipped and why, the emails, the timers that the moved clock fires, and each answer that a submit would refuse. <code>--as</code> takes an id, a full name or an address, needs <code>org.impersonate</code>, and is logged. The connector calls of the run stand in the <code>--json</code> output.</td>
 </tr>
 <tr>
 <td><code>coforms flow types &lt;slug&gt; [--version &lt;v|draft&gt;] [--out &lt;file&gt;]</code></td>
@@ -324,7 +328,7 @@
 </thead>
 <tbody><tr>
 <td><code>coforms task list [--available | --mine | --started]</code></td>
-<td>The inbox tabs.</td>
+<td>The inbox tabs. A task of somebody for whom you stand in says <code>for</code> and their name.</td>
 </tr>
 <tr>
 <td><code>coforms task show &lt;id&gt;</code></td>
@@ -335,12 +339,12 @@
 <td>Claims it.</td>
 </tr>
 <tr>
-<td><code>coforms task complete &lt;id&gt; --outcome &lt;outcome&gt; [--data &lt;file&gt;] [--set &lt;field&gt;=&lt;value&gt;]... [--comment &lt;text&gt;] [--to &lt;step&gt;]</code></td>
-<td>Completes it with an outcome, which may end the request or lead to another step; <code>--comment</code> says why. <code>--set</code> fills in one field of the form and wins over <code>--data</code>; <code>--set approval=&quot;signed:Ingrid Soto&quot;</code> signs a signature field as you, and <code>--set quotation=@quote.pdf</code> uploads a file. <code>--to</code> names the step a return returns to.</td>
+<td><code>coforms task complete &lt;id&gt; --outcome &lt;outcome&gt; [--data &lt;file&gt;] [--set &lt;field&gt;=&lt;value&gt;]... [--comment &lt;text&gt;] [--to &lt;step&gt; [--part &lt;key&gt;]] [--use-prepared]</code></td>
+<td>Completes it with an outcome, which may end the request or lead to another step; <code>--comment</code> says why. <code>--set</code> fills in one field of the form and wins over <code>--data</code>; <code>--set approval=&quot;signed:Ingrid Soto&quot;</code> signs a signature field as you, and <code>--set quotation=@quote.pdf</code> uploads a file. <code>--to</code> names the step a return returns to, and <code>--part</code> the part that you return it for.</td>
 </tr>
 <tr>
-<td><code>coforms task decide &lt;id&gt; --outcome &lt;outcome&gt; [--comment &lt;text&gt;]</code></td>
-<td>Records your decision on a step that needs several people. Nobody claims it first.</td>
+<td><code>coforms task decide &lt;id&gt; --outcome &lt;outcome&gt; [--part &lt;key&gt;] [--comment &lt;text&gt;] [--use-prepared]</code></td>
+<td>Records your decision on a step that needs several people. Nobody claims it first. <code>--part</code> says for which part of the step; you can leave it out when you belong to one part.</td>
 </tr>
 <tr>
 <td><code>coforms task takeover &lt;id&gt; --reason &lt;text&gt;</code></td>
@@ -351,10 +355,73 @@
 <td>Releases it to the pool.</td>
 </tr>
 <tr>
-<td><code>coforms task reassign &lt;id&gt; --to &lt;principal&gt; --reason &lt;text&gt; [--from &lt;principal&gt;]</code></td>
-<td>Reassigns it as a flow owner. On a step that needs several people, the person joins them, or replaces <code>--from</code>.</td>
+<td><code>coforms task reassign &lt;id&gt; --to &lt;principal&gt; --reason &lt;text&gt; [--from &lt;principal&gt;] [--part &lt;key&gt;]</code></td>
+<td>Reassigns it as a flow owner. On a step that needs several people, the person joins them, or replaces <code>--from</code>. <code>--part</code> names the part of the step that changes.</td>
 </tr>
 </tbody></table></div>
+<h2 id="agents"><a class="anchor" href="#agents">Agents</a></h2>
+<p>An agent acts for you with a key of its own. <a href="../../docs/agents/">Agents</a> says what a key can do and what it never can.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms agent add &quot;&lt;name&gt;&quot; --may &lt;permission[,permission]&gt; --flow &lt;slug&gt; [--flow &lt;slug&gt;]... --days &lt;n&gt;</code></td>
+<td>Makes an agent and prints its key once. The permissions are <code>read</code>, <code>build</code>, <code>fill</code>, <code>submit</code> and <code>prepare</code>. <code>--flow &#39;*&#39;</code> is every form of yours.</td>
+</tr>
+<tr>
+<td><code>coforms agent list [--all]</code></td>
+<td>Your agents: what each may do, on which forms, when it was last used and when it ends. <code>--all</code> lists everybody&#39;s; it needs <code>org.grants</code>.</td>
+</tr>
+<tr>
+<td><code>coforms agent activity &lt;name or id&gt; [--limit &lt;n&gt;]</code></td>
+<td>What one of your agents did, the newest first.</td>
+</tr>
+<tr>
+<td><code>coforms agent end &lt;name or id&gt; [--all]</code></td>
+<td>Ends it. The key stops working at once. <code>--all</code> ends an agent of somebody else.</td>
+</tr>
+<tr>
+<td><code>coforms task prepare &lt;id&gt; --outcome &lt;outcome&gt; [--part &lt;key&gt;] --because &lt;field or sentence&gt;... [--comment &lt;text&gt;] [--set &lt;field&gt;=&lt;value&gt;]...</code></td>
+<td>With the key of an agent: prepares a decision for its person. <code>--because</code> names what it rests on: one word is the key of a field, more is a sentence. <code>--part</code> says for which part of the step, when the person decides for more than one. It changes nothing on the task.</td>
+</tr>
+<tr>
+<td><code>coforms task set-aside &lt;id&gt; [--agent &lt;name&gt;] [--part &lt;key&gt;]</code></td>
+<td>Drops what your agents prepared for you on this task, or on one part of its step.</td>
+</tr>
+</tbody></table></div>
+<p>With <code>COFORMS_AGENT_KEY</code> set, every command runs as the agent, and the sign-in on the machine is not read.</p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> agent add <span class="c-string">&quot;Desk helper&quot;</span> --may read,prepare --flow course-overload --days 30
+COFORMS_AGENT_KEY=&lt;key&gt; coforms task prepare &lt;id&gt; --outcome approve --because overload_credits
+<span class="c-word">coforms</span> task show &lt;id&gt;
+<span class="c-word">coforms</span> task complete &lt;id&gt; --outcome approve --use-prepared</code></pre></div>
+<p><code>task complete</code> and <code>task decide</code> record which prepared decision you had in front of you, and whether you decided as it says. <code>--use-prepared</code> takes its comment and its answers; you still name the outcome, and what you type wins.</p>
+<h2 id="when-you-are-away"><a class="anchor" href="#when-you-are-away">When you are away</a></h2>
+<p><a href="../../docs/away/">When somebody is away</a> explains what a stand-in may do.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coforms away set --from &lt;day&gt; --until &lt;day&gt; --stand-in &lt;person&gt; [--form &lt;slug&gt;]... [--note &lt;text&gt;]</code></td>
+<td>Names a person who acts for you from the first day to the last one, both included. A day is <code>YYYY-MM-DD</code> or <code>today</code>. A person is a full name or an id. Without <code>--form</code> it is for every form.</td>
+</tr>
+<tr>
+<td><code>coforms away show</code></td>
+<td>Your absences, and the people for whom you stand in.</td>
+</tr>
+<tr>
+<td><code>coforms away end [&lt;id&gt;]</code></td>
+<td>Ends the one that runs now, or the one that you name. What the stand-in decided stands.</td>
+</tr>
+</tbody></table></div>
+<p>An administrator adds <code>--person &lt;person&gt; --reason &lt;text&gt;</code> to <code>set</code> and <code>end</code>, and <code>--person &lt;person&gt;</code> to <code>show</code>, to do it for somebody else.</p>
 <h2 id="undo-and-the-log"><a class="anchor" href="#undo-and-the-log">Undo and the log</a></h2>
 <div class="table" tabindex="0"><table>
 <thead>
@@ -411,6 +478,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -443,7 +511,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -457,7 +526,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#service-commands">Service commands</a></li><li><a href="#flow-commands">Flow commands</a></li><li><a href="#sign-in">Sign in</a></li><li><a href="#grants">Grants</a></li><li><a href="#instances">Instances</a></li><li><a href="#tasks">Tasks</a></li><li><a href="#undo-and-the-log">Undo and the log</a></li><li><a href="#exit-codes-and-errors">Exit codes and errors</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#service-commands">Service commands</a></li><li><a href="#flow-commands">Flow commands</a></li><li><a href="#sign-in">Sign in</a></li><li><a href="#grants">Grants</a></li><li><a href="#instances">Instances</a></li><li><a href="#tasks">Tasks</a></li><li><a href="#agents">Agents</a></li><li><a href="#when-you-are-away">When you are away</a></li><li><a href="#undo-and-the-log">Undo and the log</a></li><li><a href="#exit-codes-and-errors">Exit codes and errors</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

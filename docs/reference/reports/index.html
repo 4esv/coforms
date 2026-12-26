@@ -117,7 +117,8 @@
 <div><dt><code>late</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The passes that finished after their due time.</dd></div>
 <div><dt><code>outcomes</code> <span class="type">PerformanceOutcome[]</span> <span class="must">required</span></dt><dd>How often each outcome was chosen, the most frequent first. Each decision of a step that several people decide counts.</dd></div>
 <div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The submissions at the step now.</dd></div>
-<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Those of them that are past their due time now.</dd></div></dl></details></dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Those of them that are past their due time now.</dd></div>
+<div><dt><code>parts</code> <span class="type">PartPerformance[]</span></dt><dd>The parts of the step side by side, in its order; absent on a step without parts.</dd></div></dl></details></dd></div>
 <div><dt><code>people</code> <span class="type">PerformancePerson[]</span> <span class="must">required</span></dt><dd>Everyone with an open task, in the order of their names.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>holds</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The tasks that the person has claimed.</dd></div>
@@ -215,7 +216,8 @@
 <div><dt><code>late</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The passes that finished after the deadline of the step.</dd></div>
 <div><dt><code>timed</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the step has a deadline.</dd></div>
 <div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Open now, whatever the period.</dd></div>
-<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Past the due time of the open step now.</dd></div></dl></details></dd></div>
+<div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Past the due time of the open step now.</dd></div>
+<div><dt><code>parts</code> <span class="type">PartPerformance[]</span></dt><dd>The parts of the step side by side, in its order; absent on a step without parts.</dd></div></dl></details></dd></div>
 <div><dt><code>people</code> <span class="type">ReportPerson[]</span> <span class="must">required</span></dt><dd>Who has work now or decided in the period, by name. It says no speed of anybody.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>principal</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
 <div><dt><code>open</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Open now, whatever the period.</dd></div>
 <div><dt><code>overdue</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Past the due time of the open step now.</dd></div>
@@ -259,6 +261,7 @@
 <ul>
 <li><a href="../../../docs/acting/">Act on work</a></li>
 <li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
 <li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -291,7 +294,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../../docs/api/">Use the API</a></li>
-<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../../docs/reference/">API reference</a></li>
 <li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
 <li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>

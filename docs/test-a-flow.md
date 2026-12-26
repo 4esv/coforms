@@ -78,7 +78,7 @@ A case has a `name`, an `expect`, and any of these:
 |---|---|
 | `starter` | Another requester. |
 | `data` | Values on top of the shared ones. `null` takes one away. |
-| `actions` | Who does what after the submit: `by`, `outcome`, and `data`, `comment` and `to` where the action needs them. The person claims the task first where one person completes it. |
+| `actions` | Who does what after the submit: `by`, `outcome`, and `data`, `comment`, `to` and `part` where the action needs them. `part` is the [part of the step](https://coforms.aesv.io/docs/group-decisions.md#several-offices-at-the-same-time) that a person decides for. The person claims the task first where one person completes it. |
 | `after` | How long the request then waits, such as `P2D` or `PT4H`. Reminders and the escalation go out. |
 
 After a return to the request form, an action without an `outcome` submits it again.
@@ -91,13 +91,15 @@ Only what you name is checked.
 |---|---|
 | `route` | these are all the steps that the data leads through, in this order; an outcome that ends the request or sends it elsewhere does not change it, so check that with `at` and `done` |
 | `skipped` | these are all the steps that a condition skips |
-| `who` | each step you name goes to these people; `[]` says that nobody can take it |
+| `parts` | these are all the parts of the step that apply |
+| `who` | each step you name goes to these people; `[]` says that nobody can take it; `reviews/legal` names one part of a step |
 | `outcomes` | each step you name has these buttons |
 | `fields` | each field you name is in this state on this step: `shown`, `hidden`, `required`, `optional`, `locked`, `skipped`; a section is `section:<key>` and can be `collapsed` |
 | `emails` | these are all the emails of the case, in any order; `to`, `step` and `kind` can each be left out |
 | `at` | the request stands at this step after the actions |
+| `waits` | these are the parts that the open step still waits for |
 | `done` | the request is done, or with `false` it is not |
-| `refused` | the last action is refused, or the submit when there is none: `true`, some words of the reason, or `{ "field": "message" }` |
+| `refused` | the last action is refused, or the submit when there is none: `true`, some words of the reason, or `{ "field": "message" }` for exactly the fields at fault. `true` holds for a wrong reason too, so name the field where you can; `refusal` in the `--json` output is the reason that came |
 
 The kinds of email are `assigned`, `reminder`, `escalation`, `sent back`, `unroutable`, `ended` (an outcome ended the request) and `completed` (the last step is done).
 
@@ -131,7 +133,7 @@ export default defineCases(flow, {
 })
 ```
 
-The whole file is [`examples/travel-request.cases.ts`](https://github.com/4esv/coforms/blob/main/examples/travel-request.cases.ts). [`examples/event-proposal.cases.json`](https://github.com/4esv/coforms/blob/main/examples/event-proposal.cases.json) tests a committee.
+The whole file is [`examples/travel-request.cases.ts`](https://github.com/4esv/coforms/blob/main/examples/travel-request.cases.ts). [`examples/event-proposal.cases.json`](https://github.com/4esv/coforms/blob/main/examples/event-proposal.cases.json) tests a committee, and [`examples/supplier-contract.cases.json`](https://github.com/4esv/coforms/blob/main/examples/supplier-contract.cases.json) tests a step with parts.
 
 ## In a pull request
 

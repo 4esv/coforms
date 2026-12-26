@@ -1,6 +1,6 @@
 # Forms
 
-Read, write, dry-run, publish and compare a form, which the API calls a flow. The full schemas are in the OpenAPI document.
+Read, write, check, dry-run, publish and compare a form, which the API calls a flow. The full schemas are in the OpenAPI document.
 
 ## Read the published flow by slug
 
@@ -67,6 +67,14 @@ Parameters: `slug` (required).
 `POST /api/v1/flows/{slug}/dry-run`
 
 A dry run of any published version or of the draft with the given data: the route with the steps a condition skipped and their conditions, who each active step resolves to and through which target, the assignment emails of the next step as the preview inbox, and, with the simulated clock moved forward, the reminders and the escalation that step fires by then. The run writes no event and sends nothing. It needs `flow.dryrun`, `flow.edit` or `flow.build` on the flow. Running as another person needs `org.impersonate` on `org`, and the log records each such use as `dryrun.ran@1`; nothing else of a dry run is stored.
+
+Parameters: `slug` (required).
+
+## Check a definition without saving it
+
+`POST /api/v1/flows/{slug}/check`
+
+Everything that is wrong with a definition, in one answer: each problem that would refuse a save, by its path; warnings about what is valid and would not do what its author meant, such as a condition that reads an answer which may be empty; the test cases, each beside what the published version does with the same data; and the difference to the published version. It writes nothing. The slug may be one that no flow has yet. It needs `flow.edit` or `flow.build` on the flow.
 
 Parameters: `slug` (required).
 

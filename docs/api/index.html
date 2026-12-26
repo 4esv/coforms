@@ -43,6 +43,10 @@
 <h2 id="authentication"><a class="anchor" href="#authentication">Authentication</a></h2>
 <p>Browsers sign in through <code>GET /api/v1/auth/login</code>, which sends the visitor to the identity provider and back to the same location; the session is a server-side cookie with a CSRF token. Clients and the CLI send a bearer token from the identity provider in the <code>Authorization</code> header. <code>GET /api/v1/session</code> answers the signed-in principal, and <code>GET /api/v1/auth/cli</code> tells a CLI which provider and client to use for its device sign-in.</p>
 <p>Every read and every write is authorized in the engine from the caller&#39;s grants. A refusal answers <code>403</code> with the reason and the scope that would allow it.</p>
+<h3 id="with-the-key-of-an-agent"><a class="anchor" href="#with-the-key-of-an-agent">With the key of an agent</a></h3>
+<p>A program that works for one person uses the key of an <a href="../../docs/agents/">agent</a>: <code>Authorization: Bearer cfa_...</code>. <code>GET /api/v1/session</code> then answers the person, and <code>agent</code> with the name of the agent, what it may do (<code>may</code>), its forms (<code>flows</code>) and its end (<code>expiresAt</code>). Each event that it makes has the person as <code>actor</code> and the agent as <code>via</code>.</p>
+<p>A call that the key does not allow answers <code>403</code> with <code>code: &quot;agent-refused&quot;</code>, the reason, and what the key may do in <code>may</code>. A key that ended, or that nobody made, answers <code>401</code>. A request of a form that the key is not for answers <code>404</code>, as one that does not exist. More changes in a minute than the installation allows answer <code>429</code> with <code>Retry-After</code>.</p>
+<p>A key has no realtime channel. Read again, or follow <code>GET /api/v1/notifications</code>.</p>
 <h2 id="start-and-send-a-request"><a class="anchor" href="#start-and-send-a-request">Start and send a request</a></h2>
 <p>This program sends a travel request on a <a href="../../docs/demo/">demo server</a> and prints <code>waiting manager_approval 240</code>. Node 26 runs it as it is: <code>node submit.ts</code>. A demo with a key wants it in <code>COFORMS_DEMO_KEY</code>.</p>
 <div class="block"><pre tabindex="0"><code><span class="c-word">const</span> server = <span class="c-string">'http://localhost:8080'</span>
@@ -125,15 +129,23 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 </tr>
 <tr>
 <td><code>step.decided@1</code></td>
-<td><code>instanceId</code>, <code>version</code>, <code>outcome</code>, <code>comment</code></td>
+<td><code>instanceId</code>, <code>version</code>, <code>outcome</code>, <code>comment</code>, and <code>part</code> on a step with <a href="../../docs/group-decisions/#several-offices-at-the-same-time">parts</a></td>
 </tr>
 <tr>
 <td><code>step.sent-back@1</code></td>
-<td><code>instanceId</code>, <code>version</code>, <code>to</code>, <code>comment</code></td>
+<td><code>instanceId</code>, <code>version</code>, <code>to</code>, <code>comment</code>, <code>part</code></td>
 </tr>
 <tr>
 <td><code>task.reminded@1</code></td>
 <td><code>instanceId</code>, <code>comment</code></td>
+</tr>
+<tr>
+<td><code>task.prepared@1</code></td>
+<td><code>instanceId</code>, <code>version</code>, <code>outcome</code>, <code>because</code>, <code>comment</code>, <code>values</code>, <code>part</code>; only with the key of an agent</td>
+</tr>
+<tr>
+<td><code>task.prepared-dismissed@1</code></td>
+<td><code>instanceId</code>, <code>prepared</code></td>
 </tr>
 <tr>
 <td><code>file.redacted@1</code></td>
@@ -143,6 +155,21 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 <p><code>step.taken-over@1</code>, <code>task.released@1</code>, <code>task.reassigned@1</code>, <code>event.undone@1</code>, <code>comment.added@1</code> and the others have their payload in <a href="https://github.com/4esv/coforms/tree/main/schemas/events" rel="noopener"><code>schemas/events/</code></a> and in the OpenAPI document. A <a href="../../docs/connectors/">connector</a> and a grant are operations too.</p>
 <p>You choose the <code>id</code> of the operation. If an answer gets lost, send the same operation again: the server answers with the event it already has, and the log does not grow. <code>version</code> is the version of the request you read, so nobody acts on an old view.</p>
 <p>The answer is the event. A refusal has an <code>error</code> with the reason: <code>400</code> when the operation cannot be read, <code>403</code> when a scope is missing, and <code>409</code> when the view is stale or the form is not valid, for example <code>step request: total must be a number (FM-4)</code>.</p>
+<h3 id="prepare-a-decision"><a class="anchor" href="#prepare-a-decision">Prepare a decision</a></h3>
+<p>An agent that may <code>prepare</code> proposes an outcome to its person. It changes no step, holder or version:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;type&quot;</span>: <span class="c-string">&quot;task.prepared@1&quot;</span>,
+  <span class="c-string">&quot;payload&quot;</span>: {
+    <span class="c-string">&quot;instanceId&quot;</span>: <span class="c-string">&quot;REQ-1042&quot;</span>,
+    <span class="c-string">&quot;version&quot;</span>: <span class="c-number">3</span>,
+    <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span>,
+    <span class="c-string">&quot;comment&quot;</span>: <span class="c-string">&quot;Within the limit of the program.&quot;</span>,
+    <span class="c-string">&quot;because&quot;</span>: [{ <span class="c-string">&quot;field&quot;</span>: <span class="c-string">&quot;total&quot;</span> }, { <span class="c-string">&quot;text&quot;</span>: <span class="c-string">&quot;The vendor is active.&quot;</span> }]
+  }
+}</code></pre></div>
+<p>The outcome, the comment and the <code>values</code> must be ones that the person could send now, and the answer says why when they are not. The request then answers <code>prepared</code> to the people who can take the task: who prepared what, the reasons, and <code>outdated</code> with <code>changedFields</code> when an answer changed since. The newest one of each agent counts.</p>
+<p>When the person decides for more than one part of the step, name the <code>part</code>. <code>myParts</code> of the request lists theirs, each with the outcomes that they may choose, and <code>standsFor</code> when the decision is that of a person who is away. The proposal is there for the people of that part, until the part has its decision.</p>
+<p>When the person uses it, their <code>step.completed@1</code>, <code>step.decided@1</code> or <code>step.sent-back@1</code> names it with <code>prepared: { &quot;id&quot;: &quot;...&quot; }</code>. The server adds <code>changed</code>, which says whether the person changed it.</p>
 <p>A body holds at most 1 MiB (<code>413</code>), and a definition at most 200 steps and 2,000 fields. The time of an operation is never ahead of the server: a later one is recorded as now.</p>
 <h3 id="attach-a-file"><a class="anchor" href="#attach-a-file">Attach a file</a></h3>
 <p>Upload the bytes for one field, then put the answer into the field like any other value:</p>
@@ -172,7 +199,7 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 </tr>
 <tr>
 <td><code>GET /api/v1/flows</code></td>
-<td>The flows the caller may see.</td>
+<td>The flows the caller may see. <code>mayStart</code> says whether they may start a request on it.</td>
 </tr>
 <tr>
 <td><code>POST /api/v1/flows</code></td>
@@ -204,7 +231,11 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 </tr>
 <tr>
 <td><code>POST /api/v1/flows/{slug}/dry-run</code></td>
-<td>Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers. <code>as</code> needs <code>org.impersonate</code>.</td>
+<td>Runs a version or the draft against data: the route, the assignees, the preview inbox, the timers, and in <code>refused</code> what a submit of the same data would refuse, by field. <code>as</code> needs <code>org.impersonate</code>.</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/flows/{slug}/check</code></td>
+<td>Checks a <code>definition</code>, and <code>cases</code> when you send some, and saves nothing: every problem and warning with its path, the result of each case, the changes against the published version, and which permission a save would need.</td>
 </tr>
 <tr>
 <td><code>GET /api/v1/flows/{slug}/grants</code></td>
@@ -291,8 +322,20 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 <td>How the caller hears of each kind: in the product, by email, or both.</td>
 </tr>
 <tr>
+<td><code>GET</code>, <code>POST /api/v1/me/absences</code>, <code>PATCH</code>, <code>DELETE /api/v1/me/absences/{id}</code></td>
+<td>When the caller is away and who <a href="../../docs/away/">stands in</a>, and for whom the caller stands in. An administrator has the same for everybody under <code>/api/v1/admin/absences</code>.</td>
+</tr>
+<tr>
 <td><code>GET</code>, <code>POST /api/v1/views</code>, <code>PUT</code>, <code>DELETE /api/v1/views/{id}</code></td>
 <td>Saved views of the request list: a name, filters, columns, an order and the height of the rows, private or shared with a team.</td>
+</tr>
+<tr>
+<td><code>GET</code>, <code>POST /api/v1/me/agents</code>, <code>DELETE /api/v1/me/agents/{id}</code></td>
+<td>The agents of the caller, a new one with its key, and the end of one. <code>GET .../{id}/activity</code> lists what it did. Not for the key of an agent.</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/admin/agents</code>, <code>DELETE /api/v1/admin/agents/{id}</code></td>
+<td>The agents of everybody, for a holder of <code>org.grants</code>.</td>
 </tr>
 <tr>
 <td><code>GET /api/v1/unroutable</code></td>
@@ -319,7 +362,7 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 <td>The roles that the grants amount to, with who holds each one and where.</td>
 </tr>
 <tr>
-<td><code>GET /api/v1/admin/audit?actor=&amp;type=&amp;kind=&amp;target=&amp;q=&amp;from=&amp;to=&amp;before=&amp;limit=</code></td>
+<td><code>GET /api/v1/admin/audit?actor=&amp;agent=&amp;type=&amp;kind=&amp;target=&amp;q=&amp;from=&amp;to=&amp;before=&amp;limit=</code></td>
 <td>The audit log, newest first: who did what, on what, when, and what it was before and after. <code>GET /api/v1/admin/audit.csv</code> exports it with the same filters.</td>
 </tr>
 <tr>
@@ -365,7 +408,7 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 <h2 id="the-document"><a class="anchor" href="#the-document">The document</a></h2>
 <p>The full OpenAPI document is in the repository: <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener"><code>api/openapi.yaml</code></a>. It is the source of the generated client, and every operation above is described there with its parameters, bodies and answers.</p>
 </article>
-<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/cli/"><span>Before</span> Command line</a><a rel="next" href="../../docs/agents/"><span>Next</span> Use it from an agent</a></nav>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/cli/"><span>Before</span> Command line</a><a rel="next" href="../../docs/agents/"><span>Next</span> Agents</a></nav>
 <footer class="foot">
 <p><a href="../../docs/api.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/api.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
 </footer>
@@ -385,6 +428,7 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -417,7 +461,8 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/" aria-current="page">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -431,7 +476,7 @@ console.log(status.state, status.currentStep, held.total)</code></pre></div>
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#authentication">Authentication</a></li><li><a href="#start-and-send-a-request">Start and send a request</a></li><li><a href="#numbers-and-subjects">Numbers and subjects</a></li><li><a href="#writes">Writes</a></li><li class="inner"><a href="#attach-a-file">Attach a file</a></li><li class="inner"><a href="#many-requests-at-once">Many requests at once</a></li><li><a href="#reads">Reads</a></li><li><a href="#realtime">Realtime</a></li><li><a href="#event-types">Event types</a></li><li><a href="#versioning">Versioning</a></li><li><a href="#the-document">The document</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#authentication">Authentication</a></li><li class="inner"><a href="#with-the-key-of-an-agent">With the key of an agent</a></li><li><a href="#start-and-send-a-request">Start and send a request</a></li><li><a href="#numbers-and-subjects">Numbers and subjects</a></li><li><a href="#writes">Writes</a></li><li class="inner"><a href="#prepare-a-decision">Prepare a decision</a></li><li class="inner"><a href="#attach-a-file">Attach a file</a></li><li class="inner"><a href="#many-requests-at-once">Many requests at once</a></li><li><a href="#reads">Reads</a></li><li><a href="#realtime">Realtime</a></li><li><a href="#event-types">Event types</a></li><li><a href="#versioning">Versioning</a></li><li><a href="#the-document">The document</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

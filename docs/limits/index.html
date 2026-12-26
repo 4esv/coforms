@@ -42,15 +42,15 @@
 <p>The last release is 0.1.0. The demo and this guide show the code of today, which is ahead of it. Nobody runs CoForms in production yet.</p>
 <h2 id="in-a-workflow"><a class="anchor" href="#in-a-workflow">In a workflow</a></h2>
 <ul>
-<li><strong>Two steps never run side by side.</strong> <a href="../../docs/group-decisions/">Several people can decide on one step</a>, together or in any number, but the next step starts when that one is done.</li>
-<li><strong>A person cannot name a substitute.</strong> An owner of the form reassigns the work of somebody who is away, one request or many.</li>
+<li><strong>Two branches with steps of their own never run side by side.</strong> <a href="../../docs/group-decisions/#several-offices-at-the-same-time">Several offices can decide on one step at the same time</a>, but the next step starts when that one is done.</li>
+<li><strong>A stand-in covers a person, not a role.</strong> Somebody who is away <a href="../../docs/away/">names a stand-in</a> for some days. The stand-in decides what waits for that person by name, and never signs as them.</li>
 <li><strong>One installation serves one organization.</strong></li>
 </ul>
 <h2 id="what-you-bring"><a class="anchor" href="#what-you-bring">What you bring</a></h2>
 <ul>
 <li><strong>You build the image.</strong> No image and no package is published, so you build both from a copy of the repository.</li>
 <li><strong>Sign-in and email.</strong> A real installation needs <a href="../../docs/deployment/">Keycloak</a>, which can stand in front of Active Directory or Entra ID, and a mail server.</li>
-<li><strong>There is no MCP server.</strong> An agent uses the <a href="../../docs/agents/">API or the command line</a>.</li>
+<li><strong>A key for each assistant.</strong> An <a href="../../docs/mcp/">AI assistant</a> connects with a key that a person makes. An assistant on a web page that asks you to sign in with OAuth cannot connect yet.</li>
 </ul>
 <h2 id="reports-and-certificates"><a class="anchor" href="#reports-and-certificates">Reports and certificates</a></h2>
 <ul>
@@ -80,6 +80,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -112,7 +113,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>

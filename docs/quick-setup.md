@@ -50,7 +50,7 @@ Sign in as one of these people, each in a private window, to see the same work f
 | Diane Kaplan, department chair | Purchases, trips and access requests that wait for her approval |
 | James Caldwell, procurement officer | The procurement queue, with requests that he has taken |
 | Robert Lindqvist, director of finance | Purchases and contracts to sign, and two committees |
-| Priya Natarajan, security analyst | Reviews of access requests, vendors and contracts |
+| Priya Natarajan, security analyst | Reviews of access requests, vendors, contracts and large purchases |
 | Eric Halvorsen, platform administrator | Every form and its builder, the teams and the grants |
 
 The history went through the same engine as your own work, so the timelines, the returns, the takeovers and the late tasks are real records. Its emails are marked `suppressed` and are never sent. Times fall in working hours of the time zone of the command; set `TZ`, for example `TZ=Europe/Oslo make seed`, for another one.

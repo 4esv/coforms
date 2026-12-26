@@ -131,7 +131,7 @@ time-off.flow.ts
 </tr>
 <tr>
 <td><code>actions</code></td>
-<td>Who does what after the submit: <code>by</code>, <code>outcome</code>, and <code>data</code>, <code>comment</code> and <code>to</code> where the action needs them. The person claims the task first where one person completes it.</td>
+<td>Who does what after the submit: <code>by</code>, <code>outcome</code>, and <code>data</code>, <code>comment</code>, <code>to</code> and <code>part</code> where the action needs them. <code>part</code> is the <a href="../../docs/group-decisions/#several-offices-at-the-same-time">part of the step</a> that a person decides for. The person claims the task first where one person completes it.</td>
 </tr>
 <tr>
 <td><code>after</code></td>
@@ -157,8 +157,12 @@ time-off.flow.ts
 <td>these are all the steps that a condition skips</td>
 </tr>
 <tr>
+<td><code>parts</code></td>
+<td>these are all the parts of the step that apply</td>
+</tr>
+<tr>
 <td><code>who</code></td>
-<td>each step you name goes to these people; <code>[]</code> says that nobody can take it</td>
+<td>each step you name goes to these people; <code>[]</code> says that nobody can take it; <code>reviews/legal</code> names one part of a step</td>
 </tr>
 <tr>
 <td><code>outcomes</code></td>
@@ -177,12 +181,16 @@ time-off.flow.ts
 <td>the request stands at this step after the actions</td>
 </tr>
 <tr>
+<td><code>waits</code></td>
+<td>these are the parts that the open step still waits for</td>
+</tr>
+<tr>
 <td><code>done</code></td>
 <td>the request is done, or with <code>false</code> it is not</td>
 </tr>
 <tr>
 <td><code>refused</code></td>
-<td>the last action is refused, or the submit when there is none: <code>true</code>, some words of the reason, or <code>{ &quot;field&quot;: &quot;message&quot; }</code></td>
+<td>the last action is refused, or the submit when there is none: <code>true</code>, some words of the reason, or <code>{ &quot;field&quot;: &quot;message&quot; }</code> for exactly the fields at fault. <code>true</code> holds for a wrong reason too, so name the field where you can; <code>refusal</code> in the <code>--json</code> output is the reason that came</td>
 </tr>
 </tbody></table></div>
 <p>The kinds of email are <code>assigned</code>, <code>reminder</code>, <code>escalation</code>, <code>sent back</code>, <code>unroutable</code>, <code>ended</code> (an outcome ended the request) and <code>completed</code> (the last step is done).</p>
@@ -210,7 +218,7 @@ time-off.flow.ts
     },
   ],
 })</code></pre></div>
-<p>The whole file is <a href="https://github.com/4esv/coforms/blob/main/examples/travel-request.cases.ts" rel="noopener"><code>examples/travel-request.cases.ts</code></a>. <a href="https://github.com/4esv/coforms/blob/main/examples/event-proposal.cases.json" rel="noopener"><code>examples/event-proposal.cases.json</code></a> tests a committee.</p>
+<p>The whole file is <a href="https://github.com/4esv/coforms/blob/main/examples/travel-request.cases.ts" rel="noopener"><code>examples/travel-request.cases.ts</code></a>. <a href="https://github.com/4esv/coforms/blob/main/examples/event-proposal.cases.json" rel="noopener"><code>examples/event-proposal.cases.json</code></a> tests a committee, and <a href="https://github.com/4esv/coforms/blob/main/examples/supplier-contract.cases.json" rel="noopener"><code>examples/supplier-contract.cases.json</code></a> tests a step with parts.</p>
 <h2 id="in-a-pull-request"><a class="anchor" href="#in-a-pull-request">In a pull request</a></h2>
 <p><code>coforms flow test &lt;folder&gt;</code> runs every flow in the folder that has cases beside it. It exits with 0 when every case holds and with 1 when one does not or a file cannot be read. <code>--json</code> gives the result for another tool.</p>
 <p>This is a GitHub Actions job for a repository that keeps its forms in <code>flows/</code>:</p>
@@ -250,6 +258,7 @@ time-off.flow.ts
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -282,7 +291,8 @@ time-off.flow.ts
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>

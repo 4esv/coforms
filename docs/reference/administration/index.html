@@ -144,6 +144,44 @@
 <li><code class="status s4">404</code> Neither the directory nor the log knows the principal. Nothing is changed.</li>
 <li><code class="status s4">409</code> The person is the last administrator. Nothing is changed.</li></ul>
 </section>
+<section class="operation" aria-labelledby="listAgents">
+<h2 id="listAgents">Read the agents of everybody</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>agents</code></p>
+<p>Every agent of the organization, for a holder of <code>org.grants</code> on the organization. What one did is in the audit log (<code>readAudit</code> with <code>agent</code>).</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/agents"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The agents, the newest first.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>enabled</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the installation takes the keys of agents. When it is false, no key works.</dd></div>
+<div><dt><code>longestDays</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many days a key lasts at most.</dd></div>
+<div><dt><code>agents</code> <span class="type">Agent[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The person that it acts for.</dd></div>
+<div><dt><code>may</code> <span class="type">AgentPermission[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms that the key is for, or only <code>*</code> for every form of the person.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;active&quot; | &quot;expired&quot; | &quot;ended&quot;</span> <span class="must">required</span></dt><dd>Whether the key works, and if not, whether its date passed or somebody ended it.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div>
+<div><dt><code>expiresAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the key stops by itself, in milliseconds since the epoch.</dd></div>
+<div><dt><code>lastUsedAt</code> <span class="type">integer</span></dt><dd>When the key was last used, to the minute; absent when it never was.</dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it, or its person was deactivated; absent while nobody did.</dd></div>
+<div><dt><code>endedBy</code> <span class="type">object</span></dt><dd>Who ended it; absent when the directory did.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The principal lacks <code>org.grants</code> on <code>org</code>, or it is an agent.</li></ul>
+</section>
+<section class="operation" aria-labelledby="endAnyAgent">
+<h2 id="endAnyAgent">End an agent of somebody</h2>
+<p class="call"><span class="method m-delete">DELETE</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>agents/<wbr>{agentId}</code></p>
+<p>As <code>endAgent</code>, for a holder of <code>org.grants</code> on the organization. The log names the administrator who ended it.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>agentId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of an agent.</dd></div></dl>
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">204</code> The agent ended.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The principal lacks <code>org.grants</code> on <code>org</code>, it is an agent, or the CSRF token is missing or invalid.</li>
+<li><code class="status s4">404</code> There is no such agent.</li></ul>
+</section>
 <section class="operation" aria-labelledby="listMail">
 <h2 id="listMail">What became of every email</h2>
 <p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>mail</code></p>
@@ -216,7 +254,8 @@
 <div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/access"</code></pre></div>
 <h3>Answers</h3>
 <ul class="answers"><li><code class="status s2">200</code> The rights of the person on the form<details><summary>What it holds</summary><dl class="fields"><div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
-<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
 <div><dt><code>flow</code> <span class="type">object</span> <span class="must">required</span></dt><dd><details><summary>It has</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>title</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
 <div><dt><code>abilities</code> <span class="type">AccessAbility[]</span> <span class="must">required</span></dt><dd>Every right that a form has, whether the person holds it or not.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>scope</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
@@ -242,7 +281,8 @@
 <div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/users/{id}/deactivation"</code></pre></div>
 <h3>Answers</h3>
 <ul class="answers"><li><code class="status s2">200</code> What would happen<details><summary>What it holds</summary><dl class="fields"><div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
-<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
 <div><dt><code>refused</code> <span class="type">string</span></dt><dd>Why the deactivation would be refused; absent when it would not.</dd></div>
 <div><dt><code>tasks</code> <span class="type">DeactivationTask[]</span> <span class="must">required</span></dt><dd>The open tasks that the person holds or decides on, and those that only they could take. The ones with nobody else come first.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>request</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
@@ -254,10 +294,157 @@
 <div><dt><code>title</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>onlyOwner</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Nobody else may build the form or reassign its tasks.</dd></div></dl></details></dd></div>
 <div><dt><code>teams</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>agents</code> <span class="type">AgentRef[]</span> <span class="must">required</span></dt><dd>The agents of the person that would end with them.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
 <div><dt><code>reports</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many people have this person as their manager, so that steps for the manager reach nobody.</dd></div></dl></details></li>
 <li><code class="status s4">401</code> There is no session.</li>
 <li><code class="status s4">403</code> The caller does not hold <code>org.grants</code> on <code>org</code>.</li>
 <li><code class="status s4">404</code> There is no such person.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listAbsences">
+<h2 id="listAbsences">Read when people are away and who stands in</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>absences</code></p>
+<p>The absences of everybody, or of one person, the newest period first. It needs <code>org.grants</code> on the organization.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>person</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The principal id of the person who is away.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/absences"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The absences.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>timeZone</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>longestDays</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>absences</code> <span class="type">Absence[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller does not hold org.grants on the organization.</li></ul>
+</section>
+<section class="operation" aria-labelledby="createAbsence">
+<h2 id="createAbsence">Name a stand-in for another person</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>absences</code></p>
+<p>The same change as <code>createOwnAbsence</code>, made by a holder of <code>org.grants</code> for somebody who cannot make it, with a reason.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span></dt><dd>The id of the operation, so that a retry changes nothing twice. The server makes one when it is absent.</dd></div>
+<div><dt><code>person</code> <span class="type">string</span></dt><dd>Who is away. An administrator names them; for the caller it is absent.</dd></div>
+<div><dt><code>standIn</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code> or <code>today</code>. It is today or later.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span></dt><dd>The slugs of the forms, or <code>*</code> alone, which is the default.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd>Why, which a change for another person needs.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">201</code> The absence.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> A day, a person, a form, the length or the reason is not valid.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.</li>
+<li><code class="status s4">404</code> There is no such person.</li>
+<li><code class="status s4">409</code> Another absence of the person has some of these days for the same form.</li></ul>
+</section>
+<section class="operation" aria-labelledby="changeAbsence">
+<h2 id="changeAbsence">Change an absence that is not over</h2>
+<p class="call"><span class="method m-patch">PATCH</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>absences/<wbr>{absenceId}</code></p>
+<p>What the body leaves out stays. The first day of an absence that runs stays too.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>absenceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span></dt><dd>The id of the operation.</dd></div>
+<div><dt><code>standIn</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>until</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span></dt><dd></dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>An empty text takes the note away.</dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd></dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The absence after the change.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> A day, a person, a form, the length or the reason is not valid.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.</li>
+<li><code class="status s4">404</code> There is no such absence.</li>
+<li><code class="status s4">409</code> The absence is over, or shares days with another one.</li></ul>
+</section>
+<section class="operation" aria-labelledby="endAbsence">
+<h2 id="endAbsence">End an absence now</h2>
+<p class="call"><span class="method m-delete">DELETE</span> <code>/<wbr>api/<wbr>v1/<wbr>admin/<wbr>absences/<wbr>{absenceId}</code></p>
+<p>The stand-in loses the tasks at once, and what they decided stands. An absence that has not begun never runs. The log keeps both.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>absenceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span></dt><dd>The id of the operation.</dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd></dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The absence, which is over.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The reason is missing.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.</li>
+<li><code class="status s4">404</code> There is no such absence.</li>
+<li><code class="status s4">409</code> The absence is over already.</li></ul>
 </section>
 <section class="operation" aria-labelledby="listRoles">
 <h2 id="listRoles">Read the roles, who holds them and where</h2>
@@ -294,18 +481,24 @@
 <div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day, as YYYY-MM-DD in UTC.</dd></div>
 <div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day, as YYYY-MM-DD in UTC.</dd></div>
 <div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before this one.</dd></div>
-<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The entries of one page, 1 to 200.</dd></div></dl>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The entries of one page, 1 to 200.</dd></div>
+<div><dt><code>agent</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only what this agent did.</dd></div></dl>
 
 <div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/audit"</code></pre></div>
 <h3>Answers</h3>
 <ul class="answers"><li><code class="status s2">200</code> One page of the audit log.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">AuditEntry[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>actor</code> <span class="type">object</span></dt><dd>Who did it; absent for a timer or the directory.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The agent that did it for the actor; absent when the actor did it themself.</dd></div>
+<div><dt><code>prepared</code> <span class="type">object</span></dt><dd>On a decision in the history, what an agent had prepared for it.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">object</span></dt><dd>The person that they stood in for.</dd></div>
 <div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The event type.</dd></div>
 <div><dt><code>kind</code> <span class="type">&quot;requests&quot; | &quot;forms&quot; | &quot;people&quot; | &quot;configuration&quot;</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>action</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What it did, in words, for example <code>Granted access</code>.</dd></div>
 <div><dt><code>target</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>step</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>part</code> <span class="type">string</span></dt><dd>The part of the step that it is about; absent on a step without parts.</dd></div>
+<div><dt><code>partLabel</code> <span class="type">string</span></dt><dd>What people read for the part.</dd></div>
 <div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
 <div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
 <div><dt><code>outcome</code> <span class="type">string</span></dt><dd></dd></div>
@@ -331,7 +524,8 @@
 <div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Text to find in the action, the name of who did it and the label of the target.</dd></div>
 <div><dt><code>from</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The first day, as YYYY-MM-DD in UTC.</dd></div>
 <div><dt><code>to</code> <span class="type">string</span> <span class="where">query</span></dt><dd>The last day, as YYYY-MM-DD in UTC.</dd></div>
-<div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before this one.</dd></div></dl>
+<div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before this one.</dd></div>
+<div><dt><code>agent</code> <span class="type">string</span> <span class="where">query</span></dt><dd>Only what this agent did.</dd></div></dl>
 
 <div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/admin/audit.csv"</code></pre></div>
 <h3>Answers</h3>
@@ -359,6 +553,7 @@
 <ul>
 <li><a href="../../../docs/acting/">Act on work</a></li>
 <li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
 <li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -391,7 +586,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../../docs/api/">Use the API</a></li>
-<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../../docs/reference/">API reference</a></li>
 <li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
 <li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
@@ -414,7 +610,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#listTeams">List the teams and their members</a></li><li><a href="#listUsers">List the directory users</a></li><li><a href="#createUser">Create a directory user</a></li><li><a href="#listMailTemplates">List the email templates with their variables and a preview</a></li><li><a href="#listGroups">List the directory groups</a></li><li><a href="#deprovisionUser">Deprovision a directory user</a></li><li><a href="#listMail">What became of every email</a></li><li><a href="#resendMail">Send one email again</a></li><li><a href="#checkAccess">What one person may do on one form, and why</a></li><li><a href="#previewDeactivation">What happens to the work of a person who leaves</a></li><li><a href="#listRoles">Read the roles, who holds them and where</a></li><li><a href="#readAudit">Read the audit log</a></li><li><a href="#exportAudit">Export the audit log as CSV</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#listTeams">List the teams and their members</a></li><li><a href="#listUsers">List the directory users</a></li><li><a href="#createUser">Create a directory user</a></li><li><a href="#listMailTemplates">List the email templates with their variables and a preview</a></li><li><a href="#listGroups">List the directory groups</a></li><li><a href="#deprovisionUser">Deprovision a directory user</a></li><li><a href="#listAgents">Read the agents of everybody</a></li><li><a href="#endAnyAgent">End an agent of somebody</a></li><li><a href="#listMail">What became of every email</a></li><li><a href="#resendMail">Send one email again</a></li><li><a href="#checkAccess">What one person may do on one form, and why</a></li><li><a href="#previewDeactivation">What happens to the work of a person who leaves</a></li><li><a href="#listAbsences">Read when people are away and who stands in</a></li><li><a href="#createAbsence">Name a stand-in for another person</a></li><li><a href="#changeAbsence">Change an absence that is not over</a></li><li><a href="#endAbsence">End an absence now</a></li><li><a href="#listRoles">Read the roles, who holds them and where</a></li><li><a href="#readAudit">Read the audit log</a></li><li><a href="#exportAudit">Export the audit log as CSV</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

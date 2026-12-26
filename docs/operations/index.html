@@ -53,8 +53,8 @@ ok email: smtp://mail.example.com:587</code></pre></div>
 <p>Two procedures. Use the first for a portable archive of what CoForms owns, the second for a full copy of the database.</p>
 <p><strong>CoForms backup.</strong> Writes the log, the seed records, the attached files and the delivery state of the outbox to one JSON file with mode <code>0600</code>:</p>
 <div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> admin backup --out /var/backups/coforms/$(date +%F).json --config /etc/coforms/coforms.toml</code></pre></div>
-<p>The file names the CoForms version that wrote it. It holds at most 256 MB of attached files; with more, the command says so and you use <code>pg_dump</code>. Sessions and sign-in attempts expire and are not included; a restored installation asks people to sign in again.</p>
-<p><strong>pg_dump.</strong> A full copy of the database, including sessions:</p>
+<p>The file names the CoForms version that wrote it. It holds at most 256 MB of attached files; with more, the command says so and you use <code>pg_dump</code>. Sessions and sign-in attempts expire and are not included; a restored installation asks people to sign in again. The keys of <a href="../../docs/agents/">agents</a> are not included either: the agents come back, and each needs a new key.</p>
+<p><strong>pg_dump.</strong> A full copy of the database, including sessions and the hashes of the keys of agents:</p>
 <div class="block"><pre tabindex="0"><code>pg_dump --format=custom --file=/var/backups/coforms/$(date +%F).dump <span class="c-string">&quot;$COFORMS_DATABASE_URL&quot;</span></code></pre></div>
 <p>Use a <code>pg_dump</code> of the same major version as the server. Keycloak keeps the users and their passwords; back it up with its own database or <code>kc.sh export</code>.</p>
 <h2 id="restore"><a class="anchor" href="#restore">Restore</a></h2>
@@ -82,11 +82,11 @@ pg_restore --dbname=postgres://coforms:…@db.example.com:5432/coforms_restored 
 <p>To roll back, stop the services, restore the backup into an empty store with the old version, and start the old version against it.</p>
 <h2 id="rebuild"><a class="anchor" href="#rebuild">Rebuild</a></h2>
 <div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> admin rebuild --config /etc/coforms/coforms.toml</code></pre></div>
-<p>Truncates every projection and folds the log again, in one transaction. It keeps the delivery state of the outbox, so a sent email is never sent twice, and it re-applies every clear of a demo seed, so a cleared demo never comes back. Run it after a restore (the restore command does), or when a projection is suspected to be wrong.</p>
+<p>Truncates every projection and folds the log again, in one transaction. It keeps the delivery state of the outbox, so a sent email is never sent twice, it keeps the keys of agents, and it re-applies every clear of a demo seed, so a cleared demo never comes back. Run it after a restore (the restore command does), or when a projection is suspected to be wrong.</p>
 <h2 id="the-worker"><a class="anchor" href="#the-worker">The worker</a></h2>
-<p><code>coforms worker</code> runs beside the server and does four things on a schedule: makes the <a href="../../docs/connectors/">connector calls</a> of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording <code>queued</code>, <code>sent</code> or <code>failed</code> with the attempt count and the last error on each message; fires the timers that are due, exactly once each; and synchronizes group membership from the identity provider. A flow owner sends a message again from the request (&quot;Send again&quot;), or through <code>POST /api/v1/instances/{id}/mail/{mailId}/resend</code>: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.</p>
+<p><code>coforms worker</code> runs beside the server and does four things on a schedule: makes the <a href="../../docs/connectors/">connector calls</a> of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording <code>queued</code>, <code>sent</code> or <code>failed</code> with the attempt count and the last error on each message; fires the timers that are due, exactly once each, and with them the start and the end of an <a href="../../docs/away/">absence</a>; and synchronizes group membership from the identity provider. A flow owner sends a message again from the request (&quot;Send again&quot;), or through <code>POST /api/v1/instances/{id}/mail/{mailId}/resend</code>: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.</p>
 <h2 id="directory-sync-and-deprovisioning"><a class="anchor" href="#directory-sync-and-deprovisioning">Directory sync and deprovisioning</a></h2>
-<p>The worker synchronizes every known account with the identity provider every <code>COFORMS_DIRECTORY_SYNC_SECONDS</code> (300 by default; <code>0</code> disables the schedule). A sign-in synchronizes the person who signs in, and <code>coforms admin sync</code> runs one pass by hand. A user disabled or deleted in the directory is deprovisioned: every task they hold returns to the pool with the reason on the timeline, and the log records <code>user.deprovisioned@1</code>. An administrator deprovisions a user directly with <code>coforms admin deprovision &lt;user-id&gt;</code> (after <code>coforms login</code>) or <code>POST /api/v1/admin/users/{id}/deprovision</code>, and a re-enabled user is provisioned again on the next sync.</p>
+<p>The worker synchronizes every known account with the identity provider every <code>COFORMS_DIRECTORY_SYNC_SECONDS</code> (300 by default; <code>0</code> disables the schedule). A sign-in synchronizes the person who signs in, and <code>coforms admin sync</code> runs one pass by hand. A user disabled or deleted in the directory is deprovisioned: every task they hold returns to the pool with the reason on the timeline, their <a href="../../docs/agents/">agents</a> end, and the log records <code>user.deprovisioned@1</code>. An administrator deprovisions a user directly with <code>coforms admin deprovision &lt;user-id&gt;</code> (after <code>coforms login</code>) or <code>POST /api/v1/admin/users/{id}/deprovision</code>, and a re-enabled user is provisioned again on the next sync.</p>
 <h2 id="demo-seed"><a class="anchor" href="#demo-seed">Demo seed</a></h2>
 <p><code>coforms seed demo --profile organization</code> loads an idempotent demo organization with a history, and <code>coforms seed clear --yes</code> removes only its records. The messages of the history have the delivery status <code>suppressed</code>: the worker never sends them, and a rebuild and a backup keep the status. See <a href="../../docs/quick-setup/">Set it up locally</a>.</p>
 <h2 id="logs"><a class="anchor" href="#logs">Logs</a></h2>
@@ -112,6 +112,7 @@ pg_restore --dbname=postgres://coforms:…@db.example.com:5432/coforms_restored 
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -144,7 +145,8 @@ pg_restore --dbname=postgres://coforms:…@db.example.com:5432/coforms_restored 
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>

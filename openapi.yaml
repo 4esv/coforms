@@ -9,7 +9,10 @@ info:
     configuration change is an operation whose type is
     `config.<kind>.changed@1` (I14), not a separate endpoint. A request
     authenticates with the browser session cookie or with a bearer token, and
-    both map to one principal and one session (ADR 0012). A request number,
+    both map to one principal and one session (ADR 0012). An agent sends its
+    key, `cfa_...`, as the bearer token (AG-1, ADR 0035): the server then
+    answers as its person, less what the key does not allow, and refuses the
+    rest with the code `agent-refused`. A request number,
     such as `REQ-1042`, stands wherever a path, a query or a payload names an
     `instanceId` (ADR 0026); an answer always carries the id.
 servers:
@@ -87,7 +90,10 @@ paths:
         start, a raw completion,
         a raw send back, a raw close or undo, any other configuration event or
         any other operation is refused. The appended event keeps the client's
-        ID and time.
+        ID and time. An agent prepares a decision (`PreparedIntent`,
+        `task.prepared@1`) and never makes one (AG-3, AG-4); the person that it
+        is for can set it aside (`PreparedDismissal`,
+        `task.prepared-dismissed@1`).
       parameters:
         - $ref: '#/components/parameters/CsrfToken'
       requestBody:
@@ -2391,6 +2397,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/flows/{slug}/check:
+    post:
+      operationId: checkFlow
+      summary: Check a definition without saving it
+      description: >-
+        Everything that is wrong with a definition, in one answer (DF-1, AG-6):
+        each problem that would refuse a save, by its path; warnings about what
+        is valid and would not do what its author meant, such as a condition
+        that reads an answer which may be empty; the test cases (DX-6), each
+        beside what the published version does with the same data; and the
+        difference to the published version (DF-6). It writes nothing. The slug
+        may be one that no flow has yet. It needs `flow.edit` or `flow.build`
+        on the flow.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: The flow slug (ID-1).
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowCheckRequest'
+      responses:
+        '200':
+          description: What the check found; also for a definition with problems.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowCheck'
+        '400':
+          description: The body has no definition, or more than 100 cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: >-
+            The principal may not change the flow, or the CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/flows/{slug}/publish:
     post:
       operationId: publishFlow
@@ -2743,6 +2802,453 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '403':
           description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/agents:
+    get:
+      operationId: listMyAgents
+      summary: Read the agents of the caller
+      description: >-
+        Every agent that the caller made a key for, the newest first, with the
+        ones that ended (AG-5). An agent does not read this list.
+      responses:
+        '200':
+          description: The agents of the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentList'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller is an agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createAgent
+      summary: Make a key for an agent
+      description: >-
+        The agent acts for the caller, and only within what the key allows and
+        the caller may do at that moment (AG-1). The answer holds the key once;
+        the server keeps a hash of it. Making a key is an attributed
+        `config.agent.changed@1` on the log (I14), without the key and its hash.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgent'
+      responses:
+        '201':
+          description: The agent, with its key for the only time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedAgent'
+        '400':
+          description: The name, a permission, a form or the end date is not one that an agent can have.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller is an agent, or the CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: >-
+            The caller has an agent with this name (`name-taken`), or agents are off here (`agents-off`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/agents/{agentId}:
+    delete:
+      operationId: endAgent
+      summary: End an agent of the caller
+      description: >-
+        Its key stops at once, and what it did stays on the log (AG-5, I4). An
+        agent that ended already stays as it is.
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          description: The id of an agent (AG-1).
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: The agent ended.
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller is an agent, or the CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The caller has no such agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/agents/{agentId}/activity:
+    get:
+      operationId: readAgentActivity
+      summary: Read what an agent of the caller did
+      description: >-
+        What the agent did, newest first, in the words of the audit log (AG-5).
+        Each entry says only what the caller may read of its request now (I8).
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          description: The id of an agent (AG-1).
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          description: The `nextBefore` of the page before.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: One page of what the agent did.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '400':
+          description: A parameter is not one that this read takes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller is an agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The caller has no such agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/agents:
+    get:
+      operationId: listAgents
+      summary: Read the agents of everybody
+      description: >-
+        Every agent of the organization (AG-5), for a holder of `org.grants` on
+        the organization. What one did is in the audit log (`readAudit` with
+        `agent`).
+      responses:
+        '200':
+          description: The agents, the newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentList'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: >-
+            The principal lacks `org.grants` on `org`, or it is an agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/agents/{agentId}:
+    delete:
+      operationId: endAnyAgent
+      summary: End an agent of somebody
+      description: >-
+        As `endAgent`, for a holder of `org.grants` on the organization. The log
+        names the administrator who ended it (I14).
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          description: The id of an agent (AG-1).
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: The agent ended.
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: >-
+            The principal lacks `org.grants` on `org`, it is an agent, or the CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/absences:
+    get:
+      operationId: listOwnAbsences
+      summary: Read when the caller is away and who stands in
+      description: >-
+        The absences of the caller (AS-8, S21), the newest period first, and
+        the ones that run now or later in which the caller stands in for
+        somebody. A day is a day in the time zone of the installation. An agent
+        reads the ones that are about a form of its key, and changes none.
+      responses:
+        '200':
+          description: The absences of the caller, and those in which they stand in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnAbsences'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createOwnAbsence
+      summary: Name a stand-in for a period
+      description: >-
+        An attributed `config.absence.changed@1` on the log (I14). While the
+        period runs, the stand-in has the open and the new tasks that wait for
+        the caller by name, with the answers that the caller may give there and
+        with nothing else of theirs (AS-8, ADR 0038). They act in their own
+        name, and each event names both people.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAbsence'
+      responses:
+        '201':
+          description: The absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Another absence of the person has some of these days for the same form.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/absences/people:
+    get:
+      operationId: searchStandIns
+      summary: Find a person who could stand in
+      description: >-
+        A person who may not read the directory still names a colleague (AS-8).
+        It answers at most ten names, for two letters or more, of the people who
+        have signed in here, and never the caller.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          description: The words of a name, or a principal id as it is.
+      responses:
+        '200':
+          description: The people, the best match first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PersonRef'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/me/absences/{absenceId}:
+    patch:
+      operationId: changeOwnAbsence
+      summary: Change an absence that is not over
+      description: >-
+        What the body leaves out stays. The first day of an absence that runs
+        stays too.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceChange'
+      responses:
+        '200':
+          description: The absence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over, or shares days with another one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      operationId: endOwnAbsence
+      summary: End an absence now
+      description: >-
+        The stand-in loses the tasks at once, and what they decided stands. An
+        absence that has not begun never runs. The log keeps both.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceEnd'
+      responses:
+        '200':
+          description: The absence, which is over.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: The reason is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over already.
           content:
             application/json:
               schema:
@@ -3633,6 +4139,203 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/absences:
+    get:
+      operationId: listAbsences
+      summary: Read when people are away and who stands in
+      description: >-
+        The absences of everybody, or of one person (AS-8, S21), the newest
+        period first. It needs `org.grants` on the organization.
+      parameters:
+        - name: person
+          in: query
+          required: false
+          schema:
+            type: string
+          description: The principal id of the person who is away.
+      responses:
+        '200':
+          description: The absences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AbsenceList'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createAbsence
+      summary: Name a stand-in for another person
+      description: >-
+        The same change as `createOwnAbsence`, made by a holder of `org.grants`
+        for somebody who cannot make it, with a reason (I14).
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAbsence'
+      responses:
+        '201':
+          description: The absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Another absence of the person has some of these days for the same form.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/absences/{absenceId}:
+    patch:
+      operationId: changeAbsence
+      summary: Change an absence that is not over
+      description: >-
+        What the body leaves out stays. The first day of an absence that runs
+        stays too.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceChange'
+      responses:
+        '200':
+          description: The absence after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: A day, a person, a form, the length or the reason is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over, or shares days with another one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      operationId: endAbsence
+      summary: End an absence now
+      description: >-
+        The stand-in loses the tasks at once, and what they decided stands. An
+        absence that has not begun never runs. The log keeps both.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: absenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceEnd'
+      responses:
+        '200':
+          description: The absence, which is over.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '400':
+          description: The reason is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: There is no session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: The CSRF token is missing or invalid, or the caller does not hold org.grants on the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: There is no such absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The absence is over already.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       operationId: listRoles
@@ -3740,6 +4443,13 @@ paths:
             minimum: 1
             maximum: 200
             default: 50
+        - name: agent
+          in: query
+          required: false
+          description: >-
+            Only what this agent did (AG-5).
+          schema:
+            type: string
       responses:
         '200':
           description: One page of the audit log.
@@ -3829,6 +4539,13 @@ paths:
             The `nextBefore` of the page before this one.
           schema:
             type: integer
+        - name: agent
+          in: query
+          required: false
+          description: >-
+            Only what this agent did (AG-5).
+          schema:
+            type: string
       responses:
         '200':
           description: The CSV file.
@@ -3875,7 +4592,8 @@ components:
       description: >-
         A Keycloak access token (ADR 0005). The CLI presents it, and the server
         maps it to the same principal and the same session row as the browser
-        cookie (ADR 0012).
+        cookie (ADR 0012). The key of an agent, `cfa_<id>_<secret>`, goes in the
+        same header (ADR 0035). It opens no session and needs no CSRF token.
     cookieAuth:
       type: apiKey
       in: cookie
@@ -3955,12 +4673,18 @@ components:
             - config.grant.changed@1
             - config.team.changed@1
             - config.connector.changed@1
+            - config.absence.changed@1
         at:
           type: number
           description: >-
             Milliseconds since the epoch, from the injected clock (I6).
         actor:
           $ref: '#/components/schemas/ActorId'
+        via:
+          type: string
+          description: >-
+            The id of the agent that makes the change for the actor (AG-2). The
+            server takes it from the key and ignores what a client sends.
         payload:
           type: object
           description: The change payload.
@@ -4404,6 +5128,12 @@ components:
                 On a group step, the decider that `to` replaces (AS-7). They
                 must not have decided. Absent, `to` joins the deciders.
               $ref: '#/components/schemas/ActorId'
+            part:
+              type: string
+              description: >-
+                On a step with parts, the part that `to` joins (WF-6). It may
+                stay out when only one part can be meant: the one that waits for
+                `from`, or the only one that still waits.
             reason:
               type: string
               description: Why the owner reassigns the task (WF-5).
@@ -4418,7 +5148,8 @@ components:
         closes the step when the outcome does not approve or the policy is
         met. A send back stays a `SendBackIntent`. Any view of the current
         round is current; a view from before it answers 409, as does a second
-        decision by the same person. An actor who is not a decider or lacks
+        decision by the same person. On a step with parts a person has one
+        decision in each part that they belong to (WF-6). An actor who is not a decider or lacks
         the outcome's scope answers 403.
       required: [id, type, at, actor, payload]
       properties:
@@ -4448,9 +5179,17 @@ components:
             outcome:
               type: string
               description: The outcome the decider chose (AC-4, WF-2).
+            part:
+              type: string
+              description: >-
+                On a step with parts, the part that the actor decides for (WF-6,
+                ADR 0037). It may stay out when they belong to one part only;
+                otherwise the server answers 409 and names the parts.
             comment:
               type: string
               description: What the decider wants to say with it.
+            prepared:
+              $ref: '#/components/schemas/PreparedUse'
     CommentAudience:
       type: string
       enum: [everyone, deciders]
@@ -4569,6 +5308,9 @@ components:
           description: When it was written, in milliseconds since the epoch.
         actor:
           $ref: '#/components/schemas/ActorId'
+        agent:
+          $ref: '#/components/schemas/AgentRef'
+          description: The agent that did it for the actor (AG-2); absent when the actor did it themself.
         text:
           type: string
           description: The text, with its newest correction.
@@ -4664,6 +5406,13 @@ components:
       properties:
         actor:
           $ref: '#/components/schemas/ActorId'
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person whose decision it is, when the actor stood in for them (AS-8).
+        part:
+          type: string
+          description: The part that the person decided for (WF-6); absent on a step without parts.
         outcome:
           type: string
         comment:
@@ -4743,6 +5492,8 @@ components:
                 refuses an outcome that needs one without it: the step
                 requires it, or the outcome leads to an earlier step, which
                 the server records as a `step.sent-back@1`.
+            prepared:
+              $ref: '#/components/schemas/PreparedUse'
     SendBackIntent:
       type: object
       description: >-
@@ -4791,12 +5542,20 @@ components:
               description: >-
                 The note that the target step's people read (WF-3). The
                 engine refuses a blank comment.
+            part:
+              type: string
+              description: >-
+                On a step with parts, the part that the actor decides for (WF-6,
+                ADR 0037). It may stay out when they belong to one part only;
+                otherwise the server answers 409 and names the parts.
             version:
               type: integer
               minimum: 0
               description: >-
                 The instance version that the client read (I5). The engine
                 refuses a send back from a stale view and appends nothing.
+            prepared:
+              $ref: '#/components/schemas/PreparedUse'
     WithdrawIntent:
       type: object
       description: >-
@@ -5020,6 +5779,9 @@ components:
             offline. Absent for an event that the server made itself.
         actor:
           $ref: '#/components/schemas/ActorId'
+        via:
+          type: string
+          description: The id of the agent that made the change for the actor (AG-2); absent when the actor made it.
         payload:
           type: object
           description: The change payload.
@@ -5270,9 +6032,19 @@ components:
             more than five minutes after `at`: a change made offline (I14).
         actor:
           $ref: '#/components/schemas/ActorId'
+        agent:
+          $ref: '#/components/schemas/AgentRef'
+          description: The agent that did it for the actor (AG-2); absent when the actor did it themself.
+        prepared:
+          $ref: '#/components/schemas/PreparedBy'
         type:
           type: string
           description: The versioned event type (MVP.md 9.1).
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person that the actor stood in for (AS-8, ADR 0038): the decision is
+            the actor's and the event names both.
         flow:
           type: string
           description: >-
@@ -5283,6 +6055,12 @@ components:
           description: >-
             The step key that the payload carries, when it carries one (VT-5,
             VT-6). A send back names the step it reopens.
+        part:
+          type: string
+          description: The part of the step that it is about (WF-6); absent on a step without parts.
+        partLabel:
+          type: string
+          description: What people read for the part (WF-6).
         stepLabel:
           type: string
           description: What the form calls the step (ADR 0032).
@@ -5490,6 +6268,10 @@ components:
           type: string
         by:
           $ref: '#/components/schemas/ActorId'
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person that they stood in for (AS-8).
         at:
           type: integer
           description: Milliseconds since the epoch.
@@ -5731,7 +6513,8 @@ components:
           description: >-
             The display names of the principals the view names (VT-3, ID-4),
             keyed by principal id, so the page says "held by Ana" and not an
-            id. The server fills it from its directory cache; a name never
+            id: the people of the steps, the people that the answers name,
+            and whoever acts in the history that the reader may read. The server fills it from its directory cache; a name never
             identifies anyone, the id does.
           additionalProperties:
             type: string
@@ -5749,6 +6532,15 @@ components:
             step is a group step and they are one of the people it waits for.
             The page offers `allowedOutcomes` to them with no claim first; the
             engine still authorizes the write (A9, I8).
+        myParts:
+          type: array
+          description: >-
+            The parts of the open step that wait for the actor's decision
+            (WF-6), their own or in the place of a person who is away (AS-8), in
+            the order of the step. With two of them a decision names its part.
+            Absent when there is none.
+          items:
+            $ref: '#/components/schemas/OwnPart'
         canReassign:
           type: boolean
           description: >-
@@ -5757,6 +6549,19 @@ components:
             task is open. The engine still authorizes the write (A9, I8).
         undoable:
           $ref: '#/components/schemas/UndoableAction'
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person who is away and in whose place the reader may act on the open
+            step now (AS-8). `allowedOutcomes` are then the outcomes of that person.
+            Absent when the reader acts for themselves, or not at all.
+        away:
+          type: object
+          description: >-
+            The people whom the open step waits for and who are away, by id, with
+            who stands in (AS-8). Absent when nobody is.
+          additionalProperties:
+            $ref: '#/components/schemas/AwayNote'
         takeoverAvailableAt:
           type: integer
           description: >-
@@ -5764,6 +6569,14 @@ components:
             AS-3): the claim time from the log plus the step's idle period. It
             is absent for `always` and `never`, and while no holder has a
             claim.
+        prepared:
+          type: array
+          description: >-
+            What agents prepared for the open step (AG-4), the newest first.
+            Only the people who can take the task read it; it is absent for
+            anybody else and when there is none.
+          items:
+            $ref: '#/components/schemas/PreparedDecision'
         rebound:
           type: object
           description: >-
@@ -5949,6 +6762,83 @@ components:
             closed.
           items:
             $ref: '#/components/schemas/ActorId'
+        parts:
+          type: array
+          description: >-
+            The parts of the step, in its order (WF-6, ADR 0037). Absent on a
+            step without parts. `required` then counts the parts that apply, and
+            `dueAt` is the earliest due time of a part that still waits.
+          items:
+            $ref: '#/components/schemas/TrackerPart'
+    OwnPart:
+      type: object
+      description: One part of a step that waits for a decision of the reader (WF-6).
+      required: [key, allowedOutcomes]
+      properties:
+        key:
+          type: string
+        allowedOutcomes:
+          type: array
+          description: What the reader may choose for this part (AC-4).
+          items:
+            type: string
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            Whose decision it is, when the reader stands in for somebody (AS-8).
+    TrackerPart:
+      type: object
+      description: >-
+        One part of a step (WF-6, S20): where it stands, who may still decide on
+        it, and when it is due. The decisions are in `decisions` of the step, and
+        each one names its part.
+      required: [key, state]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+          description: What a person reads for the part (ADR 0032); absent when the form gives none.
+        state:
+          type: string
+          enum: [not-reached, waiting, approved, decided, closed, skipped]
+          description: >-
+            `not-reached` until the instance enters the step. `decided` chose the
+            outcome that closed the step without approving, `closed` had not
+            approved when another part did that, and `skipped` does not apply.
+        condition:
+          description: The condition that leaves the part out (S20).
+        notNeeded:
+          type: boolean
+          enum: [true]
+          description: >-
+            The answers of now leave this coming part out; a later answer can
+            bring it back. Only for a caller who may read them (I8).
+        required:
+          type: integer
+          description: How many approvals the part needs (AS-7).
+        approvals:
+          type: integer
+          description: How many it has.
+        pending:
+          type: array
+          description: Who may still decide on the part. Empty once it has approved.
+          items:
+            $ref: '#/components/schemas/ActorId'
+        unroutable:
+          type: boolean
+          enum: [true]
+          description: Too few people can decide on the part (I10). The others can go on.
+        decidedAt:
+          type: integer
+          description: The time of its last decision.
+        dueAt:
+          type: integer
+          description: The due time of the part (SE-4), from the entry of the step.
+        reminderSentAt:
+          type: integer
+        escalatedAt:
+          type: integer
     SignatureStrokes:
       type: array
       description: >-
@@ -6131,7 +7021,13 @@ components:
           description: >-
             A stable machine-readable code for the reason, for example
             `slug-exists`, `version-stale`, `invalid-definition`,
-            `rule-failed`, `rate-limited` or `demo-connectors`.
+            `rule-failed`, `rate-limited`, `demo-connectors`, `agent-refused`
+            or `agents-off`.
+        may:
+          type: array
+          description: With the code `agent-refused`, what the key allows (AG-1).
+          items:
+            $ref: '#/components/schemas/AgentPermission'
         errors:
           type: array
           description: >-
@@ -6273,7 +7169,8 @@ components:
           type: string
           description: >-
             The token that a state-changing request carries, so a page from
-            another origin cannot act as the principal (ADR 0012).
+            another origin cannot act as the principal (ADR 0012). It is empty
+            for the key of an agent, which needs none.
         organization:
           type: string
           description: The name of the organization, from the configuration; empty when it has none.
@@ -6289,6 +7186,16 @@ components:
         unread:
           type: integer
           description: How many notifications the person has not read (VT-11).
+        standsInFor:
+          type: array
+          description: The absences that run now and in which the person stands in for somebody (AS-8).
+          items:
+            $ref: '#/components/schemas/Absence'
+        away:
+          type: array
+          description: The absences of the person that run now (AS-8).
+          items:
+            $ref: '#/components/schemas/Absence'
         features:
           $ref: '#/components/schemas/Features'
         limits:
@@ -6296,6 +7203,8 @@ components:
         version:
           type: string
           description: The version of the server (DE-2).
+        agent:
+          $ref: '#/components/schemas/SessionAgent'
         demo:
           type: boolean
           description: >-
@@ -6617,6 +7526,9 @@ components:
           description: >-
             The newest published version, absent before the first publication
             (DF-2).
+        mayStart:
+          type: boolean
+          description: Whether the caller may start a request on it now, as the search says it (AC-1).
         updatedAt:
           type: number
           description: >-
@@ -6698,6 +7610,145 @@ components:
           description: The value before the change, when one place changed.
         after:
           description: The value after the change, when one place changed.
+    FlowCheckRequest:
+      type: object
+      required: [definition]
+      properties:
+        definition:
+          type: object
+          description: A definition document (`schemas/flow/v2.json`), right or wrong.
+          additionalProperties: true
+        cases:
+          type: object
+          description: Its test cases, as a case file holds them (`schemas/cases/v1.json`), at most 100.
+          additionalProperties: true
+    FlowCheck:
+      type: object
+      required: [slug, valid, problems, warnings, changes, needs, effect]
+      properties:
+        slug:
+          type: string
+        valid:
+          type: boolean
+          description: Whether a save would take the definition. A valid one can still have warnings.
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowProblem'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowWarning'
+        cases:
+          type: array
+          description: The result of each test case, in the order of the file; absent without cases or with a problem.
+          items:
+            $ref: '#/components/schemas/CheckedCase'
+        draftHash:
+          type: string
+          description: >-
+            The content hash that the draft would have, as `readDraft` answers
+            it, so a client knows that a definition is saved already.
+        publishedVersion:
+          type: integer
+          description: The version that the changes are measured from; absent when nothing is published.
+        changes:
+          type: array
+          description: The difference from the published version, or from nothing (DF-6).
+          items:
+            $ref: '#/components/schemas/DefinitionChange'
+        needs:
+          type: string
+          description: The scope that a publication of the changes needs (DF-5).
+          enum: [flow.edit, flow.build]
+        effect:
+          type: array
+          description: What the change does to the people who use the form, in sentences.
+          items:
+            type: string
+    FlowProblem:
+      type: object
+      description: One reason that a save would refuse the definition.
+      required: [path, message]
+      properties:
+        path:
+          type: string
+          description: >-
+            Where it is, with steps, sections and fields by key, for example
+            `/steps/request/fields/total/control`; by position where a key is
+            missing or stands twice. Empty for the document as a whole.
+        message:
+          type: string
+    FlowWarning:
+      type: object
+      description: Something that is valid and may not do what its author meant.
+      required: [code, path, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - unknown-key
+            - duplicate-key
+            - empty-form
+            - no-targets
+            - target-field
+            - unknown-team
+            - no-options
+            - never-filled-in
+            - condition-operator
+            - condition-field
+            - condition-may-be-empty
+            - reject-goes-on
+            - parts-may-all-skip
+            - requester-may-approve
+        path:
+          type: string
+        message:
+          type: string
+    CheckedCase:
+      type: object
+      description: One test case of a definition (DX-6).
+      required: [name, ok, mismatches]
+      properties:
+        name:
+          type: string
+        ok:
+          type: boolean
+        mismatches:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseMismatch'
+        refusal:
+          type: string
+          description: Why the submit or an action was refused, also where the case expects it.
+        route:
+          type: array
+          description: The steps that the data leads through; absent when a condition gives no answer.
+          items:
+            type: string
+        publishedRoute:
+          type: array
+          description: The steps on the published version, only where they differ.
+          items:
+            type: string
+        holdsOnPublished:
+          type: boolean
+          description: Whether the case holds on the published version; absent when there is none.
+    CaseMismatch:
+      type: object
+      description: One expectation that did not hold.
+      required: [what, expected, got, why]
+      properties:
+        what:
+          type: string
+        expected:
+          type: string
+        got:
+          type: string
+        why:
+          type: array
+          items:
+            type: string
     DryRunRequest:
       type: object
       description: >-
@@ -6726,6 +7777,9 @@ components:
       properties:
         step:
           type: string
+        part:
+          type: string
+          description: The part of the step that the timer belongs to (WF-6).
         kind:
           type: string
           enum: [reminder, escalation]
@@ -6780,6 +7834,8 @@ components:
           description: The value after the change, when one place changed.
         actor:
           $ref: '#/components/schemas/ActorId'
+        agent:
+          $ref: '#/components/schemas/AgentRef'
         at:
           type: integer
           description: When the push that made the change was recorded, in milliseconds since the epoch.
@@ -6848,6 +7904,58 @@ components:
             ADR 0018). `send_back` is absent, because the person names its step.
           items:
             $ref: '#/components/schemas/DryRunOutcome'
+        names:
+          type: object
+          description: The display names of the people that the run names, by id (ID-4). For display only.
+          additionalProperties:
+            type: string
+        away:
+          type: array
+          description: >-
+            The people whom the active steps wait for by name and who are away at
+            the simulated time, with who stands in (AS-8). Absent when nobody is.
+          items:
+            $ref: '#/components/schemas/DryRunAway'
+        refused:
+          $ref: '#/components/schemas/DryRunRefusal'
+    DryRunRefusal:
+      type: object
+      description: >-
+        Why a submit of the data would be refused (FM-4, I7). The run still
+        routes the data, as if it were accepted. Absent when the request form
+        takes the data.
+      required: [error, errors]
+      properties:
+        error:
+          type: string
+          description: The reason, as the submit would give it.
+        errors:
+          type: array
+          description: Every answer at fault, by field path; empty when `error` alone says it.
+          items:
+            $ref: '#/components/schemas/FieldError'
+    DryRunAway:
+      type: object
+      description: One person who is away at the simulated time (AS-8).
+      required: [step, person, standIn, until, acts]
+      properties:
+        step:
+          type: string
+        part:
+          type: string
+          description: The part of the step that waits for the person (WF-6).
+        person:
+          $ref: '#/components/schemas/ActorId'
+        standIn:
+          $ref: '#/components/schemas/ActorId'
+        until:
+          type: integer
+          description: The first instant after the period.
+        acts:
+          type: boolean
+          description: >-
+            Whether the stand-in may act on this request. They may not when they
+            started it or have a decision of their own in the group step.
     DryRunOutcome:
       type: object
       description: >-
@@ -6909,6 +8017,34 @@ components:
             $ref: '#/components/schemas/ActorId'
         unroutable:
           type: boolean
+        parts:
+          type: array
+          description: >-
+            Each part of the step (WF-6); absent on a step without parts.
+            `required` of the step then counts the parts that apply.
+          items:
+            $ref: '#/components/schemas/DryRunPart'
+    DryRunPart:
+      type: object
+      description: >-
+        One part of a step in a dry run (S20): who would decide on it, or the
+        condition that leaves it out.
+      required: [key, completion, required, deciders, unroutable]
+      properties:
+        key:
+          type: string
+        completion:
+          $ref: '#/components/schemas/Completion'
+        required:
+          type: integer
+        deciders:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActorId'
+        unroutable:
+          type: boolean
+        condition:
+          description: The condition that was true, so the part does not apply (FM-5).
     DryRunRoute:
       type: object
       description: >-
@@ -6942,6 +8078,9 @@ components:
       properties:
         step:
           type: string
+        part:
+          type: string
+          description: The part of the step that the target belongs to (WF-6).
         target:
           type: object
           additionalProperties: true
@@ -7144,6 +8283,11 @@ components:
           enum: [draft, unopened, opened, completed, skipped, sent-back]
         holder:
           $ref: '#/components/schemas/ActorId'
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person who is away and whose task it is, when the reader stands in
+            for them (AS-8).
         dueAt:
           type: number
           description: >-
@@ -7163,6 +8307,11 @@ components:
         approvals:
           type: integer
           description: How many approvals a group step has (AS-7); absent on any other step.
+        parts:
+          type: array
+          description: The parts of the step that wait for the reader's decision (WF-6).
+          items:
+            type: string
         comments:
           type: integer
           description: >-
@@ -7197,6 +8346,160 @@ components:
         displayName:
           type: string
           description: The name in the directory, or the id when the directory knows no name.
+        away:
+          $ref: '#/components/schemas/AwayNote'
+          description: >-
+            Set while the person is away and somebody stands in for them on this
+            form (AS-8).
+    AwayNote:
+      type: object
+      description: Until when somebody is away, and who stands in for them (AS-8, ADR 0038).
+      required: [until, standIn]
+      properties:
+        until:
+          type: string
+          description: The last day of the period, as `2026-07-14`, in the time zone of the installation.
+        standIn:
+          $ref: '#/components/schemas/PersonRef'
+    Absence:
+      type: object
+      description: >-
+        A period in which somebody is away and another person stands in for them
+        (AS-8, S21, ADR 0038). The two people and the administrators read it.
+      required: [id, person, standIn, from, until, startsAt, endsAt, flows, setBy, state]
+      properties:
+        id:
+          type: string
+        person:
+          $ref: '#/components/schemas/PersonRef'
+        standIn:
+          $ref: '#/components/schemas/PersonRef'
+        from:
+          type: string
+          description: The first day, as `2026-07-01`, in the time zone of the installation.
+        until:
+          type: string
+          description: The last day that belongs to the period.
+        startsAt:
+          type: integer
+          description: When it begins, in milliseconds since the epoch.
+        endsAt:
+          type: integer
+          description: The first instant after it.
+        flows:
+          type: array
+          description: The slugs of the forms, or `*` alone for every form.
+          items:
+            type: string
+        note:
+          type: string
+          description: What the person wants the stand-in to know.
+        setBy:
+          $ref: '#/components/schemas/PersonRef'
+          description: Who made it, the person or an administrator (I14).
+        state:
+          type: string
+          enum: [planned, running, over]
+        endedAt:
+          type: integer
+          description: When somebody ended it before its last day; absent otherwise.
+        standInGone:
+          type: boolean
+          enum: [true]
+          description: The directory does not hold the stand-in any more, so nobody stands in (ID-5).
+    OwnAbsences:
+      type: object
+      required: [timeZone, longestDays, absences, standsInFor]
+      properties:
+        timeZone:
+          type: string
+          description: The time zone in which a day begins and ends.
+        longestDays:
+          type: integer
+          description: How many days one absence may have.
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Absence'
+        standsInFor:
+          type: array
+          description: The absences of other people in which the caller stands in now or later.
+          items:
+            $ref: '#/components/schemas/Absence'
+    AbsenceList:
+      type: object
+      required: [timeZone, longestDays, absences]
+      properties:
+        timeZone:
+          type: string
+        longestDays:
+          type: integer
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Absence'
+    NewAbsence:
+      type: object
+      required: [standIn, from, until]
+      properties:
+        id:
+          type: string
+          description: The id of the operation, so that a retry changes nothing twice (I1). The server makes one when it is absent.
+        person:
+          $ref: '#/components/schemas/ActorId'
+          description: Who is away. An administrator names them; for the caller it is absent.
+        standIn:
+          $ref: '#/components/schemas/ActorId'
+        from:
+          type: string
+          description: The first day, as `2026-07-01` or `today`. It is today or later.
+        until:
+          type: string
+          description: The last day.
+        flows:
+          type: array
+          description: The slugs of the forms, or `*` alone, which is the default.
+          items:
+            type: string
+        note:
+          type: string
+          maxLength: 500
+        reason:
+          type: string
+          maxLength: 500
+          description: Why, which a change for another person needs (I14).
+    AbsenceChange:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the operation (I1).
+        standIn:
+          $ref: '#/components/schemas/ActorId'
+        from:
+          type: string
+        until:
+          type: string
+        flows:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+          maxLength: 500
+          description: An empty text takes the note away.
+        reason:
+          type: string
+          maxLength: 500
+    AbsenceEnd:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the operation (I1).
+        reason:
+          type: string
+          maxLength: 500
     SubmissionStep:
       type: object
       description: One step of a submission's route, with its tracker state (VT-2).
@@ -7214,6 +8517,31 @@ components:
           type: boolean
           enum: [true]
           description: The answers of now leave this coming step out, as in `TrackerStep`.
+    SubmissionPart:
+      type: object
+      description: One part of the open step as a list shows it (WF-6), so that it says who the request waits for.
+      required: [key, state, unroutable, overdue, assignees, assigneeCount]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        state:
+          type: string
+          enum: [not-reached, waiting, approved, decided, closed, skipped]
+        unroutable:
+          type: boolean
+        dueAt:
+          type: integer
+        overdue:
+          type: boolean
+        assignees:
+          type: array
+          description: Who may still decide on the part, at most eight.
+          items:
+            $ref: '#/components/schemas/PersonRef'
+        assigneeCount:
+          type: integer
     Submission:
       type: object
       description: Where one submission stands (VT-7).
@@ -7290,9 +8618,19 @@ components:
         assigneeCount:
           type: integer
           description: How many people may act on the open step.
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person who is away and in whose place the reader may act on the open
+            step (AS-8); absent for a task of their own.
         unroutable:
           type: boolean
           description: Whether the open step resolved to nobody (I10, AS-5).
+        parts:
+          type: array
+          description: The parts of the open step, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/SubmissionPart'
         submittedAt:
           type: integer
           description: When the starter first submitted it.
@@ -7544,6 +8882,38 @@ components:
         overdue:
           type: integer
           description: Those of them that are past their due time now.
+        parts:
+          type: array
+          description: The parts of the step side by side, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/PartPerformance'
+    PartPerformance:
+      type: object
+      description: >-
+        One part of a step over the period (WF-6, VT-9). `time` runs from the
+        entry of the step until the part had decided, so that the slowest part
+        shows. A part that had not decided when another one closed the step has
+        no pass.
+      required: [key, passes, time, late, timed, open, overdue]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        passes:
+          type: integer
+        time:
+          $ref: '#/components/schemas/PerformanceTimes'
+        late:
+          type: integer
+        timed:
+          type: boolean
+          description: Whether the part has a deadline.
+        open:
+          type: integer
+          description: The requests that wait for the part now.
+        overdue:
+          type: integer
     PerformanceFinding:
       type: object
       description: >-
@@ -7743,6 +9113,7 @@ components:
         - overdue
         - closed
         - unroutable
+        - stand-in
       description: >-
         What a notification says (VT-11). `assigned`: a step waits for you.
         `reassigned`: a task was given to you or taken over from you.
@@ -7752,6 +9123,8 @@ components:
         still waits for you. `overdue`: a step passed its deadline. `closed`: a
         request that you had was withdrawn, cancelled or undone. `unroutable`: a
         request on your form reached nobody (I10).
+        `stand-in`: an absence began or ended, or a stand-in left (AS-8); only an
+        email tells of it.
     Notification:
       type: object
       required: [id, seq, at, kind, read, request]
@@ -7776,6 +9149,28 @@ components:
         actor:
           $ref: '#/components/schemas/PersonRef'
           description: Who caused it; absent for a timer.
+        agent:
+          $ref: '#/components/schemas/AgentRef'
+          description: The agent that did it for the actor (AG-2); absent when the actor did it themself.
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person whose task it is, when the reader stands in for them (AS-8).
+        parts:
+          type: array
+          description: >-
+            The parts of the step that it is about (WF-6): the one that decided,
+            or the ones that wait for the person.
+          items:
+            type: string
+        partLabel:
+          type: string
+          description: What people read for these parts, such as `Legal and Finance`.
+        partApproved:
+          type: boolean
+          description: >-
+            Whether this decision was the last one that the part needed, so that
+            the part itself has approved.
         stepLabel:
           type: string
           description: What the form calls the step (ADR 0032).
@@ -7847,7 +9242,7 @@ components:
             $ref: '#/components/schemas/NotificationPreference'
     NotificationPreference:
       type: object
-      required: [kind, inApp, email, emailAvailable, required]
+      required: [kind, inApp, email, emailAvailable, inAppAvailable, required]
       properties:
         kind:
           $ref: '#/components/schemas/NotificationKind'
@@ -7858,6 +9253,9 @@ components:
         emailAvailable:
           type: boolean
           description: Whether the product sends an email of this kind at all.
+        inAppAvailable:
+          type: boolean
+          description: Whether the product shows a notification of this kind, and does not only send an email.
         required:
           type: boolean
           description: Whether this kind always shows in the product (I10).
@@ -7879,6 +9277,265 @@ components:
           type: boolean
         email:
           type: boolean
+    AgentPermission:
+      type: string
+      description: >-
+        What a key allows (AG-1). `read` is in every key. `build` creates a form
+        and changes, checks and tests its draft. `fill` starts a request, edits
+        the draft, uploads to it and comments on it. `submit` submits a draft
+        that holds no signature. `prepare` prepares a decision and comments for
+        the people who decide. No permission lets an agent decide (AG-3).
+      enum: [read, build, fill, submit, prepare]
+    AgentRef:
+      type: object
+      description: The agent through which a person did something (AG-2).
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Agent:
+      type: object
+      description: >-
+        A program that acts for one person with a key of its own (AG-1, ADR
+        0035). It is never a principal of a grant.
+      required: [id, name, person, may, flows, state, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        person:
+          $ref: '#/components/schemas/PersonRef'
+          description: The person that it acts for.
+        may:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPermission'
+        flows:
+          type: array
+          description: The slugs of the forms that the key is for, or only `*` for every form of the person.
+          items:
+            type: string
+        state:
+          type: string
+          description: Whether the key works, and if not, whether its date passed or somebody ended it.
+          enum: [active, expired, ended]
+        createdAt:
+          type: integer
+          description: Milliseconds since the epoch.
+        expiresAt:
+          type: integer
+          description: When the key stops by itself, in milliseconds since the epoch.
+        lastUsedAt:
+          type: integer
+          description: When the key was last used, to the minute; absent when it never was.
+        endedAt:
+          type: integer
+          description: When somebody ended it, or its person was deactivated; absent while nobody did.
+        endedBy:
+          $ref: '#/components/schemas/PersonRef'
+          description: Who ended it; absent when the directory did.
+    AgentList:
+      type: object
+      required: [enabled, longestDays, agents]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the installation takes the keys of agents. When it is false, no key works.
+        longestDays:
+          type: integer
+          description: How many days a key lasts at most.
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+    CreateAgent:
+      type: object
+      required: [name, may, flows, expiresAt]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: What people read beside the name of the person. The caller has no other active agent with it.
+        may:
+          type: array
+          description: What the agent may do; `read` is always added.
+          items:
+            $ref: '#/components/schemas/AgentPermission'
+        flows:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: The slugs of forms, or only `*` for every form that the person has now or later.
+          items:
+            type: string
+        expiresAt:
+          type: integer
+          description: When the key stops, in milliseconds since the epoch.
+    CreatedAgent:
+      type: object
+      required: [agent, key]
+      properties:
+        agent:
+          $ref: '#/components/schemas/Agent'
+        key:
+          type: string
+          description: The key. No later answer holds it.
+    SessionAgent:
+      type: object
+      description: The key that a request came in with (AG-1).
+      required: [id, name, may, flows, expiresAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        may:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPermission'
+        flows:
+          type: array
+          items:
+            type: string
+        expiresAt:
+          type: integer
+          description: Milliseconds since the epoch.
+    PreparedReason:
+      type: object
+      description: >-
+        One reason of a prepared decision: an answer of the request, by the key
+        of its field, or a sentence. It has exactly one of the two.
+      properties:
+        field:
+          type: string
+        text:
+          type: string
+          maxLength: 500
+    PreparedIntent:
+      type: object
+      description: >-
+        The payload of a `task.prepared@1` intent (AG-4): what an agent proposes
+        to its person for the open step. It needs `prepare`, and the person must
+        be able to take the task and to choose the outcome now. It changes no
+        version, no holder and no due time. The newest one of an agent on a step,
+        or on a part of it, takes the place of the one before. The engine adds the step, the person and a hash
+        of each answer that the person sees.
+      required: [instanceId, version, outcome, because]
+      properties:
+        instanceId:
+          type: string
+        version:
+          type: integer
+          minimum: 0
+          description: The instance version that the agent read (I5). A stale one is refused.
+        part:
+          type: string
+          description: >-
+            The part of the step that the person would decide for (WF-6). It is
+            needed when they have more than one.
+        outcome:
+          type: string
+        comment:
+          type: string
+          maxLength: 4000
+          description: The words that the person could decide with.
+        values:
+          type: object
+          description: Answers for the fields that the step lets the person edit. Never a signature.
+          additionalProperties: true
+        because:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/PreparedReason'
+    PreparedDismissal:
+      type: object
+      description: >-
+        The payload of a `task.prepared-dismissed@1` intent: the person sets a
+        prepared decision aside, and nobody reads it any more.
+      required: [instanceId, prepared]
+      properties:
+        instanceId:
+          type: string
+        prepared:
+          type: string
+          description: The id of the prepared decision.
+    PreparedUse:
+      type: object
+      description: >-
+        On a completion, a decision or a send back of a person: the prepared
+        decision that they had in front of them (AG-4). The client names the
+        `id`. On the event, the engine adds `changed`.
+      required: [id]
+      properties:
+        id:
+          type: string
+        changed:
+          type: boolean
+          description: Whether the outcome, the comment or an answer is another one than the agent proposed.
+    PreparedDecision:
+      type: object
+      description: >-
+        What an agent prepared for the open step (AG-4). It is no decision: it
+        changes nothing until a person decides.
+      required: [id, agent, forPerson, outcome, because, at, outdated]
+      properties:
+        id:
+          type: string
+        agent:
+          $ref: '#/components/schemas/AgentRef'
+        forPerson:
+          $ref: '#/components/schemas/ActorId'
+          description: The person that the agent acts for. Only they can use it or set it aside.
+        standsFor:
+          $ref: '#/components/schemas/ActorId'
+          description: >-
+            The person who is away and in whose place `forPerson` would decide
+            (AS-8). Such a proposal is there while they stand in, and for them alone.
+        part:
+          type: string
+          description: >-
+            The part of the step that it is for (WF-6). It is there for the people
+            of that part until the part has its decision.
+        outcome:
+          type: string
+        comment:
+          type: string
+        values:
+          type: object
+          additionalProperties: true
+        because:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreparedReason'
+        at:
+          type: integer
+          description: Milliseconds since the epoch.
+        outdated:
+          type: boolean
+          description: Whether an answer changed after it was prepared.
+        changedFields:
+          type: array
+          description: The keys of the answers that changed since, when it is outdated.
+          items:
+            type: string
+    PreparedBy:
+      type: object
+      description: On a decision in the history, what an agent had prepared for it (AG-4).
+      required: [id, changed]
+      properties:
+        id:
+          type: string
+        agent:
+          $ref: '#/components/schemas/AgentRef'
+        changed:
+          type: boolean
+          description: Whether the person decided something else than what was prepared.
     ViewDraft:
       type: object
       required: [name, query]
@@ -7981,6 +9638,9 @@ components:
             nobody holds is claimed in the same write. `remind` emails and
             notifies the people that the step waits for; the requester and a
             holder of `task.reassign` may, once in four hours for each step.
+            A step with parts takes the approval for the one part that waits for
+            the caller. When two do, that request answers `409`, and the caller
+            decides on it itself (WF-6).
         to:
           $ref: '#/components/schemas/ActorId'
           description: Who gets the task; `reassign` needs it.
@@ -8120,7 +9780,7 @@ components:
     Features:
       type: object
       description: The parts of the product that this installation uses.
-      required: [mail, connectors, demo]
+      required: [mail, connectors, demo, agents]
       properties:
         mail:
           type: boolean
@@ -8130,6 +9790,9 @@ components:
           description: Whether a connector is configured (SE-6).
         demo:
           type: boolean
+        agents:
+          type: boolean
+          description: Whether people can make keys for agents (AG-1).
     Limits:
       type: object
       description: What a file field takes here (ADR 0031).
@@ -8259,9 +9922,19 @@ components:
         assigneeCount:
           type: integer
           description: How many people may act on the open step.
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person who is away and in whose place the reader may act on the open
+            step (AS-8); absent for a task of their own.
         unroutable:
           type: boolean
           description: Whether the open step resolved to nobody (I10, AS-5).
+        parts:
+          type: array
+          description: The parts of the open step, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/SubmissionPart'
         submittedAt:
           type: integer
           description: When the starter first submitted it.
@@ -8315,6 +9988,13 @@ components:
         canClaim:
           type: boolean
           description: Whether a claim comes first, and the caller may make it (AS-2).
+        myParts:
+          type: array
+          description: >-
+            The parts that wait for the caller's decision (WF-6). A decision
+            names its part when there are two. Absent on a step without parts.
+          items:
+            type: string
         needsAnswers:
           type: boolean
           description: >-
@@ -8510,6 +10190,11 @@ components:
         overdue:
           type: integer
           description: Past the due time of the open step now.
+        parts:
+          type: array
+          description: The parts of the step side by side, in its order (WF-6); absent on a step without parts.
+          items:
+            $ref: '#/components/schemas/PartPerformance'
     ReportPerson:
       type: object
       required: [principal, open, overdue, mayTake, decided]
@@ -8699,7 +10384,7 @@ components:
             $ref: '#/components/schemas/AccessSource'
     DeactivationPreview:
       type: object
-      required: [person, tasks, drafts, forms, teams, reports]
+      required: [person, tasks, drafts, forms, teams, reports, agents]
       properties:
         person:
           $ref: '#/components/schemas/PersonRef'
@@ -8725,6 +10410,11 @@ components:
           type: array
           items:
             type: string
+        agents:
+          type: array
+          description: The agents of the person that would end with them (AG-5).
+          items:
+            $ref: '#/components/schemas/AgentRef'
         reports:
           type: integer
           description: How many people have this person as their manager, so that steps for the manager reach nobody.
@@ -8849,6 +10539,15 @@ components:
         actor:
           $ref: '#/components/schemas/PersonRef'
           description: Who did it; absent for a timer or the directory.
+        agent:
+          $ref: '#/components/schemas/AgentRef'
+          description: The agent that did it for the actor (AG-2); absent when the actor did it themself.
+        prepared:
+          $ref: '#/components/schemas/PreparedBy'
+        standsFor:
+          $ref: '#/components/schemas/PersonRef'
+          description: >-
+            The person that they stood in for (AS-8).
         type:
           type: string
           description: The event type.
@@ -8861,6 +10560,12 @@ components:
           $ref: '#/components/schemas/AuditTarget'
         step:
           type: string
+        part:
+          type: string
+          description: The part of the step that it is about (WF-6); absent on a step without parts.
+        partLabel:
+          type: string
+          description: What people read for the part (WF-6).
         stepLabel:
           type: string
           description: What the form calls the step (ADR 0032).
@@ -8902,7 +10607,7 @@ components:
       properties:
         type:
           type: string
-          enum: [request, form, team, person, connector, view, organization]
+          enum: [request, form, team, person, agent, connector, view, organization]
         id:
           type: string
         label:

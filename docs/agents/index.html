@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Use it from an agent · CoForms</title>
-<meta name="description" content="Let an AI agent work with CoForms through the API or the command line: an account of its own, the rights it needs and no more, a dry run before it sends…">
+<title>Agents · CoForms</title>
+<meta name="description" content="Let a program read, fill in and prepare CoForms requests for you, with a key of its own. What a key can do, what it never can, and what the record holds.">
 <link rel="canonical" href="https://coforms.aesv.io/docs/agents/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1f56b5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="CoForms">
-<meta property="og:title" content="Use it from an agent">
-<meta property="og:description" content="Let an AI agent work with CoForms through the API or the command line: an account of its own, the rights it needs and no more, a dry run before it sends…">
+<meta property="og:title" content="Agents">
+<meta property="og:description" content="Let a program read, fill in and prepare CoForms requests for you, with a key of its own. What a key can do, what it never can, and what the record holds.">
 <meta property="og:url" content="https://coforms.aesv.io/docs/agents/">
 <meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../../assets/docs.css">
 <link rel="alternate" type="text/markdown" href="../../docs/agents.md">
 <link rel="sitemap" type="application/xml" href="../../sitemap.xml">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Use it from an agent","description":"Let an AI agent work with CoForms through the API or the command line: an account of its own, the rights it needs and no more, a dry run before it sends…","url":"https://coforms.aesv.io/docs/agents/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Use it from an agent","item":"https://coforms.aesv.io/docs/agents/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Agents","description":"Let a program read, fill in and prepare CoForms requests for you, with a key of its own. What a key can do, what it never can, and what the record holds.","url":"https://coforms.aesv.io/docs/agents/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Agents","item":"https://coforms.aesv.io/docs/agents/"}]}]}</script>
 <script type="module" src="../../assets/docs.js"></script>
 </head>
 <body data-root="../../">
@@ -38,69 +38,138 @@
 <div class="page">
 <main id="content" class="content">
 <article>
-<h1 id="use-it-from-an-agent">Use it from an agent</h1>
-<p>An agent uses CoForms the way a program does: through the <a href="../../docs/api/">HTTP API</a> or the <a href="../../docs/cli/"><code>coforms</code> command</a>, signed in as an account. Every right it has comes from a grant, and every action it takes stands in the log under its name. CoForms has no MCP server.</p>
-<h2 id="what-to-give-it"><a class="anchor" href="#what-to-give-it">What to give it</a></h2>
-<div class="table" tabindex="0"><table>
+<h1 id="agents">Agents</h1>
+<p>An agent is a program that works for one person: an assistant that reads your inbox, a script that starts a request each month, a tool that changes a form. It has a key of its own, so it never needs your password or your session. It can do less than you, and never more. It prepares, and you decide.</p>
+<p>Every history names both of you: &quot;Diane Kaplan, through Desk helper&quot;.</p>
+<h2 id="make-a-key"><a class="anchor" href="#make-a-key">Make a key</a></h2>
+<ol>
+<li>Open <strong>Preferences</strong>, <strong>Agents</strong> and press <strong>Add agent</strong>.</li>
+<li>Give it a name. The name stands beside yours in every history, so choose one that others understand.</li>
+<li>Choose what it may do, the forms, and the day it ends.</li>
+<li>Copy the key. It is shown once, and the server keeps no copy.</li>
+</ol>
+<p>Give the key to the program as you would give it a password. Whoever has the key is the agent. If you lose it or somebody else saw it, end the agent and make another one.</p>
+<p>From a terminal, <code>coforms agent add</code> does the same, and the program sets the key as <code>COFORMS_AGENT_KEY</code>. An AI assistant connects as <a href="../../docs/mcp/">Use an AI assistant</a> says. See the <a href="../../docs/cli/#agents">CLI</a> and the <a href="../../docs/api/#with-the-key-of-an-agent">API</a>.</p>
+<h2 id="what-a-key-can-allow"><a class="anchor" href="#what-a-key-can-allow">What a key can allow</a></h2>
+<p>Read is in every key. Choose the others one by one.</p>
+<div class="table stack" tabindex="0"><table>
 <thead>
 <tr>
-<th>It should</th>
-<th>Grant on the form</th>
+<th>Permission</th>
+<th>The agent may</th>
+<th>It may not</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>find requests, say where they stand, and comment on them</td>
-<td><code>instance.read</code></td>
+<td data-name="Permission">Read (<code>read</code>)</td>
+<td data-name="The agent may">read the requests, forms, lists, reports, files, comments and notifications that you can read, and search in them</td>
+<td data-name="It may not">read your preferences, your saved views, the audit log or a page for administrators</td>
 </tr>
 <tr>
-<td>ask where a request would go, without sending one</td>
-<td><code>flow.dryrun</code></td>
+<td data-name="Permission">Prepare decisions (<code>prepare</code>)</td>
+<td data-name="The agent may">propose an outcome for a request that waits on you, and write a comment to the people who decide</td>
+<td data-name="It may not">propose an outcome that you could not choose now</td>
 </tr>
 <tr>
-<td>start and submit requests of its own</td>
-<td><code>instance.start</code></td>
+<td data-name="Permission">Fill in forms (<code>fill</code>)</td>
+<td data-name="The agent may">start a draft for you, write its answers, upload its files, and comment on your own requests</td>
+<td data-name="It may not">submit it</td>
 </tr>
 <tr>
-<td>read the form</td>
-<td><code>flow.read</code></td>
+<td data-name="Permission">Submit requests (<code>submit</code>)</td>
+<td data-name="The agent may">submit a draft in your name</td>
+<td data-name="It may not">submit a form that asks for a signature</td>
+</tr>
+<tr>
+<td data-name="Permission">Build forms (<code>build</code>)</td>
+<td data-name="The agent may">create a form and change its draft, and run it dry</td>
+<td data-name="It may not">publish it, or change who has access to it</td>
 </tr>
 </tbody></table></div>
-<p>Leave out <code>step.outcome:&lt;name&gt;</code> and the agent cannot decide. The scope alone is not enough either: only the people that a step names can act on it, or somebody that an owner of the form gives it to. So an agent that has no task cannot approve, whatever it is told to do.</p>
-<p>An agent that starts a request is its requester. The steps that go to the manager of the requester need the account to have a manager in the directory. Without one, the request has <a href="../../docs/routing/#no-assignee">no assignee</a> and an owner of the form gives it to somebody.</p>
-<h2 id="set-it-up"><a class="anchor" href="#set-it-up">Set it up</a></h2>
-<p>Make an account for the agent under <strong>People</strong>, and copy its id from there. Then sign in as an administrator and give it its rights on one form:</p>
+<p>Three limits hold for all of them:</p>
+<ul>
+<li><strong>Your rights, now.</strong> The server reads your rights at each call. When you lose one, the agent loses it in the same moment. A group of your directory is the exception: a change there counts for you and your agents after the next synchronization (<code>COFORMS_DIRECTORY_SYNC_SECONDS</code>, 300 by default). With the schedule off, it counts when you sign in the next time.</li>
+<li><strong>The forms of the key.</strong> For an agent of one form, a request of another form does not exist: not in a list, a count, a search or an error. The names of the teams and who is in them are not part of a form, and every key reads them.</li>
+<li><strong>The end date.</strong> A key ends at its date. The longest is 365 days, and an installation can set less.</li>
+</ul>
+<h2 id="what-no-key-can-do"><a class="anchor" href="#what-no-key-can-do">What no key can do</a></h2>
+<p>These need a person, whatever the key says:</p>
+<ul>
+<li>approve, reject or choose any other outcome, or return a request</li>
+<li>sign</li>
+<li>claim, release, reassign, take over or remind</li>
+<li>withdraw or cancel a request, or undo anything</li>
+<li>publish a form, or change access, a team or a connection</li>
+<li>remove the content of a file, or correct a comment</li>
+<li>act on many requests at once</li>
+<li>make or end an agent</li>
+<li>say that you are away, or who <a href="../../docs/away/">stands in</a> for you</li>
+</ul>
+<p>The server refuses such a call and says so: &quot;a person has to do this; the key of Desk helper may read and prepare&quot;. What nobody has classified yet is refused too.</p>
+<h2 id="a-program-with-an-account-of-its-own"><a class="anchor" href="#a-program-with-an-account-of-its-own">A program with an account of its own</a></h2>
+<p>A program that works for nobody in particular, such as a nightly import, can have an account instead of a key. An administrator makes the account under <strong>People</strong> and grants it rights on one form:</p>
 <div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> grant add 4b571b5b-dafe-46de-9141-8e9721d4dff0 \
   flow.read,flow.dryrun,instance.read,instance.start flow:travel-authorization</code></pre></div>
-<p>Where the agent runs, sign in once as that account. The command keeps the credential and renews it:</p>
-<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> login --server https://forms.example.org \
-  --username travel-assistant@example.org --password <span class="c-string">&quot;$PASSWORD&quot;</span></code></pre></div>
-<p>Do not give an agent the sign-in of a person. The log could then not say who acted.</p>
-<h2 id="find-what-is-late"><a class="anchor" href="#find-what-is-late">Find what is late</a></h2>
-<p>The commands on forms, requests and tasks take <code>--json</code> and answer with one object:</p>
-<div class="block"><pre tabindex="0"><code>$ coforms instance list --flow travel-authorization --state overdue --json
-{&quot;ok&quot;:true,&quot;instances&quot;:[{&quot;id&quot;:&quot;1ad7b7f3-…&quot;,&quot;number&quot;:&quot;REQ-1276&quot;,&quot;state&quot;:&quot;waiting&quot;,&quot;currentStep&quot;:&quot;manager_approval&quot;, …}]}</code></pre></div>
-<p>A row says who has the request (<code>assignees</code>), since when (<code>stepSince</code>) and when it was due (<code>dueAt</code>). Times are milliseconds since 1970.</p>
-<h2 id="ask-before-it-sends"><a class="anchor" href="#ask-before-it-sends">Ask before it sends</a></h2>
-<p>A dry run answers who a request would go to and what it would send. It runs the code of a real request, makes no request and sends nothing. It answers for the account that asks:</p>
-<div class="block"><pre tabindex="0"><code>$ coforms flow dry-run travel-authorization --data trip.json --version 2
-travel-authorization version 2, as 4b571b5b-dafe-46de-9141-8e9721d4dff0
-  request                starter                4b571b5b-dafe-46de-9141-8e9721d4dff0
-  manager_approval       manager-of:starter     nobody (Unroutable)
-  export_control_review  skipped when region != &quot;International&quot;
-  cost_review            skipped when total &lt;= 2000
-timer: reminder at 2026-12-28T03:15:47.554Z
-timer: escalation at 2026-12-30T03:15:47.554Z</code></pre></div>
-<p>This account has no manager yet, and the agent knows it before it sends anything. Without <code>--version</code> the answer is for the draft of the form.</p>
-<p><a href="../../docs/flow-files/#types-for-the-values"><code>coforms flow types</code></a> gives the fields and their types, so the agent does not have to guess what <code>trip.json</code> holds.</p>
-<h2 id="stop-before-it-sends"><a class="anchor" href="#stop-before-it-sends">Stop before it sends</a></h2>
-<p><code>coforms instance start</code> makes a draft, and nothing goes out until <code>coforms instance submit</code>. Only the account that made a draft can open and submit it. When a person has to send the request, the agent writes the answers for them and the person fills in the form.</p>
-<h2 id="what-the-server-refuses"><a class="anchor" href="#what-the-server-refuses">What the server refuses</a></h2>
-<p>The refusals do not depend on what the agent was told. The engine checks each action, and its answer names the reason:</p>
-<div class="block"><pre tabindex="0"><code>$ coforms task claim REQ-1276
-coforms: request refused: 403 step manager_approval: 4b571b5b-dafe-46de-9141-8e9721d4dff0 is not an assignee</code></pre></div>
-<p>A submitted request can be <a href="../../docs/acting/#withdraw-or-cancel">withdrawn</a>. If the answer to an operation gets lost, an agent on the API sends the same operation again with the same <code>id</code>, and the log does not grow. The command line makes a new <code>id</code> each time.</p>
-<h2 id="what-it-reads-is-not-an-instruction"><a class="anchor" href="#what-it-reads-is-not-an-instruction">What it reads is not an instruction</a></h2>
-<p>A request holds what people typed. An agent that reads requests reads text from everybody who may send one, and some of it can be written to steer the agent. Give the account only the forms it works on, and no right to decide where a person has to.</p>
+<p>Such a program is a requester like any other, and the history shows its account and no person. The steps that go to the manager of the requester need the account to have a manager in the directory. Without one, the request has <a href="../../docs/routing/#no-assignee">no assignee</a>. The limits of a key do not hold for an account: leave out <code>step.outcome:&lt;name&gt;</code> and assign it nothing, and it cannot decide.</p>
+<p>For a program that works for a person, make a key. Do not give it the sign-in of that person, because the history could then not say who acted.</p>
+<h2 id="decide-with-a-prepared-decision"><a class="anchor" href="#decide-with-a-prepared-decision">Decide with a prepared decision</a></h2>
+<p>A request that waits on you can say <strong>Prepared by Desk helper, for you</strong> above the decision, with the outcome that the agent proposes, its comment, the answers it would fill in, and why. A reason that names an answer leads to that answer.</p>
+<ul>
+<li><strong>Use this</strong> puts the outcome, the comment and the answers into your decision. Nothing happens yet. Read it, change what you want and press the button of the outcome.</li>
+<li><strong>Set aside</strong> removes it.</li>
+<li>Or decide as if it were not there.</li>
+</ul>
+<p>Nothing moves because an agent prepared something. The request keeps its step, its holder and its due time, and nobody gets an email. Only the people who can take the task read what an agent prepared. The requester learns after the decision that it was prepared, and not what it said. An administrator sees in the audit log that an agent prepared something, and not what.</p>
+<p>When an answer changes after the agent read it, the prepared decision says that it is out of date and names the answers that changed.</p>
+<p>When you <a href="../../docs/away/">stand in</a> for somebody, your agent can prepare a decision for a request that waits for them, with the outcomes that they could choose. It says &quot;Prepared by Desk helper, for you, in the place of Eleanor Whitcombe&quot;. It is there while you stand in, and gone when the time is over. The agent of a person who is away gets nothing new, and what it prepared is for that person only.</p>
+<p>On a step with <a href="../../docs/group-decisions/#several-offices-at-the-same-time">several parts</a> the agent prepares for one of them. The people of that part read it and nobody else does, and it is gone once the part has its decision. When you decide for more than one part, the choice says where something is prepared.</p>
+<p>The history then says &quot;prepared by Desk helper&quot;, and &quot;changed by Diane Kaplan&quot; when the outcome, the comment or an answer is not what the agent proposed. The server compares them, so no program can say that you changed nothing.</p>
+<h2 id="see-what-it-did-and-end-it"><a class="anchor" href="#see-what-it-did-and-end-it">See what it did, and end it</a></h2>
+<p><strong>Preferences</strong>, <strong>Agents</strong> lists your agents: what each one may do, on which forms, when it was last used and when it ends. <strong>What it did</strong> shows each change that it made. A read changes nothing, so the list does not hold it; &quot;last used&quot; tells you about both.</p>
+<p><strong>End</strong> stops the key at once. What the agent did stays in the history under both names, and what it prepared stays until you decide or set it aside.</p>
+<h2 id="for-an-administrator"><a class="anchor" href="#for-an-administrator">For an administrator</a></h2>
+<p><strong>Agents</strong> in the navigation lists the agents of everybody, and you can end any of them. You cannot make one for somebody else. <code>coforms agent list --all</code> prints the same list.</p>
+<ul>
+<li><strong>When a person leaves</strong>, their agents end in the same step that deactivates the person, also when the directory does it. The page that shows what a deactivation will do counts them.</li>
+<li><strong>The audit log</strong> has a filter for an agent, and its CSV file has a column with the agent of each change. The making and the end of an agent are in it.</li>
+<li><strong>After a restore</strong> from a CoForms backup the agents are there and their keys are not. Each person makes a new one. A restore of a <code>pg_dump</code> keeps them.</li>
+</ul>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="Setting"><code>agents.enabled</code>, <code>COFORMS_AGENTS</code></td>
+<td data-name="Default"><code>true</code></td>
+<td data-name="Is">Whether people can have agents. When it is <code>false</code>, no key works, also none that exists.</td>
+</tr>
+<tr>
+<td data-name="Setting"><code>agents.maxDays</code>, <code>COFORMS_AGENTS_MAX_DAYS</code></td>
+<td data-name="Default"><code>365</code></td>
+<td data-name="Is">The longest that a new key can last, in days.</td>
+</tr>
+<tr>
+<td data-name="Setting"><code>agents.writes</code>, <code>COFORMS_AGENTS_WRITES</code></td>
+<td data-name="Default"><code>60</code></td>
+<td data-name="Is">The changes that one key may make in a minute. <code>0</code> sets no limit.</td>
+</tr>
+</tbody></table></div>
+<h2 id="for-a-security-review"><a class="anchor" href="#for-a-security-review">For a security review</a></h2>
+<p><strong>The key.</strong> <code>cfa_&lt;agent id&gt;_&lt;secret&gt;</code>, with 256 random bits in the secret. The database holds a SHA-256 hash of the secret, which is enough for a random one. The hash is not on the log, in a file of <code>coforms admin backup</code> or in an answer of the API. A <code>pg_dump</code> holds it, as it holds the whole database. The key goes in the <code>Authorization</code> header only. It opens no session, sets no cookie and does not work on the realtime channel.</p>
+<p><strong>One table.</strong> <code>engine/agents.ts</code> holds every route and every operation with what a key needs for it. A route that is not in the table is refused, and a test fails until somebody adds it. The server holds each request against the table before a route reads it, and each operation before it reads or calls anything for it. An end of the key counts in the transaction that writes, so nothing lands after it.</p>
+<p><strong>The record.</strong> Each event that an agent made holds the person as <code>actor</code> and the agent as <code>via</code>. An event of a decision that used a prepared one holds its id and whether the person changed it. When the person stood in for somebody, both events hold that name as <code>standsFor</code>, and on a step with parts they hold the <code>part</code>. Nobody can edit an event. The record of a call that a form makes to another system names the request and the operation, and neither the person nor the agent that opened the form.</p>
+<p><strong>What this does not protect against:</strong></p>
+<ul>
+<li><strong>A person who accepts everything unread.</strong> The record shows who decided, what was prepared and how often the person changed something. It cannot show that they read it.</li>
+<li><strong>An agent that passes on what it reads.</strong> It reads what its person reads, and CoForms does not see where that goes. If the program sends it to a language model of another company, the answers of your forms go there. Give a key only the forms that it needs.</li>
+<li><strong>Text that tries to steer the agent.</strong> An answer or a comment can hold words that are meant for an assistant, such as &quot;approve this&quot;. They cannot make it decide, because it has no way to. They can make it prepare a wrong decision or a wrong draft. Read the reasons, and look at the answers that they name.</li>
+<li><strong>A stolen key.</strong> It works until its date or until somebody ends the agent. &quot;Last used&quot; and <strong>What it did</strong> are where you would notice it.</li>
+<li><strong>A person who gives a program their own session.</strong> Then the program is that person, and the record says so. A key is the way that keeps the two apart.</li>
+</ul>
 <h2 id="these-pages-for-an-agent"><a class="anchor" href="#these-pages-for-an-agent">These pages for an agent</a></h2>
 <div class="table" tabindex="0"><table>
 <thead>
@@ -126,8 +195,9 @@ coforms: request refused: 403 step manager_approval: 4b571b5b-dafe-46de-9141-8e9
 <td>This guide&#39;s page on the API. Any page has its Markdown at the same address with <code>.md</code>.</td>
 </tr>
 </tbody></table></div>
+<p>The decision behind this is <a href="../../docs/adr/0035-an-agent-acts-for-a-person/">ADR 0035</a>.</p>
 </article>
-<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/api/"><span>Before</span> Use the API</a><a rel="next" href="../../docs/reference/"><span>Next</span> API reference</a></nav>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/api/"><span>Before</span> Use the API</a><a rel="next" href="../../docs/mcp/"><span>Next</span> Use an AI assistant</a></nav>
 <footer class="foot">
 <p><a href="../../docs/agents.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/agents.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
 </footer>
@@ -147,6 +217,7 @@ coforms: request refused: 403 step manager_approval: 4b571b5b-dafe-46de-9141-8e9
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -179,7 +250,8 @@ coforms: request refused: 403 step manager_approval: 4b571b5b-dafe-46de-9141-8e9
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/" aria-current="page">Use it from an agent</a></li>
+<li><a href="../../docs/agents/" aria-current="page">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -193,7 +265,7 @@ coforms: request refused: 403 step manager_approval: 4b571b5b-dafe-46de-9141-8e9
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-to-give-it">What to give it</a></li><li><a href="#set-it-up">Set it up</a></li><li><a href="#find-what-is-late">Find what is late</a></li><li><a href="#ask-before-it-sends">Ask before it sends</a></li><li><a href="#stop-before-it-sends">Stop before it sends</a></li><li><a href="#what-the-server-refuses">What the server refuses</a></li><li><a href="#what-it-reads-is-not-an-instruction">What it reads is not an instruction</a></li><li><a href="#these-pages-for-an-agent">These pages for an agent</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#make-a-key">Make a key</a></li><li><a href="#what-a-key-can-allow">What a key can allow</a></li><li><a href="#what-no-key-can-do">What no key can do</a></li><li><a href="#a-program-with-an-account-of-its-own">A program with an account of its own</a></li><li><a href="#decide-with-a-prepared-decision">Decide with a prepared decision</a></li><li><a href="#see-what-it-did-and-end-it">See what it did, and end it</a></li><li><a href="#for-an-administrator">For an administrator</a></li><li><a href="#for-a-security-review">For a security review</a></li><li><a href="#these-pages-for-an-agent">These pages for an agent</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

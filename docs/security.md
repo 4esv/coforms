@@ -25,6 +25,10 @@ Authorization is a pure function of grants, scope and resource, and only the eng
 
 A target of a step may claim its tasks; the `step.outcome:` scopes decide which outcomes the holder may choose. A requester can always read their own requests. An administrator holds `org.grants` on the organization.
 
+## Agents
+
+A program that works for a person has a key of its own, with a name, a few permissions, a list of forms and an end date. It has no grants: each call is held against the rights of its person at that moment, less what the key does not allow. No key can choose an outcome, sign, publish, change access or undo. The database holds a hash of the key, the log names the person and the agent on each change, and the agents of a person end with the person. [Agents](https://coforms.aesv.io/docs/agents.md#for-a-security-review) has the whole of it, with what it does not protect against. An AI assistant connects at `/mcp` with such a key and with nothing else; what it reads goes to the company that runs it ([Use an AI assistant](https://coforms.aesv.io/docs/mcp.md#what-leaves-your-installation)).
+
 ## Drafts are private
 
 A draft is private to its author until it is submitted. Others see activity status ("In progress by Sam, last active 2 minutes ago"), never the contents. On the author's device each edit is sealed with a session key (AES-256-GCM through Web Crypto) before it is stored, and thirty idle minutes or a sign-out destroy the key and every ciphertext.

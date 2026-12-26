@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forms · CoForms</title>
-<meta name="description" content="The CoForms API for forms. Read, write, dry-run, publish and compare a form, which the API calls a flow.">
+<meta name="description" content="The CoForms API for forms. Read, write, check, dry-run, publish and compare a form, which the API calls a flow.">
 <link rel="canonical" href="https://coforms.aesv.io/docs/reference/forms/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1f56b5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="CoForms">
 <meta property="og:title" content="Forms">
-<meta property="og:description" content="The CoForms API for forms. Read, write, dry-run, publish and compare a form, which the API calls a flow.">
+<meta property="og:description" content="The CoForms API for forms. Read, write, check, dry-run, publish and compare a form, which the API calls a flow.">
 <meta property="og:url" content="https://coforms.aesv.io/docs/reference/forms/">
 <meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../../../assets/docs.css">
 <link rel="alternate" type="text/markdown" href="../../../docs/reference/forms.md">
 <link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Forms","description":"The CoForms API for forms. Read, write, dry-run, publish and compare a form, which the API calls a flow.","url":"https://coforms.aesv.io/docs/reference/forms/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Forms","item":"https://coforms.aesv.io/docs/reference/forms/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Forms","description":"The CoForms API for forms. Read, write, check, dry-run, publish and compare a form, which the API calls a flow.","url":"https://coforms.aesv.io/docs/reference/forms/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Forms","item":"https://coforms.aesv.io/docs/reference/forms/"}]}]}</script>
 <script type="module" src="../../../assets/docs.js"></script>
 </head>
 <body data-root="../../../">
@@ -39,7 +39,7 @@
 <main id="content" class="content">
 <article>
 <h1>Forms</h1>
-<p class="lede">Read, write, dry-run, publish and compare a form, which the API calls a flow.</p>
+<p class="lede">Read, write, check, dry-run, publish and compare a form, which the API calls a flow.</p>
 <section class="operation" aria-labelledby="readFlow">
 <h2 id="readFlow">Read the published flow by slug</h2>
 <p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>flows/<wbr>{slug}</code></p>
@@ -78,6 +78,7 @@
 <div><dt><code>before</code> <span class="type">any</span></dt><dd>The value before the change, when one place changed.</dd></div>
 <div><dt><code>after</code> <span class="type">any</span></dt><dd>The value after the change, when one place changed.</dd></div>
 <div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The agent through which a person did something.</dd></div>
 <div><dt><code>at</code> <span class="type">integer</span></dt><dd>When the push that made the change was recorded, in milliseconds since the epoch.</dd></div></dl></details></dd></div></dl></details></li>
 <li><code class="status s4">400</code> A point is neither a positive version number nor <code>draft</code>.</li>
 <li><code class="status s4">403</code> The principal may not read the flow, or the draft.</li>
@@ -112,6 +113,7 @@
 <div><dt><code>category</code> <span class="type">string</span></dt><dd>The group that the form stands in.</dd></div>
 <div><dt><code>draftVersion</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The version number that the current draft would publish as: the published version plus one, or 1 when nothing is published yet.</dd></div>
 <div><dt><code>publishedVersion</code> <span class="type">integer</span></dt><dd>The newest published version, absent before the first publication.</dd></div>
+<div><dt><code>mayStart</code> <span class="type">boolean</span></dt><dd>Whether the caller may start a request on it now, as the search says it.</dd></div>
 <div><dt><code>updatedAt</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock: the time of the newest event that this flow recorded.</dd></div></dl></details></li></ul>
 </section>
 <section class="operation" aria-labelledby="createFlow">
@@ -223,6 +225,7 @@
 <div><dt><code>route</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The route of a dry run: the active steps in order, and the steps a condition skipped with the condition.<details><summary>It has</summary><dl class="fields"><div><dt><code>active</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>skipped</code> <span class="type">DryRunSkipped[]</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
 <div><dt><code>assignees</code> <span class="type">DryRunAssignee[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>part</code> <span class="type">string</span></dt><dd>The part of the step that the target belongs to.</dd></div>
 <div><dt><code>target</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>members</code> <span class="type">ActorId[]</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
 <div><dt><code>next</code> <span class="type">string</span></dt><dd></dd></div>
@@ -230,6 +233,7 @@
 <div><dt><code>target</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>payload</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
 <div><dt><code>timers</code> <span class="type">DryRunTimer[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>part</code> <span class="type">string</span></dt><dd>The part of the step that the timer belongs to.</dd></div>
 <div><dt><code>kind</code> <span class="type">&quot;reminder&quot; | &quot;escalation&quot;</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>fireAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>fired</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
@@ -247,18 +251,66 @@
 <div><dt><code>completion</code> <span class="type">&quot;all&quot; | object</span> <span class="must">required</span></dt><dd>The completion policy of a group step: <code>all</code> deciders, or a stated number of them. A step that its first claimant completes has none.</dd></div>
 <div><dt><code>required</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>deciders</code> <span class="type">ActorId[]</span> <span class="must">required</span></dt><dd></dd></div>
-<div><dt><code>unroutable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>unroutable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>parts</code> <span class="type">DryRunPart[]</span></dt><dd>Each part of the step; absent on a step without parts. <code>required</code> of the step then counts the parts that apply.</dd></div></dl></details></dd></div>
 <div><dt><code>outcomes</code> <span class="type">DryRunOutcome[]</span></dt><dd>Where each outcome of each active step leads with this data. <code>send_back</code> is absent, because the person names its step.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>outcome</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>to</code> <span class="type">string</span></dt><dd></dd></div>
 <div><dt><code>back</code> <span class="type">boolean</span></dt><dd>Whether <code>to</code> is an earlier step, so the outcome is a send back.</dd></div>
 <div><dt><code>end</code> <span class="type">string</span></dt><dd></dd></div>
-<div><dt><code>comment</code> <span class="type">&quot;required&quot;</span></dt><dd></dd></div></dl></details></dd></div></dl></details></li>
+<div><dt><code>comment</code> <span class="type">&quot;required&quot;</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>names</code> <span class="type">object</span></dt><dd>The display names of the people that the run names, by id. For display only.</dd></div>
+<div><dt><code>away</code> <span class="type">DryRunAway[]</span></dt><dd>The people whom the active steps wait for by name and who are away at the simulated time, with who stands in. Absent when nobody is.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>part</code> <span class="type">string</span></dt><dd>The part of the step that waits for the person.</dd></div>
+<div><dt><code>person</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>standIn</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>until</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after the period.</dd></div>
+<div><dt><code>acts</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the stand-in may act on this request. They may not when they started it or have a decision of their own in the group step.</dd></div></dl></details></dd></div>
+<div><dt><code>refused</code> <span class="type">object</span></dt><dd>Why a submit of the data would be refused. The run still routes the data, as if it were accepted. Absent when the request form takes the data.<details><summary>It has</summary><dl class="fields"><div><dt><code>error</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The reason, as the submit would give it.</dd></div>
+<div><dt><code>errors</code> <span class="type">FieldError[]</span> <span class="must">required</span></dt><dd>Every answer at fault, by field path; empty when <code>error</code> alone says it.</dd></div></dl></details></dd></div></dl></details></li>
 <li><code class="status s4">400</code> The body names no data, or a version that is neither a number nor <code>draft</code>.</li>
 <li><code class="status s4">401</code> There is no session.</li>
 <li><code class="status s4">403</code> The person may not dry-run the flow, or may not run as another person.</li>
 <li><code class="status s4">404</code> No flow has the slug, or the version is not published, or the draft is empty.</li>
 <li><code class="status s4">422</code> A skip condition gives no answer for this data. <code>error</code> names the condition and <code>code</code> is <code>rule-failed</code>.</li></ul>
+</section>
+<section class="operation" aria-labelledby="checkFlow">
+<h2 id="checkFlow">Check a definition without saving it</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>flows/<wbr>{slug}/<wbr>check</code></p>
+<p>Everything that is wrong with a definition, in one answer: each problem that would refuse a save, by its path; warnings about what is valid and would not do what its author meant, such as a condition that reads an answer which may be empty; the test cases, each beside what the published version does with the same data; and the difference to the published version. It writes nothing. The slug may be one that no flow has yet. It needs <code>flow.edit</code> or <code>flow.build</code> on the flow.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The flow slug.</dd></div></dl>
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>definition</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A definition document (<code>schemas/flow/v2.json</code>), right or wrong.</dd></div>
+<div><dt><code>cases</code> <span class="type">object</span></dt><dd>Its test cases, as a case file holds them (<code>schemas/cases/v1.json</code>), at most 100.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> What the check found; also for a definition with problems.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>slug</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>valid</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether a save would take the definition. A valid one can still have warnings.</dd></div>
+<div><dt><code>problems</code> <span class="type">FlowProblem[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>path</code> <span class="type">string</span> <span class="must">required</span></dt><dd>Where it is, with steps, sections and fields by key, for example <code>/steps/request/fields/total/control</code>; by position where a key is missing or stands twice. Empty for the document as a whole.</dd></div>
+<div><dt><code>message</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>warnings</code> <span class="type">FlowWarning[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>code</code> <span class="type">&quot;unknown-key&quot; | &quot;duplicate-key&quot; | &quot;empty-form&quot; | &quot;no-targets&quot; | &quot;target-field&quot; | &quot;unknown-team&quot; | &quot;no-options&quot; | &quot;never-filled-in&quot; | &quot;condition-operator&quot; | &quot;condition-field&quot; | &quot;condition-may-be-empty&quot; | &quot;reject-goes-on&quot; | &quot;parts-may-all-skip&quot; | &quot;requester-may-approve&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>path</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>message</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>cases</code> <span class="type">CheckedCase[]</span></dt><dd>The result of each test case, in the order of the file; absent without cases or with a problem.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>ok</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>mismatches</code> <span class="type">CaseMismatch[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>refusal</code> <span class="type">string</span></dt><dd>Why the submit or an action was refused, also where the case expects it.</dd></div>
+<div><dt><code>route</code> <span class="type">string[]</span></dt><dd>The steps that the data leads through; absent when a condition gives no answer.</dd></div>
+<div><dt><code>publishedRoute</code> <span class="type">string[]</span></dt><dd>The steps on the published version, only where they differ.</dd></div>
+<div><dt><code>holdsOnPublished</code> <span class="type">boolean</span></dt><dd>Whether the case holds on the published version; absent when there is none.</dd></div></dl></details></dd></div>
+<div><dt><code>draftHash</code> <span class="type">string</span></dt><dd>The content hash that the draft would have, as <code>readDraft</code> answers it, so a client knows that a definition is saved already.</dd></div>
+<div><dt><code>publishedVersion</code> <span class="type">integer</span></dt><dd>The version that the changes are measured from; absent when nothing is published.</dd></div>
+<div><dt><code>changes</code> <span class="type">DefinitionChange[]</span> <span class="must">required</span></dt><dd>The difference from the published version, or from nothing.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>class</code> <span class="type">&quot;edit&quot; | &quot;structural&quot;</span> <span class="must">required</span></dt><dd>Whether the change needs <code>flow.edit</code> or <code>flow.build</code>.</dd></div>
+<div><dt><code>message</code> <span class="type">string</span> <span class="must">required</span></dt><dd>A short description of the difference, for the builder and for a refusal.</dd></div>
+<div><dt><code>path</code> <span class="type">string</span> <span class="must">required</span></dt><dd>Where the difference sits: a JSON-pointer-like path that names steps, sections and fields by key, for example <code>/steps/request/sections/about/fields/summary/label</code>.</dd></div>
+<div><dt><code>before</code> <span class="type">any</span></dt><dd>The value before the change, when one place changed.</dd></div>
+<div><dt><code>after</code> <span class="type">any</span></dt><dd>The value after the change, when one place changed.</dd></div></dl></details></dd></div>
+<div><dt><code>needs</code> <span class="type">&quot;flow.edit&quot; | &quot;flow.build&quot;</span> <span class="must">required</span></dt><dd>The scope that a publication of the changes needs.</dd></div>
+<div><dt><code>effect</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>What the change does to the people who use the form, in sentences.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The body has no definition, or more than 100 cases.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The principal may not change the flow, or the CSRF token is missing or invalid.</li></ul>
 </section>
 <section class="operation" aria-labelledby="publishFlow">
 <h2 id="publishFlow">Publish the draft</h2>
@@ -300,6 +352,7 @@
 <ul>
 <li><a href="../../../docs/acting/">Act on work</a></li>
 <li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
 <li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -332,7 +385,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../../docs/api/">Use the API</a></li>
-<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../../docs/reference/">API reference</a></li>
 <li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
 <li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
@@ -355,7 +409,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#readFlow">Read the published flow by slug</a></li><li><a href="#readFlowDiff">Read the difference between two points of a flow's history</a></li><li><a href="#readFlowGrants">Read a flow's grants</a></li><li><a href="#listFlows">List the flows</a></li><li><a href="#createFlow">Create a flow</a></li><li><a href="#renameFlow">Rename a flow</a></li><li><a href="#readDraft">Read the draft definition</a></li><li><a href="#writeDraft">Write the draft definition</a></li><li><a href="#dryRunFlow">Run a version or the draft of a flow as a dry run</a></li><li><a href="#publishFlow">Publish the draft</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#readFlow">Read the published flow by slug</a></li><li><a href="#readFlowDiff">Read the difference between two points of a flow's history</a></li><li><a href="#readFlowGrants">Read a flow's grants</a></li><li><a href="#listFlows">List the flows</a></li><li><a href="#createFlow">Create a flow</a></li><li><a href="#renameFlow">Rename a flow</a></li><li><a href="#readDraft">Read the draft definition</a></li><li><a href="#writeDraft">Write the draft definition</a></li><li><a href="#dryRunFlow">Run a version or the draft of a flow as a dry run</a></li><li><a href="#checkFlow">Check a definition without saving it</a></li><li><a href="#publishFlow">Publish the draft</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

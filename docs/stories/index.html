@@ -338,8 +338,35 @@
 <td data-name="Interface commits">5135563 089b169 c2b7eb0</td>
 <td data-name="Status">Interface in progress</td>
 </tr>
+<tr>
+<td data-name="Story">S19</td>
+<td data-name="Engine issue">#315, #316</td>
+<td data-name="Engine tests">stories/S19-agent-prepares/scenario.test.ts, stories/S19-agent-prepares/operators.test.ts, tools/agents.test.ts, tools/agent-table.test.ts, integration/agents.test.ts, integration/mcp.test.ts, tools/agent-stand-in.test.ts, integration/agent-stand-in.test.ts</td>
+<td data-name="Engine commits">2e0a1aa cdccd5a b3807ce 623a30d 40c0229</td>
+<td data-name="Interface issue">#315</td>
+<td data-name="Interface commits">07b27e2</td>
+<td data-name="Status">Interface in progress</td>
+</tr>
+<tr>
+<td data-name="Story">S20</td>
+<td data-name="Engine issue">#317</td>
+<td data-name="Engine tests">stories/S20-review-in-parts/scenario.test.ts, stories/S20-review-in-parts/operators.test.ts, tools/step-parts.test.ts, integration/step-parts.test.ts, cli/parts.test.ts, integration/web-journey-purchase.test.ts, tools/parts-together.test.ts, integration/parts-together.test.ts</td>
+<td data-name="Engine commits">748afa46 79e71d81 4ded3d9a</td>
+<td data-name="Interface issue">#317</td>
+<td data-name="Interface commits">c83135ac 5a7e29c8 d5429504</td>
+<td data-name="Status">Interface in progress</td>
+</tr>
+<tr>
+<td data-name="Story">S21</td>
+<td data-name="Engine issue">#318</td>
+<td data-name="Engine tests">stories/S21-stand-in/scenario.test.ts, stories/S21-stand-in/operators.test.ts, tools/stand-in.test.ts, tools/agent-stand-in.test.ts, integration/absences.test.ts, integration/agent-stand-in.test.ts, interface/web/lib/away.test.ts</td>
+<td data-name="Engine commits">c3c60850 babe390a bc19fd55 3cf27f21 3afa6d9d</td>
+<td data-name="Interface issue">#318</td>
+<td data-name="Interface commits">070383b7 5bde95b4</td>
+<td data-name="Status">Interface in progress</td>
+</tr>
 </tbody></table></div>
-<p>Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17 and S18 have their interface, but no <code>gui</code> suite drives it yet, so they are not Done.</p>
+<p>Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17 to S21 have their interface, but no <code>gui</code> suite drives it yet, so they are not Done.</p>
 <p>Some requirements of MVP.md that no story cites have their evidence here.</p>
 <div class="table stack" tabindex="0"><table>
 <thead>
@@ -414,6 +441,12 @@
 <td data-name="Requirement">DX-6</td>
 <td data-name="Issue">none</td>
 <td data-name="Tests">tools/flow-cases.test.ts, cli/flowtest.test.ts</td>
+<td data-name="Status">Done</td>
+</tr>
+<tr>
+<td data-name="Requirement">AG-6</td>
+<td data-name="Issue">#316</td>
+<td data-name="Tests">mcp/protocol.test.ts, mcp/stdio.test.ts, mcp/schema.test.ts, mcp/tool.test.ts, mcp/guide.test.ts, server/mcp.test.ts, server/check.test.ts, tools/check.test.ts, integration/mcp.test.ts</td>
 <td data-name="Status">Done</td>
 </tr>
 </tbody></table></div>
@@ -769,6 +802,86 @@
 <li>A dry run shows where each outcome leads.</li>
 </ul>
 <p><strong>Refs.</strong> WF-2, WF-3, WF-5, SE-2, VT-2, VT-3, DR-1, I1, I4, I6, I7</p>
+<h3 id="s19-an-agent-prepares-a-person-decides-agent-prepares"><a class="anchor" href="#s19-an-agent-prepares-a-person-decides-agent-prepares">S19: An agent prepares, a person decides (<code>agent-prepares</code>)</a></h3>
+<blockquote>
+<p>As Lee, I want my assistant to read the open requests and prepare each decision with its reasons, so that I decide faster and the decision is still mine.</p>
+</blockquote>
+<p>Lee makes a key for the agent &quot;Desk helper&quot;. It may read and prepare on <code>course-overload</code> for 30 days.</p>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> agent add <span class="c-string">&quot;Desk helper&quot;</span> --may read,prepare --flow course-overload --days 30   <span class="c-comment"># prints the key once</span>
+COFORMS_AGENT_KEY=&lt;key&gt; coforms task prepare &lt;task&gt; --outcome approve \
+  --comment <span class="c-string">&quot;Within the limit of the program&quot;</span> --because overload_credits --because advisor_note
+COFORMS_AGENT_KEY=&lt;key&gt; coforms task complete &lt;task&gt; --outcome approve                <span class="c-comment"># refused: AG-3</span>
+<span class="c-word">coforms</span> task show &lt;task&gt;                                                              <span class="c-comment"># shows who prepared what, and why</span>
+<span class="c-word">coforms</span> task complete &lt;task&gt; --outcome approve
+<span class="c-word">coforms</span> agent end <span class="c-string">&quot;Desk helper&quot;</span></code></pre></div>
+<p><strong>Interface path.</strong> The request shows &quot;Prepared by Desk helper, for you&quot; above the decision, with the outcome, the comment and links to the answers it rests on. Lee uses it, changes it or sets it aside. The history says who prepared and who decided. The page Agents lists each key, when it last acted and what it did.</p>
+<p><strong>Modes.</strong> The <code>gui</code> cell is skipped. The interface path comes after the engine path.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given a key without a permission, when the agent uses it, then the engine refuses, and the answer names what the key may do.</li>
+<li>Given Lee loses a grant, then the agent loses it at the same moment.</li>
+<li>Given any key, when the agent sends an outcome, a decision, a send back, a signature, a publication, a grant, a takeover or an undo, then the engine refuses it and nothing changes.</li>
+<li>Given a prepared decision, then the step, its holder and its due time are unchanged, and only the people who can take the task read it.</li>
+<li>Given a prepared decision, when Lee decides, then the event names Lee as the actor, and records which prepared decision was there and whether Lee changed it.</li>
+<li>Given an answer changes after the preparation, then the prepared decision shows as out of date.</li>
+<li>Given the key ended, its date passed, or Lee was deprovisioned, then the next call answers 401.</li>
+<li>Given the same preparation arrives twice, then the task has it once.</li>
+<li>Each event that an agent made names the person and the agent in the timeline, the audit log and the CSV file.</li>
+</ul>
+<p><strong>Refs.</strong> AG-1 to AG-6, AC-1, AC-4, WF-2, I1, I4, I8, I14, I16</p>
+<h3 id="s20-several-offices-review-at-the-same-time-review-in-parts"><a class="anchor" href="#s20-several-offices-review-at-the-same-time-review-in-parts">S20: Several offices review at the same time (<code>review-in-parts</code>)</a></h3>
+<blockquote>
+<p>As Priya, I want finance, the advisor and the registrar to read a request at the same time, so that it waits for the slowest one and not for the sum of them.</p>
+</blockquote>
+<p>The step <code>review</code> has the parts <code>advisor</code>, <code>finance</code> and <code>registrar</code>. <code>finance</code> applies only when <code>overload_credits &gt; 4</code>.</p>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> task list
+<span class="c-word">coforms</span> task decide &lt;task&gt; --part finance --outcome approve
+<span class="c-word">coforms</span> task decide &lt;task&gt; --part advisor --outcome approve
+<span class="c-word">coforms</span> instance show &lt;id&gt;       <span class="c-comment"># review: 2 of 3 parts approved, waits for registrar</span>
+<span class="c-word">coforms</span> task decide &lt;task&gt; --part registrar --outcome approve</code></pre></div>
+<p><strong>Interface path.</strong> The path of the request shows one step with a line for each part: who decides, since when, and what came of it. The builder adds a part to a step, and the diagram draws the parts side by side.</p>
+<p><strong>Modes.</strong> The <code>gui</code> cell is skipped. The interface path comes after the engine path.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given three parts, when two have approved, then the step stays open and names the third and its people.</li>
+<li>Given the last part approves, then the step is complete one time.</li>
+<li>Given a part does not apply, then it is skipped with its reason, and the step does not wait for it.</li>
+<li>Given no part applies, then the step is skipped as a step is.</li>
+<li>Given one part sends the request back, then it moves at once, and the parts that have not decided lose the task.</li>
+<li>Given two parts decide at the same moment, then both decisions are on the log and exactly one completes the step.</li>
+<li>Given a person is in two parts, then each part has its own decision of that person.</li>
+<li>Given nobody resolves for one part, then the task is in the Unroutable queue, the owner gets an alert, and the other parts can still decide.</li>
+<li>Given the step is open, when a person undoes their decision, then only their part opens again.</li>
+<li>A dry run shows each part, who decides, and which ones do not apply.</li>
+</ul>
+<p><strong>Refs.</strong> WF-6, AS-7, WF-2, WF-3, WF-5, VT-2, SE-3, I1, I5, I7, I10, I13</p>
+<h3 id="s21-someone-acts-while-a-person-is-away-stand-in"><a class="anchor" href="#s21-someone-acts-while-a-person-is-away-stand-in">S21: Someone acts while a person is away (<code>stand-in</code>)</a></h3>
+<blockquote>
+<p>As Dr. Okafor, I want Dr. Lin to decide on my requests while I am on leave, so that no student waits for me to come back.</p>
+</blockquote>
+<p><strong>Engine path</strong></p>
+<div class="block"><pre tabindex="0"><code><span class="c-word">coforms</span> away set --from 2026-07-01 --until 2026-07-14 --stand-in lin
+<span class="c-word">coforms</span> away show
+<span class="c-word">coforms</span> task list --json         <span class="c-comment"># as Dr. Lin: the tasks of Dr. Okafor, marked &quot;for Dr. Okafor&quot;</span>
+<span class="c-word">coforms</span> task complete &lt;task&gt; --outcome approve
+<span class="c-word">coforms</span> away end</code></pre></div>
+<p><strong>Interface path.</strong> Dr. Okafor sets the period and the stand-in under Preferences. Dr. Lin sees the tasks in the inbox with &quot;for Dr. Okafor&quot;. The request says &quot;Dr. Lin approved this for Dr. Okafor&quot;.</p>
+<p><strong>Modes.</strong> The <code>gui</code> cell is skipped. The interface path comes after the engine path.</p>
+<p><strong>Acceptance</strong></p>
+<ul>
+<li>Given the period runs, then the open and the new tasks of Dr. Okafor also go to Dr. Lin, who gets the email.</li>
+<li>Given Dr. Lin decides, then the event names Dr. Lin as the actor and Dr. Okafor as the person they stood in for.</li>
+<li>Given the period has not started or is over, then Dr. Lin does not see the tasks and cannot decide.</li>
+<li>Given Dr. Okafor comes back early and ends it, then the open tasks are only theirs again. Decisions that were made stand.</li>
+<li>Given Dr. Lin is away too, then the tasks do not go to the stand-in of Dr. Lin.</li>
+<li>Given Dr. Lin started the request, then Dr. Lin cannot decide on it for Dr. Okafor.</li>
+<li>Given a group step that has both of them, then Dr. Lin decides once for themselves, and their decision does not count for Dr. Okafor.</li>
+<li>Given Dr. Lin is deprovisioned, then the period stays, nobody stands in, and Dr. Okafor and the administrator get a message.</li>
+<li>Given a person who is not Dr. Okafor and does not hold <code>org.grants</code>, when they set a stand-in for Dr. Okafor, then the engine refuses.</li>
+</ul>
+<p><strong>Refs.</strong> AS-8, AS-1, AS-3, AS-4, AC-4, SE-2, I1, I6, I8, I13, I14</p>
 <h2 id="part-4-know-what-happened"><a class="anchor" href="#part-4-know-what-happened">Part 4: Know what happened</a></h2>
 <h3 id="s14-find-the-status-of-a-submission-find-status"><a class="anchor" href="#s14-find-the-status-of-a-submission-find-status">S14: Find the status of a submission (<code>find-status</code>)</a></h3>
 <blockquote>
@@ -840,6 +953,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -872,7 +986,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -886,7 +1001,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#contents">Contents</a></li><li><a href="#rules">Rules</a></li><li><a href="#test-method">Test method</a></li><li class="inner"><a href="#golden-path">Golden path</a></li><li class="inner"><a href="#fuzzy-paths">Fuzzy paths</a></li><li class="inner"><a href="#oracles">Oracles</a></li><li class="inner"><a href="#failures">Failures</a></li><li class="inner"><a href="#coverage">Coverage</a></li><li><a href="#evidence">Evidence</a></li><li><a href="#cast">Cast</a></li><li><a href="#example-flow">Example flow</a></li><li><a href="#part-1-build">Part 1: Build</a></li><li class="inner"><a href="#s01-create-and-publish-a-flow-publish-flow">S01: Create and publish a flow (publish-flow)</a></li><li class="inner"><a href="#s02-grant-access-by-scope-grant-scopes">S02: Grant access by scope (grant-scopes)</a></li><li class="inner"><a href="#s03-edit-the-text-of-a-form-edit-text">S03: Edit the text of a form (edit-text)</a></li><li class="inner"><a href="#s04-add-a-field-while-submissions-are-in-progress-add-field-live">S04: Add a field while submissions are in progress (add-field-live)</a></li><li class="inner"><a href="#s05-skip-a-step-when-a-condition-is-true-skip-step">S05: Skip a step when a condition is true (skip-step)</a></li><li><a href="#part-2-submit-and-route">Part 2: Submit and route</a></li><li class="inner"><a href="#s06-start-a-submission-start-submission">S06: Start a submission (start-submission)</a></li><li class="inner"><a href="#s07-lose-the-connection-during-fill-in-lose-connection">S07: Lose the connection during fill-in (lose-connection)</a></li><li class="inner"><a href="#s08-route-to-the-correct-people-route">S08: Route to the correct people (route)</a></li><li><a href="#part-3-act-on-work">Part 3: Act on work</a></li><li class="inner"><a href="#s09-claim-and-approve-claim-approve">S09: Claim and approve (claim-approve)</a></li><li class="inner"><a href="#s10-take-over-from-a-peer-on-vacation-takeover">S10: Take over from a peer on vacation (takeover)</a></li><li class="inner"><a href="#s11-send-back-for-revision-send-back">S11: Send back for revision (send-back)</a></li><li class="inner"><a href="#s12-reminders-and-escalation-reminders-escalation">S12: Reminders and escalation (reminders-escalation)</a></li><li class="inner"><a href="#s13-withdraw-or-cancel-a-submission-withdraw-cancel">S13: Withdraw or cancel a submission (withdraw-cancel)</a></li><li class="inner"><a href="#s17-a-committee-signs-off-committee-sign-off">S17: A committee signs off (committee-sign-off)</a></li><li class="inner"><a href="#s18-a-request-is-rejected-reject-request">S18: A request is rejected (reject-request)</a></li><li><a href="#part-4-know-what-happened">Part 4: Know what happened</a></li><li class="inner"><a href="#s14-find-the-status-of-a-submission-find-status">S14: Find the status of a submission (find-status)</a></li><li class="inner"><a href="#s15-investigate-a-problem-investigate">S15: Investigate a problem (investigate)</a></li><li class="inner"><a href="#s16-undo-a-mistake-undo">S16: Undo a mistake (undo)</a></li><li><a href="#traceability">Traceability</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#contents">Contents</a></li><li><a href="#rules">Rules</a></li><li><a href="#test-method">Test method</a></li><li class="inner"><a href="#golden-path">Golden path</a></li><li class="inner"><a href="#fuzzy-paths">Fuzzy paths</a></li><li class="inner"><a href="#oracles">Oracles</a></li><li class="inner"><a href="#failures">Failures</a></li><li class="inner"><a href="#coverage">Coverage</a></li><li><a href="#evidence">Evidence</a></li><li><a href="#cast">Cast</a></li><li><a href="#example-flow">Example flow</a></li><li><a href="#part-1-build">Part 1: Build</a></li><li class="inner"><a href="#s01-create-and-publish-a-flow-publish-flow">S01: Create and publish a flow (publish-flow)</a></li><li class="inner"><a href="#s02-grant-access-by-scope-grant-scopes">S02: Grant access by scope (grant-scopes)</a></li><li class="inner"><a href="#s03-edit-the-text-of-a-form-edit-text">S03: Edit the text of a form (edit-text)</a></li><li class="inner"><a href="#s04-add-a-field-while-submissions-are-in-progress-add-field-live">S04: Add a field while submissions are in progress (add-field-live)</a></li><li class="inner"><a href="#s05-skip-a-step-when-a-condition-is-true-skip-step">S05: Skip a step when a condition is true (skip-step)</a></li><li><a href="#part-2-submit-and-route">Part 2: Submit and route</a></li><li class="inner"><a href="#s06-start-a-submission-start-submission">S06: Start a submission (start-submission)</a></li><li class="inner"><a href="#s07-lose-the-connection-during-fill-in-lose-connection">S07: Lose the connection during fill-in (lose-connection)</a></li><li class="inner"><a href="#s08-route-to-the-correct-people-route">S08: Route to the correct people (route)</a></li><li><a href="#part-3-act-on-work">Part 3: Act on work</a></li><li class="inner"><a href="#s09-claim-and-approve-claim-approve">S09: Claim and approve (claim-approve)</a></li><li class="inner"><a href="#s10-take-over-from-a-peer-on-vacation-takeover">S10: Take over from a peer on vacation (takeover)</a></li><li class="inner"><a href="#s11-send-back-for-revision-send-back">S11: Send back for revision (send-back)</a></li><li class="inner"><a href="#s12-reminders-and-escalation-reminders-escalation">S12: Reminders and escalation (reminders-escalation)</a></li><li class="inner"><a href="#s13-withdraw-or-cancel-a-submission-withdraw-cancel">S13: Withdraw or cancel a submission (withdraw-cancel)</a></li><li class="inner"><a href="#s17-a-committee-signs-off-committee-sign-off">S17: A committee signs off (committee-sign-off)</a></li><li class="inner"><a href="#s18-a-request-is-rejected-reject-request">S18: A request is rejected (reject-request)</a></li><li class="inner"><a href="#s19-an-agent-prepares-a-person-decides-agent-prepares">S19: An agent prepares, a person decides (agent-prepares)</a></li><li class="inner"><a href="#s20-several-offices-review-at-the-same-time-review-in-parts">S20: Several offices review at the same time (review-in-parts)</a></li><li class="inner"><a href="#s21-someone-acts-while-a-person-is-away-stand-in">S21: Someone acts while a person is away (stand-in)</a></li><li><a href="#part-4-know-what-happened">Part 4: Know what happened</a></li><li class="inner"><a href="#s14-find-the-status-of-a-submission-find-status">S14: Find the status of a submission (find-status)</a></li><li class="inner"><a href="#s15-investigate-a-problem-investigate">S15: Investigate a problem (investigate)</a></li><li class="inner"><a href="#s16-undo-a-mistake-undo">S16: Undo a mistake (undo)</a></li><li><a href="#traceability">Traceability</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

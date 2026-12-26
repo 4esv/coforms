@@ -15,6 +15,7 @@ CoForms is approval software for requests that need several people. Somebody fil
 | You want to | Read |
 |---|---|
 | approve, sign, comment, return, take over or undo | [Act on work](https://coforms.aesv.io/docs/acting.md) |
+| have somebody decide while you are on leave | [When somebody is away](https://coforms.aesv.io/docs/away.md) |
 | find requests, and act on many of them | [Lists and reports](https://coforms.aesv.io/docs/board.md) |
 | see which step takes long | [Reports](https://coforms.aesv.io/docs/board.md#reports) |
 | build a form in the browser | [Build a form](https://coforms.aesv.io/docs/builder.md) |
@@ -25,7 +26,8 @@ CoForms is approval software for requests that need several people. Somebody fil
 | keep a form in a repository | [A form as a file](https://coforms.aesv.io/docs/flow-files.md) |
 | show in a pull request that a change keeps the route | [Test a form](https://coforms.aesv.io/docs/test-a-flow.md) |
 | start or read requests from a program | [Use the API](https://coforms.aesv.io/docs/api.md) |
-| let an assistant find late work and prepare requests | [Use it from an agent](https://coforms.aesv.io/docs/agents.md) |
+| let an AI assistant fill in, look up and prepare | [Use an AI assistant](https://coforms.aesv.io/docs/mcp.md) |
+| let an agent prepare your work, and decide yourself | [Agents](https://coforms.aesv.io/docs/agents.md) |
 | run it for real | [Deployment](https://coforms.aesv.io/docs/deployment.md) |
 | know what it does not do | [What CoForms does not do](https://coforms.aesv.io/docs/limits.md) |
 

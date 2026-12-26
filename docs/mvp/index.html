@@ -229,6 +229,22 @@
 <td>A named external endpoint that an administrator configures. Each connector operation is declared <code>read</code> or <code>write</code>.</td>
 </tr>
 <tr>
+<td>Part</td>
+<td>One of several decisions that a step asks for at the same time. Each part has its own targets and its own completion policy.</td>
+</tr>
+<tr>
+<td>Stand-in</td>
+<td>A person who acts, in their own name, on the tasks of somebody who is away.</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>A program that acts for one person with a key of its own. It is never a person and never a principal of a grant.</td>
+</tr>
+<tr>
+<td>Prepared decision</td>
+<td>An outcome, a comment and the reasons for them that an agent puts on a task. It changes nothing until a person decides.</td>
+</tr>
+<tr>
 <td>Dry run</td>
 <td>An execution that captures writes and emails and does not send them. It can simulate time. Its records expire.</td>
 </tr>
@@ -512,6 +528,11 @@
 <td data-name="Requirement">A compensating event can undo each manual action: edit, claim, release, takeover, reassign, outcome, withdraw, cancel. Each flow sets the limits for undo.</td>
 <td data-name="Traces to">A2, I4</td>
 </tr>
+<tr>
+<td data-name="ID">WF-6</td>
+<td data-name="Requirement">A step can ask several parts for a decision at the same time. It goes on when each part that applies has approved. Any other outcome in one part moves the instance at once. The instance still has one active step.</td>
+<td data-name="Traces to">A1, A4, I5</td>
+</tr>
 </tbody></table></div>
 <h3 id="55-assignment-as"><a class="anchor" href="#55-assignment-as">5.5 Assignment (AS)</a></h3>
 <div class="table stack" tabindex="0"><table>
@@ -556,6 +577,11 @@
 <td data-name="ID">AS-7</td>
 <td data-name="Requirement">A step sets its completion policy: the first person (AS-2, the default), every assignee, or a stated number of assignees. Each assignee records one decision. A reject or a send back moves the instance at once.</td>
 <td data-name="Traces to">A2, A8, I5</td>
+</tr>
+<tr>
+<td data-name="ID">AS-8</td>
+<td data-name="Requirement">A person names a stand-in for a period, for all forms or for some. While it lasts, the tasks of the person also go to the stand-in, who acts in their own name. The record names both. A stand-in has no stand-in of their own, never decides on their own request, and never counts two times in a group.</td>
+<td data-name="Traces to">A1, A2, A8, I13, I14</td>
 </tr>
 </tbody></table></div>
 <h3 id="56-access-control-ac"><a class="anchor" href="#56-access-control-ac">5.6 Access control (AC)</a></h3>
@@ -990,6 +1016,47 @@
 <td data-name="Traces to">A3, A8</td>
 </tr>
 </tbody></table></div>
+<h3 id="514-agents-ag"><a class="anchor" href="#514-agents-ag">5.14 Agents (AG)</a></h3>
+<p>An agent helps a person. A person decides. An agent has no grants of its own, so it can never do more than the person that it acts for.</p>
+<div class="table stack" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Traces to</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-name="ID">AG-1</td>
+<td data-name="Requirement">A person makes a key for an agent. The key names the agent, what it may do (read, build, fill in, submit, prepare), the forms, and an end date. The agent can do only what the key allows and the person may do at that moment. An installation can turn agents off.</td>
+<td data-name="Traces to">A9, I8</td>
+</tr>
+<tr>
+<td data-name="ID">AG-2</td>
+<td data-name="Requirement">Each operation that an agent makes records the person and the agent. Each view of the history shows both.</td>
+<td data-name="Traces to">A8, I14</td>
+</tr>
+<tr>
+<td data-name="ID">AG-3</td>
+<td data-name="Requirement">An agent never decides. The engine refuses an outcome, a signature, a publication, a change of access and an undo from an agent.</td>
+<td data-name="Traces to">A2, A8, A9, I8</td>
+</tr>
+<tr>
+<td data-name="ID">AG-4</td>
+<td data-name="Requirement">An agent can prepare a decision for a person who may take it. The person sees who prepared it and why, and accepts it, changes it or ignores it. The decision records what was prepared and whether the person changed it.</td>
+<td data-name="Traces to">A4, A8, I16</td>
+</tr>
+<tr>
+<td data-name="ID">AG-5</td>
+<td data-name="Requirement">A person sees their agents, when each one last acted and what it did, and ends one at once. An administrator does this for all agents. The agents of a person end when the person is deprovisioned.</td>
+<td data-name="Traces to">A8, I14</td>
+</tr>
+<tr>
+<td data-name="ID">AG-6</td>
+<td data-name="Requirement">The server speaks the Model Context Protocol over HTTP, and the CLI speaks it over standard input and output. Each tool is a sequence of public API calls. What people wrote comes back marked as data, apart from what CoForms says.</td>
+<td data-name="Traces to">A3, A9, I8, I12</td>
+</tr>
+</tbody></table></div>
 <h2 id="6-out-of-scope"><a class="anchor" href="#6-out-of-scope">6. Out of scope</a></h2>
 <p>Each item is excluded on purpose. To add an item, amend this document (section 10).</p>
 <div class="table" tabindex="0"><table>
@@ -1000,8 +1067,16 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>Parallel steps</td>
-<td>Linear steps with branches (WF-1) are sufficient for the pilot. Concurrency needs a separate design.</td>
+<td>Parallel branches of steps</td>
+<td>A step with parts (WF-6) asks several people at the same time and keeps one active step. Branches with steps of their own need a separate design.</td>
+</tr>
+<tr>
+<td>An agent that decides, or that a grant names</td>
+<td>AG-3. A person is responsible for each decision.</td>
+</tr>
+<tr>
+<td>A language model in the product</td>
+<td>An agent brings its own. CoForms sends no answer of a form to a model.</td>
 </tr>
 <tr>
 <td>Co-editing a form during fill-in</td>
@@ -1014,10 +1089,6 @@
 <tr>
 <td>Reporting views beyond VT-7 and VT-9, and BI integration</td>
 <td>After 1.0. The API and the log are the integration points.</td>
-</tr>
-<tr>
-<td>Delegation and out-of-office</td>
-<td>Takeover (AS-3) covers this need for now.</td>
 </tr>
 <tr>
 <td>Notification digests</td>
@@ -1222,6 +1293,16 @@
 <td data-name="What is not"></td>
 </tr>
 <tr>
+<td data-name="ID">AS-8</td>
+<td data-name="What is there">A stand-in for a period, in the engine, the CLI, the emails and the interface (S21, ADR 0038, integration/absences.test.ts).</td>
+<td data-name="What is not">A suite in the interface.</td>
+</tr>
+<tr>
+<td data-name="ID">WF-6</td>
+<td data-name="What is there">Parts of a step that decide side by side (S20, ADR 0037, integration/web-journey-purchase.test.ts, integration/parts-together.test.ts), in the engine, the API, the CLI, the interface and the demo organization.</td>
+<td data-name="What is not">A suite of its own in the interface. A part that captures values.</td>
+</tr>
+<tr>
 <td data-name="ID">SE-1, SE-2</td>
 <td data-name="What is there">A page for the delivery of every email. A form names the answers that its emails hold (ADR 0034).</td>
 <td data-name="What is not">The status <code>bounced</code>: the worker reads no bounces.</td>
@@ -1247,13 +1328,23 @@
 <td data-name="What is not">A suite in the interface for VT-10, VT-11 and AC-6.</td>
 </tr>
 <tr>
+<td data-name="ID">AG-1 to AG-5</td>
+<td data-name="What is there">Keys for agents that act for one person, prepared decisions, both names in every history, and the pages for a person and an administrator (S19, ADR 0035, integration/agents.test.ts, integration/web-agents.test.ts).</td>
+<td data-name="What is not">A list for the reviewer of how often each person changed what was prepared.</td>
+</tr>
+<tr>
 <td data-name="ID">DX-5, DX-6</td>
 <td data-name="What is there">A flow in TypeScript, the types of its values, and its test cases.</td>
 <td data-name="What is not">A published package.</td>
 </tr>
 <tr>
+<td data-name="ID">AG-6</td>
+<td data-name="What is there">The Model Context Protocol at <code>/mcp</code> and in <code>coforms mcp</code>, with fifteen tools, a guide to the format of a form and two prompts (ADR 0036). The official clients of its last two eras call every tool in the tests.</td>
+<td data-name="What is not">A sign-in with OAuth, which assistants on a web page need. A read of the content of a file.</td>
+</tr>
+<tr>
 <td data-name="ID">DE-5</td>
-<td data-name="What is there">Backup and restore with attached files, and the migration of a store that 0.1.0 filled.</td>
+<td data-name="What is there">Backup and restore with attached files, and the migration of a store that 0.1.0 filled (integration/upgrade.test.ts).</td>
 <td data-name="What is not">A test in CI that upgrades from the released image.</td>
 </tr>
 </tbody></table></div>
@@ -1623,6 +1714,24 @@
 <td data-name="IDs">VT-1, VT-7, VT-11</td>
 <td data-name="Reason">The interface was rebuilt (ADR 0025), and the text described the screens before it.</td>
 </tr>
+<tr>
+<td data-name="Date">2026-12-25</td>
+<td data-name="Change">A new section 5.14 gives AG-1 to AG-6: an agent acts for one person, with a key, and never decides. Section 6 keeps a deciding agent and a built-in language model out.</td>
+<td data-name="IDs">AG-1 to AG-6, A8, A9</td>
+<td data-name="Reason">People already use assistants to build and fill in forms. With the key of a person, the log would say that the person did it. The record must show both, and a decision must stay with a person.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-25</td>
+<td data-name="Change">5.4 gains WF-6, parts of a step. Section 6 keeps parallel branches of steps out.</td>
+<td data-name="IDs">WF-6, WF-1, AS-7</td>
+<td data-name="Reason">Legal, finance and IT often read the same request, and none of them needs the answer of another. One after the other, the request waits three times.</td>
+</tr>
+<tr>
+<td data-name="Date">2026-12-25</td>
+<td data-name="Change">5.5 gains AS-8, a stand-in, and section 6 loses the delegation row.</td>
+<td data-name="IDs">AS-8, AS-3</td>
+<td data-name="Reason">A takeover needs a peer in the same group. A step that goes to one person, such as the manager of the starter, has none, so it waits until that person is back.</td>
+</tr>
 </tbody></table></div>
 </article>
 <footer class="foot">
@@ -1644,6 +1753,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -1676,7 +1786,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -1690,7 +1801,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#contents">Contents</a></li><li><a href="#1-purpose">1. Purpose</a></li><li><a href="#2-axioms">2. Axioms</a></li><li><a href="#3-glossary">3. Glossary</a></li><li><a href="#4-invariants">4. Invariants</a></li><li><a href="#5-in-scope">5. In scope</a></li><li class="inner"><a href="#51-identity-id">5.1 Identity (ID)</a></li><li class="inner"><a href="#52-definitions-df">5.2 Definitions (DF)</a></li><li class="inner"><a href="#53-forms-and-rules-fm">5.3 Forms and rules (FM)</a></li><li class="inner"><a href="#54-workflow-wf">5.4 Workflow (WF)</a></li><li class="inner"><a href="#55-assignment-as">5.5 Assignment (AS)</a></li><li class="inner"><a href="#56-access-control-ac">5.6 Access control (AC)</a></li><li class="inner"><a href="#57-side-effects-se">5.7 Side effects (SE)</a></li><li class="inner"><a href="#58-realtime-and-resilience-rt">5.8 Realtime and resilience (RT)</a></li><li class="inner"><a href="#59-dry-run-dr">5.9 Dry run (DR)</a></li><li class="inner"><a href="#510-visibility-and-timeline-vt">5.10 Visibility and timeline (VT)</a></li><li class="inner"><a href="#511-developer-surface-dx">5.11 Developer surface (DX)</a></li><li class="inner"><a href="#512-output-ou">5.12 Output (OU)</a></li><li class="inner"><a href="#513-deployment-and-template-de">5.13 Deployment and template (DE)</a></li><li><a href="#6-out-of-scope">6. Out of scope</a></li><li><a href="#7-exit-criteria-for-100">7. Exit criteria for 1.0.0</a></li><li><a href="#8-release-plan">8. Release plan</a></li><li class="inner"><a href="#81-after-010">8.1 After 0.1.0</a></li><li><a href="#9-versioning">9. Versioning</a></li><li class="inner"><a href="#91-public-surfaces">9.1 Public surfaces</a></li><li class="inner"><a href="#92-product-version">9.2 Product version</a></li><li class="inner"><a href="#93-schema-and-event-evolution">9.3 Schema and event evolution</a></li><li class="inner"><a href="#94-deprecation-from-100">9.4 Deprecation (from 1.0.0)</a></li><li class="inner"><a href="#95-changelog">9.5 Changelog</a></li><li class="inner"><a href="#96-commits">9.6 Commits</a></li><li><a href="#10-scope-rules">10. Scope rules</a></li><li><a href="#11-engineering-practice">11. Engineering practice</a></li><li class="inner"><a href="#111-work-sequence">11.1 Work sequence</a></li><li class="inner"><a href="#112-contracts-first">11.2 Contracts first</a></li><li class="inner"><a href="#113-architecture-decision-records">11.3 Architecture Decision Records</a></li><li class="inner"><a href="#114-tests">11.4 Tests</a></li><li class="inner"><a href="#115-commits-and-history">11.5 Commits and history</a></li><li class="inner"><a href="#116-definition-of-done">11.6 Definition of done</a></li><li><a href="#12-decisions">12. Decisions</a></li><li><a href="#13-scope-ledger">13. Scope Ledger</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#contents">Contents</a></li><li><a href="#1-purpose">1. Purpose</a></li><li><a href="#2-axioms">2. Axioms</a></li><li><a href="#3-glossary">3. Glossary</a></li><li><a href="#4-invariants">4. Invariants</a></li><li><a href="#5-in-scope">5. In scope</a></li><li class="inner"><a href="#51-identity-id">5.1 Identity (ID)</a></li><li class="inner"><a href="#52-definitions-df">5.2 Definitions (DF)</a></li><li class="inner"><a href="#53-forms-and-rules-fm">5.3 Forms and rules (FM)</a></li><li class="inner"><a href="#54-workflow-wf">5.4 Workflow (WF)</a></li><li class="inner"><a href="#55-assignment-as">5.5 Assignment (AS)</a></li><li class="inner"><a href="#56-access-control-ac">5.6 Access control (AC)</a></li><li class="inner"><a href="#57-side-effects-se">5.7 Side effects (SE)</a></li><li class="inner"><a href="#58-realtime-and-resilience-rt">5.8 Realtime and resilience (RT)</a></li><li class="inner"><a href="#59-dry-run-dr">5.9 Dry run (DR)</a></li><li class="inner"><a href="#510-visibility-and-timeline-vt">5.10 Visibility and timeline (VT)</a></li><li class="inner"><a href="#511-developer-surface-dx">5.11 Developer surface (DX)</a></li><li class="inner"><a href="#512-output-ou">5.12 Output (OU)</a></li><li class="inner"><a href="#513-deployment-and-template-de">5.13 Deployment and template (DE)</a></li><li class="inner"><a href="#514-agents-ag">5.14 Agents (AG)</a></li><li><a href="#6-out-of-scope">6. Out of scope</a></li><li><a href="#7-exit-criteria-for-100">7. Exit criteria for 1.0.0</a></li><li><a href="#8-release-plan">8. Release plan</a></li><li class="inner"><a href="#81-after-010">8.1 After 0.1.0</a></li><li><a href="#9-versioning">9. Versioning</a></li><li class="inner"><a href="#91-public-surfaces">9.1 Public surfaces</a></li><li class="inner"><a href="#92-product-version">9.2 Product version</a></li><li class="inner"><a href="#93-schema-and-event-evolution">9.3 Schema and event evolution</a></li><li class="inner"><a href="#94-deprecation-from-100">9.4 Deprecation (from 1.0.0)</a></li><li class="inner"><a href="#95-changelog">9.5 Changelog</a></li><li class="inner"><a href="#96-commits">9.6 Commits</a></li><li><a href="#10-scope-rules">10. Scope rules</a></li><li><a href="#11-engineering-practice">11. Engineering practice</a></li><li class="inner"><a href="#111-work-sequence">11.1 Work sequence</a></li><li class="inner"><a href="#112-contracts-first">11.2 Contracts first</a></li><li class="inner"><a href="#113-architecture-decision-records">11.3 Architecture Decision Records</a></li><li class="inner"><a href="#114-tests">11.4 Tests</a></li><li class="inner"><a href="#115-commits-and-history">11.5 Commits and history</a></li><li class="inner"><a href="#116-definition-of-done">11.6 Definition of done</a></li><li><a href="#12-decisions">12. Decisions</a></li><li><a href="#13-scope-ledger">13. Scope Ledger</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

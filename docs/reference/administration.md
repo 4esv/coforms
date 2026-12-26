@@ -40,6 +40,20 @@ Deprovisions one user. The server disables the account in the identity provider,
 
 Parameters: `id` (required).
 
+## Read the agents of everybody
+
+`GET /api/v1/admin/agents`
+
+Every agent of the organization, for a holder of `org.grants` on the organization. What one did is in the audit log (`readAudit` with `agent`).
+
+## End an agent of somebody
+
+`DELETE /api/v1/admin/agents/{agentId}`
+
+As `endAgent`, for a holder of `org.grants` on the organization. The log names the administrator who ended it.
+
+Parameters: `agentId` (required).
+
 ## What became of every email
 
 `GET /api/v1/admin/mail`
@@ -72,6 +86,36 @@ The answer of `deprovisionUser` before it happens, with nothing written: the tas
 
 Parameters: `id` (required).
 
+## Read when people are away and who stands in
+
+`GET /api/v1/admin/absences`
+
+The absences of everybody, or of one person, the newest period first. It needs `org.grants` on the organization.
+
+Parameters: `person`.
+
+## Name a stand-in for another person
+
+`POST /api/v1/admin/absences`
+
+The same change as `createOwnAbsence`, made by a holder of `org.grants` for somebody who cannot make it, with a reason.
+
+## Change an absence that is not over
+
+`PATCH /api/v1/admin/absences/{absenceId}`
+
+What the body leaves out stays. The first day of an absence that runs stays too.
+
+Parameters: `absenceId` (required).
+
+## End an absence now
+
+`DELETE /api/v1/admin/absences/{absenceId}`
+
+The stand-in loses the tasks at once, and what they decided stands. An absence that has not begun never runs. The log keeps both.
+
+Parameters: `absenceId` (required).
+
 ## Read the roles, who holds them and where
 
 `GET /api/v1/admin/roles`
@@ -84,7 +128,7 @@ A role is a name for a set of scopes, read back from the grants. It decides noth
 
 Who did what, on what and when, newest first. A change of configuration has the state before and after it, and a change of a form has each field that changed. It is a read of the log for a holder of `org.grants` on the organization. It leaves out the drafts that somebody else never sent and what only the people who decide on a request of the caller may read.
 
-Parameters: `actor`, `type`, `kind`, `target`, `q`, `from`, `to`, `before`, `limit`.
+Parameters: `actor`, `type`, `kind`, `target`, `q`, `from`, `to`, `before`, `limit`, `agent`.
 
 ## Export the audit log as CSV
 
@@ -92,4 +136,4 @@ Parameters: `actor`, `type`, `kind`, `target`, `q`, `from`, `to`, `before`, `lim
 
 Every entry that the filters keep, one row each, newest first. Text that a spreadsheet would run as a formula starts with an apostrophe.
 
-Parameters: `actor`, `type`, `kind`, `target`, `q`, `from`, `to`, `before`.
+Parameters: `actor`, `type`, `kind`, `target`, `q`, `from`, `to`, `before`, `agent`.

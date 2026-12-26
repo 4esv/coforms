@@ -118,7 +118,7 @@
 </tr>
 </tbody></table></div>
 <p>A value has a longest size: 2,000 characters on one line, 50,000 for <code>long-text</code>, and 200,000 for all the rows of a <code>repeating</code> section together. A longer one is refused when the person submits, with the field and the limit.</p>
-<p>Each field has a key, a label, optional help text, and whether it is required. Choice controls have an option list. A person with <code>flow.edit</code> can change labels, help text and options; adding or removing a field needs <code>flow.build</code>.</p>
+<p>Each field has a key, a label, optional help text, and whether it is required. A required checkbox has to be ticked, a required list has at least one choice and a required table at least one row with something in it. For a question that a person may answer with no, use the yes/no control. Choice controls have an option list. A person with <code>flow.edit</code> can change labels, help text and options; adding or removing a field needs <code>flow.build</code>.</p>
 <h2 id="files"><a class="anchor" href="#files">Files</a></h2>
 <p>A <code>file</code> field takes one file: a PDF, an image, plain text or CSV, a Word, Excel, PowerPoint or OpenDocument file without macros, or a ZIP archive. Whoever may change the field uploads the file, and whoever reads the field opens it. A PDF or an image opens in the browser; the rest is a download.</p>
 <p>The value of the field is <code>{ &quot;id&quot;, &quot;name&quot;, &quot;size&quot;, &quot;type&quot;, &quot;sha256&quot; }</code>. A signature covers it, so a file that was exchanged after somebody signed shows as changed. A file that was chosen and never sent is removed after a day. An older request may hold only the name of a file.</p>
@@ -202,6 +202,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -234,7 +235,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>

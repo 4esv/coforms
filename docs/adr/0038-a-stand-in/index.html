@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0038: A stand-in acts in their own name, on what waits for one…</title>
+<meta name="description" content="A step can go to one person: the manager of the requester, the person in a field, somebody that the form names. When that person is on leave, nobody else may…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0038-a-stand-in/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0038: A stand-in acts in their own name, on what waits for one person by name">
+<meta property="og:description" content="A step can go to one person: the manager of the requester, the person in a field, somebody that the form names. When that person is on leave, nobody else may…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0038-a-stand-in/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0038-a-stand-in.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0038: A stand-in acts in their own name, on what waits for one person by name","description":"A step can go to one person: the manager of the requester, the person in a field, somebody that the form names. When that person is on leave, nobody else may…","url":"https://coforms.aesv.io/docs/adr/0038-a-stand-in/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0038: A stand-in acts in their own name, on what waits for one person by name","item":"https://coforms.aesv.io/docs/adr/0038-a-stand-in/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0038-a-stand-in-acts-in-their-own-name-on-what-waits-for-one-person-by-name">0038: A stand-in acts in their own name, on what waits for one person by name</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-25</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>#318, S21, AS-8, AS-3, AS-7, SE-2, SE-5, ID-5, A9, I1, I3, I4, I6, I8, I13, I14, ADR 0010, ADR 0017, ADR 0020, ADR 0021, ADR 0027</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>A step can go to one person: the manager of the requester, the person in a field, somebody that the form names. When that person is on leave, nobody else may take the task, so the request waits (A1). People then share a password, or ask an administrator to reassign every request. The first is a decision in a wrong name, and the second is work for each request.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>An absence is configuration on the log.</strong> <code>{ person, standIn, from, until, flows, note }</code> is made, changed and ended by the attributed operation <code>config.absence.changed@1</code> (I14). The person does it for themselves. A holder of <code>org.grants</code> does it for anybody, with a reason. Two absences of one person never have the same day for the same form, so there is never a question of who stands in.</p>
+<p><strong>The right is computed, never stored.</strong> <code>withStanding</code> reads the absences that run at the injected time (I6) and puts the right on the instance that one read or one write uses. No table says who may act. So the right ends at the instant when the period ends, also for a page that is open, a rebuild gives the same answers (I4), and a dry run with a moved clock shows the stand-in.</p>
+<p><strong>Only what waits for the person by name.</strong> That is the task that they hold, a task whose target resolves to them alone (<code>user:</code>, <code>field:</code>, <code>starter</code>, <code>manager-of:</code>), and a decision that a group still expects from them. A task that a team or a group can claim does not go to the stand-in: the other members are there, and to add a person to a team because one member is away would give a right that no owner of the form gave. When the person has claimed such a task, it waits for them by name, and the stand-in gets it.</p>
+<p><strong>The event names both.</strong> <code>actor</code> is the stand-in and <code>standsFor</code> is the person. The outcomes, the rules of the form and the fields are those of the person on that step, and nothing else of the person&#39;s rights is used. The stand-in may not release, reassign, remind or take over in their place, and gets none of their drafts.</p>
+<p><strong>A claim by the stand-in is a claim of the person.</strong> <code>step.claimed@1</code> with <code>standsFor</code> makes the person the holder. When the period ends nothing has to move back, and no task stays with somebody who has no right to it.</p>
+<p><strong>In a group each person counts once.</strong> A decision with <code>standsFor</code> is the decision of the person, and it counts for them. The stand-in takes part in a round one time at most, so one who decides there already decides for themselves only. Otherwise one person would be two of three. A part of a step is a round of its own (<a href="../../../docs/adr/0037-parts-of-a-step/">ADR 0037</a>), so this holds for each part.</p>
+<p><strong>What a stand-in never does.</strong></p>
+<ul>
+<li>Decide on a request that they submitted. If the step can wait for nobody else, the owner of the form gets the alert that nobody can act, with the reason. The request is not in the Unroutable queue: it has an assignee, who comes back.</li>
+<li>Pass it on. A stand-in who is away has a stand-in for their own tasks only.</li>
+<li>Sign as the person. A signature is always of the person who signs (ADR 0020), so it is recorded as the stand-in&#39;s own.</li>
+</ul>
+<p><strong>An agent of the stand-in may prepare, and nothing more.</strong> An agent has the rights of its person at that moment (<a href="../../../docs/adr/0035-an-agent-acts-for-a-person/">ADR 0035</a>), so it can prepare for a task that its person has only as a stand-in. The event names all three: <code>actor</code> is the stand-in, <code>standsFor</code> the person, <code>via</code> the agent. The proposal is for a decision in that place, so it is gone when the right is, also when the stand-in gets the task in their own name later. The person who is away has it in the history and cannot use it, and their own agents get nothing new. No agent sets, changes or ends an absence.</p>
+<p><strong>Whoever decided keeps the read.</strong> A stand-in who decided on a request can read it afterwards, as each person who decided can. The log says so, and not the period.</p>
+<p><strong>Days are days of the installation.</strong> A person names days, and the server stores instants in the time zone of the installation. The last day belongs to the period. A period that begins today begins now, so that somebody can end one in the morning and name another person the same day. The first day of one that runs stays, because what was done on it was done under it. The longest period is a setting, 90 days by default, so that no absence becomes a silent transfer.</p>
+<p><strong>The ends are durable jobs.</strong> The worker records <code>absence.started@1</code> and <code>absence.ended@1</code>, once each (SE-5), and they carry the two emails: the open tasks to the stand-in, and what was decided to the person. They give and take no right. The kind <code>stand-in</code> is by email only, because the inbox and the line on the page already say it in the product.</p>
+<p><strong>Everybody who reads a request sees who is away.</strong> The name of the person, the last day and the name of the stand-in stand beside the assignee, because the requester has to know whom to ask. The note does not: only the two people and the administrators read it.</p>
+<p><strong>A person finds a stand-in by name.</strong> Most people may not read the directory. <code>GET /api/v1/me/absences/people</code> answers at most ten names for two letters or more, no address and no title, and only people who have signed in.</p>
+<p><strong>Two writes at one time.</strong> The base of an append names the last change of the absences, so an operation that was judged under an absence that changed since is judged again.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Reassign the open tasks when the period starts.</strong> Rejected. It writes to every request, new ones need the same, and the way back is a second round in which work can be lost.</li>
+<li><strong>Give the stand-in the grants of the person.</strong> Rejected. It opens every request, form and draft of the person, and the log would no longer say in whose place somebody acted.</li>
+<li><strong>Let the stand-in sign in as the person.</strong> Rejected. A decision in a wrong name is what the product is there to prevent (A8).</li>
+<li><strong>Send team tasks to the stand-in too.</strong> Rejected for now, as said above. A team that has one member is the case where it would help, and there a holder of <code>org.teams</code> adds a second one.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>A read of a request or an inbox now depends on the time. It asks the injected clock.</li>
+<li>A client that shows an assignee can say that the person is away, from <code>away</code> on the same read.</li>
+<li>An email that says that a request was withdrawn or cancelled goes to the person and not to the stand-in.</li>
+<li>An undo follows the rule that it had: the stand-in can undo what they did while the undo time runs, also when the period is over.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0038-a-stand-in.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0038-a-stand-in.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

@@ -86,6 +86,7 @@
 <p>Group membership synchronizes from the identity provider at sign-in and on a schedule. When a user is deprovisioned, every task they hold goes back to the pool and the log records it.</p>
 <h2 id="claiming-and-takeover"><a class="anchor" href="#claiming-and-takeover">Claiming and takeover</a></h2>
 <p>The first eligible person to claim a task holds it. Each step sets when another eligible person may take it over: always, after an idle period (the default is one hour), or never. A flow owner, who holds <code>task.reassign</code>, can give a task to somebody else at any time. <a href="../../docs/acting/#hand-on-or-take-over">Act on work</a> says what each person sees.</p>
+<p>A step that goes to one person has nobody who could take it over. For the days that this person is away, they name a <a href="../../docs/away/">stand-in</a>, who gets what waits for them by name.</p>
 <h2 id="where-an-outcome-leads"><a class="anchor" href="#where-an-outcome-leads">Where an outcome leads</a></h2>
 <p>An outcome completes the step and the request goes to the next one. That is also true for an outcome named <code>reject</code>, unless the step says otherwise. Set <code>transitions</code> on the step to say where an outcome leads:</p>
 <div class="block"><pre tabindex="0"><code>{
@@ -125,13 +126,28 @@
 <p><code>&quot;comment&quot;: &quot;required&quot;</code> in an entry makes the person say why. A rejection does not need the required fields of its step. <code>send_back</code> takes no entry, because the person chooses the step each time. The request form takes no <code>transitions</code>.</p>
 <p>A push is refused when an entry names a step or an outcome that is not there, and when a request could never reach an end. <code>coforms flow validate</code> warns about a <code>reject</code> with no entry. A dry run shows where each outcome leads. See <a href="../../docs/adr/0018-outcome-transitions/">ADR 0018</a>.</p>
 <h2 id="several-people-decide"><a class="anchor" href="#several-people-decide">Several people decide</a></h2>
-<p>A step can need the approval of every assignee, or of a number of them. See <a href="../../docs/group-decisions/">Group decisions</a>.</p>
+<p>A step can need the approval of every assignee, or of a number of them. It can also ask several offices at the same time, each with its own people, condition, fields and deadline:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;reviews&quot;</span>,
+  <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Reviews&quot;</span>,
+  <span class="c-string">&quot;outcomes&quot;</span>: [<span class="c-string">&quot;approve&quot;</span>, <span class="c-string">&quot;reject&quot;</span>, <span class="c-string">&quot;send_back&quot;</span>],
+  <span class="c-string">&quot;parts&quot;</span>: [
+    { <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;legal&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Legal&quot;</span>, <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;team&quot;</span>: <span class="c-string">&quot;legal&quot;</span> }] },
+    {
+      <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;finance&quot;</span>,
+      <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Finance&quot;</span>,
+      <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;team&quot;</span>: <span class="c-string">&quot;finance&quot;</span> }],
+      <span class="c-string">&quot;skipWhen&quot;</span>: { <span class="c-string">&quot;&lt;=&quot;</span>: [{ <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;yearly&quot;</span> }, <span class="c-number">5000</span>] }
+    }
+  ]
+}</code></pre></div>
+<p>The request leaves the step when each part that applies has approved. See <a href="../../docs/group-decisions/#several-offices-at-the-same-time">Group decisions</a>.</p>
 <h2 id="reminders-and-escalation"><a class="anchor" href="#reminders-and-escalation">Reminders and escalation</a></h2>
-<p>Each step can set a reminder interval and a deadline from the task&#39;s start. Reminders go to the holder, or to the assignees while nobody holds the task, at the interval, and stop at the deadline. On a step that several people decide, each person who has not decided gets one. At the deadline the escalation notifies a person or adds targets; it never removes the current owner.</p>
+<p>Each step can set a reminder interval and a deadline from the task&#39;s start. Reminders go to the holder, or to the assignees while nobody holds the task, at the interval, and stop at the deadline. On a step that several people decide, each person who has not decided gets one. A part of a step can have its own interval and deadline, and has those of the step where it sets none. At the deadline the escalation notifies a person or adds targets; it never removes the current owner.</p>
 <p>Timers are durable jobs in PostgreSQL. The engine creates and cancels them in the same transaction as the task they belong to, so a task completed before the deadline cancels its timers atomically, and a worker that stops and restarts near the deadline fires the escalation exactly once.</p>
 <p>In a dry run the clock is simulated: &quot;advance one day&quot; fires the reminder and &quot;advance three days&quot; fires the escalation, and both show in the preview inbox. See <a href="../../docs/builder/#preview-and-test">Build a form</a>.</p>
 <h2 id="no-assignee"><a class="anchor" href="#no-assignee">No assignee</a></h2>
-<p>A task can reach nobody, because a field names a person who left, a team is empty, or the requester has no manager. It then has <strong>no assignee</strong> instead of waiting in silence. The owners of the form get an email and a notification, the timeline gives the reason, and the request stands in the view <strong>No assignee</strong> of the list, where an owner reassigns it. An escalation that adds somebody to the step gives it an assignee too. The API, the log and the CLI call this the Unroutable queue.</p>
+<p>A task can reach nobody, because a field names a person who left, a team is empty, or the requester has no manager. It then has <strong>no assignee</strong> instead of waiting in silence. The owners of the form get an email and a notification, the timeline gives the reason, and the request stands in the view <strong>No assignee</strong> of the list, where an owner reassigns it. An escalation that adds somebody to the step gives it an assignee too. On a step with parts, one part without people is enough for this. The email names the part, and the other parts can decide meanwhile. The API, the log and the CLI call this the Unroutable queue.</p>
 <h2 id="explaining-a-route"><a class="anchor" href="#explaining-a-route">Explaining a route</a></h2>
 <p>A dry run prints each step with its target and the people it gives, or why it is skipped:</p>
 <div class="block"><pre tabindex="0"><code>$ coforms flow dry-run travel-authorization --data small.json
@@ -165,6 +181,7 @@ timer: escalation at 2026-12-29T14:04:55.089Z</code></pre></div>
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -197,7 +214,8 @@ timer: escalation at 2026-12-29T14:04:55.089Z</code></pre></div>
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>

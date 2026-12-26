@@ -8,6 +8,7 @@
   <url><loc>https://coforms.aesv.io/docs/limits/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/acting/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/board/</loc></url>
+  <url><loc>https://coforms.aesv.io/docs/away/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/realtime-offline/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/builder/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/forms/</loc></url>
@@ -25,6 +26,7 @@
   <url><loc>https://coforms.aesv.io/docs/cli/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/api/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/agents/</loc></url>
+  <url><loc>https://coforms.aesv.io/docs/mcp/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/reference/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/reference/operations/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/reference/requests/</loc></url>
@@ -74,4 +76,8 @@
   <url><loc>https://coforms.aesv.io/docs/adr/0032-labels/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/adr/0033-currency/</loc></url>
   <url><loc>https://coforms.aesv.io/docs/adr/0034-what-an-email-holds/</loc></url>
+  <url><loc>https://coforms.aesv.io/docs/adr/0035-an-agent-acts-for-a-person/</loc></url>
+  <url><loc>https://coforms.aesv.io/docs/adr/0036-tools-for-an-assistant/</loc></url>
+  <url><loc>https://coforms.aesv.io/docs/adr/0037-parts-of-a-step/</loc></url>
+  <url><loc>https://coforms.aesv.io/docs/adr/0038-a-stand-in/</loc></url>
 </urlset>

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Group decisions · CoForms</title>
-<meta name="description" content="Let several people decide on one step of a CoForms flow: everyone, or a number of them. Who is asked, what closes the step, how to undo a decision, and what…">
+<meta name="description" content="Let several people decide on one step of a CoForms flow: everyone, a number of them, or several offices side by side. Who is asked, what closes the step, how…">
 <link rel="canonical" href="https://coforms.aesv.io/docs/group-decisions/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1f56b5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="CoForms">
 <meta property="og:title" content="Group decisions">
-<meta property="og:description" content="Let several people decide on one step of a CoForms flow: everyone, or a number of them. Who is asked, what closes the step, how to undo a decision, and what…">
+<meta property="og:description" content="Let several people decide on one step of a CoForms flow: everyone, a number of them, or several offices side by side. Who is asked, what closes the step, how…">
 <meta property="og:url" content="https://coforms.aesv.io/docs/group-decisions/">
 <meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../../assets/docs.css">
 <link rel="alternate" type="text/markdown" href="../../docs/group-decisions.md">
 <link rel="sitemap" type="application/xml" href="../../sitemap.xml">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Group decisions","description":"Let several people decide on one step of a CoForms flow: everyone, or a number of them. Who is asked, what closes the step, how to undo a decision, and what…","url":"https://coforms.aesv.io/docs/group-decisions/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Group decisions","item":"https://coforms.aesv.io/docs/group-decisions/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Group decisions","description":"Let several people decide on one step of a CoForms flow: everyone, a number of them, or several offices side by side. Who is asked, what closes the step, how…","url":"https://coforms.aesv.io/docs/group-decisions/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Group decisions","item":"https://coforms.aesv.io/docs/group-decisions/"}]}]}</script>
 <script type="module" src="../../assets/docs.js"></script>
 </head>
 <body data-root="../../">
@@ -73,7 +73,75 @@
 <p><code>approve</code> counts toward the number, or the first outcome in the list when the step has no <code>approve</code>. Any other outcome closes the step at once: a return goes to the step it names, and the rest lead <a href="../../docs/routing/#where-an-outcome-leads">where the step says</a>, which is the next step by default.</p>
 <h2 id="who-is-asked"><a class="anchor" href="#who-is-asked">Who is asked</a></h2>
 <p>The people are fixed when the request enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for.</p>
+<p>A person who is away can have a <a href="../../docs/away/">stand-in</a>, whose decision then counts as that of the person. Each person takes part once, so somebody who decides here already cannot decide for another one too. In a step with parts that is once in each part.</p>
 <p>A flow owner can add a person with a reassign, or replace one who has not decided. An escalation adds its targets to the people who decide. If too few people are found to reach the number, the task has <a href="../../docs/routing/#no-assignee">no assignee</a>.</p>
+<h2 id="several-offices-at-the-same-time"><a class="anchor" href="#several-offices-at-the-same-time">Several offices at the same time</a></h2>
+<p>Legal, finance and IT read the same contract, and none of them needs the answer of another. Give the step <strong>parts</strong>: each part is one office, and all of them have the request at once. The steps of the request show a line for each part, with who approved and who it waits for.</p>
+<p>In the builder, open <strong>Workflow</strong>, select the step and choose <strong>Several parts side by side</strong> under <strong>Who decides</strong>. In a file, set <code>parts</code> in place of <code>targets</code> (<a href="https://github.com/4esv/coforms/blob/main/examples/supplier-contract.flow.ts" rel="noopener">the whole file</a>):</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;reviews&quot;</span>,
+  <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Reviews&quot;</span>,
+  <span class="c-string">&quot;fields&quot;</span>: [
+    { <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;supplier&quot;</span>, <span class="c-string">&quot;control&quot;</span>: <span class="c-string">&quot;text&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Supplier&quot;</span> },
+    { <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;yearly&quot;</span>, <span class="c-string">&quot;control&quot;</span>: <span class="c-string">&quot;money&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Cost per year&quot;</span> },
+    { <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;draft&quot;</span>, <span class="c-string">&quot;control&quot;</span>: <span class="c-string">&quot;text&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Link to the draft&quot;</span> }
+  ],
+  <span class="c-string">&quot;outcomes&quot;</span>: [<span class="c-string">&quot;approve&quot;</span>, <span class="c-string">&quot;reject&quot;</span>, <span class="c-string">&quot;send_back&quot;</span>],
+  <span class="c-string">&quot;transitions&quot;</span>: { <span class="c-string">&quot;reject&quot;</span>: { <span class="c-string">&quot;end&quot;</span>: <span class="c-string">&quot;rejected&quot;</span>, <span class="c-string">&quot;comment&quot;</span>: <span class="c-string">&quot;required&quot;</span> } },
+  <span class="c-string">&quot;parts&quot;</span>: [
+    { <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;legal&quot;</span>, <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Legal&quot;</span>, <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;team&quot;</span>: <span class="c-string">&quot;legal&quot;</span> }] },
+    {
+      <span class="c-string">&quot;key&quot;</span>: <span class="c-string">&quot;finance&quot;</span>,
+      <span class="c-string">&quot;label&quot;</span>: <span class="c-string">&quot;Finance&quot;</span>,
+      <span class="c-string">&quot;targets&quot;</span>: [{ <span class="c-string">&quot;team&quot;</span>: <span class="c-string">&quot;finance&quot;</span> }],
+      <span class="c-string">&quot;completion&quot;</span>: { <span class="c-string">&quot;count&quot;</span>: <span class="c-number">2</span> },
+      <span class="c-string">&quot;skipWhen&quot;</span>: { <span class="c-string">&quot;&lt;=&quot;</span>: [{ <span class="c-string">&quot;var&quot;</span>: <span class="c-string">&quot;yearly&quot;</span> }, <span class="c-number">5000</span>] },
+      <span class="c-string">&quot;fields&quot;</span>: [<span class="c-string">&quot;supplier&quot;</span>, <span class="c-string">&quot;yearly&quot;</span>]
+    }
+  ]
+}</code></pre></div>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>A part has</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>key</code>, <code>label</code></td>
+<td>Its name. People read the label.</td>
+</tr>
+<tr>
+<td><code>targets</code></td>
+<td>Who decides for it, as on a <a href="../../docs/routing/#target-types">step</a>.</td>
+</tr>
+<tr>
+<td><code>completion</code></td>
+<td>How many of them must approve. Without it, one is enough. Nobody claims a part.</td>
+</tr>
+<tr>
+<td><code>skipWhen</code></td>
+<td>The part does not apply when this holds. The request then does not wait for it, and its page says why.</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td>What its people see. Without it, all that the step shows.</td>
+</tr>
+<tr>
+<td><code>reminderMinutes</code>, <code>deadlineMinutes</code>, <code>escalationTargets</code></td>
+<td>Its own times. Without them, those of the step.</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>The request goes on when each part that applies has approved, in any order. If no part applies, the step is skipped.</li>
+<li>A rejection or a return by one part counts at once for the whole step, and the others lose the task. The history keeps what they had decided.</li>
+<li>The buttons and where they lead belong to the step, and so does the permission to use them.</li>
+<li>Somebody who belongs to two parts decides for each one. The page asks for which part the decision is.</li>
+<li>An <a href="../../docs/agents/#decide-with-a-prepared-decision">agent</a> prepares a decision for one part, and only the people of that part read it.</li>
+<li>If one part has nobody, the owners of the form get an email that names it. The other parts can decide meanwhile.</li>
+<li><a href="../../docs/board/">Reports</a> show the time of each part, so you see which office takes longest.</li>
+</ul>
+<p>A part cannot ask for answers. An office that has to fill in a field needs a step of its own. A condition on a later step cannot ask what a part decided. See <a href="../../docs/adr/0037-parts-of-a-step/">ADR 0037</a>.</p>
 <h2 id="test-it"><a class="anchor" href="#test-it">Test it</a></h2>
 <p>A <a href="../../docs/test-a-flow/">test case</a> decides as each person in turn. This one says that two of three are enough:</p>
 <div class="block"><pre tabindex="0"><code>{
@@ -84,6 +152,20 @@
     { <span class="c-string">&quot;by&quot;</span>: <span class="c-string">&quot;kai&quot;</span>, <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span> }
   ],
   <span class="c-string">&quot;expect&quot;</span>: { <span class="c-string">&quot;done&quot;</span>: <span class="c-word">true</span> }
+}</code></pre></div>
+<p>For a step with parts, a case can say which parts apply and which ones the request still waits for. An action names a <code>part</code> when the person belongs to more than one:</p>
+<div class="block"><pre tabindex="0"><code>{
+  <span class="c-string">&quot;name&quot;</span>: <span class="c-string">&quot;one of finance is not enough&quot;</span>,
+  <span class="c-string">&quot;data&quot;</span>: { <span class="c-string">&quot;yearly&quot;</span>: <span class="c-number">24000</span> },
+  <span class="c-string">&quot;actions&quot;</span>: [
+    { <span class="c-string">&quot;by&quot;</span>: <span class="c-string">&quot;lea&quot;</span>, <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span> },
+    { <span class="c-string">&quot;by&quot;</span>: <span class="c-string">&quot;fay&quot;</span>, <span class="c-string">&quot;outcome&quot;</span>: <span class="c-string">&quot;approve&quot;</span>, <span class="c-string">&quot;part&quot;</span>: <span class="c-string">&quot;finance&quot;</span> }
+  ],
+  <span class="c-string">&quot;expect&quot;</span>: {
+    <span class="c-string">&quot;parts&quot;</span>: { <span class="c-string">&quot;reviews&quot;</span>: [<span class="c-string">&quot;legal&quot;</span>, <span class="c-string">&quot;finance&quot;</span>] },
+    <span class="c-string">&quot;at&quot;</span>: <span class="c-string">&quot;reviews&quot;</span>,
+    <span class="c-string">&quot;waits&quot;</span>: [<span class="c-string">&quot;finance&quot;</span>]
+  }
 }</code></pre></div>
 </article>
 <nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/routing/"><span>Before</span> Who a step goes to</a><a rel="next" href="../../docs/connectors/"><span>Next</span> Connections</a></nav>
@@ -106,6 +188,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -138,7 +221,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -152,7 +236,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#decide">Decide</a></li><li><a href="#set-it-up">Set it up</a></li><li><a href="#what-closes-the-step">What closes the step</a></li><li><a href="#who-is-asked">Who is asked</a></li><li><a href="#test-it">Test it</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#decide">Decide</a></li><li><a href="#set-it-up">Set it up</a></li><li><a href="#what-closes-the-step">What closes the step</a></li><li><a href="#who-is-asked">Who is asked</a></li><li><a href="#several-offices-at-the-same-time">Several offices at the same time</a></li><li><a href="#test-it">Test it</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

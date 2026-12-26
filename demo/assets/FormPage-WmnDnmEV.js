@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-XKyaHtl9.js";import{a as t}from"./react-Clc_c9iq.js";import{Or as n,dt as r,r as i}from"./session-CvDY2rjA.js";var a=e(t(),1);function o({params:e}){let{can:t}=i(),o=e.form??``,s=[`flow.build`,`flow.edit`,`flow.dryrun`].some(e=>t(e,o))?n.editForm(o):n.newRequest(o);return(0,a.useEffect)(()=>r(s,{replace:!0}),[s]),null}export{o as default};

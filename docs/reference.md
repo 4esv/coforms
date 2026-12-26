@@ -48,11 +48,20 @@ What waits for the caller, what they were told, and how they want to hear of it.
 - `POST /api/v1/notifications/read`: Mark notifications as read
 - `GET /api/v1/me/preferences`: Read how the caller wants to hear of each kind
 - `PUT /api/v1/me/preferences`: Change how the caller wants to hear of some kinds
+- `GET /api/v1/me/agents`: Read the agents of the caller
+- `POST /api/v1/me/agents`: Make a key for an agent
+- `DELETE /api/v1/me/agents/{agentId}`: End an agent of the caller
+- `GET /api/v1/me/agents/{agentId}/activity`: Read what an agent of the caller did
+- `GET /api/v1/me/absences`: Read when the caller is away and who stands in
+- `POST /api/v1/me/absences`: Name a stand-in for a period
+- `GET /api/v1/me/absences/people`: Find a person who could stand in
+- `PATCH /api/v1/me/absences/{absenceId}`: Change an absence that is not over
+- `DELETE /api/v1/me/absences/{absenceId}`: End an absence now
 - `GET /api/v1/inbox/requests`: The inbox as rows of the request list
 
 ## Forms
 
-Read, write, dry-run, publish and compare a form, which the API calls a flow.
+Read, write, check, dry-run, publish and compare a form, which the API calls a flow.
 
 - `GET /api/v1/flows/{slug}`: Read the published flow by slug
 - `GET /api/v1/flows/{slug}/diff`: Read the difference between two points of a flow's history
@@ -63,6 +72,7 @@ Read, write, dry-run, publish and compare a form, which the API calls a flow.
 - `GET /api/v1/flows/{slug}/draft`: Read the draft definition
 - `PUT /api/v1/flows/{slug}/draft`: Write the draft definition
 - `POST /api/v1/flows/{slug}/dry-run`: Run a version or the draft of a flow as a dry run
+- `POST /api/v1/flows/{slug}/check`: Check a definition without saving it
 - `POST /api/v1/flows/{slug}/publish`: Publish the draft
 
 ## Reports and exports
@@ -85,10 +95,16 @@ The directory, the teams, who may do what, the audit log and every email.
 - `GET /api/v1/admin/templates`: List the email templates with their variables and a preview
 - `GET /api/v1/admin/groups`: List the directory groups
 - `POST /api/v1/admin/users/{id}/deprovision`: Deprovision a directory user
+- `GET /api/v1/admin/agents`: Read the agents of everybody
+- `DELETE /api/v1/admin/agents/{agentId}`: End an agent of somebody
 - `GET /api/v1/admin/mail`: What became of every email
 - `POST /api/v1/admin/mail/{mailId}/resend`: Send one email again
 - `GET /api/v1/admin/access`: What one person may do on one form, and why
 - `GET /api/v1/admin/users/{id}/deactivation`: What happens to the work of a person who leaves
+- `GET /api/v1/admin/absences`: Read when people are away and who stands in
+- `POST /api/v1/admin/absences`: Name a stand-in for another person
+- `PATCH /api/v1/admin/absences/{absenceId}`: Change an absence that is not over
+- `DELETE /api/v1/admin/absences/{absenceId}`: End an absence now
 - `GET /api/v1/admin/roles`: Read the roles, who holds them and where
 - `GET /api/v1/admin/audit`: Read the audit log
 - `GET /api/v1/admin/audit.csv`: Export the audit log as CSV

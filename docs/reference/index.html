@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>API reference · CoForms</title>
-<meta name="description" content="All 73 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.">
+<meta name="description" content="All 89 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.">
 <link rel="canonical" href="https://coforms.aesv.io/docs/reference/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1f56b5">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="CoForms">
 <meta property="og:title" content="API reference">
-<meta property="og:description" content="All 73 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.">
+<meta property="og:description" content="All 89 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.">
 <meta property="og:url" content="https://coforms.aesv.io/docs/reference/">
 <meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../../assets/docs.css">
 <link rel="alternate" type="text/markdown" href="../../docs/reference.md">
 <link rel="sitemap" type="application/xml" href="../../sitemap.xml">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"API reference","description":"All 73 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.","url":"https://coforms.aesv.io/docs/reference/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"API reference","item":"https://coforms.aesv.io/docs/reference/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"API reference","description":"All 89 operations of the CoForms HTTP API, by part: requests, forms, the inbox, reports, people and access, with parameters, bodies and answers.","url":"https://coforms.aesv.io/docs/reference/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"API reference","item":"https://coforms.aesv.io/docs/reference/"}]}]}</script>
 <script type="module" src="../../assets/docs.js"></script>
 </head>
 <body data-root="../../">
@@ -78,9 +78,18 @@
 <li><a href="../../docs/reference/inbox/#markNotificationsRead"><span class="method m-post">POST</span> <code>/notifications/read</code> <span>Mark notifications as read</span></a></li>
 <li><a href="../../docs/reference/inbox/#readPreferences"><span class="method m-get">GET</span> <code>/me/preferences</code> <span>Read how the caller wants to hear of each kind</span></a></li>
 <li><a href="../../docs/reference/inbox/#writePreferences"><span class="method m-put">PUT</span> <code>/me/preferences</code> <span>Change how the caller wants to hear of some kinds</span></a></li>
+<li><a href="../../docs/reference/inbox/#listMyAgents"><span class="method m-get">GET</span> <code>/me/agents</code> <span>Read the agents of the caller</span></a></li>
+<li><a href="../../docs/reference/inbox/#createAgent"><span class="method m-post">POST</span> <code>/me/agents</code> <span>Make a key for an agent</span></a></li>
+<li><a href="../../docs/reference/inbox/#endAgent"><span class="method m-delete">DELETE</span> <code>/me/agents/{agentId}</code> <span>End an agent of the caller</span></a></li>
+<li><a href="../../docs/reference/inbox/#readAgentActivity"><span class="method m-get">GET</span> <code>/me/agents/{agentId}/activity</code> <span>Read what an agent of the caller did</span></a></li>
+<li><a href="../../docs/reference/inbox/#listOwnAbsences"><span class="method m-get">GET</span> <code>/me/absences</code> <span>Read when the caller is away and who stands in</span></a></li>
+<li><a href="../../docs/reference/inbox/#createOwnAbsence"><span class="method m-post">POST</span> <code>/me/absences</code> <span>Name a stand-in for a period</span></a></li>
+<li><a href="../../docs/reference/inbox/#searchStandIns"><span class="method m-get">GET</span> <code>/me/absences/people</code> <span>Find a person who could stand in</span></a></li>
+<li><a href="../../docs/reference/inbox/#changeOwnAbsence"><span class="method m-patch">PATCH</span> <code>/me/absences/{absenceId}</code> <span>Change an absence that is not over</span></a></li>
+<li><a href="../../docs/reference/inbox/#endOwnAbsence"><span class="method m-delete">DELETE</span> <code>/me/absences/{absenceId}</code> <span>End an absence now</span></a></li>
 <li><a href="../../docs/reference/inbox/#listInboxRequests"><span class="method m-get">GET</span> <code>/inbox/requests</code> <span>The inbox as rows of the request list</span></a></li></ul>
 <h2 id="forms"><a href="../../docs/reference/forms/">Forms</a></h2>
-<p>Read, write, dry-run, publish and compare a form, which the API calls a flow.</p>
+<p>Read, write, check, dry-run, publish and compare a form, which the API calls a flow.</p>
 <ul class="calls"><li><a href="../../docs/reference/forms/#readFlow"><span class="method m-get">GET</span> <code>/flows/{slug}</code> <span>Read the published flow by slug</span></a></li>
 <li><a href="../../docs/reference/forms/#readFlowDiff"><span class="method m-get">GET</span> <code>/flows/{slug}/diff</code> <span>Read the difference between two points of a flow's history</span></a></li>
 <li><a href="../../docs/reference/forms/#readFlowGrants"><span class="method m-get">GET</span> <code>/flows/{slug}/grants</code> <span>Read a flow's grants</span></a></li>
@@ -90,6 +99,7 @@
 <li><a href="../../docs/reference/forms/#readDraft"><span class="method m-get">GET</span> <code>/flows/{slug}/draft</code> <span>Read the draft definition</span></a></li>
 <li><a href="../../docs/reference/forms/#writeDraft"><span class="method m-put">PUT</span> <code>/flows/{slug}/draft</code> <span>Write the draft definition</span></a></li>
 <li><a href="../../docs/reference/forms/#dryRunFlow"><span class="method m-post">POST</span> <code>/flows/{slug}/dry-run</code> <span>Run a version or the draft of a flow as a dry run</span></a></li>
+<li><a href="../../docs/reference/forms/#checkFlow"><span class="method m-post">POST</span> <code>/flows/{slug}/check</code> <span>Check a definition without saving it</span></a></li>
 <li><a href="../../docs/reference/forms/#publishFlow"><span class="method m-post">POST</span> <code>/flows/{slug}/publish</code> <span>Publish the draft</span></a></li></ul>
 <h2 id="reports"><a href="../../docs/reference/reports/">Reports and exports</a></h2>
 <p>How long requests take and where they wait, as JSON and as CSV.</p>
@@ -106,10 +116,16 @@
 <li><a href="../../docs/reference/administration/#listMailTemplates"><span class="method m-get">GET</span> <code>/admin/templates</code> <span>List the email templates with their variables and a preview</span></a></li>
 <li><a href="../../docs/reference/administration/#listGroups"><span class="method m-get">GET</span> <code>/admin/groups</code> <span>List the directory groups</span></a></li>
 <li><a href="../../docs/reference/administration/#deprovisionUser"><span class="method m-post">POST</span> <code>/admin/users/{id}/deprovision</code> <span>Deprovision a directory user</span></a></li>
+<li><a href="../../docs/reference/administration/#listAgents"><span class="method m-get">GET</span> <code>/admin/agents</code> <span>Read the agents of everybody</span></a></li>
+<li><a href="../../docs/reference/administration/#endAnyAgent"><span class="method m-delete">DELETE</span> <code>/admin/agents/{agentId}</code> <span>End an agent of somebody</span></a></li>
 <li><a href="../../docs/reference/administration/#listMail"><span class="method m-get">GET</span> <code>/admin/mail</code> <span>What became of every email</span></a></li>
 <li><a href="../../docs/reference/administration/#resendMail"><span class="method m-post">POST</span> <code>/admin/mail/{mailId}/resend</code> <span>Send one email again</span></a></li>
 <li><a href="../../docs/reference/administration/#checkAccess"><span class="method m-get">GET</span> <code>/admin/access</code> <span>What one person may do on one form, and why</span></a></li>
 <li><a href="../../docs/reference/administration/#previewDeactivation"><span class="method m-get">GET</span> <code>/admin/users/{id}/deactivation</code> <span>What happens to the work of a person who leaves</span></a></li>
+<li><a href="../../docs/reference/administration/#listAbsences"><span class="method m-get">GET</span> <code>/admin/absences</code> <span>Read when people are away and who stands in</span></a></li>
+<li><a href="../../docs/reference/administration/#createAbsence"><span class="method m-post">POST</span> <code>/admin/absences</code> <span>Name a stand-in for another person</span></a></li>
+<li><a href="../../docs/reference/administration/#changeAbsence"><span class="method m-patch">PATCH</span> <code>/admin/absences/{absenceId}</code> <span>Change an absence that is not over</span></a></li>
+<li><a href="../../docs/reference/administration/#endAbsence"><span class="method m-delete">DELETE</span> <code>/admin/absences/{absenceId}</code> <span>End an absence now</span></a></li>
 <li><a href="../../docs/reference/administration/#listRoles"><span class="method m-get">GET</span> <code>/admin/roles</code> <span>Read the roles, who holds them and where</span></a></li>
 <li><a href="../../docs/reference/administration/#readAudit"><span class="method m-get">GET</span> <code>/admin/audit</code> <span>Read the audit log</span></a></li>
 <li><a href="../../docs/reference/administration/#exportAudit"><span class="method m-get">GET</span> <code>/admin/audit.csv</code> <span>Export the audit log as CSV</span></a></li></ul>
@@ -131,7 +147,7 @@
 <p>The channel that says when something changed, as WebSocket and as Server-Sent Events.</p>
 <ul class="calls"><li><a href="../../docs/reference/realtime/#realtime"><span class="method m-get">GET</span> <code>/realtime</code> <span>The realtime channel (WebSocket)</span></a></li>
 <li><a href="../../docs/reference/realtime/#streamEvents"><span class="method m-get">GET</span> <code>/realtime/events</code> <span>Stream the changes of one instance, one flow or yourself (Server-Sent Events)</span></a></li></ul></article>
-<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/agents/"><span>Before</span> Use it from an agent</a></nav>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="../../docs/mcp/"><span>Before</span> Use an AI assistant</a></nav>
 <footer class="foot">
 <p><a href="../../docs/reference.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/api/openapi.yaml" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
 </footer>
@@ -151,6 +167,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -183,7 +200,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/" aria-current="page">API reference</a></li>
 <li class="deep"><a href="../../docs/reference/operations/">Operations and the log</a></li>
 <li class="deep"><a href="../../docs/reference/requests/">Requests</a></li>

@@ -24,6 +24,7 @@ The diagram shows each step with who acts, when it is due and where each outcome
 
 - **Assignees**: people, groups, teams, the requester, the manager of the requester, or the person named in a field. See [Who a step goes to](https://coforms.aesv.io/docs/routing.md).
 - **Decision rule**: one person decides, everyone does, or [a number of them](https://coforms.aesv.io/docs/group-decisions.md).
+- **Parts**: several offices decide [at the same time](https://coforms.aesv.io/docs/group-decisions.md#several-offices-at-the-same-time), each with its own people, condition and fields. The diagram draws them side by side.
 - **Outcomes**: the buttons, such as approve, reject and return for changes. Each one leads to the next step, a named step or the end, and can require a comment.
 - **Skipped when**: a condition that skips the step.
 - **Reminders and due time**: how long the step may take, how often it reminds, and who is also assigned when it is late.

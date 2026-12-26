@@ -10,7 +10,7 @@ People see a **form**. The API, the CLI and the files call the same thing a **fl
 
 A **step** has fields, the people it goes to, and the outcomes they can choose from. The first step is the request itself: the requester fills it in. Each later step can show the fields of earlier ones and add its own.
 
-A step can be skipped by a condition, as the cost review is up to $2,000. It can also have reminders, a due time, and a rule for when somebody else may take it over. [Several people](https://coforms.aesv.io/docs/group-decisions.md) can have to decide on it.
+A step can be skipped by a condition, as the cost review is up to $2,000. It can also have reminders, a due time, and a rule for when somebody else may take it over. [Several people](https://coforms.aesv.io/docs/group-decisions.md) can have to decide on it, also from several offices at the same time.
 
 ## A step has targets
 
@@ -64,6 +64,10 @@ Every change is one **operation**: an ID that the client chose, a type such as `
 
 Two things follow. An undo adds an event and deletes nothing, so the timeline shows both. And a client that sends an operation twice, because the first answer got lost, changes nothing the second time.
 
+## An agent acts for a person
+
+A program can have a key of its own and work for one person. It is no user and has no scopes: it may do what its person may do, less what the key leaves out, and it never decides. The history names both. See [Agents](https://coforms.aesv.io/docs/agents.md).
+
 ## Where to look
 
 | Page | Shows |
@@ -78,6 +82,7 @@ Two things follow. An undo adds an event and deletes nothing, so the timeline sh
 | Notifications (`/notifications`) | What you were told. **Preferences** says what reaches you here and what by email. |
 | People, Groups and teams (`/people`, `/groups`) | The directory: each person's work, teams and roles. |
 | Roles and access (`/access`) | Who holds which role and where. |
+| Agents (`/agents`) | The [agents](https://coforms.aesv.io/docs/agents.md) of everybody, for an administrator. Yours are under **Preferences**. |
 | Connections (`/connections`) | The other systems that forms read from and send to. |
 | Email (`/email`) | What became of each email, and the templates. |
 | Audit log (`/audit`) | Who did what, on what and when. |

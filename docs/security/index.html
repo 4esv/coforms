@@ -55,6 +55,8 @@
 <h2 id="authorization"><a class="anchor" href="#authorization">Authorization</a></h2>
 <p>Authorization is a pure function of grants, scope and resource, and only the engine evaluates it. The interface and the CLI never decide; they show the server&#39;s answer, and a refusal names the scope that would allow the action. Presets in the interface expand to scopes when a grant is made; the engine stores and lists only scopes.</p>
 <p>A target of a step may claim its tasks; the <code>step.outcome:</code> scopes decide which outcomes the holder may choose. A requester can always read their own requests. An administrator holds <code>org.grants</code> on the organization.</p>
+<h2 id="agents"><a class="anchor" href="#agents">Agents</a></h2>
+<p>A program that works for a person has a key of its own, with a name, a few permissions, a list of forms and an end date. It has no grants: each call is held against the rights of its person at that moment, less what the key does not allow. No key can choose an outcome, sign, publish, change access or undo. The database holds a hash of the key, the log names the person and the agent on each change, and the agents of a person end with the person. <a href="../../docs/agents/#for-a-security-review">Agents</a> has the whole of it, with what it does not protect against. An AI assistant connects at <code>/mcp</code> with such a key and with nothing else; what it reads goes to the company that runs it (<a href="../../docs/mcp/#what-leaves-your-installation">Use an AI assistant</a>).</p>
 <h2 id="drafts-are-private"><a class="anchor" href="#drafts-are-private">Drafts are private</a></h2>
 <p>A draft is private to its author until it is submitted. Others see activity status (&quot;In progress by Sam, last active 2 minutes ago&quot;), never the contents. On the author&#39;s device each edit is sealed with a session key (AES-256-GCM through Web Crypto) before it is stored, and thirty idle minutes or a sign-out destroy the key and every ciphertext.</p>
 <h2 id="who-sees-which-field"><a class="anchor" href="#who-sees-which-field">Who sees which field</a></h2>
@@ -115,6 +117,7 @@
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -147,7 +150,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -161,7 +165,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#sign-in">Sign-in</a></li><li><a href="#sessions">Sessions</a></li><li><a href="#the-demo-directory">The demo directory</a></li><li><a href="#authorization">Authorization</a></li><li><a href="#drafts-are-private">Drafts are private</a></li><li><a href="#who-sees-which-field">Who sees which field</a></li><li><a href="#who-reads-a-comment">Who reads a comment</a></li><li><a href="#the-server-does-not-trust-the-client">The server does not trust the client</a></li><li><a href="#files">Files</a></li><li><a href="#the-log">The log</a></li><li><a href="#signatures">Signatures</a></li><li><a href="#dry-runs">Dry runs</a></li><li><a href="#rules">Rules</a></li><li><a href="#flow-files">Flow files</a></li><li><a href="#connectors">Connectors</a></li><li><a href="#deployment">Deployment</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#sign-in">Sign-in</a></li><li><a href="#sessions">Sessions</a></li><li><a href="#the-demo-directory">The demo directory</a></li><li><a href="#authorization">Authorization</a></li><li><a href="#agents">Agents</a></li><li><a href="#drafts-are-private">Drafts are private</a></li><li><a href="#who-sees-which-field">Who sees which field</a></li><li><a href="#who-reads-a-comment">Who reads a comment</a></li><li><a href="#the-server-does-not-trust-the-client">The server does not trust the client</a></li><li><a href="#files">Files</a></li><li><a href="#the-log">The log</a></li><li><a href="#signatures">Signatures</a></li><li><a href="#dry-runs">Dry runs</a></li><li><a href="#rules">Rules</a></li><li><a href="#flow-files">Flow files</a></li><li><a href="#connectors">Connectors</a></li><li><a href="#deployment">Deployment</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

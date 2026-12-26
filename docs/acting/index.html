@@ -85,7 +85,9 @@
 </picture><p>Open the request. The answers stand in the middle, and <strong>Overview</strong>, <strong>Comments</strong>, <strong>Activity</strong> and <strong>Files</strong> beside them. If it waits for you, the decision stays at the bottom, also on a phone. Fill in what your step asks for, add a comment if you want one, and press a button. One press claims the task and records your decision. The page then says where the request went, offers <strong>Undo</strong>, and names the next one that waits for you.</p>
 <p>Some outcomes need a comment. Some lead elsewhere than to the next step: a rejection can end the request, and its page then says who rejected it, on which step and why. See <a href="../../docs/routing/#where-an-outcome-leads">Where an outcome leads</a>.</p>
 <p>If you want the task now and will decide later, press <strong>Claim</strong>. The others then see that you have it.</p>
-<p>Some steps ask several people. Nobody claims them, and each person decides once. See <a href="../../docs/group-decisions/">Group decisions</a>.</p>
+<p>Some steps ask several people. Nobody claims them, and each person decides once. When several offices decide at the same time, the buttons say for which one you decide. See <a href="../../docs/group-decisions/">Group decisions</a>.</p>
+<h2 id="when-an-agent-prepared-it"><a class="anchor" href="#when-an-agent-prepared-it">When an agent prepared it</a></h2>
+<p>An <a href="../../docs/agents/">agent</a> of yours can propose a decision. It stands above the buttons as <strong>Prepared by Desk helper, for you</strong>, with its reasons. <strong>Use this</strong> fills in your decision, and you still press the button. <strong>Set aside</strong> removes it. An agent cannot decide.</p>
 <h2 id="sign"><a class="anchor" href="#sign">Sign</a></h2>
 <p>A step can ask for your signature. Draw it with a finger or type your name. It is recorded when you press the button of the step, with your account, the time and what you signed. See <a href="../../docs/forms/#signatures">Signatures</a>.</p>
 <h2 id="talk-about-it"><a class="anchor" href="#talk-about-it">Talk about it</a></h2>
@@ -105,6 +107,7 @@
 <li><strong>Reassign</strong> is for an owner of the form, a person who holds <code>task.reassign</code>. It needs a reason. It is also the way out for a request <a href="../../docs/routing/#no-assignee">without an assignee</a>.</li>
 <li><strong>Take over</strong> is for a colleague who may act on the same step. The step says when: always, after the holder has been idle for a time, or never. It needs a reason, and the holder gets an email.</li>
 </ul>
+<p>A step that goes to one person waits while that person is on leave, unless they name a <a href="../../docs/away/">stand-in</a> for that time.</p>
 <p><strong>Send reminder</strong> tells the people that a request waits for. The requester and an owner of the form may, once in four hours for each step.</p>
 <p>These are in the menu at the top of the request.</p>
 <h2 id="withdraw-or-cancel"><a class="anchor" href="#withdraw-or-cancel">Withdraw or cancel</a></h2>
@@ -186,6 +189,10 @@
 <td>The action that somebody undid.</td>
 </tr>
 <tr>
+<td><code>person</code>, <code>standIn</code>, <code>from</code>, <code>until</code>, <code>note</code>, <code>requests</code></td>
+<td>In the emails about an absence: who is away, who stands in, the days, the note, and the requests that wait or that were decided.</td>
+</tr>
+<tr>
 <td><code>link</code></td>
 <td>The page of the request.</td>
 </tr>
@@ -215,6 +222,7 @@
 <ul>
 <li><a href="../../docs/acting/" aria-current="page">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -247,7 +255,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
@@ -261,7 +270,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-your-work">Find your work</a></li><li><a href="#submit-a-request">Submit a request</a></li><li><a href="#decide">Decide</a></li><li><a href="#sign">Sign</a></li><li><a href="#talk-about-it">Talk about it</a></li><li><a href="#return-for-changes">Return for changes</a></li><li><a href="#hand-on-or-take-over">Hand on, or take over</a></li><li><a href="#withdraw-or-cancel">Withdraw or cancel</a></li><li><a href="#undo">Undo</a></li><li><a href="#read-what-happened">Read what happened</a></li><li><a href="#what-an-email-says">What an email says</a></li><li><a href="#choose-what-reaches-you">Choose what reaches you</a></li><li><a href="#from-a-terminal">From a terminal</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-your-work">Find your work</a></li><li><a href="#submit-a-request">Submit a request</a></li><li><a href="#decide">Decide</a></li><li><a href="#when-an-agent-prepared-it">When an agent prepared it</a></li><li><a href="#sign">Sign</a></li><li><a href="#talk-about-it">Talk about it</a></li><li><a href="#return-for-changes">Return for changes</a></li><li><a href="#hand-on-or-take-over">Hand on, or take over</a></li><li><a href="#withdraw-or-cancel">Withdraw or cancel</a></li><li><a href="#undo">Undo</a></li><li><a href="#read-what-happened">Read what happened</a></li><li><a href="#what-an-email-says">What an email says</a></li><li><a href="#choose-what-reaches-you">Choose what reaches you</a></li><li><a href="#from-a-terminal">From a terminal</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

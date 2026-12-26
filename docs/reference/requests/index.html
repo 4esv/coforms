@@ -84,7 +84,9 @@
 <div><dt><code>holder</code> <span class="type">object</span></dt><dd>A person, as a list shows one.</dd></div>
 <div><dt><code>assignees</code> <span class="type">PersonRef[]</span> <span class="must">required</span></dt><dd>The people who may act on the open step, at most eight.</dd></div>
 <div><dt><code>assigneeCount</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many people may act on the open step.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">object</span></dt><dd>The person who is away and in whose place the reader may act on the open step; absent for a task of their own.</dd></div>
 <div><dt><code>unroutable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the open step resolved to nobody.</dd></div>
+<div><dt><code>parts</code> <span class="type">SubmissionPart[]</span></dt><dd>The parts of the open step, in its order; absent on a step without parts.</dd></div>
 <div><dt><code>submittedAt</code> <span class="type">integer</span></dt><dd>When the starter first submitted it.</dd></div>
 <div><dt><code>stepSince</code> <span class="type">integer</span></dt><dd>When it entered the open step.</dd></div>
 <div><dt><code>dueAt</code> <span class="type">integer</span></dt><dd>The due time of the open step; absent when the step sets no deadline.</dd></div>
@@ -163,6 +165,7 @@
 <div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The step that the outcome was chosen on.</dd></div>
 <div><dt><code>outcome</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>by</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">string</span></dt><dd>The person that they stood in for.</dd></div>
 <div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div>
 <div><dt><code>comment</code> <span class="type">string</span></dt><dd></dd></div></dl></details></dd></div>
 <div><dt><code>tracker</code> <span class="type">TrackerStep[]</span> <span class="must">required</span></dt><dd>The per-step tracker, one entry per definition step in definition order. Each step shows one state, and the read adds the holder of the open step, the condition that skipped a step and the comment that sent one back. The engine reads it from the instance, its pinned definition and the log, so the tracker never shows another instance's history.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The definition key of the step.</dd></div>
@@ -183,7 +186,8 @@
 <div><dt><code>required</code> <span class="type">integer</span></dt><dd>How many approvals the group step needs. Absent on any other step and before the instance enters the step.</dd></div>
 <div><dt><code>approves</code> <span class="type">string</span></dt><dd>The outcome that counts toward <code>required</code>.</dd></div>
 <div><dt><code>decisions</code> <span class="type">Decision[]</span></dt><dd>The decisions of the newest round, in log order.</dd></div>
-<div><dt><code>pending</code> <span class="type">ActorId[]</span></dt><dd>The deciders who have not decided. Empty once the step is closed.</dd></div></dl></details></dd></div>
+<div><dt><code>pending</code> <span class="type">ActorId[]</span></dt><dd>The deciders who have not decided. Empty once the step is closed.</dd></div>
+<div><dt><code>parts</code> <span class="type">TrackerPart[]</span></dt><dd>The parts of the step, in its order. Absent on a step without parts. <code>required</code> then counts the parts that apply, and <code>dueAt</code> is the earliest due time of a part that still waits.</dd></div></dl></details></dd></div>
 <div><dt><code>visible</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The field keys the current step makes visible, in definition order, after its rules.</dd></div>
 <div><dt><code>editable</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The field keys the actor may edit on the current step, after its lock rules; empty when the actor is not an assignee of the step.</dd></div>
 <div><dt><code>required</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The field keys the current step requires, after its rules; a hidden or skipped field is not required.</dd></div>
@@ -233,16 +237,33 @@
 <div><dt><code>canWithdraw</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may withdraw the open instance: only its starter, and only while a task is open. The page uses it to show the control; the engine still authorizes the write.</dd></div>
 <div><dt><code>canCancel</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may cancel the open instance: it holds <code>instance.cancel</code> on the flow, and a task is open. The page uses it to show the control; the engine still authorizes the write.</dd></div>
 <div><dt><code>canTakeOver</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may take over the current task: it is an assignee of the current step, the step allows a takeover, and another principal holds the task. The page uses it to show the control; the engine still authorizes the write and measures the idle period.</dd></div>
-<div><dt><code>names</code> <span class="type">object</span></dt><dd>The display names of the principals the view names, keyed by principal id, so the page says &quot;held by Ana&quot; and not an id. The server fills it from its directory cache; a name never identifies anyone, the id does.</dd></div>
+<div><dt><code>names</code> <span class="type">object</span></dt><dd>The display names of the principals the view names, keyed by principal id, so the page says &quot;held by Ana&quot; and not an id: the people of the steps, the people that the answers name, and whoever acts in the history that the reader may read. The server fills it from its directory cache; a name never identifies anyone, the id does.</dd></div>
 <div><dt><code>canRelease</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may release the current task to the pool: the holder, or a flow owner with <code>task.reassign</code> on the flow, while someone holds the task. The page uses it to show the control; the engine still authorizes the write.</dd></div>
 <div><dt><code>canDecide</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may record a decision now: the current step is a group step and they are one of the people it waits for. The page offers <code>allowedOutcomes</code> to them with no claim first; the engine still authorizes the write.</dd></div>
+<div><dt><code>myParts</code> <span class="type">OwnPart[]</span></dt><dd>The parts of the open step that wait for the actor's decision, their own or in the place of a person who is away, in the order of the step. With two of them a decision names its part. Absent when there is none.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>allowedOutcomes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>What the reader may choose for this part.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">string</span></dt><dd>Whose decision it is, when the reader stands in for somebody.</dd></div></dl></details></dd></div>
 <div><dt><code>canReassign</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the actor may reassign the current task to a principal: a flow owner with <code>task.reassign</code> on the flow, while a task is open. The engine still authorizes the write.</dd></div>
 <div><dt><code>undoable</code> <span class="type">object</span></dt><dd>The one action the actor may undo now: the newest standing manual action on the instance, when the actor made it, was the holder a takeover took it from, or owns the flow, and the instance did not complete the flow's final step. <code>until</code> is the end of the flow's undo period for it, so the page offers Undo before that time.<details><summary>It has</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of the undoable event in the log.</dd></div>
 <div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type of the action.</dd></div>
 <div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the action happened, from the injected clock.</dd></div>
 <div><dt><code>actor</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
 <div><dt><code>until</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The end of the undo period: the action's time plus the flow's <code>undoHours</code>, or 24 hours when the flow sets none.</dd></div></dl></details></dd></div>
+<div><dt><code>standsFor</code> <span class="type">string</span></dt><dd>The person who is away and in whose place the reader may act on the open step now. <code>allowedOutcomes</code> are then the outcomes of that person. Absent when the reader acts for themselves, or not at all.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>The people whom the open step waits for and who are away, by id, with who stands in. Absent when nobody is.</dd></div>
 <div><dt><code>takeoverAvailableAt</code> <span class="type">integer</span></dt><dd>When a takeover becomes available for an <code>after-idle</code> step: the claim time from the log plus the step's idle period. It is absent for <code>always</code> and <code>never</code>, and while no holder has a claim.</dd></div>
+<div><dt><code>prepared</code> <span class="type">PreparedDecision[]</span></dt><dd>What agents prepared for the open step, the newest first. Only the people who can take the task read it; it is absent for anybody else and when there is none.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>agent</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The agent through which a person did something.</dd></div>
+<div><dt><code>forPerson</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The person that the agent acts for. Only they can use it or set it aside.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">string</span></dt><dd>The person who is away and in whose place <code>forPerson</code> would decide. Such a proposal is there while they stand in, and for them alone.</dd></div>
+<div><dt><code>part</code> <span class="type">string</span></dt><dd>The part of the step that it is for. It is there for the people of that part until the part has its decision.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>values</code> <span class="type">object</span></dt><dd></dd></div>
+<div><dt><code>because</code> <span class="type">PreparedReason[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div>
+<div><dt><code>outdated</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether an answer changed after it was prepared.</dd></div>
+<div><dt><code>changedFields</code> <span class="type">string[]</span></dt><dd>The keys of the answers that changed since, when it is outdated.</dd></div></dl></details></dd></div>
 <div><dt><code>rebound</code> <span class="type">object</span></dt><dd>The rebind of an open draft to a newer published version: present on a draft the log moved, absent otherwise. The starter's read of a draft moves it to the newest version first. The draft keeps every value; <code>misfits</code> names the values that no longer fit the request form and <code>newRequired</code> the required fields of the new form the draft leaves empty.<details><summary>It has</summary><dl class="fields"><div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The content hash of the version the draft left.</dd></div>
 <div><dt><code>to</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The content hash of the version the draft is on.</dd></div>
 <div><dt><code>misfits</code> <span class="type">object[]</span> <span class="must">required</span></dt><dd></dd></div>
@@ -281,9 +302,17 @@
 <div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The time of the event, from the injected clock.</dd></div>
 <div><dt><code>receivedAt</code> <span class="type">number</span></dt><dd>When the server took it from a client, present only when that was more than five minutes after <code>at</code>: a change made offline.</dd></div>
 <div><dt><code>actor</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The agent that did it for the actor; absent when the actor did it themself.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>prepared</code> <span class="type">object</span></dt><dd>On a decision in the history, what an agent had prepared for it.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The agent through which a person did something.</dd></div>
+<div><dt><code>changed</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the person decided something else than what was prepared.</dd></div></dl></details></dd></div>
 <div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The versioned event type.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">string</span></dt><dd>The person that the actor stood in for: the decision is the actor's and the event names both.</dd></div>
 <div><dt><code>flow</code> <span class="type">string</span></dt><dd>The slug of the flow that the entry belongs to, when the event names one.</dd></div>
 <div><dt><code>step</code> <span class="type">string</span></dt><dd>The step key that the payload carries, when it carries one. A send back names the step it reopens.</dd></div>
+<div><dt><code>part</code> <span class="type">string</span></dt><dd>The part of the step that it is about; absent on a step without parts.</dd></div>
+<div><dt><code>partLabel</code> <span class="type">string</span></dt><dd>What people read for the part.</dd></div>
 <div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
 <div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
 <div><dt><code>outcome</code> <span class="type">string</span></dt><dd>The outcome of a completion or of a decision on a group step.</dd></div>
@@ -324,6 +353,7 @@
 <div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Its position in the log.</dd></div>
 <div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it was written, in milliseconds since the epoch.</dd></div>
 <div><dt><code>actor</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The agent that did it for the actor; absent when the actor did it themself.</dd></div>
 <div><dt><code>text</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The text, with its newest correction.</dd></div>
 <div><dt><code>audience</code> <span class="type">&quot;everyone&quot; | &quot;deciders&quot;</span> <span class="must">required</span></dt><dd>Who reads a comment: <code>everyone</code> who may read the instance, or only the <code>deciders</code>: the assignees and the holders of an outcome scope of its steps, the flow owner and an administrator, never the starter.</dd></div>
 <div><dt><code>about</code> <span class="type">object</span></dt><dd>What a comment points at, one field or one step, never both.</dd></div>
@@ -516,7 +546,8 @@
 <div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
 <div><dt><code>team</code> <span class="type">string</span></dt><dd></dd></div>
 <div><dt><code>owner</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
-<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
 <div><dt><code>mine</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the caller made it.</dd></div>
 <div><dt><code>updatedAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
 <li><code class="status s4">401</code> There is no session.</li></ul>
@@ -545,7 +576,8 @@
 <div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
 <div><dt><code>team</code> <span class="type">string</span></dt><dd></dd></div>
 <div><dt><code>owner</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
-<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
 <div><dt><code>mine</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the caller made it.</dd></div>
 <div><dt><code>updatedAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
 <li><code class="status s4">400</code> The list does not understand what the view says.</li>
@@ -577,7 +609,8 @@
 <div><dt><code>density</code> <span class="type">&quot;compact&quot; | &quot;balanced&quot;</span></dt><dd>How close the rows stand. Absent leaves it to the reader.</dd></div>
 <div><dt><code>team</code> <span class="type">string</span></dt><dd></dd></div>
 <div><dt><code>owner</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
-<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div></dl></details></dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
 <div><dt><code>mine</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the caller made it.</dd></div>
 <div><dt><code>updatedAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div></dl></details></li>
 <li><code class="status s4">400</code> The list does not understand what the view says.</li>
@@ -681,6 +714,7 @@
 <ul>
 <li><a href="../../../docs/acting/">Act on work</a></li>
 <li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
 <li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -713,7 +747,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../../docs/api/">Use the API</a></li>
-<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../../docs/reference/">API reference</a></li>
 <li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
 <li class="deep"><a href="../../../docs/reference/requests/" aria-current="page">Requests</a></li>

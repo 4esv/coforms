@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0035: An agent acts for one person, with a key of its own, and never…</title>
+<meta name="description" content="People use assistants to read requests, to fill in forms and to build them. An assistant that has the session of its person can do everything that the person…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0035-an-agent-acts-for-a-person/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0035: An agent acts for one person, with a key of its own, and never decides">
+<meta property="og:description" content="People use assistants to read requests, to fill in forms and to build them. An assistant that has the session of its person can do everything that the person…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0035-an-agent-acts-for-a-person/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0035-an-agent-acts-for-a-person.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0035: An agent acts for one person, with a key of its own, and never decides","description":"People use assistants to read requests, to fill in forms and to build them. An assistant that has the session of its person can do everything that the person…","url":"https://coforms.aesv.io/docs/adr/0035-an-agent-acts-for-a-person/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0035: An agent acts for one person, with a key of its own, and never decides","item":"https://coforms.aesv.io/docs/adr/0035-an-agent-acts-for-a-person/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0035-an-agent-acts-for-one-person-with-a-key-of-its-own-and-never-decides">0035: An agent acts for one person, with a key of its own, and never decides</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-25</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>S19, AG-1 to AG-5, AC-1, AC-4, WF-2, DX-1, I1, I4, I8, I14, I16, A4, A8, A9, ADR 0004, ADR 0010, ADR 0012, ADR 0021</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>People use assistants to read requests, to fill in forms and to build them. An assistant that has the session of its person can do everything that the person can, an approval included, and the record then says that the person did it. Nobody can tell afterwards who read the request and who decided.</p>
+<p>An agent is not a person either. A grant to it would make it a second kind of user, with rights that outlive the reason for them.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>A key, not an account.</strong> A person makes a key for an agent. The key has a name, what the agent may do, the forms it is for, and an end date. A request with it has the person as its principal and names the agent beside them. The rights are those of the person at that moment, less what the key does not allow. An agent has no grant, no group and no session, so there is nothing to clean up when the person loses a right: the agent loses it in the same moment.</p>
+<p><strong>The record names both.</strong> An operation and its event have <code>via</code>, the id of the agent. <code>actor</code> stays the person. Every read that shows an actor shows the agent too.</p>
+<p><strong>One table decides, and it refuses by default.</strong> <code>engine/agents.ts</code> holds every intent and every route of the API with what a key needs for it. What the table does not hold is refused, and a test fails when a route or an intent is missing there. No key can choose an outcome, sign, publish, change access, take or give away a task, or undo. The answer is 403 with the code <code>agent-refused</code>, and it says what the key may do or that a person has to do this.</p>
+<p><strong>The forms of a key narrow every read.</strong> For an agent of one form, a request of another form does not exist: not in a list, a count, a search, a notification or an error. The grants are narrowed to the forms before the engine sees them, and a request that a person reads for another reason than a grant is held against the forms too.</p>
+<p><strong>A prepared decision is an event and not a state of the request.</strong> <code>task.prepared@1</code> holds the outcome, the comment, the answers and the reasons that an agent proposes to its person. It moves no version, holder, step or timer, so nobody&#39;s view gets stale. Only the people who can take the task read it. It keeps a hash of each answer that the person saw, so a later read says which answers changed since. The newest one of each agent counts.</p>
+<p><strong>A proposal is for one part of a step.</strong> On a step with parts (<a href="../../../docs/adr/0037-parts-of-a-step/">ADR 0037</a>) the agent names the part when its person has more than one, as the person does when they decide. The event always holds it. Only the people of that part read the proposal, it fits no decision on another part, and it is out of the way when the part has approved, by whomever.</p>
+<p><strong>The decision says what was prepared.</strong> The person names the prepared decision that they had in front of them. The engine compares the outcome, the comment and the answers, and writes <code>prepared: { id, changed }</code> on the event of the decision. A client cannot say <code>changed</code> itself.</p>
+<p><strong>What is stored.</strong> The making and the end of an agent are <code>config.agent.changed@1</code> operations (I14). The key is <code>cfa_&lt;agent id&gt;_&lt;secret&gt;</code>. The table <code>agent_keys</code> holds the SHA-256 of the secret and when the key was last used, to the minute. Neither is on the log, so a rebuild keeps the table, and a backup in JSON leaves it out: after such a restore the agents are there and each needs a new key.</p>
+<p><strong>The end.</strong> A key stops at its date, when its person or an administrator ends it, and in the transaction that deactivates its person. An installation turns all of them off with <code>agents.enabled</code>.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>An agent as a principal of grants.</strong> Rejected. It needs its own review of access, and it keeps its rights when the person who wanted it leaves.</li>
+<li><strong>The session or token of the person, with a header that names the agent.</strong> Rejected. The agent could leave the header out, and it could decide.</li>
+<li><strong>OAuth clients in the identity provider.</strong> Rejected for now. The scopes of a token say nothing about forms or outcomes, the demo directory has no provider, and a person could not make a key without an administrator.</li>
+<li><strong>A list of what an agent may not do.</strong> Rejected. A new route would be open to every key until somebody thinks of it.</li>
+<li><strong>A prepared decision as a comment.</strong> Rejected. A comment cannot fill the dialog of a decision, and nothing would record whether the person changed it.</li>
+<li><strong>A decision that takes effect after a time when nobody objects.</strong> Rejected. It is a decision that nobody made (AG-3).</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>An agent does not open the realtime channel. It reads again.</li>
+<li>A person who accepts everything unread is still the one who decided. The record shows how often they changed something; it does not prove that they read.</li>
+<li>A new route or intent needs its line in the table, and a new list needs a test with an agent of one form.</li>
+<li>A key is a bearer token. Whoever has it is the agent until somebody ends it. That is why it has an end date and one place that ends it.</li>
+<li>An agent reads what its person reads and can carry it elsewhere. CoForms cannot see that, and <code>docs/agents.md</code> says so.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0035-an-agent-acts-for-a-person.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0035-an-agent-acts-for-a-person.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

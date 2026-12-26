@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0037: Several offices decide side by side, as parts of one step ·…</title>
+<meta name="description" content="Legal, finance and IT often read the same request, and none of them needs the answer of another. As three steps the request waits three times. ADR 0017 lets…">
+<link rel="canonical" href="https://coforms.aesv.io/docs/adr/0037-parts-of-a-step/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1f56b5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoForms">
+<meta property="og:title" content="0037: Several offices decide side by side, as parts of one step">
+<meta property="og:description" content="Legal, finance and IT often read the same request, and none of them needs the answer of another. As three steps the request waits three times. ADR 0017 lets…">
+<meta property="og:url" content="https://coforms.aesv.io/docs/adr/0037-parts-of-a-step/">
+<meta property="og:image" content="https://coforms.aesv.io/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The CoForms inbox: requests by due date, and the chosen one with the buttons to decide.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../../assets/icon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/figtree-latin-400-normal.woff2">
+<link rel="stylesheet" href="../../../assets/docs.css">
+<link rel="alternate" type="text/markdown" href="../../../docs/adr/0037-parts-of-a-step.md">
+<link rel="sitemap" type="application/xml" href="../../../sitemap.xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"0037: Several offices decide side by side, as parts of one step","description":"Legal, finance and IT often read the same request, and none of them needs the answer of another. As three steps the request waits three times. ADR 0017 lets…","url":"https://coforms.aesv.io/docs/adr/0037-parts-of-a-step/","isPartOf":{"@type":"WebSite","name":"CoForms"},"author":{"@type":"Organization","name":"CoForms contributors","url":"https://github.com/4esv/coforms"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CoForms","item":"https://coforms.aesv.io/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://coforms.aesv.io/docs/"},{"@type":"ListItem","position":3,"name":"Architecture decisions","item":"https://coforms.aesv.io/docs/adr/"},{"@type":"ListItem","position":4,"name":"0037: Several offices decide side by side, as parts of one step","item":"https://coforms.aesv.io/docs/adr/0037-parts-of-a-step/"}]}]}</script>
+<script type="module" src="../../../assets/docs.js"></script>
+</head>
+<body data-root="../../../">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="wide">
+<a class="menu" id="menu" href="#pages">Menu</a>
+<a class="brand" href="../../../"><svg class="mark" aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect width="32" height="32" rx="6" fill="#1f56b5"/><path d="M10 9.5h12M10 16h12M10 22.5h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>CoForms</a>
+<button class="find" id="find" type="button" hidden>Search <kbd>/</kbd></button>
+<nav aria-label="Primary"><a href="../../../docs/">Docs</a><a href="https://coforms.aesv.io/demo/">Demo</a><a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></nav>
+</div></header>
+<div class="page">
+<main id="content" class="content">
+<article>
+<h1 id="0037-several-offices-decide-side-by-side-as-parts-of-one-step">0037: Several offices decide side by side, as parts of one step</h1>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Status</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-25</td>
+</tr>
+<tr>
+<td>Refs</td>
+<td>WF-6, WF-1, WF-2, WF-3, WF-5, AS-7, AC-4, FM-3, SE-3, SE-4, S20, I1, I5, I7, I10, I13, ADR 0017, ADR 0021</td>
+</tr>
+</tbody></table></div>
+<h2 id="context"><a class="anchor" href="#context">Context</a></h2>
+<p>Legal, finance and IT often read the same request, and none of them needs the answer of another. As three steps the request waits three times. ADR 0017 lets one group of people decide on a step, but &quot;two of these seven&quot; is not &quot;one from each office&quot;. WF-1 holds: a request has one active step.</p>
+<h2 id="decision"><a class="anchor" href="#decision">Decision</a></h2>
+<p><strong>A step has parts.</strong> <code>parts</code> on a step lists two or more, each with a <code>key</code>, <code>targets</code>, and optionally a <code>label</code>, a <code>completion</code>, a <code>skipWhen</code>, <code>fields</code>, a reminder and a deadline. A step with parts has no <code>targets</code>, <code>completion</code> or takeover of its own and captures no values, as a group step does. The request form has no parts. Outcomes, their labels and where they lead belong to the step, so every office has the same buttons.</p>
+<p><strong>A part is a group round inside the round of the step.</strong> The step closes when each part that applies has approved. Any other outcome in one part, and a return, closes the step at once. There is still one closing event for each round (ADR 0017), and it records what the other parts had. So two parts that decide at the same moment complete the step once (I5).</p>
+<p><strong>A part that does not apply is skipped with its reason.</strong> The conditions are read when the request enters the step, and the event records them (I13). When no part applies, the step is skipped as a step is.</p>
+<p><strong>A decision names its part.</strong> A person in one part may leave it out. A person in more than one must name it each time, also when only one of their parts still waits. Without this rule a request that is sent twice could decide for the second part (I1). Each part has its own decision of that person.</p>
+<p><strong>Each part is a round of its own for a stand-in too.</strong> A stand-in (<a href="../../../docs/adr/0038-a-stand-in/">ADR 0038</a>) decides once in a part, for the person or for themselves. In another part of the same step they can do the other. So a read answers <code>myParts</code>: each part that waits for the reader, for whom, and with which outcomes.</p>
+<p><strong>The grant stays on the step.</strong> <code>step.outcome:&lt;name&gt;</code> on <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code> says that a person may choose an outcome there, and the targets of the part say for which part. A grant for one part would say the same thing twice, and the two could differ. So there is none.</p>
+<p><strong>One part without people stops only itself.</strong> The task goes to the queue of requests without an assignee, and the alert to the owners names the part. The other parts decide meanwhile. The step cannot complete until an owner gives the part to somebody (I10).</p>
+<p><strong>People see the fields of their part.</strong> <code>fields</code> narrows what the step shows (FM-3). Somebody in two parts sees both lists. Visibility everywhere else follows ADR 0021.</p>
+<p><strong>Timers belong to a part.</strong> A part without its own reminder or deadline has the step&#39;s. Its timers stop when it approves, and go on when that decision is undone.</p>
+<h2 id="alternatives"><a class="anchor" href="#alternatives">Alternatives</a></h2>
+<ul>
+<li><strong>Parallel branches of steps.</strong> Rejected here. They need a join, several active steps, and a rule for a return out of one branch, and every read of &quot;the step of a request&quot; changes. MVP section 6 keeps them out.</li>
+<li><strong>A count for each target of a group step.</strong> Rejected. It has no name to show, no condition, no fields and no deadline for an office.</li>
+<li><strong>An event when a part completes.</strong> Rejected. The decisions already say it, and a second closing event could disagree with the first.</li>
+<li><strong>Outcomes for each part.</strong> Rejected. Two parts could then ask the request to go to two places.</li>
+</ul>
+<h2 id="consequences"><a class="anchor" href="#consequences">Consequences</a></h2>
+<ul>
+<li>A condition on a later step reads the answers of the form and <code>context</code>. It cannot ask what a part decided, as it cannot ask for the outcome of a step today.</li>
+<li>An office that has to fill in a field needs a step of its own.</li>
+<li>The projection needs no migration. The parts stand in <code>tasks.completion</code> beside the policy, and a timer names its part in its payload.</li>
+<li>A flow without parts has the same canonical file, the same hash and the same events as before.</li>
+<li>The reports give the time of each part, so the slowest office of a step is visible.</li>
+</ul>
+</article>
+<footer class="foot">
+<p><a href="../../../docs/adr/0037-parts-of-a-step.md">This page as Markdown</a>. <a href="https://github.com/4esv/coforms/blob/main/docs/adr/0037-parts-of-a-step.md" rel="noopener">Its source on GitHub</a>. CoForms is open source under the MIT license.</p>
+</footer>
+</main>
+<aside class="side" id="pages" aria-label="Documentation">
+<p class="out"><a href="https://coforms.aesv.io/demo/">Demo</a> <a href="https://github.com/4esv/coforms" rel="noopener">GitHub</a></p>
+<section><h2>Start</h2>
+<ul>
+<li><a href="../../../docs/">Overview</a></li>
+<li><a href="../../../docs/first-form/">Your first form</a></li>
+<li><a href="../../../docs/try/">Try the demo</a></li>
+<li><a href="../../../docs/concepts/">Concepts</a></li>
+<li><a href="../../../docs/limits/">What it does not do</a></li>
+</ul>
+</section>
+<section><h2>Use it</h2>
+<ul>
+<li><a href="../../../docs/acting/">Act on work</a></li>
+<li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
+<li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
+</ul>
+</section>
+<section><h2>Make forms</h2>
+<ul>
+<li><a href="../../../docs/builder/">Build a form</a></li>
+<li><a href="../../../docs/forms/">Fields and conditions</a></li>
+<li><a href="../../../docs/routing/">Who a step goes to</a></li>
+<li><a href="../../../docs/group-decisions/">Group decisions</a></li>
+<li><a href="../../../docs/connectors/">Connections</a></li>
+</ul>
+</section>
+<section><h2>Run it</h2>
+<ul>
+<li><a href="../../../docs/quick-setup/">Set it up locally</a></li>
+<li><a href="../../../docs/demo/">A demo server</a></li>
+<li><a href="../../../docs/deployment/">Deployment</a></li>
+<li><a href="../../../docs/operations/">Operations</a></li>
+<li><a href="../../../docs/security/">Security and privacy</a></li>
+</ul>
+</section>
+<section><h2>Forms as code</h2>
+<ul>
+<li><a href="../../../docs/flow-files/">A form as a file</a></li>
+<li><a href="../../../docs/test-a-flow/">Test a form</a></li>
+<li><a href="../../../docs/rules/">Rules in TypeScript</a></li>
+<li><a href="../../../docs/cli/">Command line</a></li>
+</ul>
+</section>
+<section><h2>API and agents</h2>
+<ul>
+<li><a href="../../../docs/api/">Use the API</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
+<li><a href="../../../docs/reference/">API reference</a></li>
+</ul>
+</section>
+<section><h2>Project</h2>
+<ul>
+<li><a href="../../../docs/mvp/">Scope</a></li>
+<li><a href="../../../docs/stories/">Acceptance tests</a></li>
+<li><a href="../../../docs/changelog/">Changelog</a></li>
+<li><a href="../../../docs/contributing/">Contributing</a></li>
+<li><a href="../../../docs/adr/">Architecture decisions</a></li>
+</ul>
+</section>
+</aside>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#context">Context</a></li><li><a href="#decision">Decision</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#consequences">Consequences</a></li></ul></nav>
+</div>
+<dialog id="search-box" aria-label="Search the documentation">
+<input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">
+<ul class="results" id="results" role="listbox" aria-label="Results"></ul>
+<p class="none" id="none">Type a word, such as reminder, grant or backup.</p>
+</dialog>
+</body>
+</html>

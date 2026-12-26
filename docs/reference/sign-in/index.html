@@ -100,18 +100,50 @@
 <div><dt><code>scopes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The scopes the principal holds, for example <code>instance.start</code> or <code>step.outcome:approve</code>.</dd></div>
 <div><dt><code>resource</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the grant applies to: <code>org</code>, <code>flow:&lt;slug&gt;</code> or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code>.</dd></div></dl></details></dd></div>
 <div><dt><code>expiresAt</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock: the absolute expiry of the session.</dd></div>
-<div><dt><code>csrfToken</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The token that a state-changing request carries, so a page from another origin cannot act as the principal.</dd></div>
+<div><dt><code>csrfToken</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The token that a state-changing request carries, so a page from another origin cannot act as the principal. It is empty for the key of an agent, which needs none.</dd></div>
 <div><dt><code>organization</code> <span class="type">string</span></dt><dd>The name of the organization, from the configuration; empty when it has none.</dd></div>
 <div><dt><code>role</code> <span class="type">&quot;Administrator&quot; | &quot;Form owner&quot; | &quot;Approver&quot; | &quot;Auditor&quot; | &quot;Member&quot;</span></dt><dd>One word for what the person does here, from the widest right that they hold. It is for the eye and is no permission.</dd></div>
 <div><dt><code>inbox</code> <span class="type">integer</span></dt><dd>How many requests wait for the person, as a task of theirs or one that they may claim.</dd></div>
 <div><dt><code>unread</code> <span class="type">integer</span></dt><dd>How many notifications the person has not read.</dd></div>
+<div><dt><code>standsInFor</code> <span class="type">Absence[]</span></dt><dd>The absences that run now and in which the person stands in for somebody.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></dd></div>
+<div><dt><code>away</code> <span class="type">Absence[]</span></dt><dd>The absences of the person that run now.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></dd></div>
 <div><dt><code>features</code> <span class="type">object</span></dt><dd>The parts of the product that this installation uses.<details><summary>It has</summary><dl class="fields"><div><dt><code>mail</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether email goes out.</dd></div>
 <div><dt><code>connectors</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether a connector is configured.</dd></div>
-<div><dt><code>demo</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>demo</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>agents</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether people can make keys for agents.</dd></div></dl></details></dd></div>
 <div><dt><code>limits</code> <span class="type">object</span></dt><dd>What a file field takes here.<details><summary>It has</summary><dl class="fields"><div><dt><code>fileBytes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The size of the largest file.</dd></div>
 <div><dt><code>fileTypes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>fileExtensions</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The endings that a name may have, for the <code>accept</code> of an input.</dd></div></dl></details></dd></div>
 <div><dt><code>version</code> <span class="type">string</span></dt><dd>The version of the server.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The key that a request came in with.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>may</code> <span class="type">AgentPermission[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>expiresAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div></dl></details></dd></div>
 <div><dt><code>demo</code> <span class="type">boolean</span></dt><dd>True on a server that uses the demo directory, absent otherwise. Every page then says that it is a demo.</dd></div>
 <div><dt><code>people</code> <span class="type">DemoPerson[]</span></dt><dd>The demo people that the visitor may switch to with <code>chooseDemoPerson</code>, on a demo server only.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
 <div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
@@ -173,18 +205,50 @@
 <div><dt><code>scopes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The scopes the principal holds, for example <code>instance.start</code> or <code>step.outcome:approve</code>.</dd></div>
 <div><dt><code>resource</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What the grant applies to: <code>org</code>, <code>flow:&lt;slug&gt;</code> or <code>flow:&lt;slug&gt;/step:&lt;key&gt;</code>.</dd></div></dl></details></dd></div>
 <div><dt><code>expiresAt</code> <span class="type">number</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch, from the injected clock: the absolute expiry of the session.</dd></div>
-<div><dt><code>csrfToken</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The token that a state-changing request carries, so a page from another origin cannot act as the principal.</dd></div>
+<div><dt><code>csrfToken</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The token that a state-changing request carries, so a page from another origin cannot act as the principal. It is empty for the key of an agent, which needs none.</dd></div>
 <div><dt><code>organization</code> <span class="type">string</span></dt><dd>The name of the organization, from the configuration; empty when it has none.</dd></div>
 <div><dt><code>role</code> <span class="type">&quot;Administrator&quot; | &quot;Form owner&quot; | &quot;Approver&quot; | &quot;Auditor&quot; | &quot;Member&quot;</span></dt><dd>One word for what the person does here, from the widest right that they hold. It is for the eye and is no permission.</dd></div>
 <div><dt><code>inbox</code> <span class="type">integer</span></dt><dd>How many requests wait for the person, as a task of theirs or one that they may claim.</dd></div>
 <div><dt><code>unread</code> <span class="type">integer</span></dt><dd>How many notifications the person has not read.</dd></div>
+<div><dt><code>standsInFor</code> <span class="type">Absence[]</span></dt><dd>The absences that run now and in which the person stands in for somebody.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></dd></div>
+<div><dt><code>away</code> <span class="type">Absence[]</span></dt><dd>The absences of the person that run now.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></dd></div>
 <div><dt><code>features</code> <span class="type">object</span></dt><dd>The parts of the product that this installation uses.<details><summary>It has</summary><dl class="fields"><div><dt><code>mail</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether email goes out.</dd></div>
 <div><dt><code>connectors</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether a connector is configured.</dd></div>
-<div><dt><code>demo</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div></dl></details></dd></div>
+<div><dt><code>demo</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>agents</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether people can make keys for agents.</dd></div></dl></details></dd></div>
 <div><dt><code>limits</code> <span class="type">object</span></dt><dd>What a file field takes here.<details><summary>It has</summary><dl class="fields"><div><dt><code>fileBytes</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The size of the largest file.</dd></div>
 <div><dt><code>fileTypes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>fileExtensions</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The endings that a name may have, for the <code>accept</code> of an input.</dd></div></dl></details></dd></div>
 <div><dt><code>version</code> <span class="type">string</span></dt><dd>The version of the server.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The key that a request came in with.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>may</code> <span class="type">AgentPermission[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>expiresAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div></dl></details></dd></div>
 <div><dt><code>demo</code> <span class="type">boolean</span></dt><dd>True on a server that uses the demo directory, absent otherwise. Every page then says that it is a demo.</dd></div>
 <div><dt><code>people</code> <span class="type">DemoPerson[]</span></dt><dd>The demo people that the visitor may switch to with <code>chooseDemoPerson</code>, on a demo server only.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
 <div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
@@ -210,6 +274,7 @@
 <ul>
 <li><a href="../../../docs/acting/">Act on work</a></li>
 <li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
 <li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -242,7 +307,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../../docs/api/">Use the API</a></li>
-<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../../docs/reference/">API reference</a></li>
 <li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
 <li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>

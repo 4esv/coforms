@@ -29,9 +29,9 @@ Two procedures. Use the first for a portable archive of what CoForms owns, the s
 coforms admin backup --out /var/backups/coforms/$(date +%F).json --config /etc/coforms/coforms.toml
 ```
 
-The file names the CoForms version that wrote it. It holds at most 256 MB of attached files; with more, the command says so and you use `pg_dump`. Sessions and sign-in attempts expire and are not included; a restored installation asks people to sign in again.
+The file names the CoForms version that wrote it. It holds at most 256 MB of attached files; with more, the command says so and you use `pg_dump`. Sessions and sign-in attempts expire and are not included; a restored installation asks people to sign in again. The keys of [agents](https://coforms.aesv.io/docs/agents.md) are not included either: the agents come back, and each needs a new key.
 
-**pg_dump.** A full copy of the database, including sessions:
+**pg_dump.** A full copy of the database, including sessions and the hashes of the keys of agents:
 
 ```sh
 pg_dump --format=custom --file=/var/backups/coforms/$(date +%F).dump "$COFORMS_DATABASE_URL"
@@ -81,15 +81,15 @@ To roll back, stop the services, restore the backup into an empty store with the
 coforms admin rebuild --config /etc/coforms/coforms.toml
 ```
 
-Truncates every projection and folds the log again, in one transaction. It keeps the delivery state of the outbox, so a sent email is never sent twice, and it re-applies every clear of a demo seed, so a cleared demo never comes back. Run it after a restore (the restore command does), or when a projection is suspected to be wrong.
+Truncates every projection and folds the log again, in one transaction. It keeps the delivery state of the outbox, so a sent email is never sent twice, it keeps the keys of agents, and it re-applies every clear of a demo seed, so a cleared demo never comes back. Run it after a restore (the restore command does), or when a projection is suspected to be wrong.
 
 ## The worker
 
-`coforms worker` runs beside the server and does four things on a schedule: makes the [connector calls](https://coforms.aesv.io/docs/connectors.md) of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording `queued`, `sent` or `failed` with the attempt count and the last error on each message; fires the timers that are due, exactly once each; and synchronizes group membership from the identity provider. A flow owner sends a message again from the request ("Send again"), or through `POST /api/v1/instances/{id}/mail/{mailId}/resend`: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.
+`coforms worker` runs beside the server and does four things on a schedule: makes the [connector calls](https://coforms.aesv.io/docs/connectors.md) of completed steps; delivers the outbox through SMTP with retries and exponential backoff, recording `queued`, `sent` or `failed` with the attempt count and the last error on each message; fires the timers that are due, exactly once each, and with them the start and the end of an [absence](https://coforms.aesv.io/docs/away.md); and synchronizes group membership from the identity provider. A flow owner sends a message again from the request ("Send again"), or through `POST /api/v1/instances/{id}/mail/{mailId}/resend`: the row is queued again and the log records the resend. More than one worker may run; the store is the only queue, and a row is claimed in a transaction.
 
 ## Directory sync and deprovisioning
 
-The worker synchronizes every known account with the identity provider every `COFORMS_DIRECTORY_SYNC_SECONDS` (300 by default; `0` disables the schedule). A sign-in synchronizes the person who signs in, and `coforms admin sync` runs one pass by hand. A user disabled or deleted in the directory is deprovisioned: every task they hold returns to the pool with the reason on the timeline, and the log records `user.deprovisioned@1`. An administrator deprovisions a user directly with `coforms admin deprovision <user-id>` (after `coforms login`) or `POST /api/v1/admin/users/{id}/deprovision`, and a re-enabled user is provisioned again on the next sync.
+The worker synchronizes every known account with the identity provider every `COFORMS_DIRECTORY_SYNC_SECONDS` (300 by default; `0` disables the schedule). A sign-in synchronizes the person who signs in, and `coforms admin sync` runs one pass by hand. A user disabled or deleted in the directory is deprovisioned: every task they hold returns to the pool with the reason on the timeline, their [agents](https://coforms.aesv.io/docs/agents.md) end, and the log records `user.deprovisioned@1`. An administrator deprovisions a user directly with `coforms admin deprovision <user-id>` (after `coforms login`) or `POST /api/v1/admin/users/{id}/deprovision`, and a re-enabled user is provisioned again on the next sync.
 
 ## Demo seed
 

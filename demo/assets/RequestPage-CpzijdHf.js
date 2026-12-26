@@ -1,0 +1,1 @@
+import{t as e}from"./RequestView-D91v_C6x.js";import{t}from"./react-Clc_c9iq.js";var n=t();function r({params:t}){let r=t.id??``;return(0,n.jsx)(e,{id:r},r)}export{r as default};

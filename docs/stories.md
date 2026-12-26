@@ -115,8 +115,11 @@ This table records where each story was done. Update it in the same pull request
 | S16 | #53 | stories/S16-undo/scenario.test.ts, stories/S16-undo/operators.test.ts, stories/S16-undo/gui.test.ts | 5bf4a30 ec6ab98 9b79685 7ebabdc 0abfea9 | #269 | db9c85b 7fb6eb8 | Done |
 | S17 | #293 | stories/S17-committee-sign-off/scenario.test.ts, stories/S17-committee-sign-off/operators.test.ts, tools/group-completion.test.ts, integration/group-completion.test.ts | 4c005dc 2c27ac1 | #290, #294 | 22d6166 7ca9029 | Interface in progress |
 | S18 | none | stories/S18-reject-request/scenario.test.ts, stories/S18-reject-request/operators.test.ts, tools/outcome-transitions.test.ts, integration/outcomes.test.ts | 2bc0e0a c0a53b5 | #290 | 5135563 089b169 c2b7eb0 | Interface in progress |
+| S19 | #315, #316 | stories/S19-agent-prepares/scenario.test.ts, stories/S19-agent-prepares/operators.test.ts, tools/agents.test.ts, tools/agent-table.test.ts, integration/agents.test.ts, integration/mcp.test.ts, tools/agent-stand-in.test.ts, integration/agent-stand-in.test.ts | 2e0a1aa cdccd5a b3807ce 623a30d 40c0229 | #315 | 07b27e2 | Interface in progress |
+| S20 | #317 | stories/S20-review-in-parts/scenario.test.ts, stories/S20-review-in-parts/operators.test.ts, tools/step-parts.test.ts, integration/step-parts.test.ts, cli/parts.test.ts, integration/web-journey-purchase.test.ts, tools/parts-together.test.ts, integration/parts-together.test.ts | 748afa46 79e71d81 4ded3d9a | #317 | c83135ac 5a7e29c8 d5429504 | Interface in progress |
+| S21 | #318 | stories/S21-stand-in/scenario.test.ts, stories/S21-stand-in/operators.test.ts, tools/stand-in.test.ts, tools/agent-stand-in.test.ts, integration/absences.test.ts, integration/agent-stand-in.test.ts, interface/web/lib/away.test.ts | c3c60850 babe390a bc19fd55 3cf27f21 3afa6d9d | #318 | 070383b7 5bde95b4 | Interface in progress |
 
-Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17 and S18 have their interface, but no `gui` suite drives it yet, so they are not Done.
+Status values: Not started, Engine in progress, Engine passes, Interface in progress, Done. S17 to S21 have their interface, but no `gui` suite drives it yet, so they are not Done.
 
 Some requirements of MVP.md that no story cites have their evidence here.
 
@@ -133,6 +136,7 @@ Some requirements of MVP.md that no story cites have their evidence here.
 | VT-9 | none | tools/performance.test.ts, tools/export.test.ts, interface/app/performance.test.ts, integration/performance.test.ts | Done |
 | DX-5 | none | tools/authoring.test.ts, cli/flowtest.test.ts | Done |
 | DX-6 | none | tools/flow-cases.test.ts, cli/flowtest.test.ts | Done |
+| AG-6 | #316 | mcp/protocol.test.ts, mcp/stdio.test.ts, mcp/schema.test.ts, mcp/tool.test.ts, mcp/guide.test.ts, server/mcp.test.ts, server/check.test.ts, tools/check.test.ts, integration/mcp.test.ts | Done |
 
 ## Cast
 
@@ -539,6 +543,109 @@ coforms instance show <id>
 - A dry run shows where each outcome leads.
 
 **Refs.** WF-2, WF-3, WF-5, SE-2, VT-2, VT-3, DR-1, I1, I4, I6, I7
+
+### S19: An agent prepares, a person decides (`agent-prepares`)
+
+> As Lee, I want my assistant to read the open requests and prepare each decision with its reasons, so that I decide faster and the decision is still mine.
+
+Lee makes a key for the agent "Desk helper". It may read and prepare on `course-overload` for 30 days.
+
+**Engine path**
+
+```sh
+coforms agent add "Desk helper" --may read,prepare --flow course-overload --days 30   # prints the key once
+COFORMS_AGENT_KEY=<key> coforms task prepare <task> --outcome approve \
+  --comment "Within the limit of the program" --because overload_credits --because advisor_note
+COFORMS_AGENT_KEY=<key> coforms task complete <task> --outcome approve                # refused: AG-3
+coforms task show <task>                                                              # shows who prepared what, and why
+coforms task complete <task> --outcome approve
+coforms agent end "Desk helper"
+```
+
+**Interface path.** The request shows "Prepared by Desk helper, for you" above the decision, with the outcome, the comment and links to the answers it rests on. Lee uses it, changes it or sets it aside. The history says who prepared and who decided. The page Agents lists each key, when it last acted and what it did.
+
+**Modes.** The `gui` cell is skipped. The interface path comes after the engine path.
+
+**Acceptance**
+
+- Given a key without a permission, when the agent uses it, then the engine refuses, and the answer names what the key may do.
+- Given Lee loses a grant, then the agent loses it at the same moment.
+- Given any key, when the agent sends an outcome, a decision, a send back, a signature, a publication, a grant, a takeover or an undo, then the engine refuses it and nothing changes.
+- Given a prepared decision, then the step, its holder and its due time are unchanged, and only the people who can take the task read it.
+- Given a prepared decision, when Lee decides, then the event names Lee as the actor, and records which prepared decision was there and whether Lee changed it.
+- Given an answer changes after the preparation, then the prepared decision shows as out of date.
+- Given the key ended, its date passed, or Lee was deprovisioned, then the next call answers 401.
+- Given the same preparation arrives twice, then the task has it once.
+- Each event that an agent made names the person and the agent in the timeline, the audit log and the CSV file.
+
+**Refs.** AG-1 to AG-6, AC-1, AC-4, WF-2, I1, I4, I8, I14, I16
+
+### S20: Several offices review at the same time (`review-in-parts`)
+
+> As Priya, I want finance, the advisor and the registrar to read a request at the same time, so that it waits for the slowest one and not for the sum of them.
+
+The step `review` has the parts `advisor`, `finance` and `registrar`. `finance` applies only when `overload_credits > 4`.
+
+**Engine path**
+
+```sh
+coforms task list
+coforms task decide <task> --part finance --outcome approve
+coforms task decide <task> --part advisor --outcome approve
+coforms instance show <id>       # review: 2 of 3 parts approved, waits for registrar
+coforms task decide <task> --part registrar --outcome approve
+```
+
+**Interface path.** The path of the request shows one step with a line for each part: who decides, since when, and what came of it. The builder adds a part to a step, and the diagram draws the parts side by side.
+
+**Modes.** The `gui` cell is skipped. The interface path comes after the engine path.
+
+**Acceptance**
+
+- Given three parts, when two have approved, then the step stays open and names the third and its people.
+- Given the last part approves, then the step is complete one time.
+- Given a part does not apply, then it is skipped with its reason, and the step does not wait for it.
+- Given no part applies, then the step is skipped as a step is.
+- Given one part sends the request back, then it moves at once, and the parts that have not decided lose the task.
+- Given two parts decide at the same moment, then both decisions are on the log and exactly one completes the step.
+- Given a person is in two parts, then each part has its own decision of that person.
+- Given nobody resolves for one part, then the task is in the Unroutable queue, the owner gets an alert, and the other parts can still decide.
+- Given the step is open, when a person undoes their decision, then only their part opens again.
+- A dry run shows each part, who decides, and which ones do not apply.
+
+**Refs.** WF-6, AS-7, WF-2, WF-3, WF-5, VT-2, SE-3, I1, I5, I7, I10, I13
+
+### S21: Someone acts while a person is away (`stand-in`)
+
+> As Dr. Okafor, I want Dr. Lin to decide on my requests while I am on leave, so that no student waits for me to come back.
+
+**Engine path**
+
+```sh
+coforms away set --from 2026-07-01 --until 2026-07-14 --stand-in lin
+coforms away show
+coforms task list --json         # as Dr. Lin: the tasks of Dr. Okafor, marked "for Dr. Okafor"
+coforms task complete <task> --outcome approve
+coforms away end
+```
+
+**Interface path.** Dr. Okafor sets the period and the stand-in under Preferences. Dr. Lin sees the tasks in the inbox with "for Dr. Okafor". The request says "Dr. Lin approved this for Dr. Okafor".
+
+**Modes.** The `gui` cell is skipped. The interface path comes after the engine path.
+
+**Acceptance**
+
+- Given the period runs, then the open and the new tasks of Dr. Okafor also go to Dr. Lin, who gets the email.
+- Given Dr. Lin decides, then the event names Dr. Lin as the actor and Dr. Okafor as the person they stood in for.
+- Given the period has not started or is over, then Dr. Lin does not see the tasks and cannot decide.
+- Given Dr. Okafor comes back early and ends it, then the open tasks are only theirs again. Decisions that were made stand.
+- Given Dr. Lin is away too, then the tasks do not go to the stand-in of Dr. Lin.
+- Given Dr. Lin started the request, then Dr. Lin cannot decide on it for Dr. Okafor.
+- Given a group step that has both of them, then Dr. Lin decides once for themselves, and their decision does not count for Dr. Okafor.
+- Given Dr. Lin is deprovisioned, then the period stays, nobody stands in, and Dr. Okafor and the administrator get a message.
+- Given a person who is not Dr. Okafor and does not hold `org.grants`, when they set a stand-in for Dr. Okafor, then the engine refuses.
+
+**Refs.** AS-8, AS-1, AS-3, AS-4, AC-4, SE-2, I1, I6, I8, I13, I14
 
 ## Part 4: Know what happened
 

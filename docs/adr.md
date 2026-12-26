@@ -36,3 +36,7 @@ Each decision applies until a later record changes it. The records are numbered 
 - [0032: A form says what its steps and outcomes are called](https://coforms.aesv.io/docs/adr/0032-labels.md)
 - [0033: The form says the currency, and the answer stays a number](https://coforms.aesv.io/docs/adr/0033-currency.md)
 - [0034: An email holds the subject, and the answers that the form names](https://coforms.aesv.io/docs/adr/0034-what-an-email-holds.md)
+- [0035: An agent acts for one person, with a key of its own, and never decides](https://coforms.aesv.io/docs/adr/0035-an-agent-acts-for-a-person.md)
+- [0036: An assistant gets fifteen tools over the public API, and a key that cannot decide](https://coforms.aesv.io/docs/adr/0036-tools-for-an-assistant.md)
+- [0037: Several offices decide side by side, as parts of one step](https://coforms.aesv.io/docs/adr/0037-parts-of-a-step.md)
+- [0038: A stand-in acts in their own name, on what waits for one person by name](https://coforms.aesv.io/docs/adr/0038-a-stand-in.md)

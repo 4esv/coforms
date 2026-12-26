@@ -56,10 +56,14 @@
 <div><dt><code>step</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The key of the step that the task sits on.</dd></div>
 <div><dt><code>state</code> <span class="type">&quot;draft&quot; | &quot;unopened&quot; | &quot;opened&quot; | &quot;completed&quot; | &quot;skipped&quot; | &quot;sent-back&quot;</span> <span class="must">required</span></dt><dd>The state of the step for this instance: a draft the starter has not submitted, not opened yet, opened and in progress, completed, skipped by a condition, or sent back for revision.</dd></div>
 <div><dt><code>holder</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">object</span></dt><dd>The person who is away and whose task it is, when the reader stands in for them.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
 <div><dt><code>dueAt</code> <span class="type">number</span></dt><dd>Milliseconds since the epoch, from the injected clock: the due time of the step, which the reminders and the escalation count from. It is absent when the step sets no deadline.</dd></div>
 <div><dt><code>lastActivityAt</code> <span class="type">number</span></dt><dd>Milliseconds since the epoch, from the injected clock: the time of the newest event on this instance, so a task that is opened shows how long it sits with its holder.</dd></div>
 <div><dt><code>required</code> <span class="type">integer</span></dt><dd>How many approvals a group step needs; absent on any other step.</dd></div>
 <div><dt><code>approvals</code> <span class="type">integer</span></dt><dd>How many approvals a group step has; absent on any other step.</dd></div>
+<div><dt><code>parts</code> <span class="type">string[]</span></dt><dd>The parts of the step that wait for the reader's decision.</dd></div>
 <div><dt><code>comments</code> <span class="type">integer</span></dt><dd>How many comments the reader may read, the ones that the request itself shows them. Absent when there are none.</dd></div>
 <div><dt><code>newComments</code> <span class="type">integer</span></dt><dd>How many comments of others the reader has not seen, when the reader takes part in the submission. Absent when there are none.</dd></div>
 <div><dt><code>names</code> <span class="type">object</span></dt><dd>The display names of the principals the item names, keyed by principal id.</dd></div></dl></details></li></ul>
@@ -70,7 +74,7 @@
 <p>The notifications of the caller, newest first. They are a read of the log: the messages that the events carry for this person, and the answers to their own requests. A notification about a request that the caller may no longer read is absent, and so is a kind that they turned off in the product.</p>
 <h3>Parameters</h3>
 <dl class="fields"><div><dt><code>unread</code> <span class="type">string</span> <span class="where">query</span></dt><dd><code>1</code> keeps the unread ones.</dd></div>
-<div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="where">query</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot; | &quot;stand-in&quot;</span> <span class="where">query</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody. <code>stand-in</code>: an absence began or ended, or a stand-in left; only an email tells of it.</dd></div>
 <div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before this one.</dd></div>
 <div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The notifications of one page, 1 to 100. The ones of a single event stay together, so a page can hold a few more.</dd></div></dl>
 
@@ -79,11 +83,16 @@
 <ul class="answers"><li><code class="status s2">200</code> One page, with the unread count over every page.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">Notification[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>Stable; the id of the message when the event sent one.</dd></div>
 <div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The position of the event on the log.</dd></div>
 <div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
-<div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot; | &quot;stand-in&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody. <code>stand-in</code>: an absence began or ended, or a stand-in left; only an email tells of it.</dd></div>
 <div><dt><code>read</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>request</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A request, as something else names it.</dd></div>
 <div><dt><code>step</code> <span class="type">string</span></dt><dd>The key of the step that it is about.</dd></div>
 <div><dt><code>actor</code> <span class="type">object</span></dt><dd>Who caused it; absent for a timer.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The agent that did it for the actor; absent when the actor did it themself.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">object</span></dt><dd>The person whose task it is, when the reader stands in for them.</dd></div>
+<div><dt><code>parts</code> <span class="type">string[]</span></dt><dd>The parts of the step that it is about: the one that decided, or the ones that wait for the person.</dd></div>
+<div><dt><code>partLabel</code> <span class="type">string</span></dt><dd>What people read for these parts, such as <code>Legal and Finance</code>.</dd></div>
+<div><dt><code>partApproved</code> <span class="type">boolean</span></dt><dd>Whether this decision was the last one that the part needed, so that the part itself has approved.</dd></div>
 <div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
 <div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
 <div><dt><code>outcome</code> <span class="type">string</span></dt><dd></dd></div>
@@ -128,10 +137,11 @@
 
 <div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/me/preferences"</code></pre></div>
 <h3>Answers</h3>
-<ul class="answers"><li><code class="status s2">200</code> The choices of the caller, over the default of both ways.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreference[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<ul class="answers"><li><code class="status s2">200</code> The choices of the caller, over the default of both ways.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreference[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot; | &quot;stand-in&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody. <code>stand-in</code>: an absence began or ended, or a stand-in left; only an email tells of it.</dd></div>
 <div><dt><code>inApp</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>email</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>emailAvailable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the product sends an email of this kind at all.</dd></div>
+<div><dt><code>inAppAvailable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the product shows a notification of this kind, and does not only send an email.</dd></div>
 <div><dt><code>required</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether this kind always shows in the product.</dd></div></dl></details></dd></div></dl></details></li>
 <li><code class="status s4">401</code> There is no session.</li></ul>
 </section>
@@ -141,19 +151,295 @@
 <p>The kinds that the body leaves out stay as they are. The change is an attributed <code>config.setting.changed@1</code> on the log, and the worker sends no email that the person turned off: the message gets the status <code>suppressed</code>.</p>
 
 <h3>Body</h3>
-<dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreferenceChange[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreferenceChange[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot; | &quot;stand-in&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody. <code>stand-in</code>: an absence began or ended, or a stand-in left; only an email tells of it.</dd></div>
 <div><dt><code>inApp</code> <span class="type">boolean</span></dt><dd></dd></div>
 <div><dt><code>email</code> <span class="type">boolean</span></dt><dd></dd></div></dl></details></dd></div></dl>
 
 <h3>Answers</h3>
-<ul class="answers"><li><code class="status s2">200</code> The choices after the change.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreference[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody.</dd></div>
+<ul class="answers"><li><code class="status s2">200</code> The choices after the change.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>notifications</code> <span class="type">NotificationPreference[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>kind</code> <span class="type">&quot;assigned&quot; | &quot;reassigned&quot; | &quot;returned&quot; | &quot;mentioned&quot; | &quot;decided&quot; | &quot;completed&quot; | &quot;reminder&quot; | &quot;overdue&quot; | &quot;closed&quot; | &quot;unroutable&quot; | &quot;stand-in&quot;</span> <span class="must">required</span></dt><dd>What a notification says. <code>assigned</code>: a step waits for you. <code>reassigned</code>: a task was given to you or taken over from you. <code>returned</code>: a request was sent back to you. <code>mentioned</code>: a comment names you. <code>decided</code>: somebody answered a step of your request, or ended it with a result. <code>completed</code>: your request finished. <code>reminder</code>: a step still waits for you. <code>overdue</code>: a step passed its deadline. <code>closed</code>: a request that you had was withdrawn, cancelled or undone. <code>unroutable</code>: a request on your form reached nobody. <code>stand-in</code>: an absence began or ended, or a stand-in left; only an email tells of it.</dd></div>
 <div><dt><code>inApp</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>email</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd></dd></div>
 <div><dt><code>emailAvailable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the product sends an email of this kind at all.</dd></div>
+<div><dt><code>inAppAvailable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the product shows a notification of this kind, and does not only send an email.</dd></div>
 <div><dt><code>required</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether this kind always shows in the product.</dd></div></dl></details></dd></div></dl></details></li>
 <li><code class="status s4">400</code> A kind is unknown, has no email, or always shows in the product.</li>
 <li><code class="status s4">401</code> There is no session.</li>
 <li><code class="status s4">403</code> The CSRF token is missing or invalid.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listMyAgents">
+<h2 id="listMyAgents">Read the agents of the caller</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>agents</code></p>
+<p>Every agent that the caller made a key for, the newest first, with the ones that ended. An agent does not read this list.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/me/agents"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The agents of the caller.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>enabled</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the installation takes the keys of agents. When it is false, no key works.</dd></div>
+<div><dt><code>longestDays</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many days a key lasts at most.</dd></div>
+<div><dt><code>agents</code> <span class="type">Agent[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The person that it acts for.</dd></div>
+<div><dt><code>may</code> <span class="type">AgentPermission[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms that the key is for, or only <code>*</code> for every form of the person.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;active&quot; | &quot;expired&quot; | &quot;ended&quot;</span> <span class="must">required</span></dt><dd>Whether the key works, and if not, whether its date passed or somebody ended it.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div>
+<div><dt><code>expiresAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the key stops by itself, in milliseconds since the epoch.</dd></div>
+<div><dt><code>lastUsedAt</code> <span class="type">integer</span></dt><dd>When the key was last used, to the minute; absent when it never was.</dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it, or its person was deactivated; absent while nobody did.</dd></div>
+<div><dt><code>endedBy</code> <span class="type">object</span></dt><dd>Who ended it; absent when the directory did.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller is an agent.</li></ul>
+</section>
+<section class="operation" aria-labelledby="createAgent">
+<h2 id="createAgent">Make a key for an agent</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>agents</code></p>
+<p>The agent acts for the caller, and only within what the key allows and the caller may do at that moment. The answer holds the key once; the server keeps a hash of it. Making a key is an attributed <code>config.agent.changed@1</code> on the log, without the key and its hash.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What people read beside the name of the person. The caller has no other active agent with it.</dd></div>
+<div><dt><code>may</code> <span class="type">AgentPermission[]</span> <span class="must">required</span></dt><dd>What the agent may do; <code>read</code> is always added.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of forms, or only <code>*</code> for every form that the person has now or later.</dd></div>
+<div><dt><code>expiresAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the key stops, in milliseconds since the epoch.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">201</code> The agent, with its key for the only time.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>agent</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A program that acts for one person with a key of its own. It is never a principal of a grant.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The person that it acts for.</dd></div>
+<div><dt><code>may</code> <span class="type">AgentPermission[]</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms that the key is for, or only <code>*</code> for every form of the person.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;active&quot; | &quot;expired&quot; | &quot;ended&quot;</span> <span class="must">required</span></dt><dd>Whether the key works, and if not, whether its date passed or somebody ended it.</dd></div>
+<div><dt><code>createdAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>Milliseconds since the epoch.</dd></div>
+<div><dt><code>expiresAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When the key stops by itself, in milliseconds since the epoch.</dd></div>
+<div><dt><code>lastUsedAt</code> <span class="type">integer</span></dt><dd>When the key was last used, to the minute; absent when it never was.</dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it, or its person was deactivated; absent while nobody did.</dd></div>
+<div><dt><code>endedBy</code> <span class="type">object</span></dt><dd>Who ended it; absent when the directory did.</dd></div></dl></details></dd></div>
+<div><dt><code>key</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The key. No later answer holds it.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The name, a permission, a form or the end date is not one that an agent can have.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller is an agent, or the CSRF token is missing or invalid.</li>
+<li><code class="status s4">409</code> The caller has an agent with this name (<code>name-taken</code>), or agents are off here (<code>agents-off</code>).</li></ul>
+</section>
+<section class="operation" aria-labelledby="endAgent">
+<h2 id="endAgent">End an agent of the caller</h2>
+<p class="call"><span class="method m-delete">DELETE</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>agents/<wbr>{agentId}</code></p>
+<p>Its key stops at once, and what it did stays on the log. An agent that ended already stays as it is.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>agentId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of an agent.</dd></div></dl>
+
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">204</code> The agent ended.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller is an agent, or the CSRF token is missing or invalid.</li>
+<li><code class="status s4">404</code> The caller has no such agent.</li></ul>
+</section>
+<section class="operation" aria-labelledby="readAgentActivity">
+<h2 id="readAgentActivity">Read what an agent of the caller did</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>agents/<wbr>{agentId}/<wbr>activity</code></p>
+<p>What the agent did, newest first, in the words of the audit log. Each entry says only what the caller may read of its request now.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>agentId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd>The id of an agent.</dd></div>
+<div><dt><code>before</code> <span class="type">integer</span> <span class="where">query</span></dt><dd>The <code>nextBefore</code> of the page before.</dd></div>
+<div><dt><code>limit</code> <span class="type">integer</span> <span class="where">query</span></dt><dd></dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/me/agents/{agentId}/activity"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> One page of what the agent did.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>items</code> <span class="type">AuditEntry[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>seq</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>at</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>actor</code> <span class="type">object</span></dt><dd>Who did it; absent for a timer or the directory.</dd></div>
+<div><dt><code>agent</code> <span class="type">object</span></dt><dd>The agent that did it for the actor; absent when the actor did it themself.</dd></div>
+<div><dt><code>prepared</code> <span class="type">object</span></dt><dd>On a decision in the history, what an agent had prepared for it.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">object</span></dt><dd>The person that they stood in for.</dd></div>
+<div><dt><code>type</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The event type.</dd></div>
+<div><dt><code>kind</code> <span class="type">&quot;requests&quot; | &quot;forms&quot; | &quot;people&quot; | &quot;configuration&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>action</code> <span class="type">string</span> <span class="must">required</span></dt><dd>What it did, in words, for example <code>Granted access</code>.</dd></div>
+<div><dt><code>target</code> <span class="type">object</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>step</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>part</code> <span class="type">string</span></dt><dd>The part of the step that it is about; absent on a step without parts.</dd></div>
+<div><dt><code>partLabel</code> <span class="type">string</span></dt><dd>What people read for the part.</dd></div>
+<div><dt><code>stepLabel</code> <span class="type">string</span></dt><dd>What the form calls the step.</dd></div>
+<div><dt><code>outcomeLabel</code> <span class="type">string</span></dt><dd>What the form calls the outcome.</dd></div>
+<div><dt><code>outcome</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>comment</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>before</code> <span class="type">string | object | string[]</span></dt><dd>The state before a change of configuration; absent when there was none.</dd></div>
+<div><dt><code>after</code> <span class="type">string | object | string[]</span></dt><dd>The state after it; absent when it was removed.</dd></div>
+<div><dt><code>changes</code> <span class="type">AuditChange[]</span></dt><dd>Each part of a form that changed.</dd></div></dl></details></dd></div>
+<div><dt><code>nextBefore</code> <span class="type">integer</span></dt><dd>The <code>before</code> of the next page; absent on the last.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> A parameter is not one that this read takes.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The caller is an agent.</li>
+<li><code class="status s4">404</code> The caller has no such agent.</li></ul>
+</section>
+<section class="operation" aria-labelledby="listOwnAbsences">
+<h2 id="listOwnAbsences">Read when the caller is away and who stands in</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>absences</code></p>
+<p>The absences of the caller, the newest period first, and the ones that run now or later in which the caller stands in for somebody. A day is a day in the time zone of the installation. An agent reads the ones that are about a form of its key, and changes none.</p>
+
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/me/absences"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The absences of the caller, and those in which they stand in.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>timeZone</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The time zone in which a day begins and ends.</dd></div>
+<div><dt><code>longestDays</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many days one absence may have.</dd></div>
+<div><dt><code>absences</code> <span class="type">Absence[]</span> <span class="must">required</span></dt><dd><details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></dd></div>
+<div><dt><code>standsInFor</code> <span class="type">Absence[]</span> <span class="must">required</span></dt><dd>The absences of other people in which the caller stands in now or later.<details><summary>Each one has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.</dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="createOwnAbsence">
+<h2 id="createOwnAbsence">Name a stand-in for a period</h2>
+<p class="call"><span class="method m-post">POST</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>absences</code></p>
+<p>An attributed <code>config.absence.changed@1</code> on the log. While the period runs, the stand-in has the open and the new tasks that wait for the caller by name, with the answers that the caller may give there and with nothing else of theirs. They act in their own name, and each event names both people.</p>
+
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span></dt><dd>The id of the operation, so that a retry changes nothing twice. The server makes one when it is absent.</dd></div>
+<div><dt><code>person</code> <span class="type">string</span></dt><dd>Who is away. An administrator names them; for the caller it is absent.</dd></div>
+<div><dt><code>standIn</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code> or <code>today</code>. It is today or later.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span></dt><dd>The slugs of the forms, or <code>*</code> alone, which is the default.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd>Why, which a change for another person needs.</dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">201</code> The absence.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> A day, a person, a form, the length or the reason is not valid.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid.</li>
+<li><code class="status s4">409</code> Another absence of the person has some of these days for the same form.</li></ul>
+</section>
+<section class="operation" aria-labelledby="searchStandIns">
+<h2 id="searchStandIns">Find a person who could stand in</h2>
+<p class="call"><span class="method m-get">GET</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>absences/<wbr>people</code></p>
+<p>A person who may not read the directory still names a colleague. It answers at most ten names, for two letters or more, of the people who have signed in here, and never the caller.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>q</code> <span class="type">string</span> <span class="where">query</span> <span class="must">required</span></dt><dd>The words of a name, or a principal id as it is.</dd></div></dl>
+
+<div class="block"><pre tabindex="0"><code>curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/me/absences/people"</code></pre></div>
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The people, the best match first.<details><summary>What it holds</summary><p>A list of <code>PersonRef</code>.</p><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.<details><summary>It has</summary><dl class="fields"><div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day of the period, as <code>2026-07-14</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.</dd></div></dl></details></dd></div></dl></details></li>
+<li><code class="status s4">401</code> There is no session.</li></ul>
+</section>
+<section class="operation" aria-labelledby="changeOwnAbsence">
+<h2 id="changeOwnAbsence">Change an absence that is not over</h2>
+<p class="call"><span class="method m-patch">PATCH</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>absences/<wbr>{absenceId}</code></p>
+<p>What the body leaves out stays. The first day of an absence that runs stays too.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>absenceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span></dt><dd>The id of the operation.</dd></div>
+<div><dt><code>standIn</code> <span class="type">string</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>from</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>until</code> <span class="type">string</span></dt><dd></dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span></dt><dd></dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>An empty text takes the note away.</dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd></dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The absence after the change.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> A day, a person, a form, the length or the reason is not valid.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid.</li>
+<li><code class="status s4">404</code> There is no such absence.</li>
+<li><code class="status s4">409</code> The absence is over, or shares days with another one.</li></ul>
+</section>
+<section class="operation" aria-labelledby="endOwnAbsence">
+<h2 id="endOwnAbsence">End an absence now</h2>
+<p class="call"><span class="method m-delete">DELETE</span> <code>/<wbr>api/<wbr>v1/<wbr>me/<wbr>absences/<wbr>{absenceId}</code></p>
+<p>The stand-in loses the tasks at once, and what they decided stands. An absence that has not begun never runs. The log keeps both.</p>
+<h3>Parameters</h3>
+<dl class="fields"><div><dt><code>absenceId</code> <span class="type">string</span> <span class="where">path</span> <span class="must">required</span></dt><dd></dd></div></dl>
+<h3>Body</h3>
+<dl class="fields"><div><dt><code>id</code> <span class="type">string</span></dt><dd>The id of the operation.</dd></div>
+<div><dt><code>reason</code> <span class="type">string</span></dt><dd></dd></div></dl>
+
+<h3>Answers</h3>
+<ul class="answers"><li><code class="status s2">200</code> The absence, which is over.<details><summary>What it holds</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>person</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>standIn</code> <span class="type">object</span> <span class="must">required</span></dt><dd>A person, as a list shows one.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>from</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The first day, as <code>2026-07-01</code>, in the time zone of the installation.</dd></div>
+<div><dt><code>until</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The last day that belongs to the period.</dd></div>
+<div><dt><code>startsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>When it begins, in milliseconds since the epoch.</dd></div>
+<div><dt><code>endsAt</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The first instant after it.</dd></div>
+<div><dt><code>flows</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The slugs of the forms, or <code>*</code> alone for every form.</dd></div>
+<div><dt><code>note</code> <span class="type">string</span></dt><dd>What the person wants the stand-in to know.</dd></div>
+<div><dt><code>setBy</code> <span class="type">object</span> <span class="must">required</span></dt><dd>Who made it, the person or an administrator.<details><summary>It has</summary><dl class="fields"><div><dt><code>id</code> <span class="type">string</span> <span class="must">required</span></dt><dd>An immutable directory ID that identifies a person or a group. A name or an email address never identifies a principal.</dd></div>
+<div><dt><code>displayName</code> <span class="type">string</span> <span class="must">required</span></dt><dd>The name in the directory, or the id when the directory knows no name.</dd></div>
+<div><dt><code>away</code> <span class="type">object</span></dt><dd>Set while the person is away and somebody stands in for them on this form.</dd></div></dl></details></dd></div>
+<div><dt><code>state</code> <span class="type">&quot;planned&quot; | &quot;running&quot; | &quot;over&quot;</span> <span class="must">required</span></dt><dd></dd></div>
+<div><dt><code>endedAt</code> <span class="type">integer</span></dt><dd>When somebody ended it before its last day; absent otherwise.</dd></div>
+<div><dt><code>standInGone</code> <span class="type">true</span></dt><dd>The directory does not hold the stand-in any more, so nobody stands in.</dd></div></dl></details></li>
+<li><code class="status s4">400</code> The reason is missing.</li>
+<li><code class="status s4">401</code> There is no session.</li>
+<li><code class="status s4">403</code> The CSRF token is missing or invalid.</li>
+<li><code class="status s4">404</code> There is no such absence.</li>
+<li><code class="status s4">409</code> The absence is over already.</li></ul>
 </section>
 <section class="operation" aria-labelledby="listInboxRequests">
 <h2 id="listInboxRequests">The inbox as rows of the request list</h2>
@@ -196,7 +482,9 @@
 <div><dt><code>holder</code> <span class="type">object</span></dt><dd>A person, as a list shows one.</dd></div>
 <div><dt><code>assignees</code> <span class="type">PersonRef[]</span> <span class="must">required</span></dt><dd>The people who may act on the open step, at most eight.</dd></div>
 <div><dt><code>assigneeCount</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>How many people may act on the open step.</dd></div>
+<div><dt><code>standsFor</code> <span class="type">object</span></dt><dd>The person who is away and in whose place the reader may act on the open step; absent for a task of their own.</dd></div>
 <div><dt><code>unroutable</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the open step resolved to nobody.</dd></div>
+<div><dt><code>parts</code> <span class="type">SubmissionPart[]</span></dt><dd>The parts of the open step, in its order; absent on a step without parts.</dd></div>
 <div><dt><code>submittedAt</code> <span class="type">integer</span></dt><dd>When the starter first submitted it.</dd></div>
 <div><dt><code>stepSince</code> <span class="type">integer</span></dt><dd>When it entered the open step.</dd></div>
 <div><dt><code>dueAt</code> <span class="type">integer</span></dt><dd>The due time of the open step; absent when the step sets no deadline.</dd></div>
@@ -211,6 +499,7 @@
 <div><dt><code>outcomeLabels</code> <span class="type">object</span></dt><dd>What a person reads for its outcomes, by outcome.</dd></div>
 <div><dt><code>allowedOutcomes</code> <span class="type">string[]</span> <span class="must">required</span></dt><dd>The outcomes of the open step that the caller may choose.</dd></div>
 <div><dt><code>canClaim</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether a claim comes first, and the caller may make it.</dd></div>
+<div><dt><code>myParts</code> <span class="type">string[]</span></dt><dd>The parts that wait for the caller's decision. A decision names its part when there are two. Absent on a step without parts.</dd></div>
 <div><dt><code>needsAnswers</code> <span class="type">boolean</span> <span class="must">required</span></dt><dd>Whether the step requires an answer or a signature that is not there yet, so that the decision needs the form.</dd></div></dl></details></dd></div>
 <div><dt><code>total</code> <span class="type">integer</span> <span class="must">required</span></dt><dd>The rows of this tab, over all pages.</dd></div>
 <div><dt><code>counts</code> <span class="type">object</span> <span class="must">required</span></dt><dd>The rows of each tab of the inbox.<details><summary>It has</summary><dl class="fields"><div><dt><code>assigned</code> <span class="type">integer</span> <span class="must">required</span></dt><dd></dd></div>
@@ -241,6 +530,7 @@
 <ul>
 <li><a href="../../../docs/acting/">Act on work</a></li>
 <li><a href="../../../docs/board/">Lists and reports</a></li>
+<li><a href="../../../docs/away/">When somebody is away</a></li>
 <li><a href="../../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -273,7 +563,8 @@
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../../docs/api/">Use the API</a></li>
-<li><a href="../../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../../docs/agents/">Agents</a></li>
+<li><a href="../../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../../docs/reference/">API reference</a></li>
 <li class="deep"><a href="../../../docs/reference/operations/">Operations and the log</a></li>
 <li class="deep"><a href="../../../docs/reference/requests/">Requests</a></li>
@@ -296,7 +587,7 @@
 </ul>
 </section>
 </aside>
-<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#readInbox">Read the inbox</a></li><li><a href="#listNotifications">Read what the caller was told</a></li><li><a href="#countNotifications">Count the unread notifications of the caller</a></li><li><a href="#markNotificationsRead">Mark notifications as read</a></li><li><a href="#readPreferences">Read how the caller wants to hear of each kind</a></li><li><a href="#writePreferences">Change how the caller wants to hear of some kinds</a></li><li><a href="#listInboxRequests">The inbox as rows of the request list</a></li></ul></nav>
+<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#readInbox">Read the inbox</a></li><li><a href="#listNotifications">Read what the caller was told</a></li><li><a href="#countNotifications">Count the unread notifications of the caller</a></li><li><a href="#markNotificationsRead">Mark notifications as read</a></li><li><a href="#readPreferences">Read how the caller wants to hear of each kind</a></li><li><a href="#writePreferences">Change how the caller wants to hear of some kinds</a></li><li><a href="#listMyAgents">Read the agents of the caller</a></li><li><a href="#createAgent">Make a key for an agent</a></li><li><a href="#endAgent">End an agent of the caller</a></li><li><a href="#readAgentActivity">Read what an agent of the caller did</a></li><li><a href="#listOwnAbsences">Read when the caller is away and who stands in</a></li><li><a href="#createOwnAbsence">Name a stand-in for a period</a></li><li><a href="#searchStandIns">Find a person who could stand in</a></li><li><a href="#changeOwnAbsence">Change an absence that is not over</a></li><li><a href="#endOwnAbsence">End an absence now</a></li><li><a href="#listInboxRequests">The inbox as rows of the request list</a></li></ul></nav>
 </div>
 <dialog id="search-box" aria-label="Search the documentation">
 <input id="search-text" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search the documentation" placeholder="Search the documentation" autocomplete="off" spellcheck="false">

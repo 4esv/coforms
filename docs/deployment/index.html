@@ -158,6 +158,26 @@
 <td data-name="Purpose">The most that one person may upload in 24 hours.</td>
 </tr>
 <tr>
+<td data-name="Variable"><code>COFORMS_AGENTS</code></td>
+<td data-name="Default"><code>true</code></td>
+<td data-name="Purpose">Whether people can have <a href="../../docs/agents/">agents</a>. <code>false</code> stops every key at once.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_AGENTS_MAX_DAYS</code></td>
+<td data-name="Default"><code>365</code></td>
+<td data-name="Purpose">The longest that the key of an agent can last, in days.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_AGENTS_WRITES</code></td>
+<td data-name="Default"><code>60</code></td>
+<td data-name="Purpose">The changes that one agent may make in a minute; <code>0</code> sets no limit.</td>
+</tr>
+<tr>
+<td data-name="Variable"><code>COFORMS_ABSENCE_LONGEST_DAYS</code></td>
+<td data-name="Default"><code>90</code></td>
+<td data-name="Purpose">The longest period, in days, for which a person who is away can name a stand-in.</td>
+</tr>
+<tr>
 <td data-name="Variable"><code>COFORMS_DIRECTORY_SYNC_SECONDS</code></td>
 <td data-name="Default"><code>300</code></td>
 <td data-name="Purpose">How often the worker synchronizes the accounts with the directory; <code>0</code> disables the schedule.</td>
@@ -233,6 +253,7 @@ systemctl enable --now coforms.service coforms-worker.service</code></pre></div>
 <ul>
 <li><a href="../../docs/acting/">Act on work</a></li>
 <li><a href="../../docs/board/">Lists and reports</a></li>
+<li><a href="../../docs/away/">When somebody is away</a></li>
 <li><a href="../../docs/realtime-offline/">Realtime and offline</a></li>
 </ul>
 </section>
@@ -265,7 +286,8 @@ systemctl enable --now coforms.service coforms-worker.service</code></pre></div>
 <section><h2>API and agents</h2>
 <ul>
 <li><a href="../../docs/api/">Use the API</a></li>
-<li><a href="../../docs/agents/">Use it from an agent</a></li>
+<li><a href="../../docs/agents/">Agents</a></li>
+<li><a href="../../docs/mcp/">Use an AI assistant</a></li>
 <li><a href="../../docs/reference/">API reference</a></li>
 </ul>
 </section>
