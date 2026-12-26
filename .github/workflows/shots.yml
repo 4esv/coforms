@@ -1,0 +1,25 @@
+name: Screens
+on:
+  push:
+    branches: ['pictures-new']
+permissions:
+  contents: write
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: git fetch -q origin 1907e62f082658b5c2ee6c2e21b10b86853a91dc && mkdir -p /tmp/site /tmp/shots && git archive 1907e62f082658b5c2ee6c2e21b10b86853a91dc | tar x -C /tmp/site
+      - run: node tools/preview/prove-page.mjs /tmp/site/demo --out /tmp/shots/chromium
+        continue-on-error: true
+      - run: node shots/shots.mjs
+        continue-on-error: true
+      - run: node tools/preview/prove-page.mjs /tmp/site/demo --out /tmp/shots/webkit --browser webkit
+        continue-on-error: true
+      - if: always()
+        run: |
+          cd /tmp/shots && git init -q -b out && git config user.name ci && git config user.email ci@example.org
+          git add -A && git commit -qm screens
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:refs/heads/pictures-new-out
