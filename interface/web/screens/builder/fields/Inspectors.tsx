@@ -43,11 +43,12 @@ import {
   showEarlier,
   usesOf,
 } from '../state/shared.js'
-import { ConditionEditor, firstCondition } from './ConditionEditor.js'
+import { ConditionEditor } from './ConditionEditor.js'
 import { useFieldsTab } from './commands.js'
 import css from './fields.module.css'
 import { LiveText } from './LiveText.js'
 import { OptionsEditor } from './OptionsEditor.js'
+import { firstRow, unrowed } from './rows.js'
 import { drawnRule, hidesNothing, ruleWords, writtenRule } from './rules.js'
 
 /** The inspector of what is selected now. */
@@ -421,6 +422,8 @@ function Rules(props: {
       const own = stepOf(held, step.key)
       if (own !== undefined) own.rules = act(own.rules) ?? own.rules
     })
+  const index = model.steps.indexOf(step)
+  const start = firstRow(model, index, isSection ? undefined : target)
   const effects = EFFECTS.filter((entry) => isSection || entry.value !== 'collapse')
   /** Change what one rule does or when, in the words that the person sees. */
   const redraw = (name: string, at: number, part: Partial<ReturnType<typeof drawnRule>>): void =>
@@ -465,6 +468,8 @@ function Rules(props: {
                 <ConditionEditor
                   condition={shown.when}
                   model={model}
+                  index={index}
+                  {...(isSection ? {} : { about: target })}
                   isDisabled={!may.build}
                   onChange={(when) => redraw('when', at, { when })}
                 />
@@ -520,7 +525,11 @@ function Rules(props: {
           </div>
         )
       })}
-      {may.build ? (
+      {start === undefined && rules.length === 0 ? (
+        <p className={css.sentence} data-no-condition="">
+          A condition reads the answer to another field. This step has none to read.
+        </p>
+      ) : may.build && start !== undefined ? (
         <span>
           <Button
             label="Add condition"
@@ -533,7 +542,7 @@ function Rules(props: {
               change('add', (list) => [
                 ...list,
                 {
-                  ...writtenRule(step, target, 'show', firstCondition(model, target)),
+                  ...writtenRule(step, target, 'show', unrowed(start)),
                   targets: target,
                 },
               ])

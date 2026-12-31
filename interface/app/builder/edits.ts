@@ -464,9 +464,17 @@ export function readsOf(condition: Condition | undefined): readonly string[] {
       return condition.items.flatMap(readsOf)
     case 'not':
       return readsOf(condition.item)
-    default:
-      return []
+    default: {
+      const key = answeredKey(condition)
+      return key === undefined ? [] : [key]
+    }
   }
+}
+
+/** The field of a condition that only asks whether it is answered: `{"!!": [{"var": "project"}]}`. */
+export function answeredKey(condition: Condition | undefined): string | undefined {
+  if (condition?.kind !== 'json') return undefined
+  return /^\{"!!":\[\{"var":"([^"\\]+)"\}\]\}$/.exec(condition.text)?.[1]
 }
 
 /** The fields a skip condition reads that a person may leave empty: without an answer the engine cannot decide. */

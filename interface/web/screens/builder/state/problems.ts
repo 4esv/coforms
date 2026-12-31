@@ -12,12 +12,15 @@ import {
 } from '../../../../app/builder/edits.js'
 import {
   type BuilderModel,
+  type BuilderStep,
   CHOICE_CONTROLS,
+  type Condition,
   optionList,
   splitList,
 } from '../../../../app/builder/model.js'
 import { hidesNothing, ruleWords } from '../fields/rules.js'
 import { placeOf } from './places.js'
+import { sectionName } from './sections.js'
 import { homeOf } from './shared.js'
 
 export interface FormProblem {
@@ -38,7 +41,6 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
       place: placeOf(model.steps[0]?.key),
     })
   }
-  const earlier = new Set<string>()
   for (const step of model.steps) {
     const place = placeOf(step.key)
     const name = stepName(step)
@@ -74,8 +76,8 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
           place: at,
         })
       }
-      earlier.add(field.key)
     }
+    found.push(...ofConditions(model, step))
     const reads = [
       ...readsOf(step.skipWhen),
       ...step.rules.flatMap((rule) => readsOf(rule.when)),
@@ -101,4 +103,40 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
     }
   }
   return found
+}
+
+/** The conditions of the fields of a step that have no answer to read, or nothing to compare it with. */
+function ofConditions(model: BuilderModel, step: BuilderStep): readonly FormProblem[] {
+  const found: FormProblem[] = []
+  const index = model.steps.indexOf(step)
+  const labels = fieldLabels(model)
+  for (const rule of step.rules) {
+    const [target = ''] = splitList(rule.targets)
+    const isSection = target.startsWith('section:')
+    const section = step.sections.find((entry) => `section:${entry.key}` === target)
+    const about =
+      isSection && section !== undefined ? sectionName(section) : (labels.get(target) ?? target)
+    const place = placeOf(step.key, isSection ? undefined : target)
+    const say = (level: FormProblem['level'], words: string): void => {
+      if (found.some((entry) => entry.words === words)) return
+      found.push({ level, words: `A condition of ${about} ${words}`, place })
+    }
+    for (const key of new Set(readsOf(rule.when))) {
+      const home = homeOf(model, key)
+      if (home !== undefined && model.steps.indexOf(home) > index)
+        say('error', `reads ${labels.get(key) ?? key}, which a later step asks`)
+    }
+    for (const key of new Set(emptyValues(rule.when)))
+      say('warning', `compares ${labels.get(key) ?? key} with nothing`)
+  }
+  return found
+}
+
+/** The fields that a condition compares with an empty value. */
+function emptyValues(condition: Condition): readonly string[] {
+  if (condition.kind === 'group') return condition.items.flatMap(emptyValues)
+  if (condition.kind === 'not') return emptyValues(condition.item)
+  if (condition.kind !== 'compare') return []
+  const { left, right } = condition
+  return right === '' || (Array.isArray(right) && right.length === 0) ? [left] : []
 }

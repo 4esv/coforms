@@ -84,7 +84,7 @@ A rule is one condition with one effect on the fields and sections it targets. I
 
 | Effect | Does |
 |---|---|
-| `show`, `hide` | Presentation only. A hidden field keeps its value. |
+| `show`, `hide` | Presentation only. A hidden field keeps its value. `show` brings back what `visible` leaves out or an earlier rule hid, and takes nothing away. For "show it only when", write `hide` with the condition turned round: `{ "!": [ … ] }`. The builder does that for **Show when**. |
 | `collapse` | Collapses a section. |
 | `require` | Makes the targets required. |
 | `lock` | Makes the targets read-only. |
