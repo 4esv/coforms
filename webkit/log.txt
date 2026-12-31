@@ -1,0 +1,27 @@
+start 1: first screen 1368 ms, downloaded 1514 ms, the server answers at 2411 ms, 57 files
+reload with saved data: first screen 2109 ms
+start 2: first screen 1093 ms, downloaded 1268 ms, the server answers at 2125 ms, 57 files
+start 3: first screen 1060 ms, downloaded 1236 ms, the server answers at 2106 ms, 57 files
+ok    start  20209 ms
+ok    dark start  2714 ms
+only Chromium has a slow network here
+ok    slow network  0 ms
+ok    undo from the history  7246 ms
+ok    approve  15694 ms
+ok    submit  14085 ms
+ok    hand in on a phone  12888 ms
+ok    missing answers on a phone  13111 ms
+ok    routing  12234 ms
+ok    late  10820 ms
+ok    people and sign-in  24813 ms
+ok    light pages  61680 ms
+ok    dark pages  27951 ms
+ok    phone pages  54353 ms
+ok    theme and reload  21336 ms
+ok    phone light  18800 ms
+ok    phone dark  11481 ms
+/same: Data is invented and stays in this browser
+/opaque: Data is invented and is gone when this page closes
+ok    sandboxed frame  6049 ms
+ok    a link into the page  6851 ms
+0 steps failed, 0 problems on the pages
