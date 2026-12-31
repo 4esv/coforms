@@ -63,7 +63,7 @@ export default defineFlow({
 })
 ```
 
-`coforms flow push` makes it the draft on the server, where somebody else can go on in the browser. `coforms flow dry-run` says who a request would go to, and `coforms flow test` runs the [tests](docs/test-a-flow.md) of a form without a server:
+`coforms flow push` makes it the draft on the server, where somebody else can go on in the browser. `coforms flow dry-run` says who a request would go to, and `coforms flow test` runs the [tests](docs/test-a-flow.md) of a form without a server. Here somebody raised the limit in `skipWhen` from 2 days to 5, and the test says who is left out:
 
 ```text
 $ coforms flow test
@@ -95,8 +95,9 @@ For real use, CoForms needs PostgreSQL, Keycloak for sign-in (with Active Direct
 - One installation serves one organization.
 - The tests do not sign in through Active Directory or Entra ID, and they test SQL Server against a stand-in for its driver. PostgreSQL is tested for real.
 - Files are not scanned for malware, and a signature is a record with a trail, not a digital certificate.
+- Everybody signs in, nothing is deleted after a time, the interface is in English, and the browser tests use Chromium only.
 
-[`MVP.md`](MVP.md#6-out-of-scope) lists what is left out on purpose, and [`STORIES.md`](STORIES.md) the acceptance tests with their evidence.
+[What CoForms does not do](docs/limits.md) has the whole list, with sizes, deletion, accessibility and support. [`MVP.md`](MVP.md#6-out-of-scope) lists what is left out on purpose, and [`STORIES.md`](STORIES.md) the acceptance tests with their evidence.
 
 ## Documentation
 

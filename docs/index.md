@@ -34,7 +34,7 @@ CoForms is approval software for requests that need several people. Somebody fil
 | let an AI assistant fill in, look up and prepare | [Use an AI assistant](mcp.md) |
 | let an agent prepare your work, and decide yourself | [Agents](agents.md) |
 | run it for real | [Deployment](deployment.md) |
-| know what it does not do | [What CoForms does not do](limits.md) |
+| know what it does not do, before you choose it | [What CoForms does not do](limits.md) |
 
 ## Principles
 

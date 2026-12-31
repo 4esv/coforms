@@ -4,7 +4,7 @@
 
 ## Sign-in
 
-Every flow URL requires sign-in by default. A visitor who is not signed in goes to the identity provider and returns to the same location. Sign-in is OIDC through Keycloak; the built-in user store is the default and there is no self-signup. Anonymous access is an explicit per-flow setting with a visible label in the builder and on the form.
+Every page and every call of the API needs a sign-in. A visitor who is not signed in goes to the identity provider and returns to the same location. Sign-in is OIDC through Keycloak; the built-in user store is the default and there is no self-signup. A form has a setting for access without a sign-in (`anonymous`, and a switch under **Permissions**). The server does not act on it yet and refuses such a visitor.
 
 People and groups are identified by immutable directory IDs, never by names or email addresses, so a renamed person keeps their history and a reused address grants nothing.
 
@@ -67,7 +67,7 @@ The one exception the design reserves is **redaction**: a legal deletion is a re
 
 ## Signatures
 
-A signature field ([Forms](forms.md#signatures)) records the acting principal of the session, the server's time and a SHA-256 hash over the form version and the values the signer saw. Nobody can sign for another person through the API: a client cannot name a signer or a time, and a takeover, a reassignment or a dry run never makes one. Each read recomputes the hash over the values that the server holds. An edit made directly in the database shows as changed once the server reads the log again, which is after a restart: a running server keeps what it has read. A person who can write to the database can also rewrite the hash; to detect that, keep copies of the log elsewhere. A drawing is stored as numbers and never as markup. A reader who may not see every signed field gets no hash, because a short answer could be guessed from it.
+A signature field ([Forms](forms.md#signatures)) records the acting principal of the session, the server's time and a SHA-256 hash over the form version and the values the signer saw. Nobody can sign for another person through the API: a client cannot name a signer or a time, and a takeover, a reassignment or a dry run never makes one. Each read recomputes the hash over the values that the server holds. The server also compares the events of the request with the database each time it shows the request or its PDF, so an edit made directly in the database shows as changed. A person who can write to the database can also rewrite the hash; to detect that, keep copies of the log elsewhere. A drawing is stored as numbers and never as markup. A reader who may not see every signed field gets no hash, because a short answer could be guessed from it.
 
 ## Dry runs
 
