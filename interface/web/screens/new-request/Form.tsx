@@ -263,7 +263,7 @@ export function FormOfDraft(props: {
             label="Save and close"
             data-start=""
             isDisabled={!now.started && !session.loose && now.save.kind === 'none'}
-            onClick={() => closeTo(session)}
+            onClick={() => void closeTo(session)}
           />
           <Button
             label={

@@ -187,6 +187,8 @@ export function useSubmit(fill: Fill, done: () => void): Submitting {
       invalidate('drafts')
       latest.current()
     }
+    // One that waited in the queue may go out before the page is there.
+    if (session.submitted) session.onSubmitted()
   }, [session])
   const submit = async (): Promise<void> => {
     if (running) return
@@ -220,12 +222,17 @@ export async function discardDraft(
   return undefined
 }
 
-/** Leave the form for a list that shows it. */
-export function closeTo(session: DraftSession): void {
-  void session.settle().then(() => {
+/** Leave the form for a list that shows it. What the server refused keeps the page open. */
+export async function closeTo(session: DraftSession): Promise<void> {
+  const refused = session.snapshot().save.kind === 'failed'
+  const saved = session.settle().then(() => {
     changedRequest()
     invalidate('drafts')
   })
+  if (refused) {
+    await saved
+    if (session.snapshot().save.kind === 'failed') return
+  }
   navigate(to.drafts())
 }
 

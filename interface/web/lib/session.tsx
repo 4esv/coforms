@@ -24,7 +24,7 @@ import {
 } from '../../client/client.js'
 import { SessionEnded } from '../screens/errors/ErrorPages.js'
 import type { Problem } from './errors.js'
-import { forgetAll, onSignedOut, useQuery } from './query.js'
+import { forgetAll, onSignedOut, saySignedOut, useQuery } from './query.js'
 
 /** A person as a list shows one. */
 export interface PersonRef {
@@ -73,7 +73,7 @@ async function open(): Promise<{ readonly session: Session; readonly sync: Sync 
   const session = await readSession()
   setClient({ baseUrl: window.location.origin, token: '', csrfToken: session.csrfToken })
   const person = session.principal.id
-  if (store?.person !== person) store = { person, sync: await openSync(person) }
+  if (store?.person !== person) store = { person, sync: await openSync(person, saySignedOut) }
   return { session, sync: store.sync }
 }
 
