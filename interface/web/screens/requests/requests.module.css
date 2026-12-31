@@ -115,7 +115,13 @@
   box-shadow: var(--shadow-med);
 }
 
+/* Many requests scroll here, so the comment and the buttons stay in view. */
 .about {
+  max-block-size: min(40vh, 320px);
+  overflow: auto;
+}
+
+.about ul {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-1);
@@ -139,6 +145,13 @@
   margin-inline-start: auto;
 }
 
+.sum {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
 .refusedBox {
   max-block-size: 50vh;
   overflow: auto;
@@ -157,8 +170,12 @@
 }
 
 @media (width < 768px) {
-  .about {
+  .about ul {
     gap: var(--spacing-3);
+  }
+
+  .sum {
+    text-align: start;
   }
 
   .about li {

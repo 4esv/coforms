@@ -4,7 +4,7 @@
 
 import type { RequestRow } from '../../data/requests.js'
 import { waitingParts } from '../../lib/parts.js'
-import { count } from '../../lib/words.js'
+import { amount, count } from '../../lib/words.js'
 import { isOpen, waitsFor } from './columns.js'
 
 export type ActKind = 'claim' | 'release' | 'approve' | 'remind' | 'reassign' | 'cancel'
@@ -115,6 +115,18 @@ export function planWords(kind: ActKind, plan: Plan): string | undefined {
   if (all === 1 && first !== undefined) return `The request ${WORDS[first.reason](false)}.`
   const who = kind === 'remind' ? 'can be sent a reminder' : `can be ${DONE[kind]}`
   return `${plan.can.length} of ${all} ${who}. ${parts.join(', ')}.`
+}
+
+/** "$84,120.00 in all, 2 requests without an amount": what one approval of several is worth. */
+export function sumWords(rows: readonly RequestRow[]): string | undefined {
+  const amounts = rows.flatMap((row) => row.amount ?? [])
+  const [first] = amounts
+  // Two currencies have no sum, and one amount stands beside its request already.
+  if (first === undefined || amounts.length < 2) return undefined
+  if (amounts.some(({ currency }) => currency !== first.currency)) return undefined
+  const sum = amounts.reduce((total, { value }) => total + value, 0)
+  const without = rows.length - amounts.length
+  return `${amount(sum, first.currency)} in all${without === 0 ? '' : `, ${count(without, 'request')} without an amount`}`
 }
 
 /** The headline of what happened: "2 approved, 1 not approved". */
