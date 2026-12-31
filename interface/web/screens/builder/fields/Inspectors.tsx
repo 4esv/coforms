@@ -12,6 +12,7 @@ import { fieldLabels, fieldName, stepName, stepOf } from '../../../../app/builde
 import {
   type BuilderControl,
   type BuilderField,
+  type BuilderModel,
   type BuilderRule,
   CHOICE_CONTROLS,
   decidesTogether,
@@ -46,6 +47,7 @@ import {
 import { ConditionEditor } from './ConditionEditor.js'
 import { useFieldsTab } from './commands.js'
 import css from './fields.module.css'
+import { hiddenLater } from './follow.js'
 import { LiveText } from './LiveText.js'
 import { OptionsEditor } from './OptionsEditor.js'
 import { firstRow, unrowed } from './rows.js'
@@ -262,7 +264,7 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
         </InspectorGroup>
       ) : null}
       <Rules target={field.key} rules={rules} place={place} isSection={false} />
-      <InspectorGroup title="Steps" summary={stepsSummary(model.steps.length)}>
+      <InspectorGroup title="Steps" summary={stepsSummary(model, field.key)}>
         <AccessTable field={field} />
       </InspectorGroup>
       {uses.length === 0 ? null : (
@@ -304,7 +306,11 @@ function currencies(): readonly { readonly value: string; readonly label: string
 /** `Intl` still lists the currencies of the past, with their years. */
 const RETIRED = /\d{4}/
 
-const stepsSummary = (steps: number): string => (steps === 1 ? '1 step' : `${steps} steps`)
+/** Who does not get to see an answer is the one thing about its steps that surprises people. */
+function stepsSummary(model: BuilderModel, key: string): string {
+  const hidden = hiddenLater(model, key)
+  return hidden === 0 ? count(model.steps.length, 'step') : `Not shown in ${count(hidden, 'step')}`
+}
 
 /** The type of a field. A change says what it does to answers. */
 function TypeSelector(props: {
