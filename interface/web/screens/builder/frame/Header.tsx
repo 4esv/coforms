@@ -71,7 +71,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
             {standing(builder.publishedVersion, amount)}
           </span>
         </div>
-        {may.text ? <SaveState tab={tab} /> : null}
+        {may.text || save.state !== 'saved' ? <SaveState tab={tab} /> : null}
         <Others />
         <div className={css.acts}>
           {may.text ? (
@@ -158,7 +158,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
         <Problems />
       </div>
       {save.state === 'refused' ? (
-        <Banner status="error" container="section" title={`Not saved: ${save.reason}`} />
+        <Banner status="error" container="section" title={save.reason} />
       ) : null}
       {may.text && !may.build ? (
         <Banner
