@@ -1,7 +1,6 @@
 // The people of a demo server: the ones whose work shows the product first,
 // each with what they do, then everybody in the directory.
 
-import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Heading } from '@astryxdesign/core/Heading'
 import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table'
@@ -10,6 +9,7 @@ import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from 'r
 import type { SignInPerson } from '../../../client/client.js'
 import type { Problem } from '../../lib/errors.js'
 import { holds } from '../../shell/commands.js'
+import { ANYONE, EvaluationBadge } from '../../ui/evaluation.js'
 import { EmptyState } from '../../ui/page.js'
 import { Face } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
@@ -148,8 +148,8 @@ export function PeopleToChoose(props: {
       width="wide"
       title="Choose a person"
       organization={organization}
-      badge={<Badge variant="neutral" label="Sample data" />}
-      description={`Each person sees CoForms as their job needs it. The people${organization === '' ? '' : `, ${organization}`} and the requests are made up. You can change to another person at any time from the account menu.`}
+      badge={<EvaluationBadge />}
+      description={`Each person sees CoForms as their job needs it. The people${organization === '' ? '' : `, ${organization}`} and the requests are made up. You can change to another person at any time from the account menu. ${ANYONE}`}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrows move between the buttons inside */}
       <div ref={root} className={css.form} onKeyDown={keys}>

@@ -16,6 +16,7 @@ import { useLiveMode, useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
 import { navigate, usePath } from '../lib/router.js'
 import { useSession } from '../lib/session.js'
+import { ANYONE } from '../ui/evaluation.js'
 import { KeyboardIcon, SettingsIcon, SignOutIcon, SwitchIcon, ThemeIcon } from '../ui/icons.js'
 import { Face } from '../ui/status.js'
 import css from './shell.module.css'
@@ -79,7 +80,7 @@ export function AccountMenu(props: {
       <DropdownMenuDivider />
       {demoPeople === undefined ? null : (
         <>
-          <DropdownMenuSubMenu label="View as" description="Sample data" icon={SwitchIcon}>
+          <DropdownMenuSubMenu label="View as" icon={SwitchIcon}>
             <DropdownMenuRadioGroup
               label="View as"
               value={me.id}
@@ -96,6 +97,9 @@ export function AccountMenu(props: {
               ))}
             </DropdownMenuRadioGroup>
           </DropdownMenuSubMenu>
+          <div className={`${css.menuNote} ${css.quiet}`} data-evaluation="">
+            {ANYONE}
+          </div>
           <DropdownMenuDivider />
         </>
       )}

@@ -156,6 +156,7 @@ One thing has one word on every screen:
 | Prepared by …, Proposes | What an agent wrote for a decision. It is no decision | suggested by AI, recommended |
 | Role, permission, access | What a person may do | grant, scope, policy |
 | Sending is off | This server sends no email or call | demo |
+| Evaluation | Anyone who can open this server can act as anyone in it (`EvaluationBadge`) | demo, sample data |
 
 `lib/vocabulary.test.ts` reads every sentence of the sources and fails on the words that nobody should meet.
 

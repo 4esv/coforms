@@ -20,6 +20,7 @@ import { match, navigate, RouterLink, usePath, useSearch } from '../lib/router.j
 import { type SessionValue, useSession } from '../lib/session.js'
 import { useShortcut } from '../lib/shortcuts.js'
 import { readTrail } from '../lib/trail.js'
+import { ANYONE, EvaluationBadge } from '../ui/evaluation.js'
 import { InboxIcon, PlusIcon, RequestsIcon } from '../ui/icons.js'
 import { usePhone } from '../ui/table.js'
 import { AccountMenu } from './AccountMenu.js'
@@ -183,6 +184,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
             onSearch={() => setSearching(true)}
             phone={phone}
             organization={organizationOf(session)}
+            evaluation={session.demoPeople !== undefined}
           />
           <AwayLine />
           <div className={css.screen}>{children}</div>
@@ -212,6 +214,8 @@ function TopBar(props: {
   readonly onSearch: () => void
   readonly phone: boolean
   readonly organization: string
+  /** The server runs on the demo directory, and every page says so (ID-7). */
+  readonly evaluation: boolean
 }): ReactNode {
   return (
     <div className={css.bar}>
@@ -228,6 +232,12 @@ function TopBar(props: {
         </button>
       )}
       <span className={css.barEnd}>
+        {props.evaluation ? (
+          <span className={css.evaluation} data-evaluation="">
+            <span className={`truncate ${css.quiet}`}>{ANYONE}</span>
+            <EvaluationBadge />
+          </span>
+        ) : null}
         <Notifications />
       </span>
     </div>
