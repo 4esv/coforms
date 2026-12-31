@@ -29,7 +29,7 @@ import { CopyIcon, PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { Changed, ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { CONTROL_NAMES, CONTROLS } from '../state/controls.js'
-import { placeOf, ruleSentence } from '../state/places.js'
+import { placeOf } from '../state/places.js'
 import { fieldsInSection, inOrder, sectionName, sectionTarget } from '../state/sections.js'
 import {
   type Access,
@@ -48,6 +48,7 @@ import { useFieldsTab } from './commands.js'
 import css from './fields.module.css'
 import { LiveText } from './LiveText.js'
 import { OptionsEditor } from './OptionsEditor.js'
+import { drawnRule, hidesNothing, ruleWords, writtenRule } from './rules.js'
 
 /** The inspector of what is selected now. */
 export function FieldsInspector(): ReactNode {
@@ -421,6 +422,15 @@ function Rules(props: {
       if (own !== undefined) own.rules = act(own.rules) ?? own.rules
     })
   const effects = EFFECTS.filter((entry) => isSection || entry.value !== 'collapse')
+  /** Change what one rule does or when, in the words that the person sees. */
+  const redraw = (name: string, at: number, part: Partial<ReturnType<typeof drawnRule>>): void =>
+    edit(`${place}/rules/${name}`, (held) => {
+      const own = stepOf(held, step.key)
+      const rule = own?.rules[at]
+      if (own === undefined || rule === undefined) return
+      const { effect, when } = { ...drawnRule(rule), ...part }
+      Object.assign(rule, writtenRule(own, rule.targets, effect, when))
+    })
   return (
     <InspectorGroup
       title="Conditions"
@@ -429,6 +439,7 @@ function Rules(props: {
     >
       {rules.map((rule) => {
         const at = step.rules.indexOf(rule)
+        const shown = drawnRule(rule)
         const others = splitList(rule.targets).filter((entry) => entry !== target)
         return (
           <div key={at} className={css.ruleBox} data-rule={at}>
@@ -440,15 +451,9 @@ function Rules(props: {
                     isLabelHidden
                     size="sm"
                     isDisabled={!may.build}
-                    value={rule.effect}
+                    value={shown.effect}
                     options={effects.map((entry) => ({ ...entry }))}
-                    onChange={(effect) =>
-                      change('effect', (list) => {
-                        const held = list[at]
-                        if (held !== undefined) held.effect = effect as RuleEffect
-                        return list
-                      })
-                    }
+                    onChange={(effect) => redraw('effect', at, { effect: effect as RuleEffect })}
                   />
                   <Button
                     label="Done"
@@ -458,23 +463,28 @@ function Rules(props: {
                   />
                 </div>
                 <ConditionEditor
-                  condition={rule.when}
+                  condition={shown.when}
                   model={model}
                   isDisabled={!may.build}
-                  onChange={(when) =>
-                    change('when', (list) => {
-                      const held = list[at]
-                      if (held !== undefined) held.when = when
-                      return list
-                    })
-                  }
+                  onChange={(when) => redraw('when', at, { when })}
                 />
               </>
             ) : (
               <button type="button" className={css.ruleWords} onClick={() => setOpen(at)}>
-                {ruleSentence(model, rule)}
+                {ruleWords(model, step, rule)}
               </button>
             )}
+            {hidesNothing(step, rule) && may.build ? (
+              <span>
+                <Button
+                  label="Hide it otherwise"
+                  size="sm"
+                  variant="secondary"
+                  data-hide-otherwise=""
+                  onClick={() => redraw('effect', at, {})}
+                />
+              </span>
+            ) : null}
             {others.length === 0 ? null : (
               <p className={css.count}>
                 Also for{' '}
@@ -522,7 +532,10 @@ function Rules(props: {
               setOpen(step.rules.length)
               change('add', (list) => [
                 ...list,
-                { when: firstCondition(model, target), effect: 'show', targets: target },
+                {
+                  ...writtenRule(step, target, 'show', firstCondition(model, target)),
+                  targets: target,
+                },
               ])
             }}
           />
