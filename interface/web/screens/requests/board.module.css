@@ -21,9 +21,6 @@
 
 .head {
   flex: none;
-  display: flex;
-  align-items: baseline;
-  gap: var(--spacing-2);
   padding: var(--spacing-2) var(--spacing-3);
   border-block-end: 1px solid var(--color-border-emphasized);
   font-size: var(--text-supporting-size);
@@ -31,6 +28,18 @@
 
 .column:first-child .head {
   padding-inline-start: 0;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+}
+
+.time {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
 }
 
 .head h2 {
@@ -148,6 +157,11 @@
 .phone .column {
   flex: 1;
   max-inline-size: none;
+}
+
+.phone .time {
+  padding: var(--spacing-2) var(--gutter);
+  border-block-end: 1px solid var(--color-border);
 }
 
 .phone .card {

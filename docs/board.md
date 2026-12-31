@@ -24,7 +24,7 @@ Select rows, and a bar takes the place of the filters: claim, approve, reassign,
 
 ## By step
 
-Choose one form and the layout **Board** to see its requests by step: a column for each step, with how many wait there and for how long, and one for what ended in the last seven days. A request moves by a decision and never by dragging it.
+Choose one form and the layout **Board** to see its requests by step: a column for each step, with how many wait there and the median time of the step, and one for what ended in the last seven days. The median covers every request that you may read and that left the step. Under five of them there is none. A request moves by a decision and never by dragging it.
 
 ## Reports
 

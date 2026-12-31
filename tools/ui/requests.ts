@@ -90,6 +90,8 @@ export function requestsScreen(page: Page, origin: string) {
       await page.keyboard.press('Escape')
       return href
     },
+    /** The column of one step on the board, and `ended` for what is closed. */
+    column: (step: string) => page.locator(`[data-board-step="${step}"]`),
     noMatch: page.getByRole('heading', { name: 'No requests match these filters' }),
     offline: page.getByText(/^You are offline/),
     /** The page and its reads are on the device (RT-4). */
