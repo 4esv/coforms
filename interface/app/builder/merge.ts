@@ -65,6 +65,9 @@ function mergeValue(
       const value = mergeValue(from[key], mine[key], theirs[key], join(path, key), conflicts)
       if (value !== undefined) merged[key] = value
     }
+    // People who decide together change no answer, so a field that the other
+    // person added meanwhile is one that they read (AS-7, WF-6, FM-3).
+    if (decidedTogether(path, merged)) delete merged.editable
     return merged
   }
   if (isKeyed(mine) && isKeyed(theirs) && (base === undefined || isKeyed(base))) {
@@ -84,6 +87,11 @@ function splitWho(base: Definition, mine: Definition, theirs: Definition): boole
   if ((mine.parts === undefined) === (theirs.parts === undefined)) return false
   const [was, own, other] = [base, mine, theirs].map((side) => pick(side, WHO))
   return !same(was, own) && !same(was, other)
+}
+
+function decidedTogether(path: string, step: Definition): boolean {
+  if (!/^\/steps\/[^/]+$/.test(path)) return false
+  return step.parts !== undefined || (step.completion ?? 'first') !== 'first'
 }
 
 function pick(record: Definition, keys: readonly string[]): Definition {

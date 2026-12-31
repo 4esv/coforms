@@ -6,6 +6,7 @@ import { classifyChange } from '../engine/edit.js'
 import { contentHash } from '../engine/instance.js'
 import { mergeDefinitions } from '../engine/merge.js'
 import {
+  addField,
   addStep,
   removeStep,
   renameStep,
@@ -586,4 +587,53 @@ test('#294 A1 what another person removes is named; a new key or another section
   await priya.change('remove', (model) => dropField(model, 'request', 'city'))
   await settle()
   expect(dana.see().notice?.words).toBe('Priya Shah removed City')
+})
+
+test('#294 AS-7 WF-6 a field that one person adds to a step that several now decide is one they read', async () => {
+  for (const kind of ['parts', 'all'] as const) {
+    const dana = await sit('dana')
+    const priya = await sit('priya')
+    await Promise.all([
+      dana.change('step:finance/who', (model) => {
+        const step = stepOf(model, 'finance')
+        if (step === undefined) return
+        if (kind === 'all') step.completion = 'all'
+        else divideStep(step)
+        for (const part of step.parts) part.targets = ['user:kim']
+      }),
+      priya.change('add', (model) => {
+        const key = addField(model, 'finance', 'text', 'a1b2c3')
+        editField(model, key, (field) => {
+          field.label = 'Reason'
+        })
+      }),
+    ])
+    await settle()
+    expect(priya.see().save).toMatchObject({ state: 'saved', reason: '' })
+    const step = stepOf(dana.see().model, 'finance')
+    expect(step?.fields.map((field) => field.label)).toEqual(['Reason'])
+    expect(kind === 'all' ? step?.completion : step?.parts.length).toBe(kind === 'all' ? 'all' : 2)
+    await dana.act((builder) => builder.undo())
+    await priya.act((builder) => builder.undo())
+    await settle()
+    for (const store of open.splice(0)) store.close()
+    await settle()
+  }
+})
+
+test('#294 WF-6 an undo after the save takes the parts of a step back', async () => {
+  const dana = await sit('dana')
+  const start = dana.see().model
+  await dana.change('step:finance/who', (model) => {
+    const step = stepOf(model, 'finance')
+    if (step === undefined) return
+    divideStep(step)
+    for (const part of step.parts) part.targets = ['user:kim']
+  })
+  await settle()
+  await dana.act((builder) => builder.undo())
+  await settle()
+  expect(dana.see().notice, 'nobody else was here').toBeUndefined()
+  expect(stepOf(dana.see().model, 'finance')).toEqual(stepOf(start, 'finance'))
+  expect(saved('/steps/finance/targets')).toEqual([{ user: 'lee' }])
 })

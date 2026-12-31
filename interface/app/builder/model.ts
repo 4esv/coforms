@@ -878,7 +878,11 @@ export function applyEdit(
   }
   next.steps = (written.steps as readonly Definition[]).map((step) => {
     const at = (untouched.steps as readonly Definition[]).findIndex((entry) => same(entry, step))
-    return at !== -1 && held[at] !== undefined ? held[at] : step
+    if (at !== -1 && held[at] !== undefined) return held[at]
+    // A step that gets parts leaves its people to them. The server keeps the
+    // empty list, so the draft here has it too: else an undo takes the list for
+    // a change of somebody else (WF-6).
+    return step.parts === undefined ? step : { ...step, targets: [] }
   })
   return same(next, definition) ? definition : next
 }
