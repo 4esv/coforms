@@ -18,6 +18,7 @@ import {
   optionList,
   splitList,
 } from '../../../../app/builder/model.js'
+import { nameOfPart } from '../../../../app/builder/parts.js'
 import { hidesNothing, ruleWords } from '../fields/rules.js'
 import { placeOf } from './places.js'
 import { sectionName } from './sections.js'
@@ -128,6 +129,24 @@ function ofConditions(model: BuilderModel, step: BuilderStep): readonly FormProb
     }
     for (const key of new Set(emptyValues(rule.when)))
       say('warning', `compares ${labels.get(key) ?? key} with nothing`)
+    for (const [key, option] of goneOptions(model, rule.when))
+      say('warning', `reads “${option}”, which ${labels.get(key) ?? key} does not offer`)
+  }
+  // The conditions that decide who gets the request.
+  const route = [
+    [stepName(step), step.skipWhen] as const,
+    ...step.parts.map(
+      (part) => [`${nameOfPart(part)} (${stepName(step)})`, part.skipWhen] as const
+    ),
+  ]
+  for (const [about, condition] of route) {
+    if (condition === undefined) continue
+    for (const [key, option] of goneOptions(model, condition))
+      found.push({
+        level: 'warning',
+        words: `A condition of ${about} reads “${option}”, which ${labels.get(key) ?? key} does not offer`,
+        place: placeOf(step.key),
+      })
   }
   return found
 }
@@ -139,4 +158,24 @@ function emptyValues(condition: Condition): readonly string[] {
   if (condition.kind !== 'compare') return []
   const { left, right } = condition
   return right === '' || (Array.isArray(right) && right.length === 0) ? [left] : []
+}
+
+/** The options that a condition compares with and that their field no longer has. */
+function goneOptions(
+  model: BuilderModel,
+  condition: Condition
+): readonly (readonly [key: string, option: string])[] {
+  if (condition.kind === 'group') return condition.items.flatMap((item) => goneOptions(model, item))
+  if (condition.kind === 'not') return goneOptions(model, condition.item)
+  if (condition.kind !== 'compare') return []
+  const { left, right } = condition
+  const field = fieldOf(homeOf(model, left), left)
+  // A list of another system can offer more than the form knows (FM-6).
+  if (field === undefined || !CHOICE_CONTROLS.has(field.control)) return []
+  if (field.raw?.optionsFrom !== undefined) return []
+  const offered = optionList(field)
+  return (Array.isArray(right) ? right : [right])
+    .map(String)
+    .filter((option) => option !== '' && !offered.includes(option))
+    .map((option) => [left, option] as const)
 }

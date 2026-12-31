@@ -50,6 +50,7 @@ import css from './fields.module.css'
 import { hiddenLater } from './follow.js'
 import { LiveText } from './LiveText.js'
 import { OptionsEditor } from './OptionsEditor.js'
+import { renameOption } from './options.js'
 import { firstRow, unrowed } from './rows.js'
 import { drawnRule, hidesNothing, ruleWords, writtenRule } from './rules.js'
 
@@ -226,6 +227,12 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
                 held.options = options.length === 1 ? `${options[0]}\n` : options.join('\n')
               })
             }
+            {...(may.build
+              ? {
+                  onRename: (from: string, to: string) =>
+                    edit(`${place}/options`, (held) => renameOption(held, field.key, from, to)),
+                }
+              : {})}
           />
         </InspectorGroup>
       ) : null}
