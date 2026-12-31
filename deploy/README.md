@@ -6,11 +6,11 @@ surface (MVP.md 9.1). `make stack` runs
 
 ## Quick start
 
-`make init` is the documented one-command bootstrap of DE-1. It starts the
-Compose `postgres`, `keycloak` and `mailpit` services when they are not reachable, then
+`make init` is the documented one-command bootstrap of DE-1. It builds the
+interface, starts the Compose `postgres`, `keycloak` and `mailpit` services when they are not reachable, then
 runs `coforms init`, which writes the configuration, creates the database, runs
 the migrations, creates the first administrator and serves the configured
-public URL. It reads `.env` and the `COFORMS_*` variables of the environment.
+public URL. It reads the `COFORMS_*` variables of the environment, and no `.env` file.
 
 | Variable | Default in `make init` |
 |---|---|
