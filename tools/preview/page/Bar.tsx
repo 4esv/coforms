@@ -17,6 +17,7 @@ import type { Keeping } from '../worker.js'
 import { AboutDialog } from './AboutDialog.js'
 import {
   ABOUT,
+  askReset,
   closeSecond,
   nextDay,
   openSecond,
@@ -39,10 +40,9 @@ export const KEPT: Readonly<Record<Keeping, string>> = {
 
 export function Bar(): ReactNode {
   const state = useHost()
-  const { panes, view, mails, keeping, tasks, live, hint } = state
+  const { panes, view, mails, keeping, tasks, live, hint, asking } = state
   const phone = usePhone()
   const wide = useMediaQuery('(width >= 1100px)')
-  const [asking, setAsking] = useState(false)
   const [about, setAbout] = useState(false)
   const unread = mails.filter((mail) => mail.unread).length
   const two = panes.length === 2
@@ -107,17 +107,17 @@ export function Bar(): ReactNode {
         <Tools
           state={state}
           phone={phone}
-          onReset={() => setAsking(true)}
+          onReset={() => askReset(true)}
           onAbout={() => setAbout(true)}
         />
       </div>
       <Confirm
         open={asking}
         title="Reset the workspace?"
-        description="Every form, request and email that you made here is removed, and the workspace starts again with its original data."
+        description="Every form, request and email that you made here is removed, and the workspace starts again with the examples of this version."
         actionLabel="Reset workspace"
         onAction={reset}
-        onClose={() => setAsking(false)}
+        onClose={() => askReset(false)}
       />
       <AboutDialog open={about} onClose={() => setAbout(false)} />
     </header>

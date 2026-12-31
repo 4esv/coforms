@@ -8,6 +8,8 @@ The demo is a made-up university: 48 people with managers and teams, ten forms, 
 
 Open [coforms.aesv.io/demo](https://coforms.aesv.io/demo/). The server and its database run inside the page, so there is nothing to install, and what you do stays in your browser. **View as** at the top makes you another person. Two people on two computers do not see each other's work there. For that, [start a server of your own](#on-your-machine).
 
+A new version keeps what you did. If you changed nothing, you get its new examples at once. If you did, the page offers them, and **Reset workspace** in its menu brings them at any time.
+
 ## What to do first
 
 1. **As Diane Kaplan, decide.** Your inbox holds what your department asks for. Open a purchase, read it and press **Approve**. Some have a decision that Diane's [agent](agents.md) prepared, with its reasons; use it, change it or set it aside. Some rows say "for Eleanor Whitcombe": she is away, and Diane is her [stand-in](away.md). The agent prepared one of those too. The next request opens by itself, and **Undo** stands beside the message for some seconds.

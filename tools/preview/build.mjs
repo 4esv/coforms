@@ -347,7 +347,7 @@ async function demoDatabase() {
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
   const send = (message) => worker.postMessage({ message })
   const initdb = buffer(readFileSync(join(pglite, 'initdb.wasm')))
-  send({ type: 'boot', build: '', control: '', at: Date.now(), initdb })
+  send({ type: 'boot', build: '', control: '', examples: '', at: Date.now(), initdb })
   send({ type: 'part', name: 'postgres', bytes: buffer(wasm) })
   send({
     type: 'part',

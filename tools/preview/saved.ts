@@ -4,7 +4,9 @@
 // at any moment finds one whole database or the one before it.
 //
 // The saved database needs nothing of the build that made it, so a newer build
-// opens it and runs its own migrations on it. `unusable` says when it cannot.
+// opens it and runs its own migrations on it. `unusable` says when it cannot, and
+// `changedSince` whether there is any work in it at all: a workspace where nobody
+// changed anything makes place for the examples of the newer build.
 
 import {
   type Digests,
@@ -17,6 +19,7 @@ import {
   unpack,
   ZERO,
 } from './pack.js'
+import { createHash } from './shims/crypto.js'
 
 const NAME = 'coforms-preview'
 const FORMAT = 1
@@ -53,6 +56,77 @@ export function unusable(record: SavedRecord, now: Omit<Origin, 'build'>): strin
     if (now.migrations[version] !== text) return `its schema has another ${version}`
   }
   return undefined
+}
+
+/** Whether a saved database started from this snapshot, named by the key of its file (build.mjs). */
+export const startedFrom = (base: ArrayBuffer, key: string): boolean =>
+  key.endsWith(String(createHash('sha256').update(new Uint8Array(base)).digest('hex')).slice(0, 12))
+
+/**
+ * Where `pg_control` holds the next transaction of its checkpoint. It is the place in
+ * the PostgreSQL of this build, and `changedSince` checks it before it trusts it.
+ */
+const NEXT_TRANSACTION = 72
+
+/** The first transaction after the checkpoint that a tree of files ends with. */
+export function nextTransaction(tree: Tree): bigint | undefined {
+  const control = tree.get('/global/pg_control')
+  if (!control || control.length < NEXT_TRANSACTION + 8) return undefined
+  return new DataView(control.buffer, control.byteOffset).getBigUint64(NEXT_TRANSACTION, true)
+}
+
+/**
+ * Whether the page kept edits of a form that never reached the server. The builder keeps
+ * them on the device until then (interface/web/screens/builder/state/store.ts).
+ */
+export function unsentEdits(page: PageState | undefined): boolean {
+  const stored = (page?.stored ?? {}) as Readonly<Record<string, string>>
+  return Object.entries(stored).some(([key, text]) => {
+    if (!key.startsWith('coforms.builder.')) return false
+    try {
+      const value = JSON.parse(text)
+      return typeof value === 'object' && value !== null && 'server' in value && 'view' in value
+    } catch {
+      return false
+    }
+  })
+}
+
+type Ask = (
+  text: string,
+  values?: readonly unknown[]
+) => Promise<{ readonly rows: readonly Record<string, unknown>[] }>
+
+/**
+ * Whether the visitor changed something since the snapshot. PostgreSQL writes in each
+ * row the transaction that made it, so the database answers this itself, also when an
+ * older build saved it. The work of a person is an event with an actor, a draft of a
+ * form that waits for its event, or a file. What the server does alone (a reminder, an
+ * escalation, the end of an absence) has no actor. A sign-in and what somebody has read
+ * are no work. `start` is the next transaction of the snapshot and `saved` the one of
+ * the files that opened. Every doubt answers that there is work.
+ */
+export async function changedSince(
+  ask: Ask,
+  start: bigint | undefined,
+  saved: bigint | undefined
+): Promise<boolean> {
+  try {
+    const { rows: now } = await ask(
+      "select split_part(next_xid, ':', 2) as next from pg_control_checkpoint()"
+    )
+    if (start === undefined || start < 3n || saved === undefined || start > saved) return true
+    if (String(now[0].next) !== String(saved)) return true
+    const { rows } = await ask(
+      `select exists (select 1 from events where actor is not null and xmin::text::bigint >= $1)
+           or exists (select 1 from flow_saves where xmin::text::bigint >= $1)
+           or exists (select 1 from files where xmin::text::bigint >= $1) as changed`,
+      [String(start)]
+    )
+    return rows[0].changed !== false
+  } catch {
+    return true
+  }
 }
 
 const settled = <T>(request: IDBRequest<T>): Promise<T> =>
@@ -142,6 +216,8 @@ export type Opened = {
   /** The compressed snapshot. */
   readonly base: ArrayBuffer
   readonly record?: SavedRecord
+  /** The next transaction of the snapshot below a saved database (`changedSince`). */
+  readonly start?: bigint
 }
 
 export async function openSnapshot(base: ArrayBuffer): Promise<Opened> {
@@ -187,7 +263,7 @@ export async function openSaved(storage: IDBDatabase, record: SavedRecord): Prom
     const names = held.get(path)
     if (names !== undefined) names[Number(page)] = digest(saved)
   }
-  return { tree, held, base, record }
+  return { tree, held, base, record, start: nextTransaction(snapshot.tree) }
 }
 
 /** What one save writes and erases. */

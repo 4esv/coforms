@@ -32,7 +32,9 @@ import { type Jar, serveDevice } from './bridge.js'
 import { ORIGIN } from './origin.js'
 import { type FileSystem, pack, readTree, type Tree, writeTree } from './pack.js'
 import {
+  changedSince,
   forget,
+  nextTransaction,
   type Opened,
   openSaved,
   openSnapshot,
@@ -40,7 +42,9 @@ import {
   type PageState,
   readRecord,
   Saver,
+  startedFrom,
   TakenOver,
+  unsentEdits,
   unusable,
 } from './saved.js'
 import { createHash } from './shims/crypto.js'
@@ -85,6 +89,8 @@ export type ToWorker =
       readonly build: string
       /** The versions in the `pg_control` of this build's snapshot (saved.ts). */
       readonly control: string
+      /** The key of the file with this build's snapshot, which holds a digest of it. */
+      readonly examples: string
       /** When the snapshot was made: the history of the demo ends there. */
       readonly at: number
       /** How far the page set the clock ahead already, when its first screen shows before the server. */
@@ -118,11 +124,18 @@ export type FromWorker =
       /** How far the clock of the demo is ahead of the device's; it is behind when negative. */
       readonly ahead: number
       /** What the page kept, when a saved database opened, and the build that saved it. */
-      readonly saved?: { readonly build: string; readonly page: PageState | undefined }
+      readonly saved?: {
+        readonly build: string
+        readonly page: PageState | undefined
+        /** It keeps the work of the visitor, on the examples of an earlier build. */
+        readonly earlier: boolean
+      }
     }
   | { readonly type: 'keeping'; readonly state: Keeping }
   /** The saved database does not open in this build; the page starts again without it. */
   | { readonly type: 'unusable'; readonly reason: string }
+  /** The visitor changed nothing in the saved database, and this build has newer examples. */
+  | { readonly type: 'untouched' }
   /** The first PDF is asked for: the page sends the part `fonts`. */
   | { readonly type: 'fonts' }
   | { readonly type: 'mail'; readonly at: number; readonly message: Message }
@@ -245,6 +258,9 @@ const migrations = Object.fromEntries(
 /** A saved database that this build cannot open. */
 class Unusable extends Error {}
 
+/** A saved database that holds the examples of an earlier build and no work of the visitor. */
+class Untouched extends Error {}
+
 type Boot = ToWorker & { type: 'boot' }
 
 /** Find the database to start from: the saved one, or the snapshot of the build. */
@@ -280,6 +296,14 @@ async function boot(message: Boot): Promise<void> {
   const opened = making ? undefined : await open(message, storage)
   progress('Starting PostgreSQL')
   const fs = opened === undefined ? undefined : new TreeFs(Promise.resolve(opened.tree))
+  const record = opened?.record
+  // Only the first start of another build asks, and before its migrations write anything.
+  const earlier =
+    record !== undefined &&
+    record.build !== message.build &&
+    !startedFrom(opened?.base ?? new ArrayBuffer(0), message.examples)
+  // PostgreSQL writes in these files as soon as it runs.
+  const saved = opened && nextTransaction(opened.tree)
   const start = async (): Promise<Pool> => {
     const database = await PGlite.create({
       pgliteWasmModule: await engine,
@@ -290,12 +314,17 @@ async function boot(message: Boot): Promise<void> {
     setEngine(database as unknown as Engine)
     progress('Starting CoForms')
     const pool = createPool('')
+    if (earlier && !unsentEdits(record.page)) {
+      const ask = (text: string, values: readonly unknown[] = []) => pool.query(text, [...values])
+      if (!(await changedSince(ask, opened?.start, saved))) throw new Untouched()
+    }
     await runMigrations(pool)
     return pool
   }
   const pool = await start().catch((error) => {
+    if (error instanceof Untouched) throw error
     // A saved database that PostgreSQL or a migration refuses must not lock the visitor out.
-    if (opened?.record !== undefined) throw new Unusable(String(error))
+    if (record !== undefined) throw new Unusable(String(error))
     throw error
   })
   await rules
@@ -333,13 +362,12 @@ async function boot(message: Boot): Promise<void> {
   const order = [...DOES.keys()]
   const place = (email: string): number => (DOES.has(email) ? order.indexOf(email) : order.length)
   people.sort((a, b) => place(a.email) - place(b.email))
-  const record = opened?.record
   scope.postMessage({
     type: 'ready',
     start: await administrator(pool),
     people,
     ahead,
-    ...(record === undefined ? {} : { saved: { build: record.build, page: record.page } }),
+    ...(record === undefined ? {} : { saved: { build: record.build, page: record.page, earlier } }),
   })
 }
 
@@ -519,6 +547,10 @@ scope.onmessage = (event) => {
     boot(message).catch((error: unknown) => {
       if (error instanceof Unusable) {
         scope.postMessage({ type: 'unusable', reason: error.message })
+        return
+      }
+      if (error instanceof Untouched) {
+        scope.postMessage({ type: 'untouched' })
         return
       }
       const text = error instanceof Error ? (error.stack ?? error.message) : String(error)
