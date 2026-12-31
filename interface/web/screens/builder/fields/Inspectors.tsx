@@ -26,7 +26,7 @@ import { count } from '../../../lib/words.js'
 import { CodeView } from '../../../ui/code.js'
 import { Field } from '../../../ui/form/index.js'
 import { CopyIcon, PlusIcon, TrashIcon } from '../../../ui/icons.js'
-import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
+import { Changed, ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { CONTROL_NAMES, CONTROLS } from '../state/controls.js'
 import { placeOf, ruleSentence } from '../state/places.js'
@@ -92,7 +92,6 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
   const rules = step.rules.filter((rule) => splitList(rule.targets).includes(field.key))
   const uses = usesOf(model, field.key)
   const value = field.raw?.default as JsonValue | undefined
-  const at = (part: string) => () => builder.at(`${place}/${part}`)
   return (
     <Inspector
       title={fieldName(field)}
@@ -123,6 +122,7 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
         ) : undefined
       }
     >
+      <Changed place={place} />
       <ConflictBox place={place} />
       <InspectorGroup title="General">
         <LiveText
@@ -132,11 +132,7 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
           placeholder="What do you ask?"
           isDisabled={!may.text}
           {...(field.control === 'static' || field.label.length > 60 ? { rows: 3 } : {})}
-          onFocus={at('label')}
-          onDone={() => {
-            builder.at()
-            commands.settle(field.key)
-          }}
+          onDone={() => commands.settle(field.key)}
           onChange={(label) =>
             change('label', (held) => {
               held.label = label
@@ -150,8 +146,6 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
             rows={3}
             value={field.statement ?? ''}
             isDisabled={!may.text}
-            onFocus={at('statement')}
-            onDone={() => builder.at()}
             onChange={(statement) =>
               change('statement', (held) => {
                 held.statement = statement
@@ -168,8 +162,6 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
             value={typeof field.raw?.help === 'string' ? field.raw.help : ''}
             isDisabled={!may.text}
             maxLength={300}
-            onFocus={at('help')}
-            onDone={() => builder.at()}
             onChange={(help) =>
               change('help', (held) =>
                 setRaw(held, 'help', help.trim() === '' ? undefined : help.trim())
@@ -737,6 +729,7 @@ function StepFieldsInspector(): ReactNode {
       title={stepName(step)}
       note={`Step ${builder.stepIndex + 1} of ${model.steps.length}`}
     >
+      <Changed place={place} />
       <ConflictBox place={place} />
       <InspectorGroup title="This step">
         <dl className={css.facts}>

@@ -13,7 +13,9 @@ import { atConflict } from '../../../../app/builder/merge.js'
 import { givenName } from '../../../../app/format.js'
 import { useBuilder } from '../state/builder.js'
 import {
+  changedWords,
   conflictName,
+  controlOf,
   partName,
   partsOf,
   placeName,
@@ -138,6 +140,20 @@ export function InspectorGroup(props: {
   )
 }
 
+const inControl = (control: string | undefined): string =>
+  control === undefined ? 'here' : `in ${control}`
+
+/** What another person just changed at a place, beside its settings (RT-2). */
+export function Changed({ place }: { readonly place: string }): ReactNode {
+  const recent = useBuilder().recent.get(place)
+  if (recent === undefined) return null
+  return (
+    <p className={css.changed} data-changed="">
+      {changedWords(recent)}
+    </p>
+  )
+}
+
 /** The others who are at a place; `inside` counts the fields of a step too. */
 export function Here(props: { readonly place: string; readonly inside?: boolean }): ReactNode {
   const { people } = useBuilder()
@@ -150,7 +166,10 @@ export function Here(props: { readonly place: string; readonly inside?: boolean 
   return (
     <span className={css.here}>
       {here.map((person) => (
-        <Tooltip key={person.id} content={`${person.displayName} is here`}>
+        <Tooltip
+          key={person.id}
+          content={`${person.displayName} is ${inControl(controlOf(person.where ?? ''))}`}
+        >
           <span data-presence-flag={person.id}>
             <Avatar
               name={givenName(person.displayName)}

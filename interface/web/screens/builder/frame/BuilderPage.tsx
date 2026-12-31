@@ -1,12 +1,14 @@
 // The builder of one form (SCREENS.md 3.7): the header that stays, and the tab
 // that the address names. The tabs read the open form with useBuilder.
 
-import { type ReactNode, Suspense, useEffect } from 'react'
+import { type FocusEvent, type ReactNode, Suspense, useEffect } from 'react'
 import { to } from '../../../lib/addresses.js'
 import { navigate, type ScreenProps } from '../../../lib/router.js'
 import { useShortcut } from '../../../lib/shortcuts.js'
 import { ErrorState, TextSkeleton, useSlow } from '../../../ui/page.js'
 import { BuilderProvider, useBuilder } from '../state/builder.js'
+import { placeOf } from '../state/places.js'
+import { controlName } from './control.js'
 import css from './frame.module.css'
 import { Header, HeaderSkeleton } from './Header.js'
 import { Pointers } from './Pointers.js'
@@ -66,8 +68,26 @@ function Frame({ tab }: { readonly tab: string }): ReactNode {
   useShortcut({ keys: 'mod+s', label: 'Save now', group }, () => void builder.flush())
   useShortcut({ keys: '[', label: 'Step before', group }, () => go(-1))
   useShortcut({ keys: ']', label: 'Step after', group }, () => go(1))
+  // Which control this person is in, for the others (RT-2): the words beside it.
+  const { at, step, fields } = builder
+  const page = tab === 'settings' ? 'flow' : undefined
+  const place = page ?? placeOf(step.key, tab === 'fields' ? fields.at(-1) : undefined)
+  useEffect(() => at(page), [at, page])
+  const enter = (event: FocusEvent): void => {
+    const control = controlName(event.target)
+    at(control === undefined ? page : `${place}/${control}`)
+  }
   return (
-    <div className={css.page} data-builder={slug} data-step-index={builder.stepIndex}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: it hears which control inside has the focus
+    <div
+      className={css.page}
+      data-builder={slug}
+      data-step-index={builder.stepIndex}
+      onFocus={enter}
+      onBlur={(event) => {
+        if (event.relatedTarget === null) at(page)
+      }}
+    >
       <Header tab={found?.key ?? ''} />
       <div className={css.body}>
         <Suspense fallback={null}>{found === undefined ? null : <found.Body />}</Suspense>

@@ -23,7 +23,7 @@ import { invalidate, useQuery } from '../../../lib/query.js'
 import { CodeView } from '../../../ui/code.js'
 import { answerWords } from '../../../ui/form/index.js'
 import { LiveText } from '../fields/LiveText.js'
-import { ConflictBox } from '../frame/parts.js'
+import { Changed, ConflictBox } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import css from './settings.module.css'
 import { exampleSubject, insertField, subjectProblem, withKeys, withLabels } from './subject.js'
@@ -88,6 +88,7 @@ export default function SettingsTab(): ReactNode {
   return (
     <div className={css.scroll} data-settings="">
       <div className={css.column}>
+        <Changed place="flow" />
         <ConflictBox place="flow" />
         <Group title="General">
           <Row label="Title" note="The name that people see in lists and in emails.">
