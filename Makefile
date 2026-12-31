@@ -84,6 +84,7 @@ stack:
 # administrator and serves. A bare-metal install uses the systemd units and
 # `/etc/coforms/coforms.toml` instead (deploy/README.md).
 init:
+	pnpm build:web
 	docker compose -f deploy/compose.yaml up -d --wait postgres keycloak mailpit
 	pnpm exec node --experimental-strip-types cli/main.ts init \
 		--config "$${COFORMS_CONFIG:-$${XDG_CONFIG_HOME:-$$HOME/.config}/coforms/coforms.toml}" \

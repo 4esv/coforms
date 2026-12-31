@@ -25,7 +25,7 @@ So before you connect one:
 Open **Preferences**, **Agents** and press **Add agent**. Name it after the assistant, and choose what it may do, the forms and the day it ends. The key is shown once and starts with `cfa_`. Keep it as you keep a password: whoever has it can do what it allows, in your name. From a terminal:
 
 ```sh
-coforms agent add "Desk helper" --may read,fill --flow travel-request --days 30
+coforms agent add "Desk helper" --may read,fill --flow travel-authorization --days 30
 ```
 
 [Agents](agents.md) says what each permission allows, what no key can do, and what the record holds.
@@ -142,13 +142,13 @@ An assistant that got no answer calls again. `start_request`, `fill_request`, `s
 
 ### A trip
 
-You write: *Ask for my trip to the conference in Bergen from 1 to 5 March. The flight is 900, the hotel 500.*
+You write: *Ask for my trip to the conference in Bergen from 1 to 5 March. The flight is 900, the hotel 500, the meals 200 and the fee 300.*
 
-1. `find_forms` with `travel` gives the form `travel-request`.
+1. `find_forms` with `travel` gives the form `travel-authorization`.
 2. `read_form` says what it asks and that your manager decides first.
-3. `start_request` with the answers that you gave starts a draft. It answers: *REQ-1391 is started as a draft on the form travel-request. It still needs 4 answers: "Department", "Business purpose", "Payment method", "Cost center". Ask the person; do not make up an answer.*
+3. `start_request` with the answers that you gave starts a draft. It answers: *REQ-1391 is started as a draft on the form travel-authorization. It still needs 7 answers: "Department", "Business purpose", "Equipment or data taken abroad", "Emergency contact", "Payment method", "Funding source", "Cost center". Ask the person; do not make up an answer.*
 4. The assistant asks you, and `fill_request` writes the rest.
-5. You read the draft at the link and say *send it*. `submit_request` answers: *Sent. REQ-1391 waits for Diane Kaplan at "Manager approval", for less than an hour.*
+5. You read the draft at the link and press **Submit request**. Or you say *send it*, when the key may `submit` too. `submit_request` then answers: *Sent. REQ-1391 waits for Diane Kaplan at "Manager approval", for less than an hour.*
 
 ### A morning of approvals
 

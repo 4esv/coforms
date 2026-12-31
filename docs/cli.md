@@ -61,7 +61,7 @@ These work on the server. Sign in first:
 | `coforms flow performance <slug> [--from <day>] [--to <day>] [--version <v>]` | How the form performs over a period (the last twelve weeks): how many were sent and finished, and for each step the typical time and the slowest tenth, returned, taken over, late, and the outcomes. A day is `YYYY-MM-DD` in UTC. With fewer than five passes it prints their times. |
 | `coforms flow export <slug> --out <file.csv> [--from <day>] [--to <day>] [--version <v>] [--state <state>]` | Writes the requests you may read to a CSV file, a row each. |
 
-Without a server, `push`, `pull`, `publish`, `diff` and `dry-run` work on a local store in `.coforms/`. Its dry run gives the route only, because it knows no people.
+Without a server, `push`, `pull`, `publish`, `diff` and `dry-run` work on a local store in `.coforms/`. Its dry run gives the route only, because it knows no people, and needs `--as` with any name.
 
 ## Sign in
 

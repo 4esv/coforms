@@ -33,7 +33,7 @@ Three limits hold for all of them:
 
 - **Your rights, now.** The server reads your rights at each call. When you lose one, the agent loses it in the same moment. A group of your directory is the exception: a change there counts for you and your agents after the next synchronization (`COFORMS_DIRECTORY_SYNC_SECONDS`, 300 by default). With the schedule off, it counts when you sign in the next time.
 - **The forms of the key.** For an agent of one form, a request of another form does not exist: not in a list, a count, a search or an error. The names of the teams and who is in them are not part of a form, and every key reads them.
-- **The end date.** A key ends at its date. The longest is 365 days, and an installation can set less.
+- **The end date.** A key ends at its date. The longest is 365 days, unless the installation sets another number.
 
 ## What no key can do
 

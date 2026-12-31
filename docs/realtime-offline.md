@@ -33,7 +33,7 @@ A refresh shows the device's copy at once: a service worker keeps the applicatio
 
 ## Offline submit
 
-A submit made offline waits in a queue with the label "Will submit when you are back online" and follows when the connection returns. The queue sends each operation with the ID the client chose, so a retry after a timeout or a lost answer appends nothing the second time: the server answers the event it already applied.
+A submit made offline waits in a queue, the page says "This request is submitted when the connection returns", and it follows then. A decision does not wait in a queue: without a connection its buttons are off. The queue sends each operation with the ID the client chose, so a retry after a timeout or a lost answer appends nothing the second time: the server answers the event it already applied.
 
 ## What happens when
 

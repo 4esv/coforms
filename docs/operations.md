@@ -14,7 +14,7 @@ coforms doctor --config /etc/coforms/coforms.toml
 ok version: coforms 0.1.0
 ok config: /etc/coforms/coforms.toml -> https://forms.example.com
 ok session encryption key: 32-byte key in base64
-ok database: 20 migration(s) applied
+ok database: 22 migration(s) applied
 ok identity provider: https://sso.example.com/realms/coforms
 ok email: smtp://mail.example.com:587
 ```
@@ -70,7 +70,7 @@ Migrations are versioned SQL files that `coforms migrate` applies in one transac
 1. Read the changelog of the new version. A breaking change lists its migration steps under Breaking.
 2. Stop the worker, then the server: `systemctl stop coforms-worker coforms`, or scale the Compose services to zero.
 3. Back up: `coforms admin backup --out …` or `pg_dump`.
-4. Install the new version: pull the new image, or check out the tag and run `make setup` and `pnpm build`.
+4. Install the new version: check out the tag, then build the image, or run `pnpm install --frozen-lockfile` and `pnpm build`. No image is published.
 5. Migrate: `coforms migrate --config /etc/coforms/coforms.toml`.
 6. Check: `coforms doctor`. The version line names the new version.
 7. Start the server, then the worker. Open the public URL and sign in.

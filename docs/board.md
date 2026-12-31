@@ -44,7 +44,7 @@ A report measures the form, not the staff. It shows a person only with the work 
 
 ## Export as CSV
 
-**Export** on the list saves the requests that it shows, and **Export CSV** on a report the requests behind its numbers, a row each and the newest first.
+**Export** on the list saves the requests that it shows, up to 10,000 of them, and **Export CSV** on a report the requests behind its numbers, a row each and the newest first.
 
 | Columns | Hold |
 |---|---|

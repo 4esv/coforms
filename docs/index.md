@@ -34,7 +34,7 @@ CoForms is approval software for requests that need several people. Somebody fil
 | let an AI assistant fill in, look up and prepare | [Use an AI assistant](mcp.md) |
 | let an agent prepare your work, and decide yourself | [Agents](agents.md) |
 | run it for real | [Deployment](deployment.md) |
-| know what it does not do | [What CoForms does not do](limits.md) |
+| know what it does not do, before you choose it | [What CoForms does not do](limits.md) |
 
 ## Principles
 
@@ -48,4 +48,4 @@ The [scope](../MVP.md) has the invariants behind these lines, and the [acceptanc
 
 ## For an agent that reads this
 
-Each page is there as Markdown: put `.md` in place of the last slash of its address. `llms.txt` at the root of the site lists them all, `llms-full.txt` is the guide in one file, and `openapi.json` describes the API.
+Each page is there as Markdown: put `.md` in place of the last slash of its address (this page is `index.md`). `llms.txt` at the root of the site lists them all, `llms-full.txt` is the guide in one file, and `openapi.json` describes the API.

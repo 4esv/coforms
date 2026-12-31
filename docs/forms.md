@@ -26,6 +26,10 @@ Each step of a flow shows a form. The form is part of the flow definition, so it
 | `repeating` | A section the author can repeat: a list of rows with the same fields. Its `currency` is that of the prices and values in the rows. |
 | `signature` | A signature, typed or drawn, with who signed, when and what they signed ([Signatures](#signatures)). |
 
+The columns of a `repeating` field stand in its label, after a colon. `"Items: name, asset tag and quantity"` is a table "Items" whose rows have the keys `name`, `asset_tag` and `quantity`. A column whose name ends in price, cost, amount, total, fee, value or salary holds money.
+
+A number has no lowest or highest value, and a text has no pattern that you can set.
+
 A value has a longest size: 2,000 characters on one line, 50,000 for `long-text`, and 200,000 for all the rows of a `repeating` section together. A longer one is refused when the person submits, with the field and the limit.
 
 Each field has a key, a label, optional help text, and whether it is required. A required checkbox has to be ticked, a required list has at least one choice and a required table at least one row with something in it. For a question that a person may answer with no, use the yes/no control. Choice controls have an option list. A person with `flow.edit` can change labels, help text and options; adding or removing a field needs `flow.build`.
@@ -72,7 +76,7 @@ Each step lists which fields it shows and which fields its holder may edit. A fi
 
 ## Rules
 
-A rule is one condition with one effect on the fields and sections it targets:
+A rule is one condition with one effect on the fields and sections it targets. It stands in the `rules` of a step:
 
 ```json
 { "when": { ">": [{ "var": "total" }, 400] }, "effect": "require", "targets": ["quote"] }

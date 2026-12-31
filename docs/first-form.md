@@ -74,6 +74,7 @@ export default defineFlow({
       fields: ['reason', 'note'],
       editable: ['note'],
       outcomes: ['approve', 'reject', 'send_back'],
+      transitions: { reject: { end: 'rejected', comment: 'required' } },
     },
   ],
 })
@@ -91,7 +92,7 @@ key-request draft, as Christopher Dunn
   approval  manager-of:starter  Rajesh Iyer
 email: assignment to Rajesh Iyer (approval)
 $ coforms flow publish key-request
-published key-request v1 31ad6f5f…
+published key-request v1 23825068…
 ```
 
 The form is now in the browser as well, where you give people access as above. From here, [A form as a file](flow-files.md) shows how the browser and the repository work on one draft, and [Test a form](test-a-flow.md) how a pull request proves that the route still holds.

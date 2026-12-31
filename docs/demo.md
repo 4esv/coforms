@@ -80,10 +80,12 @@ Each container runs without privileges and with a read-only file system. The dat
 
 ## Without Compose
 
-The demo directory works without Compose too. It needs an empty database:
+The demo directory works without Compose too. It needs an empty database, and in a checkout the built interface:
 
 ```sh
+pnpm install --frozen-lockfile && pnpm build:web
 export COFORMS_IDENTITY_PROVIDER=demo
+export COFORMS_DATABASE_URL=postgres://coforms:coforms@localhost:5432/coforms_demo
 coforms demo prepare
 coforms serve
 ```
