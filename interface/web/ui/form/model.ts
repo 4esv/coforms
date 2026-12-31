@@ -407,8 +407,9 @@ export function variablesOf(expression: unknown): readonly string[] {
 
 /**
  * The fields of the request form that a rule or a route reads, so that a submit
- * can say "no answer" for them. A route reads fields of later steps too, and
- * the engine takes no word about those from this step (FM-3).
+ * can say "no answer" for them. The rules of a later step count: it refuses a
+ * decision when they read an answer that nobody gave. A route reads fields of
+ * later steps too, and the engine takes no word about those from this step (FM-3).
  */
 export function readByRules(definition: Json, stepKey: string): readonly string[] {
   const step = stepsOf(definition).find((entry) => entry.key === stepKey)
@@ -418,7 +419,7 @@ export function readByRules(definition: Json, stepKey: string): readonly string[
     )
   )
   const found = stepsOf(definition).flatMap((entry) => [
-    ...(entry === step ? records(entry.rules).flatMap((rule) => variablesOf(rule.when)) : []),
+    ...records(entry.rules).flatMap((rule) => variablesOf(rule.when)),
     ...variablesOf(entry.skipWhen),
     ...records(entry.parts).flatMap((part) => variablesOf(part.skipWhen)),
   ])
