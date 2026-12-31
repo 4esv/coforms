@@ -97,7 +97,7 @@ export const blankRow = (columns: readonly RowColumn[]): Row =>
   Object.fromEntries(columns.map(({ key, kind }) => [key, kind === 'text' ? '' : null]))
 
 const isBlank = (value: JsonValue | undefined): boolean =>
-  value === undefined || value === null || value === ''
+  value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
 
 /** The rows that hold an answer: an empty row is not sent. */
 export const filledRows = (rows: readonly Row[]): readonly Row[] =>

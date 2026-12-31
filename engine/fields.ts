@@ -130,7 +130,7 @@ export function isAnswered(control: ControlType, value: unknown): boolean {
     return !Array.isArray(value) || value.length > 0
   }
   return value.some((row) =>
-    isRecord(row) ? Object.values(row).some((cell) => cell !== null && cell !== '') : !isBlank(row)
+    isRecord(row) ? Object.values(row).some((cell) => !isBlank(cell)) : !isBlank(row)
   )
 }
 
