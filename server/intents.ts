@@ -25,6 +25,7 @@ import {
   changeAbsence,
   DEFAULT_ABSENCE_DAYS,
   endAbsence,
+  managesAbsences,
   setAbsence,
 } from '../engine/absence.js'
 import { claim, STEP_CLAIMED, STEP_COMPLETED } from '../engine/action.js'
@@ -152,6 +153,8 @@ export type IntentContext = {
    * when the directory does not hold them; absent knows every person and no group.
    */
   readonly person?: (id: ActorId) => ActingPrincipal | undefined
+  /** Whether the actor has anything to do with a form that they name (I8); absent knows every form. */
+  readonly knowsFlow?: (slug: string) => boolean
   /**
    * The grants that apply to another person (AC-1), for the actor who stands in
    * for them (AS-8); absent reads the ones that name the person on the log.
@@ -693,6 +696,10 @@ function absenceOperation(context: IntentContext, body: Record<string, unknown>)
     knows: (id) =>
       !deprovisionedOf(log).has(id) &&
       (context.person === undefined || context.person(id) !== undefined),
+    // Whoever sets it for others gives access to every form, and sees which there are.
+    ...(context.knowsFlow === undefined || managesAbsences(grants)
+      ? {}
+      : { knowsFlow: context.knowsFlow }),
   }
   const standIn = text(payload.standIn)
   let result: AbsenceResult

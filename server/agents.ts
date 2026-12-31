@@ -22,7 +22,6 @@ import {
   endAgent,
   flowRefusal,
   makeAgent,
-  narrowGrants,
   needRefusal,
 } from '../engine/agents.js'
 import { authorize } from '../engine/authorize.js'
@@ -35,7 +34,6 @@ import type { Config } from './config.js'
 import {
   appendOperation,
   basisOf,
-  listFlowSummaries,
   type Principal,
   principalById,
   readDisplayNames,
@@ -47,7 +45,7 @@ import { newOperationId, newStateId } from './ids.js'
 import { grantsFor } from './intents.js'
 import { createLimiter, tooMany } from './limits.js'
 import { readerOf } from './reader.js'
-import { readRequests } from './requests.js'
+import { formsKnownTo, readRequests } from './requests.js'
 import { rightsNow } from './standing.js'
 
 const KEY = /^cfa_([0-9a-f-]{36})_([0-9a-f]{64})$/
@@ -261,16 +259,13 @@ export function mountAgents(app: Hono, door: Door): void {
     const { name, may, flows, expiresAt } = (await door.body(c)) ?? {}
     const [id, secret] = [newOperationId(), newStateId()]
     for (let attempt = 1; ; attempt += 1) {
-      const [log, requests, forms] = await Promise.all([
-        readLog(pool),
-        readRequests(pool),
-        listFlowSummaries(pool),
-      ])
+      const log = await readLog(pool)
       // Somebody deactivated the person while this request ran (AG-5).
       if (deprovisionedOf(log).has(principal.id)) {
         return c.json({ error: 'there is no session; sign in first' }, 401)
       }
       const reader = readerOf(principal, log, await rightsNow(pool, log, Date.now(), principal.id))
+      const knows = await formsKnownTo(pool, reader)
       const result = makeAgent(
         log,
         id,
@@ -279,14 +274,7 @@ export function mountAgents(app: Hono, door: Door): void {
         {
           now: Date.now(),
           longestMs: config.agents.maxDays * DAY_MS,
-          // A form of the person: a grant is on it, or they read a request of it.
-          hasFlow: (slug) =>
-            authorize(reader.grants, 'flow.build', `flow:${slug}`) ||
-            (forms.some((form) => form.slug === slug) &&
-              (narrowGrants(reader.grants, { flows: [slug] }).length > 0 ||
-                [...requests.all()].some(
-                  (entry) => entry.flow === slug && requests.mayRead(reader, entry.id)
-                ))),
+          hasFlow: (slug) => authorize(reader.grants, 'flow.build', `flow:${slug}`) || knows(slug),
         },
         deps
       )

@@ -237,7 +237,13 @@ import {
   type Scope,
 } from './realtime.js'
 import { mountReports } from './reports.js'
-import { mountRequestNumbers, readNumbers, readRequests, requestId } from './requests.js'
+import {
+  formsKnownTo,
+  mountRequestNumbers,
+  readNumbers,
+  readRequests,
+  requestId,
+} from './requests.js'
 import { mountSearch } from './search.js'
 import { sessionExtras } from './session.js'
 import { isRead, readSources, runRead } from './sources.js'
@@ -2251,6 +2257,13 @@ async function serveOperation(
   const naming = COMMENT_TYPES.has(String(body.type)) || body.type === ABSENCE_CHANGE_TYPE
   const person = naming ? await personSource(pool, log) : undefined
   const payload = isRecord(intent.payload) ? intent.payload : {}
+  const knowsFlow =
+    body.type === ABSENCE_CHANGE_TYPE && payload.flows !== undefined
+      ? await formsKnownTo(
+          pool,
+          readerOf(auth.principal, log, await rightsNow(pool, log, Date.now(), auth.principal.id))
+        )
+      : undefined
   const undoes = body.type === EVENT_UNDONE ? Number(payload.eventId) : Number.NaN
   const sentMail = Number.isSafeInteger(undoes) ? await readSentMail(pool, undoes) : []
   const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
@@ -2296,6 +2309,7 @@ async function serveOperation(
             resolverFor(starter, data, teamMembers, groupMembers, directory),
           now: () => Date.now(),
           ...(person === undefined ? {} : { person }),
+          ...(knowsFlow === undefined ? {} : { knowsFlow }),
         },
         one
       )
