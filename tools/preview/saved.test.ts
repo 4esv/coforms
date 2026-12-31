@@ -1,7 +1,16 @@
+import { createHash } from 'node:crypto'
 import { expect, test } from 'vitest'
 import { arrivalText } from './download.js'
 import { digest, digests, PAGE, pack, pageAt, type Tree, unpack, ZERO } from './pack.js'
-import { changesOf, type SavedRecord, unusable } from './saved.js'
+import {
+  changedSince,
+  changesOf,
+  nextTransaction,
+  type SavedRecord,
+  startedFrom,
+  unsentEdits,
+  unusable,
+} from './saved.js'
 
 // The browser edition saves the pages of its database that changed. These
 // tests hold a save to what the files are after it; tools/preview/prove.mjs
@@ -116,6 +125,51 @@ test('DE-5: a build opens a saved database whose schema it can bring forward', (
   expect(unusable(record, { ...newer, control: '1.3' })).toMatch(/PostgreSQL/)
   expect(unusable(record, { ...newer, migrations: { '0001_init.sql': 'z' } })).toMatch(/0001/)
   expect(unusable({ ...record, format: 2 }, newer)).toMatch(/form/)
+})
+
+/** A database whose checkpoint names a transaction, and that says whether a person wrote after the start. */
+const database =
+  (next: string, changed: boolean | Error) =>
+  async (text: string): Promise<{ rows: Record<string, unknown>[] }> => {
+    if (/pg_control_checkpoint/.test(text)) return { rows: [{ next }] }
+    if (changed instanceof Error) throw changed
+    return { rows: [{ changed }] }
+  }
+
+test('DE-4: a workspace that nobody changed is known by its transactions', async () => {
+  const control = new Uint8Array(PAGE)
+  new DataView(control.buffer).setBigUint64(72, 935n, true)
+  expect(nextTransaction(new Map([['/global/pg_control', control]]))).toBe(935n)
+  expect(nextTransaction(new Map())).toBeUndefined()
+  expect(await changedSince(database('1282', false), 935n, 1282n)).toBe(false)
+  expect(await changedSince(database('1282', true), 935n, 1282n)).toBe(true)
+})
+
+test('DE-4: a doubt about a workspace keeps it', async () => {
+  const quiet = database('1282', false)
+  // The place in the control file is another one in this PostgreSQL.
+  expect(await changedSince(quiet, 0n, 0n)).toBe(true)
+  expect(await changedSince(quiet, 935n, 17n)).toBe(true)
+  expect(await changedSince(quiet, 5000n, 1282n)).toBe(true)
+  expect(await changedSince(quiet, undefined, 1282n)).toBe(true)
+  // A schema without one of the tables, or no answer at all.
+  expect(await changedSince(database('1282', new Error('no table')), 935n, 1282n)).toBe(true)
+  expect(await changedSince(async () => ({ rows: [] }), 935n, 1282n)).toBe(true)
+})
+
+test('DF-3: edits of a form that only this device has are work', () => {
+  const held = JSON.stringify({ server: { version: 1 }, view: { steps: [] }, conflicts: [] })
+  expect(unsentEdits({ stored: { 'coforms.builder.u1.travel': held } })).toBe(true)
+  expect(unsentEdits({ stored: { 'coforms.builder.fields.start': '{"width":280}' } })).toBe(false)
+  expect(unsentEdits({ stored: { 'coforms.pref.theme': '"dark"' } })).toBe(false)
+  expect(unsentEdits(undefined)).toBe(false)
+})
+
+test('DE-4: a saved workspace names the snapshot that it started from', () => {
+  const base = Uint8Array.of(1, 2, 3)
+  const name = createHash('sha256').update(base).digest('hex').slice(0, 12)
+  expect(startedFrom(base.buffer, `database-${name}`)).toBe(true)
+  expect(startedFrom(Uint8Array.of(1, 2).buffer, `database-${name}`)).toBe(false)
 })
 
 test('the download says how long it takes only when that is long', () => {

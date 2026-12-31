@@ -3,23 +3,28 @@
 // tools/preview/prove-page.mjs proves the page and the interface in Chromium.
 //
 //   node tools/preview/prove.mjs <built folder> <folder with fake-indexeddb installed>
+//     [<folder of an earlier build>]
 //
 // Two people build and publish a flow, start a request, attach a file and read
 // it back, and approve. A change of one person reaches the other one over the
 // realtime channel. A second request goes back to its starter. Then a new worker
 // opens what the first one saved, as a reload does, and one of a build with
-// another schema refuses it.
+// another schema refuses it. A workspace where somebody only looked around gives way
+// to the examples of a newer build, and one with work in it stays. With the folder of
+// an earlier build, that build saves the two workspaces.
 
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
+import { TASKS } from './tasks.ts'
 
-const [site, tools] = process.argv.slice(2).map((each) => resolve(each))
+const [site, tools, before] = process.argv.slice(2).map((each) => resolve(each))
 const here = dirname(fileURLToPath(import.meta.url))
-const file = (name) => {
-  const bytes = readFileSync(join(site, name))
+const file = (name, folder = site) => {
+  const bytes = readFileSync(join(folder, name))
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
 }
 
@@ -39,13 +44,20 @@ async function hear(check) {
   throw new Error('the worker did not answer')
 }
 
+/** The key of a build's snapshot, as the page has it. */
+const examplesOf = (folder) =>
+  `database-${createHash('sha256')
+    .update(readFileSync(join(folder, 'database.wasm')))
+    .digest('hex')
+    .slice(0, 12)}`
+
 /** Start the server on what an earlier one left in the storage. */
-async function serve(held, boot = {}) {
+async function serve(held, boot = {}, folder = site) {
   await worker?.terminate()
   heard = []
   worker = new Worker(join(here, 'node-worker.mjs'), {
     workerData: {
-      script: join(site, 'server.js'),
+      script: join(folder, 'server.js'),
       storage: { from: join(tools, 'package.json'), held },
     },
     stdout: true,
@@ -64,21 +76,30 @@ async function serve(held, boot = {}) {
     if (message.type === 'mail') mails.push(message.message)
     if (message.type === 'fonts') {
       worker.postMessage({
-        message: { type: 'part', name: 'fonts', bytes: file('printed-fonts.wasm') },
+        message: { type: 'part', name: 'fonts', bytes: file('printed-fonts.wasm', folder) },
       })
     }
   })
   worker.postMessage({
-    message: { type: 'boot', build: 'proof', control: 'proof', at, ...boot },
+    message: {
+      type: 'boot',
+      build: 'proof',
+      control: 'proof',
+      examples: examplesOf(folder),
+      at,
+      ...boot,
+    },
   })
   for (const [name, from] of Object.entries({
     postgres: 'postgres.wasm',
     data: 'postgres-files.wasm',
     snapshot: 'database.wasm',
   })) {
-    worker.postMessage({ message: { type: 'part', name, bytes: file(from) } })
+    worker.postMessage({ message: { type: 'part', name, bytes: file(from, folder) } })
   }
-  const answer = await hear((each) => ['ready', 'failed', 'unusable'].includes(each.type))
+  const answer = await hear((each) =>
+    ['ready', 'failed', 'unusable', 'untouched'].includes(each.type)
+  )
   if (answer.type === 'failed') throw new Error(answer.error)
   return answer
 }
@@ -170,6 +191,23 @@ async function until(what, check) {
     await new Promise((again) => setTimeout(again, 25))
   }
   throw new Error(what)
+}
+
+/** Each task finds its work in a new workspace, and the page of it shows what the task says. */
+async function proveTasks() {
+  const pages = {}
+  for (const { name, email, find } of TASKS) {
+    const person = people.find((each) => each.email === email)
+    const one = await client(`task-${name}`, person.id)
+    pages[name] = await find((url) => one.ok('GET', url))
+    assert.ok(pages[name], `the task ${name} finds nothing`)
+    if (!pages[name].startsWith('/requests/') || name === 'submit') continue
+    const view = await one.ok('GET', `/api/v1/instances/${pages[name].split('/').at(-1)}`)
+    if (name === 'approve') assert.ok(view.prepared.length > 0, 'no agent prepared it')
+    if (name === 'offices') assert.ok(view.myParts.length > 0, 'no office decides alone')
+  }
+  assert.notEqual(pages.approve, pages['stand-in'])
+  say(`every task finds its work: ${Object.keys(pages).join(', ')}`)
 }
 
 async function prove() {
@@ -316,16 +354,21 @@ async function prove() {
   await proveSaved(builder, owner, [instanceId, returned], stands)
 }
 
+/** Save the workspace with what the page keeps, and answer the storage. */
+async function leave(page) {
+  worker.postMessage({ message: { type: 'keep', page, now: true } })
+  await hear((each) => each.type === 'keeping' && each.state === 'saved')
+  worker.postMessage({ message: { type: 'storage' } })
+  return (await hear((each) => each.type === 'storage')).held
+}
+
 /** Close the page and open it again: the work is there, and its clock did not move. */
 async function proveSaved(builder, owner, instances, stands) {
   const states = await Promise.all(instances.map((id) => stands(builder, id)))
   const page = { screens: [{ person: owner.id, url: '/forms' }] }
   heard = []
   worker.postMessage({ message: { type: 'clock', ahead: 86_400_000 } })
-  worker.postMessage({ message: { type: 'keep', page, now: true } })
-  await hear((each) => each.type === 'keeping' && each.state === 'saved')
-  worker.postMessage({ message: { type: 'storage' } })
-  const { held } = await hear((each) => each.type === 'storage')
+  const held = await leave(page)
   const bytes = held.pages.reduce((sum, [, page]) => sum + page.length, 0)
   say(
     `the storage holds ${held.pages.length} pages, ${(bytes / 1e6).toFixed(1)} MB, and the snapshot`
@@ -333,7 +376,7 @@ async function proveSaved(builder, owner, instances, stands) {
 
   const ready = await serve(held, { build: 'a later build' })
   assert.equal(ready.type, 'ready')
-  assert.deepEqual(ready.saved, { build: 'proof', page })
+  assert.deepEqual(ready.saved, { build: 'proof', page, earlier: false })
   assert.ok(Math.abs(ready.ahead - 86_400_000) < 60_000, `the clock is ${ready.ahead} ms ahead`)
   const reader = await client('after', owner.id)
   assert.deepEqual(await Promise.all(instances.map((id) => stands(reader, id))), states)
@@ -359,12 +402,60 @@ async function proveSaved(builder, owner, instances, stands) {
   say(`a build that cannot open it says so (${refused.reason}) and starts over`)
 }
 
+/**
+ * A build with other examples opens a workspace of an earlier one. Who only signed in and
+ * read gets the new examples, also after the reminders of a day; who wrote keeps everything.
+ */
+async function proveUpdated() {
+  const old = before ?? site
+  const newer = { build: 'a later build' }
+  // The same build stands in for a newer one when no earlier one is named.
+  if (before === undefined) newer.examples = 'database-of-a-later-build'
+  const { people } = await serve(undefined, {}, old)
+  const diane = people.find((person) => person.displayName === 'Diane Kaplan')
+  const page = { screens: [{ person: diane.id, url: '/' }] }
+  const reader = await client('reader', diane.id)
+  const { items } = await reader.ok('GET', '/api/v1/inbox/requests?tab=assigned&limit=200')
+  const [{ id }] = items
+  for (const part of ['', '/timeline', '/comments']) {
+    await reader.ok('GET', `/api/v1/instances/${id}${part}`)
+  }
+  await reader.ok('POST', '/api/v1/notifications/read', { through: 1_000_000 })
+  heard = []
+  worker.postMessage({ message: { type: 'clock', ahead: 86_400_000 } })
+  await until('no reminder came', () => heard.some((each) => each.type === 'mail'))
+  const looked = await leave(page)
+
+  assert.equal((await serve(looked, newer)).type, 'untouched')
+  const fresh = await serve(looked, { ...newer, fresh: true })
+  assert.equal(fresh.saved, undefined)
+  say('who only looked around gets the examples of a newer build')
+
+  // One comment on that same workspace is work. The build that saved it opens it as it is.
+  await serve(structuredClone(looked), {}, old)
+  const writer = await client('writer', diane.id)
+  await writer.act('comment.added@1', { instanceId: id, text: 'From the earlier build' })
+  const wrote = await leave(page)
+  const ready = await serve(wrote, newer)
+  assert.equal(ready.type, 'ready', ready.reason)
+  assert.deepEqual(ready.saved, { build: 'proof', page, earlier: true })
+  const later = await client('later', diane.id)
+  const comments = await later.call('GET', `/api/v1/instances/${id}/comments`)
+  assert.match(JSON.stringify(comments.body), /From the earlier build/)
+  // The newer build saved it, so its next start says nothing about an update.
+  const again = await serve(await leave(page), newer)
+  assert.deepEqual(again.saved, { build: 'a later build', page, earlier: false })
+  say('who wrote one comment keeps the workspace, and hears of the new examples once')
+}
+
 /** Send the worker a message, as the page does. */
 const tell = (message) => worker.postMessage({ message })
 
 export { client, hear, mails, people, say, serve, tell, until }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await proveTasks()
   await prove()
+  await proveUpdated()
   process.exit(0)
 }

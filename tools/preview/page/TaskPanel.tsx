@@ -1,4 +1,4 @@
-// Four pieces of real work, one press each. On a desk the panel has a column of
+// Six pieces of real work, one press each. On a desk the panel has a column of
 // its own beside the product, so it covers nothing; on a phone it is a sheet.
 
 import { Icon } from '@astryxdesign/core/Icon'

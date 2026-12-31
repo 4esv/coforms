@@ -2,6 +2,7 @@
 // product with the whole window. The look is the product's own: its theme, its
 // library and its words.
 
+import { Button } from '@astryxdesign/core/Button'
 import { LayerProvider } from '@astryxdesign/core/Layer'
 import { useToast } from '@astryxdesign/core/Toast'
 import { Theme } from '@astryxdesign/core/theme'
@@ -11,7 +12,7 @@ import { coformsTheme } from '../../../interface/web/theme/built/coforms.js'
 import '../../../interface/web/styles.css'
 import { Bar } from './Bar.js'
 import { FileViewer } from './FileViewer.js'
-import { useHost } from './host.js'
+import { askReset, useHost } from './host.js'
 import { Outbox } from './Outbox.js'
 import { PaneView } from './PaneView.js'
 import css from './page.module.css'
@@ -22,7 +23,23 @@ function Workspace(): ReactNode {
   const toast = useToast()
   useEffect(() => {
     if (notice === undefined) return
-    return toast({ body: notice.text, uniqueID: 'workspace', autoHideDuration: 7000 })
+    if (!notice.offer) {
+      return toast({ body: notice.text, uniqueID: 'workspace', autoHideDuration: 7000 })
+    }
+    return toast({
+      body: notice.text,
+      uniqueID: 'workspace',
+      isAutoHide: false,
+      endContent: (
+        <Button
+          label="Get the new examples"
+          variant="ghost"
+          size="sm"
+          onClick={() => askReset(true)}
+          data-new-examples=""
+        />
+      ),
+    })
   }, [notice, toast])
   return (
     <div className={css.page}>

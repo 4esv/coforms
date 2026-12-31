@@ -83,7 +83,17 @@ export interface State {
   readonly opened: readonly TaskName[]
   readonly file: ShownFile | undefined
   readonly theme: 'system' | 'light' | 'dark'
-  readonly notice: { readonly key: number; readonly text: string; readonly at: number } | undefined
+  readonly notice: Notice | undefined
+  /** The question whether to reset the workspace is open. */
+  readonly asking: boolean
+}
+
+export interface Notice {
+  readonly key: number
+  readonly text: string
+  readonly at: number
+  /** It offers the examples of this build, and stays until the visitor answers it. */
+  readonly offer: boolean
 }
 
 /** What the page keeps beside the database, for the next visit. */
@@ -112,6 +122,7 @@ const EMPTY: State = {
   file: undefined,
   theme: 'system',
   notice: undefined,
+  asking: false,
 }
 
 let state = EMPTY
@@ -156,16 +167,16 @@ function post(message: ToWorker, transfer: Transferable[] = []): void {
 }
 
 /** Say something that no screen of the product says. */
-export function notify(text: string): void {
+export function notify(text: string, offer = false): void {
   nextNotice += 1
-  set({ notice: { key: nextNotice, text, at: performance.now() } })
+  set({ notice: { key: nextNotice, text, at: performance.now(), offer } })
 }
 
 /** The page that a notice was about is on its way for so long; then another page ends the notice. */
 const SAME_PAGE_MS = 2_500
 function moved(url: string): void {
   const { notice } = state
-  if (notice === undefined) return
+  if (notice === undefined || notice.offer) return
   if (pathOf(url).startsWith('/sign-in') || performance.now() - notice.at > SAME_PAGE_MS) {
     set({ notice: undefined })
   }
@@ -237,7 +248,16 @@ export async function start(
   if (saved !== undefined) keepStored((saved.page as Partial<Kept> | undefined)?.stored ?? {})
   const ahead = at - Date.now()
   const fresh = options.fresh === true ? { fresh: true } : {}
-  post({ type: 'boot', build, control, at, ...fresh, ...(saved === undefined ? { ahead } : {}) })
+  const examples = site.snapshot.key
+  post({
+    type: 'boot',
+    build,
+    control,
+    examples,
+    at,
+    ...fresh,
+    ...(saved === undefined ? { ahead } : {}),
+  })
   try {
     if (saved === undefined) {
       recordOfBuild = await firstOf()
@@ -337,6 +357,11 @@ function fromWorker(message: FromWorker, note?: string): void {
       fresh: true,
       note: 'The workspace that this browser kept does not open in this version. It starts again with the original data.',
     })
+  } else if (message.type === 'untouched') {
+    void start({
+      fresh: true,
+      note: 'CoForms was updated since your last visit. You had changed nothing here, so the workspace has the new examples.',
+    })
   } else if (message.type === 'fonts') void sendFonts()
   else if (message.type === 'keeping') set({ keeping: message.state })
   else if (message.type === 'mail') {
@@ -374,6 +399,7 @@ function begin(message: FromWorker & { type: 'ready' }, note: string | undefined
     set({ live: true })
     running.open()
     for (const { id, frames } of state.panes) showLate(id, frames.at(-1)?.key)
+    if (note !== undefined) notify(note)
     return
   }
   // What an earlier build kept has another form, and only its database counts.
@@ -411,7 +437,9 @@ function begin(message: FromWorker & { type: 'ready' }, note: string | undefined
   for (const { id, frames } of state.panes) showLate(id, frames.at(-1)?.key)
   if (note !== undefined) notify(note)
   else if (message.saved !== undefined && message.saved.build !== build) {
-    notify('CoForms was updated since your last visit. Your work is still here.')
+    const kept = 'CoForms was updated since your last visit. Your work is still here'
+    if (message.saved.earlier) notify(`${kept}, on the earlier examples.`, true)
+    else notify(`${kept}.`)
   }
   const named = TASKS.find(({ name }) => `#${name}` === document.location.hash)
   if (named !== undefined) void openTask(named.name)
@@ -510,7 +538,7 @@ function showed(id: PaneId, key: number): void {
 
 /** Act as another person on this device. */
 export function viewAs(id: PaneId, person: string, url = '/'): void {
-  set({ notice: undefined })
+  if (state.notice?.offer !== true) set({ notice: undefined })
   load(id, url, person)
   record('push')
   keep()
@@ -848,6 +876,8 @@ export function nextDay(): void {
     notify(`The clock moved on one day. ${more === 0 ? 'No reminder was due.' : mail}`)
   }, 2_500)
 }
+
+export const askReset = (asking: boolean): void => set({ asking })
 
 export const reset = (): void => {
   stored = {}
