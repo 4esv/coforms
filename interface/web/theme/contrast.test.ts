@@ -70,6 +70,26 @@ for (const mode of ['light', 'dark'] as const) {
   })
 }
 
+test('WCAG 1.4.11 every tone of a chart can be told from the page, in light and in dark', () => {
+  const charts = readFileSync(new URL('../ui/charts/charts.module.css', import.meta.url), 'utf8')
+  const tones = [
+    ...charts.matchAll(
+      /\[data-tone="(\w+)"\] \{\s*(?:fill|background|stroke): var\((--color-[\w-]+)\)/g
+    ),
+  ]
+  expect(tones.length).toBeGreaterThan(6)
+  const weak = (['light', 'dark'] as const).flatMap((mode) => {
+    const tokens = tokensOf(css, mode)
+    const at = (name: string) => colourOf(tokens.get(name) ?? '')
+    return tones.flatMap(([, tone, token = '']) => {
+      const ratio = contrast(at(token), at('--color-background-surface'))
+      // "quiet" is the rest of a bar, which the parts that count stand out from.
+      return tone === 'quiet' || ratio >= PART ? [] : [`${tone}, ${mode}: ${ratio.toFixed(2)}`]
+    })
+  })
+  expect(weak).toEqual([])
+})
+
 test('ADR 0025 WCAG 1.4.11 no style makes the edge of a control weaker than the theme does', () => {
   const root = new URL('../', import.meta.url).pathname
   const weaker = globSync('**/*.css', { cwd: root })

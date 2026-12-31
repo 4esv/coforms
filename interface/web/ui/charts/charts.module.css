@@ -248,7 +248,7 @@
 }
 
 .barKey i[data-tone="warning"] {
-  background: var(--color-warning);
+  background: var(--color-icon-warning);
 }
 
 .barKey i[data-tone="error"] {
@@ -321,7 +321,7 @@
 }
 
 .barTrack rect[data-tone="warning"] {
-  fill: var(--color-warning);
+  fill: var(--color-icon-warning);
 }
 
 .barTrack rect[data-tone="error"] {
