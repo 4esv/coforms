@@ -38,7 +38,8 @@ import {
 import { list } from '../../../lib/conditions.js'
 import { refuses } from '../../../lib/words.js'
 import { PlusIcon, TrashIcon } from '../../../ui/icons.js'
-import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
+import { useName } from '../fields/LiveText.js'
+import { Changed, ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { setOutcomeComment, setOutcomeWay, wayValue } from './acts.js'
 import {
@@ -87,6 +88,7 @@ export function StepInspector(props: InspectorProps): ReactNode {
       note={`Step ${index + 1} of ${model.steps.length}`}
       {...(locked ? {} : { actions: <StepMenu {...shared} onRenamed={props.onRenamed} /> })}
     >
+      <Changed place={place} />
       <ConflictBox place={place} />
       <InspectorGroup title="Step">
         <NameField {...shared} focus={props.focusName} onRenamed={props.onRenamed} />
@@ -249,10 +251,9 @@ function NameField(
 ): ReactNode {
   const { step } = props
   const name = stepName(step)
-  const [text, setText] = useState(name)
+  const typed = useName(name, step.key)
+  const { text } = typed
   const input = useRef<HTMLDivElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another step has another name
-  useEffect(() => setText(name), [step.key, name])
   useEffect(() => {
     if (props.focus === 0) return
     const field = input.current?.querySelector('input')
@@ -261,9 +262,10 @@ function NameField(
   }, [props.focus])
   const settle = (): void => {
     if (text.trim() === '' || text.trim() === name) {
-      setText(name)
+      typed.settle()
       return
     }
+    typed.settle(text)
     let key = step.key
     props.edit('name', (_, next) => {
       key = renameStep(next, step.key, text.trim())
@@ -277,7 +279,7 @@ function NameField(
         label="Name"
         value={text}
         isDisabled={props.locked}
-        onChange={(next) => setText(next)}
+        onChange={typed.type}
         onEnter={settle}
         data-step-name=""
       />
@@ -492,12 +494,13 @@ function OutcomeName(props: {
   readonly locked: boolean
   readonly onRename: (text: string) => void
 }): ReactNode {
-  const [text, setText] = useState(props.label)
-  useEffect(() => setText(props.label), [props.label])
+  const typed = useName(props.label, props.outcome)
+  const { text } = typed
   if (props.locked) return <span className={css.settingLabel}>{props.label}</span>
   const settle = (): void => {
-    if (text.trim() === '') setText(props.label)
-    else if (text.trim() !== props.label) props.onRename(text)
+    const same = text.trim() === '' || text.trim() === props.label
+    typed.settle(same ? undefined : text)
+    if (!same) props.onRename(text)
   }
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it hears that the focus left the control inside
@@ -507,7 +510,7 @@ function OutcomeName(props: {
         isLabelHidden
         size="sm"
         value={text}
-        onChange={(next) => setText(next)}
+        onChange={typed.type}
         onEnter={settle}
       />
     </div>

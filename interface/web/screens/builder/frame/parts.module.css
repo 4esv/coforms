@@ -94,6 +94,13 @@
   gap: 2px;
 }
 
+.changed {
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-4) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-supporting-size);
+}
+
 .conflict {
   padding: var(--spacing-3) var(--spacing-4) 0;
 }

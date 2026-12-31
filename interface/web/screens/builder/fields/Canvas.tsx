@@ -31,7 +31,7 @@ import { usePhone } from '../../../ui/table.js'
 import { Here } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { GripIcon } from '../state/icons.js'
-import { placeOf, ruleSentence } from '../state/places.js'
+import { changedWords, partsOf, placeOf, placeOfConflict, ruleSentence } from '../state/places.js'
 import { partsOfStep, sectionName, sectionTarget } from '../state/sections.js'
 import { accessOf } from '../state/shared.js'
 import { type Spot, stepLine, useFieldsTab } from './commands.js'
@@ -260,9 +260,14 @@ function CanvasField(props: {
   const alone = chosen && builder.fields.length === 1
   const place = placeOf(step.key, field.key)
   const access = accessOf(step, field.key)
-  const other = builder.people.find((person) => person.where?.startsWith(place) === true)
+  const other = builder.people.find((person) => {
+    const at = partsOf(person.where ?? '')
+    return at.step !== undefined && placeOf(at.step, at.field) === place
+  })
   const recent = builder.recent.get(place)
-  const conflict = builder.conflicts.some((entry) => entry.path.includes(`/fields/${field.key}/`))
+  const conflict = builder.conflicts.some(
+    (entry) => placeOfConflict(builder.model, entry.path) === place
+  )
   const named = editing?.kind === 'field' && editing.key === field.key
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -342,7 +347,7 @@ function CanvasField(props: {
       ))}
       <span className={css.who}>
         <Here place={place} />
-        {recent === undefined ? null : <span>{recent} changed this</span>}
+        {recent === undefined ? null : <span>{changedWords(recent)}</span>}
       </span>
       {alone && may.build && !named ? <FieldActions field={field} /> : null}
     </div>
@@ -473,11 +478,14 @@ function SectionHead(props: {
   const named = editing?.kind === 'section' && editing.key === section.key
   const [text, setText] = useState(name)
   const input = useRef<HTMLInputElement>(null)
+  const current = useRef(name)
+  current.current = name
   useEffect(() => {
     if (!named) return
-    setText(name)
+    setText(current.current)
     requestAnimationFrame(() => input.current?.select())
-  }, [named, name])
+    // The name of somebody else must not replace what is typed, so only the opening reads it.
+  }, [named])
   if (named) {
     return (
       <div

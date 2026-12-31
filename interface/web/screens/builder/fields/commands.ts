@@ -30,7 +30,7 @@ import {
   sectionName,
   toggleRequired,
 } from '../state/sections.js'
-import { dropField, renameEverywhere, setAccess } from '../state/shared.js'
+import { dropField, renameEverywhere, setAccess, token } from '../state/shared.js'
 
 /** Where a new or a moved field goes: into a section, before a field or at its end. */
 export interface Spot {
@@ -63,8 +63,6 @@ export interface Commands {
   readonly renameSection: (key: string, text: string) => void
   readonly removeSection: (key: string, withFields: boolean) => void
 }
-
-const token = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 6)
 
 export function commandsOf(
   builder: Builder,

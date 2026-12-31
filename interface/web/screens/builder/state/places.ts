@@ -37,12 +37,54 @@ export function partsOf(place: string): { readonly step?: string; readonly field
   }
 }
 
+/** The control that a place names after its step and field: "Label" in "step:request/field:city/Label". */
+export function controlOf(place: string): string | undefined {
+  return /^(?:flow|step:[^/]+(?:\/field:[^/]+)?)\/(?!field:)(.+)$/.exec(place)?.[1]
+}
+
+/** Where a person is, in words: "City, Label". */
+export function whereWords(model: BuilderModel, where: string): string {
+  const control = controlOf(where)
+  return `${placeName(model, where)}${control === undefined ? '' : `, ${control}`}`
+}
+
 /** The place that shows a path of the definition. */
 export function placeOfPath(path: string): string {
   const parts = split(path)
   if (parts[0] !== 'steps' || parts[1] === undefined) return 'flow'
   const at = parts.indexOf('fields')
   return placeOf(parts[1], at === -1 ? undefined : parts[at + 1])
+}
+
+/**
+ * Where a conflict stands on the screen. What this person removed has no place
+ * of its own any more: a field shows at its step, and a step at the form.
+ */
+export function placeOfConflict(model: BuilderModel, path: string): string {
+  const { step, field } = partsOf(placeOfPath(path))
+  const held = step === undefined ? undefined : stepOf(model, step)
+  if (held === undefined) return 'flow'
+  return placeOf(held.key, fieldOf(held, field ?? '') === undefined ? undefined : field)
+}
+
+/** The tab that shows a conflict, from the tab that is open. */
+export function tabOfConflict(model: BuilderModel, path: string, tab: string): string {
+  const { step, field } = partsOf(placeOfConflict(model, path))
+  if (step === undefined) return 'settings'
+  if (field !== undefined || path.includes('/fields/')) return 'fields'
+  return tab === 'fields' ? tab : 'workflow'
+}
+
+/** The name of what a conflict is about, also when this person removed it. */
+export function conflictName(
+  model: BuilderModel,
+  conflict: { readonly path: string; readonly theirs: unknown }
+): string {
+  const place = placeOfPath(conflict.path)
+  const { theirs } = conflict
+  const label = partName(conflict.path) === '' && isRecord(theirs) ? theirs.label : undefined
+  if (placeOfConflict(model, conflict.path) !== place && typeof label === 'string') return label
+  return placeName(model, place)
 }
 
 /** A place in words: "Summary", "Chair review" or "Form settings". */
@@ -95,6 +137,49 @@ export function partName(path: string): string {
   // The key of a step or a field may be a word of the definition too.
   const isEntry = ['steps', 'fields', 'sections', 'parts'].includes(parts.at(-2) ?? '')
   return isEntry ? '' : (PARTS[last] ?? '')
+}
+
+/** What somebody changed at one place: "Label, Required"; empty for all of it. */
+export function changedParts(paths: readonly string[]): string {
+  // What a step shows and lets people change follows its fields, so it is news only alone.
+  const own = paths.filter((path) => !/\/(?:visible|editable)$/.test(path))
+  return [...new Set((own.length === 0 ? paths : own).map(partName))].filter(Boolean).join(', ')
+}
+
+/** "Dana Ruiz changed Label", with the place where the words do not stand at it. */
+export function changedWords(
+  recent: { readonly who: string; readonly what: string },
+  name?: string
+): string {
+  const { who, what } = recent
+  if (name === undefined) return `${who} changed ${what === '' ? 'this' : what}`
+  return `${who} changed ${name}${what === '' ? '' : `: ${what}`}`
+}
+
+/**
+ * The names of the fields and steps that a change took away. One that got
+ * another key, or moved to another part of the form, is still there.
+ */
+export function removedNames(
+  before: BuilderModel,
+  after: BuilderModel,
+  paths: readonly string[]
+): readonly string[] {
+  const has = (model: BuilderModel, place: string): boolean => {
+    const { step, field } = partsOf(place)
+    const held = stepOf(model, step ?? '')
+    return held !== undefined && (field === undefined || fieldOf(held, field) !== undefined)
+  }
+  const entries = paths.filter((path) => partName(path) === '').map(placeOfPath)
+  const fresh = entries.filter((place) => !has(before, place) && has(after, place))
+  const holder = (place: string): string => place.slice(0, place.lastIndexOf('/') + 1)
+  const gone = entries.filter(
+    (place) =>
+      has(before, place) &&
+      !has(after, place) &&
+      !fresh.some((entry) => holder(entry) === holder(place))
+  )
+  return [...new Set(gone.map((place) => placeName(before, place)))]
 }
 
 /** A condition as a sentence: "Total is more than 10,000 and Funding source is Grant". */
@@ -174,6 +259,28 @@ export function valueWords(form: Named, path: string, value: unknown): string {
   const { key, label } = value as Record<string, unknown>
   if (typeof label === 'string') return `Kept as “${label}”`
   return typeof key === 'string' ? 'Kept' : 'Set'
+}
+
+/** Who decides on a step (WF-6): "Lee, 2 approvals", or its parts: "Finance: Lee; Legal: Nobody". */
+export function whoWords(form: Named, value: unknown): string {
+  const who = isRecord(value) ? value : {}
+  const people = (entry: Record<string, unknown>): string => {
+    const names = Array.isArray(entry.targets) ? entry.targets : []
+    const words = names.length === 0 ? 'Nobody' : valueWords(form, '/targets', names)
+    const { completion } = entry
+    if (completion === 'all') return `${words}, all of them`
+    const needed = isRecord(completion) ? Number(completion.count) : 1
+    return needed > 1 ? `${words}, ${needed} of them` : words
+  }
+  if (!Array.isArray(who.parts)) return people(who)
+  return who.parts
+    .filter(isRecord)
+    .map((part) => {
+      const { key, label } = part
+      const name = nameOfPart({ key: String(key), label: typeof label === 'string' ? label : '' })
+      return `${name}: ${people(part)}`
+    })
+    .join('; ')
 }
 
 const isPart = (path: string): boolean => split(path)[2] === 'parts' && split(path).length > 3

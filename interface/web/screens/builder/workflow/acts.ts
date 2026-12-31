@@ -2,7 +2,7 @@
 // new step is one that works at once: it shows what was asked so far, changes
 // none of it, has somebody to decide, and a rejection ends the request.
 
-import { keyFrom, stepName } from '../../../../app/builder/edits.js'
+import { freshStepKey, keyFrom, stepName } from '../../../../app/builder/edits.js'
 import {
   type BuilderModel,
   type BuilderStep,
@@ -25,13 +25,16 @@ function shown(fields: unknown): readonly Raw[] {
     .map(({ required: _required, default: _default, valueFrom: _from, ...field }) => field)
 }
 
-/** Add a step before the one at a position, after the request form. Returns its key. */
-export function addStepAt(model: BuilderModel, at: number, name: string): string {
+/**
+ * Add a step before the one at a position, after the request form. Returns its
+ * key: with a `token` one that no other person's step has, until it gets a name (DF-3).
+ */
+export function addStepAt(model: BuilderModel, at: number, name: string, token?: string): string {
+  const taken = model.steps.map((step) => step.key)
   const key =
-    keyFrom(
-      name.toLowerCase(),
-      model.steps.map((step) => step.key)
-    ) || `step${at + 1}`
+    token === undefined
+      ? keyFrom(name.toLowerCase(), taken) || `step${at + 1}`
+      : freshStepKey(token)
   const before = model.steps[at - 1]
   const written = before === undefined ? {} : writeStep(before)
   const sections = (Array.isArray(written.sections) ? written.sections : [])
@@ -50,6 +53,7 @@ export function addStepAt(model: BuilderModel, at: number, name: string): string
     steps: [
       {
         key,
+        ...(token === undefined ? {} : { label: name }),
         targets: [{ 'manager-of': 'starter' }],
         ...(sections.length > 0 ? { sections } : fields.length > 0 ? { fields } : {}),
         outcomes: ['approve', 'reject', SEND_BACK],

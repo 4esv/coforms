@@ -63,7 +63,7 @@ Edits save by themselves after a short pause, and the header says whether everyt
 
 ## Editing together
 
-More than one person can edit a draft at the same time, and nobody waits. The header shows who else is here; choose a person to go to where they are. The field or the step a person is in carries their name and colour, and on a wide screen you see their pointer. What another person saves appears at once, without moving your cursor or touching what you are typing, and is marked for a moment with their name.
+More than one person can edit a draft at the same time, and nobody waits. The header shows who else is here; choose a person to go to where they are. The field or the step a person is in carries their picture, the header names the control ("Priya Shah is at City, Help text"), and on a wide screen you see their pointer. What another person saves appears at once, without moving your cursor or touching what you are typing, and is marked for some seconds with their name and what they changed. What they removed is named, and so is a condition or an outcome that no longer fits after two edits.
 
 The audit log gets one change for each stretch of work, not one for each save: when a person pauses for a minute, when somebody else changes the form, and before a test or a publication ([ADR 0022](adr/0022-draft-saves.md)).
 

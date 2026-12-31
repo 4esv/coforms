@@ -73,6 +73,11 @@ function isFreshKey(key: string): boolean {
   return new RegExp(`^${FRESH}[a-z0-9]{6}$`).test(key)
 }
 
+/** The key of a step that nobody named yet, unlike any that another person adds at this moment. */
+export const freshStepKey = (token: string): string => `step_${token}`
+
+const isFreshStep = (key: string): boolean => /^step_[0-9a-f]{6}$/.test(key)
+
 export function stepOf(model: BuilderModel, key: string): BuilderStep | undefined {
   return model.steps.find((step) => step.key === key)
 }
@@ -87,17 +92,23 @@ function fieldKeys(model: BuilderModel): readonly string[] {
 }
 
 /** Add a step at a position; the step before it gains the outcome that leads on. */
-export function addStep(model: BuilderModel, at: number): string {
+/** Add a step. With a `token`, two people who add one at the same time get two (DF-3). */
+export function addStep(model: BuilderModel, at: number, token?: string): string {
   const taken = model.steps.map((step) => step.key)
   let number = model.steps.length + 1
   while (taken.includes(`step${number}`)) number += 1
-  const key = `step${number}`
+  const key = token === undefined ? `step${number}` : freshStepKey(token)
   const last = at >= model.steps.length
   const previous = model.steps.at(-1)
   if (last && previous !== undefined && ['', 'submit'].includes(previous.outcomes.trim())) {
     if (model.steps.length > 1) previous.outcomes = 'approve'
   }
-  model.steps.splice(at, 0, { ...defaultStep(number), key, outcomes: 'approve, reject' })
+  model.steps.splice(at, 0, {
+    ...defaultStep(number),
+    key,
+    outcomes: 'approve, reject',
+    ...(token === undefined ? {} : { raw: { label: `Step ${number}` } }),
+  })
   return key
 }
 
@@ -272,14 +283,17 @@ export function renameStep(model: BuilderModel, key: string, text: string): stri
   const step = stepOf(model, key)
   if (step === undefined || text.trim() === '') return key
   const name = text.trim().charAt(0).toUpperCase() + text.trim().slice(1)
-  if (labelOf(step) !== undefined) {
+  if (labelOf(step) !== undefined && !isFreshStep(key)) {
     step.raw = { ...step.raw, label: name }
     return key
   }
   const others = model.steps.filter((entry) => entry !== step).map((entry) => entry.key)
   const next = keyFrom(text.trim().toLowerCase(), others)
   if (next === '') return key
-  if (wordsOf(next) !== name && name !== stepName(step)) step.raw = { ...step.raw, label: name }
+  const { label: _label, ...raw } = step.raw ?? {}
+  if (wordsOf(next) !== name && (isFreshStep(key) || name !== stepName(step)))
+    step.raw = { ...raw, label: name }
+  else if (isFreshStep(key)) step.raw = raw
   step.key = next
   if (model.finalStep === key) model.finalStep = next
   for (const entry of model.steps) {
