@@ -9,7 +9,7 @@ docker build -f deploy/Dockerfile -t coforms:local .
 docker compose -f deploy/compose.demo.yaml up -d --wait
 ```
 
-The sign-in page lists the demo people. One press makes you that person, and **View as** in the menu under your name switches to another one. There is no password, so anyone who can reach the server can act as anyone. The server listens on `127.0.0.1` only.
+The sign-in page lists the demo people. One press makes you that person, and **View as** in the menu under your name switches to another one. There is no password, so anyone who can reach the server can act as anyone, and every page says so. The server listens on `127.0.0.1` only.
 
 ## Start again
 

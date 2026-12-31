@@ -10,6 +10,12 @@
   }
 }
 
+/* The page around the device says what this is, and nobody else can act in it. */
+span[data-evaluation],
+div[data-evaluation] {
+  display: none;
+}
+
 /* A text on its way to the clipboard. */
 .copied {
   position: fixed;
