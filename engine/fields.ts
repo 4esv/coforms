@@ -89,7 +89,9 @@ function check(
     case 'radio':
       return isOption(options, value) ? undefined : 'must be one of the field options'
     case 'multi-select':
-      return isOptionList(options, value) ? undefined : 'must be a list of the field options'
+      if (!isOptionList(options, value)) return 'must be a list of the field options'
+      // The page cannot choose one twice, and thousands of them pass every limit of length.
+      return new Set(value).size === value.length ? undefined : 'names an option twice'
     case 'checkbox':
       return typeof value === 'boolean' ? undefined : 'must be true or false'
     case 'yes-no':
@@ -155,7 +157,10 @@ function isOption(options: readonly string[] | undefined, value: unknown): boole
 }
 
 /** Whether the value is a list of the field's options (FM-1). */
-function isOptionList(options: readonly string[] | undefined, value: unknown): boolean {
+function isOptionList(
+  options: readonly string[] | undefined,
+  value: unknown
+): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => isOption(options, entry))
 }
 

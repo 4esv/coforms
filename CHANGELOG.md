@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- A choice of several that names one option twice is refused. The page never sends one, and a list with a hundred thousand of them passed every limit and held the server for seconds with each PDF (FM-1, FM-4).
 - The test cases of one check run for 5 seconds at most, and other people get their answers between two cases. A hundred cases with a rule that never ends held the server for more than half a minute (DF-1, FM-5, DX-6).
 - An assistant is told that a change landed when only the reading after it failed, and that it may have landed when the answer was lost. It read "Nothing was written. Try again in a minute" for a request that was sent, and a second try sent another one (AG-6, I1).
 - A required table with nothing but spaces in its rows is not answered, on the page and through the API (FM-4, A9).

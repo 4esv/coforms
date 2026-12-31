@@ -264,3 +264,10 @@ test('FM-4 a long text is refused before a pattern reads it, so one answer canno
   expect(reason?.message).toBe('is too long: 20,003 characters, and the limit is 2,000')
   expect(performance.now() - start).toBeLessThan(100)
 })
+
+test('FM-1 FM-4 a choice of several names each option once, so a list is never longer than its options', () => {
+  const field = { key: 'topics', control: 'multi-select', options: ['a', 'b'] } as Field
+  expect(validateField(field, ['b', 'a'])).toBeUndefined()
+  expect(validateField(field, ['a', 'a'])?.message).toBe('names an option twice')
+  expect(validateField(field, Array(100_000).fill('a'))?.message).toBe('names an option twice')
+})
