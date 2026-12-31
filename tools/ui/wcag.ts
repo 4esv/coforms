@@ -131,6 +131,35 @@ export function faultsOfNames(page: Page): Promise<readonly string[]> {
 }
 
 /**
+ * What does not fit the width of the window: the page scrolls
+ * sideways, or a control or a heading stands outside and no region scrolls to it.
+ */
+export function faultsOfWidth(page: Page): Promise<readonly string[]> {
+  return page.evaluate(() => {
+    const wide = document.documentElement.scrollWidth - innerWidth
+    const reached = (element: Element): boolean => {
+      for (let at = element.parentElement; at !== null; at = at.parentElement) {
+        if (getComputedStyle(at).overflowX !== 'visible' && at.scrollWidth > at.clientWidth) {
+          return true
+        }
+      }
+      return false
+    }
+    const out = [...document.querySelectorAll('button, a, input, h1, h2')].filter((element) => {
+      if (!element.checkVisibility() || element.closest('.sr-only, [aria-hidden="true"]')) {
+        return false
+      }
+      const { width, right } = element.getBoundingClientRect()
+      return width > 0 && right > innerWidth + 1 && !reached(element)
+    })
+    return [
+      ...(wide > 1 ? [`the page is ${wide} px too wide`] : []),
+      ...out.map((element) => `out of the window: ${(element.textContent ?? '').trim()}`),
+    ]
+  })
+}
+
+/**
  * Text that is too weak on what stands behind it: 4.5, or 3 for large text
  * (WCAG 1.4.3). The browser mixes the colours, so a token, an overlay and an
  * opacity all count. A control that is off may be weak.
