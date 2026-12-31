@@ -73,6 +73,7 @@ import {
 } from '../engine/prepare.js'
 import { reassign, release } from '../engine/reassign.js'
 import { remind, TASK_REMINDED } from '../engine/remind.js'
+import { type ReopenContext, settleUndo } from '../engine/reopen.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { SEND_BACK_OUTCOME, STEP_SENT_BACK, sendBack } from '../engine/sendBack.js'
 import { signatureFields } from '../engine/signature.js'
@@ -1203,7 +1204,12 @@ function undoOperation(context: IntentContext, body: Record<string, unknown>): I
   if (!result.accepted || result.operation === undefined) {
     return { status: 409, error: result.reason ?? 'the undo was refused' }
   }
-  return { operation: result.operation }
+  return { operation: settleUndo(result.operation, log, reopenContext(context, instance.flow)) }
+}
+
+/** Who left, and who hears that a step which an undo opens has nobody (ID-5, I10). */
+function reopenContext({ log, principal }: IntentContext, flow: string): ReopenContext {
+  return { gone: deprovisionedOf(log), owner: flowOwner(log, flow) ?? principal.id }
 }
 
 /**
@@ -1336,7 +1342,7 @@ function undoActionOperation(context: IntentContext, body: Record<string, unknow
   if (!result.accepted || result.operation === undefined) {
     return { status: result.status ?? 409, error: result.reason ?? 'the undo was refused' }
   }
-  return { operation: result.operation }
+  return { operation: settleUndo(result.operation, log, reopenContext(context, instance.flow)) }
 }
 
 /**

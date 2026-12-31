@@ -23,6 +23,7 @@ import {
   partsWaitingFor,
   roundOfPart,
   stoodInRound,
+  waitingParts,
   withDeciders,
   withRound,
 } from './group.js'
@@ -198,7 +199,12 @@ function seatFor(
     const why = part === undefined ? deciderRefusal(round, to, from) : unknownPart(round, part)
     return why === undefined ? {} : { refusal: why }
   }
-  const approved = approvedParts(round)
+  // When every part has approved and the step is still open, because the person
+  // it waited for left, one more can join a part that asks everyone (I10).
+  const stuck = waitingParts(round).length === 0
+  const approved = approvedParts(round).filter(
+    (key) => !stuck || roundOfPart(round, key).completion !== 'all'
+  )
   const open = round.parts.flatMap(({ key, condition }) =>
     condition === undefined && !approved.includes(key) ? [key] : []
   )

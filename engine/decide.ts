@@ -23,7 +23,7 @@ import {
   type Decision,
   type GroupRound,
   isMet,
-  isShort,
+  isStuck,
   shortParts,
   withDeciders,
   withDecision,
@@ -171,7 +171,13 @@ export function removeDecider(
     return undefined
   }
   const left = withDeciders(round, { remove: person })
-  const short = isShort(left)
+  const { definition } = context
+  // A skip condition that gives no answer keeps the step open; the next
+  // decision names the rule (#296).
+  const closes =
+    isMet(left) &&
+    !('refusal' in routeOrRefusal(definition, step, instance.values ?? {}, round.approves))
+  const short = !closes && isStuck(left)
   const removed = withRound(
     {
       ...instance,
@@ -198,13 +204,7 @@ export function removeDecider(
     alerts.length === 0
       ? createOperation(DECIDER_REMOVED, change, deps, actor)
       : createOutboxOperation(DECIDER_REMOVED, change, alerts, deps, actor)
-  if (!isMet(left)) return { instance: removed, operations: [operation] }
-  // A skip condition that gives no answer keeps the step open; the next
-  // decision names the rule (#296).
-  const { definition } = context
-  if ('refusal' in routeOrRefusal(definition, step, removed.values ?? {}, round.approves)) {
-    return { instance: removed, operations: [operation] }
-  }
+  if (!closes) return { instance: removed, operations: [operation] }
   const closed = closeStep(removed, step, actor, round.approves, {}, context, deps, {
     decision: false,
   })

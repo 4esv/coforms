@@ -33,7 +33,7 @@ These steps capture no values, so they list no `editable` fields. The request fo
 
 ## Who is asked
 
-The people are fixed when the request enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for.
+The people are fixed when the request enters the step. Somebody who joins the team later is not asked, and somebody who leaves the organization is no longer waited for, also when they left while the request was withdrawn or already at a later step and an undo brought it back.
 
 A person who is away can have a [stand-in](away.md), whose decision then counts as that of the person. Each person takes part once, so somebody who decides here already cannot decide for another one too. In a step with parts that is once in each part.
 

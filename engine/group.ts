@@ -242,6 +242,15 @@ export function isShort(round: GroupRound): boolean {
   return round.completion === 'all' ? people === 0 : people < round.completion.count
 }
 
+/**
+ * Whether an open round has nobody who can complete it (I10): too few people are
+ * left, or everyone who is left has decided and no event closed it, as after the
+ * undo of a completion that the directory made (ADR 0017).
+ */
+export function isStuck(round: GroupRound): boolean {
+  return round.closed !== true && (isShort(round) || pendingOf(round).length === 0)
+}
+
 /** The parts that too few people can decide on (I10, WF-6). */
 export function shortParts(round: GroupRound): readonly string[] {
   return applyingParts(round).filter((key) => isShort(roundOfPart(round, key)))
