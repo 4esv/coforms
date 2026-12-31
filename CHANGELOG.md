@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- An absence and a range of days begin and end on the day that people name, also where the clocks go forward at midnight, as in Chile, Cuba and the Azores. The stand-in there lost the last hour of the day before, and an absence that began on such a day showed the day before it (AS-8, VT-7).
 - A body with more than 100 objects or lists inside each other answers 400. Such an answer was stored, and then nobody could read the request, its PDF or the CSV of the form any more (I8, FM-4, AG-1).
 - A long text is refused before a pattern reads it. An email address of a few hundred thousand characters in a submission held every other request of the server for minutes (FM-4, FM-1).
 - `coforms flow validate` and `POST /api/v1/flows/{slug}/check` warn with `requester-may-approve` when the only people who approve a request are the requester or somebody that the requester chooses. It is a warning, and the form can be published as before (#316, DF-1, AS-1).

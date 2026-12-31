@@ -54,7 +54,10 @@ export function startOfDay(day: number, zone: string): number {
   const midnight = day * DAY_MS
   // Two steps, because the first may land on the other side of a clock change.
   const first = midnight - (wallClock(midnight, zone) - midnight)
-  return midnight - (wallClock(first, zone) - first)
+  const second = midnight - (wallClock(first, zone) - first)
+  // Where the clocks go forward at midnight, as in Chile, the day has no midnight
+  // and the second step ends in the day before. The day starts at the change.
+  return dayOf(second, zone) === day ? second : first
 }
 
 /** The day that a text names: `2027-02-01`, `today`, `today+7` or `today-30`. */
