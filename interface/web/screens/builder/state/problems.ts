@@ -16,6 +16,7 @@ import {
   optionList,
   splitList,
 } from '../../../../app/builder/model.js'
+import { hidesNothing, ruleWords } from '../fields/rules.js'
 import { placeOf } from './places.js'
 import { homeOf } from './shared.js'
 
@@ -63,6 +64,15 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
       }
       if (field.label.trim() === '') {
         found.push({ level: 'warning', words: `A field in ${name} has no label`, place: at })
+      }
+      for (const rule of step.rules) {
+        if (!splitList(rule.targets).includes(field.key) || !hidesNothing(step, rule)) continue
+        const says = ruleWords(model, step, rule)
+        found.push({
+          level: 'warning',
+          words: `${fieldName(field)} in ${name} is ${says.charAt(0).toLowerCase()}${says.slice(1)}`,
+          place: at,
+        })
       }
       earlier.add(field.key)
     }

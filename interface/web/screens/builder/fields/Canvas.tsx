@@ -31,7 +31,7 @@ import { usePhone } from '../../../ui/table.js'
 import { Here } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { GripIcon } from '../state/icons.js'
-import { changedWords, partsOf, placeOf, placeOfConflict, ruleSentence } from '../state/places.js'
+import { changedWords, partsOf, placeOf, placeOfConflict } from '../state/places.js'
 import { partsOfStep, sectionName, sectionTarget } from '../state/sections.js'
 import { accessOf } from '../state/shared.js'
 import { type Spot, stepLine, useFieldsTab } from './commands.js'
@@ -39,6 +39,7 @@ import { type Dragged, endDrag, startDrag, useDrop } from './drag.js'
 import css from './fields.module.css'
 import { useLiveText } from './LiveText.js'
 import { Palette } from './Palette.js'
+import { ruleWords } from './rules.js'
 
 const QUICK: readonly (readonly [BuilderControl, string])[] = [
   ['text', 'Short text'],
@@ -76,7 +77,7 @@ export function Canvas(): ReactNode {
   const conditions = (target: string): readonly string[] =>
     step.rules
       .filter((rule) => splitList(rule.targets).includes(target))
-      .map((rule) => ruleSentence(model, rule))
+      .map((rule) => ruleWords(model, step, rule))
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a press on the empty ground selects nothing
