@@ -38,7 +38,7 @@ import {
 import { list } from '../../../lib/conditions.js'
 import { refuses } from '../../../lib/words.js'
 import { PlusIcon, TrashIcon } from '../../../ui/icons.js'
-import { ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
+import { Changed, ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { setOutcomeComment, setOutcomeWay, wayValue } from './acts.js'
 import {
@@ -87,6 +87,7 @@ export function StepInspector(props: InspectorProps): ReactNode {
       note={`Step ${index + 1} of ${model.steps.length}`}
       {...(locked ? {} : { actions: <StepMenu {...shared} onRenamed={props.onRenamed} /> })}
     >
+      <Changed place={place} />
       <ConflictBox place={place} />
       <InspectorGroup title="Step">
         <NameField {...shared} focus={props.focusName} onRenamed={props.onRenamed} />

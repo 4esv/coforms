@@ -31,7 +31,14 @@ import { useNow } from '../../../ui/status.js'
 import { usePhone } from '../../../ui/table.js'
 import { useBuilder } from '../state/builder.js'
 import { RedoIcon } from '../state/icons.js'
-import { partsOf, placeName, placeOfConflict, tabOfConflict } from '../state/places.js'
+import {
+  changedWords,
+  partsOf,
+  placeName,
+  placeOfConflict,
+  tabOfConflict,
+  whereWords,
+} from '../state/places.js'
 import { problemsOf } from '../state/problems.js'
 import css from './frame.module.css'
 import { PublishDialog, TABS, TEST } from './tabs.js'
@@ -249,14 +256,24 @@ function SaveState({ tab }: { readonly tab: string }): ReactNode {
 
 /** The other people in the form. A press goes where a person is and stays with them. */
 function Others(): ReactNode {
-  const { people, following, follow, model } = useBuilder()
+  const { people, following, follow, model, recent } = useBuilder()
+  const [place, last] = [...recent].at(-1) ?? []
   if (people.length === 0) return null
   const followed = people.find((person) => person.id === following)
   const [only] = people
+  // What somebody just did comes first, on every tab; then where the one other person is.
+  const words =
+    last !== undefined && place !== undefined
+      ? changedWords(last, placeName(model, place))
+      : followed !== undefined
+        ? `Following ${followed.displayName}`
+        : people.length === 1 && only?.where !== undefined
+          ? `${only.displayName} is at ${whereWords(model, only.where)}`
+          : ''
   return (
     <section className={css.others} data-presence="" aria-label="Also here">
       {people.slice(0, 5).map((person) => {
-        const at = person.where === undefined ? '' : `, ${placeName(model, person.where)}`
+        const at = person.where === undefined ? '' : `, ${whereWords(model, person.where)}`
         const on = person.id === following
         return (
           <button
@@ -281,12 +298,8 @@ function Others(): ReactNode {
         )
       })}
       {people.length > 5 ? <span className={css.quiet}>+{people.length - 5}</span> : null}
-      <span className={`truncate ${css.quiet} ${css.wide}`}>
-        {followed !== undefined
-          ? `Following ${followed.displayName}`
-          : people.length === 1 && only?.where !== undefined
-            ? `${only.displayName} is at ${placeName(model, only.where)}`
-            : ''}
+      <span className={`truncate ${css.quiet} ${css.wide}`} title={words} data-others-words="">
+        {words}
       </span>
     </section>
   )

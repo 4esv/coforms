@@ -18,13 +18,20 @@ import { divideStep } from '../interface/app/builder/parts.js'
 import type { openRealtime, Present, RealtimeOptions } from '../interface/app/realtime.js'
 import { setClient } from '../interface/client/client.js'
 import {
+  changedWords,
   conflictName,
   placeOfConflict,
   tabOfConflict,
+  whereWords,
   whoWords,
 } from '../interface/web/screens/builder/state/places.js'
 import { problemsOf } from '../interface/web/screens/builder/state/problems.js'
-import { dropField, editField } from '../interface/web/screens/builder/state/shared.js'
+import { addSection } from '../interface/web/screens/builder/state/sections.js'
+import {
+  dropField,
+  editField,
+  renameEverywhere,
+} from '../interface/web/screens/builder/state/shared.js'
 import { type BuilderStore, openBuilder } from '../interface/web/screens/builder/state/store.js'
 import { addStepAt, setOutcomeWay } from '../interface/web/screens/builder/workflow/acts.js'
 
@@ -372,7 +379,7 @@ test('#294 A1 a condition reads a field that another person removes: both are to
   ])
   await settle()
   const words = 'A condition of Finance reads a field that does not exist: cost'
-  expect(priya.see().notice?.words).toBe(`After a change by Dana Ruiz: ${words}`)
+  expect(priya.see().notice?.words).toBe(`Dana Ruiz removed Cost. ${words}`)
   expect(problemsOf(dana.see().model).map((entry) => entry.words)).toEqual([words])
   // Dana takes her removal back, and the form is whole again.
   await dana.act((builder) => builder.undo())
@@ -393,7 +400,7 @@ test('#294 A1 an outcome leads to a step that another person removes: the page s
   await settle()
   const words = '“Approve” in Manager leads to a step that is not there'
   expect(priya.see().save).toMatchObject({ state: 'refused', reason: `Not saved: ${words}` })
-  expect(priya.see().notice?.words).toContain(`After a change by Dana Ruiz: ${words}`)
+  expect(priya.see().notice?.words).toContain(`Dana Ruiz removed Finance. ${words}`)
   expect(stepOf(dana.see().model, 'manager')?.transitions, 'Dana keeps a valid form').toEqual({})
   await priya.act((builder) => builder.undo())
   await settle()
@@ -526,4 +533,57 @@ test('#294 DF-3 two people who add a step at the same time get two steps, and a 
   await settle()
   expect(names(dana).filter((name) => name === 'Step 6')).toHaveLength(2)
   expect(priya.see().conflicts).toEqual([])
+})
+
+test('#294 RT-2 each person sees which control the other is in, and what they just changed', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await priya.act((builder) => builder.select('request', ['city']))
+  await priya.act((builder) => builder.at('step:request/field:city/Help text'))
+  const [other] = dana.see().people
+  expect(whereWords(dana.see().model, other?.where ?? '')).toBe('City, Help text')
+  await priya.act((builder) => builder.at('flow/Undo period'))
+  expect(whereWords(dana.see().model, dana.see().people[0]?.where ?? '')).toBe(
+    'Form settings, Undo period'
+  )
+  await priya.act((builder) => builder.at())
+  expect(whereWords(dana.see().model, dana.see().people[0]?.where ?? '')).toBe('City')
+
+  await priya.change('step:finance/who', (model) => {
+    const step = stepOf(model, 'finance')
+    if (step === undefined) return
+    step.targets = ['user:kim']
+    step.deadlineMinutes = '1440'
+  })
+  await settle()
+  const recent = dana.see().recent.get('step:finance')
+  if (recent === undefined) throw new Error('nothing is marked')
+  expect(changedWords(recent)).toBe('Priya Shah changed Assignees, Due time')
+  expect(changedWords(recent, 'Finance')).toBe('Priya Shah changed Finance: Assignees, Due time')
+  await priya.change('settings/undoHours', (model) => {
+    model.undoHours = '48'
+  })
+  await settle()
+  expect(dana.see().recent.get('flow')).toEqual({ who: 'Priya Shah', what: 'Undo period' })
+  await settle(10_000)
+  expect(dana.see().recent.size, 'a mark fades').toBe(0)
+})
+
+test('#294 A1 what another person removes is named; a new key or another section is no removal', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await priya.change('rename', (model) => {
+    renameEverywhere(model, 'cost', 'total')
+  })
+  await settle()
+  expect(dana.see().notice).toBeUndefined()
+  await priya.change('sections', (model) => {
+    const step = stepOf(model, 'request')
+    if (step !== undefined) addSection(step)
+  })
+  await settle()
+  expect(dana.see().notice).toBeUndefined()
+  await priya.change('remove', (model) => dropField(model, 'request', 'city'))
+  await settle()
+  expect(dana.see().notice?.words).toBe('Priya Shah removed City')
 })

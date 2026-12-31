@@ -37,6 +37,17 @@ export function partsOf(place: string): { readonly step?: string; readonly field
   }
 }
 
+/** The control that a place names after its step and field: "Label" in "step:request/field:city/Label". */
+export function controlOf(place: string): string | undefined {
+  return /^(?:flow|step:[^/]+(?:\/field:[^/]+)?)\/(?!field:)(.+)$/.exec(place)?.[1]
+}
+
+/** Where a person is, in words: "City, Label". */
+export function whereWords(model: BuilderModel, where: string): string {
+  const control = controlOf(where)
+  return `${placeName(model, where)}${control === undefined ? '' : `, ${control}`}`
+}
+
 /** The place that shows a path of the definition. */
 export function placeOfPath(path: string): string {
   const parts = split(path)
@@ -126,6 +137,49 @@ export function partName(path: string): string {
   // The key of a step or a field may be a word of the definition too.
   const isEntry = ['steps', 'fields', 'sections', 'parts'].includes(parts.at(-2) ?? '')
   return isEntry ? '' : (PARTS[last] ?? '')
+}
+
+/** What somebody changed at one place: "Label, Required"; empty for all of it. */
+export function changedParts(paths: readonly string[]): string {
+  // What a step shows and lets people change follows its fields, so it is news only alone.
+  const own = paths.filter((path) => !/\/(?:visible|editable)$/.test(path))
+  return [...new Set((own.length === 0 ? paths : own).map(partName))].filter(Boolean).join(', ')
+}
+
+/** "Dana Ruiz changed Label", with the place where the words do not stand at it. */
+export function changedWords(
+  recent: { readonly who: string; readonly what: string },
+  name?: string
+): string {
+  const { who, what } = recent
+  if (name === undefined) return `${who} changed ${what === '' ? 'this' : what}`
+  return `${who} changed ${name}${what === '' ? '' : `: ${what}`}`
+}
+
+/**
+ * The names of the fields and steps that a change took away. One that got
+ * another key, or moved to another part of the form, is still there.
+ */
+export function removedNames(
+  before: BuilderModel,
+  after: BuilderModel,
+  paths: readonly string[]
+): readonly string[] {
+  const has = (model: BuilderModel, place: string): boolean => {
+    const { step, field } = partsOf(place)
+    const held = stepOf(model, step ?? '')
+    return held !== undefined && (field === undefined || fieldOf(held, field) !== undefined)
+  }
+  const entries = paths.filter((path) => partName(path) === '').map(placeOfPath)
+  const fresh = entries.filter((place) => !has(before, place) && has(after, place))
+  const holder = (place: string): string => place.slice(0, place.lastIndexOf('/') + 1)
+  const gone = entries.filter(
+    (place) =>
+      has(before, place) &&
+      !has(after, place) &&
+      !fresh.some((entry) => holder(entry) === holder(place))
+  )
+  return [...new Set(gone.map((place) => placeName(before, place)))]
 }
 
 /** A condition as a sentence: "Total is more than 10,000 and Funding source is Grant". */

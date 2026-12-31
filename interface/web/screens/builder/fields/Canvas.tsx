@@ -31,7 +31,7 @@ import { usePhone } from '../../../ui/table.js'
 import { Here } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { GripIcon } from '../state/icons.js'
-import { partsOf, placeOf, placeOfConflict, ruleSentence } from '../state/places.js'
+import { changedWords, partsOf, placeOf, placeOfConflict, ruleSentence } from '../state/places.js'
 import { partsOfStep, sectionName, sectionTarget } from '../state/sections.js'
 import { accessOf } from '../state/shared.js'
 import { type Spot, stepLine, useFieldsTab } from './commands.js'
@@ -347,7 +347,7 @@ function CanvasField(props: {
       ))}
       <span className={css.who}>
         <Here place={place} />
-        {recent === undefined ? null : <span>{recent} changed this</span>}
+        {recent === undefined ? null : <span>{changedWords(recent)}</span>}
       </span>
       {alone && may.build && !named ? <FieldActions field={field} /> : null}
     </div>

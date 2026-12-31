@@ -42,7 +42,7 @@ import {
 } from '../../../../client/client.js'
 import { problemOf, sentence } from '../../../lib/errors.js'
 import { allProblems } from '../workflow/problems.js'
-import { partsOf, placeName, placeOf, placeOfPath } from './places.js'
+import { changedParts, partsOf, placeName, placeOf, placeOfPath, removedNames } from './places.js'
 
 /** One thing that a step can go to, with the words that show it. */
 export interface Choice {
@@ -84,6 +84,12 @@ export interface Notice {
   readonly undo?: boolean
 }
 
+/** What another person just did at a place: "Label", or nothing for all of it. */
+export interface Recent {
+  readonly who: string
+  readonly what: string
+}
+
 /** Everything that a render shows. A new object for each change. */
 export interface BuilderView {
   readonly slug: string
@@ -103,7 +109,8 @@ export interface BuilderView {
   readonly people: readonly Present[]
   /** The person whose place this screen follows. */
   readonly following?: string
-  readonly recent: ReadonlyMap<string, string>
+  /** What others changed a moment ago, by place. */
+  readonly recent: ReadonlyMap<string, Recent>
   /** Who changed a place last, for the words of a conflict. */
   readonly authors: ReadonlyMap<string, string>
   readonly directory: Directory
@@ -186,7 +193,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   const listeners = new Set<() => void>()
   const pointerListeners = new Set<(pointer: Pointer) => void>()
   const history = createHistory()
-  const recent = new Map<string, string>()
+  const recent = new Map<string, Recent>()
   const authors = new Map<string, string>()
   const names = new Map<string, string>(options.people.map((p) => [p.id, p.displayName]))
   const identity = new Map<string, string>()
@@ -238,7 +245,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
       if (ready) publish()
     },
     onRemote: (paths) => {
-      if (ready) void markRemote(paths, freshErrors())
+      if (ready) void markRemote(paths, removedNames(before, view.model, paths), freshErrors())
     },
     store: deviceStore(`coforms.builder.${me}.${slug}`),
     ...(options.pauseMs === undefined ? {} : { pauseMs: options.pauseMs }),
@@ -386,13 +393,18 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
     definition: sync.view(),
     model: readModel(sync.view()),
   }
+  // The form as it was before the last change of it, for the names of what is gone.
+  let before = read.model
   let view: Builder = render()
   known = errorsOf()
   ready = true
 
   function render(): Builder {
     const definition = sync.view()
-    if (read.definition !== definition) read = { definition, model: readModel(definition) }
+    if (read.definition !== definition) {
+      before = read.model
+      read = { definition, model: readModel(definition) }
+    }
     const { model } = read
     const at = model.steps.findIndex((entry) => entry.key === step)
     // A step that another person removed or renamed gives its place to its neighbour.
@@ -486,21 +498,38 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   }
 
   /** Mark what another person changed, with their name once the log gives it (S03). */
-  async function markRemote(paths: readonly string[], errors: readonly string[]): Promise<void> {
+  async function markRemote(
+    paths: readonly string[],
+    removed: readonly string[],
+    errors: readonly string[]
+  ): Promise<void> {
     const places = [...new Set(paths.map(placeOfPath))]
     if (places.length === 0) return
     readChangesSoon()
     const author = await authorOf()
     if (closed) return
-    for (const place of places) {
-      recent.set(place, author)
+    // What fades is this change; a later one at the same place has its own time.
+    const news = new Map(
+      places.map((place) => [
+        place,
+        {
+          who: author,
+          what: changedParts(paths.filter((path) => placeOfPath(path) === place)),
+        },
+      ])
+    )
+    for (const [place, entry] of news) {
+      recent.delete(place)
+      recent.set(place, entry)
       authors.set(place, author)
     }
     // Two edits that fit side by side can still make one form that nobody can use.
-    if (errors.length > 0) acts.say(`After a change by ${author}: ${errors.join('. ')}`)
+    if (removed.length > 0)
+      acts.say([`${author} removed ${removed.join(', ')}`, ...errors].join('. '))
+    else if (errors.length > 0) acts.say(`After a change by ${author}: ${errors.join('. ')}`)
     else publish()
     setTimeout(() => {
-      for (const place of places) recent.delete(place)
+      for (const [place, entry] of news) if (recent.get(place) === entry) recent.delete(place)
       publish()
     }, RECENT_MS)
   }

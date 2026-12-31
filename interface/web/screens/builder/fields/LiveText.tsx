@@ -39,8 +39,6 @@ export function LiveText(props: {
   readonly placeholder?: string
   readonly isDisabled?: boolean
   readonly isLabelHidden?: boolean
-  /** The place that the others see while the focus is here. */
-  readonly onFocus?: () => void
   readonly name?: string
   readonly maxLength?: number
 }): ReactNode {
@@ -51,7 +49,6 @@ export function LiveText(props: {
     onChange: (next: string) =>
       change(props.maxLength === undefined ? next : next.slice(0, props.maxLength)),
     onBlur: () => props.onDone?.(),
-    onFocus: () => props.onFocus?.(),
     isDisabled: props.isDisabled === true,
     isLabelHidden: props.isLabelHidden === true,
     width: '100%',
