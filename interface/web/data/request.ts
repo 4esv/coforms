@@ -43,6 +43,8 @@ export interface PublishedForm {
   readonly title: string | undefined
   readonly route: readonly RouteStep[]
   readonly fields: readonly FormFieldWords[]
+  /** The published definition, for the answers that its rules read. */
+  readonly definition: Readonly<Record<string, unknown>>
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -114,6 +116,7 @@ export function useRequest(id: string): RequestReads {
         title: undefined,
         route: routeOf(flow.definition),
         fields: fieldsOf(flow.definition),
+        definition: flow.definition,
       }
     },
     { staleMs: 600_000 }
