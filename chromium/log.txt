@@ -1,0 +1,28 @@
+start 1: first screen 710 ms, downloaded 791 ms, the server answers at 1680 ms, 57 files
+reload with saved data: first screen 1630 ms
+start 2: first screen 735 ms, downloaded 827 ms, the server answers at 1795 ms, 57 files
+start 3: first screen 731 ms, downloaded 830 ms, the server answers at 1781 ms, 57 files
+ok    start  13935 ms
+ok    dark start  2162 ms
+10 Mbit/s and a slow phone: the outline shows after 269 ms
+10 Mbit/s and a slow phone: first screen 3771 ms, downloaded 10372 ms, the server answers at 11501 ms
+ok    slow network  14086 ms
+ok    undo from the history  5034 ms
+ok    approve  13505 ms
+ok    submit  11192 ms
+ok    hand in on a phone  11135 ms
+ok    missing answers on a phone  11979 ms
+ok    routing  10808 ms
+ok    late  7572 ms
+ok    people and sign-in  17093 ms
+ok    light pages  51758 ms
+ok    dark pages  22966 ms
+ok    phone pages  51448 ms
+ok    theme and reload  19339 ms
+ok    phone light  17424 ms
+ok    phone dark  10778 ms
+/same: Data is invented and stays in this browser
+/opaque: Data is invented and is gone when this page closes
+ok    sandboxed frame  4938 ms
+ok    a link into the page  5154 ms
+0 steps failed, 0 problems on the pages
