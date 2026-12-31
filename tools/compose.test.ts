@@ -50,3 +50,17 @@ test('#291 the demo stack has no Keycloak and publishes on loopback only', () =>
   const config = docker(['compose', '-f', demoFile, 'config', '-q'])
   expect(config.status, `${config.stdout}\n${config.stderr}`).toBe(0)
 }, 30_000)
+
+// DE-2, AG-1: the table of the deployment page is what an operator goes by. A
+// setting that Compose does not hand to a container would change nothing, and
+// `COFORMS_AGENTS=false` would leave every key working.
+test('DE-2 every setting that the deployment page names reaches a container of the stack', () => {
+  const page = readFileSync(join(repo, 'docs', 'deployment.md'), 'utf8')
+  const section = page.slice(page.indexOf('## Docker Compose'), page.indexOf('## The demo'))
+  const named = [...section.matchAll(/^\| (`[^|]*`) \|/gm)].flatMap(([, cell]) =>
+    [...cell.matchAll(/`([A-Z_]+)`/g)].map(([, name]) => name)
+  )
+  expect(named.length).toBeGreaterThan(20)
+  const text = readFileSync(composeFile, 'utf8')
+  expect(named.filter((name) => !text.includes(`\${${name}:-`))).toEqual([])
+})

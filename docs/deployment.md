@@ -40,10 +40,9 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 | `COFORMS_PUBLIC_URL` | `http://localhost:8080` | The URL people open. Sign-in returns to it. |
 | `COFORMS_HTTP_PORT` | `8080` | The published port of the server. |
 | `COFORMS_DATABASE_URL` | `postgres://coforms:coforms@postgres:5432/coforms` | The store. |
-| `COFORMS_KEYCLOAK_URL`, `COFORMS_KEYCLOAK_REALM` | `http://localhost:8081`, `coforms-local` | The identity provider. |
-| `COFORMS_KEYCLOAK_PUBLIC_URL` | `COFORMS_KEYCLOAK_URL`; `http://localhost:8081` in Compose | The Keycloak address a browser opens, when the server calls another one. |
-| `COFORMS_KEYCLOAK_CLIENT_ID`, `COFORMS_KEYCLOAK_CLIENT_SECRET` | `coforms`, `coforms-dev-secret` | The confidential client of the server. |
-| `COFORMS_KEYCLOAK_ADMIN_USER`, `COFORMS_KEYCLOAK_ADMIN_PASSWORD` | `admin`, `admin` | The Keycloak administrator the directory pages use. |
+| `COFORMS_OIDC_ISSUER_URL` | `http://keycloak:8080/realms/coforms-local` | The Keycloak realm, at the address that the containers call. |
+| `COFORMS_KEYCLOAK_PUBLIC_URL` | `http://localhost:8081` | The Keycloak address that a browser opens. |
+| `COFORMS_OIDC_CLIENT_ID`, `COFORMS_OIDC_CLIENT_SECRET` | `coforms`, `coforms-dev-secret` | The confidential client of the server. |
 | `COFORMS_SMTP_URL`, `COFORMS_MAIL_FROM` | `smtp://mailpit:1025`, `coforms@localhost` | The mail transport and sender. |
 | `COFORMS_SESSION_IDLE_MINUTES`, `COFORMS_SESSION_ABSOLUTE_HOURS` | `30`, `12` | The browser session limits. |
 | `COFORMS_SESSION_ENCRYPTION_KEY` | written by `coforms init`; a local test key in Compose | A 32-byte key in base64 that seals stored refresh tokens. |
@@ -58,7 +57,9 @@ Open `http://localhost:8080` and sign in with that account. The browser reaches 
 | `COFORMS_CONNECTOR_PRIVATE_HOSTS` | empty | The private hosts, addresses and ranges that a connector may call, with commas. |
 | `COFORMS_LOG_LEVEL` | `info` | The log level. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `coforms`, `coforms`, `coforms`, `5432` | The PostgreSQL service. |
-| `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB` | `admin`, `admin`, `keycloak` | The Keycloak service. |
+| `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB` | `admin`, `admin`, `keycloak` | The Keycloak service. The pages for people and groups use this administrator. |
+
+Without Compose, the server and the worker take the identity provider from `COFORMS_KEYCLOAK_URL`, `COFORMS_KEYCLOAK_REALM`, `COFORMS_KEYCLOAK_CLIENT_ID`, `COFORMS_KEYCLOAK_CLIENT_SECRET`, `COFORMS_KEYCLOAK_ADMIN_USER` and `COFORMS_KEYCLOAK_ADMIN_PASSWORD`. The Compose file does not read these six.
 
 Change every default password before the stack faces a network. [`deploy/README.md`](../deploy/README.md) lists the realm files Keycloak imports and the full variable table.
 
