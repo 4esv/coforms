@@ -14,7 +14,7 @@ import {
   narrowGrants,
 } from '../engine/agents.js'
 import { apply, type State } from '../engine/apply.js'
-import { authorize } from '../engine/authorize.js'
+import { authorize, type Grant } from '../engine/authorize.js'
 import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
 import { contentHash } from '../engine/instance.js'
 import { instanceOf, readInstance } from '../engine/instances.js'
@@ -90,7 +90,7 @@ function post(
   state: State,
   type: string,
   payload: Record<string, unknown>,
-  { as = LEE, agent }: { as?: string; agent?: Partial<Agent> } = {}
+  { as = LEE, agent, more = [] }: { as?: string; agent?: Partial<Agent>; more?: Grant[] } = {}
 ): IntentResult {
   operations += 1
   return resolveClientOperation(
@@ -101,7 +101,7 @@ function post(
         groups: as === SAM ? ['All-Students'] : [],
         ...(agent === undefined ? {} : { agent: { ...helper, ...agent } }),
       },
-      grants: grantsOfPerson(as),
+      grants: [...grantsOfPerson(as), ...more],
       resolver: () => directory(values),
       now: () => 10,
     },
@@ -440,6 +440,29 @@ test('#315 AG-4 the decision records what was prepared and whether the person ch
     prepared: { id: preparedId, changed: false },
   })
   expect(timeline(decided.log).at(-1)).not.toHaveProperty('via')
+})
+
+test('#315 AG-4 A9 what the person answered with a return is no preparation of the next decision', () => {
+  const step = (state: State, type: string, payload: object, as = LEE) => {
+    const version = instanceOf(state.log, INSTANCE_ID)?.version
+    const read = type === 'step.claimed@1' ? { expectedVersion: version } : { version }
+    const returns = { principal: LEE, scopes: ['step.outcome:send_back'], resource: `flow:${SLUG}` }
+    return post(state, type, { ...read, ...payload }, { as, more: [returns] })
+  }
+  const decision = { outcome: 'approve', values: {}, prepared: { id: preparedId } }
+  let state = landed(prepared, step(prepared, 'step.claimed@1', {}))
+  expect(step(state, 'step.completed@1', decision)).toHaveProperty('operation')
+  state = landed(state, step(state, 'step.sent-back@1', { to: 'request', comment: 'Which term?' }))
+  state = landed(state, step(state, 'instance.submitted@1', { values }, SAM))
+  state = landed(state, step(state, 'step.claimed@1', {}, OKAFOR))
+  state = landed(state, step(state, 'step.completed@1', { outcome: 'approve', values: {} }, OKAFOR))
+  state = landed(state, step(state, 'step.claimed@1', {}))
+  expect(view(state)?.prepared).toBeUndefined()
+  // The history would say that the agent prepared this decision, and the person changed nothing.
+  expect(step(state, 'step.completed@1', decision)).toMatchObject({ status: 400 })
+  expect(step(state, 'step.completed@1', { ...decision, prepared: undefined })).toHaveProperty(
+    'operation'
+  )
 })
 
 test('#315 AG-4 to empty an answer is a change, whoever of the two did it', () => {

@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- The history no longer says that an agent prepared a decision when the person had answered that proposal with a return before. A decision that names it is refused, as with a proposal that never was (AG-4, A9).
 - An absence for one form does not tell a person which forms exist. A form that they have nothing to do with answers as one that does not exist, as it does for the key of an agent (I8, AS-8).
 - A choice of several that names one option twice is refused. The page never sends one, and a list with a hundred thousand of them passed every limit and held the server for seconds with each PDF (FM-1, FM-4).
 - The test cases of one check run for 5 seconds at most, and other people get their answers between two cases. A hundred cases with a rule that never ends held the server for more than half a minute (DF-1, FM-5, DX-6).
