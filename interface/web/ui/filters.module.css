@@ -94,6 +94,23 @@
     padding-block: var(--spacing-2) var(--spacing-3);
   }
 
+  /* What the list is narrowed to: a number on a button does not say it. */
+  .narrowed {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    margin: 0;
+    padding: 0 var(--gutter, var(--spacing-4)) var(--spacing-1);
+    color: var(--color-text-secondary);
+    font-size: var(--text-supporting-size);
+  }
+
+  .narrowed > :first-child {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
   .lead {
     flex: 1;
     min-inline-size: 0;
