@@ -29,6 +29,43 @@ export function useLiveText(
   ]
 }
 
+/** A name that settles when the person leaves it, while they type and while they do not. */
+export interface Typed {
+  readonly text: string
+  /** The name in the draft that the text started from. */
+  readonly name: string
+  /** What is named; another thing has another text. */
+  readonly id: string
+  readonly typing: boolean
+}
+
+/** Take the name that the draft has now. What a person is typing stays, whoever changed the name. */
+export function followName(held: Typed, name: string, id: string): Typed {
+  if (held.name === name && held.id === id) return held
+  if (held.typing && held.id === id) return { ...held, name }
+  return { text: name, name, id, typing: false }
+}
+
+/** The text of a name, how to type in it, and what to do when it settles or goes back. */
+export function useName(
+  name: string,
+  id: string
+): {
+  readonly text: string
+  readonly type: (text: string) => void
+  /** Without a text, the name as the draft has it. */
+  readonly settle: (text?: string) => void
+} {
+  const [held, setHeld] = useState<Typed>({ text: name, name, id, typing: false })
+  const now = followName(held, name, id)
+  if (now !== held) setHeld(now)
+  return {
+    text: now.text,
+    type: (text) => setHeld({ text, name, id, typing: true }),
+    settle: (text = name) => setHeld({ text, name, id, typing: false }),
+  }
+}
+
 export function LiveText(props: {
   readonly label: string
   readonly value: string
