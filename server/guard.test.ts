@@ -1,9 +1,10 @@
+import { Hono } from 'hono'
 import type { Pool } from 'pg'
 import { expect, test } from 'vitest'
 import { type Config, defaultConfig } from './config.js'
 import { createDirectoryUser } from './demoDirectory.js'
 import { useDirectoryPool } from './directory.js'
-import { DEMO_LOG_BYTES, MAX_BODY_BYTES } from './guard.js'
+import { DEMO_LOG_BYTES, MAX_BODY_BYTES, MAX_BODY_DEPTH, readJson } from './guard.js'
 import { createApp } from './http.js'
 
 // Issue #291, #224, ID-2, I8: what the server refuses before a route reads it.
@@ -58,6 +59,25 @@ test('#291 a body over the limit is refused before a session is read', async () 
       duplex: 'half',
     } as RequestInit)
     expect((await app.request(chunked)).status, path).toBe(413)
+  }
+})
+
+test('#316 I8 a body with too many levels is refused, because nobody could read it again', async () => {
+  const nested = (levels: number) => '['.repeat(levels) + ']'.repeat(levels)
+  const sent = async (levels: number) => {
+    const body = `{"id":"one","type":"instance.started@1","at":1,"payload":${nested(levels)}}`
+    const posted = new Request('http://here.test/', { method: 'POST', body })
+    const reader = new Hono()
+    reader.post('/', async (c) => c.json({ read: typeof (await readJson(c)) }))
+    return reader.request(posted)
+  }
+  expect((await sent(MAX_BODY_DEPTH - 1)).status).toBe(200)
+  for (const levels of [MAX_BODY_DEPTH, 8_000, 400_000]) {
+    const answer = await sent(levels)
+    expect(answer.status, String(levels)).toBe(400)
+    expect(await answer.json()).toEqual({
+      error: 'the body has more than 100 objects or lists inside each other',
+    })
   }
 })
 

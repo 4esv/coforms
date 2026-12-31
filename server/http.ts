@@ -210,7 +210,7 @@ import {
 import { type Door, refusalOf } from './door.js'
 import { maxFileBytes, mountFiles, readStoredFiles } from './files.js'
 import { readFont } from './fonts.js'
-import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
+import { mountDemoLimit, mountGuard, ownOrigin, readJson } from './guard.js'
 import { newOperationId } from './ids.js'
 import { mountInbox } from './inbox.js'
 import {
@@ -1921,8 +1921,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (!isRead(connectors, name)) {
       return c.json({ error: 'only a configured operation that reads can be tried' }, 400)
     }
-    const body: unknown = await c.req.json().catch(() => undefined)
-    const given = isRecord(body) && isRecord(body.params) ? body.params : {}
+    const params = (await readJsonObject(c))?.params
+    const given = isRecord(params) ? params : {}
     let data: JsonValue | undefined
     const outcome = await runRead(
       pool,
@@ -2931,9 +2931,10 @@ function csrfRefused(c: Context) {
 /** Read a JSON object body, or undefined when the body is not one (#220). */
 async function readJsonObject(c: Context): Promise<Record<string, unknown> | undefined> {
   try {
-    const body = await c.req.json()
+    const body = await readJson(c)
     return isRecord(body) ? body : undefined
-  } catch {
+  } catch (error) {
+    if (error instanceof HTTPException) throw error
     return undefined
   }
 }

@@ -8,9 +8,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Context, Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
 import type { Answer, Call } from '../mcp/api.js'
 import { kitOf } from '../mcp/kit.js'
 import { answer, NOT_JSON } from '../mcp/protocol.js'
+import { readJson } from './guard.js'
 import { newOperationId } from './ids.js'
 import { VERSION } from './version.js'
 
@@ -62,8 +64,9 @@ export function mountMcp(
     }
     let message: unknown
     try {
-      message = await c.req.json()
-    } catch {
+      message = await readJson(c)
+    } catch (error) {
+      if (error instanceof HTTPException) throw error
       return c.json(NOT_JSON.body ?? {}, 400)
     }
     const kit = kitOf(
