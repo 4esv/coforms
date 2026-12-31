@@ -166,6 +166,24 @@ test('#295 DE-4 the history has every state that a person can meet', () => {
   expect(outcomes.length).toBeGreaterThanOrEqual(20)
 })
 
+/** How many offices each purchase at that step still waits for. */
+function officesWaited({ log, instances }: Replay): readonly number[] {
+  return instances.flatMap(({ id, step }) => {
+    const round = instanceOf(log, id)?.rounds?.specialist_review
+    if (round === undefined || step !== 'specialist_review') return []
+    return [partStates(round).filter(({ state }) => state === 'waiting').length]
+  })
+}
+
+test('#317 #295 DE-4 before and on a weekend one purchase waits for several offices and one for the last', () => {
+  // A Friday, a Saturday and a Sunday.
+  for (const day of [2, 3, 4]) {
+    const waited = officesWaited(replay({ now: NOW + day * 86_400_000, seed: `offices ${day}` }))
+    expect(waited, `day ${day}`).toContain(1)
+    expect(Math.max(...waited), `day ${day}`).toBeGreaterThanOrEqual(2)
+  }
+}, 60_000)
+
 test('#317 S20 WF-6 several offices check a large purchase at the same time, in every state', () => {
   const { log, instances } = replay()
   const step = 'specialist_review'
@@ -359,6 +377,17 @@ test('S19 S21 AG-4 AS-8 the agent of a stand-in prepared for the one who is away
     )
     expect(uses, new Date(now).toISOString()).toHaveLength(1)
     expect(uses[0]).toMatchObject({ actor: 'u-diane', type: 'step.completed@1' })
+  }
+}, 60_000)
+
+test('#295 AS-8 AG-4 over a weekend too somebody decided in the place of another with what an agent prepared', () => {
+  for (const day of [2, 3, 4]) {
+    const { log } = replay({ now: Date.UTC(2027, 0, day, 15, 30), seed: `s${day}` })
+    const uses = log.filter(
+      ({ payload }) => payload.prepared !== undefined && payload.standsFor === 'u-eleanor'
+    )
+    expect(uses.length, `January ${day}`).toBeGreaterThanOrEqual(1)
+    expect(new Set(uses.map(({ actor }) => actor))).toEqual(new Set(['u-diane']))
   }
 }, 60_000)
 

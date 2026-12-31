@@ -842,6 +842,37 @@ const travel: readonly Story[] = [
     ],
   },
   {
+    // Eleanor has been away for two workdays, so Diane approves it with what her agent prepared (AS-8, AG-4).
+    name: 'approved by the stand-in',
+    flow: 'travel',
+    by: 'gregory',
+    at: [3, '14:18'],
+    values: (x) => ({
+      trip: 'Records search at the county archive',
+      department: 'History',
+      destination: 'Millbrook',
+      region: 'In state',
+      departs: x.date(9),
+      returns: x.date(10),
+      purpose: 'Two days with the land records that the river towns chapter needs.',
+      airfare: 0,
+      lodging: 118,
+      meals: 92,
+      registration: 0,
+      total: 210,
+      payment: 'Reimbursement',
+      fund_type: 'Department operating budget',
+      cost_center: '30-5340',
+      itinerary: 'county-archive-itinerary.pdf',
+    }),
+    acts: [
+      submit([3, '14:31']),
+      ...decide('eleanor', [1, '10:42'], 'approve', {
+        values: () => ({ coverage: 'Paul Jankowski for the seminar room' }),
+      }),
+    ],
+  },
+  {
     name: 'approved and finished',
     flow: 'travel',
     by: 'samuel',

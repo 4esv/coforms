@@ -1299,13 +1299,12 @@ export function generated(now: number): readonly Story[] {
           draft.flow === waiting.flow &&
           // Monica has enough of her own (written.ts), so the others wait in the lists too.
           (waiting.from === undefined ? draft.by !== 'monica' : waiting.from.includes(draft.by)) &&
-          draft
-            .stages({ travel: TRAVEL_LIMIT })
-            .some(
-              ({ step, parts = [] }) =>
-                step === waiting.step &&
-                (waiting.decided === undefined || parts.length > waiting.decided)
-            )
+          draft.stages({ travel: TRAVEL_LIMIT }).some(
+            ({ step, parts = [] }) =>
+              step === waiting.step &&
+              // Several offices side by side, so at least two apply and one still waits.
+              (waiting.decided === undefined || parts.length > Math.max(waiting.decided, 1))
+          )
       )
       if (fits.length === 0) {
         throw new Error(`demo history: nothing can wait at ${waiting.step}`)
