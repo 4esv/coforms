@@ -55,3 +55,13 @@ test('DE-3 the repository ships a systemd unit and a container image with the se
   expect(user, 'the image runs as a non-root user').toBeDefined()
   expect(user, 'the image does not run as root').not.toMatch(/^(root|0)$/)
 })
+
+// DE-1: `make init` in a fresh checkout has to end at a page. The server hands
+// out what `pnpm build:web` wrote, and says "The interface is not built" else.
+test('DE-1 make init builds the interface before it serves', () => {
+  const makefile = readFileSync(join(repo, 'Makefile'), 'utf8')
+  const recipe = makefile.match(/^init:\n((?:\t.*\n)+)/m)?.[1] ?? ''
+  const built = recipe.indexOf('pnpm build:web')
+  expect(built, 'the interface is built').toBeGreaterThanOrEqual(0)
+  expect(built, 'before the server starts').toBeLessThan(recipe.indexOf('cli/main.ts init'))
+})
