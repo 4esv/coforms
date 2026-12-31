@@ -176,6 +176,41 @@ test('#296 I6 a rule finds no process, no clock, no random source and no way out
   }
 })
 
+test('#296 I6 a function that a rule builds finds no clock and no random source either', () => {
+  const names = ['Date', 'Temporal', 'performance', 'Math.random', 'Promise', 'Intl']
+  const types = names.map((name) => `typeof ${name}`).join(' + ')
+  const nothing = `=== "${'undefined'.repeat(names.length)}"`
+  expect(run(`(function () {}).constructor("return ${types}")() ${nothing}`)).toBe(true)
+  expect(run(`(function* () {}).constructor("return ${types}")().next().value ${nothing}`)).toBe(
+    true
+  )
+})
+
+test('#296 FM-4 I6 a rule cannot answer later', () => {
+  // A promise is no answer, and nothing runs after the rule has returned.
+  for (const source of [
+    'const later = async () => true; return later()',
+    'let done = false; (async () => { await null; done = true })(); return done',
+    'const each = async function* () { yield true }; each().next(); return true',
+    'await data.a',
+  ]) {
+    expect(() => run(source, { a: 1 }), source).toThrow(SandboxError)
+  }
+})
+
+test('#296 I6 a rule that catches the limit gives no answer', () => {
+  for (const [source, reason] of [
+    ['try { return /^(a+)+$/.test("a".repeat(40) + "b") } catch { return true }', 'too long'],
+    [
+      'const a = []; try { for (;;) a.push(new Array(1000).fill(1)) } catch { return true }',
+      'too much memory',
+    ],
+  ] as const) {
+    expect(refusal(source)).toMatch(reason)
+  }
+  expect(run('data.a === 1', { a: 1 })).toBe(true)
+})
+
 test('#296 I6 a rule leaves nothing behind', () => {
   const tamper = `Object.prototype.x = 1; Array.prototype.map = 1; JSON.parse = () => [{ a: 9 }]
     globalThis.leak = 1; data.a = 9; Object.freeze(Math); return true`
