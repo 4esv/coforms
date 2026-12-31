@@ -34,6 +34,7 @@ What a person may do comes from **grants** alone. A grant gives a **principal** 
 
 | Scope | Allows |
 |---|---|
+| `flow.read` | Read the published form. |
 | `instance.start` | Start a submission of the flow. |
 | `instance.read`, `instance.timeline` | Read instances and their timelines, with the configuration changes. |
 | `step.outcome:<name>` | Choose that outcome on that step, such as `step.outcome:approve`. |
@@ -47,6 +48,7 @@ What a person may do comes from **grants** alone. A grant gives a **principal** 
 | `org.teams` | Create and maintain teams. |
 | `org.connectors` | Configure connectors. See [Connectors](connectors.md). |
 | `org.impersonate` | Run a dry run as another person. Each use is logged. |
+| `org.redact` | Remove the content of an attached file for good. The first administrator does not hold it, and can grant it. |
 
 A target of a step may claim its tasks. Which outcomes the holder may choose comes from the `step.outcome:` scopes, so reviewers and approvers can share one step. The interface shows **roles** such as Approver, Editor and Owner. A role expands to scopes when it is assigned; the engine stores only scopes. **Roles and access** lists who holds which role and where, and **Check access** answers what one person may do on one form, and why.
 

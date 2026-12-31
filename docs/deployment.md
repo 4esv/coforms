@@ -31,7 +31,7 @@ docker compose -f deploy/compose.yaml exec server \
 
 `make stack` starts the stack for development. No image is published, so build `coforms:local` with the first command above. To run another image, set `COFORMS_SERVER_IMAGE` and `COFORMS_WORKER_IMAGE`.
 
-Open `http://localhost:8080` and sign in with that account. The browser reaches Keycloak at `http://localhost:8081` and the containers reach it at `http://keycloak:8080`, so the stack names both: `COFORMS_KEYCLOAK_PUBLIC_URL` is the issuer and the sign-in page, and `COFORMS_OIDC_ISSUER_URL` is the address the server and the worker call. For a deployment, set `COFORMS_PUBLIC_URL` and `COFORMS_KEYCLOAK_PUBLIC_URL` to the HTTPS addresses people open, and change the passwords, the client secret and the session key.
+Open `http://localhost:8080` and sign in with that account. The browser reaches Keycloak at `http://localhost:8081` and the containers reach it at `http://keycloak:8080`, so the stack names both: `COFORMS_KEYCLOAK_PUBLIC_URL` is the issuer and the sign-in page, and `COFORMS_OIDC_ISSUER_URL` is the address the server and the worker call. For a deployment, set `COFORMS_PUBLIC_URL` and `COFORMS_KEYCLOAK_PUBLIC_URL` to the HTTPS addresses people open, add the return address to the client ([Identity](#identity)), and change the passwords, the client secret and the session key. The stack starts Keycloak in its development mode and publishes the ports of PostgreSQL, Keycloak and Mailpit on every address of the machine, so for real work use a Keycloak and a PostgreSQL of your own, or change that in a copy of the file.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -69,22 +69,37 @@ A demo without Keycloak and without passwords has its own Compose file. See [The
 
 ## Bare metal
 
-Install Node 26, PostgreSQL and Keycloak, then:
+You need Node 26, pnpm 10, PostgreSQL, and a Keycloak with a realm for CoForms ([Identity](#identity)). No package is published, so build a checkout. As root:
 
 ```sh
-install -d -m 0750 /etc/coforms
-coforms init --config /etc/coforms/coforms.toml \
+git clone https://github.com/4esv/coforms.git /opt/coforms
+cd /opt/coforms
+pnpm install --frozen-lockfile
+pnpm build
+printf '#!/bin/sh\nexec node /opt/coforms/dist/cli/main.js "$@"\n' > /usr/local/bin/coforms
+chmod 0755 /usr/local/bin/coforms
+useradd --system --user-group coforms
+install -d -o coforms -g coforms -m 0750 /etc/coforms
+install -m 0644 deploy/systemd/*.service /etc/systemd/system/
+systemctl daemon-reload
+```
+
+Then write the configuration as the user that the service runs as, and start it:
+
+```sh
+runuser -u coforms -- coforms init --config /etc/coforms/coforms.toml \
   --database-url postgres://coforms:…@db.example.com:5432/coforms \
   --public-url https://forms.example.com \
   --keycloak-url https://sso.example.com --keycloak-realm coforms \
   --keycloak-client-secret '…' \
+  --keycloak-admin-user admin --keycloak-admin-password '…' \
   --smtp-url smtp://mail.example.com:587 --mail-from coforms@example.com \
   --admin-email admin@example.com --admin-password 'a long password' \
   --no-serve
 systemctl enable --now coforms.service coforms-worker.service
 ```
 
-`coforms init` writes the configuration file with mode `0600`. The units in `deploy/systemd/` run the same binary as the `coforms` user and read secrets from `/etc/coforms/coforms.env` as `COFORMS_*` variables.
+`coforms init` writes the configuration file with mode `0600`, so only that user reads it. The administrator of Keycloak is one of its `master` realm: CoForms reads and makes people and groups with it. The units in `deploy/systemd/` run the same binary as the `coforms` user and read secrets from `/etc/coforms/coforms.env` as `COFORMS_*` variables.
 
 ## Configuration precedence
 
@@ -96,7 +111,7 @@ Terminate TLS at the proxy and set `COFORMS_PUBLIC_URL` to the public HTTPS URL;
 
 ## Identity
 
-Sign-in is OIDC through Keycloak. The realm files in `deploy/keycloak/realms/` set up the `coforms` confidential client for the server and the `coforms-cli` public client with the device grant for the CLI. To federate with Active Directory or Entra ID, configure user federation or an identity provider in that realm; CoForms sees only immutable subject IDs and group names, and synchronizes group membership at sign-in and on the worker's schedule.
+Sign-in is OIDC through Keycloak. The realm files in `deploy/keycloak/realms/` set up the `coforms` confidential client for the server and the `coforms-cli` public client with the device grant for the CLI. They hold test values: change the client secret, and add `<public URL>/api/v1/auth/callback` to the valid redirect addresses of the client `coforms`, because the files allow `localhost` only. To federate with Active Directory or Entra ID, configure user federation or an identity provider in that realm; CoForms sees only immutable subject IDs and group names, and synchronizes group membership at sign-in and on the worker's schedule.
 
 ## Health and readiness
 

@@ -22,7 +22,7 @@ make setup
 make init
 ```
 
-This is the one documented bootstrap command. It starts PostgreSQL, Keycloak and Mailpit from `deploy/compose.yaml` when they are not reachable, then runs `coforms init`, which writes the configuration file, creates the database, applies the schema migrations, creates the first administrator and serves `http://localhost:8080` until you stop it.
+This is the one documented bootstrap command. It builds the interface, starts PostgreSQL, Keycloak and Mailpit from `deploy/compose.yaml` when they are not reachable, then runs `coforms init`, which writes the configuration file, creates the database, applies the schema migrations, creates the first administrator and serves `http://localhost:8080` until you stop it.
 
 The defaults are development values. Each one is a `COFORMS_*` variable you can set before the command; the table is in [Deployment](deployment.md).
 
@@ -48,7 +48,7 @@ Sign in as one of these people, each in a private window, to see the same work f
 
 | Person | What waits for them |
 |---|---|
-| Monica Alvarez, department administrator | Requests of every kind, two of them returned for changes, and a draft |
+| Monica Alvarez, department administrator | Requests of every kind, some of them returned for changes, and a draft |
 | Diane Kaplan, department chair | Purchases, trips and access requests that wait for her approval |
 | James Caldwell, procurement officer | The procurement queue, with requests that he has taken |
 | Robert Lindqvist, director of finance | Purchases and contracts to sign, and two committees |
