@@ -8,7 +8,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import type { InboxGroup, InboxRow } from '../../data/inbox.js'
 import { awayWords, forPerson } from '../../lib/away.js'
 import { placeWords } from '../../lib/parts.js'
-import { commentWords, duration, humanize } from '../../lib/words.js'
+import { amount, commentWords, duration, humanize } from '../../lib/words.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { Due, Face, useNow } from '../../ui/status.js'
 import css from './inbox.module.css'
@@ -135,6 +135,15 @@ function Row(props: {
               <strong className={css.inPlace} data-stands-for="">
                 {`${forPerson(row.standsFor).trim()} · `}
               </strong>
+            )}
+            {/* What it costs decides what to open first, so it is never the part that is cut. */}
+            {row.amount === undefined ? null : (
+              <>
+                <span className={`tnum ${css.amount}`} data-amount="">
+                  {amount(row.amount.value, row.amount.currency)}
+                </span>
+                {' · '}
+              </>
             )}
             {row.part === 'returned'
               ? `${form} · Change and submit again`

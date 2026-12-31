@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RequestRow } from '../../data/requests.js'
 import { answerFields, columnsOf } from './columns.js'
-import { planOf, planWords } from './plan.js'
+import { planOf, planWords, sumWords } from './plan.js'
 import { settle } from './useSteady.js'
 
 const row = (id: string, subject = id): RequestRow => ({ id, subject }) as RequestRow
@@ -56,7 +56,9 @@ describe('the columns', () => {
 
   it('never show a column that says the same in each row of a view', () => {
     expect(shown({})).toBe('number subject form status assignee due requester')
-    expect(shown({ view: 'assigned' })).toBe('number subject form status due requester waiting')
+    expect(shown({ view: 'assigned' })).toBe(
+      'number subject form status amount due requester waiting'
+    )
     expect(shown({ view: 'mine' })).toBe('number subject form status assignee due')
   })
 
@@ -66,6 +68,14 @@ describe('the columns', () => {
     expect(shown({ form: 'purchase', fields })).toBe(
       'number subject status assignee field:total due requester'
     )
+  })
+
+  it('never show the amount of a form twice', () => {
+    const fields = answerFields(definition)
+    const all = (form: string, answers: typeof fields): readonly string[] =>
+      columnsOf({ view: 'assigned', form, fields: answers }).map((column) => column.key)
+    expect(all('', [])).toContain('amount')
+    expect(all('purchase', fields)).not.toContain('amount')
   })
 
   it('stand as a saved view keeps them', () => {
@@ -138,5 +148,29 @@ describe('what an action leaves out', () => {
   it('leaves the answer to the server while the form is not read', () => {
     const unknown = { ...context, ask: () => undefined }
     expect(planOf('approve', [open('a', { currentStep: 'review' })], unknown).can).toHaveLength(1)
+  })
+})
+
+describe('what one approval of several is worth', () => {
+  const worth = (value?: number, currency?: string): RequestRow =>
+    ({
+      id: String(value),
+      ...(value === undefined
+        ? {}
+        : { amount: { value, ...(currency === undefined ? {} : { currency }) } }),
+    }) as RequestRow
+
+  it('is one sum, and names the requests that have no amount', () => {
+    expect(sumWords([worth(62_592, 'USD'), worth(539, 'USD')])).toBe('$63,131.00 in all')
+    expect(sumWords([worth(100, 'USD'), worth(), worth(50, 'USD')])).toBe(
+      '$150.00 in all, 1 request without an amount'
+    )
+  })
+
+  it('is no sum of one amount, of none, or of two currencies', () => {
+    expect(sumWords([worth(100, 'USD'), worth()])).toBeUndefined()
+    expect(sumWords([])).toBeUndefined()
+    expect(sumWords([worth(100, 'USD'), worth(100, 'EUR')])).toBeUndefined()
+    expect(sumWords([worth(100, 'USD'), worth(100)])).toBeUndefined()
   })
 })
