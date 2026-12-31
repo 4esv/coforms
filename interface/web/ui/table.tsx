@@ -650,14 +650,25 @@ export function DataTable<T extends object>(props: DataTableProps<T>): ReactNode
         }}
       />
     )
+  const total = props.total ?? data.length
+  const news =
+    rows === undefined
+      ? ''
+      : chosen > 0
+        ? `${selected?.size ?? chosen} selected`
+        : `${props.label}: ${total === 0 ? 'none' : total.toLocaleString()}`
   const foot =
     rows === undefined || rows.length === 0 ? null : props.footer !== undefined ? (
       <footer className={css.footer}>{props.footer}</footer>
     ) : (
-      <TableFooter {...props} total={props.total ?? rows.length} phone={phone} />
+      <TableFooter {...props} total={total} phone={phone} />
     )
   return (
     <div className={css.root}>
+      {/* What a filter or a key did to the rows, for who does not see them (WCAG 4.1.3). */}
+      <span className="sr-only" role="status">
+        {news}
+      </span>
       <div
         ref={(element) => {
           region.current = element
