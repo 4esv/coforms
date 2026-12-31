@@ -10,6 +10,7 @@ import {
   checkForm,
   evaluate,
   formState,
+  missingWords,
   readByRules,
   routeAhead,
 } from './model.js'
@@ -218,4 +219,9 @@ test('FM-1 the amounts of a table are in the one currency of the form', () => {
   }
   const priced = formState(definition, 'request', {}).fields
   expect(priced.map((field) => field.currency)).toEqual(['USD', 'USD'])
+})
+
+test('FM-4 a required table with an empty row asks to fill it in, not to add another', () => {
+  const field = { key: 'items', control: 'repeating', options: [], required: true, editable: true }
+  expect(missingWords(field as unknown as FormField)).toBe('Fill in at least one row.')
 })
