@@ -1,7 +1,6 @@
 // `/drafts/:id/review`: what will be sent and who gets it next, before it goes
 // out. A signature stands here, under everything that it signs.
 
-import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -27,6 +26,7 @@ import { type OpenDraft, WithDraft } from './DraftPage.js'
 import { Problems, RefusedLine } from './Form.js'
 import { aheadItems, FormBar, Frame, goesTo, useAhead } from './Frame.js'
 import css from './fill.module.css'
+import { SubmitWaits } from './SubmitWaits.js'
 import { type Fill, isSigning, useSubmit } from './useFill.js'
 import { useSubmitted } from './useSubmitted.js'
 
@@ -80,15 +80,7 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
       fill={fill}
       number={draft.number}
       review
-      banners={
-        now.submitWaits ? (
-          <Banner
-            container="section"
-            status="info"
-            title="This request is submitted when the connection returns."
-          />
-        ) : undefined
-      }
+      banners={now.submitWaits ? <SubmitWaits /> : undefined}
       end={next}
       bar={
         <FormBar

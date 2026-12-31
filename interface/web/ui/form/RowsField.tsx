@@ -39,6 +39,7 @@ export interface RowsFieldProps {
   readonly value: JsonValue | undefined
   readonly onChange: (value: JsonValue | undefined) => void
   readonly error?: string | undefined
+  readonly onUnreadable?: ((is: boolean) => void) | undefined
   /** The section around it has the same title, so the label is for a screen reader only. */
   readonly titled?: boolean
   /** A field of the same part says the total of the rows. */
@@ -51,6 +52,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
   const id = useId()
   const wrong = `${id}-wrong`
   const box = useRef<HTMLDivElement>(null)
+  const unread = useRef(new Set<string>())
   const { title } = labelledColumns(field)
   const held = rowsOf(props.value)
   const columns = columnsOf(field, held)
@@ -126,6 +128,12 @@ export function RowsField(props: RowsFieldProps): ReactNode {
             step={column.kind === 'money' ? 0.01 : 1}
             {...(column.kind === 'money' ? { formatValue: (n: number) => moneyValue(n) } : {})}
             value={typeof value === 'number' ? value : null}
+            onEntryErrorChange={(wrong) => {
+              const held = unread.current
+              if (wrong === null) held.delete(`${at}.${place}`)
+              else held.add(`${at}.${place}`)
+              props.onUnreadable?.(held.size > 0)
+            }}
             hasClear={false}
             onChange={(next: number | null) => change(at, column.key, next)}
           />

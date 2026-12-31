@@ -54,6 +54,8 @@ export interface FieldProps {
   readonly help?: string | undefined
   /** The focus left the field, so its form can be checked. */
   readonly onBlur?: () => void
+  /** A date or a number was typed that nobody can read, so the value is still the one before. */
+  readonly onUnreadable?: (is: boolean) => void
   /** The names that the read carries. */
   readonly names?: Readonly<Record<string, string>> | undefined
   /** The title of the section says the same as the label of the rows. */
@@ -126,6 +128,9 @@ function ControlOf(props: FieldProps): ReactNode {
   const { people } = usePeople()
   const phone = usePhone()
   const label = labelOf(field)
+  const unread = {
+    onEntryErrorChange: (wrong: object | null) => props.onUnreadable?.(wrong !== null),
+  }
   // Every control of Astryx takes the same words for the same things.
   const shared = {
     label,
@@ -209,6 +214,7 @@ function ControlOf(props: FieldProps): ReactNode {
       return (
         <NumberInput
           {...shared}
+          {...unread}
           htmlName={field.key}
           controlStyle={{ maxInlineSize: phone ? '100%' : 160 }}
           isWheelEnabled={false}
@@ -221,6 +227,7 @@ function ControlOf(props: FieldProps): ReactNode {
       return (
         <NumberInput
           {...shared}
+          {...unread}
           htmlName={field.key}
           controlStyle={{ maxInlineSize: phone ? '100%' : 200 }}
           step={0.01}
@@ -237,6 +244,7 @@ function ControlOf(props: FieldProps): ReactNode {
       return (
         <DateInput
           {...shared}
+          {...unread}
           controlStyle={{ maxInlineSize: phone ? '100%' : 200 }}
           hasClear={!field.required}
           {...(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -347,6 +355,7 @@ function ControlOf(props: FieldProps): ReactNode {
       return (
         <RowsField
           field={field}
+          onUnreadable={props.onUnreadable}
           value={value}
           onChange={onChange}
           error={error}

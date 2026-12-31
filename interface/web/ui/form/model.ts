@@ -335,7 +335,7 @@ export function missingWords(field: FormField): string {
     file: 'Choose a file.',
     checkbox: 'Confirm this to go on.',
     signature: 'Sign here.',
-    repeating: 'Add at least one row.',
+    repeating: 'Fill in at least one row.',
     email: 'Enter an email address.',
     phone: 'Enter a phone number.',
   }

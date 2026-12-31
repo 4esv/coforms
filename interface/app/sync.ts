@@ -18,6 +18,9 @@ const DRAFT_EDITED = 'draft.edited@1'
 /** The idle timeout of ADR 0007: the local copy goes, the server copy stays (I11). */
 const IDLE_MS = 30 * 60_000
 
+/** How long after a failed send the queue tries again: a phone seldom hears that its connection returned. */
+export const RETRY_MS = 15_000
+
 /** What a page does with the outcome of a flush. */
 export interface SyncHandlers {
   /** A queued operation was refused: show the reason where it belongs. */
@@ -60,8 +63,12 @@ async function forgetReads(): Promise<void> {
   }
 }
 
-/** Open the store of one person, follow the connection and arm the idle timeout. */
-export async function openSync(person: string): Promise<Sync> {
+/**
+ * Open the store of one person, follow the connection and arm the idle
+ * timeout. `ended` hears that the server knows no session any more: the queue
+ * then waits on this device until the same person signs in again.
+ */
+export async function openSync(person: string, ended?: () => void): Promise<Sync> {
   let store: LocalStore | undefined
   try {
     store = await openLocal({ storage: indexedDbStore(), secrets: sessionSecrets(), person })
@@ -72,6 +79,8 @@ export async function openSync(person: string): Promise<Sync> {
   }
   let handlers: SyncHandlers | undefined
   let flushing: Promise<boolean> | undefined
+  let signedOut = false
+  let retry: ReturnType<typeof setTimeout> | undefined
   const sendOne = async (
     operation: Record<string, unknown>
   ): Promise<'sent' | 'refused' | 'offline'> => {
@@ -79,6 +88,13 @@ export async function openSync(person: string): Promise<Sync> {
       await appendOperation(operation as unknown as Operation)
       return 'sent'
     } catch (error: unknown) {
+      if (error instanceof RequestRefused && error.status === 401) {
+        signedOut = true
+        ended?.()
+        return 'offline'
+      }
+      // It asks to wait and refuses nothing.
+      if (error instanceof RequestRefused && [429, 503].includes(error.status)) return 'offline'
       if (error instanceof RequestRefused) {
         handlers?.refused(operation, error)
         return 'refused'
@@ -90,6 +106,9 @@ export async function openSync(person: string): Promise<Sync> {
     if (store === undefined) return Promise.resolve(true)
     if (flushing !== undefined) return flushing
     const held = store
+    if (retry !== undefined) clearTimeout(retry)
+    retry = undefined
+    signedOut = false
     const run = async (): Promise<boolean> => {
       let sent = 0
       for (;;) {
@@ -107,11 +126,14 @@ export async function openSync(person: string): Promise<Sync> {
       flushing = undefined
       // An operation queued while the run was finishing goes with the next run.
       if (flushed && (await held.pending()).length > 0) return flush()
+      // Nobody else sends it when it was the server that was away (RT-5).
+      if (!flushed && !signedOut) retry ??= setTimeout(() => void flush(), RETRY_MS)
       return flushed
     })
     return flushing
   }
   const destroy = async (): Promise<void> => {
+    if (retry !== undefined) clearTimeout(retry)
     await store?.destroy()
     await forgetReads()
   }

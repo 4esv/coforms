@@ -21,7 +21,14 @@ import {
   type SectionState,
 } from '../../ui/form/index.js'
 import type { Values } from '../../ui/form/model.js'
-import { type DraftSession, HANDLERS, type Snapshot, sessionOf } from './session.js'
+import { onLeaving } from './leaving.js'
+import {
+  type DraftSession,
+  HANDLERS,
+  type Snapshot,
+  sessionOf,
+  unfinishedProblems,
+} from './session.js'
 
 export interface Fill {
   readonly session: DraftSession
@@ -79,7 +86,9 @@ export function useFill(props: {
       event.preventDefault()
     }
     window.addEventListener('beforeunload', closing)
+    const stop = onLeaving(() => void session.settle())
     return () => {
+      stop()
       window.removeEventListener('beforeunload', closing)
       void session.settle()
     }
@@ -99,7 +108,14 @@ export function useFill(props: {
     [state, session]
   )
   const check = useCallback((): boolean => {
-    const found = checkForm(asks, session.snapshot().values)
+    const { values, unfinished } = session.snapshot()
+    const found = {
+      ...checkForm(asks, values),
+      ...unfinishedProblems(
+        unfinished,
+        asks.fields.filter((field) => field.editable)
+      ),
+    }
     session.markAll(found)
     return Object.keys(found).length === 0
   }, [asks, session])
@@ -187,6 +203,8 @@ export function useSubmit(fill: Fill, done: () => void): Submitting {
       invalidate('drafts')
       latest.current()
     }
+    // One that waited in the queue may go out before the page is there.
+    if (session.submitted) session.onSubmitted()
   }, [session])
   const submit = async (): Promise<void> => {
     if (running) return
@@ -220,12 +238,17 @@ export async function discardDraft(
   return undefined
 }
 
-/** Leave the form for a list that shows it. */
-export function closeTo(session: DraftSession): void {
-  void session.settle().then(() => {
+/** Leave the form for a list that shows it. What the server refused keeps the page open. */
+export async function closeTo(session: DraftSession): Promise<void> {
+  const refused = session.snapshot().save.kind === 'failed'
+  const saved = session.settle().then(() => {
     changedRequest()
     invalidate('drafts')
   })
+  if (refused) {
+    await saved
+    if (session.snapshot().save.kind === 'failed') return
+  }
   navigate(to.drafts())
 }
 

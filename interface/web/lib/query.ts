@@ -97,7 +97,7 @@ function run(entry: Entry): Promise<unknown> {
       if (entry.problem.kind === 'no-access' || entry.problem.kind === 'not-found') {
         entry.data = undefined
       }
-      if (entry.problem.kind === 'signed-out') for (const leave of signedOut) leave()
+      if (entry.problem.kind === 'signed-out') saySignedOut()
       publish(entry)
       return undefined
     }
@@ -108,7 +108,11 @@ function run(entry: Entry): Promise<unknown> {
 }
 
 const signedOut = new Set<() => void>()
-/** Hear that a read found no session. */
+/** A read or a send found no session. */
+export function saySignedOut(): void {
+  for (const leave of signedOut) leave()
+}
+/** Hear that a read or a send found no session. */
 export function onSignedOut(listener: () => void): () => void {
   signedOut.add(listener)
   return () => signedOut.delete(listener)

@@ -1,6 +1,7 @@
 // The frame of a form that somebody fills in and of its review: the header with
 // the state of the draft, the columns, and the bar with what comes next.
 
+import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -24,7 +25,7 @@ import {
 import { PageHeader } from '../../ui/page.js'
 import { StatusBadge, useNow } from '../../ui/status.js'
 import css from './fill.module.css'
-import type { SaveState } from './session.js'
+import { type SaveState, troubleOf } from './session.js'
 import { discardDraft, type Fill } from './useFill.js'
 
 /** Where the newest change is, always in the same place. */
@@ -38,7 +39,7 @@ export function SaveLine({ save }: { readonly save: SaveState }): ReactNode {
         : save.kind === 'device'
           ? 'Saved on this device'
           : save.kind === 'failed'
-            ? `Not saved: ${save.problem.message}`
+            ? 'Not saved'
             : `Saved ${shortDate(save.at, now)}`
   return (
     <span
@@ -70,6 +71,7 @@ export function Frame(props: {
   const online = useOnline()
   const toast = useToast()
   const [asking, setAsking] = useState(false)
+  const trouble = troubleOf(now)
   const discard = returned ? 'Withdraw request' : 'Discard draft'
   return (
     <div className={css.page}>
@@ -105,6 +107,24 @@ export function Frame(props: {
         ]}
       />
       <div className={css.scroll} ref={props.scroller}>
+        <div role="alert" className={css.banners}>
+          {trouble === undefined ? null : (
+            <Banner
+              container="section"
+              status="error"
+              title={trouble.title}
+              description={trouble.text}
+              data-trouble=""
+              {...(trouble.again
+                ? {
+                    endContent: (
+                      <Button label="Try again" size="sm" onClick={() => void session.settle()} />
+                    ),
+                  }
+                : {})}
+            />
+          )}
+        </div>
         {props.banners === undefined ? null : <div className={css.banners}>{props.banners}</div>}
         {review || fill.form.description === undefined ? null : (
           <p className={css.description}>{fill.form.description}</p>

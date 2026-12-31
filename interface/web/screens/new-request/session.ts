@@ -13,7 +13,7 @@ import {
 } from '../../../client/client.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
 import { INTENT } from '../../lib/intents.js'
-import { answered, readByRules, type Values } from '../../ui/form/model.js'
+import { answered, type Control, readByRules, type Values } from '../../ui/form/model.js'
 
 /** After the last key, how long before a change goes out. */
 export const PAUSE_MS = 800
@@ -27,6 +27,8 @@ export type SaveState =
   | { readonly kind: 'device' }
   | { readonly kind: 'failed'; readonly problem: Problem }
 
+type Unfinished = 'sending' | 'failed' | 'unreadable'
+
 export interface Snapshot {
   readonly values: Values
   readonly save: SaveState
@@ -38,7 +40,59 @@ export interface Snapshot {
   readonly submitWaits: boolean
   /** Answers that another tab or device changed, by key. */
   readonly elsewhere: Values | undefined
+  /** What stands in a field and is no answer: a file on its way or lost, a date or a number that nobody can read. */
+  readonly unfinished: Readonly<Record<string, Unfinished>>
+  /** Why a submit that waited for the connection did not stand. */
+  readonly notSubmitted: Problem | undefined
 }
+
+/** What went wrong while nobody looked, for the head of the page; `again` when a new try can help. */
+export function troubleOf(
+  now: Snapshot
+): { readonly title: string; readonly text: string; readonly again: boolean } | undefined {
+  if (now.notSubmitted !== undefined) {
+    return {
+      title: 'This request was not submitted',
+      text: now.notSubmitted.message,
+      again: false,
+    }
+  }
+  if (now.save.kind !== 'failed') return undefined
+  return {
+    title: 'Your last answers are not saved',
+    text: `${now.save.problem.message} They stay on this page until they are saved.`,
+    again: true,
+  }
+}
+
+const READ_AGAIN: Readonly<Partial<Record<Control, string>>> = {
+  date: 'This is not a date. Enter one such as 24 Dec 2026, or empty the field.',
+  repeating: 'A number in these rows cannot be read. Enter it again.',
+}
+const FILE_WAITS = {
+  sending: 'Wait until the file is uploaded.',
+  failed: 'This file was not uploaded. Try again or remove it.',
+}
+
+/** Why a form may not go on: what stands in one of these fields is no answer yet. */
+export const unfinishedProblems = (
+  unfinished: Snapshot['unfinished'],
+  fields: readonly { readonly key: string; readonly control: Control }[]
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    fields.flatMap(({ key, control }) => {
+      const state = unfinished[key]
+      if (state === undefined) return []
+      if (state !== 'unreadable') return [[key, FILE_WAITS[state]]]
+      return [
+        [
+          key,
+          READ_AGAIN[control] ??
+            'This is not a number. Enter one such as 1250.50, or empty the field.',
+        ],
+      ]
+    })
+  )
 
 /** The part of the synced store that a session uses (interface/app/sync.ts). */
 export interface Outlet {
@@ -60,6 +114,11 @@ export interface SessionOptions {
 
 const same = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+const payloadOf = (operation: {
+  readonly payload?: unknown
+}): { readonly instanceId?: string; readonly values?: Values } =>
+  (operation.payload ?? {}) as { instanceId?: string; values?: Values }
 
 /** A signature travels with the submit only: a draft takes none (FM-8). */
 function signatureKeys(definition: Readonly<Record<string, unknown>>): ReadonlySet<string> {
@@ -85,10 +144,15 @@ export class DraftSession {
     errors: {},
     submitWaits: false,
     elsewhere: undefined,
+    unfinished: {},
+    notSubmitted: undefined,
   }
   /** What the server holds, as far as this session knows. */
   #server: Values = {}
+  /** What the server has no word of: typed since the last save, or refused by it. */
   #dirty = new Set<string>()
+  /** The server knows no draft of this name: the next save starts it. */
+  #unborn = false
   #timer: ReturnType<typeof setTimeout> | undefined
   #chain: Promise<unknown> = Promise.resolve()
   #running = 0
@@ -98,6 +162,8 @@ export class DraftSession {
   readonly #ruled: readonly string[]
   /** The submit reached the server. */
   onSubmitted: (() => void) | undefined
+  /** It did so already, perhaps before a page listened. */
+  submitted = false
 
   constructor(options: SessionOptions) {
     this.#options = options
@@ -125,14 +191,28 @@ export class DraftSession {
 
   /** Take up a draft that exists: what the server holds, and over it what only this device has. */
   async resume(view: InstanceView | undefined, savedAt?: number): Promise<void> {
-    const held = await this.#options.outlet.store?.readDraft(this.instanceId)
+    const { store } = this.#options.outlet
+    const held = await store?.readDraft(this.instanceId)
     const server = (view?.values ?? {}) as Values
     this.version = view?.version ?? held?.version ?? 0
     this.#server = server
     const waits = held?.state === 'saved'
     const own = waits || view === undefined ? ((held?.values ?? {}) as Values) : {}
+    const queued = ((await store?.pending()) ?? []).filter(
+      (operation) => payloadOf(operation).instanceId === this.instanceId
+    )
+    if (waits) {
+      // A change that left the queue without an answer to it is on this device alone.
+      const inQueue = Object.assign({}, ...queued.map((entry) => payloadOf(entry).values))
+      this.#dirty = new Set(
+        Object.keys(own).filter((key) => !(key in inQueue) && !same(own[key], server[key]))
+      )
+      this.#unborn =
+        view === undefined && !queued.some((operation) => operation.type === INTENT.started)
+    }
     this.#change({
       started: true,
+      submitWaits: queued.some((operation) => operation.type === INTENT.submitted),
       values: { ...server, ...own },
       save: waits
         ? { kind: 'device' }
@@ -143,7 +223,7 @@ export class DraftSession {
               at: savedAt ?? view.tracker[0]?.lastActivityAt ?? 0,
             },
     })
-    if (waits) void this.#deliver()
+    if (waits) void this.#deliver().then(() => this.settle())
   }
 
   set(key: string, value: JsonValue | undefined): void {
@@ -156,6 +236,16 @@ export class DraftSession {
     this.#dirty.add(key)
     if (this.#timer !== undefined) clearTimeout(this.#timer)
     this.#timer = setTimeout(() => void this.settle(), PAUSE_MS)
+  }
+
+  /** Say that a field holds something unfinished. What is finished or gone leaves no error behind. */
+  hold = (key: string, state: Unfinished | undefined): void => {
+    const { [key]: _, ...unfinished } = this.#snapshot.unfinished
+    const { [key]: __, ...errors } = this.#snapshot.errors
+    this.#change({
+      unfinished: state === undefined ? unfinished : { ...unfinished, [key]: state },
+      errors,
+    })
   }
 
   /** Say what is wrong with one field, or that nothing is. */
@@ -182,7 +272,9 @@ export class DraftSession {
 
   /** Make the draft although nobody typed: a review and a submit need one. */
   begin(): Promise<void> {
-    return this.#snapshot.started ? this.settle() : this.#next(() => this.#save(true))
+    return this.#snapshot.started && !this.#unborn
+      ? this.settle()
+      : this.#next(() => this.#save(true))
   }
 
   /** Make sure that the server has the draft, so that a file can go to it. */
@@ -223,11 +315,11 @@ export class DraftSession {
   }
 
   async #save(anyway: boolean): Promise<void> {
-    if (this.#dirty.size === 0 && !(anyway && !this.#snapshot.started)) return
+    const first = !this.#snapshot.started || this.#unborn
+    if (this.#dirty.size === 0 && !(anyway && first)) return
     const keys = [...this.#dirty]
     this.#dirty.clear()
     this.#change({ save: { kind: 'saving' } })
-    const first = !this.#snapshot.started
     const held = Object.entries(this.#snapshot.values)
       .filter(([, value]) => value !== undefined && value !== null)
       .map(([key]) => key)
@@ -250,8 +342,28 @@ export class DraftSession {
     // A page that opens again without a connection finds the form of the draft here.
     await this.#options.outlet.store?.rememberDraft(this.slug, this.instanceId)
     this.#change({ started: true })
+    this.#unborn = false
     const problem = await this.#post(operation)
-    if (problem === undefined) this.#server = { ...this.#server, ...values }
+    if (problem === undefined) {
+      this.#server = { ...this.#server, ...values }
+      return
+    }
+    if (this.#options.outlet.store === undefined) this.#takeBack(operation)
+    // The draft was there already, so its answers go as a change of it.
+    if (first && problem.kind === 'conflict') {
+      this.#unborn = false
+      await this.#save(false)
+    }
+  }
+
+  /** The server did not take these answers: they go out again with the next ones. */
+  #takeBack(operation: Pick<Operation, 'type'> & { readonly payload?: unknown }): void {
+    if (operation.type !== INTENT.started && operation.type !== INTENT.draftEdited) return
+    if (operation.type === INTENT.started) this.#unborn = true
+    const { values } = this.#snapshot
+    for (const key of Object.keys(payloadOf(operation).values ?? {})) {
+      if (!this.#marks.has(key) && key in values) this.#dirty.add(key)
+    }
   }
 
   /** Post one operation after those that wait. Answers what refused it; `offline` keeps it in the queue. */
@@ -311,10 +423,22 @@ export class DraftSession {
   /** The engine refused an operation of this draft. */
   refuse(operation: Readonly<Record<string, unknown>>, error: RequestRefused): void {
     this.#refused.set(String(operation.id), error)
+    this.#takeBack({ type: String(operation.type), payload: operation.payload })
     // One that waited in the queue has nobody who asks for the answer.
     if (this.#running > 0) return
     this.#refused.delete(String(operation.id))
     const problem = problemOf(error)
+    if (operation.type === INTENT.submitted) {
+      const { now = Date.now } = this.#options
+      this.#change({
+        submitWaits: false,
+        notSubmitted: problem,
+        errors: { ...this.#snapshot.errors, ...problem.fields },
+        // The answers went out before it, unless one of them was refused too.
+        ...(this.#dirty.size === 0 ? { save: { kind: 'saved', at: now() } } : {}),
+      })
+      return
+    }
     this.#change({
       submitWaits: false,
       errors: { ...this.#snapshot.errors, ...problem.fields },
@@ -327,7 +451,14 @@ export class DraftSession {
    * waits for the connection, else the reason, with the fields it names.
    */
   async submit(): Promise<Problem | 'queued' | undefined> {
+    this.#change({ notSubmitted: undefined })
     await this.begin()
+    // An answer that the server did not take must not stay behind unseen.
+    const { save } = this.#snapshot
+    if (save.kind === 'failed' && this.#dirty.size > 0) {
+      this.#change({ errors: { ...this.#snapshot.errors, ...save.problem.fields } })
+      return save.problem
+    }
     let answer: Problem | 'queued' | undefined
     await this.#next(async () => {
       const marks = Object.fromEntries(
@@ -358,6 +489,7 @@ export class DraftSession {
   async #over(): Promise<void> {
     await this.#options.outlet.store?.forgetDraft(this.instanceId)
     sessions.delete(this.instanceId)
+    this.submitted = true
     this.onSubmitted?.()
   }
 

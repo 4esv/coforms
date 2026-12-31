@@ -18,9 +18,11 @@ import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { count, exactTime, humanize } from '../../lib/words.js'
 import { FilesOf, FormSections, type FormState, focusField, labelOf } from '../../ui/form/index.js'
+import { commitTyped } from '../../ui/form/typed.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { FormBar, Frame, SectionButton, SectionNav, WhatNext } from './Frame.js'
 import css from './fill.module.css'
+import { SubmitWaits } from './SubmitWaits.js'
 import { closeTo, type Fill, reboundOf, useSubmit } from './useFill.js'
 
 /** So many stand in the summary; each field says its own, and the bar leads to the first. */
@@ -31,10 +33,14 @@ export function Problems(props: {
   readonly state: FormState
   readonly errors: Readonly<Record<string, string>>
   readonly onGo: (key: string) => void
+  /** Fields that hold something which is no answer yet: their words say what, not that they are empty. */
+  readonly unfinished?: Readonly<Record<string, unknown>>
   /** Rises each time somebody tried, so the list takes the focus again. */
   readonly tried: number
 }): ReactNode {
-  const { state, errors, tried } = props
+  const { state, errors, tried, unfinished = {} } = props
+  const empty = (key: string): boolean =>
+    state.missing.includes(key) && unfinished[key] === undefined
   const box = useRef<HTMLDivElement>(null)
   const [all, setAll] = useState(false)
   const wrong = state.fields.filter((field) => errors[field.key] !== undefined)
@@ -47,7 +53,7 @@ export function Problems(props: {
   return (
     <div ref={box} tabIndex={-1} role="alert" className={css.problems} data-problems={wrong.length}>
       <strong>
-        {wrong.every((field) => state.missing.includes(field.key))
+        {wrong.every((field) => empty(field.key))
           ? `${count(wrong.length, 'answer is', 'answers are')} missing`
           : `${count(wrong.length, 'answer needs', 'answers need')} attention`}
       </strong>
@@ -63,7 +69,7 @@ export function Problems(props: {
             >
               {labelOf(field)}
             </Link>
-            {state.missing.includes(field.key) ? null : `: ${errors[field.key]}`}
+            {empty(field.key) ? null : `: ${errors[field.key]}`}
           </li>
         ))}
       </ul>
@@ -96,16 +102,7 @@ function DraftBanners(props: {
         return field === undefined ? humanize(key) : labelOf(field)
       })
       .join(', ')
-  if (now.submitWaits) {
-    banners.push(
-      <Banner
-        key="waits"
-        container="section"
-        status="info"
-        title="This request is submitted when the connection returns."
-      />
-    )
-  }
+  if (now.submitWaits) banners.push(<SubmitWaits key="waits" />)
   if (now.elsewhere !== undefined) {
     banners.push(
       <Banner
@@ -207,9 +204,16 @@ export function FormOfDraft(props: {
     await session.begin()
     navigate(to.review(session.instanceId))
   }
+  // An amount that is still being typed belongs to the request, so the form reads itself after it.
+  const latest = useRef(next)
+  latest.current = next
+  const go = (): void => {
+    commitTyped()
+    requestAnimationFrame(() => void latest.current())
+  }
   useShortcut(
     { keys: 'mod+enter', label: fill.reviewed ? 'Review the request' : 'Submit the request' },
-    () => void next()
+    go
   )
   const { missing } = asks
   const wrong = Object.keys(now.errors).filter((key) => !missing.includes(key)).length
@@ -263,7 +267,10 @@ export function FormOfDraft(props: {
             label="Save and close"
             data-start=""
             isDisabled={!now.started && !session.loose && now.save.kind === 'none'}
-            onClick={() => closeTo(session)}
+            onClick={() => {
+              commitTyped()
+              void closeTo(session)
+            }}
           />
           <Button
             label={
@@ -277,18 +284,24 @@ export function FormOfDraft(props: {
             isLoading={running}
             isDisabled={now.submitWaits || (!online && sync.store === undefined)}
             data-submit=""
-            onClick={() => void next()}
+            onClick={go}
           />
         </FormBar>
       }
     >
-      <Problems state={asks} errors={now.errors} onGo={focusField} tried={tried} />
+      <Problems
+        state={asks}
+        errors={now.errors}
+        unfinished={now.unfinished}
+        onGo={focusField}
+        tried={tried}
+      />
       {long ? (
         <div className={css.sectionButton}>
           <SectionButton sections={asks.sections} errors={now.errors} scroller={scroller} />
         </div>
       ) : null}
-      <FilesOf instanceId={session.instanceId} ready={session.ensure}>
+      <FilesOf instanceId={session.instanceId} ready={session.ensure} onUpload={session.hold}>
         <FormSections
           state={asks}
           values={now.values}
@@ -297,6 +310,7 @@ export function FormOfDraft(props: {
           saved={savedOf(now.save.kind, asks)}
           onChange={(key, value) => session.set(key, value)}
           onLeave={fill.leave}
+          onUnreadable={(key, is) => session.hold(key, is ? 'unreadable' : undefined)}
           under={(key) => {
             const about = talk?.comments.filter((comment) => comment.about?.field === key) ?? []
             return about.length === 0
