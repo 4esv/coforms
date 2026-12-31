@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import {
+  addressProblem,
   definitionOf,
   fileOf,
   readFlowFile,
@@ -66,4 +67,14 @@ test('DF-4 a file that is no form says why', () => {
 test('DF-1 a copy gets an address that is free', () => {
   expect(slugOf('Purchase requisition (copy)')).toBe('purchase-requisition-copy')
   expect(slugOf('Réunion', ['reunion', 'reunion-2'])).toBe('reunion-3')
+})
+
+test('an address that a title cannot give is asked for, in words', () => {
+  expect(addressProblem('leave-request', [], true)).toBeUndefined()
+  expect(addressProblem('', [], false), 'nobody pressed Create form yet').toBeUndefined()
+  expect(slugOf('休暇申請')).toBe('')
+  expect(addressProblem('', [], true)).toBe(
+    'Write an address in letters from a to z or in numbers.'
+  )
+  expect(addressProblem('travel', ['travel'], false)).toBe('An existing form uses this address.')
 })
