@@ -45,6 +45,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 - A screen reader says what is wrong with a table of rows, an attached file and a signature when it reaches them, as it does for every other control, and what a signature confirms (FM-1, FM-4, FM-8, ADR 0025).
 - A change that comes while the server asks to wait, because of its limit on requests, stays on the device and goes out by itself (RT-3, I15).
 - A required table that is still empty says "Fill in at least one row." Its first row stands there already (FM-4).
+- A submit that waits for the connection says to keep the page open, because the request is in this tab alone until it goes out (RT-5).
 - A date or a number that nobody can read stops a request at its field, with an example of what to enter. The request went out with the value before it, or without one (FM-4, I15).
 - When answers are not saved, or a submit that waited for the connection is refused, the top of the form says so with the whole reason, also on a phone, and "Try again" saves the answers (A4, RT-5).
 - A request does not go out while one of its files is still on its way or did not arrive: the field says so, and what to do. A file field says which files it takes and how large, and refuses another one before it is sent (FM-1, FM-4).

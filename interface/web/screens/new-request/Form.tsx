@@ -22,6 +22,7 @@ import { commitTyped } from '../../ui/form/typed.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { FormBar, Frame, SectionButton, SectionNav, WhatNext } from './Frame.js'
 import css from './fill.module.css'
+import { SubmitWaits } from './SubmitWaits.js'
 import { closeTo, type Fill, reboundOf, useSubmit } from './useFill.js'
 
 /** So many stand in the summary; each field says its own, and the bar leads to the first. */
@@ -101,16 +102,7 @@ function DraftBanners(props: {
         return field === undefined ? humanize(key) : labelOf(field)
       })
       .join(', ')
-  if (now.submitWaits) {
-    banners.push(
-      <Banner
-        key="waits"
-        container="section"
-        status="info"
-        title="This request is submitted when the connection returns."
-      />
-    )
-  }
+  if (now.submitWaits) banners.push(<SubmitWaits key="waits" />)
   if (now.elsewhere !== undefined) {
     banners.push(
       <Banner
